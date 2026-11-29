@@ -4470,3 +4470,9 @@ Worker 資料讀取及問題回報加入登入與停用檢查，保留 NAS 舊�
 ## 2026-11-29 Worker maintenance mode
 
 Added MAINTENANCE_MODE to freeze primary GitHub data writes and defer audit, backup and scheduled mail during migration.
+
+## 2026-11-30 資料改存到私有儲存庫
+
+- 後端改為讀寫私有儲存庫 `emc-design-data`；網站改用獨立的發布流程，不再發布 `backend/data`、`data`、`backups`。
+- 舊的歷史快照與歸檔流程移到私有儲存庫（快照改為每小時一次）。
+- 公開儲存庫的舊資料檔與 Git 歷史尚未移除。
