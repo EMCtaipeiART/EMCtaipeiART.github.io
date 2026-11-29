@@ -3,6 +3,7 @@
 // Runtime types generated with workerd@1.20260804.1 2026-08-11 nodejs_compat
 interface __BaseEnv_Env {
 	ENVIRONMENT: "production";
+	MAINTENANCE_MODE: string;
 	ALLOWED_ORIGINS: "https://emctaipeiart.github.io,http://127.0.0.1:8787,http://localhost:8787";
 	DATA_MIGRATION_OWNER: string;
 	DATA_MIGRATION_REPO: string;
@@ -45,7 +46,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "ENVIRONMENT" | "ALLOWED_ORIGINS" | "DATA_MIGRATION_OWNER" | "DATA_MIGRATION_REPO" | "GITHUB_OWNER" | "GITHUB_REPO" | "GITHUB_BRANCH" | "GITHUB_DATABASE_PATH" | "GOOGLE_OAUTH_CLIENT_ID" | "GMAIL_OAUTH_CLIENT_ID" | "ERP_BASE_URL" | "ERP_CLIENT_ID" | "ERP_REDIRECT_URI" | "ADMIN_LOGIN_ACCOUNTS" | "SESSION_TTL_SECONDS" | "UPLOAD_APPS_SCRIPT_URL" | "GITHUB_TOKEN" | "ERP_CLIENT_SECRET" | "ADMIN_LOGIN_PASSWORD" | "NAS_WATCHER_API_KEY" | "DATABASE_BACKUP_API_KEY" | "COIN_SERVICE_KEY" | "GMAIL_OAUTH_CLIENT_SECRET">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "ENVIRONMENT" | "MAINTENANCE_MODE" | "ALLOWED_ORIGINS" | "DATA_MIGRATION_OWNER" | "DATA_MIGRATION_REPO" | "GITHUB_OWNER" | "GITHUB_REPO" | "GITHUB_BRANCH" | "GITHUB_DATABASE_PATH" | "GOOGLE_OAUTH_CLIENT_ID" | "GMAIL_OAUTH_CLIENT_ID" | "ERP_BASE_URL" | "ERP_CLIENT_ID" | "ERP_REDIRECT_URI" | "ADMIN_LOGIN_ACCOUNTS" | "SESSION_TTL_SECONDS" | "UPLOAD_APPS_SCRIPT_URL" | "GITHUB_TOKEN" | "ERP_CLIENT_SECRET" | "ADMIN_LOGIN_PASSWORD" | "NAS_WATCHER_API_KEY" | "DATABASE_BACKUP_API_KEY" | "COIN_SERVICE_KEY" | "GMAIL_OAUTH_CLIENT_SECRET">> {}
 }
 
 // Begin runtime types
