@@ -6,13 +6,15 @@
 成小尺寸 JPEG 預覽圖。
 
 **案件清單完全動態產生，不用手動維護**：每次執行會先讀一次正式站的案件
-資料庫（`dbJsonUrl`），自動篩出「狀態＝過稿中」且「設計圖資料夾連結」欄
+資料庫，自動篩出「狀態＝過稿中」且「設計圖資料夾連結」欄
 位有值的案件——這個欄位是設計師在網頁上（把案件狀態改成「過稿中」時，
 或案件詳情面板的「上傳設計圖」按鈕）選「選擇 NAS 資料夾」時填入的。設計
 師可以用滑鼠瀏覽 NAS 資料夾樹狀結構點選，不用自己手動輸入路徑——這是
 `nas_folder_picker_server.mjs`（跟這支掃描程式共用同一份核心邏輯
 `nas_design_image_lib.mjs`，各自負責「選資料夾＋立即備份一次」與「定時
 掃描接手追蹤後續新增的圖」，見下面「用滑鼠選 NAS 資料夾」那一節）。
+
+受保護讀取的變更尚未發布：設定了 `serviceKey` 時會透過 `workerApiUrl`（舊設定沒有此欄時使用預設網址）讀取 NAS 專用資料，並短暫快取。缺少金鑰或讀取失敗時會警告一次，暫時退回原有 `dbJsonUrl` 和 Worker 讀取方式。
 
 每張 NAS 圖片會依「案件／輪次／來源相對路徑／檔案版本」產生穩定防重鍵；
 上傳 Apps Script 會用這個鍵沿用已建立的 Drive 檔案。因此即使第一次上傳其
@@ -354,7 +356,7 @@ const nasFolderPickerToken='<剛剛印出來的 pickerToken>';
 | `smbUrl`／`expectedVolumeName` | 自動掛載用的連線位址與預期分享名稱 |
 | `autoMountNas` | 沒掛載時要不要自動請 Finder 連線。沒寫＝自動連線；寫 `false`＝手動模式，程式**不會**跳出連線／登入視窗，等你自己在 Finder 連上 NAS 後才開始掃描（安裝器替設計師電腦產生的設定預設就是 `false`） |
 | `maxDimension`／`jpegQuality` | 預覽圖最大邊長（預設 1600px）與 JPEG 品質（預設 70） |
-| `dbJsonUrl` | 案件資料庫的公開 JSON 網址，**必填**，案件清單完全靠它動態算出 |
+| `dbJsonUrl` | 舊版公開 JSON 網址；受保護讀取失敗時暫時用作備援，設定中仍須保留 |
 | `appsScriptUploadUrl` | Apps Script Web App 的 `.../exec` 網址，留空＝只掃描不上傳 |
 | `secretsFile` | 存 `serviceKey`／`pickerToken` 的檔案路徑，預設同資料夾的 `nas_design_image_watcher.secrets.json`（不進 git） |
 | `pickerPort` | `nas_folder_picker_server.mjs`（資料夾選擇器伺服器）監聽的埠號，預設 8877，只有跑那支程式時才會用到 |

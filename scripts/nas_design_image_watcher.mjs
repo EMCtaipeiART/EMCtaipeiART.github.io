@@ -154,7 +154,7 @@ async function runScan(args, configInput, configDir, stateFile) {
   console.log(canUpload ? '上傳模式：已啟用（會寫入後台資料庫）' : '上傳模式：未啟用（只掃描＋產生本機預覽圖，不會上傳）');
   console.log('');
 
-  const dbData = await lib.fetchDatabase(config.dbJsonUrl);
+  const dbData = await lib.fetchDatabase(config, secrets);
   const projects = lib.discoverProjects(dbData);
   // 上傳前要用「當下最新」的資料庫判斷輪次（掃描途中 PM 可能剛新增修改需求），但每個資料夾都
   // 重抓一次 db.json（57 個案件就是 57 次下載）是整輪變慢的主因之一。改成快取 20 秒：一輪只會
@@ -162,7 +162,7 @@ async function runScan(args, configInput, configDir, stateFile) {
   let cachedDb = dbData, cachedDbAt = Date.now();
   const latestDatabase = async () => {
     if (Date.now() - cachedDbAt < DB_CACHE_MS) return cachedDb;
-    cachedDb = await lib.fetchDatabase(config.dbJsonUrl);
+    cachedDb = await lib.fetchDatabase(config, secrets);
     cachedDbAt = Date.now();
     return cachedDb;
   };

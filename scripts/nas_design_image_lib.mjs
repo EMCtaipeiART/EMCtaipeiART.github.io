@@ -800,7 +800,7 @@ export async function scanProject(project, config, state, previewDir, warnings) 
   };
 }
 
-export async function fetchDatabase(dbJsonUrl, { fetchImpl = fetch } = {}) {
+async function fetchLegacyPages(dbJsonUrl, { fetchImpl = fetch } = {}) {
   const response = await fetchImpl(`${dbJsonUrl}${dbJsonUrl.includes('?') ? '&' : '?'}ts=${Date.now()}`, {
     headers: { 'Cache-Control': 'no-store' }
   });
@@ -819,14 +819,14 @@ export const DEFAULT_WORKER_API_URL = 'https://machi-design-api.machi-chen.worke
  * 只登記路徑、沒有備份，回覆信也就沒有圖片。查不到時改向 Worker 取即時的案件列補進去；Worker
  * 讀不到就維持原本結果（呼叫端會照舊回報查不到案件），不讓備援本身變成新的失敗點。
  */
-export async function fetchDatabaseWithCase(config, caseId, { fetchImpl = fetch } = {}) {
+async function fetchLegacyDatabaseWithCase(config, caseId, { fetchImpl = fetch } = {}) {
   const id = String(caseId || '').trim();
-  if (!/^\d{8}$/.test(id)) return fetchDatabase(config.dbJsonUrl, { fetchImpl });
+  if (!/^\d{8}$/.test(id)) return fetchLegacyPages(config.dbJsonUrl, { fetchImpl });
   // 這個案件的修改紀錄也用 Worker 的即時版本：輪次判斷與「圖片是否已經寫入」都靠它，Pages 落後會判斷錯。
   // 兩邊同時抓，不必排隊等。
   const [pagesData, records] = await Promise.all([
-    fetchDatabase(config.dbJsonUrl, { fetchImpl }),
-    fetchWorkerModificationRecords(config, id, { fetchImpl })
+    fetchLegacyPages(config.dbJsonUrl, { fetchImpl }),
+    fetchLegacyModificationRecords(config, id, { fetchImpl })
   ]);
   const dbData = records ? {
     ...pagesData,
@@ -867,7 +867,7 @@ function workerApiUrl(config) {
 }
 
 /** 向 Worker 取某案件目前的修改紀錄（含圖片連結）；讀不到回傳 null，由呼叫端退回 Pages 版本。 */
-export async function fetchWorkerModificationRecords(config, caseId, { fetchImpl = fetch } = {}) {
+async function fetchLegacyModificationRecords(config, caseId, { fetchImpl = fetch } = {}) {
   try {
     const response = await fetchImpl(workerApiUrl(config), {
       method: 'POST',
@@ -886,6 +886,62 @@ export async function fetchWorkerModificationRecords(config, caseId, { fetchImpl
 }
 
 /** 某案件某輪次裡，每個原始檔名已經記錄了幾張圖（用來確認 Google 回錯誤頁時上傳是否其實已完成）。 */
+// 暫時相容舊資料來源；日後移除時刪除這個回退分支及上方 legacy 函式。
+const protectedCache = new WeakMap();
+let warnedLegacyRead = false;
+export async function fetchDatabase(config, secrets = {}, { caseId = '', fetchImpl = fetch, force = false, recordsOnly = false } = {}) {
+  const serviceKey = String(secrets?.serviceKey || '').trim();
+  if (serviceKey) {
+    let cache = protectedCache.get(fetchImpl);
+    if (!cache) { cache = new Map(); protectedCache.set(fetchImpl, cache); }
+    const cacheKey = JSON.stringify([workerApiUrl(config), serviceKey]);
+    const existing = cache.get(cacheKey);
+    if (!force && existing && (existing.pending || Date.now() - existing.at < 20_000)) {
+      try { return await (existing.pending || existing.data); } catch { /* 共用請求失敗後退回 */ }
+    } else {
+      const entry = {};
+      const pending = (async () => {
+        const response = await fetchImpl(workerApiUrl(config), {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+          body: JSON.stringify({ action: 'nasDatabase', serviceKey })
+        });
+        if (!response.ok) throw new Error('HTTP');
+        const result = await response.json();
+        const data = result?.database;
+        if (result?.ok !== true || !data || data.schemaVersion == null || data.revision == null || data.updatedAt == null || result.revision !== data.revision || !['database', '修改統計表', '客戶別'].every(name => Array.isArray(data.tables?.[name]?.rows) && data.tables[name].rows.every(row => row && typeof row === 'object' && !Array.isArray(row)))) throw new Error('format');
+        return data;
+      })();
+      entry.pending = pending;
+      cache.set(cacheKey, entry);
+      try {
+        const data = await pending;
+        if (cache.get(cacheKey) === entry) cache.set(cacheKey, { data, at: Date.now() });
+        return data;
+      } catch {
+        if (cache.get(cacheKey) === entry) cache.delete(cacheKey);
+      }
+    }
+  }
+  if (!warnedLegacyRead) {
+    warnedLegacyRead = true;
+    console.warn('警告：缺少服務金鑰或受保護的 NAS 資料讀取失敗，暫時退回舊資料來源。');
+  }
+  if (recordsOnly) {
+    const rows = await fetchLegacyModificationRecords(config, caseId, { fetchImpl });
+    return rows === null ? null : { tables: { '修改統計表': { rows } } };
+  }
+  return fetchLegacyDatabaseWithCase(config, caseId, { fetchImpl });
+}
+
+export async function fetchDatabaseWithCase(config, caseId, { secrets = {}, ...options } = {}) {
+  return fetchDatabase(config, secrets, { ...options, caseId });
+}
+
+export async function fetchWorkerModificationRecords(config, caseId, { secrets = {}, ...options } = {}) {
+  const data = await fetchDatabase(config, secrets, { ...options, caseId, recordsOnly: true });
+  return data ? data.tables['修改統計表'].rows.filter(row => String(row?.['案件編號'] || '') === String(caseId)) : null;
+}
+
 export async function workerRoundImageCounts(config, caseId, round, options = {}) {
   const records = await fetchWorkerModificationRecords(config, caseId, options);
   if (!records) return null;
@@ -1332,9 +1388,9 @@ export async function uploadRound({ config, secrets, caseId, round, designer, cl
     images
   });
   const fileNames = images.map(image => image.fileName);
-  const baseline = await workerRoundImageCounts(config, caseId, round);
+  const baseline = await workerRoundImageCounts(config, caseId, round, { secrets, force: true });
   const confirm = baseline ? async () => {
-    const after = await workerRoundImageCounts(config, caseId, round);
+    const after = await workerRoundImageCounts(config, caseId, round, { secrets, force: true });
     if (!after) return null;
     // 每個檔名的筆數都比送出前多，才算這次真的寫進去了。
     if (!fileNames.every(name => (after.get(name) || 0) > (baseline.get(name) || 0))) return null;
