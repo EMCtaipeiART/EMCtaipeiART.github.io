@@ -36,14 +36,20 @@ function token() {
     return h && Date.now() - Number(h.at) < 86400000 ? String(h.token || '') : '';
   } catch (e) { return ''; }
 }
-export const canUseEnergy = () => Boolean(API && me && token());
+let expiredToken = '';
+const activeToken = () => { const t = token(); return t && t !== expiredToken ? t : ''; };
+export const canUseEnergy = () => Boolean(API && me && activeToken());
 
 async function post(payload, keepalive = false) {
+  const t = activeToken();
+  const guarded = payload.action === 'pixelOfficeProgress' || (payload.action === 'officeMergeRank' && payload.op === 'save');
+  if (guarded && !t && !Object.hasOwn(payload, 'editorToken')) throw Object.assign(new Error('請先登入'), { reason: 'TOKEN_EXPIRED', refused: true });
+  if (!Object.hasOwn(payload, 'editorToken')) payload = { ...payload, editorToken: t };
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15000);
   try {
     const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(payload), cache: 'no-store', signal: stop.signal, keepalive });
     const d = await r.json();
-    if (!d.ok) throw Object.assign(new Error(d.error || '後端回覆失敗'), { refused: true });
+    if (!d.ok) { if (d.reason === 'TOKEN_EXPIRED') expiredToken = payload.editorToken || t; throw Object.assign(new Error(d.reason === 'TOKEN_EXPIRED' ? '請先登入' : (d.error || '後端回覆失敗')), { refused: true, reason: d.reason }); }
     return d;
   } finally { clearTimeout(timer); }
 }
@@ -66,7 +72,7 @@ export async function saveData(op, extra = {}) {
 const DEX_KEY = `officeMergeDex:${me}`;
 let dexBusy = false;
 export async function syncDex(seen, keepalive = false) {
-  if (!API || !me || dexBusy) return 0;
+  if (!API || !me || !activeToken() || dexBusy) return 0;
   let sent = [];
   try { sent = JSON.parse(localStorage.getItem(DEX_KEY) || '[]'); } catch (e) {}
   const keys = Object.keys(seen || {}).filter(k => DEX[k] && !sent.includes(k));
@@ -100,5 +106,5 @@ async function call(payload) {
 export function sync(state) {
   if (!API) return;
   const at = stageInfo(state);
-  return call(me && state.done > 0 ? { op: 'save', name: me, done: state.done, xp: state.xp, level: at.no, progress: at.have } : { op: 'list' });
+  return call(me && activeToken() && state.done > 0 ? { op: 'save', name: me, done: state.done, xp: state.xp, level: at.no, progress: at.have } : { op: 'list' });
 }

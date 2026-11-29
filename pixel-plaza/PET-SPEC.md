@@ -260,7 +260,7 @@ mirror= (view 在 1..3) 且 sin(rel) < 0                 // 圖是朝畫面右�
 
 - 還沒有名字時暫稱「無名小貓」（`CAT.name`）。任何同仁可提名（每人最多 2 個、1～8 字）、投票（每人 1 票，再點一次收回、點別的改投）。
 - 投票期：第一次有人打開起 **7 天**；到期票數最高者定案（同票取較早提名；完全沒票再延 3 天）。
-- 管理者（名字是 Machi）可移除不當提名、提前結算（和 `pixelOfficeUpdate` 一樣不驗證身分，只擋畫面操作）。
+- 管理者可移除不當提名、提前結算，身分由後端驗證登入憑證。
 - 後端純邏輯：`worker/src/cat-naming.ts`（測試 `worker/test/cat-naming.test.ts`），整份狀態存 `pixel_office_settings` 的 `cat:name`。
 - 前端：`catNameLoad`（啟動＋每 90 秒）、`catNameApply`（定案後換 `CAT.name` 並跳「投票結果出爐」）、`catNameHtml/catNameBind`。輸入框打字時 `keydown` 不驅動走路。
 - 名字清理：去前後空白、壓縮空白、拿掉控制字元與 `< > & " ' \` \\`。
