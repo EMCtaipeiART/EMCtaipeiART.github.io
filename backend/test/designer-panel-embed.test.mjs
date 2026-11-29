@@ -213,8 +213,8 @@ test('進站不再每 6 秒重抓整份 db.json，嵌入版也不預載歷史快
   // 以前是 ?v=時間戳 + no-store，等於每次背景刷新都重新下載 1.5 MB。
   assert.doesNotMatch(html, /fetch\(`\$\{githubJsonDatabaseUrl\}\?v=\$\{Date\.now\(\)\}`,\{cache:'no-store'\}\)/,
     '不該再用 cache-buster 重抓整份資料庫');
-  assert.match(html, /const response=await fetch\(githubJsonDatabaseUrl,\{cache:'no-cache'\}\);/,
-    '改用條件請求，內容沒變時走 304');
+  assert.match(html, /sessionRead\('sessionDatabase',githubJsonDatabaseCache\?\.revision\?\{since:githubJsonDatabaseCache.revision\}/,
+    '登入後以版本號讀取資料庫');
   // 3.8 MB 的歷史快照只在真的要看人物資料時才載。
   assert.match(js, /function ensureLevels\(\)\{if\(levelsRequested(?:\|\|.*?)?\)return;levelsRequested=true;syncLevels\(\);\}/);
   assert.match(js, /select\(null\);if\(!embedMode\)ensureLevels\(\);/, '嵌入模式進站不預載');

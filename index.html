@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- 設計需求系統 v5.0 新版首頁（正式上線，網址 index.html）。舊版保留在 legacy.html；這一頁與它共用登入（localStorage 的 designRequestEditor*）與同一個 Worker。
-     資料：案件、客戶別、人員頭像、加權表（設計種類／階段）、修改紀錄都讀公開的 backend/data/db.json；
+     資料：登入後透過 Worker 讀取案件、客戶別、人員頭像、加權表與修改紀錄；
      設計師狀態／等級稱號讀 Worker 的 pixelOfficeState；新增案件走 Worker 的 add／batchAdd，寄信走 sendCaseMail。
      畫面分成四個「頁」（不用彈窗）：board 列表、form 填寫、mail 信件編輯、detail 案件詳情。 -->
 <html lang="zh-Hant">
@@ -256,6 +256,6 @@ window.emcQuotes=[
   <div class="cell-pop" id="cellPop" hidden></div>
   <div class="toast" id="toast" role="status"></div>
 
-  <script src="site.js?v=2d956d381e"></script>
+  <script src="site.js?v=5d6ba49420"></script>
 </body>
 </html>

@@ -15,7 +15,7 @@ test('輪值標籤：只在第一位，重排後移動；休假、出國、下�
   const designers = ['Anna', 'Machi', 'Leona'];
   const state = { people: {}, pixAvatars: {} };
   const render = new Function('team', 'DESIGNERS', 'state', `
-    const $=()=>team,WORKING=new Set(['working','overtime']),STATUS_TEXT={};
+    const session=()=>({token:'test'}),$=()=>team,WORKING=new Set(['working','overtime']),STATUS_TEXT={};
     const esc=s=>String(s),headImg=()=>'<img class="head" alt="">',hoverCardHtml=()=>'';
     ${grab('renderTeam')}
     return renderTeam;
