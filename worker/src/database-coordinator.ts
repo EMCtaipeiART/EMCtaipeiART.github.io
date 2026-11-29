@@ -1,3 +1,4 @@
+import { codeGithubSource } from './code-github-source';
 import { PIXEL_DANCE_MIN_GAP_MS, PIXEL_MOVE_MIN_GAP_MS, parseDance, parseMove, sessionMatchesName } from './pixel-ws';
 import { DurableObject } from 'cloudflare:workers';
 import { getNewsTicker } from './assistant-news';
@@ -5562,7 +5563,9 @@ export class DatabaseCoordinator extends DurableObject<Env> {
   }
 
   /** 小黃讀 GitHub 更新紀錄用的 repo 設定（公開 repo，GITHUB_TOKEN 只用來提高 API 額度）。 */
-  private githubSource(): { owner: string; repo: string; branch: string; token?: string } {
+  private githubSource(): { owner: string; repo: string; branch: string; token?: string } { return codeGithubSource(this.env); }
+
+  private dataGithubSource(): { owner: string; repo: string; branch: string; token?: string } {
     const env = this.env as unknown as Record<string, string | undefined>;
     return { owner: text(env.GITHUB_OWNER) || 'EMCtaipeiART', repo: text(env.GITHUB_REPO) || 'EMCtaipeiART.github.io', branch: text(env.GITHUB_BRANCH) || 'main', token: text(env.GITHUB_TOKEN) || undefined };
   }
@@ -6023,7 +6026,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       }
       if (action === 'assistantChat') {
         const current = this.requireSession(session);
-        return await assistantChat(payload, database, current, this.ctx.storage, { apiKey: (this.env as { ANTHROPIC_API_KEY?: string }).ANTHROPIC_API_KEY, github: this.githubSource(), ...this.assistantCalendarDeps(), fileIssue: (reporter, content, suggestion) => this.fileAssistantIssue(reporter, content, suggestion) });
+        return await assistantChat(payload, database, current, this.ctx.storage, { apiKey: (this.env as { ANTHROPIC_API_KEY?: string }).ANTHROPIC_API_KEY, github: this.githubSource(), dataGithub: this.dataGithubSource(), ...this.assistantCalendarDeps(), fileIssue: (reporter, content, suggestion) => this.fileAssistantIssue(reporter, content, suggestion) });
       }
       if (action === 'assistantUsage') {
         this.requireAccess(database, session, 'database.manage');
@@ -6060,7 +6063,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       }
       if (action === 'assistantTrial') {
         const current = this.requireAccess(database, session, 'database.manage');
-        return await assistantChat({ message: payload.message }, database, current, this.ctx.storage, { apiKey: (this.env as { ANTHROPIC_API_KEY?: string }).ANTHROPIC_API_KEY, github: this.githubSource(), ...this.assistantCalendarDeps(), dryRun: true });
+        return await assistantChat({ message: payload.message }, database, current, this.ctx.storage, { apiKey: (this.env as { ANTHROPIC_API_KEY?: string }).ANTHROPIC_API_KEY, github: this.githubSource(), dataGithub: this.dataGithubSource(), ...this.assistantCalendarDeps(), dryRun: true });
       }
       if (action === 'assistantFeedback') {
         const current = this.requireSession(session);

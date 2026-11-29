@@ -89,8 +89,8 @@ export function archiveOldCases(db, archive, now, keepMonths = 3) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const scriptDir = dirname(fileURLToPath(import.meta.url));
-  const dbPath = process.env.PRIMARY_DATABASE_PATH ? resolve(process.env.PRIMARY_DATABASE_PATH) : resolve(scriptDir, '../backend/data/db.json');
-  const archivePath = process.env.ARCHIVE_BASE_PATH ? resolve(process.env.ARCHIVE_BASE_PATH) : resolve(scriptDir, '../data/database_archive.json');
+  const dbPath = process.env.PRIMARY_DATABASE_PATH ? resolve(process.env.PRIMARY_DATABASE_PATH) : resolve(process.env.DATA_ROOT || resolve(scriptDir, '..'), 'backend/data/db.json');
+  const archivePath = process.env.ARCHIVE_BASE_PATH ? resolve(process.env.ARCHIVE_BASE_PATH) : resolve(process.env.DATA_ROOT || resolve(scriptDir, '..'), 'data/database_archive.json');
   const now = process.env.NOW ? new Date(process.env.NOW) : new Date();
   const keepMonths = Number(process.env.KEEP_MONTHS) || 3;
   const db = JSON.parse(await readFile(dbPath, 'utf8')), archive = JSON.parse(await readFile(archivePath, 'utf8'));

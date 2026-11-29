@@ -612,6 +612,7 @@ export interface AssistantDeps extends CalendarDeps {
   now?: () => number;
   random?: () => number;
   github?: GithubSource;
+  dataGithub?: GithubSource;
   /** 後台「試問」：照正常流程回答，但不寫問答紀錄、不計用量、不新增待補問題。 */
   dryRun?: boolean;
   /** 答不上來時把問題寫進系統「問題回報」。 */
@@ -663,7 +664,7 @@ export async function assistantChat(
   /* 案量與找案件的資料範圍：目前資料庫＋歷史資料庫（只在被用到時才讀，同一次對話只讀一次） */
   let mergedPromise: Promise<{ rows: Row[]; ok: boolean }> | null = null;
   const mergedRows = () => (mergedPromise ||= (async () => {
-    const history = deps.github ? await loadHistoryRows(deps.github, nowMs, deps.fetchImpl) : { rows: [] as Row[], ok: false };
+    const history = deps.dataGithub ? await loadHistoryRows(deps.dataGithub, nowMs, deps.fetchImpl) : { rows: [] as Row[], ok: false };
     return { rows: mergeCaseRows(caseRows(database), history.rows), ok: history.ok };
   })());
   const withRange = (out: Row, ok: boolean): Row => ({ ...out, 資料範圍: ok ? '目前資料庫＋歷史資料庫（2023 年起）' : '只有近期資料（歷史資料庫暫時讀不到，請如實告知使用者較早的資料可能查不到）' });

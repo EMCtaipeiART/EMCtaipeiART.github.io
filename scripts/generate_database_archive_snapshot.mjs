@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { applyWeightToRow } from '../backend/weighting.mjs';
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
-const OUTPUT_PATH = process.env.ARCHIVE_OUTPUT_PATH ? resolve(process.env.ARCHIVE_OUTPUT_PATH) : resolve(SCRIPT_DIR, '../data/database_archive.json');
-const PRIMARY_DATABASE_PATH = process.env.PRIMARY_DATABASE_PATH ? resolve(process.env.PRIMARY_DATABASE_PATH) : resolve(SCRIPT_DIR, '../backend/data/db.json');
+const OUTPUT_PATH = process.env.ARCHIVE_OUTPUT_PATH ? resolve(process.env.ARCHIVE_OUTPUT_PATH) : resolve(process.env.DATA_ROOT || resolve(SCRIPT_DIR, '..'), 'data/database_archive.json');
+const PRIMARY_DATABASE_PATH = process.env.PRIMARY_DATABASE_PATH ? resolve(process.env.PRIMARY_DATABASE_PATH) : resolve(process.env.DATA_ROOT || resolve(SCRIPT_DIR, '..'), 'backend/data/db.json');
 const ARCHIVE_BASE_PATH = process.env.ARCHIVE_BASE_PATH ? resolve(process.env.ARCHIVE_BASE_PATH) : OUTPUT_PATH;
 
 const clone = value => JSON.parse(JSON.stringify(value));
