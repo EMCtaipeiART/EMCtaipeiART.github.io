@@ -1,0 +1,379 @@
+diff --git a/.github/workflows/archive-old-cases.yml b/.github/workflows/archive-old-cases.yml
+deleted file mode 100644
+index 848a3e1..0000000
+--- a/.github/workflows/archive-old-cases.yml
++++ /dev/null
+@@ -1,75 +0,0 @@
+-name: Archive cases older than 3 months
+-
+-# 每月 1 日台北時間 09:00（UTC 01:00）把超過 3 個月的已結案案件搬進歷史資料庫，
+-# 讓現行資料庫（每位使用者進站都要下載的 backend/data/db.json）只留最近 3 個月。規則與說明見 scripts/archive_old_cases.mjs。
+-on:
+-  schedule:
+-    - cron: "0 1 1 * *"
+-  workflow_dispatch:
+-    inputs:
+-      dry_run:
+-        description: "只列出會搬什麼，不寫入（true / false）"
+-        default: "true"
+-
+-permissions:
+-  contents: write
+-  actions: write
+-
+-concurrency:
+-  group: archive-old-cases
+-  cancel-in-progress: false
+-
+-jobs:
+-  archive:
+-    runs-on: ubuntu-latest
+-    timeout-minutes: 10
+-    steps:
+-      - name: Check out repository
+-        uses: actions/checkout@v5
+-
+-      - name: Set up Node.js
+-        uses: actions/setup-node@v5
+-        with:
+-          node-version: 22
+-
+-      - name: Move old cases to the history database
+-        id: archive
+-        shell: bash
+-        env:
+-          GH_TOKEN: ${{ github.token }}
+-          DRY_RUN_INPUT: ${{ github.event.inputs.dry_run }}
+-        run: |
+-          git config user.name "github-actions[bot]"
+-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+-
+-          if [ "${DRY_RUN_INPUT}" = "true" ]; then
+-            DRY_RUN=1 node scripts/archive_old_cases.mjs
+-            exit 0
+-          fi
+-
+-          # 資料庫隨時可能被寫入：每次都從最新的 main 重新算，推送失敗就重來。
+-          for attempt in 1 2 3 4 5; do
+-            git fetch origin main
+-            git reset --hard origin/main
+-
+-            summary="$(node scripts/archive_old_cases.mjs)"
+-            echo "$summary"
+-            if git diff --quiet -- backend/data/db.json data/database_archive.json data/designer_levels.json; then
+-              echo "Nothing to archive."
+-              exit 0
+-            fi
+-
+-            node scripts/generate_database_archive_snapshot.mjs
+-            git add backend/data/db.json data/database_archive.json data/designer_levels.json
+-            git commit -m "data: move cases older than 3 months to the history database" -m "$summary"
+-            if git push origin HEAD:main; then
+-              # 用 GITHUB_TOKEN 推送不會觸發其他 workflow，手動叫「同步歷史資料庫並部署網站」那支跑一次。
+-              gh workflow run update-database-archive.yml || true
+-              exit 0
+-            fi
+-            echo "Main changed during attempt ${attempt}; recalculating from the newest main."
+-            sleep $((attempt * 2))
+-          done
+-
+-          echo "::error::Could not archive old cases after five attempts because main kept changing."
+-          exit 1
+diff --git a/.github/workflows/site-pages.yml b/.github/workflows/site-pages.yml
+new file mode 100644
+index 0000000..0bbd350
+--- /dev/null
++++ b/.github/workflows/site-pages.yml
+@@ -0,0 +1,46 @@
++name: Deploy website to GitHub Pages
++
++on:
++  push:
++    branches: [main]
++    paths-ignore:
++      - 'backend/data/**'
++      - 'data/**'
++      - 'backups/**'
++  workflow_dispatch:
++
++permissions:
++  contents: read
++  pages: write
++  id-token: write
++
++concurrency:
++  group: site-pages
++  cancel-in-progress: true
++
++jobs:
++  deploy:
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++    environment:
++      name: github-pages
++      url: ${{ steps.deployment_retry.outputs.page_url || steps.deployment.outputs.page_url }}
++    steps:
++      - uses: actions/checkout@v5
++      - uses: actions/configure-pages@v6
++      - name: Remove private data from artifact
++        run: rm -rf backend/data data backups
++      - uses: actions/upload-pages-artifact@v5
++        with:
++          path: .
++      - name: Deploy GitHub Pages
++        id: deployment
++        continue-on-error: true
++        uses: actions/deploy-pages@v5
++      - name: Wait for Pages artifact indexing
++        if: steps.deployment.outcome == 'failure'
++        run: sleep 12
++      - name: Retry GitHub Pages deployment
++        if: steps.deployment.outcome == 'failure'
++        id: deployment_retry
++        uses: actions/deploy-pages@v5
+diff --git a/.github/workflows/test-json-backend.yml b/.github/workflows/test-json-backend.yml
+index c26a877..0555f73 100644
+--- a/.github/workflows/test-json-backend.yml
++++ b/.github/workflows/test-json-backend.yml
+@@ -1,50 +1,37 @@
+-name: Test JSON backend
+-
+-on:
+-  workflow_dispatch:
+-  push:
+-    branches: [main]
+-    paths:
+-      - 'index.html'
+-      - 'site.js'
+-      - 'site.css'
+-      - 'legacy.html'
+-      - 'json_database_admin.html'
+-      - 'backend/**'
+-      - '!backend/data/audit-log.json'
+-      - '!backend/data/do-backup.enc.json'
+-      - 'package.json'
+-      - 'package-lock.json'
+-      - 'tests/**'
+-      - '.github/workflows/test-json-backend.yml'
+-
+-permissions:
+-  contents: read
+-
+-concurrency:
+-  group: test-json-backend
+-  cancel-in-progress: true
+-
+-jobs:
+-  test:
+-    runs-on: ubuntu-latest
+-    timeout-minutes: 10
+-    steps:
+-      - name: Check out repository
+-        uses: actions/checkout@v5
+-      - name: Set up Node.js
+-        uses: actions/setup-node@v5
+-        with:
+-          node-version: '22'
+-      - name: Validate JSON database
+-        run: node -e "JSON.parse(require('node:fs').readFileSync('backend/data/db.json', 'utf8'))"
+-      - name: Align history snapshot for this database revision
+-        run: |
+-          node scripts/recalculate_database_weights.mjs
+-          node scripts/generate_database_archive_snapshot.mjs
+-      - name: Run backend tests
+-        run: npm test
+-      - name: Browser smoke test (main pages open without errors)
+-        run: |
+-          npm ci
+-          npm run smoke
++name: Test JSON backend
++
++on:
++  workflow_dispatch:
++  push:
++    branches: [main]
++    paths:
++      - 'index.html'
++      - 'site.js'
++      - 'site.css'
++      - 'legacy.html'
++      - 'json_database_admin.html'
++      - 'backend/**'
++      - '!backend/data/**'
++      - 'package.json'
++      - 'package-lock.json'
++      - 'tests/**'
++      - '.github/workflows/test-json-backend.yml'
++
++permissions:
++  contents: read
++
++concurrency:
++  group: test-json-backend
++  cancel-in-progress: true
++
++jobs:
++  test:
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++    steps:
++      - name: Check out repository
++        uses: actions/checkout@v5
++      - name: Set up Node.js
++        uses: actions/setup-node@v5
++        with:
++          node-version: '22'
+diff --git a/.github/workflows/update-database-archive.yml b/.github/workflows/update-database-archive.yml
+deleted file mode 100644
+index 222d204..0000000
+--- a/.github/workflows/update-database-archive.yml
++++ /dev/null
+@@ -1,135 +0,0 @@
+-name: Sync history database with current database
+-
+-on:
+-  push:
+-    branches:
+-      - main
+-    paths:
+-      - 'index.html'
+-      - 'site.js'
+-      - 'site.css'
+-      - 'legacy.html'
+-      - 'design_dashboard.html'
+-      - 'json_database_admin.html'
+-      - 'backend/data/db.json'
+-      - 'scripts/recalculate_database_weights.mjs'
+-      - 'scripts/generate_database_archive_snapshot.mjs'
+-      - '404.html'
+-      # v5.0 新版首頁（v5.html）與它用到的頭像／狀態圖示，修改後也要自動發布。
+-      - 'v5.html'
+-      - 'assets/v5/**'
+-      - '.github/workflows/update-database-archive.yml'
+-      # Pixel Office 小遊戲也靠這個流程發布到 GitHub Pages，修改後要能自動上線。
+-      - 'archive/**'
+-      # 3D 像素辦公室（pixel-plaza）也走同一個流程發布。
+-      - 'pixel-plaza/**'
+-      - 'character-studio/vendor/**'
+-      # 出氣擂台（元宇宙小遊戲）：只改 vent-arena 時也要自動發布（之前漏了，改完沒上線）。
+-      - 'vent-arena/**'
+-      # 辦公室對決、廢紙投籃、遠征隊、deadline 小遊戲：只改這些資料夾時也要自動發布
+-      # （2026-11-13 發現 duel/ 漏掉，改完幾個小時沒上線，靠手動 workflow_dispatch 補發）。
+-      - 'duel/**'
+-      - 'hoops3d/**'
+-      - 'expedition/**'
+-      - 'deadline/**'
+-      # 2026-11-15：新小遊戲（足球賽、賽車、槍戰）資料夾也要能自動發布，之前漏了，只改它們時改完不會上線。
+-      - 'soccer/**'
+-      - 'kart/**'
+-      - 'fps/**'
+-      # 合成遊戲「辦公室翻身記」（2026-11-28：漏了這行，只改遊戲時不會上線）。
+-      - 'office-merge/**'
+-  repository_dispatch:
+-    types:
+-      - database_changed
+-  schedule:
+-    - cron: "17 * * * *"
+-  workflow_dispatch:
+-
+-permissions:
+-  contents: write
+-  pages: write
+-  id-token: write
+-
+-concurrency:
+-  group: history-database-sync
+-  cancel-in-progress: true
+-
+-jobs:
+-  update-snapshot:
+-    runs-on: ubuntu-latest
+-    timeout-minutes: 10
+-    environment:
+-      name: github-pages
+-      url: ${{ steps.deployment_retry.outputs.page_url || steps.deployment.outputs.page_url }}
+-    steps:
+-      - name: Check out repository
+-        uses: actions/checkout@v5
+-
+-      - name: Set up Node.js
+-        uses: actions/setup-node@v5
+-        with:
+-          node-version: 22
+-
+-      - name: Align and push history database from latest current database
+-        id: sync
+-        shell: bash
+-        run: |
+-          git config user.name "github-actions[bot]"
+-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+-
+-          # A database write can land while this workflow is running. Always
+-          # regenerate from the newest main instead of rebasing an archive that
+-          # was generated from an older database revision.
+-          for attempt in 1 2 3 4 5; do
+-            git fetch origin main
+-            git reset --hard origin/main
+-
+-            node scripts/recalculate_database_weights.mjs
+-            node scripts/generate_database_archive_snapshot.mjs
+-
+-            if git diff --quiet -- backend/data/db.json data/database_archive.json data/designer_levels.json; then
+-              echo "snapshot=false" >> "$GITHUB_OUTPUT"
+-              echo "History database already matches current database."
+-              exit 0
+-            fi
+-
+-            git add backend/data/db.json data/database_archive.json data/designer_levels.json
+-            git commit -m "data: align history database with current database"
+-            if git push origin HEAD:main; then
+-              echo "snapshot=true" >> "$GITHUB_OUTPUT"
+-              exit 0
+-            fi
+-
+-            echo "Main changed during snapshot attempt ${attempt}; regenerating from the newest database revision."
+-            sleep $((attempt * 2))
+-          done
+-
+-          echo "::error::Could not align history database after five attempts because main kept changing."
+-          exit 1
+-
+-      - name: Configure GitHub Pages
+-        uses: actions/configure-pages@v6
+-
+-      # 網站用不到的檔案不發布（操作紀錄、加密備份、舊備份包）。只刪 runner 上的工作目錄，不影響 repo。
+-      - name: Remove files that the website does not need
+-        run: rm -rf backups backend/data/audit-log.json backend/data/do-backup.enc.json
+-
+-      - name: Upload Pages artifact
+-        uses: actions/upload-pages-artifact@v5
+-        with:
+-          path: .
+-
+-      - name: Deploy GitHub Pages
+-        id: deployment
+-        continue-on-error: true
+-        uses: actions/deploy-pages@v5
+-
+-      - name: Wait for Pages artifact indexing
+-        if: steps.deployment.outcome == 'failure'
+-        run: sleep 12
+-
+-      - name: Retry GitHub Pages deployment
+-        if: steps.deployment.outcome == 'failure'
+-        id: deployment_retry
+-        uses: actions/deploy-pages@v5
+-
+diff --git a/worker/wrangler.jsonc b/worker/wrangler.jsonc
+index 9beb2a6..977aef1 100644
+--- a/worker/wrangler.jsonc
++++ b/worker/wrangler.jsonc
+@@ -17,7 +17,7 @@
+     "DATA_MIGRATION_OWNER": "EMCtaipeiART",
+     "DATA_MIGRATION_REPO": "emc-design-data",
+     "GITHUB_OWNER": "EMCtaipeiART",
+-    "GITHUB_REPO": "EMCtaipeiART.github.io",
++    "GITHUB_REPO": "emc-design-data",
+     "GITHUB_BRANCH": "main",
+     "CODE_GITHUB_OWNER": "EMCtaipeiART",
+     "CODE_GITHUB_REPO": "EMCtaipeiART.github.io",

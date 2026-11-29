@@ -3432,6 +3432,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
   /** 把到期（或被移除）、還沒備份的動態存到 Google Drive（設計師資料夾/限時動態/）。
    * 每分鐘由排程呼叫；備份成功才清掉內容，失敗 5 分鐘後再試。後台 REELS 的連結會換成 Drive 上的備份。 */
   async runPixelOfficeStoryBackup(nowMs = Date.now(), limit = 3): Promise<Row> {
+    if (this.env.MAINTENANCE_MODE === 'on') return { status: 'maintenance' };
     const scriptUrl = text(this.env.UPLOAD_APPS_SCRIPT_URL);
     const serviceKey = text(this.env.NAS_WATCHER_API_KEY);
     if (!scriptUrl || !serviceKey) return { ok: true, skipped: 'not-configured' };
@@ -4177,6 +4178,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     session: SessionRecord | null,
     mutator: (draft: DatabaseSnapshot) => MutatorResult | Promise<MutatorResult>
   ): Promise<ApiResult> {
+    if (this.env.MAINTENANCE_MODE === 'on') return { ok: false, reason: 'MAINTENANCE', error: '系統維護中，請稍後再試' };
     return this.serialized(async () => {
       let stored = this.storedSnapshot();
       if (!stored) {
@@ -4334,6 +4336,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         draft.tables['設定'].rows.push(newRow);
         return { result: { ok: true, action: 'erp-login-register' }, changedTables: ['設定'] };
       });
+      if (!created.ok) return created;
       stored = await this.snapshot();
       row = settingsRow(stored.database, account);
       if (!created.ok || !row) throw new Error('ERP 帳號建立失敗');
@@ -4482,6 +4485,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
 
   /** 透過 Gmail API 寄出案件信件（限第一次，該案件已經有信件串就拒絕，請改用回信）。 */
   private async sendCaseMail(payload: ApiPayload, database: DatabaseSnapshot, session: SessionRecord | null): Promise<ApiResult> {
+    if (this.env.MAINTENANCE_MODE === 'on') return { ok: false, reason: 'MAINTENANCE', error: '系統維護中，請稍後再試' };
     // 「合併信件」會把批次新增拆出來的好幾筆案件打包成一封寄出，所以這裡接受 caseIds 陣列；
     // 只有一筆時跟原本完全一樣。寄出後同一條 Gmail 討論串會綁到每一筆案件上，之後不論從哪一筆
     // 按「回信」，開的都是同一條討論串（本來就是同一件事的往來）。
@@ -4622,7 +4626,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       { headers: { Authorization: `Bearer ${accessToken}` } }
     );
     if (!verifyResponse.ok) return { ok: false, action: 'bindExistingThread', error: '找不到這條 Gmail 信件串，請重新搜尋或確認 Message-ID' };
-    await this.mutate('bindExistingThread', current, draft => {
+    const result = await this.mutate('bindExistingThread', current, draft => {
       const target = draft.tables.database.rows.find(item => text(item['案件編號']) === caseId);
       if (!target) throw new Error('找不到案件資料');
       if (text(target['Gmail信件串ID'])) throw new Error('此案件已經有 Gmail 信件串');
@@ -4630,6 +4634,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       target['Gmail寄件帳號'] = current.account;
       return { result: { ok: true, action: 'bindExistingThread' }, changedTables: ['database'] };
     });
+    if (!result.ok) return result;
     return { ok: true, action: 'bindExistingThread', threadId };
   }
 
@@ -5515,6 +5520,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
   }
 
   async runBackup(force = false): Promise<{ status: string; notebook?: number; assignments?: number }> {
+    if (this.env.MAINTENANCE_MODE === 'on') return { status: 'maintenance' };
     const key = await this.notebookKey();
     if (!key) return { status: 'no-key' };
     await this.notebookEncryptAll();
@@ -5586,7 +5592,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
   async runAuditFlush(force = false): Promise<{ queued: number; written: number }> {
     if (this.auditFlushing) return { queued: 0, written: 0 };
     const queue = (await this.ctx.storage.get<AuditEntry[]>('auditQueue')) || [];
-    if (!queue.length) return { queued: 0, written: 0 };
+    if (!queue.length || this.env.MAINTENANCE_MODE === 'on') return { queued: queue.length, written: 0 };
     const oldest = Date.parse(queue[0].t) || 0;
     if (!force && queue.length < 50 && Date.now() - oldest < 5 * 60 * 1000) return { queued: queue.length, written: 0 };
     this.auditFlushing = true;
@@ -5617,6 +5623,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     this.ctx.storage.sql.exec('INSERT OR IGNORE INTO _sql_schema_migrations(version, applied_at) VALUES (?, ?)', 100, new Date().toISOString());
   }
   async runScheduledDispatch(): Promise<{ processed: number; sent: number; failed: number }> {
+    if (this.env.MAINTENANCE_MODE === 'on') return { processed: 0, sent: 0, failed: 0 };
     try { await this.fixUrgentDetailsOnce(); } catch (error) { console.warn('fixUrgentDetails failed', error); }
     const staleBefore = new Date(Date.now() - 10 * 60 * 1000).toISOString();
     this.ctx.storage.sql.exec(
@@ -5904,6 +5911,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
 
   private async handleCore(actionValue: string, payload: ApiPayload = {}, context: RequestContext): Promise<ApiResult> {
     const action = text(actionValue || payload.action || 'list');
+    if (this.env.MAINTENANCE_MODE === 'on' && ['pixelOfficeStoryAdd', 'pixelOfficeStoryReact', 'pixelOfficeStoryComment', 'pixelOfficeStoryView', 'pixelOfficeStoryRemove', 'backupReplyInlineImages'].includes(action)) return { ok: false, reason: 'MAINTENANCE', error: '系統維護中，請稍後再試' };
     try {
       // 只問目前的資料版本號：直接用 SQL 取 JSON 裡的 revision，不載入、不解析整份 1.2 MB 資料庫。前台背景輪詢用這個判斷有沒有新資料。
       if (action === 'publicRevision') {
@@ -7721,6 +7729,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         changedTables: [settingsChanged ? '設定' : '', permissionChanged ? '帳號權限' : ''].filter(Boolean)
       };
     });
+    if (!result.ok) return result;
     if (loginMethod === '密碼' && preparedHash) this.setLocalPasswordHash(account, preparedHash);
     else if (loginMethod !== '密碼') this.ctx.storage.sql.exec('DELETE FROM local_password_accounts WHERE account = ?', account);
     return result;
@@ -7756,6 +7765,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         changedTables: ['設定', '帳號權限', ...(deletedReels ? ['reels'] : [])]
       };
     });
+    if (!result.ok) return result;
     this.deleteAccountPrivateState(account);
     return result;
   }

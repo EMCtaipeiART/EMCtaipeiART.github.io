@@ -1,0 +1,159 @@
+diff --git a/backend/test/backend.test.mjs b/backend/test/backend.test.mjs
+index b9e2ddd..5dfa74f 100644
+--- a/backend/test/backend.test.mjs
++++ b/backend/test/backend.test.mjs
+@@ -98,3 +98,3 @@ test('404 page resolves short links through the API; the old static short link i
+   await assert.rejects(readFile(path.join(root, 'data', 'short_link_index.json'), 'utf8'), /ENOENT/);
+-  const db = JSON.parse(await readFile(path.join(root, 'backend', 'data', 'db.json'), 'utf8'));
++  const db = JSON.parse(await readFile(path.join(root, 'tests', 'fixtures', 'database.json'), 'utf8'));
+   assert.ok(Array.isArray(db.tables['短連結']?.rows ?? []), '短連結資料表存在（內容是使用者建立的真實資料，不在此斷言）');
+@@ -1239,4 +1239,4 @@ test('archive snapshot and dashboard use JSON database sources only', async () =
+   const indexHtml = await readFile(new URL('../../legacy.html', import.meta.url), 'utf8');
+-  const database = JSON.parse(await readFile(new URL('../data/db.json', import.meta.url), 'utf8'));
+-  const archive = JSON.parse(await readFile(new URL('../../data/database_archive.json', import.meta.url), 'utf8'));
++  const database = JSON.parse(await readFile(new URL('../../tests/fixtures/database.json', import.meta.url), 'utf8'));
++  const archive = JSON.parse(await readFile(new URL('../../tests/fixtures/database_archive.json', import.meta.url), 'utf8'));
+   assert.match(generator, /backend\/data\/db\.json/);
+diff --git a/tests/fixtures/database.json b/tests/fixtures/database.json
+new file mode 100644
+index 0000000..b35e45d
+--- /dev/null
++++ b/tests/fixtures/database.json
+@@ -0,0 +1,44 @@
++{
++  "schemaVersion": 1,
++  "revision": 1,
++  "tables": {
++    "database": {
++      "headers": [
++        "案件編號",
++        "客戶別",
++        "專案名稱",
++        "設計負責人"
++      ],
++      "rows": [
++        {
++          "案件編號": "99010001",
++          "客戶別": "Example client",
++          "專案名稱": "Example project",
++          "設計負責人": "Example Designer"
++        }
++      ]
++    },
++    "設定": {
++      "headers": [
++        "部門",
++        "組別",
++        "名字",
++        "顯示名",
++        "帳號"
++      ],
++      "rows": [
++        {
++          "部門": "設計部",
++          "組別": "Example",
++          "名字": "Example Designer",
++          "顯示名": "Example Designer",
++          "帳號": "fixture@example.invalid"
++        }
++      ]
++    },
++    "短連結": {
++      "headers": [],
++      "rows": []
++    }
++  }
++}
+diff --git a/tests/fixtures/database_archive.json b/tests/fixtures/database_archive.json
+new file mode 100644
+index 0000000..228ce0e
+--- /dev/null
++++ b/tests/fixtures/database_archive.json
+@@ -0,0 +1,19 @@
++{
++  "rowCount": 1,
++  "rows": [
++    {
++      "案件編號": "99010001",
++      "客戶別": "Example client",
++      "專案名稱": "Example project",
++      "設計負責人": "Example Designer"
++    }
++  ],
++  "sources": {
++    "archiveBase": {
++      "mode": "preserve-history-and-sync-primary-database-deletions"
++    }
++  },
++  "currentDatabaseRowKeys": [
++    "99010001"
++  ]
++}
+diff --git a/tests/smoke/smoke.mjs b/tests/smoke/smoke.mjs
+index c88946f..597a35a 100644
+--- a/tests/smoke/smoke.mjs
++++ b/tests/smoke/smoke.mjs
+@@ -33,3 +33,3 @@ const base = `http://127.0.0.1:${server.address().port}`;
+ 
+-const fixture = JSON.parse(fs.readFileSync(path.join(root, 'backend/data/db.json'), 'utf8'));
++const fixture = JSON.parse(fs.readFileSync(path.join(root, 'tests/fixtures/database.json'), 'utf8'));
+ const calls = [];
+@@ -40,3 +40,7 @@ const apiReply = (body) => {
+   if (!['login', 'verifyToken'].includes(action) && payload.editorToken !== 'smoke-token') return { ok: false, reason: 'TOKEN_EXPIRED' };
+-  const ok = (extra = {}) => ({ ok: true, action, ...extra });
++  const ok = (extra = {}) => {
++    if (action === 'login') extra.settings.department = '\u8a2d\u8a08\u90e8';
++    if (action === 'verifyToken') extra.access.capabilities.push('request.status');
++    return { ok: true, action, ...extra };
++  };
+   switch (action) {
+diff --git a/tools/admin-startup-bench.mjs b/tools/admin-startup-bench.mjs
+index 425f1ed..d2d6fcd 100644
+--- a/tools/admin-startup-bench.mjs
++++ b/tools/admin-startup-bench.mjs
+@@ -29,3 +29,3 @@ const chrome = process.env.CHROME_PATH || (process.platform === 'darwin' ? '/App
+ 
+-const DB = JSON.parse(fs.readFileSync(path.join(ROOT, 'backend/data/db.json'), 'utf8'));
++const DB = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/database.json'), 'utf8'));
+ const types = { '.html': 'text/html;charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml' };
+diff --git a/worker/src/database-coordinator.ts b/worker/src/database-coordinator.ts
+index cdbff16..266c5e9 100644
+--- a/worker/src/database-coordinator.ts
++++ b/worker/src/database-coordinator.ts
+@@ -6015,2 +6015,11 @@ export class DatabaseCoordinator extends DurableObject<Env> {
+ 
++      if (['bundle', 'listModificationRecords'].includes(action)) {
++        const apiKey = text(payload.serviceKey || payload.apiKey);
++        const nasAuthorized = Boolean(apiKey && this.env.NAS_WATCHER_API_KEY) && await secureEqual(apiKey, this.env.NAS_WATCHER_API_KEY);
++        if (!nasAuthorized) {
++          const failure = this.sessionReadFailure(database, session, action);
++          if (failure) return failure;
++        }
++      }
++
+       if (['sessionDatabase', 'sessionDataFile', 'publicDatabase', 'list', 'recent', 'statsData', 'listCustomers', 'listDesignerProfiles', 'listIssueReports', 'listReels', 'pixelOfficeDesigners', 'reportIssue'].includes(action)) {
+diff --git a/worker/test/index.test.ts b/worker/test/index.test.ts
+index 0a6a696..cb1e99b 100644
+--- a/worker/test/index.test.ts
++++ b/worker/test/index.test.ts
+@@ -6107,3 +6107,9 @@ describe('protected reads', () => {
+     for (const action of actions.filter(a => a !== 'reportIssue')) expect(await api({ action }, token)).toMatchObject({ ok: true });
+-    for (const action of ['bundle', 'listModificationRecords']) expect(await api({ action })).toMatchObject({ ok: true });
++    for (const action of ['bundle', 'listModificationRecords']) {
++      expect(await api({ action })).toMatchObject({ ok: false, reason: 'TOKEN_EXPIRED' });
++      expect(await api({ action, serviceKey: 'wrong' })).toMatchObject({ ok: false, reason: 'TOKEN_EXPIRED' });
++      expect(await api({ action }, token)).toMatchObject({ ok: true });
++      expect(await api({ action, serviceKey: 'test-nas-watcher-key' })).toMatchObject({ ok: true });
++      expect(await api({ action, apiKey: 'test-nas-watcher-key' })).toMatchObject({ ok: true });
++    }
+   });
+@@ -6175,3 +6181,3 @@ describe('protected reads', () => {
+     await runInDurableObject(stub, async (_, state) => { state.storage.sql.exec('UPDATE sessions SET expires_at = 1'); });
+-    for (const action of ['sessionDatabase', 'sessionDataFile']) expect(await api({ action }, token)).toMatchObject({ ok: false, reason: 'TOKEN_EXPIRED' });
++    for (const action of ['sessionDatabase', 'sessionDataFile', 'bundle', 'listModificationRecords']) expect(await api({ action }, token)).toMatchObject({ ok: false, reason: 'TOKEN_EXPIRED' });
+     const valid = await seedSession('test.user@emctaipei.com');
+@@ -6182,3 +6188,3 @@ describe('protected reads', () => {
+     });
+-    for (const action of ['sessionDatabase', 'sessionDataFile', 'publicDatabase', 'list', 'recent', 'statsData', 'listCustomers', 'listDesignerProfiles', 'listIssueReports', 'listReels', 'pixelOfficeDesigners', 'reportIssue']) expect(await api({ action }, valid)).toMatchObject({ ok: false, reason: 'ACCOUNT_DISABLED' });
++    for (const action of ['sessionDatabase', 'sessionDataFile', 'bundle', 'listModificationRecords', 'publicDatabase', 'list', 'recent', 'statsData', 'listCustomers', 'listDesignerProfiles', 'listIssueReports', 'listReels', 'pixelOfficeDesigners', 'reportIssue']) expect(await api({ action }, valid)).toMatchObject({ ok: false, reason: 'ACCOUNT_DISABLED' });
+   });
