@@ -13,6 +13,8 @@
   "vars": {
     "ENVIRONMENT": "production",
     "ALLOWED_ORIGINS": "https://emctaipeiart.github.io,https://emc-art.com,https://go.emc-art.com,http://127.0.0.1:8787,http://localhost:8787",
+    "DATA_MIGRATION_OWNER": "EMCtaipeiART",
+    "DATA_MIGRATION_REPO": "emc-design-data",
     "GITHUB_OWNER": "EMCtaipeiART",
     "GITHUB_REPO": "EMCtaipeiART.github.io",
     "GITHUB_BRANCH": "main",

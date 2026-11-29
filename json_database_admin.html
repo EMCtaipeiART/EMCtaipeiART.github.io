@@ -1702,11 +1702,12 @@
       const head='<tr><th>人員</th><th>目前狀態</th><th>設定來源</th><th>起算時間</th><th>行事曆判斷</th><th>人資假單</th><th>電腦心跳</th><th>說明</th></tr>';
       const body=d.people.map(p=>'<tr><td><b>'+esc(p.name)+'</b></td><td>'+esc(DIAG_STATUS[p.status]||p.status||'—')+'</td><td>'+esc(DIAG_SOURCE[p.source]||p.source||'—')+'</td><td>'+esc(diagTime(p.since))+'</td><td>'+esc(p.calendarSays?(DIAG_STATUS[p.calendarSays]||p.calendarSays):'（沒有特殊狀態）')+'</td><td>'+(p.femasLeaves.length?p.femasLeaves.map(l=>'<div'+(l.activeNow?' style="font-weight:800;color:#b45309"':'')+'>'+esc(diagTime(l.start))+' ～ '+esc(diagTime(l.end))+(l.activeNow?'（現在有效）':'')+'</div>').join(''):'—')+'</td><td>'+(diagHeartbeat(p))+'</td><td style="min-width:260px;white-space:normal">'+esc(diagVerdict(p))+'</td></tr>').join('');
       const ls=d.lastSync;
-      $('view').innerHTML='<div class="table-wrap"><table class="perm-table"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div>'
+      $('view').innerHTML='<div class="notice"><button type="button" class="btn" onclick="checkDataRepoWrite()">測試新資料儲存庫寫入</button> <span id="dataRepoWriteResult"></span></div><div class="table-wrap"><table class="perm-table"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div>'
         +'<div class="notice" style="margin-top:12px;line-height:1.8;display:block"><b>最近一次行事曆同步：</b>'+(ls?esc(diagTime(ls.at))+'｜休假 '+esc((ls.leave||[]).join('、')||'無')+'｜會議 '+esc((ls.meeting||[]).join('、')||'無')+'｜讀不到行事曆 '+esc((ls.unreadable||[]).join('、')||'無')+(ls.error?'｜錯誤：'+esc(ls.error):''):'尚無紀錄')
         +'<br><b>人資假單：</b>'+(d.femas.configured?(d.femas.ok?'讀取正常，共 '+d.femas.events+' 筆':'讀取失敗：'+esc(d.femas.error)):'後端尚未設定人資假單連結')+'（上次更新 '+esc(diagTime(d.femas.cachedAt))+'）'
         +'<br><small>這裡不顯示行事曆活動的標題或內容，只能看出「是行事曆還是假單」造成目前狀態。</small></div>';
     }
+    async function checkDataRepoWrite(){const el=$('dataRepoWriteResult');el.textContent='測試中…';try{const d=await request('',{method:'POST',body:JSON.stringify({action:'dataRepoWriteCheck'})});el.textContent='寫入成功：'+d.repo+'（私人），'+d.checkedAt}catch(error){el.textContent='測試失敗：'+(error.message||error)}}
     async function showDiag(){
       rememberAdminTool('diag');leaveCoin();auditMode=true;auditView='diag';renderTabs();
       $('tableTitle').textContent='狀態與心跳診斷';$('tableSubtitle').textContent='頭像上的人物狀態是誰、依據什麼設定的，以及每位設計師電腦的心跳（每 30 秒自動更新）';

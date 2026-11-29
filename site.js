@@ -1401,6 +1401,7 @@
     document.addEventListener('dragend',()=>{if(state.nb)state.nb.dragCat=null;document.querySelectorAll('.nt-tab.is-dragging,.nt-tab.drop-l,.nt-tab.drop-r').forEach(x=>x.classList.remove('is-dragging','drop-l','drop-r'))});
     document.addEventListener('keydown',e=>{const m=$('nbModal');if(m&&!m.hidden&&e.key==='Escape')nbCloseEditor()});
     function openExt(k){
+      if(k==='issues'&&!loggedIn()){toast('請先登入後再回報問題',true);startLogin();return}
       if(k==='reloadall'){if(!confirm('發布更新？線上的人會在不打斷填寫的情況下自動重新整理，沒上線的人上線後也會自動更新。'))return;if(window.__relBusy)return;window.__relBusy=true;setTimeout(()=>{window.__relBusy=false},30000);api('forceReload').then(r=>{if(r.throttled){toast('剛剛已經發布過更新了，請 30 秒後再按');return}toast(`已發布更新：${r.sent} 個連線收到通知，沒上線的人上線後會自動更新`);relSet(r.release);setTimeout(()=>forceReloadNow(r.release),1500)}).catch(e=>toast(e.message,true));return}
       if(k==='owner'){openOwner();return}
       if(k==='calendar'){state.form=null;state.mail=null;state.editing=false;closeCal();show('calendar');return}
@@ -3857,7 +3858,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
 
     /* ---------- 問題回報（整頁；沿用舊網站的回報列表、狀態管理與送出） ---------- */
     const ISSUE_STATUSES=['回報中','評估中','處理中','已完成','已否決'];
-    const issues={list:[],loading:false,loaded:false,error:''};
+    const issues={list:[],loading:false,loaded:false,error:'',draft:{c:'',s:''}};
     const isIssueManager=()=>acc('issue.manage',isAdminAcct());
     const normIssue=(r,n)=>{const st=ISSUE_STATUSES.includes(String(r['狀態']||'').trim())?String(r['狀態']).trim():'回報中';return {rowNumber:Number(r.rowNumber||n)||0,'姓名':String(r['姓名']||''),'時間':String(r['時間']||''),'內容':String(r['內容']||''),'修改建議':String(r['修改建議']||''),'狀態':st,'狀態更改時間':String(r['狀態更改時間']||r[st]||r['時間']||''),'管理者回覆':String(r['管理者回覆']||''),'回覆時間':String(r['回覆時間']||'')}};
     async function loadIssues(force){
@@ -3892,8 +3893,8 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     function renderIssuesPage(keepForm){
       if(issues.loaded&&state.view==='issues'&&isIssueManager())updateIssueDot(issues.list);
       const stage=$('stage');
-      let draft={c:'',s:''};if(keepForm||$('issueForm')){const f=$('issueForm');if(f)draft={c:f.elements.content.value,s:f.elements.suggestion.value}}
-      const canReport=!loggedIn()||acc('issue.report',true);
+      let draft=issues.draft;if(keepForm||$('issueForm')){const f=$('issueForm');if(f)draft={c:f.elements.content.value,s:f.elements.suggestion.value}}
+      const canReport=loggedIn()&&acc('issue.report',true);
       stage.innerHTML=`<div class="page"><div class="page-top"><div><h2 class="page-title">問題回報${issues.list.length?` <small style="font-weight:700;color:var(--muted)">(${issues.list.length})</small>`:''}</h2><p class="page-sub">回報使用上遇到的問題或建議；管理者可以更新處理狀態。</p></div></div>
         ${canReport?`<form class="issue-form" id="issueForm"><label class="field"><span class="label">內容 <b>*</b></span><textarea class="input" name="content" maxlength="300" placeholder="請描述遇到的問題" required style="padding:10px 14px;min-height:100px">${esc(draft.c)}</textarea><span class="issue-count" data-issue-count="content">${draft.c.length}/300</span></label><label class="field"><span class="label">修改建議 <small>（選填）</small></span><textarea class="input" name="suggestion" maxlength="300" placeholder="希望怎麼調整或改善" style="padding:10px 14px;min-height:100px">${esc(draft.s)}</textarea><span class="issue-count" data-issue-count="suggestion">${draft.s.length}/300</span></label><div class="form-actions"><button type="submit" class="btn primary" id="issueSubmit">送出</button></div></form>`:'<div class="notice">此帳號沒有新增問題回報的權限。</div>'}
         <h3 class="issue-list-title">回報列表</h3><div class="issue-list" id="issueList">${issuesListHtml()}</div></div>`;
@@ -3902,12 +3903,14 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     async function submitIssue(form){
       const content=form.elements.content.value.trim(),suggestion=form.elements.suggestion.value.trim();
       if(!content){toast('請填寫問題內容',true);return}
-      if(loggedIn()&&!acc('issue.report',true)){toast('此帳號沒有新增問題回報的權限',true);return}
+      if(!loggedIn()){toast('請先登入後再回報問題',true);startLogin();return}
+      if(!acc('issue.report',true)){toast('此帳號沒有新增問題回報的權限',true);return}
+      issues.draft={c:content,s:suggestion};
       const s=session(),reporter=s.name||s.user||selfAccount()||'未登入',b=$('issueSubmit');b.disabled=true;b.textContent='送出中…';
       try{
         const data=await api('reportIssue',{report:{name:reporter,content,suggestion}});
         if(data.row){const c=normIssue(data.row,data.rowNumber);issues.list=[c,...issues.list.filter(x=>x.rowNumber!==c.rowNumber)]}else issues.loaded=false;
-        toast('問題回報已送出，謝謝回報');form.reset();renderIssuesPage();if(!issues.loaded)loadIssues(true);
+        toast('問題回報已送出，謝謝回報');issues.draft={c:'',s:''};form.reset();renderIssuesPage();if(!issues.loaded)loadIssues(true);
       }catch(err){toast(`問題回報送出失敗：${err.message}`,true);b.disabled=false;b.textContent='送出'}
     }
     async function changeIssueStatus(sel){

@@ -5865,6 +5865,43 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     return result;
   }
 
+  private sessionReadFailure(database: DatabaseSnapshot, session: SessionRecord | null, action: string): ApiResult | null {
+    if (!session) return { ok: false, action, reason: 'TOKEN_EXPIRED', error: '請先登入後再讀取資料' };
+    const account = canonicalAccount(session.account || session.user);
+    const permission = database.tables['帳號權限']?.rows.find(row => canonicalAccount(row['帳號']) === account);
+    if (accessProfile(database, session).status === '停用' || text(permission?.['狀態']) === '停用') {
+      return { ok: false, action, reason: 'ACCOUNT_DISABLED', error: '帳號已停用' };
+    }
+    return null;
+  }
+
+  private async dataRepoWriteCheck(action: string): Promise<ApiResult> {
+    const owner = text(this.env.DATA_MIGRATION_OWNER), name = text(this.env.DATA_MIGRATION_REPO), token = text(this.env.GITHUB_TOKEN);
+    const repo = owner + '/' + name, checkedAt = new Date().toISOString();
+    if (!owner || !name || !token) return { ok: false, action, error: '資料儲存庫設定或 GitHub 憑證不足（HTTP 請求未發出）' };
+    const base = 'https://api.github.com/repos/' + encodeURIComponent(owner) + '/' + encodeURIComponent(name);
+    const headers = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'User-Agent': 'EMC-data-write-check', 'Content-Type': 'application/json' };
+    try {
+      const info = await fetch(base, { headers });
+      if (!info.ok) return { ok: false, action, error: '讀取儲存庫失敗（HTTP ' + info.status + '）' };
+      const metadata = await info.json() as { private?: boolean };
+      if (metadata.private !== true) return { ok: false, action, error: '儲存庫不是私人儲存庫，拒絕寫入（HTTP ' + info.status + '）', repo, private: false, checkedAt };
+      const url = base + '/contents/.write-check.json';
+      const existing = await fetch(url, { headers });
+      let sha: string | undefined;
+      if (existing.ok) { const file = await existing.json() as { sha?: string }; sha = file.sha; if (!sha) return { ok: false, action, error: '讀取檔案 SHA 失敗（HTTP ' + existing.status + '）' }; }
+      else if (existing.status !== 404) return { ok: false, action, error: '讀取檢查檔失敗（HTTP ' + existing.status + '）' };
+      const content = btoa(JSON.stringify({ checkedAt }));
+      const put = await fetch(url, { method: 'PUT', headers, body: JSON.stringify({ message: 'Check data repository write access', content, ...(sha ? { sha } : {}) }) });
+      if (!put.ok) return { ok: false, action, error: '寫入檢查檔失敗（HTTP ' + put.status + '）' };
+      const verify = await fetch(url, { headers });
+      if (!verify.ok) return { ok: false, action, error: '讀回檢查檔失敗（HTTP ' + verify.status + '）' };
+      const file = await verify.json() as { content?: string };
+      if (!file.content || atob(file.content.replace(/\s/g, '')) !== JSON.stringify({ checkedAt })) return { ok: false, action, error: '讀回檢查檔內容不符（HTTP ' + verify.status + '）' };
+      return { ok: true, action, repo, private: true, checkedAt };
+    } catch { return { ok: false, action, error: '資料儲存庫連線或回應處理失敗（HTTP 無法取得狀態）' }; }
+  }
+
   private async handleCore(actionValue: string, payload: ApiPayload = {}, context: RequestContext): Promise<ApiResult> {
     const action = text(actionValue || payload.action || 'list');
     try {
@@ -5961,13 +5998,18 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       const session = await this.sessionFor(payload);
       const baseUrl = text(payload.supplementBaseUrl) || context.baseUrl;
 
+      if (action === 'dataRepoWriteCheck') {
+        const failure = this.sessionReadFailure(database, session, action);
+        if (failure) return failure;
+        this.requireAccess(database, session, 'database.manage');
+        return await this.dataRepoWriteCheck(action);
+      }
+
+      if (['sessionDatabase', 'sessionDataFile', 'publicDatabase', 'list', 'recent', 'statsData', 'listCustomers', 'listDesignerProfiles', 'listIssueReports', 'listReels', 'pixelOfficeDesigners', 'reportIssue'].includes(action)) {
+        const failure = this.sessionReadFailure(database, session, action);
+        if (failure) return failure;
+      }
       if (action === 'sessionDatabase' || action === 'sessionDataFile') {
-        if (!session) return { ok: false, action, reason: 'TOKEN_EXPIRED', error: '請先登入後再讀取資料' };
-        const account = canonicalAccount(session.account || session.user);
-        const permission = database.tables['帳號權限']?.rows.find(row => canonicalAccount(row['帳號']) === account);
-        if (accessProfile(database, session).status === '停用' || text(permission?.['狀態']) === '停用') {
-          return { ok: false, action, reason: 'ACCOUNT_DISABLED', error: '帳號已停用' };
-        }
         if (action === 'sessionDatabase') {
           if (Number(payload.since) === database.revision && database.revision > 0) return { ok: true, action, revision: database.revision, unchanged: true };
           return { ok: true, action, revision: database.revision, database: { schemaVersion: database.schemaVersion, revision: database.revision, createdAt: database.createdAt, updatedAt: database.updatedAt, tables: database.tables } };
@@ -6906,7 +6948,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       return result;
     }
     if (action === 'reportIssue') {
-      if (session) this.requireAccess(database, session, 'issue.report');
+      this.requireAccess(database, session, 'issue.report');
       const report = asRow(payload.report || payload.row || payload.data || payload);
       const content = text(report.content || report['內容']), suggestion = text(report.suggestion || report['修改建議']);
       if (!content || content.length > 300 || suggestion.length > 300) throw new Error('問題內容必填，內容與修改建議不得超過 300 字');

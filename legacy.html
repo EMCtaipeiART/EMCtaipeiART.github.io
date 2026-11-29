@@ -12078,7 +12078,7 @@ async function loadIssueReports({background=false}={}){
   }
   if(loadId===issueReportsLoadId){const shouldRender=!$('#issueReportModal')?.hidden&&(changed||issueReportsLoading); issueReportsLoading=false; if(shouldRender)renderIssueReports(); if(changed)renderNotifications()}
 }
-function openIssueReportModal(){closeFilters(); const modal=$('#issueReportModal'), form=$('#issueReportForm'); if(!modal||!form)return; form.reset(); form.querySelectorAll('textarea').forEach(updateIssueReportCount); modal.style.removeProperty('display'); modal.hidden=false; renderIssueReports(); loadIssueReports({background:Boolean(issueReports.length)}); setTimeout(()=>form.elements.content?.focus?.(),40)}
+function openIssueReportModal(preserve=false){if(!isLoggedIn()&&!preserve){alert('請先登入後再回報問題');return}closeFilters(); const modal=$('#issueReportModal'), form=$('#issueReportForm'); if(!modal||!form)return; form.reset(); form.querySelectorAll('textarea').forEach(updateIssueReportCount); modal.style.removeProperty('display'); modal.hidden=false; renderIssueReports(); loadIssueReports({background:Boolean(issueReports.length)}); setTimeout(()=>form.elements.content?.focus?.(),40)}
 function closeIssueReportModal(){const modal=$('#issueReportModal'); if(!modal)return; document.activeElement?.blur?.(); modal.hidden=true; modal.style.display='none'; setTimeout(()=>modal.style.removeProperty('display'),120)}
 async function changeIssueReportStatus(event){
   const select=event.target.closest('.issue-report-status'); if(!select)return;
@@ -12093,7 +12093,8 @@ async function changeIssueReportStatus(event){
 }
 async function submitIssueReport(event){
   event.preventDefault();
-  if(isLoggedIn()&&!requireAccess('issue.report','此帳號沒有新增問題回報權限'))return;
+  if(!isLoggedIn()){alert('請先登入後再回報問題');return}
+  if(!requireAccess('issue.report','此帳號沒有新增問題回報權限'))return;
   const form=event.target, submit=$('#issueReportSubmit'), content=form.elements.content.value.trim(), suggestion=form.elements.suggestion.value.trim();
   if(!content){setSync('請填寫問題內容',true);return}
   const reporter=currentLoginOwnerName()||currentEditorAccount||'未登入';
@@ -12120,7 +12121,7 @@ async function submitIssueReport(event){
     setSync('問題回報已送出，謝謝回報');
   }catch(err){
     hideSubmitOverlay();
-    openIssueReportModal();
+    openIssueReportModal(true);
     form.elements.content.value=content; form.elements.suggestion.value=suggestion;
     form.querySelectorAll('textarea').forEach(updateIssueReportCount);
     setSync(`問題回報送出失敗：${err.message}`,true);
@@ -16583,7 +16584,7 @@ document.addEventListener('click',event=>{
 	$('#accountJsonDatabaseAdmin')?.addEventListener('click',()=>{if(!accessAllowed('page.database_admin',false)||!accessAllowed('database.manage',false))return;closeAccountMenu();window.open(jsonDatabaseAdminUrl,'_blank','noopener')});
 	$('#accountNasPickerStatus')?.addEventListener('click',()=>{if(!accessAllowed('media.manage',false))return;closeAccountMenu();openNasFolderPickerAdmin()});
 	$('#accountLogout')?.addEventListener('click',()=>{closeAccountMenu();logoutEditor()});
-	$('#issueReportOpen')?.addEventListener('click',openIssueReportModal);
+	$('#issueReportOpen')?.addEventListener('click',()=>openIssueReportModal());
 	$('#issueReportCancel')?.addEventListener('click',closeIssueReportModal);
 	$('#issueReportClose')?.addEventListener('click',closeIssueReportModal);
 	$('#issueReportModal')?.addEventListener('click',event=>{if(event.target.id==='issueReportModal')closeIssueReportModal()});
