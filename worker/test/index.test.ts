@@ -658,7 +658,7 @@ describe('Machi Design API Worker', () => {
       settingsRow: { '帳號': account, '技能': '影片 , 動畫' },
       permissionRow: { '帳號': account, '角色範本': '設計師' }
     });
-    const hiddenProfiles = await api({ action: 'listDesignerProfiles' });
+    const hiddenProfiles = await api({ action: 'listDesignerProfiles' }, token);
     expect((hiddenProfiles.profiles as Array<Record<string, unknown>>).some(profile => profile.account === account)).toBe(false);
     const designerSaved = await api({
       action: 'adminDesignerSave', account, expectedSettingsRow: saved.settingsRow,
@@ -673,7 +673,7 @@ describe('Machi Design API Worker', () => {
       ok: true, action: 'adminDesignerSave', changedTables: ['設定'],
       settingsRow: { '帳號': account, '設計師顯示': 'v', '技能': '短影音', '回信範本設定': JSON.stringify({ '範本 1': '影音剪輯回信內容' }), '預設回信範本': '範本 1' }
     });
-    const activeProfiles = await api({ action: 'listDesignerProfiles' });
+    const activeProfiles = await api({ action: 'listDesignerProfiles' }, token);
     expect((activeProfiles.profiles as Array<Record<string, unknown>>).find(profile => profile.account === account)).toMatchObject({
       name: 'Designer QA', designType: '影音', skillMappings: [{ name: '短影音', type: '影音', stage: '後製' }],
       replyTemplates: { '範本 1': '影音剪輯回信內容' }, replyTemplateDefault: '範本 1'
@@ -1404,9 +1404,9 @@ describe('Machi Design API Worker', () => {
     expect(after.tables.database.rows.some(row => String(row['案件編號']) === '26080001')).toBe(false);
   });
 
-  it('listCustomers returns the live 客戶別 rows (so a just-saved 預設信箱 applies before GitHub Pages catches up) without a login', async () => {
+  it('listCustomers returns the live 客戶別 rows to a logged-in user', async () => {
     await seedCustomerOwner('即時客戶', 'pm@emctaipei.com');
-    const listed = await api({ action: 'listCustomers' });
+    const listed = await api({ action: 'listCustomers' }, await login());
     expect(listed.ok).toBe(true);
     expect((listed.rows as Array<Record<string, unknown>>).some(row => row['客戶別'] === '即時客戶')).toBe(true);
   });
@@ -6100,6 +6100,54 @@ describe('assistant actions', () => {
 });
 
 describe('protected reads', () => {
+  it('requires a valid session for reads and reports while keeping NAS reads anonymous', async () => {
+    const actions = ['publicDatabase', 'list', 'recent', 'statsData', 'listCustomers', 'listDesignerProfiles', 'listIssueReports', 'listReels', 'pixelOfficeDesigners', 'reportIssue'];
+    for (const action of actions) expect(await api({ action })).toMatchObject({ ok: false, reason: 'TOKEN_EXPIRED', error: '請先登入後再讀取資料' });
+    const token = await login();
+    for (const action of actions.filter(a => a !== 'reportIssue')) expect(await api({ action }, token)).toMatchObject({ ok: true });
+    for (const action of ['bundle', 'listModificationRecords']) expect(await api({ action })).toMatchObject({ ok: true });
+  });
+  it('accepts a logged-in issue report', async () => {
+    const token = await login();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ content: { sha: 'file' }, commit: { sha: 'commit' } }));
+    expect(await api({ action: 'reportIssue', report: { content: '測試問題' } }, token)).toMatchObject({ ok: true });
+  });
+  it('uses the existing sha when updating the write check', async () => {
+    const admin = await login(); let content = '', calls = 0;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      calls++;
+      if (calls === 1) return Response.json({ private: true });
+      if (calls === 2) return Response.json({ sha: 'old-sha' });
+      if (init?.method === 'PUT') { const body = JSON.parse(String(init.body)); expect(body.sha).toBe('old-sha'); content = body.content; return Response.json({}); }
+      return Response.json({ content });
+    });
+    expect(await api({ action: 'dataRepoWriteCheck' }, admin)).toMatchObject({ ok: true });
+  });
+  it('checks data repo permissions and refuses public repos before writing', async () => {
+    const mock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ private: false }));
+    expect(await api({ action: 'dataRepoWriteCheck' })).toMatchObject({ ok: false });
+    const other = await seedSession('test.user@emctaipei.com');
+    expect(await api({ action: 'dataRepoWriteCheck' }, other)).toMatchObject({ ok: false });
+    expect(mock).not.toHaveBeenCalled();
+    const admin = await login();
+    expect(await api({ action: 'dataRepoWriteCheck' }, admin)).toMatchObject({ ok: false, private: false });
+    expect(mock).toHaveBeenCalledTimes(1);
+  });
+  it('writes and reads back the private data repository check', async () => {
+    const admin = await login();
+    let content = '';
+    const mock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      if (mock.mock.calls.length === 1) return Response.json({ private: true });
+      if (mock.mock.calls.length === 2) return new Response('', { status: 404 });
+      if (init?.method === 'PUT') { const body = JSON.parse(String(init.body)); expect(body.branch).toBeUndefined(); content = body.content; return Response.json({}); }
+      return Response.json({ content });
+    });
+    const result = await api({ action: 'dataRepoWriteCheck' }, admin);
+    expect(result).toMatchObject({ ok: true, repo: 'EMCtaipeiART/emc-design-data', private: true, checkedAt: expect.any(String) });
+    expect(JSON.parse(atob(content))).toEqual({ checkedAt: result.checkedAt });
+    expect(mock).toHaveBeenCalledTimes(4);
+  });
+
   it('restricts historical database reads to administrators and strips internal', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       expect(String(input)).toContain('/contents/backend/data/db.json?ref=abcdef123');
@@ -6132,12 +6180,12 @@ describe('protected reads', () => {
       db.tables['帳號權限'].rows.push({ '帳號': 'test.user@emctaipei.com', '狀態': '停用' });
       state.storage.sql.exec('UPDATE database_state SET json = ? WHERE id = ?', JSON.stringify(db), 'primary');
     });
-    for (const action of ['sessionDatabase', 'sessionDataFile']) expect(await api({ action }, valid)).toMatchObject({ ok: false, reason: 'ACCOUNT_DISABLED' });
+    for (const action of ['sessionDatabase', 'sessionDataFile', 'publicDatabase', 'list', 'recent', 'statsData', 'listCustomers', 'listDesignerProfiles', 'listIssueReports', 'listReels', 'pixelOfficeDesigners', 'reportIssue']) expect(await api({ action }, valid)).toMatchObject({ ok: false, reason: 'ACCOUNT_DISABLED' });
   });
   it('returns the public shape without internal and supports since', async () => {
     const token = await login();
     const result = await api({ action: 'sessionDatabase' }, token);
-    expect(result).toEqual({ ...await api({ action: 'publicDatabase' }), action: 'sessionDatabase' });
+    expect(result).toEqual({ ...await api({ action: 'publicDatabase' }, token), action: 'sessionDatabase' });
     expect(result.database).not.toHaveProperty('internal');
     expect(await api({ action: 'sessionDatabase', since: 7 }, token)).toEqual({ ok: true, action: 'sessionDatabase', revision: 7, unchanged: true });
   });
