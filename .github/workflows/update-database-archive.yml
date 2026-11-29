@@ -110,6 +110,10 @@ jobs:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6
 
+      # 網站用不到的檔案不發布（操作紀錄、加密備份、舊備份包）。只刪 runner 上的工作目錄，不影響 repo。
+      - name: Remove files that the website does not need
+        run: rm -rf backups backend/data/audit-log.json backend/data/do-backup.enc.json
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
