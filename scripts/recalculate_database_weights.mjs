@@ -5,7 +5,7 @@ import { stringifyDatabaseForStorage } from '../backend/schema.mjs';
 import { applyWeightToRow, DEFAULT_WEIGHT_RULE_ROWS } from '../backend/weighting.mjs';
 
 const HERE=path.dirname(fileURLToPath(import.meta.url));
-const databasePath=path.resolve(HERE,'../backend/data/db.json');
+const databasePath=path.resolve(process.env.DATA_ROOT || path.resolve(HERE,'..'),'backend/data/db.json');
 const database=JSON.parse(await readFile(databasePath,'utf8'));
 const rulesAdded=!database.tables['加權計分標準'];
 database.tables['加權計分標準'] ||= {

@@ -6,6 +6,9 @@ interface __BaseEnv_Env {
 	ALLOWED_ORIGINS: "https://emctaipeiart.github.io,http://127.0.0.1:8787,http://localhost:8787";
 	GITHUB_OWNER: "EMCtaipeiART";
 	GITHUB_REPO: "EMCtaipeiART.github.io";
+	CODE_GITHUB_OWNER?: string;
+	CODE_GITHUB_REPO?: string;
+	CODE_GITHUB_BRANCH?: string;
 	GITHUB_BRANCH: "main";
 	GITHUB_DATABASE_PATH: "backend/data/db.json";
 	GOOGLE_OAUTH_CLIENT_ID: "501170620928-dh3e431763b4ah8crq7kirmsu8m17bdj.apps.googleusercontent.com";

@@ -1,0 +1,56 @@
+name: Archive old cases (private data repo)
+on:
+  schedule:
+    - cron: "0 1 1 * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only report changes"
+        default: "true"
+permissions:
+  contents: write
+concurrency:
+  group: private-data-writes
+  cancel-in-progress: false
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: data-repo
+      - uses: actions/checkout@v5
+        with:
+          repository: EMCtaipeiART/EMCtaipeiART.github.io
+          ref: main
+          path: code-repo
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Archive and push with retry
+        shell: bash
+        env:
+          DATA_ROOT: ${{ github.workspace }}/data-repo
+          DRY_RUN_INPUT: ${{ inputs.dry_run }}
+        run: |
+          cd "$DATA_ROOT"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ "$DRY_RUN_INPUT" = true ]; then
+            DRY_RUN=1 node ../code-repo/scripts/archive_old_cases.mjs
+            exit 0
+          fi
+          for attempt in 1 2 3 4 5; do
+            git fetch origin "${{ github.event.repository.default_branch }}"
+            git reset --hard FETCH_HEAD
+            summary="$(node ../code-repo/scripts/archive_old_cases.mjs)"
+            echo "$summary"
+            if git diff --quiet -- backend/data/db.json data/database_archive.json data/designer_levels.json; then exit 0; fi
+            node ../code-repo/scripts/generate_database_archive_snapshot.mjs
+            git add backend/data/db.json data/database_archive.json data/designer_levels.json
+            git commit -m "data: move cases older than 3 months to the history database" -m "$summary"
+            if git push origin "HEAD:${{ github.event.repository.default_branch }}"; then exit 0; fi
+            sleep $((attempt * 2))
+          done
+          exit 1

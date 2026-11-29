@@ -15,7 +15,7 @@ function memoryStore(): AssistantStore {
 }
 
 const NOW = Date.parse('2026-11-18T04:00:00Z'); // 台灣 2026-11-18
-const source = { owner: 'o', repo: 'r', branch: 'main' };
+const source = { owner: 'o', repo: 'r', branch: 'main', token: 'test-token' };
 const archive = {
   rows: [
     { 案件編號: '25030001', 客戶別: '公開客戶', 專案名稱: '三月海報', 狀態: '已完成', 設計負責人: 'Anna', 填單時間: '2025/03/02 10:00:00', 結束日期: '2025/03/08', 多餘欄位: 'x'.repeat(50) },
@@ -33,8 +33,9 @@ const db = (): DatabaseSnapshot => {
   return d;
 };
 const pm: SessionRecord = { user: 'Pm', account: 'pm@emctaipei.com', provider: 'password', expiresAt: 0, department: '專案部' };
-const okFetch = (async (input: unknown) => {
-  expect(String(input)).toBe('https://raw.githubusercontent.com/o/r/main/data/database_archive.json');
+const okFetch = (async (input: unknown, init?: RequestInit) => {
+  expect(String(input)).toBe('https://api.github.com/repos/o/r/contents/data/database_archive.json?ref=main');
+  expect(new Headers(init?.headers).get('authorization')).toBe('Bearer test-token');
   return Response.json(archive);
 }) as typeof fetch;
 
@@ -43,7 +44,7 @@ beforeEach(() => resetHistoryCache());
 describe('歷史資料庫', () => {
   it('loads and slims the archive, caches it for an hour and keeps the old copy when refreshing fails', async () => {
     let calls = 0;
-    const counting = (async (input: unknown) => { calls += 1; return okFetch(input as string); }) as typeof fetch;
+    const counting = (async (input: unknown, init?: RequestInit) => { calls += 1; return okFetch(input as string, init); }) as typeof fetch;
     const first = await loadHistoryRows(source, NOW, counting);
     expect(first.ok).toBe(true);
     expect(first.rows).toHaveLength(5);
@@ -104,14 +105,14 @@ describe('歷史資料庫', () => {
     let round = 0;
     const fetchImpl = (async (input: unknown, init?: RequestInit) => {
       const url = String(input);
-      if (url.includes("raw.githubusercontent.com")) return okFetch(url);
+      if (url.includes("api.github.com/repos/o/r/contents/")) return okFetch(url, init);
       round += 1;
       const body = JSON.parse(String(init?.body));
       if (round === 1) return Response.json({ content: [{ type: 'tool_use', id: 'c1', name: 'getCaseCounts', input: { year: 2025 } }], stop_reason: 'tool_use', usage: { input_tokens: 5, output_tokens: 1 } });
       seen.push(JSON.stringify(body.messages.at(-1).content[0]));
       return Response.json({ content: [{ type: 'text', text: '2025 年新進 3 案' }], stop_reason: 'end_turn', usage: { input_tokens: 5, output_tokens: 3 } });
     }) as typeof fetch;
-    const out = await assistantChat({ message: '去年接了幾案' }, db(), pm, memoryStore(), { apiKey: 'k', now: () => NOW, fetchImpl, github: source });
+    const out = await assistantChat({ message: '去年接了幾案' }, db(), pm, memoryStore(), { apiKey: 'k', now: () => NOW, fetchImpl, github: source, dataGithub: source });
     expect(out.reply).toBe('2025 年新進 3 案');
     expect(seen[0]).toContain('歷史資料庫（2023 年起）');
     expect(seen[0]).toContain('\\"new\\":3');
@@ -119,10 +120,10 @@ describe('歷史資料庫', () => {
     resetHistoryCache();
     round = 0; seen.length = 0;
     const brokenHistory = (async (input: unknown, init?: RequestInit) => {
-      if (String(input).includes('raw.githubusercontent.com')) throw new Error('offline');
+      if (String(input).includes('api.github.com/repos/o/r/contents/')) throw new Error('offline');
       return fetchImpl(input as string, init);
     }) as typeof fetch;
-    await assistantChat({ message: '去年接了幾案' }, db(), pm, memoryStore(), { apiKey: 'k', now: () => NOW, fetchImpl: brokenHistory, github: source });
+    await assistantChat({ message: '去年接了幾案' }, db(), pm, memoryStore(), { apiKey: 'k', now: () => NOW, fetchImpl: brokenHistory, github: source, dataGithub: source });
     expect(seen[0]).toContain('歷史資料庫暫時讀不到');
   });
 });

@@ -4,6 +4,7 @@
  * 讀不到時回傳 ok:false，小黃退回只用目前資料庫，並如實說明歷史資料暫時讀不到。只讀、不寫。
  */
 import type { Row } from './types';
+import { loadGitHubDataFile } from './github-store';
 
 export const HISTORY_TTL_MS = 60 * 60 * 1000;
 export const HISTORY_RETRY_MS = 5 * 60 * 1000;
@@ -13,7 +14,7 @@ let cache: { at: number; rows: Row[] } | null = null;
 let failedAt = 0;
 export function resetHistoryCache(): void { cache = null; failedAt = 0; }
 
-export interface HistorySource { owner: string; repo: string; branch: string }
+export interface HistorySource { owner: string; repo: string; branch: string; token?: string }
 
 const slim = (row: Row): Row => {
   const out: Row = {};
@@ -25,10 +26,8 @@ export async function loadHistoryRows(source: HistorySource, nowMs: number, fetc
   if (cache && nowMs - cache.at < HISTORY_TTL_MS) return { rows: cache.rows, ok: true };
   if (!cache && failedAt && nowMs - failedAt < HISTORY_RETRY_MS) return { rows: [], ok: false };
   try {
-    const url = `https://raw.githubusercontent.com/${encodeURIComponent(source.owner)}/${encodeURIComponent(source.repo)}/${encodeURIComponent(source.branch)}/data/database_archive.json`;
-    const response = await fetchImpl(url, { headers: { 'user-agent': 'emc-assistant' }, signal: AbortSignal.timeout(20000) });
-    if (!response.ok) throw new Error('HTTP ' + response.status);
-    const json = await response.json() as { rows?: Row[] };
+    const env = { GITHUB_OWNER: source.owner, GITHUB_REPO: source.repo, GITHUB_BRANCH: source.branch, GITHUB_TOKEN: source.token || '' } as Env;
+    const json = await loadGitHubDataFile(env, 'database_archive', (input, init) => fetchImpl(input, { ...init, signal: AbortSignal.timeout(20000) })) as { rows?: Row[] };
     const rows = (Array.isArray(json.rows) ? json.rows : []).map(slim).filter(r => r['案件編號']);
     if (!rows.length) throw new Error('empty archive');
     cache = { at: nowMs, rows }; failedAt = 0;
