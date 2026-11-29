@@ -4490,3 +4490,8 @@ Added MAINTENANCE_MODE to freeze primary GitHub data writes and defer audit, bac
 ## 2026-11-30 小幫手角色調整
 
 - 小黃下架（封存可召回：`assistant-characters/xiaohuang-return.json`），由四隻辦公室寵物輪值，預設坂本龍喵；原本指定小黃常駐的人改回隨機。
+
+## 2026-11-30 角色頁：影片左側按鈕改為「進入多元宇宙」
+
+- 原本的「做我的角色，入座／換一個新造型」改成「進入多元宇宙」；做新造型由「我的角色」分頁進行。
+- 改在獨立 repo emc-ai-stage-classifier（app/outfit/office-hero.tsx、page.tsx），已部署；小幫手知識庫同步改一句。
