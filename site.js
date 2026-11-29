@@ -235,7 +235,7 @@
     }
     /* 企劃／專案同仁完成「個人形象」後的頭像快照（設計師用像素大頭，不走這裡） */
     /* 企劃／專案同仁在元宇宙裡的名字是設定表的「名字」（登入顯示名可能不同） */
-    function staffCanonicalName(){try{const s=session(),me=[s.account,s.user,s.name].map(v=>String(v||'').trim().toLowerCase()).filter(Boolean);const row=(state.settings||[]).find(r=>/^(企劃部|專案部|呈鈺顧問)$/.test(String(r['部門']||'').replace(/^凱曜/,'').trim())&&me.some(v=>v===String(r['帳號']||'').toLowerCase()||v===String(r['名字']||'').toLowerCase()||v===String(r['顯示名']||'').toLowerCase()));return row?String(row['名字']||''):''}catch(err){return ''}}
+    function staffCanonicalName(){try{const s=session(),me=[s.account,s.user,s.name].map(v=>String(v||'').trim().toLowerCase()).filter(Boolean);const row=(state.settings||[]).find(r=>!/^(設計部|測試員)$/.test(String(r['部門']||'').replace(/^凱曜/,'').trim())&&me.some(v=>v===String(r['帳號']||'').toLowerCase()||v===String(r['名字']||'').toLowerCase()||v===String(r['顯示名']||'').toLowerCase()));return row?String(row['名字']||''):''}catch(err){return ''}}
     function personaSnapAvatar(name){try{const snap=state.avatarSnap||{},want=new Set([norm(name)].filter(Boolean));if(!want.size)return '';/* 顯示名與設定表的「名字」可能不同（例如 Jerry Chang／張鈞皓）：把同一列設定的名字、顯示名都當成可比對的名字 */let row=(state.settings||[]).find(r=>[r['名字'],r['顯示名'],String(r['帳號']||'').split('@')[0]].some(v=>norm(v)===norm(name)));/* 案件裡常只填英文名（Emily、Andrea）：全公司只有一位同名時才對得上 */if(!row){const first=v=>norm(String(v||'').trim().split(/[\s.@]+/)[0]),hits=(state.settings||[]).filter(r=>[r['顯示名'],r['帳號']].some(v=>first(v)&&first(v)===norm(name)));if(hits.length===1)row=hits[0]}if(row)[row['名字'],row['顯示名']].forEach(v=>{if(norm(v))want.add(norm(v))});const key=Object.keys(snap).find(k=>want.has(norm(k))&&!['leona','amber','noise','anna','machi'].includes(norm(k)));return key?snapUrl(key):''}catch(err){return ''}}
     function personAvatar(name){const email=(String(name||'').match(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/i)||[''])[0].toLowerCase();return personaSnapAvatar(name)||state.avatars.get(norm(name))||(email&&state.avatars.get(email))||''}
     function initial(name){const text=String(name||'').replace(/<[^>]*>/g,'').trim();return text?[...text][0].toUpperCase():'?'}
@@ -458,7 +458,7 @@
     window.addEventListener('scroll',()=>{if(!autoMoreBusy)autoMore()},{passive:true});
     /* 手機：畫面太小，多元宇宙改開新分頁（全螢幕）；新分頁用 window.opener 跟本頁要登入身分。被擋住就退回站內顯示。 */
     function designerCanonicalName(){try{const s=session(),vals=[s.user,s.account,s.name].map(v=>norm(v)).filter(Boolean);return DESIGNERS.find(d=>vals.some(x=>x===norm(d)||x.startsWith(norm(d)+' ')||x.split(/[@\s._-]/)[0]===norm(d)))||''}catch(err){return ''}}
-    function viewerPayload(){return {type:'pixelOfficeViewer',aliases:loggedIn()?[session().name,session().user,session().account].filter(Boolean):[],name:loggedIn()?(staffCanonicalName()||designerCanonicalName()||session().name||session().user):'',token:loggedIn()?session().token:'',staff:loggedIn()&&!isDesignerByName()&&!isAdminUser()&&!isMachiUser()&&/^(企劃部|專案部|呈鈺顧問)$/.test(String(sessionDept()||'').trim()),monitor:loggedIn()&&(isAdminUser()||isMachiUser())}}
+    function viewerPayload(){return {type:'pixelOfficeViewer',aliases:loggedIn()?[session().name,session().user,session().account].filter(Boolean):[],name:loggedIn()?(staffCanonicalName()||designerCanonicalName()||session().name||session().user):'',token:loggedIn()?session().token:'',staff:loggedIn()&&!isDesignerByName()&&!isAdminUser()&&!isMachiUser()&&!/^(設計部|測試員)?$/.test(String(sessionDept()||'').trim()),monitor:loggedIn()&&(isAdminUser()||isMachiUser())}}
     /* 登入交接資料常保持新鮮：登入狀態下每次載入與每 20 分鐘寫一次（手機重新整理多元宇宙分頁時才還認得出自己） */
     /* 手機：左右滑動切換主要頁面（首頁→專案→行事曆…，順序同底部選單）。避開輸入框、橫向可捲動區域（看板欄、表格）、地圖／iframe、彈出視窗與螢幕邊緣（系統返回手勢） */
     (function(){
@@ -492,7 +492,7 @@
     function openUniverse(){if(openUniverseTab())return;state.uniEdit=canEditUniverse();state.form=null;state.mail=null;state.editing=false;show('universe')}
     function closeUniverse(){const u=$('universe');if(u&&!u.hidden)u.hidden=true}
     const UNI_URL='pixel-plaza/';
-    const canEditUniverse=()=>loggedIn()&&(isDesignerSession()||isAdminUser()||isMachiUser()||/^(企劃部|專案部|呈鈺顧問)$/.test(String(sessionDept()||'').trim()));/* 企劃部、專案部同仁有自己的座位，也能進編輯版 */
+    const canEditUniverse=()=>loggedIn();/* 全體同仁都能建立角色、有自己的座位，也能進編輯版 */
     /* 上下班時段設定（管理者與 Machi）：可整組關閉時間規則（假日／下班／加班／沒心跳自動下班都不套用），方便測試手動狀態 */
     async function openHoursEditor(){
       if(document.getElementById('hoursModal')||!(loggedIn()&&(isAdminUser()||isMachiUser())))return;
@@ -1156,8 +1156,8 @@
     document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-theme-toggle]'))applyTheme(currentTheme()==='dark'?'light':'dark')});
     updateThemeBtn();
     /* 服裝生成器（另一個網站）內嵌在右側：登入 token 與目前的深淺模式放在網址 # 後面（不會送到伺服器），之後切換深淺模式用 postMessage 同步 */
-    /* 服裝生成器只開放設計部同仁（平台幣也只發給設計師） */
-    const outfitAllowed=()=>loggedIn()&&(isDesignerByName()||/^(設計部|企劃部|專案部|呈鈺顧問)$/.test(String(sessionDept()||'').trim())||isAdminAcct());
+    /* 角色頁開放給全體凱曜同仁（登入即可使用） */
+    const outfitAllowed=()=>loggedIn();
     const OUTFIT_ORIGIN='https://emc-ai-stage-classifier.machi-chen.workers.dev';
     function renderOutfitPage(){
       const t=session().token;if(!t||!outfitAllowed()){show(state.home||'board');return}
@@ -1410,7 +1410,7 @@
       if(k==='lunch'){const s0=session();let h='';try{h='#ds='+btoa(unescape(encodeURIComponent(JSON.stringify({t:s0.token,u:s0.user||s0.name})))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}catch(err){}window.open('https://map.emc-art.com/'+h,'_blank','noopener');return}
       if(k==='archive'){window.open('database_archive_admin.html','_blank','noopener');return}
       /* 服裝生成器在另一個網站：登入 token 放在網址 # 後面（不會送到伺服器，對方頁面收下後立刻從網址拿掉） */
-      if(k==='outfit'){if(!session().token){toast('請先登入');return}if(!outfitAllowed()){toast('服裝生成器僅限設計部、企劃部、專案部同仁與管理者使用');return}state.form=null;state.mail=null;state.editing=false;closeCal();show('outfit');return}
+      if(k==='outfit'){if(!session().token){toast('請先登入');return}if(!outfitAllowed()){toast('請先登入');return}state.form=null;state.mail=null;state.editing=false;closeCal();show('outfit');return}
       if(k==='dbadmin'){window.open('json_database_admin.html','_blank','noopener')}
     }
     function updateRail(){syncHeroEdit();renderRailExtra();try{updateProjBadge()}catch(e){}setTimeout(()=>{try{if(innerWidth<=720){const a=document.querySelector('.rail .is-active');if(a)a.scrollIntoView({inline:'center',block:'nearest'})}}catch(err){}},0);const active=state.view==='settings'?'settings':state.view==='projects'?'projects':(['board','form','mail','detail','universe','arena'].includes(state.view)?(state.home==='projects'&&state.view!=='form'&&state.view!=='mail'?'projects':'board'):'');document.querySelectorAll('[data-nav]').forEach(b=>{const on=b.dataset.nav===active;b.classList.toggle('is-active',on);on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')})}
