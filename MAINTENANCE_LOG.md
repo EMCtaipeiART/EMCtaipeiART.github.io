@@ -4421,3 +4421,8 @@ $126-10-30
 
 - GitHub Pages 部署時排除 `backups/`、`backend/data/audit-log.json`、`backend/data/do-backup.enc.json`（網站沒有任何頁面讀它們）。只改部署流程，repo 內容不變。
 - 限制：repo 仍是公開的，這些檔案在 GitHub 上依然看得到；案件資料 `db.json` 也仍公開，需另行分階段處理。
+
+
+## 2026-11-29 移除捷徑登入
+
+移除捷徑登入與本機假登入，舊登入狀態會失效，請使用正式登入方式。保留管理者權限及帳號保護，並更新相關測試。

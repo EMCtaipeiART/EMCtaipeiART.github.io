@@ -28,6 +28,7 @@ export interface SessionRecord {
   account: string;
   provider: 'google' | 'erp' | 'password';
   expiresAt: number;
+  passwordSessionVersion?: number;
   department?: string;
   role?: string;
   erpEmployeeId?: string;
