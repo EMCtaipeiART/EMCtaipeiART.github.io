@@ -587,24 +587,6 @@ function normalizedReplyTemplateDefault(value: unknown, templates: Record<string
 function sessionToken(payload: ApiPayload): string {
   return text(payload.editorToken || payload.token);
 }
-/** 台北時區的當日 MMDD，作為管理者捷徑密碼；每天自動失效。 */
-function taipeiMonthDay(now = new Date()): string {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Taipei', month: '2-digit', day: '2-digit' })
-    .formatToParts(now).map(part => [part.type, part.value]));
-  return `${parts.month}${parts.day}`;
-}
-/**
- * 測試捷徑登入：密碼 test → 測試使用者、當日 MMDD → 管理員。
- * 這是刻意保留的弱密碼入口，僅對應這兩個帳號，其餘帳號一律走 ADMIN_LOGIN_ACCOUNTS + ADMIN_LOGIN_PASSWORD。
- */
-function shortcutLoginAccount(password: string, now = new Date()): string {
-  const value = text(password);
-  if (!value) return '';
-  if (value === 'test') return SHORTCUT_TESTER_ACCOUNT;
-  if (value === taipeiMonthDay(now)) return SHORTCUT_ADMIN_ACCOUNT;
-  return '';
-}
-
 function commitMessage(action: string, session: SessionRecord | null): string {
   const actor = text(session?.user || session?.account || 'anonymous');
   return `data: ${action} via Cloudflare Worker (${actor})`;
@@ -4023,7 +4005,14 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       this.ctx.storage.sql.exec('DELETE FROM sessions WHERE token_hash = ?', tokenHash);
       return null;
     }
-    try { return JSON.parse(rows[0].payload) as SessionRecord; } catch {
+    try {
+      const session = JSON.parse(rows[0].payload) as SessionRecord;
+      if (session.provider === 'password' && [SHORTCUT_ADMIN_ACCOUNT, SHORTCUT_TESTER_ACCOUNT].includes(canonicalAccount(session.account)) && session.passwordSessionVersion !== 2) {
+        this.ctx.storage.sql.exec('DELETE FROM sessions WHERE token_hash = ?', tokenHash);
+        return null;
+      }
+      return session;
+    } catch {
       this.ctx.storage.sql.exec('DELETE FROM sessions WHERE token_hash = ?', tokenHash);
       return null;
     }
@@ -4264,10 +4253,9 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     await this.assertLoginRate(context);
     const password = text(payload.password);
     if (!password) return { ok: false, action: 'login', error: '帳號或密碼不正確' };
-    const shortcut = shortcutLoginAccount(password);
     const requestedAccount = canonicalAccount(payload.account || payload.user);
     const { database } = await this.snapshot();
-    let account = shortcut;
+    let account = '';
     if (!account) {
       const allowed = this.env.ADMIN_LOGIN_ACCOUNTS.split(',').map(canonicalAccount).includes(requestedAccount);
       if (allowed && await secureEqual(password, this.env.ADMIN_LOGIN_PASSWORD)) account = requestedAccount;
@@ -4287,7 +4275,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     const row = settingsRow(database, account);
     if (!row) return { ok: false, action: 'login', error: '帳號或密碼不正確' };
     const user = text(row['名字'] || account.split('@')[0]);
-    const issued = await this.createSession({ user, account, provider: 'password' });
+    const issued = await this.createSession({ user, account, provider: 'password', passwordSessionVersion: 2 });
     return { ok: true, action: 'login', provider: 'password', user, account, email: account.includes('@') ? account : '', token: issued.token, expiresIn: issued.expiresIn, settings: settingsResponse(row), access: accessProfile(database, issued.session) };
   }
 

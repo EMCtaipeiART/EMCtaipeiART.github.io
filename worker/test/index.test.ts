@@ -208,7 +208,7 @@ async function seedSession(account: string, user = account): Promise<string> {
   const expiresAt = Date.now() + 60 * 60 * 1000;
   const stub = env.DATABASE_COORDINATOR.getByName('primary') as DurableObjectStub<DatabaseCoordinator>;
   await runInDurableObject(stub, async (_instance, state) => {
-    const payload = JSON.stringify({ user, account, provider: 'password', expiresAt });
+    const payload = JSON.stringify({ user, account, provider: 'google', expiresAt });
     state.storage.sql.exec('INSERT INTO sessions(token_hash, payload, expires_at) VALUES (?, ?, ?)', tokenHash, payload, expiresAt);
   });
   return token;
@@ -358,27 +358,18 @@ describe('Machi Design API Worker', () => {
     expect(stored.migrations).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }, { version: 4 }, { version: 5 }, { version: 6 }, { version: 7 }, { version: 8 }, { version: 9 }, { version: 10 }, { version: 11 }, { version: 12 }, { version: 13 }, { version: 14 }, { version: 15 }, { version: 16 }, { version: 17 }, { version: 18 }, { version: 19 }, { version: 20 }, { version: 21 }, { version: 22 }, { version: 23 }, { version: 24 }, { version: 25 }]);
   });
 
-  it('issues real sessions for the tester and admin shortcut passwords', async () => {
-    const tester = await api({ action: 'login', password: 'test' });
-    expect(tester).toMatchObject({
-      ok: true, provider: 'password', account: 'test.user@emctaipei.com', user: '測試使用者',
-      access: { role: '一般使用者', status: '啟用' }
-    });
-    expect(String(tester.token)).not.toBe('');
-
-    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Taipei', month: '2-digit', day: '2-digit' })
-      .formatToParts(new Date()).map(part => [part.type, part.value]));
-    const admin = await api({ action: 'login', password: `${parts.month}${parts.day}` });
-    expect(admin).toMatchObject({
-      ok: true, provider: 'password', account: 'admin@emctaipei.com', user: '管理員',
-      access: { role: '管理者', status: '啟用' }
-    });
-
-    // 捷徑密碼不能拿來冒充其他帳號，也不能讓任意密碼通過
-    const spoofed = await api({ action: 'login', account: 'machi.chen@emctaipei.com', password: 'test' });
-    expect(spoofed).toMatchObject({ ok: true, account: 'test.user@emctaipei.com' });
-    const rejected = await api({ action: 'login', account: 'machi.chen@emctaipei.com', password: 'not-the-password' });
-    expect(rejected).toMatchObject({ ok: false, error: '帳號或密碼不正確' });
+  it('rejects removed shortcuts and legacy sessions', async () => {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Taipei', month: '2-digit', day: '2-digit' }).formatToParts(new Date()).map(part => [part.type, part.value]));
+    for (const password of ['test', `${parts.month}${parts.day}`]) expect(await api({ action: 'login', password })).toMatchObject({ ok: false });
+    const stub = env.DATABASE_COORDINATOR.getByName('primary') as DurableObjectStub<DatabaseCoordinator>;
+    for (const account of ['admin@emctaipei.com', 'test.user@emctaipei.com']) {
+      const token = `old-${account}`, hash = await sha256Base64UrlForTest(token), expiresAt = Date.now() + 60000;
+      await runInDurableObject(stub, async (_instance, state) => { state.storage.sql.exec('INSERT INTO sessions(token_hash, payload, expires_at) VALUES (?, ?, ?)', hash, JSON.stringify({ user: account, account, provider: 'password', expiresAt }), expiresAt); });
+      expect(await api({ action: 'verifyToken' }, token)).toMatchObject({ ok: false });
+    }
+    const adminToken = await seedSession('admin@emctaipei.com', 'admin');
+    expect(await api({ action: 'verifyToken' }, adminToken)).toMatchObject({ ok: true, access: { role: '管理者' } });
+    expect(await api({ action: 'login', account: 'machi.chen@emctaipei.com', password: 'test-admin-password' })).toMatchObject({ ok: true });
   });
 
   it('blocks anonymous admin reads and serves authorized table data', async () => {
@@ -461,7 +452,7 @@ describe('Machi Design API Worker', () => {
 
   it('creates, renames, edits, resolves and deletes short links with custom alphanumeric codes', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ content: { sha: 'short-link-file-sha' }, commit: { sha: 'short-link-commit-sha' } }));
-    const tester = String((await api({ action: 'login', password: 'test' })).token);
+    const tester = await seedSession('test.user@emctaipei.com', '測試使用者');
     expect(await api({ action: 'listShortLinks' })).toMatchObject({ ok: false });
 
     const created = await api({ action: 'createShortLink', url: 'https://example.com/a/very/long/path', name: '夏季素材', code: 'Summer2026', project: '夏季檔期' }, tester);
@@ -862,7 +853,7 @@ describe('Machi Design API Worker', () => {
     // 對應 26080059 案件過稿中無法填入 NAS 路徑的回報：production 的「設計師」角色範本目前沒有 request.edit，
     // 只靠 media.manage 授權「設定來源資料夾」這個動作，其餘一般欄位編輯仍然要 request.edit。
     await seedAccountPermission('test.user@emctaipei.com', '自訂', ['request.create', 'request.status', 'media.manage']);
-    const tester = await api({ action: 'login', password: 'test' });
+    const tester = { token: await seedSession('test.user@emctaipei.com', '測試使用者') };
     const token = String(tester.token);
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
       expect(init?.method).toBe('PUT');
@@ -940,7 +931,7 @@ describe('Machi Design API Worker', () => {
   });
 
   it('lets a media.manage account add and remove case design images from the modification log, blocking accounts without the capability', async () => {
-    const tester = await api({ action: 'login', password: 'test' });
+    const tester = { token: await seedSession('test.user@emctaipei.com', '測試使用者') };
     const token = String(tester.token);
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
       expect(init?.method).toBe('PUT');
@@ -1033,7 +1024,7 @@ describe('Machi Design API Worker', () => {
 
   it('lets a media.manage-only account save designer profiles for poster management', async () => {
     await seedAccountPermission('test.user@emctaipei.com', '自訂', ['media.manage']);
-    const tester = await api({ action: 'login', password: 'test' });
+    const tester = { token: await seedSession('test.user@emctaipei.com', '測試使用者') };
     const token = String(tester.token);
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
       expect(init?.method).toBe('PUT');
@@ -1066,7 +1057,7 @@ describe('Machi Design API Worker', () => {
 
   it('removes deleted Drive media references from settings and reels in one JSON commit', async () => {
     await seedAccountPermission('test.user@emctaipei.com', '自訂', ['media.manage']);
-    const tester = await api({ action: 'login', password: 'test' });
+    const tester = { token: await seedSession('test.user@emctaipei.com', '測試使用者') };
     const token = String(tester.token);
     const avatarId = 'drive-avatar-file';
     const posterId = 'drive-poster-file';
@@ -1123,7 +1114,7 @@ describe('Machi Design API Worker', () => {
 
   it('hides (not deletes) reel rows when a story is unset, preserving comments/likes, and republishing clears the hidden status', async () => {
     await seedAccountPermission('test.user@emctaipei.com', '自訂', ['media.manage', 'reel.interact']);
-    const tester = await api({ action: 'login', password: 'test' });
+    const tester = { token: await seedSession('test.user@emctaipei.com', '測試使用者') };
     const token = String(tester.token);
     const storyId = 'drive-hide-story-file';
     const stub = env.DATABASE_COORDINATOR.getByName('primary') as DurableObjectStub<DatabaseCoordinator>;
@@ -1736,7 +1727,7 @@ describe('Machi Design API Worker', () => {
     expect(String(missingRound.error)).toContain('請先建立那一輪');
 
     // 沒有 media.manage 權限不能搬。
-    const tester = await api({ action: 'login', password: 'test' });
+    const tester = { token: await seedSession('test.user@emctaipei.com', '測試使用者') };
     const denied = await api({ action: 'moveCaseDesignImages', caseId: '26080001', toRound: 1, images: [{ round: 0, url: 'https://lh3.googleusercontent.com/d/a' }] }, String(tester.token));
     expect(denied).toMatchObject({ ok: false });
     expect(String(denied.error)).toContain('media.manage');
@@ -1985,7 +1976,7 @@ describe('Machi Design API Worker', () => {
   });
 
   it('gates the Gmail feature behind request.mail, connects an account, sends one case mail, blocks a second send, and refreshes an expired access token before reading the thread', async () => {
-    const tester = await api({ action: 'login', password: 'test' });
+    const tester = { token: await seedSession('test.user@emctaipei.com', '測試使用者') };
     const token = String(tester.token);
 
     const blocked = await api({ action: 'gmailOauthConnect', code: 'auth-code', redirectUri: 'https://emc-art.com' }, token);
@@ -2086,11 +2077,7 @@ describe('Machi Design API Worker', () => {
     // 在下面 mock 訊息的 From/To 裡，用 seedSession 直接模擬「這個帳號已經登入」，不需要它在「設定」／「帳號
     // 權限」表裡有任何資料——但因為它預設的「一般使用者」角色範本沒有 request.mail，這裡額外把它加進客戶別
     // 白名單（跟發信的第①層要求一致），讓測試能精準只驗證第②層的討論串相關人判斷。
-    const todayMonthDay = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Taipei', month: '2-digit', day: '2-digit' })
-      .formatToParts(new Date()).reduce((acc, part) => (part.type === 'month' || part.type === 'day' ? acc + part.value : acc), '');
-    const adminLogin = await api({ action: 'login', password: todayMonthDay });
-    expect(adminLogin.ok).toBe(true);
-    const adminToken = String(adminLogin.token);
+    const adminToken = await seedSession('admin@emctaipei.com', '管理員');
     // test.user 自己是這條信件串的寄件帳號，稍後（threadAfterRefresh）還要再用它讀一次信，一併加進白名單
     // 才不會因為客戶別白名單一旦非空就不再看一般角色權限（取代不是疊加）而被自己的白名單意外擋下。
     await seedCustomerOwner('測試客戶', 'designer@emctaipei.com');
@@ -2444,7 +2431,7 @@ describe('Machi Design API Worker', () => {
   });
 
   it('searchGmailThreads requires request.mail, dedupes by threadId keeping the newest message as the representative, and reports zero results as an empty (not failed) list', async () => {
-    const denied = await api({ action: 'login', password: 'test' });
+    const denied = { token: await seedSession('test.user@emctaipei.com', '測試使用者') };
     const deniedToken = String(denied.token);
     const blocked = await api({ action: 'searchGmailThreads', caseId: '26080001' }, deniedToken);
     expect(blocked).toMatchObject({ ok: false, error: '此帳號沒有「request.mail」權限' });
@@ -2503,7 +2490,7 @@ describe('Machi Design API Worker', () => {
   });
 
   it('bindExistingThread writes Gmail信件串ID／Gmail寄件帳號 from a chosen threadId, rejects when the case already has a thread, and resolves a manually pasted Message-ID via findOwnMailboxThreadId when no threadId is supplied', async () => {
-    const tester = await api({ action: 'login', password: 'test' });
+    const tester = { token: await seedSession('test.user@emctaipei.com', '測試使用者') };
     const token = String(tester.token);
     await seedAccountPermission('test.user@emctaipei.com', '自訂', ['request.mail']);
     await seedGmailTokens('test.user@emctaipei.com', 'gmail-access-bind');
@@ -2837,7 +2824,7 @@ describe('Machi Design API Worker', () => {
       );
     });
 
-    const tester = await api({ action: 'login', password: 'test' });
+    const tester = { token: await seedSession('test.user@emctaipei.com', '測試使用者') };
     const token = String(tester.token);
 
     vi.spyOn(globalThis, 'fetch').mockImplementation(async input => {
@@ -2872,7 +2859,7 @@ describe('Machi Design API Worker', () => {
 
   it('reads the Gmail signature for the connected send-as address, and reports a clear reason when the token lacks gmail.settings.basic', async () => {
     await seedAccountPermission('test.user@emctaipei.com', '自訂', ['request.mail']);
-    const tester = await api({ action: 'login', password: 'test' });
+    const tester = { token: await seedSession('test.user@emctaipei.com', '測試使用者') };
     const token = String(tester.token);
 
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
@@ -2961,7 +2948,7 @@ describe('Machi Design API Worker', () => {
   });
 
   it('lets any request.create account add a bare customer via addCustomer, rejects duplicates, and also allows anonymous submitters (matching the case-submission form)', async () => {
-    const tester = await api({ action: 'login', password: 'test' });
+    const tester = { token: await seedSession('test.user@emctaipei.com', '測試使用者') };
     const token = String(tester.token);
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
       expect(init?.method).toBe('PUT');
@@ -3012,7 +2999,7 @@ describe('Machi Design API Worker', () => {
       state.storage.sql.exec('UPDATE database_state SET json = ? WHERE id = ?', JSON.stringify(database), 'primary');
     });
 
-    const tester = await api({ action: 'login', password: 'test' });
+    const tester = { token: await seedSession('test.user@emctaipei.com', '測試使用者') };
     const token = String(tester.token);
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
       expect(init?.method).toBe('PUT');
@@ -3102,7 +3089,7 @@ describe('Machi Design API Worker', () => {
       state.storage.sql.exec('UPDATE database_state SET json = ? WHERE id = ?', JSON.stringify(database), 'primary');
     });
 
-    const tester = await api({ action: 'login', password: 'test' });
+    const tester = { token: await seedSession('test.user@emctaipei.com', '測試使用者') };
     const token = String(tester.token);
     const blockedUpdate = await api({ action: 'update', id: '26080001', row: { id: '26080001', project: '不該被改' } }, token);
     expect(blockedUpdate).toMatchObject({ ok: false, error: '此帳號沒有「request.edit」權限' });
