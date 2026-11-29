@@ -4486,3 +4486,7 @@ Added MAINTENANCE_MODE to freeze primary GitHub data writes and defer audit, bac
 
 - 舊版頁面、歷史資料庫管理、設計儀表板、元宇宙也改用網站自己的確認／輸入視窗。
 - 舊版頁面與歷史資料庫管理在讀取、刪除、儲存時顯示載入畫面（儀表板原本就有）。
+
+## 2026-11-30 小幫手角色調整
+
+- 小黃下架（封存可召回：`assistant-characters/xiaohuang-return.json`），由四隻辦公室寵物輪值，預設坂本龍喵；原本指定小黃常駐的人改回隨機。
