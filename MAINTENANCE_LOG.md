@@ -4476,3 +4476,9 @@ Added MAINTENANCE_MODE to freeze primary GitHub data writes and defer audit, bac
 - 後端改為讀寫私有儲存庫 `emc-design-data`；網站改用獨立的發布流程，不再發布 `backend/data`、`data`、`backups`。
 - 舊的歷史快照與歸檔流程移到私有儲存庫（快照改為每小時一次）。
 - 公開儲存庫的舊資料檔與 Git 歷史尚未移除。
+
+## 2026-11-30 系統確認視窗與載入畫面
+
+- 首頁、資料庫後台、點數帳本、圖片管理：刪除與輸入改用網站自己的視窗（`assets/ui-dialog.js`），刪除類按鈕為紅色、游標預設在「取消」。
+- 首頁與資料庫後台在讀取、儲存、刪除、寄送時顯示載入畫面。
+- 尚未更換：舊版頁面、歷史資料庫管理、設計儀表板、元宇宙。
