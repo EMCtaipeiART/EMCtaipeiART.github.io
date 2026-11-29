@@ -193,7 +193,20 @@
     function sessionValue(key){try{if(localStorage.getItem('designRequestEditorLoggedOut')==='1'||sessionStorage.getItem('designRequestEditorLoggedOut')==='1')return '';return localStorage.getItem(key)||sessionStorage.getItem(key)||''}catch(err){return ''}}
     const session=()=>({token:sessionValue('designRequestEditorToken'),user:sessionValue('designRequestEditorUser'),name:sessionValue('designRequestEditorDisplayName')||sessionValue('designRequestEditorUser'),account:sessionValue('designRequestEditorAccount')});
     const loggedIn=()=>{const s=session();return Boolean(s.token&&(s.user||s.name))};
-    async function api(action,payload={}){
+    /* 使用者等待後端時顯示載入畫面；清單外的動作（背景同步、心跳、樂觀更新的 update）不顯示。 */
+    const BUSY_TEXT={
+      刪除中:['delete','deleteAssignment','deleteCalMemo','deleteModificationRecord','deleteNotebookItem','deleteShortLink','deleteShortLinks','removeCaseDesignImage'],
+      取消中:['cancelScheduledMail'],
+      傳送中:['sendCaseMail','replyCaseMail','scheduleCaseMail','scheduleCaseReply','updateScheduledMail','reportIssue','replyIssueReport'],
+      儲存中:['add','batchAdd','addCustomer','addModificationRecord','updateModificationConfirm','saveAssignment','saveCalMemo','saveCustomerSettings','saveDutyOverride','saveHeroConfig','saveNotebookCategoryOrder','saveNotebookItem','savePixelHours','createShortLink','createShortLinksBatch','updateShortLink','moveCaseDesignImages','moveNotebookItem','ownerConfirmCases','updateIssueReportStatus','bookDutyMeetings','bindExistingThread'],
+      資料讀取中:['designCalendar','listShortLinks','getCaseMailThread','searchGmailThreads']
+    };
+    function api(action,payload={}){
+      const text=Object.keys(BUSY_TEXT).find(k=>BUSY_TEXT[k].includes(action));
+      const task=apiRequest(action,payload);
+      return text&&window.emcUI?window.emcUI.loading(task,text+'…'):task;
+    }
+    async function apiRequest(action,payload={}){
       const token=session().token;if(!token&&!['login','googleLogin'].includes(action))throw new Error('請先登入才能查看');
       const res=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action,...payload,editorToken:token}),cache:'no-store'});
       const data=await res.json();
@@ -1230,7 +1243,7 @@
       back.addEventListener('click',async e=>{
         const a=e.target.closest&&e.target.closest('[data-x]');if(!a&&e.target!==back)return;
         if(!a||a.dataset.x==='no'){back.remove();return}
-        if(a.dataset.x==='del'){if(!confirm('刪除「'+it.client+'」（'+it.designer+'）這筆分配？'))return;try{const d=await api('deleteAssignment',{id});st.items=d.items||[];const sr0=asSysRow(it.client);if(sr0)await asSysDesigners(it.client,parseList(sr0['設計負責人']).filter(n=>n!==it.designer));back.remove();toast('已刪除');asPaint()}catch(err){toast('刪除失敗：'+(err.message||err),true)}return}
+        if(a.dataset.x==='del'){if(!await emcUI.confirm('刪除「'+it.client+'」（'+it.designer+'）這筆分配？',{danger:true,okText:'刪除'}))return;if(!back.isConnected||!state.as.items.some(x=>x.id===id))return;try{const d=await api('deleteAssignment',{id});st.items=d.items||[];const sr0=asSysRow(it.client);if(sr0)await asSysDesigners(it.client,parseList(sr0['設計負責人']).filter(n=>n!==it.designer));back.remove();toast('已刪除');asPaint()}catch(err){toast('刪除失敗：'+(err.message||err),true)}return}
         const g=k=>back.querySelector('#'+k).value.trim(),client=g('asC');if(!client){toast('請填寫客戶別',true);return}
         a.disabled=true;
         try{let d=await api('saveAssignment',{id:id||'',designer:g('asD'),client,team:g('asT'),monthly:g('asM'),note:g('asN')});for(const h of (d.items||[]).filter(x=>x.designer==='隱藏'&&asKey(x.client)===asKey(client)))d=await api('deleteAssignment',{id:h.id});st.items=d.items||[];{const sr1=asSysRow(client);if(sr1){const cur=parseList(sr1['設計負責人']);await asSysDesigners(client,cur.includes(g('asD'))?cur:cur.concat(g('asD')))}}back.remove();toast('已儲存');asPaint()}catch(err){a.disabled=false;toast('儲存失敗：'+(err.message||err),true)}
@@ -1248,7 +1261,7 @@
     async function asRowDel(name){
       const st=state.as,k=asKey(name),mine=st.items.filter(x=>asKey(x.client)===k);
       const sys=Boolean(asSysRow(name));
-      if(!confirm('從專案分配表移除「'+name+'」？'+(sys?'（只是不再顯示在這張表，系統的客戶別設定不會被刪除）':'')))return;
+      if(!await emcUI.confirm('從專案分配表移除「'+name+'」？'+(sys?'（只是不再顯示在這張表，系統的客戶別設定不會被刪除）':''),{danger:true,okText:'移除'}))return;if(state.as!==st||!mine.every(x=>st.items.some(y=>y.id===x.id)))return;
       try{let d;for(const x of mine)d=await api('deleteAssignment',{id:x.id});if(sys)d=await api('saveAssignment',{designer:'隱藏',client:name});st.items=(d&&d.items)||st.items.filter(x=>asKey(x.client)!==k);toast('已移除');asPaint()}catch(err){toast('刪除失敗：'+(err.message||err),true)}
     }
     function asRowEdit(name){
@@ -1312,16 +1325,16 @@
       if(!state.as)state.as={items:[],who:'all',mode:'designer',q:'',seedError:'',loaded:false};
       if(state.as.loaded){asPaint();return}
       stage.innerHTML='<div class="page as-page"><div class="page-top"><div><h2 class="page-title">專案分配</h2><p class="page-sub">正在讀取…（第一次使用會先匯入試算表，約需幾秒）</p></div></div></div>';
-      try{const d=await api('getAssignments',{});state.as.items=d.items||[];state.as.seedError=d.seedError||'';state.as.loaded=true;asPaint()}
+      try{const d=await emcUI.loading(api('getAssignments',{}),'讀取中…');state.as.items=d.items||[];state.as.seedError=d.seedError||'';state.as.loaded=true;asPaint()}
       catch(err){if(state.view==='assign')stage.innerHTML='<div class="page as-page"><div class="page-top"><div><h2 class="page-title">專案分配</h2></div></div><div class="notice error" role="alert">'+esc(/權限/.test(err.message||'')?'此帳號沒有查看專案分配的權限（限設計部與管理者）。':'讀取失敗：'+(err.message||err))+'</div></div>'}
     }
-    document.addEventListener('click',e=>{
+    document.addEventListener('click',async e=>{
       const st=state.as;if(state.view!=='assign'||!st||!e.target.closest)return;const t=e.target;
       let b;
       if((b=t.closest('[data-as-who]'))){st.who=b.dataset.asWho;asPaint();return}
       if(t.closest('[data-as-add]')){asEdit('');return}
       if((b=t.closest('[data-as-edit]'))){asEdit(b.dataset.asEdit);return}
-      if((b=t.closest('[data-as-del]'))){const it=st.items.find(x=>x.id===b.dataset.asDel);if(!it||!confirm('刪除「'+it.client+'」（'+it.designer+'）這筆分配？'))return;api('deleteAssignment',{id:it.id}).then(d=>{st.items=d.items||[];asPaint();toast('已刪除')}).catch(err=>toast('刪除失敗：'+(err.message||err),true));return}
+      if((b=t.closest('[data-as-del]'))){const it=st.items.find(x=>x.id===b.dataset.asDel);if(!it||!await emcUI.confirm('刪除「'+it.client+'」（'+it.designer+'）這筆分配？',{danger:true,okText:'刪除'}))return;if(state.as!==st||!st.items.some(x=>x.id===it.id))return;api('deleteAssignment',{id:it.id}).then(d=>{st.items=d.items||[];asPaint();toast('已刪除')}).catch(err=>toast('刪除失敗：'+(err.message||err),true));return}
       if((b=t.closest('[data-as-row]'))){asRowEdit(b.dataset.asRow);return}
       if((b=t.closest('[data-as-rowdel]'))){asRowDel(b.dataset.asRowdel);return}
       if((b=t.closest('[data-as-new]'))){asEdit('',{client:b.dataset.asNew,designer:b.dataset.asD});return}
@@ -1333,7 +1346,7 @@
       if(!state.nb)state.nb={items:[],cat:'all',q:'',seedError:'',loaded:false};
       if(state.nb.loaded){nbPaint();return}
       stage.innerHTML='<div class="page notes-page"><div class="page-top"><div><h2 class="page-title">記事本</h2><p class="page-sub">正在讀取…（第一次使用會先匯入舊資料，約需幾秒）</p></div></div></div>';
-      try{const data=await api('getNotebook',{});state.nb.items=data.items||[];state.nb.catOrder=data.categoryOrder||[];state.nb.seedError=data.seedError||'';state.nb.loaded=true;nbPaint()}
+      try{const data=await emcUI.loading(api('getNotebook',{}),'讀取中…');state.nb.items=data.items||[];state.nb.catOrder=data.categoryOrder||[];state.nb.seedError=data.seedError||'';state.nb.loaded=true;nbPaint()}
       catch(err){if(state.view==='notes')stage.innerHTML='<div class="page notes-page"><div class="page-top"><div><h2 class="page-title">記事本</h2></div></div><div class="notice error" role="alert">'+esc(/權限/.test(err.message||'')?'此帳號沒有查看記事本的權限（限設計部與管理者）。':'讀取失敗：'+(err.message||err))+'</div><div class="form-actions"><button type="button" class="btn" data-nb-reload>重新讀取</button></div></div>'}
     }
     function nbFieldRow(f){
@@ -1365,14 +1378,14 @@
       try{const data=await api('saveNotebookItem',{item});state.nb.items=data.items||state.nb.items;if(state.nb.cat!=='all'&&item.category!==state.nb.cat)state.nb.cat=item.category;nbCloseEditor();nbPaint();toast('已儲存')}
       catch(err){toast('儲存失敗：'+(err.message||err),true);btn.disabled=false}
     }
-    document.addEventListener('click',e=>{
+    document.addEventListener('click',async e=>{
       const t=e.target;if(!t.closest||!state.nb)return;
       const cat=t.closest('[data-nb-cat]');if(cat){state.nb.cat=cat.dataset.nbCat;nbPaint();return}
       if(t.closest('[data-nb-reload]')){state.nb.loaded=false;renderNotesPage();return}
       if(t.closest('[data-nb-new]')){nbOpenEditor('');return}
       const card=t.closest('[data-nb-id]');
       if(card&&t.closest('[data-nb-edit]')){nbOpenEditor(card.dataset.nbId);return}
-      if(card&&t.closest('[data-nb-del]')){const it=state.nb.items.find(i=>i.id===card.dataset.nbId);if(it&&confirm('確定刪除「'+it.title+'」？刪除後無法復原。'))api('deleteNotebookItem',{id:it.id}).then(d=>{state.nb.items=d.items||[];nbPaint();toast('已刪除')}).catch(err=>toast('刪除失敗：'+(err.message||err),true));return}
+      if(card&&t.closest('[data-nb-del]')){const it=state.nb.items.find(i=>i.id===card.dataset.nbId);if(it&&await emcUI.confirm('確定刪除「'+it.title+'」？刪除後無法復原。',{danger:true,okText:'刪除'})&&state.nb&&state.nb.items.some(x=>x.id===it.id))api('deleteNotebookItem',{id:it.id}).then(d=>{state.nb.items=d.items||[];nbPaint();toast('已刪除')}).catch(err=>toast('刪除失敗：'+(err.message||err),true));return}
       const mv=card&&t.closest('[data-nb-move]');if(mv){api('moveNotebookItem',{id:card.dataset.nbId,dir:+mv.dataset.nbMove}).then(d=>{state.nb.items=d.items||state.nb.items;nbPaint()}).catch(err=>toast('移動失敗：'+(err.message||err),true));return}
       const eye=t.closest('[data-nb-eye]');if(eye){const w=eye.closest('.nb-secret'),d=w.querySelector('.nb-dots'),on=w.classList.toggle('is-open');d.textContent=on?w.dataset.secret:'••••••••';eye.textContent=on?'隱藏':'顯示';return}
       const cp=t.closest('[data-nb-copy]');if(cp){const v=cp.dataset.nbCopy;(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>toast('已複製')).catch(()=>toast('無法複製，請手動選取',true));return}
@@ -1400,9 +1413,9 @@
     });
     document.addEventListener('dragend',()=>{if(state.nb)state.nb.dragCat=null;document.querySelectorAll('.nt-tab.is-dragging,.nt-tab.drop-l,.nt-tab.drop-r').forEach(x=>x.classList.remove('is-dragging','drop-l','drop-r'))});
     document.addEventListener('keydown',e=>{const m=$('nbModal');if(m&&!m.hidden&&e.key==='Escape')nbCloseEditor()});
-    function openExt(k){
+    async function openExt(k){
       if(k==='issues'&&!loggedIn()){toast('請先登入後再回報問題',true);startLogin();return}
-      if(k==='reloadall'){if(!confirm('發布更新？線上的人會在不打斷填寫的情況下自動重新整理，沒上線的人上線後也會自動更新。'))return;if(window.__relBusy)return;window.__relBusy=true;setTimeout(()=>{window.__relBusy=false},30000);api('forceReload').then(r=>{if(r.throttled){toast('剛剛已經發布過更新了，請 30 秒後再按');return}toast(`已發布更新：${r.sent} 個連線收到通知，沒上線的人上線後會自動更新`);relSet(r.release);setTimeout(()=>forceReloadNow(r.release),1500)}).catch(e=>toast(e.message,true));return}
+      if(k==='reloadall'){if(!await emcUI.confirm('發布更新？線上的人會在不打斷填寫的情況下自動重新整理，沒上線的人上線後也會自動更新。'))return;if(window.__relBusy)return;window.__relBusy=true;setTimeout(()=>{window.__relBusy=false},30000);api('forceReload').then(r=>{if(r.throttled){toast('剛剛已經發布過更新了，請 30 秒後再按');return}toast(`已發布更新：${r.sent} 個連線收到通知，沒上線的人上線後會自動更新`);relSet(r.release);setTimeout(()=>forceReloadNow(r.release),1500)}).catch(e=>toast(e.message,true));return}
       if(k==='owner'){openOwner();return}
       if(k==='calendar'){state.form=null;state.mail=null;state.editing=false;closeCal();show('calendar');return}
       if(k==='assign'){state.form=null;state.mail=null;state.editing=false;closeCal();show('assign');return}
@@ -1752,7 +1765,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     }
     async function removeSelectedImages(){
       const id=state.modId,items=selItems();if(!id||!items.length)return;
-      if(!confirm(`確定要從系統紀錄移除這 ${items.length} 張設計圖嗎？\n（Google Drive 原始檔案不會被刪除）`))return;
+      if(!await emcUI.confirm(`確定要從系統紀錄移除這 ${items.length} 張設計圖嗎？\n（Google Drive 原始檔案不會被刪除）`,{danger:true,okText:'移除'}))return;if(state.modId!==id||!items.every(it=>state.selImg.has(selKey(it.round,it.url))))return;
       const btn=$('mmSelDel');if(btn)btn.disabled=true;let done=0,failed=0,last='';
       for(const it of items){toast(`刪除圖片中...${done+failed}/${items.length}`);try{await api('removeCaseDesignImage',{caseId:id,round:it.round,url:it.url});state.selImg.delete(selKey(it.round,it.url));done++}catch(err){failed++;last=err.message}}
       toast(failed?`已移除 ${done} 張，${failed} 張失敗：${last}`:`已移除 ${done} 張設計圖`,Boolean(failed));
@@ -1773,7 +1786,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       const items=selItems().filter(i=>cross||i.round!==toRound);if(!items.length){toast('選取的圖片已經在這一輪了',true);return}
       const label=cross?`案件 ${toCaseId} 的${roundLabel(toRound)}`:roundLabel(toRound);
       $('drModal').hidden=true;
-      if(!confirm(`確定要把這 ${items.length} 張設計圖移到「${label}」的修改紀錄嗎？${cross?'\n（這幾張圖會從原案件的紀錄移除；目標案件沒有初稿時會自動建立，狀態改為「過稿中」）':''}\n（Google Drive 原始檔案不會被搬動或刪除）`))return;
+      if(!await emcUI.confirm(`確定要把這 ${items.length} 張設計圖移到「${label}」的修改紀錄嗎？${cross?'\n（這幾張圖會從原案件的紀錄移除；目標案件沒有初稿時會自動建立，狀態改為「過稿中」）':''}\n（Google Drive 原始檔案不會被搬動或刪除）`))return;if(state.modId!==id||!items.every(it=>state.selImg.has(selKey(it.round,it.url))))return;
       toast('移動圖片中...');
       try{
         const data=await api('moveCaseDesignImages',{caseId:id,toRound,...(cross?{toCaseId:String(toCaseId).trim()}:{}),images:items});
@@ -2086,7 +2099,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     async function deleteCase(id){
       const row=allRows().find(r=>idKey(r)===id);if(!row)return;
       const final=isAdminUser();
-      if(!confirm(final?`確定刪除案件 ${id}？\n\n此動作無法復原（包含這個案件的修改紀錄）。`:`確定刪除案件 ${id}？`))return;
+      if(!await emcUI.confirm(final?`確定刪除案件 ${id}？\n\n此動作無法復原（包含這個案件的修改紀錄）。`:`確定刪除案件 ${id}？`,{danger:true,okText:'刪除'}))return;if(!allRows().includes(row)||isAdminUser()!==final)return;
       if(final){
         const idx=state.rows.indexOf(row),local=state.localRows.get(id);
         if(idx>=0)state.rows.splice(idx,1);state.localRows.delete(id);refreshView();
@@ -2109,7 +2122,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     async function delReviewRun(kind){
       const ids=[...document.querySelectorAll('#delReview [data-del-check]:checked')].map(i=>i.value);
       if(!ids.length){toast('請先勾選案件',true);return}
-      if(kind==='confirm'&&!confirm(`確定永久刪除這 ${ids.length} 個案件？\n\n此動作無法復原（包含這些案件的修改紀錄）。`))return;
+      if(kind==='confirm'&&!await emcUI.confirm(`確定永久刪除這 ${ids.length} 個案件？\n\n此動作無法復原（包含這些案件的修改紀錄）。`,{danger:true,okText:'刪除'}))return;if(kind==='confirm'&&!ids.every(id=>(state.delReq||[]).some(r=>String(r['案件編號'])===id)))return;
       try{
         await api(kind==='confirm'?'confirmDeleteCases':'rejectDeleteCases',{ids});
         state.delReq=(state.delReq||[]).filter(r=>!ids.includes(String(r['案件編號'])));
@@ -2404,10 +2417,10 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         const name=st2.display.trim();if(!name){toast('請輸入顯示名',true);return}
         settings={displayName:name};label='顯示名';
       }else if(section==='templates'){
-        const items=st2.templates.filter(t=>t.html.replace(/<[^>]*>|&nbsp;/g,'').trim());
-        if(items.length!==st2.templates.length&&!confirm('有空白的範本，儲存時會略過這些空白範本。要繼續嗎？'))return;
+        const templates=st2.templates.slice(),defaultTemplate=templates[st2.tplDefault],items=templates.filter(t=>t.html.replace(/<[^>]*>|&nbsp;/g,'').trim());
+        if(items.length!==templates.length&&!await emcUI.confirm('有空白的範本，儲存時會略過這些空白範本。要繼續嗎？'))return;if(st2.busy||state.view!=='settings'||st2.templates.length!==templates.length||!templates.every((t,i)=>st2.templates[i]===t))return;
         const map={};items.forEach((t,i)=>{map[`範本 ${i+1}`]=t.html});
-        const defIdx=Math.max(0,items.indexOf(st2.templates[st2.tplDefault]));
+        const defIdx=Math.max(0,items.indexOf(defaultTemplate));
         settings={replyTemplates:map,replyTemplateDefault:items.length?`範本 ${defIdx+1}`:''};label=`${items.length} 筆信件範本`;
       }else if(section==='nicknames'){
         const rows=st2.nicknames.filter(n=>n.name||n.nickname);
@@ -2451,7 +2464,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     }
     /* 事件：設定頁 */
     document.addEventListener('mousedown',e=>{if(e.target.closest?.('.mini-tools button,[data-sc-ins],.mini-tools .rc-c,#rcPick button'))e.preventDefault()});
-    document.addEventListener('click',e=>{
+    document.addEventListener('click',async e=>{
       const t=e.target;if(state.view!=='settings')return;
       const sc=t.closest('[data-sc]')?.dataset.sc;
       if(sc){
@@ -2460,7 +2473,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         if(sc==='size'||sc==='font'){openFmtMenu(sc,t.closest('[data-sc]'));return}
         if(sc==='ins1'||sc==='ins2'){ed.focus();document.execCommand('insertText',false,sc==='ins1'?'{收件人名}':'{項目細節}');return}
         ed.focus();
-        if(sc==='link'){const url=prompt('連結網址（https://…）');if(url&&/^https?:\/\//i.test(url))document.execCommand('createLink',false,url);return}
+        if(sc==='link'){const sel=window.getSelection(),range=sel&&sel.rangeCount?sel.getRangeAt(0).cloneRange():null;const url=await emcUI.prompt('連結網址（https://…）');if(!ed.isConnected||state.view!=='settings'||!range||!ed.contains(range.commonAncestorContainer))return;ed.focus();sel.removeAllRanges();sel.addRange(range);if(url&&/^https?:\/\//i.test(url))document.execCommand('createLink',false,url);return}
         document.execCommand(sc,false,null);return;
       }
       const col=t.closest('[data-sc-color]');if(col){applyEditorColor(col.dataset.rcKind==='bg'?'bg':'tx',col.dataset.scColor);col.closest('.rc-colors').hidden=true;return}
@@ -2600,7 +2613,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       stage.innerHTML=`<div class="page"><div class="page-top"><div><h2 class="page-title">已排程的信件</h2><p class="page-sub">案件 ${esc(id)}${row?`・${esc(row['客戶別']||'')}_${esc(row['專案名稱']||'')}`:''}。時間到系統會自動寄出；寄出前都可以編輯或取消。</p></div></div>${list}<div class="form-actions"><button type="button" class="btn" data-sched="back">回案件列表</button></div></div>`;
     }
     async function cancelSched(sid){
-      if(!confirm('確定要取消這封排程信件嗎？取消後不會寄出，也無法復原。'))return;
+      if(!await emcUI.confirm('確定要取消這封排程信件嗎？取消後不會寄出，也無法復原。',{danger:true,okText:'取消排程'}))return;
       try{await api('cancelScheduledMail',{id:sid});toast('已取消排程，這封信不會寄出')}catch(err){toast(`取消失敗：${err.message}`,true)}
       await refreshSched(true);
     }
@@ -3176,7 +3189,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       const html=t.html.replace(/\{收件人名\}/g,esc(nm)).replace(/\{項目細節\}/g,esc(details));
       restoreMailRange();document.execCommand('insertHTML',false,html);saveMailRange();toast('已插入信件範本');
     }
-    function runRichCmd(cmd){
+    async function runRichCmd(cmd){
       const ed=$('mBody');if(!ed||ed.getAttribute('contenteditable')!=='true')return;
       if(cmd==='colorToggle'){$('rcColors').hidden=!$('rcColors').hidden;return}
       if(cmd==='size'||cmd==='font'){openFmtMenu(cmd,document.querySelector(`[data-rc="${cmd}"]`));return}
@@ -3184,7 +3197,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       if(cmd==='attach'){$('mAttInput').click();return}
       if(cmd==='nas'){saveMailRange();const m=state.mail,d=m&&m.drafts[m.index];nasOpen({id:d?d.id:'',purpose:'insert',mode:'insert'});nas.range=mailRange?mailRange.cloneRange():null;return}
       restoreMailRange();
-      if(cmd==='link'){const url=prompt('連結網址（https://…）');if(url&&/^https?:\/\//i.test(url))document.execCommand('createLink',false,url);saveMailRange();return}
+      if(cmd==='link'){saveMailRange();const range=mailRange&&mailRange.cloneRange(),mail=state.mail;const url=await emcUI.prompt('連結網址（https://…）');if(!ed.isConnected||state.mail!==mail||!range||!ed.contains(range.commonAncestorContainer))return;ed.focus();const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);if(url&&/^https?:\/\//i.test(url))document.execCommand('createLink',false,url);saveMailRange();return}
       if(cmd==='template'){openPicker('template',document.querySelector('[data-rc="template"]'));return}
       if(cmd==='signature'){
         const has=ed.querySelector('.v5-sig');
@@ -3553,7 +3566,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         return;
       }
     });
-    document.addEventListener('click',e=>{
+    document.addEventListener('click',async e=>{
       const t=e.target;
       const src=t.closest?.('[data-dr-src]')?.dataset.drSrc;
       if(src&&state.drChoice){
@@ -3567,9 +3580,9 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       }
       if(t.closest?.('[data-dr-later-back]')&&state.drChoice){const c=state.drChoice;openDrChooser(c.id,c.supp?c.round:undefined);return}
       if(t.closest?.('[data-dr-later-go]')&&state.drChoice){
-        const path=String($('drLaterPath').value||'').trim().replace(/\\+/g,'/').replace(/^\/+|\/+$/g,''),kw=String($('drLaterKw').value||'').trim();
+        const choice=state.drChoice,path=String($('drLaterPath').value||'').trim().replace(/\\+/g,'/').replace(/^\/+|\/+$/g,''),kw=String($('drLaterKw').value||'').trim();
         if(!path){toast('請填寫 NAS 資料夾路徑',true);return}
-        if(!kw&&!confirm('沒有填檔名關鍵字，資料夾內所有檔案都會被當成這個案件的圖，同資料夾若有其他案件的檔案會被誤抓。仍要繼續嗎？'))return;
+        if(!kw&&!await emcUI.confirm('沒有填檔名關鍵字，資料夾內所有檔案都會被當成這個案件的圖，同資料夾若有其他案件的檔案會被誤抓。仍要繼續嗎？'))return;if(state.drChoice!==choice||!$('drModal')||$('drModal').hidden)return;
         const {id,round}=state.drChoice;$('drModal').hidden=true;state.drChoice=null;
         saveCaseNas(id,[{path,keyword:kw}]);
         startReply(id,'designer',{round,skip:true,later:true,folders:[path]});
@@ -3579,7 +3592,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       if(t.closest?.('[data-dr-close]')||t.id==='drModal'){$('drModal').hidden=true;state.drChoice=null;return}
       if(t.closest?.('[data-avatar-upload]')){openAvatarUpload();return}
       if(t.closest?.('[data-up="min"]')){$('upModal').hidden=true;if(up.nonce)showBadge('upBadge','設計圖上傳視窗已縮小（點此還原）');return}
-      if(t.closest?.('[data-up="close"]')){if(up.inflight&&!confirm('上傳進行中，確定要關閉嗎？已上傳成功的圖片會保留。'))return;closeUp();return}
+      if(t.closest?.('[data-up="close"]')){const nonce=up.nonce;if(up.inflight&&!await emcUI.confirm('上傳進行中，確定要關閉嗎？已上傳成功的圖片會保留。'))return;if(up.nonce!==nonce||!$('upModal')||$('upModal').hidden)return;closeUp();return}
       if(t.closest?.('#upBadge')&&up.nonce&&!up.inflight){$('upModal').hidden=false;hideBadge('upBadge');return}
       if(t.matches?.('.rev-sel')){const k=t.dataset.selKey;if(t.checked)state.selImg.add(k);else state.selImg.delete(k);selBarUpdate();return}
       if(t.id==='mmSelAll'){document.querySelectorAll('#mmList .rev-sel').forEach(b=>{b.checked=t.checked;if(t.checked)state.selImg.add(b.dataset.selKey);else state.selImg.delete(b.dataset.selKey)});selBarUpdate();return}
@@ -3592,7 +3605,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       const rd=t.closest?.('[data-rev-del]');
       if(rd){
         const inModal=Boolean(rd.closest('#mmList')),id=inModal?state.modId:(rd.closest('[data-case]')?.dataset.case||state.detailId||state.modId),n=+rd.dataset.revDel;if(!id)return;
-        if(!confirm(`確定要刪除 ${id} 的「${roundLabel(n)}」修改紀錄嗎？\n\n只會刪除這一輪的修改紀錄（文字與圖片關聯），案件本身不會被刪除；Google Drive 原始檔案不會被刪除，其他輪次的編號不變。`))return;
+        if(!await emcUI.confirm(`確定要刪除 ${id} 的「${roundLabel(n)}」修改紀錄嗎？\n\n只會刪除這一輪的修改紀錄（文字與圖片關聯），案件本身不會被刪除；Google Drive 原始檔案不會被刪除，其他輪次的編號不變。`,{danger:true,okText:'刪除'}))return;if(!rd.isConnected||(inModal&&state.modId!==id))return;
         rd.disabled=true;
         api('deleteModificationRecord',{record:{caseId:id,count:n}}).then(()=>{state.mods.set(id,(state.mods.get(id)||[]).filter(m=>(+m['修改次數']||0)!==n));const ml=$('mmList');if(inModal&&ml)ml.innerHTML=modListHtml(id);if(state.view==='detail'&&state.detailId===id){try{renderDetail()}catch(e){}}refreshView();loadDatabase(true,true).catch(()=>{});toast(`已刪除 ${id} 的${roundLabel(n)}修改紀錄（案件本身不受影響）`)}).catch(err=>{rd.disabled=false;toast(`刪除失敗：${err.message}`,true)});
         return;
@@ -4114,7 +4127,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     async function deleteLinks(codes,label){
       codes=[...new Set(codes)].filter(c=>links.list.some(x=>x.code===c));if(!codes.length)return;
       const text=codes.length===1?`確定要刪除短網址「${label||codes[0]}」？刪除後這個短網址會失效。`:`確定要刪除選取的 ${codes.length} 筆短網址？刪除後這些短網址會失效。`;
-      if(!confirm(text))return;
+      if(!await emcUI.confirm(text,{danger:true,okText:'刪除'}))return;codes=codes.filter(c=>links.list.some(x=>x.code===c));if(!codes.length)return;
       const removed=links.list.filter(x=>codes.includes(x.code));
       links.list=links.list.filter(x=>!codes.includes(x.code));codes.forEach(c=>links.selected.delete(c));
       if(state.view==='links')renderLinksPage(true);
@@ -4469,21 +4482,21 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       const paint=()=>{const box=back.querySelector('#dutyBookState');if(box)box.innerHTML=dutyBookHtml(y,m,me,me).replace(/^<div class="dc-bk">|<\/div>$/g,'')};
       dutyCache[mk]=undefined;dutyFetch(mk).then(paint);paint();
     }
-    document.addEventListener('click',e=>{
+    document.addEventListener('click',async e=>{
       if(e.target.closest&&e.target.closest('[data-duty-pick]')){dutyPickOpen=!dutyPickOpen;renderCalendarPage();return}
       const sw=e.target.closest&&e.target.closest('[data-duty-swap],[data-duty-swap-clear]');
       if(sw){
         const clear=sw.hasAttribute('data-duty-swap-clear'),mk=clear?sw.dataset.dutySwapClear:sw.dataset.dutySwap,mm=mk.match(/^(\d+)-(\d+)$/),y=+mm[1],m=+mm[2]-1;
         const to=clear?dutyOf(y,m):sw.dataset.dutyTo;
         if(!to||(!clear&&to===dutyWho(y,m))){toast('請選擇要換成的設計師');return}
-        if(!confirm(clear?'恢復成原輪值的 '+to+'？':'確定把 '+(m+1)+' 月值日生換成 '+to+'？換人後新的值日生登入時會收到提醒；如果本月會議已經預約過，系統不會自動重建。'))return;
+        if(!await emcUI.confirm(clear?'恢復成原輪值的 '+to+'？':'確定把 '+(m+1)+' 月值日生換成 '+to+'？換人後新的值日生登入時會收到提醒；如果本月會議已經預約過，系統不會自動重建。'))return;if(!sw.isConnected||state.view!=='calendar')return;
         sw.disabled=true;
         api('saveDutyOverride',{month:mk,who:to}).then(d=>{Object.keys(dutyOver).forEach(k=>delete dutyOver[k]);Object.assign(dutyOver,d.overrides||{});dutyOverLoaded=1;dutyPickOpen=false;delete dutyCache[mk];dutyBusy[mk]=0;toast('值日生已'+(clear?'恢復為':'換成')+' '+d.who);if(state.view==='calendar')renderCalendarPage()}).catch(err=>{toast('替換失敗：'+(err.message||err),true);sw.disabled=false});
         return;
       }
       const book=e.target.closest&&e.target.closest('[data-duty-book]');
       if(book){
-        const mk=book.dataset.dutyBook;if(!confirm('將使用值日生的 Google 行事曆，建立 '+mk.replace('-','年')+'月的兩場「【設計部雙週會】」（第 2、第 4 個星期三 14:00–15:00），並寄出邀請給會議室 H 與 Eric、Machi、Anna、Noise、Amber、Leona。已建立過的不會重複。確定要預約嗎？'))return;
+        const mk=book.dataset.dutyBook;if(!await emcUI.confirm('將使用值日生的 Google 行事曆，建立 '+mk.replace('-','年')+'月的兩場「【設計部雙週會】」（第 2、第 4 個星期三 14:00–15:00），並寄出邀請給會議室 H 與 Eric、Machi、Anna、Noise、Amber、Leona。已建立過的不會重複。確定要預約嗎？'))return;if(!book.isConnected||state.view!=='calendar')return;
         book.disabled=true;book.textContent='預約中…（約需 10 秒）';
         api('bookDutyMeetings',{month:mk}).then(d=>{dutyCache[mk]=d.state;toast(d.state.status==='done'?'已預約會議室 H 並建立雙週會':d.state.message,d.state.status!=='done');if(state.view==='calendar')renderCalendarPage();const box=document.getElementById('dutyBookState');if(box){const m=mk.match(/^(\d+)-(\d+)$/);box.innerHTML=dutyBookHtml(+m[1],+m[2]-1,ownDesignerName(),ownDesignerName()).replace(/^<div class="dc-bk">|<\/div>$/g,'')}}).catch(err=>{toast('預約失敗：'+(err.message||err),true);book.disabled=false;book.textContent='立即預約會議室 H'});
         return;
@@ -4596,12 +4609,12 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       };
       document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
     });
-    document.addEventListener('click',e=>{
+    document.addEventListener('click',async e=>{
       if(state.view!=='calendar')return;
       const t=sel=>e.target.closest?.(sel),note=t('[data-dc-note]'),m=note&&dcNoteById(note.dataset.dcNote);
       if(note&&m){
         if(t('[data-dc-nedit]')){dcMemo.editId=m.id;dcPlaceNotes();return}
-        if(t('[data-dc-ndel]')){if(confirm('刪除這張便條？'))api('deleteCalMemo',{id:m.id}).then(d=>{dcMemo.list=d.memos||[];dcPlaceNotes()}).catch(err=>toast('刪除失敗：'+(err.message||err),true));return}
+        if(t('[data-dc-ndel]')){if(await emcUI.confirm('刪除這張便條？',{danger:true,okText:'刪除'})&&note.isConnected&&state.view==='calendar'&&dcNoteById(m.id)===m)api('deleteCalMemo',{id:m.id}).then(d=>{dcMemo.list=d.memos||[];dcPlaceNotes()}).catch(err=>toast('刪除失敗：'+(err.message||err),true));return}
         if(t('[data-dc-ndone]')){dcMemoSave({...m,done:t('[data-dc-ndone]').checked});return}
         if(t('[data-dc-ncancel]')){dcMemo.editId=null;dcMemo.draft=null;dcPlaceNotes();return}
         if(t('[data-dc-nsave]')){const txt=note.querySelector('[data-dc-ntext]').value.trim();if(!txt){toast('便條內容不能空白',true);return}dcMemoSave({...m,id:m.id==='new'?'':m.id,text:txt,todo:note.querySelector('[data-dc-ntodo]').checked});return}
@@ -4866,7 +4879,9 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     async function loadDatabase(background,viaWorker){
       if(!session().token)return;
       try{
-        const result=await api('sessionDatabase',background&&state.dbRev?{since:state.dbRev}:{});
+        const request=api('sessionDatabase',background&&state.dbRev?{since:state.dbRev}:{});
+        /* 手上還沒有資料時（剛登入、重新整理）顯示載入畫面；有資料後的更新與輪詢不打擾 */
+        const result=await (state.rows&&state.rows.length?request:emcUI.loading(request,'資料讀取中…'));
         if(result.unchanged)return;
         const db=result.database;if(!db)throw new Error('資料庫回應不完整');
         const t=db.tables||{};

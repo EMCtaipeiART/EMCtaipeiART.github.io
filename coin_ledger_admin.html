@@ -34,6 +34,7 @@ details.group{margin:8px 0 4px}details.group>summary{padding:8px 4px}
 <body>
   <header class="topbar"><div><h1>平台幣帳本</h1><small>完成案件積分 1 點 = 平台幣 1 點（2026/10/01 起）· 每次 AI 服裝生成 200 點 · 只新增、不修改，每筆帶簽章</small></div><div><a class="btn" href="json_database_admin.html">← 返回資料庫後台</a></div></header>
   <main id="app"><div class="gate"><div>讀取中…</div></div></main>
+  <script src="assets/ui-dialog.js"></script>
   <script>
   (()=>{
     const API='https://machi-design-api.machi-chen.workers.dev/api';
@@ -55,7 +56,7 @@ details.group{margin:8px 0 4px}details.group>summary{padding:8px 4px}
     function gate(message){$('app').innerHTML=`<div class="gate"><div><h2>無法開啟平台幣帳本</h2><p>${esc(message)}</p><a class="btn primary" href="json_database_admin.html">返回資料庫後台</a></div></div>`}
     async function load(){
       if(!token()){gate('請先登入設計需求系統（需要管理者權限）。');return}
-      try{state.data=await api('coinLedger',{holder:state.holder,kind:state.kind,limit:1000});render()}
+      try{state.data=await emcUI.loading(api('coinLedger',{holder:state.holder,kind:state.kind,limit:1000}),'讀取中…');render()}
       catch(error){gate(error.message||'讀取失敗；此頁面僅限管理者。')}
     }
     function render(note=''){
@@ -86,12 +87,15 @@ details.group{margin:8px 0 4px}details.group>summary{padding:8px 4px}
       $('fKind').onchange=event=>{state.kind=event.target.value;load()};
       $('bReload').onclick=()=>load();
       $('bCsv').onclick=exportCsv;
-      $('bSync').onclick=async()=>{try{const result=await api('coinEarnSyncNow');await load();render(`已同步，新增 ${result.added} 筆`)}catch(error){alert(error.message)}};
-      $('bAdjust').onclick=async()=>{
+      $('bSync').onclick=async event=>{const button=event.currentTarget;if(button.disabled)return;button.disabled=true;try{const result=await emcUI.loading(api('coinEarnSyncNow'),'同步中…');await load();render(`已同步，新增 ${result.added} 筆`)}catch(error){await emcUI.alert(error.message)}finally{button.disabled=false}};
+      $('bAdjust').onclick=async event=>{
+        const button=event.currentTarget;if(button.disabled)return;button.disabled=true;try{
         const amount=Number($('aAmount').value),reason=$('aReason').value.trim(),holder=$('aHolder').value;
-        if(!amount||!reason){alert('請填寫點數與原因');return}
-        if(!confirm(`確定調整 ${holder} ${amount>0?'+':''}${amount} 點？\n原因：${reason}\n\n這會新增一筆無法刪除的帳本紀錄。`))return;
-        try{const result=await api('coinAdjust',{holder,amount,reason});await load();render(`已調整，${holder} 目前 ${fmt(result.balance)} 點`)}catch(error){alert(error.message)}
+        if(!amount||!reason){await emcUI.alert('請填寫點數與原因');return}
+        if(!await emcUI.confirm(`確定調整 ${holder} ${amount>0?'+':''}${amount} 點？\n原因：${reason}\n\n這會新增一筆無法刪除的帳本紀錄。`))return;
+        if(!button.isConnected||$('aHolder').value!==holder||Number($('aAmount').value)!==amount||$('aReason').value.trim()!==reason)return;
+        try{const result=await emcUI.loading(api('coinAdjust',{holder,amount,reason}),'儲存中…');await load();render(`已調整，${holder} 目前 ${fmt(result.balance)} 點`)}catch(error){await emcUI.alert(error.message)}
+        }finally{button.disabled=false}
       };
     }
     function exportCsv(){

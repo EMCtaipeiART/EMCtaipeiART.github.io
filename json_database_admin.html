@@ -237,6 +237,7 @@
     .permission-check input,.account-choice input,.account-column-main input{width:16px;height:16px}
     .system-announcement-grid{display:grid;gap:14px}.system-announcement-card{border:1px solid var(--line);border-radius:14px;background:#fff;box-shadow:0 8px 22px rgba(28,45,37,.06);overflow:hidden}.system-announcement-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:16px 18px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#f9fffc,#fff)}.system-announcement-title{display:grid;gap:5px}.system-announcement-title-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.system-announcement-title b{font-size:15px}.system-announcement-meta{color:var(--muted);font-size:11px}.system-announcement-status{display:inline-flex;align-items:center;min-height:23px;border-radius:999px;padding:3px 9px;background:#eef2f0;color:#64716b;font-size:10.5px;font-weight:800}.system-announcement-status.active{background:var(--green2);color:#08724e}.system-announcement-toggle.active{border-color:#f1b6b2;background:#fff5f4;color:#b42318}.system-announcement-content{max-height:340px;overflow:auto;margin:0;padding:17px 18px;white-space:pre-wrap;word-break:break-word;color:#35423c;font:500 12.5px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;background:#fcfdfc}.system-announcement-read{padding:13px 18px;border-top:1px solid var(--line);background:#fff}.system-announcement-read details{border:0}.system-announcement-read summary{display:flex;align-items:center;gap:10px;cursor:pointer;color:#2f4138;font-size:12px;font-weight:850;list-style:none}.system-announcement-read summary::-webkit-details-marker{display:none}.system-announcement-read summary::after{content:'查看已讀帳號';margin-left:auto;color:var(--green);font-size:11px}.system-announcement-read details[open] summary::after{content:'收合已讀帳號'}.system-announcement-read-count{display:inline-flex;align-items:center;min-height:26px;padding:3px 10px;border-radius:999px;background:#edf8f2;color:#08724e}.system-announcement-read-empty{color:var(--muted);font-size:11.5px}.system-announcement-read-list{display:grid;gap:7px;margin:11px 0 0;padding:0;list-style:none}.system-announcement-read-person{display:grid;grid-template-columns:minmax(120px,.7fr) minmax(210px,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border:1px solid #e4ebe7;border-radius:9px;background:#fafcfb;font-size:11.5px}.system-announcement-read-person b{color:#26362e}.system-announcement-read-person span{min-width:0;overflow:hidden;text-overflow:ellipsis;color:#526159}.system-announcement-empty{padding:28px;border:1px dashed var(--line);border-radius:12px;text-align:center;color:var(--muted)}.system-announcement-editor-note{grid-column:1/-1;margin:-2px 0 2px;color:var(--muted);font-size:11px;line-height:1.55}.field.system-announcement-body textarea{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;line-height:1.6}@media(max-width:720px){.system-announcement-head{flex-direction:column}.system-announcement-head .row-actions{width:100%;flex-wrap:wrap}.system-announcement-read-person{grid-template-columns:1fr}.system-announcement-read-person span{white-space:normal}}
   </style>
+  <script src="assets/ui-dialog.js"></script>
   <script src="assets/access-control.js?v=20260811-worker-auth-4"></script>
 </head>
 <body>
@@ -340,7 +341,8 @@
        任何寫入、重新讀取、套用新資料、背景偵測到版本更新，都會先清掉這份快取，所以不會看到過期內容。 */
     const REQUEST_CACHE=new Map(),REQUEST_CACHE_MS=300000;
     function clearRequestCache(){REQUEST_CACHE.clear()}
-    function request(path='',options={}){
+    function request(path='',options={}){const method=String(options.method||'GET').toUpperCase(),refresh=String(options.body||'').includes('refreshDatabase');return busyAdmin(requestRaw(path,options),refresh?'':method==='DELETE'?'刪除中…':['POST','PATCH','PUT'].includes(method)?'儲存中…':'')}
+    function requestRaw(path='',options={}){
       const method=String(options.method||'GET').toUpperCase();
       if(method!=='GET'||path==='/tables'||path.startsWith('/tables?'))clearRequestCache();
       if(method!=='GET'||!path.startsWith('/table/'))return requestRaw(path,options);
@@ -352,9 +354,13 @@
     }
     async function requestRaw(path='',options={}){const response=await fetch(`${API.replace(/\/$/,'')}${path}`,{cache:'no-store',...options,headers:{'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{}) ,...(options.headers||{})}});const data=await response.json().catch(()=>({ok:false,error:`HTTP ${response.status}`}));if(!response.ok||data.ok===false)throw new Error(data.error||`HTTP ${response.status}`);return data}
     async function refreshWorkerDatabase(){if(APPS_SCRIPT_MODE)return null;return request('',{method:'POST',body:JSON.stringify({action:'refreshDatabase'})})}
-    async function appsScriptRequest(action,payload={}){clearRequestCache();const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);try{const response=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action,editorToken:token,...payload}),credentials:'omit',cache:'no-store',redirect:'follow',referrerPolicy:'no-referrer',signal:controller.signal});if(!response.ok)throw new Error(`Apps Script HTTP ${response.status}`);const data=await response.json().catch(()=>({ok:false,error:'Apps Script 回傳格式錯誤'}));if(data.ok===false)throw new Error(data.error||'Apps Script 處理失敗');if(['adminTableUpdate','adminTableDelete','adminTableInsert'].includes(action))publishDatabaseRefresh(action,data);return data}catch(error){if(error?.name==='AbortError')throw new Error('JSON 寫入超過 45 秒，請重新讀取確認結果');throw error}finally{clearTimeout(timer)}}
+    /* 使用者等待後端時顯示載入畫面；背景同步不顯示。 */
+    const busyAdmin=(task,text)=>text&&window.emcUI?window.emcUI.loading(task,text):task;
+    function appsScriptRequest(action,payload={}){return busyAdmin(appsScriptRequestRaw(action,payload),{adminTableDelete:'刪除中…',adminTableInsert:'儲存中…',adminTableUpdate:'儲存中…',adminDatabaseAtCommit:'資料讀取中…'}[action])}
+    async function appsScriptRequestRaw(action,payload={}){clearRequestCache();const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);try{const response=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action,editorToken:token,...payload}),credentials:'omit',cache:'no-store',redirect:'follow',referrerPolicy:'no-referrer',signal:controller.signal});if(!response.ok)throw new Error(`Apps Script HTTP ${response.status}`);const data=await response.json().catch(()=>({ok:false,error:'Apps Script 回傳格式錯誤'}));if(data.ok===false)throw new Error(data.error||'Apps Script 處理失敗');if(['adminTableUpdate','adminTableDelete','adminTableInsert'].includes(action))publishDatabaseRefresh(action,data);return data}catch(error){if(error?.name==='AbortError')throw new Error('JSON 寫入超過 45 秒，請重新讀取確認結果');throw error}finally{clearTimeout(timer)}}
     function decodeGithubContent(value=''){const binary=atob(String(value).replace(/\s+/g,'')),bytes=Uint8Array.from(binary,char=>char.charCodeAt(0));return JSON.parse(new TextDecoder().decode(bytes))}
-    async function loadDatabaseFile({fresh=false,commitSha='',store=true}={}){if(!validFrontAdmin())throw new Error('請先以管理者登入');if(directDatabase&&!fresh&&!commitSha)return directDatabase;let database;if(commitSha){database=(await appsScriptRequest('adminDatabaseAtCommit',{commitSha})).database}else{database=(await appsScriptRequest('sessionDatabase')).database}if(!validFrontAdmin())throw new Error('登入狀態已變更');if(!database?.tables||typeof database.tables!=='object')throw new Error('JSON 資料庫格式錯誤');if(store)directDatabase=database;return database}
+    function loadDatabaseFile(options={}){return busyAdmin(loadDatabaseFileRaw(options),!directDatabase||options.commitSha?'資料讀取中…':'')}
+    async function loadDatabaseFileRaw({fresh=false,commitSha='',store=true}={}){if(!validFrontAdmin())throw new Error('請先以管理者登入');if(directDatabase&&!fresh&&!commitSha)return directDatabase;let database;if(commitSha){database=(await appsScriptRequest('adminDatabaseAtCommit',{commitSha})).database}else{database=(await appsScriptRequest('sessionDatabase')).database}if(!validFrontAdmin())throw new Error('登入狀態已變更');if(!database?.tables||typeof database.tables!=='object')throw new Error('JSON 資料庫格式錯誤');if(store)directDatabase=database;return database}
     function metadataFromDatabase(database){return Object.fromEntries(Object.entries(database.tables||{}).map(([name,table])=>[name,{headers:Array.isArray(table.headers)?table.headers:[],primaryKey:table.primaryKey||'',rowCount:Array.isArray(table.rows)?table.rows.length:0}]))}
     const TABLE_LABELS={database:'資料庫','帳號權限':'帳號設定','加權計分標準':'加權設定','角色權限範本':'權限設定',bug_report:'問題回報','修改統計表':'修改列表'};
     function tableLabel(name){return TABLE_LABELS[name]||name}
@@ -370,7 +376,7 @@
     async function applyMetadataSnapshot(data,{clearPending=true,reloadTool=false}={}){clearRequestCache();if(APPS_SCRIPT_MODE)directDatabase=data;if(data?.tables)MachiAccess.applyRoleTemplates(data);appliedRevision=databaseRevision(data);metadata=APPS_SCRIPT_MODE?metadataFromDatabase(data):(data.tables||{});if(!metadata[tableName]&&tableName!=='設計列表'){tableName='database';sortKey='案件編號';sortOrder='desc'}metadata['設計列表']={headers:metadata['設定']?.headers||[],primaryKey:'帳號',rowCount:metadata['設定']?.rowCount||0};$('revision').textContent=String(data.revision??'—');if(clearPending)clearStagedRefresh();renderTabs();/* 2026-11-19：目前在工具頁（小幫手、操作紀錄…）時不能 loadRows()——那會把右邊內容換成資料表，看起來就像「跳到其他頁面」。背景更新只刷新左側選單；使用者按「重新讀取」時（reloadTool）才重新讀取該工具頁自己的資料。 */if(auditMode||coinMode){if(reloadTool)await refreshActiveTool()}else await loadRows();return data}
     async function loadMetadata({fresh=false,commitSha='',reloadTool=false}={}){const data=APPS_SCRIPT_MODE?await loadDatabaseFile({fresh,commitSha}):await request('/tables');return applyMetadataSnapshot(data,{reloadTool})}
     function stageDatabaseSnapshot(data,message={}){const currentRevision=currentDatabaseRevision(),candidateRevision=databaseRevision(data),stagedRevision=databaseRevision(stagedDatabase);if(candidateRevision<=currentRevision||candidateRevision<=stagedRevision)return false;stagedDatabase=data;stagedRefreshMessage=message;updateRefreshButton();const tables=Array.isArray(message.tables)?message.tables.filter(Boolean):[];note(`偵測到新資料${tables.length?`：${tables.join('、')}`:''}。目前畫面與閱讀位置已保留；完成操作後請按「套用新資料」。`,'ok');return true}
-    async function manualReload(){const button=$('reload');button.disabled=true;try{if(stagedDatabase){const data=stagedDatabase;await applyMetadataSnapshot(data,{reloadTool:true});note(`已套用 JSON 修訂版 ${data.revision??'—'}，目前頁籤與篩選條件保持不變。`,'ok')}else{await refreshWorkerDatabase();await loadMetadata({fresh:true,reloadTool:true});note(`已重新讀取 JSON 修訂版 ${appliedRevision||'—'}。`,'ok')}}catch(error){note(`重新讀取失敗：${error.message}`,'error')}finally{button.disabled=false;updateRefreshButton()}}
+    async function manualReload(){const button=$('reload');button.disabled=true;const done=stagedDatabase?null:window.emcUI?.showLoading('資料讀取中…');try{if(stagedDatabase){const data=stagedDatabase;await applyMetadataSnapshot(data,{reloadTool:true});note(`已套用 JSON 修訂版 ${data.revision??'—'}，目前頁籤與篩選條件保持不變。`,'ok')}else{await refreshWorkerDatabase();await loadMetadata({fresh:true,reloadTool:true});note(`已重新讀取 JSON 修訂版 ${appliedRevision||'—'}。`,'ok')}}catch(error){note(`重新讀取失敗：${error.message}`,'error')}finally{done?.();button.disabled=false;updateRefreshButton()}}
     function updateAddButton(){const hidden=tableName==='角色權限範本'||tableName==='客戶別'||tableName==='加權計分標準'||NO_INSERT_TABLES.includes(tableName);$('add').hidden=hidden;$('add').textContent=tableName==='系統公告欄'?'+ 新增公告':(tableName==='設計列表'?'+ 新增設計師':(tableName==='帳號權限'?'+ 新增帳號':(tableName==='加權計分標準'?'+ 新增項目':(tableName==='修改統計表'?'+ 新增修改紀錄':'+ 新增資料'))));$('databaseFilters').hidden=tableName!=='database';$('importAccounts').hidden=tableName!=='帳號權限'}
     function populateDatabaseFilters(){DATABASE_FILTER_FIELDS.forEach(([id,,options,placeholder])=>{const select=$(id);select.innerHTML=`<option value="">${placeholder}</option>`+options.map(value=>`<option value="${esc(value)}">${esc(value)}</option>`).join('')})}
     function updateFilterClearButton(){$('filterClear').hidden=!Object.values(databaseFilters).some(Boolean)}
@@ -709,7 +715,7 @@
     function designerAdminHtml(rows){const active=rows.filter(designerAdminIsActive).sort((left,right)=>String(left['組別']).localeCompare(String(right['組別']),'zh-Hant')||(Number(left['新專案輪值'])||99)-(Number(right['新專案輪值'])||99)),activeAccounts=new Set(active.map(row=>MachiAccess.canonicalAccount(row['帳號']))),inactive=permissionDirectoryRows.filter(row=>row['帳號']&&!activeAccounts.has(MachiAccess.canonicalAccount(row['帳號']))).sort((a,b)=>String(a['名字']).localeCompare(String(b['名字']),'zh-Hant'));metadata['設計列表'].rowCount=active.length;return `<section class="designer-admin-add"><div class="designer-admin-add-copy"><span class="designer-admin-eyebrow">Designer Directory</span><h3>新增前台設計師</h3><p>從已建立的帳號中選擇人員，加入後即可設定前台資料、輪值與專長。</p></div><div class="designer-admin-add-form"><label>人員帳號<select data-designer-add-account><option value="">請選擇既有帳號</option>${inactive.map(row=>`<option value="${esc(MachiAccess.canonicalAccount(row['帳號']))}">${esc(row['顯示名']||row['名字'])}｜${esc(row['帳號'])}</option>`).join('')}</select></label><label>設計組別<select data-designer-add-group><option>平面</option><option>影音</option></select></label><button class="btn primary" type="button" data-designer-activate>加入設計列表</button></div></section>${active.length?designerRotationBoardHtml(active):''}<div class="designer-admin-list">${active.length?active.map(designerAdminCardHtml).join(''):'<div class="notice">目前沒有前台設計師；請從上方既有帳號加入。</div>'}</div>`}
     function designerProfileFromCard(card){const field=name=>String(card.querySelector(`[data-designer-field="${CSS.escape(name)}"]`)?.value||'').trim(),skillMappings=[...card.querySelectorAll('[data-designer-skill-row]')].map(row=>({name:String(row.querySelector('[data-designer-skill-name]')?.value||'').trim(),type:String(row.querySelector('[data-designer-skill-type]')?.value||'平面'),stage:String(row.querySelector('[data-designer-skill-stage]')?.value||'後製')})).filter(item=>item.name),replyTemplates={};let replyTemplateDefault='';for(const [index,row] of [...card.querySelectorAll('[data-designer-reply-row]')].entries()){const name=`範本 ${index+1}`,content=String(row.querySelector('[data-designer-reply-content]')?.value||'').trim();if(!content){row.querySelector('[data-designer-reply-content]')?.focus();throw new Error(`請填寫「${name}」的回信內容`)}replyTemplates[name]=content;if(row.querySelector('[data-designer-reply-default]')?.checked)replyTemplateDefault=name}replyTemplateDefault=Object.hasOwn(replyTemplates,replyTemplateDefault)?replyTemplateDefault:(Object.keys(replyTemplates)[0]||'');return {group:field('group')||'平面',rotation:field('rotation')||'99',avatar:field('avatar'),poster:field('poster'),musicUrl:field('musicUrl'),musicStartAt:field('musicStartAt')||'0',quote:field('quote'),skillMappings,replyTemplates,replyTemplateDefault}}
     async function saveDesignerCard(button){const card=button.closest('[data-designer-card]'),account=card?.dataset.designerCard,model=permissionModelsCache.find(row=>row['帳號']===account);if(!card||!model)return;button.disabled=true;try{const result=await request('',{method:'POST',body:JSON.stringify({action:'adminDesignerSave',account,profile:designerProfileFromCard(card),expectedSettingsRow:model._settingsRow})});publishDatabaseRefresh('adminDesignerSave',result);await loadMetadata();note(`已更新設計師「${model['顯示名']||model['名字']}」，前台頭像、技能規則與回信範本已同步。`,'ok')}catch(error){note(`設計師儲存失敗：${error.message}`,'error');button.disabled=false}}
-    async function removeDesignerCard(button){const card=button.closest('[data-designer-card]'),account=card?.dataset.designerCard,model=permissionModelsCache.find(row=>row['帳號']===account);if(!card||!model||!confirm(`確定將「${model['顯示名']||model['名字']}」移出前台設計師列表？帳號與歷史案件會保留。`))return;button.disabled=true;try{const result=await request('',{method:'POST',body:JSON.stringify({action:'adminDesignerRemove',account,expectedSettingsRow:model._settingsRow})});publishDatabaseRefresh('adminDesignerRemove',result);await loadMetadata();note(`已將「${model['顯示名']||model['名字']}」移出前台設計師列表。`,'ok')}catch(error){note(`移除設計師失敗：${error.message}`,'error');button.disabled=false}}
+    async function removeDesignerCard(button){const card=button.closest('[data-designer-card]'),account=card?.dataset.designerCard,model=permissionModelsCache.find(row=>row['帳號']===account);if(!card||!model||!await emcUI.confirm(`確定將「${model['顯示名']||model['名字']}」移出前台設計師列表？帳號與歷史案件會保留。`,{danger:true,okText:'移出'}))return;if(!card.isConnected||permissionModelsCache.find(row=>row['帳號']===account)!==model)return;button.disabled=true;try{const result=await request('',{method:'POST',body:JSON.stringify({action:'adminDesignerRemove',account,expectedSettingsRow:model._settingsRow})});publishDatabaseRefresh('adminDesignerRemove',result);await loadMetadata();note(`已將「${model['顯示名']||model['名字']}」移出前台設計師列表。`,'ok')}catch(error){note(`移除設計師失敗：${error.message}`,'error');button.disabled=false}}
     async function activateDesigner(){const account=$('view').querySelector('[data-designer-add-account]')?.value,group=$('view').querySelector('[data-designer-add-group]')?.value||'平面',model=permissionModelsCache.find(row=>row['帳號']===account);if(!account||!model){note('請先選擇要加入的帳號','error');return}try{const result=await request('',{method:'POST',body:JSON.stringify({action:'adminDesignerSave',account,profile:{group,rotation:'99',avatar:model['頭像連結']||'',poster:model['頭像大圖連結']||'',musicUrl:model['分享音樂']||'',musicStartAt:model['音樂起始秒數']||'0',quote:model['對話框']||'',skillMappings:designerSkillMappingsForRow(model)},expectedSettingsRow:model._settingsRow})});publishDatabaseRefresh('adminDesignerSave',result);await loadMetadata();note(`已將「${model['顯示名']||model['名字']}」加入${group}設計師列表。`,'ok')}catch(error){note(`新增設計師失敗：${error.message}`,'error')}}
     function accountGroupName(row){return String(row['組別']||row['部門']||'未設定組別').normalize('NFKC').trim()||'未設定組別'}
     function newAccountModel(){const settings=Object.fromEntries((metadata['設定']?.headers||[]).map(header=>[header,'']));return {...settings,_explicit:false,_settingsExplicit:false,_settingsRow:{...settings},_permissionRow:null,'帳號':'','登入方式':'公司信箱','名字':'','原始名字':'','顯示名':'','部門':'','組別':'','角色範本':'一般使用者','狀態':'啟用','頁面權限':[...MachiAccess.templateFor('一般使用者').pages],'功能權限':[...MachiAccess.templateFor('一般使用者').capabilities]}}
@@ -1015,7 +1021,7 @@
       return `<div class="permission-layout"><aside class="permission-users customer-list-aside"><button class="btn" type="button" data-customer-add>+ 新增客戶別</button><div class="customer-list" data-customer-list>${list||'<div class="notice">尚無客戶別，請先新增。</div>'}</div>${orderActions}</aside>${customerEditorHtml(selected)}</div>`;
     }
     async function addCustomerFromAdmin(){
-      const name=String(prompt('請輸入新客戶別名稱：')||'').trim();
+      const name=String(await emcUI.prompt('請輸入新客戶別名稱：')||'').trim();
       if(!name)return;
       if(customerRowsCache.some(row=>row['客戶別']===name)){note('這個客戶別已經存在','error');return}
       try{
@@ -1240,15 +1246,15 @@
       enqueueAccessWrite(()=>request('',{method:'POST',body:JSON.stringify(payload)})).then(result=>{replaceAccountRaw(permissionDirectoryRows,account,result.settingsRow||settingsRow);replaceAccountRaw(permissionAccessRows,account,result.permissionRow||permissionRow);rebuildPermissionModels();if(result.jsonRevision){appliedRevision=Math.max(appliedRevision,Number(result.jsonRevision)||0);$('revision').textContent=String(result.jsonRevision)}publishDatabaseRefresh('adminAccountSave',result);if(tableName==='帳號權限'&&permissionSelectedAccount===account)note(`${account} 的個人設定與權限已完成寫入 JSON。`,'ok')}).catch(error=>{replaceAccountRaw(permissionDirectoryRows,account,previousSettings||null);replaceAccountRaw(permissionAccessRows,account,previousPermission||null);rebuildPermissionModels();if(!previousSettings){accountCreating=true;permissionSelectedAccount=''}note(`帳號背景寫入失敗，已還原 ${account}：${error.message}`,'error')}).finally(()=>{permissionWritesPending.delete(account);refreshPermissionPendingUi(account)})
     }
     async function deleteAccount(){
-      const editor=permissionEditorElement(),account=editor?.dataset.permissionEditor,model=permissionModelsCache.find(row=>row['帳號']===account);if(!model||model._creating)return;const label=model['顯示名']||model['名字']||account;if(!confirm(`確定刪除使用者「${label}」？\n\n將移除帳號設定、登入權限、密碼憑證與此使用者的 REELS；既有案件紀錄不會刪除。`))return;
-      const button=editor.querySelector('[data-account-delete]');if(button)button.disabled=true;note(`正在刪除 ${label}…`);
+      const editor=permissionEditorElement(),account=editor?.dataset.permissionEditor,model=permissionModelsCache.find(row=>row['帳號']===account);if(!model||model._creating)return;const label=model['顯示名']||model['名字']||account;if(!await emcUI.confirm(`確定刪除使用者「${label}」？\n\n將移除帳號設定、登入權限、密碼憑證與此使用者的 REELS；既有案件紀錄不會刪除。`,{danger:true,okText:'刪除'}))return;
+      if(!editor.isConnected||permissionEditorElement()!==editor||permissionModelsCache.find(row=>row['帳號']===account)!==model)return;const button=editor.querySelector('[data-account-delete]');if(button)button.disabled=true;note(`正在刪除 ${label}…`);
       try{const result=await request('',{method:'POST',body:JSON.stringify({action:'adminAccountDelete',account,expectedSettingsRow:model._settingsExplicit?model._settingsRow:undefined,expectedPermissionRow:model._explicit?model._permissionRow:undefined})});permissionSelectedAccount='';accountCreating=false;publishDatabaseRefresh('adminAccountDelete',result);await loadMetadata();note(`已刪除使用者「${label}」${result.deletedReels?`，並移除 ${result.deletedReels} 筆 REELS`:''}。`,'ok')}catch(error){note(`刪除使用者失敗：${error.message}`,'error');if(button)button.disabled=false}
     }
     async function saveOrganizationOption(kind,oldName=''){
-      const input=oldName?null:$('view').querySelector(`[data-organization-new="${CSS.escape(kind)}"]`),suggested=oldName?prompt(`將${kind}「${oldName}」改名為：`,oldName):input?.value,name=String(suggested||'').trim();if(!name)return;try{const result=await request('',{method:'POST',body:JSON.stringify({action:'adminOrganizationOptionSave',kind,oldName,name})});publishDatabaseRefresh('adminOrganizationOptionSave',result);await loadMetadata();note(oldName?`已將${kind}「${oldName}」改為「${name}」，同步更新 ${result.affectedAccounts||0} 個帳號。`:`已新增${kind}「${name}」。`,'ok')}catch(error){note(`${kind}儲存失敗：${error.message}`,'error')}
+      const input=oldName?null:$('view').querySelector(`[data-organization-new="${CSS.escape(kind)}"]`),suggested=oldName?await emcUI.prompt(`將${kind}「${oldName}」改名為：`,{value:oldName}):input?.value,name=String(suggested||'').trim();if(!name)return;try{const result=await request('',{method:'POST',body:JSON.stringify({action:'adminOrganizationOptionSave',kind,oldName,name})});publishDatabaseRefresh('adminOrganizationOptionSave',result);await loadMetadata();note(oldName?`已將${kind}「${oldName}」改為「${name}」，同步更新 ${result.affectedAccounts||0} 個帳號。`:`已新增${kind}「${name}」。`,'ok')}catch(error){note(`${kind}儲存失敗：${error.message}`,'error')}
     }
     async function deleteOrganizationOption(kind,name){
-      const affected=permissionDirectoryRows.filter(row=>String(row[kind]||'').trim()===name).length;if(!confirm(`確定刪除${kind}「${name}」？${affected?`\n目前 ${affected} 個帳號使用此值，刪除後會一併清空。`:''}`))return;try{const result=await request('',{method:'POST',body:JSON.stringify({action:'adminOrganizationOptionDelete',kind,name})});publishDatabaseRefresh('adminOrganizationOptionDelete',result);await loadMetadata();note(`已刪除${kind}「${name}」，並清空 ${result.affectedAccounts||0} 個帳號的此欄位。`,'ok')}catch(error){note(`${kind}刪除失敗：${error.message}`,'error')}
+      const affected=permissionDirectoryRows.filter(row=>String(row[kind]||'').trim()===name).length;if(!await emcUI.confirm(`確定刪除${kind}「${name}」？${affected?`\n目前 ${affected} 個帳號使用此值，刪除後會一併清空。`:''}`,{danger:true,okText:'刪除'}))return;try{const result=await request('',{method:'POST',body:JSON.stringify({action:'adminOrganizationOptionDelete',kind,name})});publishDatabaseRefresh('adminOrganizationOptionDelete',result);await loadMetadata();note(`已刪除${kind}「${name}」，並清空 ${result.affectedAccounts||0} 個帳號的此欄位。`,'ok')}catch(error){note(`${kind}刪除失敗：${error.message}`,'error')}
     }
     function beginAccountCreate(){accountCreating=true;permissionSelectedAccount='';$('search').value='';rebuildPermissionModels();renderTable({table:'帳號權限',total:permissionModelsCache.length,offset:0,limit:1000,rows:permissionModelsCache});setTimeout(()=>permissionEditorElement()?.querySelector('[data-account-field="帳號"]')?.focus(),20)}
     function cancelAccountCreate(){accountCreating=false;if(!permissionModelsCache.some(row=>row['帳號']===permissionSelectedAccount))permissionSelectedAccount=permissionModelsCache[0]?.['帳號']||'';renderTable({table:'帳號權限',total:permissionModelsCache.length,offset:0,limit:1000,rows:permissionModelsCache})}
@@ -1386,7 +1392,8 @@
       }catch(error){note(`匯入失敗：${error.message}`,'error');button.disabled=false}
     }
     async function resetPermission(){
-      const editor=permissionEditorElement(),account=editor?.dataset.permissionEditor,model=permissionModelsCache.find(row=>row['帳號']===account);if(!model?._explicit||permissionWritesPending.has(account)||!confirm(`確定讓 ${account} 改回角色預設權限？`))return;
+      const editor=permissionEditorElement(),account=editor?.dataset.permissionEditor,model=permissionModelsCache.find(row=>row['帳號']===account);if(!model?._explicit||permissionWritesPending.has(account)||!await emcUI.confirm(`確定讓 ${account} 改回角色預設權限？`))return;
+      if(permissionEditorElement()!==editor||permissionModelsCache.find(row=>row['帳號']===account)!==model||permissionWritesPending.has(account))return;
       if(!APPS_SCRIPT_MODE){try{await request(`/table/${encodeURIComponent('帳號權限')}/${encodeURIComponent(account)}`,{method:'DELETE',body:'{}'});note(`${account} 已改回角色預設權限。`,'ok');void loadMetadata().catch(()=>{})}catch(error){note(`還原預設值失敗：${error.message}`,'error')}return}
       const table=directDatabase.tables['帳號權限'],index=table.rows.findIndex(item=>MachiAccess.canonicalAccount(item['帳號'])===account);if(index<0){note('找不到權限資料，請重新讀取。','error');return}const previous={...table.rows[index]},payload={table:'帳號權限',rowNumber:index+2,expectedRow:previous};permissionWritesPending.add(account);table.rows.splice(index,1);metadata=metadataFromDatabase(directDatabase);renderTabs();await loadRows();note(`${account} 已先改回角色預設；JSON 正在背景寫入。`,'ok');
       enqueueAccessWrite(()=>appsScriptRequest('adminTableDelete',payload)).then(data=>{applyReturnedRevision(data);if(tableName==='帳號權限'&&permissionSelectedAccount===account)note(`${account} 已完成移除個別權限。`,'ok')}).catch(error=>{if(!table.rows.some(item=>MachiAccess.canonicalAccount(item['帳號'])===account))table.rows.splice(Math.min(index,table.rows.length),0,previous);note(`還原預設值背景寫入失敗，已恢復原設定：${error.message}`,'error')}).finally(()=>{permissionWritesPending.delete(account);refreshPermissionPendingUi(account)})
@@ -1491,19 +1498,23 @@
     async function renameWeightStage(target){
       const {type,stage}=weightScopeFrom(target);
       if(!type||!stage)return;
-      const next=String(prompt(`把「${type}」的階段「${stage}」改成什麼名稱？`,stage)||'').trim();
+      const next=String(await emcUI.prompt(`把「${type}」的階段「${stage}」改成什麼名稱？`,{value:stage})||'').trim();
+      if(!target.isConnected)return;
       if(!next||next===stage)return;
       const cases=weightScopeCaseCount(type,stage,'');
-      if(!confirm(`確定把階段「${stage}」改名為「${next}」？\n\n${cases?`目前有 ${cases} 筆案件使用這個階段，系統會一併把這些案件的階段改成新名稱，加權分數維持不變。`:'目前沒有案件使用這個階段。'}`))return;
+      if(!await emcUI.confirm(`確定把階段「${stage}」改名為「${next}」？\n\n${cases?`目前有 ${cases} 筆案件使用這個階段，系統會一併把這些案件的階段改成新名稱，加權分數維持不變。`:'目前沒有案件使用這個階段。'}`))return;
+      if(!target.isConnected)return;
       await runWeightScopeAction('adminWeightScopeSave',{type,stage,newStage:next},data=>`階段已改名為「${next}」（規則 ${data.updatedRules} 筆、案件 ${data.renamedCases} 筆同步更新）。`);
     }
     async function renameWeightDetail(target){
       const {type,stage,detail}=weightScopeFrom(target);
       if(!type||!stage||!detail)return;
-      const next=String(prompt(`把「${stage}」的項目細節「${detail}」改成什麼名稱？`,detail)||'').trim();
+      const next=String(await emcUI.prompt(`把「${stage}」的項目細節「${detail}」改成什麼名稱？`,{value:detail})||'').trim();
+      if(!target.isConnected)return;
       if(!next||next===detail)return;
       const cases=weightScopeCaseCount(type,stage,detail);
-      if(!confirm(`確定把項目細節「${detail}」改名為「${next}」？\n\n${cases?`目前有 ${cases} 筆案件使用這個項目，系統會一併把這些案件的項目細節改成新名稱，加權分數維持不變。`:'目前沒有案件使用這個項目。'}`))return;
+      if(!await emcUI.confirm(`確定把項目細節「${detail}」改名為「${next}」？\n\n${cases?`目前有 ${cases} 筆案件使用這個項目，系統會一併把這些案件的項目細節改成新名稱，加權分數維持不變。`:'目前沒有案件使用這個項目。'}`))return;
+      if(!target.isConnected)return;
       await runWeightScopeAction('adminWeightScopeSave',{type,stage,detail,newDetail:next},data=>`項目細節已改名為「${next}」（案件 ${data.renamedCases} 筆同步更新）。`);
     }
     async function toggleWeightScope(target,scope){
@@ -1512,40 +1523,48 @@
       const label=scope==='detail'?`項目細節「${detail}」`:`階段「${stage}」`;
       const turningOff=String(target.textContent||'').includes('下架');
       const status=turningOff?'下架':'';
-      if(turningOff&&!confirm(`確定下架${label}？\n\n下架後前台的設計需求表單不會再出現這個選項，但計分規則會保留，既有案件的加權分數完全不受影響。`))return;
+      if(turningOff&&!await emcUI.confirm(`確定下架${label}？\n\n下架後前台的設計需求表單不會再出現這個選項，但計分規則會保留，既有案件的加權分數完全不受影響。`,{danger:true,okText:'下架'}))return;
+      if(!target.isConnected)return;
       await runWeightScopeAction('adminWeightScopeSave',{type,stage,detail:scope==='detail'?detail:'',status},()=>`${label}已${turningOff?'下架':'重新啟用'}。`);
     }
     async function deleteWeightStage(target){
       const {type,stage}=weightScopeFrom(target);
       if(!type||!stage)return;
       const cases=weightScopeCaseCount(type,stage,'');
-      if(!confirm(`確定刪除「${type}」底下的整個階段「${stage}」？\n\n${cases?`⚠️ 目前有 ${cases} 筆案件使用這個階段，刪除後這些案件的加權分數會變成 0，歷史資料庫的分數也會跟著被重算覆蓋。\n\n如果只是不想讓它再被選到，建議改用「下架」——下架不會影響任何分數。\n\n`:''}此動作無法復原。`))return;
+      if(!await emcUI.confirm(`確定刪除「${type}」底下的整個階段「${stage}」？\n\n${cases?`⚠️ 目前有 ${cases} 筆案件使用這個階段，刪除後這些案件的加權分數會變成 0，歷史資料庫的分數也會跟著被重算覆蓋。\n\n如果只是不想讓它再被選到，建議改用「下架」——下架不會影響任何分數。\n\n`:''}此動作無法復原。`,{danger:true,okText:'刪除'}))return;
+      if(!target.isConnected)return;
       await runWeightScopeAction('adminWeightScopeDelete',{type,stage},data=>`階段「${stage}」已刪除（規則 ${data.removedRules} 筆，影響 ${data.affectedCases} 筆案件）。`);
     }
     async function deleteWeightDetail(target){
       const {type,stage,detail}=weightScopeFrom(target);
       if(!type||!stage||!detail)return;
       const cases=weightScopeCaseCount(type,stage,detail);
-      if(!confirm(`確定刪除項目細節「${detail}」？\n\n${cases?`⚠️ 目前有 ${cases} 筆案件使用這個項目，刪除後這些案件會少算這個項目的分數，歷史資料庫也會跟著被重算覆蓋。\n\n如果只是不想讓它再被選到，建議改用「下架」——下架不會影響任何分數。\n\n`:''}此動作無法復原。`))return;
+      if(!await emcUI.confirm(`確定刪除項目細節「${detail}」？\n\n${cases?`⚠️ 目前有 ${cases} 筆案件使用這個項目，刪除後這些案件會少算這個項目的分數，歷史資料庫也會跟著被重算覆蓋。\n\n如果只是不想讓它再被選到，建議改用「下架」——下架不會影響任何分數。\n\n`:''}此動作無法復原。`,{danger:true,okText:'刪除'}))return;
+      if(!target.isConnected)return;
       await runWeightScopeAction('adminWeightScopeDelete',{type,stage,detail},data=>`項目細節「${detail}」已刪除（影響 ${data.affectedCases} 筆案件）。`);
     }
     async function addWeightStage(target){
       const {type}=weightScopeFrom(target);
       if(!type)return;
-      const stage=String(prompt(`要在「${type}」新增什麼階段？`,'')||'').trim();
+      const stage=String(await emcUI.prompt(`要在「${type}」新增什麼階段？`,{value:''})||'').trim();
+      if(!target.isConnected)return;
       if(!stage)return;
-      const detail=String(prompt(`階段「${stage}」的第一個項目細節名稱？（階段至少要有一個項目才會出現在前台選單）`,'')||'').trim();
+      const detail=String(await emcUI.prompt(`階段「${stage}」的第一個項目細節名稱？（階段至少要有一個項目才會出現在前台選單）`,{value:''})||'').trim();
+      if(!target.isConnected)return;
       if(!detail)return;
-      const weight=String(prompt(`「${detail}」的權重是幾分？`,'1')||'').trim();
+      const weight=String(await emcUI.prompt(`「${detail}」的權重是幾分？`,{value:'1'})||'').trim();
+      if(!target.isConnected)return;
       if(!weight||!Number.isFinite(Number(weight))){note('權重必須是數字。','error');return}
       await runWeightScopeAction('adminTableInsert',{table:'加權計分標準',row:{'設計種類':type,'階段':stage,'項目細節':detail,'權重':weight,'備註':'','狀態':''}},()=>`已新增階段「${stage}」，並建立第一個項目細節「${detail}」。`);
     }
     async function addWeightDetail(target){
       const {type,stage}=weightScopeFrom(target);
       if(!type||!stage)return;
-      const detail=String(prompt(`要在「${stage}」新增什麼項目細節？`,'')||'').trim();
+      const detail=String(await emcUI.prompt(`要在「${stage}」新增什麼項目細節？`,{value:''})||'').trim();
+      if(!target.isConnected)return;
       if(!detail)return;
-      const weight=String(prompt(`「${detail}」的權重是幾分？`,'1')||'').trim();
+      const weight=String(await emcUI.prompt(`「${detail}」的權重是幾分？`,{value:'1'})||'').trim();
+      if(!target.isConnected)return;
       if(!weight||!Number.isFinite(Number(weight))){note('權重必須是數字。','error');return}
       await runWeightScopeAction('adminTableInsert',{table:'加權計分標準',row:{'設計種類':type,'階段':stage,'項目細節':detail,'權重':weight,'備註':'','狀態':''}},()=>`已在「${stage}」新增項目細節「${detail}」。`);
     }
@@ -1579,7 +1598,8 @@
     }
     async function deleteRow(row,forcedTable=''){
       const deletedTable=forcedTable||tableName,deletedLabel=tableLabel(deletedTable),table=metadata[deletedTable],key=table.primaryKey?row[table.primaryKey]:row._rowNumber;
-      if(!confirm(`確定刪除 ${deletedLabel} 的這筆資料？此動作無法復原。`))return;
+      if(!await emcUI.confirm(`確定刪除 ${deletedLabel} 的這筆資料？此動作無法復原。`,{danger:true,okText:'刪除'}))return;
+      if(metadata[deletedTable]!==table||(!forcedTable&&tableName!==deletedTable))return;
       const container=$('view').querySelector(`[data-key="${CSS.escape(rowKeyFor(row))}"] [data-delete]`),index=directRowIndex(table,row,deletedTable),previous=index>=0?{...directDatabase.tables[deletedTable].rows[index]}:null;
       if(container){container.disabled=true;container.textContent='刪除中…'}
       try{
@@ -1812,7 +1832,7 @@
       else if(event.target.id==='asFilter'){asData.filter=event.target.value;renderAssistant()}
       else if(event.target.id==='asGapFilter'){asData.gapFilter=event.target.value;renderAssistant()}
     });
-    $('view').addEventListener('click',event=>{
+    $('view').addEventListener('click',async event=>{
       if(!(auditMode&&auditView==='assistant'))return;
       const t=event.target;
       const reloadNotes=()=>request('',{method:'POST',body:JSON.stringify({action:'assistantNotes'})}).then(r=>{asData.notes=r;renderAssistant()});
@@ -1833,7 +1853,7 @@
       const nt=t.closest('[data-note-toggle]');
       if(nt){const n=((asData.notes&&asData.notes.notes)||[]).find(x=>x.id===nt.dataset.noteToggle);if(n)request('',{method:'POST',body:JSON.stringify({action:'assistantNoteSave',id:n.id,title:n.title,body:n.body,keywords:(n.keywords||[]).join('、'),active:!n.active})}).then(()=>{note(n.active?'已停用':'已啟用');return reloadNotes()}).catch(fail);return}
       const nd=t.closest('[data-note-del]');
-      if(nd){const n=((asData.notes&&asData.notes.notes)||[]).find(x=>x.id===nd.dataset.noteDel);if(n&&window.confirm('確定刪除「'+n.title+'」？刪除後無法復原（建議先「停用」）。'))request('',{method:'POST',body:JSON.stringify({action:'assistantNoteDelete',id:n.id})}).then(()=>{note('已刪除');return reloadNotes()}).catch(fail);return}
+      if(nd){const n=((asData.notes&&asData.notes.notes)||[]).find(x=>x.id===nd.dataset.noteDel);if(n&&await emcUI.confirm('確定刪除「'+n.title+'」？刪除後無法復原（建議先「停用」）。',{danger:true,okText:'刪除'})&&nd.isConnected&&((asData.notes&&asData.notes.notes)||[]).includes(n))request('',{method:'POST',body:JSON.stringify({action:'assistantNoteDelete',id:n.id})}).then(()=>{note('已刪除');return reloadNotes()}).catch(fail);return}
       if(t.closest('[data-notes-export]')){
         const data=JSON.stringify(((asData.notes&&asData.notes.notes)||[]),null,2);
         const url=URL.createObjectURL(new Blob([data],{type:'application/json;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='教小幫手補充.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);return;
@@ -1849,7 +1869,8 @@
       const gd=event.target.closest('[data-gap-done]'),go=event.target.closest('[data-gap-open]');
       if(gd||go){
         const id=(gd||go).dataset.gapDone||(gd||go).dataset.gapOpen,done=Boolean(gd);
-        const adminNote=done?(window.prompt('處理備註（例如「已補進知識庫」，可留空）','')||''):'';
+        const adminNote=done?(await emcUI.prompt('處理備註（例如「已補進知識庫」，可留空）',{value:''})||''):'';
+        if(!(gd||go).isConnected)return;
         request('',{method:'POST',body:JSON.stringify({action:'assistantGapUpdate',id,status:done?'done':'open',adminNote})})
           .then(()=>request('',{method:'POST',body:JSON.stringify({action:'assistantGaps'})}))
           .then(r=>{asData.gaps=r;renderAssistant();note(done?'已標為已處理':'已重新開啟')})
@@ -1885,8 +1906,9 @@
           const d=await request('',{method:'POST',body:JSON.stringify({action:'backupNow'})});
           backupMsg=d.status==='written'?'已備份：記事本 '+d.notebook+' 筆、專案分配 '+d.assignments+' 筆（'+new Date().toLocaleString('zh-TW',{hour12:false})+'）':'沒有備份：'+(d.status==='no-key'?'後端尚未設定加密金鑰':d.status);
         }else{
-          if(!confirm('確定要從最近一次備份還原嗎？\n\n這會覆蓋目前的記事本、專案分配與值日生替換。'))return;
-          if(prompt('請輸入「還原」兩個字確認')!=='還原')return;
+          if(!await emcUI.confirm('確定要從最近一次備份還原嗎？\n\n這會覆蓋目前的記事本、專案分配與值日生替換。',{danger:true,okText:'還原'}))return;
+          if(!btn.isConnected)return;
+          if(await emcUI.prompt('請輸入「還原」兩個字確認')!=='還原'||!btn.isConnected)return;
           const d=await request('',{method:'POST',body:JSON.stringify({action:'restoreBackup',confirm:true})});
           backupMsg='已還原（備份時間 '+(d.at?new Date(d.at).toLocaleString('zh-TW',{hour12:false}):'未知')+'）：記事本 '+d.notebook+' 筆、專案分配 '+d.assignments+' 筆';
         }
