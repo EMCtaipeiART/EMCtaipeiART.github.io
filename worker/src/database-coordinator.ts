@@ -20,7 +20,7 @@ import {
   normalizeSignaturePresetsValue, normalizeSignaturePresetDefaultValue, normalizeDepartmentName, normalizeSettingsDepartments, normalizeCaseStatuses,
   isAllowedLoginAccount,
 } from './model';
-import { commitGitHubDatabase, loadGitHubDatabase, loadGitHubDataFile, appendAuditFile, loadAuditFile, loadBackupFile, saveBackupFile } from './github-store';
+import { commitGitHubDatabase, loadGitHubDatabase, loadGitHubDatabaseAtCommit, loadGitHubDataFile, appendAuditFile, loadAuditFile, loadBackupFile, saveBackupFile } from './github-store';
 import { auditActor, diffAudit, maskRecipients, type AuditEntry } from './audit';
 import { DUTY_ATTENDEES, DUTY_ERIC_EMAIL, DUTY_ROOM_EMAIL, dutyEventBody, dutyMeetings, dutyMonthKey, dutyOf, isDutyName, type DutyMeeting, type DutyOverrides } from './duty';
 import { importBoxKey, isSealed, openText, sealText } from './secure-box';
@@ -5979,6 +5979,13 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         const data = await loadGitHubDataFile(this.env, file);
         this.dataFileCache.set(file, { data, expiresAt: Date.now() + 10 * 60_000 });
         return { ok: true, action, file, data };
+      }
+      if (action === 'adminDatabaseAtCommit') {
+        this.requireAccess(database, session, 'database.manage');
+        const commitSha = typeof payload.commitSha === 'string' ? payload.commitSha : '';
+        if (!/^[0-9a-fA-F]{7,40}$/.test(commitSha)) return { ok: false, action, error: 'Invalid commitSha' };
+        const historical = await loadGitHubDatabaseAtCommit(this.env, commitSha);
+        return { ok: true, action, database: historical };
       }
       if (action === 'nasDatabase') {
         const apiKey = text(payload.serviceKey || payload.apiKey);

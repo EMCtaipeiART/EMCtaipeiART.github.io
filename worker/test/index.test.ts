@@ -6100,6 +6100,26 @@ describe('assistant actions', () => {
 });
 
 describe('protected reads', () => {
+  it('restricts historical database reads to administrators and strips internal', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      expect(String(input)).toContain('/contents/backend/data/db.json?ref=abcdef123');
+      expect(new Headers(init?.headers).get('Accept')).toBe('application/vnd.github.raw+json');
+      expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer test-github-token');
+      return Response.json({ revision: 3, tables: { database: { rows: [] } }, internal: { secret: 'hidden' } });
+    });
+    expect(await api({ action: 'adminDatabaseAtCommit', commitSha: 'abcdef123' })).toMatchObject({ ok: false });
+    const other = await seedSession('test.user@emctaipei.com');
+    expect(await api({ action: 'adminDatabaseAtCommit', commitSha: 'abcdef123' }, other)).toMatchObject({ ok: false });
+    const admin = await login();
+    for (const commitSha of ['', 'abcdef', 'g'.repeat(7), 'a'.repeat(41), 'abcdef0/../x']) {
+      expect(await api({ action: 'adminDatabaseAtCommit', commitSha }, admin)).toMatchObject({ ok: false });
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+    const result = await api({ action: 'adminDatabaseAtCommit', commitSha: 'abcdef123' }, admin);
+    expect(result).toMatchObject({ ok: true, database: { revision: 3, tables: { database: { rows: [] } } } });
+    expect(result.database).not.toHaveProperty('internal');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
   it('rejects anonymous, expired and disabled sessions', async () => {
     const token = await seedSession('test.user@emctaipei.com');
     const stub = env.DATABASE_COORDINATOR.getByName('primary') as DurableObjectStub<DatabaseCoordinator>;
