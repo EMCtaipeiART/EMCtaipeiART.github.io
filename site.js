@@ -4297,7 +4297,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       saveSession(data);refreshAccess();login.busy=false;login.pwBusy=false;login.error='';
       const back=state.back;state.back='';
       afterLogin();
-      if(state.view==='login')show(back&&back!=='login'&&back!=='form'?back:state.home);
+      if(state.view==='login')show(back&&back!=='login'?back:state.home);
     }
     const isStandaloneApp=()=>{try{return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches}catch(err){return false}};
     /* 整頁跳轉登入回來：網址 #id_token=...&state=...，state 要跟出發前存的一致才採用 */

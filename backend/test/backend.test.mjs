@@ -3151,12 +3151,9 @@ test('adding a 客戶別 with an expired login sends the user back to log in ins
   const html = await readFile(new URL('../../legacy.html', import.meta.url), 'utf8');
   const worker = await readFile(new URL('../../worker/src/database-coordinator.ts', import.meta.url), 'utf8');
 
-  // 後端：有帶憑證卻查不到登入就擋下，不再默默當成匿名建立。
-  const addCustomer = worker.match(/private async addCustomer\([\s\S]*?\n  \}/)?.[0];
-  assert.ok(addCustomer, 'could not locate addCustomer');
-  assert.match(addCustomer, /if \(!session && sessionToken\(payload\)\) \{\s*\n\s*return \{ ok: false, action: 'addCustomer', error: '登入狀態已失效，請重新登入後再新增客戶別', reason: 'TOKEN_EXPIRED' \};/);
-  // 擋下必須發生在建立資料之前。
-  assert.ok(addCustomer.indexOf("reason: 'TOKEN_EXPIRED'") < addCustomer.indexOf("this.mutate('addCustomer'"));
+  // 後端：無有效 session 時，包含匿名與失效憑證都在分派前拒絕。
+  assert.ok(worker.includes("'addModificationRecord', 'addCustomer'].includes(action)"));
+  assert.match(worker, /error: '請先登入後再新增或修改案件資料（登入狀態已失效）', reason: 'TOKEN_EXPIRED'/);
 
   // 前台：錯誤訊息要被既有的「登入已失效」判斷認得，並清掉失效登入、打開登入視窗。
   const isExpired = new Function(`${html.match(/function isExpiredEditorSessionError\(error\)\{[^\n]*/)[0]}; return isExpiredEditorSessionError;`)();

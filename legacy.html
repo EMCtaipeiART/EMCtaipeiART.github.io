@@ -15463,7 +15463,7 @@ function nasFolderPickerAdminUrl(){return nasFolderPickerBaseUrl.replace(/\/pick
 function openNasFolderPickerAdmin(){if(!requireAccess('media.manage','此帳號沒有管理案件設計圖權限'))return; if(!nasFolderPickerConfigured()){setSync('尚未設定 NAS 資料夾選擇器，請聯絡管理者設定 nasFolderPickerBaseUrl／nasFolderPickerToken',true,5000);return} const url=new URL(nasFolderPickerAdminUrl()); url.searchParams.set('token',nasFolderPickerToken); const adminWidth=480,adminHeight=560,adminLeft=Math.max(0,Math.round((screen.width-adminWidth)/2)),adminTop=Math.max(0,Math.round((screen.height-adminHeight)/2)); const win=window.open(url.toString(),'machiNasFolderPickerAdmin',`width=${adminWidth},height=${adminHeight},left=${adminLeft},top=${adminTop}`); if(!win){setSync('瀏覽器封鎖了新視窗，請允許彈出視窗後再試一次',true,4200)}}
 function openCaseFieldEditor(event,id,key){event.stopPropagation(); if(!isDesignerLogin()){setSync('此功能僅開放設計組使用',true,3200);return} const row=rows.find(r=>String(r.id)===String(id)); if(!row)return; const titles={type:'設計類型',stage:'階段',qty:'數量',start:'開始時間',end:'結束時間'}, title=titles[key]||'欄位', options=key==='type'?designLists.types:(key==='stage'?(designLists.stages?.[row.type]||unique(Object.values(designLists.stages||{}).flat())):[]); if(key==='type'||key==='stage'){fieldPopover.innerHTML=`<h3>修改${esc(title)}</h3><div class="option-list">${options.map(option=>`<button type="button" class="option ${row[key]===option?'active':''}" data-value="${esc(option)}"><span>${esc(option)}</span>${row[key]===option?'<b>✓</b>':''}</button>`).join('')||'<div class="empty">沒有可選項目</div>'}</div>`; fieldPopover.hidden=false; positionFieldPopover(event.currentTarget); fieldPopover.querySelectorAll('[data-value]').forEach(button=>button.addEventListener('click',clickEvent=>{clickEvent.stopPropagation(); const value=button.dataset.value, changes={[key]:value}; if(key==='type'){const stages=designLists.stages?.[value]||[]; if(stages.length&&!stages.includes(row.stage))changes.stage=stages[0]} updateCaseRow(id,changes,`已更新${title}`)})); return} const inputType=key==='qty'?'number':'date', value=key==='qty'?(row.qty??''):(row[key]||todayInputValue()); fieldPopover.innerHTML=`<h3>修改${esc(title)}</h3><form class="revision-form" id="caseFieldForm"><label>${esc(title)}<input name="value" type="${inputType}" value="${esc(value)}" ${key==='qty'?'min="0" step="1" inputmode="numeric"':''} required></label><div class="popover-actions"><button type="button" class="secondary" data-close>取消</button><button type="submit">套用</button></div></form>`; fieldPopover.hidden=false; positionFieldPopover(event.currentTarget); fieldPopover.querySelector('[data-close]')?.addEventListener('click',clickEvent=>{clickEvent.stopPropagation(); closeFieldPopover()}); fieldPopover.querySelector('#caseFieldForm')?.addEventListener('submit',submitEvent=>{submitEvent.preventDefault(); submitEvent.stopPropagation(); const raw=submitEvent.target.elements.value.value, value=key==='qty'?Number(raw):raw; updateCaseRow(id,{[key]:value},`已更新${title}`)})}
 function modificationImagePickerHtml(pickable){if(pickable.length<2)return ''; return `<div class="revision-image-picker"><div class="revision-image-picker-header"><span>指定要修改的圖片</span><button type="button" class="secondary" data-select-all>全選</button></div><div class="revision-image-picker-grid">${pickable.map(img=>`<label class="revision-image-picker-item"><input type="checkbox" name="targetImages" value="${esc(img.fileName)}"><img src="${esc(img.url)}" alt="${esc(img.fileName)}" loading="lazy"><span>${esc(img.fileName)}</span></label>`).join('')}</div></div>`}
-function openModificationEditor(event,id,{draft=false}={}){event.stopPropagation(); closeFilters(); const row=rows.find(r=>String(r.id)===String(id)); if(!row)return; if(!canCaseEditRow(row)){setSync('此案件目前不可新增修改紀錄',true,3200);return}
+function openModificationEditor(event,id,{draft=false}={}){event.stopPropagation(); if(!isLoggedIn()){showLoginModal('請先登入後再新增修改紀錄');return} closeFilters(); const row=rows.find(r=>String(r.id)===String(id)); if(!row)return; if(!canCaseEditRow(row)){setSync('此案件目前不可新增修改紀錄',true,3200);return}
   // 初稿（第 0 輪）：平常是 NAS 自動備份第一批設計圖時順便建立的，沒走 NAS 的案件原本補不回來
   // （既有流程一律「目前最大輪次＋1」，第一次新增就直接變成一修）。這裡走一份簡化的表單：不需要
   // 挑「待修改圖片」（初稿本來就沒有前一輪可挑），內容預設帶「初稿完成」讓設計師直接送出即可。
@@ -15488,10 +15488,10 @@ async function submitDraftModificationRecord(event){
   if(!modifyDate||!content){setSync('請填寫完成日期與初稿說明',true);return}
   submit.disabled=true;
   const record={caseId:id,modifyDate,content,modifier:currentLoginOwnerName()||ownerDisplay(row.owner),draft:true,editorToken:currentEditorToken};
-  closeFieldPopover();
   setSync('初稿紀錄寫入中...');
   try{
     await sheetApi('addModificationRecord',{record,draft:true,editorToken:currentEditorToken,_requireResponse:true});
+    closeFieldPopover();
     try{await fetchModificationCounts()}catch(err){}
     render(); refreshOpenRevisionModal(id); refreshOpenCaseDetail(id);
     setSync(`已新增 ${id} 初稿紀錄`);
@@ -15566,7 +15566,7 @@ async function deleteModificationRecord(event,id,count){
 /** 新增修改需求後，後端會把案件狀態自動改成「修改中」並回傳 statusChanged。這裡同步本機的案件資料，
  * 狀態欄與上方「修改中」矩形框馬上更新，不用等背景同步；rememberLocalWrite 防止被較舊的資料蓋回去。 */
 function applyModificationStatusChange(id,data){const status=String(data?.status||'').trim(); if(!data?.statusChanged||!status)return false; rows=rows.map(r=>String(r.id)===String(id)?normalizeRow({...r,status}):r); rememberLocalWrite(id,{status}); save(); return true}
-async function submitModificationRecord(event){event.preventDefault(); event.stopPropagation(); const form=event.target, id=String(form.dataset.caseId||'').trim(), row=rows.find(r=>String(r.id)===id); if(!row)return; const submit=form.querySelector('button[type="submit"]'), checkedImages=[...form.querySelectorAll('input[name="targetImages"]:checked')].map(box=>box.value), targetImages=checkedImages.length?checkedImages:(()=>{try{return JSON.parse(form.dataset.autoTarget||'[]')}catch{return []}})(), record={caseId:id,modifyDate:form.elements.modifyDate.value,content:form.elements.content.value.trim(),modifier:currentLoginOwnerName()||ownerDisplay(row.owner),targetImages,editorToken:currentEditorToken}; if(!record.modifyDate||!record.content){setSync('請填寫修改日期與修改內容',true);return} submit.disabled=true; const optimisticCount=modificationCount(id)+1, optimisticRecord={caseId:id,count:optimisticCount,date:record.modifyDate,content:record.content,modifier:record.modifier,confirmedDate:''}; modificationCounts.set(String(id),optimisticCount); modificationRecords.set(String(id),[...modificationRecordsFor(id),optimisticRecord]); closeFieldPopover(); closeRevisionModal(); render(); refreshOpenCaseDetail(id); setSync('修改紀錄寫入中...'); try{const data=await sheetApi('addModificationRecord',{record,editorToken:currentEditorToken,_requireResponse:true}); const finalCount=Number(data.count)||optimisticCount, finalModifier=data.record?.['修改人']||data.record?.modifier||record.modifier; modificationCounts.set(String(id),finalCount); modificationRecords.set(String(id),modificationRecordsFor(id).map(item=>item===optimisticRecord?{...optimisticRecord,count:finalCount,modifier:finalModifier}:item)); applyModificationStatusChange(id,data); render(); refreshOpenCaseDetail(id); setSync(`已新增 ${id} ${modificationLabel(modificationCount(id))} 紀錄`)}catch(err){render(); refreshOpenCaseDetail(id); setSync(`修改紀錄已送出，若畫面未同步請稍後重新整理：${err.message}`,true)}}
+async function submitModificationRecord(event){event.preventDefault(); event.stopPropagation(); const form=event.target, id=String(form.dataset.caseId||'').trim(), row=rows.find(r=>String(r.id)===id); if(!row)return; const submit=form.querySelector('button[type="submit"]'), checkedImages=[...form.querySelectorAll('input[name="targetImages"]:checked')].map(box=>box.value), targetImages=checkedImages.length?checkedImages:(()=>{try{return JSON.parse(form.dataset.autoTarget||'[]')}catch{return []}})(), record={caseId:id,modifyDate:form.elements.modifyDate.value,content:form.elements.content.value.trim(),modifier:currentLoginOwnerName()||ownerDisplay(row.owner),targetImages,editorToken:currentEditorToken}; if(!record.modifyDate||!record.content){setSync('請填寫修改日期與修改內容',true);return} submit.disabled=true; const optimisticCount=modificationCount(id)+1, optimisticRecord={caseId:id,count:optimisticCount,date:record.modifyDate,content:record.content,modifier:record.modifier,confirmedDate:''}; modificationCounts.set(String(id),optimisticCount); modificationRecords.set(String(id),[...modificationRecordsFor(id),optimisticRecord]); render(); refreshOpenCaseDetail(id); setSync('修改紀錄寫入中...'); try{const data=await sheetApi('addModificationRecord',{record,editorToken:currentEditorToken,_requireResponse:true}); closeFieldPopover(); closeRevisionModal(); const finalCount=Number(data.count)||optimisticCount, finalModifier=data.record?.['修改人']||data.record?.modifier||record.modifier; modificationCounts.set(String(id),finalCount); modificationRecords.set(String(id),modificationRecordsFor(id).map(item=>item===optimisticRecord?{...optimisticRecord,count:finalCount,modifier:finalModifier}:item)); applyModificationStatusChange(id,data); render(); refreshOpenCaseDetail(id); setSync(`已新增 ${id} ${modificationLabel(modificationCount(id))} 紀錄`)}catch(err){modificationCounts.set(String(id),optimisticCount-1); modificationRecords.set(String(id),modificationRecordsFor(id).filter(item=>item!==optimisticRecord)); submit.disabled=false; render(); refreshOpenCaseDetail(id); if(isExpiredEditorSessionError(err))showLoginModal('請先登入後再新增修改紀錄，已保留填寫內容'); setSync(`修改紀錄新增失敗：${err.message}`,true)}}
 /** 手動上傳補備份（NAS 沒抓到、改用「電腦上傳圖片」補這一輪的圖）完成後，順手把那一輪標記成
  * 「設計完成確認」——圖都補上去了就代表這一輪做完了，不用再回到修改紀錄多按一次確認鈕。
  * 初稿（第 0 輪）不處理：後端建立那一筆時就已經寫入確認修正日。沒有確認權限、或這一輪已經確認過
@@ -15997,14 +15997,12 @@ function submitRequestBatchRows(){
   showSubmitOverlay(`已接收 ${rowsToSubmit.length} 筆資料`);
   const submit=$('#requestBatchSubmit');
   if(submit)submit.disabled=true;
-  resetRequestComposerAfterSubmit();
   dataReady=true;
   render();
-  finishSubmitOverlay('已送出，背景建立案件編號',false,350);
+  finishSubmitOverlay('資料寫入中',false,350);
   setSync(`已接收 ${rowsToSubmit.length} 筆，背景寫入 JSON 資料庫中...`);
-  requestSubmitInFlight=false;
-  if(submit)submit.disabled=false;
   if(!apiUrl){
+    requestSubmitInFlight=false; if(submit)submit.disabled=false; resetRequestComposerAfterSubmit();
     const base=Number(nextId());
     const added=rowsToSubmit.map((row,index)=>normalizeRow({...row,id:String(base+index).padStart(8,'0'),status:row.status||'未開始'}));
     rows=rows.filter(row=>row.pendingCreateKey!==pendingBatchKey);
@@ -16020,6 +16018,7 @@ function submitRequestBatchRows(){
     // 「案件編號生產中」的寄信佇列要依「送出時同一個順序」對應每一筆真正拿到的案件編號，
     // 不能用下面 added（會被過濾、還會 reverse 成畫面顯示順序）——這裡另外從原始 data.rows
     // 直接依原順序取出，跟 Worker addRequests() 一定是「每個 source 各自產生一筆」的順序一致。
+    requestSubmitInFlight=false; if(submit)submit.disabled=false; resetRequestComposerAfterSubmit();
     resolveMailIds((data.rows||[]).map(row=>normalizeRow(row).id));
     const added=data.rows?.length
       ? data.rows.map(normalizeRow).filter(row=>isCaseId_(row.id))
@@ -16032,7 +16031,7 @@ function submitRequestBatchRows(){
     completeCreateRequest(requestId);
     setSync(`已批次新增 ${added.length} 筆至 JSON 資料庫`);
     refreshAfterFormWrite(`已批次新增 ${added.length} 筆`);
-  }).catch(err=>{rejectMailIds(err);rows=rows.filter(row=>row.pendingCreateKey!==pendingBatchKey);render();setSync(`批次新增背景寫入失敗：${err.message}`,true)});
+  }).catch(err=>{requestSubmitInFlight=false;if(submit)submit.disabled=false;rejectMailIds(err);rows=rows.filter(row=>row.pendingCreateKey!==pendingBatchKey);render();if(isExpiredEditorSessionError(err))showLoginModal('請先登入後再送出，已保留填寫內容');setSync(`批次新增失敗：${err.message}`,true)});
 }
 function requestButtonHtml(label,icon){return `${icon}<span>${esc(label)}</span>`}
 function updateRequestMode(){const isEditing=Boolean(editingId), isBatch=requestBatchMode&&!isEditing, hint=$('#requestModeHint'), submitBtn=$('#submitBtn'), title=$('#requestPanelTitle'); document.querySelector('.request-card')?.classList.toggle('is-browsing-modify',isEditing); if(isEditing)requestBatchMode=false; formEl.hidden=false; if(title)title.textContent=isEditing?'修改設計需求':'填寫設計需求'; if(submitBtn){submitBtn.hidden=isBatch; submitBtn.innerHTML=requestButtonHtml(isEditing?'修改需求':'新增案件',isEditing?solidEditIcon():solidAddIcon())} if(hint){hint.textContent=isEditing?`目前模式：修改需求${editingId?`｜案件 ${editingId}`:''}`:(isBatch?'目前模式：批次新增':'目前模式：新增案件'); hint.classList.toggle('is-editing',isEditing)} const batchBtn=$('#requestBatchToggle'); if(batchBtn){batchBtn.hidden=isBatch; batchBtn.innerHTML=requestButtonHtml(isEditing?'取消':'批次',isEditing?solidCancelIcon():solidBatchIcon()); batchBtn.classList.toggle('active',isBatch)} renderRequestBatchRows(); renderRequestProjectButtons()}
@@ -16319,7 +16318,9 @@ loginEditor=function(...args){const result=loginEditorWithoutAccess(...args);voi
 const logoutEditorWithoutAccess=logoutEditor;
 logoutEditor=async function(...args){const result=await logoutEditorWithoutAccess(...args);await window.MachiAccess?.refresh({account:'',user:'',group:'',department:'',token:''});return result};
 
+$('#requestForm').addEventListener('focusin',e=>{if(!isLoggedIn()){e.target.blur();showLoginModal('請先登入後再填寫案件');}},true);
 $('#requestForm').addEventListener('submit',e=>{
+  if(!isLoggedIn()){e.preventDefault();showLoginModal('請先登入後再填寫案件');return}
   e.preventDefault();
   if(!requireAccess(editingId?'request.edit':'request.create',editingId?'此帳號沒有編輯案件內容權限':'此帳號沒有新增需求權限'))return;
   if(requestSubmitInFlight)return;
@@ -16347,14 +16348,12 @@ $('#requestForm').addEventListener('submit',e=>{
     rememberLocalWrite(editId,optimisticChanges);
     markUpdatingCell(editId,formWriteKeys);
     save();
-    resetRequestComposerAfterSubmit();
     dataReady=true;
     render();
     finishSubmitOverlay('畫面已更新，背景寫入中',false,350);
     setSync(`案件 ${editId} 已更新畫面，背景寫入 JSON 資料庫中...`);
-    requestSubmitInFlight=false;
-    $('#submitBtn').disabled=false;
     if(!apiUrl){
+      requestSubmitInFlight=false; $('#submitBtn').disabled=false; resetRequestComposerAfterSubmit();
       backgroundFormEditTokens.delete(String(editId));
       clearUpdatingCell(editId,formWriteKeys);
       render();
@@ -16364,6 +16363,7 @@ $('#requestForm').addEventListener('submit',e=>{
     void enqueueInlineWrite(()=>sheetApi('update',{id:editId,row:{id:editId,...rowToWrite},forceHeaders:formUpdateHeaders,writeHeaders:formUpdateHeaders,editorToken:currentEditorToken})).then(data=>{
       if(backgroundFormEditTokens.get(String(editId))!==writeToken)return;
       backgroundFormEditTokens.delete(String(editId));
+      requestSubmitInFlight=false; $('#submitBtn').disabled=false; resetRequestComposerAfterSubmit();
       if(data.row)rows=rows.map(row=>String(row.id)===String(editId)?normalizeRow({...row,...data.row,id:editId}):row);
       clearUpdatingCell(editId,formWriteKeys);
       save();
@@ -16373,6 +16373,7 @@ $('#requestForm').addEventListener('submit',e=>{
     }).catch(err=>{
       if(backgroundFormEditTokens.get(String(editId))!==writeToken)return;
       backgroundFormEditTokens.delete(String(editId));
+      requestSubmitInFlight=false; $('#submitBtn').disabled=false; if(isExpiredEditorSessionError(err))showLoginModal('請先登入後再修改案件，已保留填寫內容');
       forgetLocalWrite(editId);
       clearUpdatingCell(editId,formWriteKeys);
       rows=rows.map(row=>String(row.id)===String(editId)&&rowStillHasChanges(row,optimisticChanges)?normalizeRow(existingRow):row);
@@ -16390,14 +16391,12 @@ $('#requestForm').addEventListener('submit',e=>{
   let resolveMailIds,rejectMailIds;
   const mailIdsPromise=new Promise((resolve,reject)=>{resolveMailIds=resolve;rejectMailIds=reject});
   startPostSubmitMailFlow([{...r}],mailIdsPromise);
-  resetRequestComposerAfterSubmit();
   dataReady=true;
   render();
   finishSubmitOverlay('已送出，背景建立案件編號',false,350);
   setSync('新增資料已接收，背景寫入 JSON 資料庫中...');
-  requestSubmitInFlight=false;
-  $('#submitBtn').disabled=false;
   if(!apiUrl){
+    requestSubmitInFlight=false; $('#submitBtn').disabled=false; resetRequestComposerAfterSubmit();
     const submittedRow=normalizeRow({...r,id:nextId(),status:r.status||'未開始'});
     rows=rows.filter(row=>row.pendingCreateKey!==pendingCreateKey);
     rows.unshift(submittedRow);
@@ -16411,6 +16410,7 @@ $('#requestForm').addEventListener('submit',e=>{
   void enqueueInlineWrite(()=>sheetApi('add',{requestId,row:createRow,forceHeaders:formCreateHeaders,writeHeaders:formCreateHeaders,editorToken:currentEditorToken})).then(data=>{
     const submittedRow=normalizeRow(data.row||{});
     if(!isCaseId_(submittedRow.id))throw new Error('寫入完成但未取得案件編號，請重新整理確認');
+    requestSubmitInFlight=false; $('#submitBtn').disabled=false; resetRequestComposerAfterSubmit();
     resolveMailIds([submittedRow.id]);
     rememberLocalWrite(submittedRow.id,{...submittedRow,__created:true});
     rows=rows.filter(row=>row.pendingCreateKey!==pendingCreateKey);
@@ -16420,7 +16420,7 @@ $('#requestForm').addEventListener('submit',e=>{
     completeCreateRequest(requestId);
     setSync(`已新增至 JSON 資料庫，案件編號 ${submittedRow.id}${data?.backup?.ok?'，試算表備份完成':'，試算表備份等待重試'}`);
     refreshAfterFormWrite('案件已新增');
-  }).catch(err=>{rejectMailIds(err);rows=rows.filter(row=>row.pendingCreateKey!==pendingCreateKey);render();setSync(`新增資料背景寫入失敗：${err.message}`,true)});
+  }).catch(err=>{requestSubmitInFlight=false;$('#submitBtn').disabled=false;rejectMailIds(err);rows=rows.filter(row=>row.pendingCreateKey!==pendingCreateKey);render();if(isExpiredEditorSessionError(err))showLoginModal('請先登入後再新增案件，已保留填寫內容');setSync(`新增資料失敗：${err.message}`,true)});
 });
 formEl.elements.owner.addEventListener('input',()=>{ownerTouchedByUser=true; const value=formEl.elements.owner.value.trim(); if(value){localStorage.setItem(ownerDraftKey,value); ownerAutoFillDone=true}});
 formEl.elements.qty.addEventListener('input',()=>{formEl.elements.qty.value=formEl.elements.qty.value.replace(/[^0-9]/g,'')});

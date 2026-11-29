@@ -421,6 +421,7 @@ describe('Machi Design API Worker', () => {
   });
 
   it('keeps supplement URLs long and never rewrites them into short links', async () => {
+    const token = await seedSession('machi.chen@emctaipei.com', 'Machi');
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
       expect(init?.method).toBe('PUT');
       return Response.json({ content: { sha: 'supplement-file-sha' }, commit: { sha: 'supplement-commit-sha' } });
@@ -429,7 +430,7 @@ describe('Machi Design API Worker', () => {
     const created = await api({
       action: 'add', requestId: 'long-supplement-url',
       row: { client: '測試客戶', project: '長網址案件', briefUrl: longUrl, briefNote: '設計簡報' }
-    });
+    }, token);
     expect(created.ok).toBe(true);
     expect((created.row as Record<string, unknown>).briefUrl).toBe(longUrl);
     const createdId = String((created.row as Record<string, unknown>).id);
@@ -437,7 +438,7 @@ describe('Machi Design API Worker', () => {
       action: 'update', id: createdId,
       row: { briefUrl: `https://emctaipeiart.github.io/a/${createdId}` },
       writeHeaders: ['設計簡報連結']
-    });
+    }, token);
     expect((migrated.row as Record<string, unknown>).briefUrl).toBe(longUrl);
 
     const stub = env.DATABASE_COORDINATOR.getByName('primary') as DurableObjectStub<DatabaseCoordinator>;
@@ -2947,7 +2948,7 @@ describe('Machi Design API Worker', () => {
     expect(rowsList).toHaveLength(DEFAULT_CUSTOMER_NAMES.length);
   });
 
-  it('lets any request.create account add a bare customer via addCustomer, rejects duplicates, and also allows anonymous submitters (matching the case-submission form)', async () => {
+  it('lets any request.create account add a bare customer via addCustomer, rejects duplicates, and rejects anonymous submitters', async () => {
     const tester = { token: await seedSession('test.user@emctaipei.com', '測試使用者') };
     const token = String(tester.token);
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
@@ -2967,9 +2968,9 @@ describe('Machi Design API Worker', () => {
     const empty = await api({ action: 'addCustomer', name: '   ' }, token);
     expect(empty).toMatchObject({ ok: false, error: '請輸入客戶別名稱' });
 
-    // 比照案件填單本身不強制登入的既有慣例：沒有 session 也能新增客戶別（不需要 request.create 檢查）。
+    // 新增客戶別需要有效登入。
     const anonymous = await api({ action: 'addCustomer', name: '匿名新增客戶' });
-    expect(anonymous).toMatchObject({ ok: true, customer: { '客戶別': '匿名新增客戶', '更新者': '匿名填單' } });
+    expect(anonymous).toMatchObject({ ok: false, reason: 'TOKEN_EXPIRED' });
 
     const stub = env.DATABASE_COORDINATOR.getByName('primary') as DurableObjectStub<DatabaseCoordinator>;
     const database = await runInDurableObject(stub, async (_instance, state) => {
@@ -2977,7 +2978,7 @@ describe('Machi Design API Worker', () => {
       return JSON.parse(stored.json) as DatabaseSnapshot;
     });
     expect(database.tables['客戶別'].rows.filter(row => row['客戶別'] === '新測試客戶')).toHaveLength(1);
-    expect(database.tables['客戶別'].rows.some(row => row['客戶別'] === '匿名新增客戶')).toBe(true);
+    expect(database.tables['客戶別'].rows.some(row => row['客戶別'] === '匿名新增客戶')).toBe(false);
   });
 
   it('2026-08-19: 客戶別「權限設定」名單制——只要客戶別設定過名單，名單內帳號可對該客戶別「所有」案件發信／編輯／刪除（不再要求案件本身的專案負責人文字＝自己），沒設定過名單的客戶別退回一般角色權限', async () => {
@@ -3377,7 +3378,17 @@ describe('Machi Design API Worker', () => {
     });
   });
 
-  it('refuses to create a 客戶別 as anonymous when the request carries a login token the Worker no longer recognises, but still allows a genuinely anonymous request', async () => {
+  it('rejects anonymous and expired sessions for every case write alias', async () => {
+    for (const action of ['append', 'create', 'add', 'submit', 'save', 'batchAdd', 'batchAppend', 'addRows', 'update', 'batchUpdate', 'addModificationRecord', 'addCustomer']) {
+      for (const token of ['', 'expired-token']) {
+        const result = await api({ action }, token);
+        expect(result).toMatchObject({ ok: false, reason: 'TOKEN_EXPIRED' });
+        expect(String(result.error)).toContain('請先登入後再');
+      }
+    }
+  });
+
+  it('refuses to create a 客戶別 as anonymous when the request carries a login token the Worker no longer recognises, and rejects a genuinely anonymous request', async () => {
     // 專案部 Ann 組的 Jerry：畫面上是登入狀態，手上的登入憑證卻已經失效。以前後端默默當成匿名建立，
     // 客戶別只拿到三個預設部門，他自己那一組沒有權限，填完單才發現不能寄信。
     const expired = await api({ action: 'addCustomer', name: '失效憑證建立的客戶' }, 'token-that-is-no-longer-valid');
@@ -3390,17 +3401,8 @@ describe('Machi Design API Worker', () => {
     });
     expect(created).toBe(false);
 
-    // 完全沒帶憑證的匿名填單維持原本「填單不強制登入」的慣例，照樣可以新增。
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      if (String(input) === 'https://api.github.com/repos/EMCtaipeiART/EMCtaipeiART.github.io/contents/backend/data/db.json') {
-        expect(init?.method).toBe('PUT');
-        return Response.json({ content: { sha: `anonymous-customer-${crypto.randomUUID()}` }, commit: { sha: 'anonymous-customer-commit' } });
-      }
-      throw new Error(`unexpected fetch: ${String(input)}`);
-    });
     const anonymous = await api({ action: 'addCustomer', name: '匿名填單建立的客戶' });
-    expect(anonymous).toMatchObject({ ok: true, action: 'addCustomer' });
-    expect((anonymous.customer as Record<string, unknown>)['更新者']).toBe('匿名填單');
+    expect(anonymous).toMatchObject({ ok: false, reason: 'TOKEN_EXPIRED' });
   });
 
   describe('scheduled mail (指定排程時間)', () => {
