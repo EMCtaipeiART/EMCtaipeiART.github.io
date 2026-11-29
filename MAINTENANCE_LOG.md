@@ -4416,3 +4416,8 @@ $126-10-30
 - 測試員維持原規則（生成免扣點、不開平台幣帳戶）。第一個角色免費，之後每個 100 平台幣。
 - 改動三處：site.js（outfitAllowed、canEditUniverse、staff 判斷）、worker/src/database-coordinator.ts（isStaffDepartment）、獨立 repo emc-ai-stage-classifier（lib/character.ts、app/outfit/page.tsx）。
 - 注意：同仁座位清單（pixel_office_staff）仍只有 16 席，坐滿後不再自動入座。
+
+## 2026-11-29 網站不再發布操作紀錄與備份檔
+
+- GitHub Pages 部署時排除 `backups/`、`backend/data/audit-log.json`、`backend/data/do-backup.enc.json`（網站沒有任何頁面讀它們）。只改部署流程，repo 內容不變。
+- 限制：repo 仍是公開的，這些檔案在 GitHub 上依然看得到；案件資料 `db.json` 也仍公開，需另行分階段處理。
