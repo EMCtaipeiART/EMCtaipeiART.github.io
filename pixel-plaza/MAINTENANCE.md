@@ -137,7 +137,7 @@
 
 ### 取名投票（2026-11-03）
 - 貓還沒有名字時暫稱「無名小貓」（`CAT.name`）；任何同仁可在貓的面板「幫牠取名字」提名（每人最多 2 個、1～8 字）、投票（每人 1 票，再點一次收回、點別的改投）。投票期從第一次有人打開起 7 天，到期票數最高的名字定案成為貓的名字（同票取較早提名的；到期時完全沒票就再延 3 天）。管理者（名字是 Machi）可移除不當提名、提前結算。
-- 後端：`pixelOfficeCat` 的 op `nameGet`（含訪客可讀）／`namePropose`（arg＝名字）／`nameVote`（arg＝提名 id）／`nameClose`／`nameRemove`（arg＝id）。純邏輯在 `worker/src/cat-naming.ts`（測試 `worker/test/cat-naming.test.ts`），整份狀態存 `pixel_office_settings` 的 `cat:name`，有變動才寫。**要 `cd worker && npx wrangler deploy` 才會生效**；沒部署時面板顯示「取名投票還沒開放」。管理者判斷和 `pixelOfficeUpdate` 一樣不驗證身分（只擋畫面上的操作）。
+- 後端：`pixelOfficeCat` 的 op `nameGet`（含訪客可讀）／`namePropose`（arg＝名字）／`nameVote`（arg＝提名 id）／`nameClose`／`nameRemove`（arg＝id）。純邏輯在 `worker/src/cat-naming.ts`（測試 `worker/test/cat-naming.test.ts`），整份狀態存 `pixel_office_settings` 的 `cat:name`，有變動才寫。**要 `cd worker && npx wrangler deploy` 才會生效**；沒部署時面板顯示「取名投票還沒開放」。管理者身分由後端驗證登入憑證。
 - 前端：`catNameLoad`（啟動與每 90 秒讀一次）、`catNameApply`（定案後 `CAT.name` 換成得標名字，並跳一次「投票結果出爐」）、`catNameHtml／catNameBind`（面板區塊）。在輸入框打字時 `keydown` 不再驅動走路。除錯：`__cat.naming()`、`__cat.nameLoad()`；本機沒有後端時可在頁面裡覆寫 `fetch` 模擬 Worker。
 
 ## 倉庫＝設計部遠征隊入口（2026-11-13）
@@ -222,3 +222,7 @@
 ## 圖鑑與合成遊戲連動（2026-11-28）
 
 - 「辦公室翻身記」拿到的物件用 `pixelOfficeProgress`（`from:'merge'`）解鎖本圖鑑；後端回 `progress.fresh`，`dexBadge()` 在 `#bDex` 掛 `has-new`（`gameui.js` 同步到「選單」鈕與選單列），格子右上顯示 NEW。關閉圖鑑面板後以 `seen` 回報清除。對照表在 `office-merge/dexmap.js`：`DEX_FLOOR`／`DEX_MEET` 只能接在最後面。
+
+### 元宇宙後端驗證
+
+`pixelOfficeUpdate`、`pixelOfficeStaffBack`、限時動態新增與刪除、`pixelOfficeProgress`（含讀取）、寵物互動與取名寫入，以及小遊戲排行榜儲存都需要有效的 `editorToken`；原則上只能操作自己的名字，管理者可操作其他人，但排行榜儲存仍只能操作自己。`pixelOfficeFun` 共用道具任何登入者可寫，等級稱號更新僅管理者可寫。狀態、排行榜列表及寵物讀取仍可匿名觀看。憑證失效回傳 `TOKEN_EXPIRED`，前端停止自動同步並保留本機進度。

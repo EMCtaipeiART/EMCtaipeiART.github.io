@@ -914,7 +914,7 @@ let progScope = '', progTimer = 0, progCloud = null;   // 雲端存檔：圖鑑�
 const saveStat = () => { try { localStorage.setItem('pixelFun' + progScope, JSON.stringify(stat)); } catch (e) {} progDirty(); };
 const claims = {}, taken = id => !!claims[id];
 // 驚喜道具、遺落物、馬桶便便、投影機開關的「已處理」紀錄和 2D 版共用同一份後端（pixelOfficeFun／funClaims），所有人看到一樣
-function fnClaim(id, v){ if (typeof live !== 'undefined' && live.ok) post({action:'pixelOfficeFun', id, v, token:adminToken()}).then(d => { if (d.energy) setTimeout(() => showQuote('', '⚡ 辦公室翻身記能量 +' + d.energy), 1600); }).catch(() => {}); }
+function fnClaim(id, v){ if (!activeToken()) { setTimeout(() => showQuote('', '請先登入'), 0); return; } if (typeof live !== 'undefined' && live.ok) post({action:'pixelOfficeFun', id, v, token:adminToken()}).then(d => { if (d.energy) setTimeout(() => showQuote('', '⚡ 辦公室翻身記能量 +' + d.energy), 1600); }).catch(e => { if (e.reason === 'TOKEN_EXPIRED') showQuote('', '請先登入'); }); }
 function applyFunClaims(m){ let ch = false; for (const id of Object.keys(m || {})) { const v = m[id]; if (!Array.isArray(v)) continue; const cur = claims[id]; if (!cur || Number(v[1]) > Number(cur[1]) || (cur[0] !== Number(v[0]) && Number(v[1]) >= Number(cur[1]))) { claims[id] = [Number(v[0]), Number(v[1])]; ch = true; } } if (ch) { try { syncFun(); updateProjectors(true); } catch (e) {} } }
 const quoteBox = document.getElementById('quote'); let quoteTimer = 0;
 function showQuote(title, text){ const b = quoteBox.querySelector('b'); b.textContent = title; b.style.display = title ? 'block' : 'none'; quoteBox.querySelector('span').textContent = text; quoteBox.style.display = 'block'; clearTimeout(quoteTimer); quoteTimer = setTimeout(() => { quoteBox.style.display = 'none'; }, 5200); }
@@ -2099,7 +2099,7 @@ function applyStatus(c, force){
 }
 function setNet(){ const t = new Date().toLocaleTimeString('zh-TW', {hour12:false, timeZone:'Asia/Taipei'}); netEl.textContent = live.ok ? '● 即時連線：凱曜設計部後端（' + t + '）' : '○ 離線：依時間規則模擬（' + t + '）'; netEl.style.color = live.ok ? '#8dffb0' : '#ffd98a'; }
 let emptyOff = null, staffMeetings = {}, staffBackAt = 0;
-function staffBackCheck(){ const me = player && player.name, r = staffMeetings[me]; if (!me || !r || Date.now() - staffBackAt < 60000) return; staffBackAt = Date.now(); fetch(API, {method:'POST', headers:{'Content-Type':'text/plain;charset=UTF-8'}, body:JSON.stringify({action:'pixelOfficeStaffBack', name:me}), cache:'no-store'}).then(r => r.json()).then(d => { if (d && d.released) delete staffMeetings[me]; }).catch(() => {}); }   // 本人在操作元宇宙＝已散會回座位，通知後端解除（同一場只通知一次）
+function staffBackCheck(){ const me = player && player.name, r = staffMeetings[me]; if (!me || !r || !activeToken() || !ownPlayer(player) || Date.now() - staffBackAt < 60000) return; staffBackAt = Date.now(); post({action:'pixelOfficeStaffBack', name:me}).then(d => { if (d && d.released) delete staffMeetings[me]; }).catch(() => {}); }   // 本人在操作元宇宙＝已散會回座位，通知後端解除（同一場只通知一次）
 function syncEmptyDesks(){   // 沒人坐的辦公桌：和大家一樣照上下班時間——下班時段（19:00 後、08:00 前、週末與國定假日）椅子收起、桌面變灰、放下班圖示
   const off = hoursForce === 'work' ? false : hoursForce === 'off' ? true : simStatus(true) === 'offwork';
   if (emptyOff === off || !deskCells.length) return; emptyOff = off;
@@ -2168,7 +2168,7 @@ const remoteParked = c => Boolean(c.remote) && Date.now() - c.remote.at >= REMOT
 const posSent = {x:-99, z:-99, t:0};
 const faceDir = f => { const dx = Math.sin(f), dz = Math.cos(f); return Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'right' : 'left') : (dz > 0 ? 'down' : 'up'); };
 function pushPosition(){
-  const c = player; if (!c || !live.ok || AWAY.has(c.status)) return;
+  const c = player; if (!c || !live.ok || !activeToken() || (!ownPlayer(c) && !isAdmin()) || AWAY.has(c.status)) return;
   if (isStaffName(c.name) && simStatus(true) === 'offwork' && hoursForce !== 'work' && Date.now() - (c.actAt || 0) > IDLE_LOCK_MS) return;   // 下班時段、五分鐘沒有動作：不再回報在線，讓狀態自然鎖回下班
   // 坐在自己座位上也每 45 秒回報一次：這是「人在線上」的訊號，別人（含訪客）才不會在「全員下班」時把在線的人顯示成下班
   posSent.home = false;
@@ -2183,13 +2183,13 @@ function pushPosition(){
   posSent.x = p.x; posSent.z = p.z; posSent.t = now;
   const body = {action:'pixelOfficeUpdate', name:c.name, patch:{floor:4, fx:Math.round(f4 ? 3000 + x - FX4 + 100 : x), fy:Math.round(f4 ? z + 100 : z), fdir:faceDir(c.face)}};
   (async () => {   // 偶發的網路抖動不跳訊息：自動重送最多 2 次，位置也會在下一輪補送；連續失敗 3 次才提醒
-    for (let k = 0; k < 3; k++) { try { await post(body); pushPosition.fails = 0; return; } catch (e) { pushPosition.err = e; if (k < 2) await new Promise(r => setTimeout(r, 400 * (k + 1))); } }
+    for (let k = 0; k < 3; k++) { try { await post(body); pushPosition.fails = 0; return; } catch (e) { if (e.reason === 'TOKEN_EXPIRED' || e.reason === 'FORBIDDEN') return; pushPosition.err = e; if (k < 2) await new Promise(r => setTimeout(r, 400 * (k + 1))); } }
     posSent.t = 0; posSent.x = -99; pushPosition.fails = (pushPosition.fails || 0) + 1;
     if (pushPosition.fails >= 3 && performance.now() - (pushPosition.errAt || 0) > 20000) { pushPosition.errAt = performance.now(); const e = pushPosition.err; showQuote('', '位置同步失敗：' + (e && e.message ? e.message : e)); }
   })();
 }
 addEventListener('pagehide', () => { try { if (player && live.ok) { const l = lastPos();   // 離開時不清掉位置：人物就停在原地，下次進站接著走
-    if (l && meName()) { try { localStorage.setItem('pixelLast' + progScope, JSON.stringify(l)); } catch (e) {} navigator.sendBeacon(API, JSON.stringify({action:'pixelOfficeProgress', name:meName(), op:'save', progress:{dex, stat, last:l}})); } } } catch (e) {} });
+    if (l && meName()) { try { localStorage.setItem('pixelLast' + progScope, JSON.stringify(l)); } catch (e) {} if (activeToken()) navigator.sendBeacon(API, JSON.stringify({action:'pixelOfficeProgress', name:meName(), op:'save', progress:{dex, stat, last:l}, editorToken:activeToken()})); } } } catch (e) {} });
 function remoteFromState(c, e){
   if (c === player) return;
   c.lv = Number.isFinite(e.lv) ? e.lv : 0; c.streak = Number.isFinite(e.streak) ? e.streak : 0;   // 同事的等級與連續上線天數（名牌顯示用）
@@ -3018,24 +3018,33 @@ if (!handoff) { try {   // 沒有交接資料時，直接讀網站首頁的登�
     handoff = {name, user, token:get('designRequestEditorToken'), staff:false, monitor:user === 'Machi' || name.toLowerCase() === 'machi', at:Date.now(), fromSite:true};
   } } catch (e) {} }
 if (!handoff) { const as = new URLSearchParams(location.search).get('as'); if (as && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) handoff = {name:as, staff:false, monitor:as === 'Machi', at:Date.now(), dev:true}; }   // 只有本機開發才能用 ?as=名字 假裝登入
-const adminToken = () => (handoff && handoff.token) || '';
-const isAdmin = () => Boolean(handoff && handoff.monitor && handoff.token);
+let expiredToken = '';
+const adminToken = () => { try { if (localStorage.getItem('designRequestEditorLoggedOut') === '1') return ''; return localStorage.getItem('designRequestEditorToken') || sessionStorage.getItem('designRequestEditorToken') || (handoff && handoff.token) || ''; } catch (e) { return (handoff && handoff.token) || ''; } };
+const activeToken = () => { const t = adminToken(); return t && t !== expiredToken ? t : ''; };
+const isAdmin = () => Boolean(handoff && handoff.monitor && activeToken());
+const ownPlayer = c => Boolean(c && meName() && c.name === meName());
+const guarded = p => ['pixelOfficeUpdate','pixelOfficeStaffBack','pixelOfficeStoryAdd','pixelOfficeStoryRemove','pixelOfficeProgress','pixelOfficeFun','pixelOfficeLevelTitlesUpdate'].includes(p.action) || (p.action === 'officeMergeRank' && p.op === 'save') || (p.action === 'pixelOfficeCat' && (['act','care'].includes(p.op) || (String(p.op || '').startsWith('name') && p.op !== 'nameGet')));
+function loginError(){ return Object.assign(new Error('請先登入'), {reason:'TOKEN_EXPIRED'}); }
 const radial = document.createElement('div'); radial.id = 'cpage'; radial.hidden = true; document.body.appendChild(radial);   // 舊名 radial 沿用，指向角色頁面
 let hoursCfg = null, hoursForce = '', pageChar = null;
 async function post(payload){   // 後端同一支介面（和 2D 版一樣）；回傳失敗時把後端的錯誤原文丟出來
+  const t = activeToken(); if (guarded(payload) && !(Object.hasOwn(payload, 'editorToken') ? payload.editorToken && payload.editorToken !== expiredToken : t)) throw loginError();
+  if (!Object.hasOwn(payload, 'editorToken')) payload = {...payload, editorToken:t};
   let r; try { r = await fetch(API, {method:'POST', headers:{'Content-Type':'text/plain;charset=UTF-8'}, body:JSON.stringify(payload), cache:'no-store'}); } catch (e) { throw new Error('連不上後端：後端只放行 localhost:8787 與 GitHub Pages，目前網址是 ' + location.origin); }
-  const d = await r.json(); if (!d.ok) throw new Error(d.error || '後端回覆失敗'); return d;
+  const d = await r.json(); if (!d.ok) { if (d.reason === 'TOKEN_EXPIRED') expiredToken = payload.editorToken || t; throw Object.assign(new Error(d.reason === 'TOKEN_EXPIRED' ? '請先登入' : (d.error || '後端回覆失敗')), {reason:d.reason}); } return d;
 }
 async function writeState(c, patch){   // 測試階段：不鎖角色、不跳確認
+  if (!activeToken()) { showQuote('', '請先登入'); return false; }
   if (!live.ok) { showQuote('', '目前是離線模擬（來源未被後端放行），只在這個畫面生效，沒有寫入後端'); return true; }
   try { await post({action:'pixelOfficeUpdate', name:c.name, patch}); return true; } catch (e) { showQuote('', '同步失敗：' + e.message); return false; }
 }
 async function adminCall(action, extra){ return post({action, ...(extra || {}), editorToken:adminToken(), token:adminToken()}); }
 let awayReleasing = 0;
 function releaseAway(c){   // 本人在遊戲裡操作（走動／點物件）卻還掛著離開辦公室的狀態：解除，人物回到座位並可以走
-  if (!c || !AWAY.has(c.status) || performance.now() - awayReleasing < 3000) return; awayReleasing = performance.now();
+  if (!c || (!ownPlayer(c) && !isAdmin()) || !AWAY.has(c.status) || performance.now() - awayReleasing < 3000) return; awayReleasing = performance.now();
   c.actAt = Date.now(); if (isStaffName(c.name)) c.localAwake = true;   // 企劃／專案：本機也記住「現在是醒著的」，五分鐘沒動作才由時間規則收回
   c.rawStatus = 'present'; c.status = forcedStatus(c.localAwake && simStatus(true) === 'offwork' && hoursForce !== 'work' ? 'overtime' : 'present', c); c.appliedStatus = null; c.autoPendingUntil = Date.now() + 25000; applyStatus(c, true);
+  if (!activeToken()) return;
   writeState(c, {status:'present'}).then(ok => { if (ok) live.version = 0; }); setTimeout(() => { live.version = 0; }, 26000);
 }
 function hopChar(c){ c.hopAt = performance.now(); }
@@ -3421,7 +3430,7 @@ function progApply(p, atLogin){   // 與雲端合併：圖鑑取聯集、次數�
 const dexFresh = {d:[], n:[]}, dexSeen = {d:[], n:[]};
 function dexBadge(){ $('bDex').classList.toggle('has-new', dexFresh.d.length + dexFresh.n.length > 0); }
 async function progRefresh(){   // 重新讀雲端（玩完小遊戲、切回分頁、打開圖鑑時）
-  const name = meName(); if (!name || !progCloud) return;
+  const name = meName(); if (!name || !activeToken() || !progCloud) return;
   try { const r = await post({action:'pixelOfficeProgress', name, op:'get'}); progApply(r.progress); if (!$('dexPanel').hidden) renderDex(); } catch (e) {}
 }
 addEventListener('visibilitychange', () => { if (!document.hidden) progRefresh(); });
@@ -3432,10 +3441,10 @@ new MutationObserver(() => {
 }).observe($('dexPanel'), {attributes:true, attributeFilter:['hidden']});
 // 最後停留的位置（一天內有效）：存雲端（跟個人進度一起）與本機；重新登入（換手機也一樣）回到那裡
 const LAST_TTL = 86400000; let lastSaved = {x:-999, z:-999}, lastTimer = 0, pendingRestore = null;
-function lastPos(){ const c = player; if (!c || AWAY.has(c.status)) return null; return {x:Math.round(c.holder.position.x / U), z:Math.round(c.holder.position.z / U), at:Date.now()}; }
+function lastPos(){ const c = player; if (!ownPlayer(c) || AWAY.has(c.status)) return null; return {x:Math.round(c.holder.position.x / U), z:Math.round(c.holder.position.z / U), at:Date.now()}; }
 function trackLast(){   // 走動後停下來 3 秒存一次；也負責把人物放回上次停留的地方
   if (pendingRestore && player && !AWAY.has(player.status) && !entryRelease) restoreLast();
-  const c = player; if (!c || !meName()) return; const p = c.holder.position, moved = Math.hypot(p.x - lastSaved.x, p.z - lastSaved.z) > .3;
+  const c = player; if (!ownPlayer(c)) return; const p = c.holder.position, moved = Math.hypot(p.x - lastSaved.x, p.z - lastSaved.z) > .3;
   if (!moved) { clearTimeout(lastTimer); lastTimer = 0; return; }
   if (!lastTimer) lastTimer = setTimeout(() => { lastTimer = 0; const l = lastPos(); if (!l) return; lastSaved = {x:l.x * U, z:l.z * U}; try { localStorage.setItem('pixelLast' + progScope, JSON.stringify(l)); } catch (e) {} progDirty(); }, 3000);
 }
@@ -3447,7 +3456,7 @@ function restoreLast(){
   lastSaved = {x:c.holder.position.x, z:c.holder.position.z}; posSent.x = -99;
 }
 async function progSave(){
-  const name = meName(); if (!name || !live.ok || progCloud === false) return;
+  const name = meName(); if (!name || !activeToken() || !live.ok || progCloud === false) return;
   try { const r = await post({action:'pixelOfficeProgress', name, op:'save', progress:{dex, stat, last:lastPos(), seen:dexSeen}}); progApply(r.progress); progCloud = true; }
   catch (e) { if (progCloud === null) showQuote('', '雲端存檔尚未啟用，圖鑑與等級先暫存在這台電腦'); progCloud = false; }
 }
@@ -3457,6 +3466,7 @@ async function progLoad(){
   try { const d = JSON.parse(localStorage.getItem('pixelDex' + progScope) || 'null'); if (d && d.d && d.n) { dex = d; } } catch (e) {}
   try { Object.assign(stat, JSON.parse(localStorage.getItem('pixelFun' + progScope) || '{}')); } catch (e) {}
   try { const l = JSON.parse(localStorage.getItem('pixelLast' + progScope) || 'null'); if (l && Number.isFinite(l.x) && Date.now() - Number(l.at) < LAST_TTL) pendingRestore = l; } catch (e) {}
+  if (!activeToken()) return;
   try { const r = await post({action:'pixelOfficeProgress', name, op:'get'}); progApply(r.progress, true); progCloud = true; progDirty(); } catch (e) { progCloud = false; }
 }
 function renderDex(){
@@ -3533,7 +3543,7 @@ const lvInfo = c => {   // 名牌用：自己從本機算，同事用後端同�
 };
 let lvSent = '', lvSentAt = 0;
 function lvSync(lv){   // 等級或連續天數變了就同步到後端，讓同事看得到；失敗 1 分鐘後再試
-  if (!live.ok || !player || progCloud === null) return; const key = lv + ':' + streak; if (key === lvSent && Date.now() - lvSentAt < 3600000) return;
+  if (!live.ok || !activeToken() || !ownPlayer(player) || progCloud === null) return; const key = lv + ':' + streak; if (key === lvSent && Date.now() - lvSentAt < 3600000) return;
   if (key !== lvSent || Date.now() - lvSentAt > 60000) { lvSent = key; lvSentAt = Date.now(); post({action:'pixelOfficeUpdate', name:player.name, patch:{lv, streak}}).catch(() => { lvSentAt = Date.now() - 3540000; }); }
 }
 let streakDone = false, lvSeen = null;   // 上一次看到的等級；登入後第一次讀到雲端進度時只記錄，不觸發特效
@@ -3686,9 +3696,9 @@ function catApplyCloud(r){   // 雲端回傳：信任與次數取較大值，歸
   catSave(); catCheckLevel();
 }
 async function catCloud(op, kind, effect){
-  const name = meName(); if (!name || !live.ok || catCloudOk === false) return;
+  const name = meName(); if (op === 'care' && !activeToken()) { setTimeout(() => showQuote('', '請先登入'), 0); return; } if (!name || !live.ok || catCloudOk === false) return;
   try { const r = await post({action:'pixelOfficeCat', pet:DEF.pet, name, op, kind, effect}); catCloudOk = true; catApplyCloud(r); }
-  catch (e) { if (catCloudOk === null) catCloudOk = false; }   // Worker 還沒部署：先暫存在這台電腦
+  catch (e) { if (e.reason === 'TOKEN_EXPIRED' && op === 'care') showQuote('', '請先登入'); if (catCloudOk === null && e.reason !== 'TOKEN_EXPIRED') catCloudOk = false; }   // Worker 還沒部署：先暫存在這台電腦
 }
 function catCheckLevel(){   // 歸屬感升級：第一次達到才說一次
   const lv = belongLv(), key = DEF.lvKey + (meName() || ''); let seen = 0; try { seen = +localStorage.getItem(key) || 0; } catch (e) {}
@@ -3950,7 +3960,7 @@ function catFxTick(dt, now){
   if (catFace > now && player && !player.sitting && catG) { const pp = player.holder.position; player.face = Math.atan2(catG.position.x - pp.x, catG.position.z - pp.z); }
   if (catCompany && catLocal && catLocal.mode === 'stay') { catCompany.h = (catCompany.h || 0) + dt; if (catCompany.h > 3.2) { catCompany.h = 0; catHearts(1); } catFace = now + 300; }
 }
-function catActOut(kind){ const name = meName(); if (!name || !live.ok || catCloudOk === false) return; post({action:'pixelOfficeCat', pet:DEF.pet, name, op:'act', kind}).catch(() => {}); }
+function catActOut(kind){ const name = meName(); if (!name || !activeToken() || !live.ok || catCloudOk === false) return; post({action:'pixelOfficeCat', pet:DEF.pet, name, op:'act', kind}).catch(() => {}); }
 function catActIn(a, srvNow){   // 別人和貓互動：在我的畫面也播同樣動作（不計進度）
   if (!a || a.at <= catActSeen) return; const first = !catActSeen; catActSeen = a.at;
   if (first || a.name === meName() || !catG || !catG.visible || catLocal || (srvNow || Date.now()) - a.at > 6000) return;

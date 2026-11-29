@@ -4269,58 +4269,86 @@ describe('凱曜 department prefix', () => {
 });
 
 describe('Pixel Office shared state', () => {
+  async function pixelApi(payload: Record<string, unknown>, token = ''): Promise<Record<string, unknown>> {
+    const guarded = ['pixelOfficeUpdate', 'pixelOfficeStaffBack', 'pixelOfficeStoryAdd', 'pixelOfficeStoryRemove', 'pixelOfficeProgress', 'pixelOfficeFun', 'pixelOfficeLevelTitlesUpdate'];
+    const action = String(payload.action), op = String(payload.op || '');
+    if (!token && (guarded.includes(action) || (action === 'officeMergeRank' && op === 'save') || (action === 'pixelOfficeCat' && (['act', 'care'].includes(op) || (op.startsWith('name') && op !== 'nameGet'))))) {
+      const name = action === 'pixelOfficeStoryRemove' || action === 'pixelOfficeLevelTitlesUpdate' ? 'Machi' : String(payload.name || 'Machi');
+      token = await seedSession(name === 'Machi' ? 'machi.chen@emctaipei.com' : name.toLowerCase() + '@example.com', name);
+    }
+    return api(payload, token);
+  }
+
+  it('enforces actor identity and preserves anonymous reads', async () => {
+    const anna = await seedSession('anna@example.com', 'Anna');
+    const noise = await seedSession('noise@example.com', 'Noise');
+    const admin = await seedSession('machi.chen@emctaipei.com', 'Machi');
+    const update = { action: 'pixelOfficeUpdate', name: 'Anna', patch: { mood: 'happy' } };
+    expect(await api(update)).toMatchObject({ ok: false, reason: 'TOKEN_EXPIRED' });
+    expect(await api(update, anna)).toMatchObject({ ok: true });
+    expect(await api(update, noise)).toMatchObject({ ok: false, reason: 'FORBIDDEN' });
+    expect(await api(update, admin)).toMatchObject({ ok: true });
+    expect(await api({ action: 'pixelOfficeProgress', name: 'Anna', op: 'get' }, noise)).toMatchObject({ ok: false, reason: 'FORBIDDEN' });
+    expect(await api({ action: 'officeMergeRank', op: 'save', name: 'Anna', done: 1, xp: 1 }, admin)).toMatchObject({ ok: false, reason: 'FORBIDDEN' });
+    expect(await api({ action: 'officeMergeRank', op: 'list' })).toMatchObject({ ok: true });
+    expect(await api({ action: 'pixelOfficeCat', op: 'nameGet' })).toMatchObject({ ok: true });
+    expect(await api({ action: 'pixelOfficeCat', op: 'care', name: 'Anna', kind: 'pet' }, noise)).toMatchObject({ ok: false, reason: 'FORBIDDEN' });
+    expect(await api({ action: 'pixelOfficeFun', id: 'd:test', v: 1 })).toMatchObject({ ok: false, reason: 'TOKEN_EXPIRED' });
+    expect(await api({ action: 'pixelOfficeLevelTitlesUpdate' }, noise)).toMatchObject({ ok: false, reason: 'FORBIDDEN' });
+  });
+
   it('officeMergeRank：闖關榜只往上記、擋掉不認識的名字與錯誤數值', async () => {
-    const save = (name: string, done: unknown, xp: unknown) => api({ action: 'officeMergeRank', op: 'save', name, done, xp });
+    const save = (name: string, done: unknown, xp: unknown) => pixelApi({ action: 'officeMergeRank', op: 'save', name, done, xp });
     expect(await save('余采馨', 12, 300)).toMatchObject({ ok: true, ranks: { 余采馨: { done: 12, xp: 300 } } });
     expect(await save('余采馨', 3, 500)).toMatchObject({ ranks: { 余采馨: { done: 12, xp: 500 } } });
     expect(await save('路人甲', 1, 1)).toMatchObject({ ok: false });
     for (const bad of [-1, 1.5, 1e9, 'abc']) expect(await save('Machi', bad, 0)).toMatchObject({ ok: false });
-    const list = await api({ action: 'officeMergeRank', op: 'list' });
+    const list = await pixelApi({ action: 'officeMergeRank', op: 'list' });
     expect(list).toMatchObject({ ok: true, ranks: { 余采馨: { done: 12 } } });
     expect((list.ranks as Record<string, unknown>).Machi).toBeUndefined();
-    const at = (level: number, progress: number) => api({ action: 'officeMergeRank', op: 'save', name: 'Anna', done: 1, xp: 1, level, progress });
+    const at = (level: number, progress: number) => pixelApi({ action: 'officeMergeRank', op: 'save', name: 'Anna', done: 1, xp: 1, level, progress });
     expect(await at(12, 2)).toMatchObject({ ranks: { Anna: { level: 12, progress: 2 } } });
     expect(await at(11, 5)).toMatchObject({ ranks: { Anna: { level: 12, progress: 2 } } });
     expect(await at(13, 0)).toMatchObject({ ranks: { Anna: { level: 13, progress: 0 }, 余采馨: { level: 1 } } });
   });
 
   it('3D 辦公室個人進度：圖鑑取聯集、次數取較大值，換裝置讀得回來；未知名字被拒絕', async () => {
-    const empty = await api({ action: 'pixelOfficeProgress', name: 'Machi', op: 'get' });
+    const empty = await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'get' });
     expect(empty.ok).toBe(true);
-    await api({ action: 'pixelOfficeProgress', name: 'Machi', op: 'save', progress: { dex: { d: [1, 3], n: [2] }, stat: { found: 5, notes: 1, flush: 2 } } });
-    const merged = await api({ action: 'pixelOfficeProgress', name: 'Machi', op: 'save', progress: { dex: { d: [3, 4], n: [] }, stat: { found: 2, notes: 7, flush: 0 } } });
+    await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'save', progress: { dex: { d: [1, 3], n: [2] }, stat: { found: 5, notes: 1, flush: 2 } } });
+    const merged = await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'save', progress: { dex: { d: [3, 4], n: [] }, stat: { found: 2, notes: 7, flush: 0 } } });
     expect(merged.progress).toEqual({ dex: { d: [1, 3, 4], n: [2] }, stat: { found: 5, notes: 7, flush: 2 }, last: null });
-    expect(((await api({ action: 'pixelOfficeProgress', name: 'Machi', op: 'get' })).progress as { dex: { d: number[] } }).dex.d).toEqual([1, 3, 4]);
+    expect(((await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'get' })).progress as { dex: { d: number[] } }).dex.d).toEqual([1, 3, 4]);
     const now = Date.now();
-    await api({ action: 'pixelOfficeProgress', name: 'Machi', op: 'save', progress: { last: { x: 800, z: 600, at: now - 1000 } } });
-    await api({ action: 'pixelOfficeProgress', name: 'Machi', op: 'save', progress: { last: { x: 100, z: 100, at: now - 9000 } } });   // 較舊的不會蓋掉
-    expect(((await api({ action: 'pixelOfficeProgress', name: 'Machi', op: 'get' })).progress as { last: { x: number } }).last.x).toBe(800);
-    expect((await api({ action: 'pixelOfficeProgress', name: '路人甲', op: 'save', progress: {} })).ok).toBe(false);
+    await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'save', progress: { last: { x: 800, z: 600, at: now - 1000 } } });
+    await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'save', progress: { last: { x: 100, z: 100, at: now - 9000 } } });   // 較舊的不會蓋掉
+    expect(((await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'get' })).progress as { last: { x: number } }).last.x).toBe(800);
+    expect((await pixelApi({ action: 'pixelOfficeProgress', name: '路人甲', op: 'save', progress: {} })).ok).toBe(false);
     // 合成遊戲解鎖：只有原本沒有的算新增並標記 fresh，看過就清掉；原本的次數與位置不受影響
-    const fromGame = await api({ action: 'pixelOfficeProgress', name: 'Machi', op: 'save', progress: { from: 'merge', dex: { d: [3, 9], n: [2, 7] } } });
+    const fromGame = await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'save', progress: { from: 'merge', dex: { d: [3, 9], n: [2, 7] } } });
     expect(fromGame).toMatchObject({ added: 2, progress: { dex: { d: [1, 3, 4, 9], n: [2, 7] }, fresh: { d: [9], n: [7] }, stat: { found: 5, notes: 7, flush: 2 }, last: { x: 800 } } });
-    expect((await api({ action: 'pixelOfficeProgress', name: 'Machi', op: 'save', progress: { from: 'merge', dex: { d: [9], n: [] } } })).added).toBe(0);
-    expect(((await api({ action: 'pixelOfficeProgress', name: 'Machi', op: 'save', progress: { seen: { d: [9] } } })).progress as { fresh: unknown }).fresh).toEqual({ d: [], n: [7] });
-    await api({ action: 'pixelOfficeProgress', name: 'Machi', op: 'save', progress: { seen: { n: [7] } } });
-    expect((await api({ action: 'pixelOfficeProgress', name: 'Machi', op: 'get' })).progress).not.toHaveProperty('fresh');
+    expect((await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'save', progress: { from: 'merge', dex: { d: [9], n: [] } } })).added).toBe(0);
+    expect(((await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'save', progress: { seen: { d: [9] } } })).progress as { fresh: unknown }).fresh).toEqual({ d: [], n: [7] });
+    await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'save', progress: { seen: { n: [7] } } });
+    expect((await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'get' })).progress).not.toHaveProperty('fresh');
   });
 
   it('辦公室小樂趣：先到先得、投影機可反覆切換、狀態回傳所有人共用的紀錄', async () => {
-    const first = await api({ action: 'pixelOfficeFun', id: 'd:5:100:0', v: 1 });
+    const first = await pixelApi({ action: 'pixelOfficeFun', id: 'd:5:100:0', v: 1 });
     expect(first.won).toBe(true);
-    const second = await api({ action: 'pixelOfficeFun', id: 'd:5:100:0', v: 1 });
+    const second = await pixelApi({ action: 'pixelOfficeFun', id: 'd:5:100:0', v: 1 });
     expect(second.won).toBe(false);
-    expect((await api({ action: 'pixelOfficeFun', id: 'j:5:1:2_3', v: 1 })).won).toBe(true);
-    expect((await api({ action: 'pixelOfficeFun', id: 'j:5:1:2_3', v: 0 })).won).toBe(true);
-    expect((await api({ action: 'pixelOfficeFun', id: '../bad', v: 1 })).ok).toBe(false);
-    const state = await api({ action: 'pixelOfficeState' });
+    expect((await pixelApi({ action: 'pixelOfficeFun', id: 'j:5:1:2_3', v: 1 })).won).toBe(true);
+    expect((await pixelApi({ action: 'pixelOfficeFun', id: 'j:5:1:2_3', v: 0 })).won).toBe(true);
+    expect((await pixelApi({ action: 'pixelOfficeFun', id: '../bad', v: 1 })).ok).toBe(false);
+    const state = await pixelApi({ action: 'pixelOfficeState' });
     const claims = state.funClaims as Record<string, number[]>;
     expect(claims['d:5:100:0'][0]).toBe(1);
     expect(claims['j:5:1:2_3'][0]).toBe(0);
   });
 
   it('keeps one set of level titles per team, shared by everyone and carried on the polling response', async () => {
-    const initial = await api({ action: 'pixelOfficeLevelTitles' });
+    const initial = await pixelApi({ action: 'pixelOfficeLevelTitles' });
     expect(initial).toMatchObject({
       ok: true,
       steps: [1, 10, 20, 30, 40, 50],
@@ -4332,11 +4360,11 @@ describe('Pixel Office shared state', () => {
     });
 
     // 稱號跟著狀態一起回，前端不必為了它多打一次 API。
-    const state = await api({ action: 'pixelOfficeState' });
+    const state = await pixelApi({ action: 'pixelOfficeState' });
     expect((state.levels as Record<string, unknown>).titles).toEqual(initial.titles);
 
     // 只送一組不會把另一組洗回預設值；空字串補回預設值；過長的截斷。
-    const saved = await api({
+    const saved = await pixelApi({
       action: 'pixelOfficeLevelTitlesUpdate',
       titles: { graphic: ['小美工', '', '  切版王  ', '排版之神', '傳奇設計師', '一二三四五六七八九十十一十二十三'] }
     });
@@ -4345,55 +4373,55 @@ describe('Pixel Office shared state', () => {
     expect((saved.titles as Record<string, string[]>).video[0]).toBe('時間軸迷途者');
 
     // 改了稱號也要讓別人的畫面更新：版本號要跟著跳，不能等到有人換狀態才生效。
-    const after = await api({ action: 'pixelOfficeState', since: state.version });
+    const after = await pixelApi({ action: 'pixelOfficeState', since: state.version });
     expect(after.unchanged).toBeUndefined();
     expect((after.levels as Record<string, unknown>).titles).toEqual(saved.titles);
 
-    await expect(api({ action: 'pixelOfficeLevelTitlesUpdate', titles: ['壞掉的格式'] })).resolves.toMatchObject({ ok: false });
+    await expect(pixelApi({ action: 'pixelOfficeLevelTitlesUpdate', titles: ['壞掉的格式'] })).resolves.toMatchObject({ ok: false });
   });
 
   it('records which floor a person is on (floor 4 heartbeat) and clears it when they return', async () => {
-    const up = await api({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { floor: 4 } });
+    const up = await pixelApi({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { floor: 4 } });
     expect(up).toMatchObject({ ok: true, person: { name: 'Machi' } });
-    expect(Number(up.person.floor4At)).toBeGreaterThan(Date.now() - 60000);
-    const pos = await api({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { floor: 4, fx: 300.4, fy: 520, fdir: 'left' } });
+    expect(Number((up.person as Record<string, unknown>).floor4At)).toBeGreaterThan(Date.now() - 60000);
+    const pos = await pixelApi({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { floor: 4, fx: 300.4, fy: 520, fdir: 'left' } });
     expect(pos.person).toMatchObject({ f4x: 300, f4y: 520, f4dir: 'left' });
-    const back = await api({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { floor: 5 } });
-    expect(back.person.floor4At).toBeUndefined();
-    expect(back.person.f4x).toBeUndefined();
+    const back = await pixelApi({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { floor: 5 } });
+    expect((back.person as Record<string, unknown>).floor4At).toBeUndefined();
+    expect((back.person as Record<string, unknown>).f4x).toBeUndefined();
   });
 
   it('shares mood, message, status, position and photos between visitors without a login, and never commits to GitHub', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
-    const empty = await api({ action: 'pixelOfficeState' });
+    const empty = await pixelApi({ action: 'pixelOfficeState' });
     expect(empty).toMatchObject({ ok: true, people: [] });
 
-    const updated = await api({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { mood: 'happy', message: '大家午安', status: 'present', x: 900.4, y: 700, dir: 'left' } });
+    const updated = await pixelApi({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { mood: 'happy', message: '大家午安', status: 'present', x: 900.4, y: 700, dir: 'left' } });
     expect(updated).toMatchObject({ ok: true, person: { name: 'Machi', mood: 'happy', message: '大家午安', x: 900, y: 700, dir: 'left', photoVersion: 0 } });
 
-    const state = await api({ action: 'pixelOfficeState' });
+    const state = await pixelApi({ action: 'pixelOfficeState' });
     expect(state.people).toEqual([expect.objectContaining({ name: 'Machi', mood: 'happy', message: '大家午安' })]);
     // 沒有變動時只回 unchanged，輪詢幾乎不花流量。
-    const unchanged = await api({ action: 'pixelOfficeState', since: state.version });
+    const unchanged = await pixelApi({ action: 'pixelOfficeState', since: state.version });
     expect(unchanged).toMatchObject({ ok: true, unchanged: true });
     expect(unchanged.people).toBeUndefined();
 
     // 只改一個欄位，其他欄位保留。
-    await api({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { message: '' } });
-    const partial = await api({ action: 'pixelOfficeState', since: state.version });
+    await pixelApi({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { message: '' } });
+    const partial = await pixelApi({ action: 'pixelOfficeState', since: state.version });
     expect(partial.people).toEqual([expect.objectContaining({ name: 'Machi', mood: 'happy', message: '' })]);
     expect(Number(partial.version)).toBeGreaterThan(Number(state.version));
 
     // 舊的 photo 欄位已改成限時動態：還沒重新整理的舊版畫面送 photo 過來會被忽略，不會存進去。
     const photo = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==';
-    const legacy = await api({ action: 'pixelOfficeUpdate', name: 'Anna', patch: { photo, mood: 'joy' } });
+    const legacy = await pixelApi({ action: 'pixelOfficeUpdate', name: 'Anna', patch: { photo, mood: 'joy' } });
     expect(legacy).toMatchObject({ ok: true, person: { mood: 'joy', photoVersion: 0 } });
-    expect(await api({ action: 'pixelOfficePhoto', name: 'Anna' })).toMatchObject({ photo: '', photoVersion: 0 });
+    expect(await pixelApi({ action: 'pixelOfficePhoto', name: 'Anna' })).toMatchObject({ photo: '', photoVersion: 0 });
 
     // 驗證：不存在的人、太長的對話、不合法的心情與照片都擋下。
-    expect(await api({ action: 'pixelOfficeUpdate', name: 'Karl', patch: { mood: 'happy' } })).toMatchObject({ ok: false });
-    expect(await api({ action: 'pixelOfficeUpdate', name: 'Noise', patch: { message: 'x'.repeat(61) } })).toMatchObject({ ok: false });
-    expect(await api({ action: 'pixelOfficeUpdate', name: 'Noise', patch: { mood: 'evil' } })).toMatchObject({ ok: false });
+    expect(await pixelApi({ action: 'pixelOfficeUpdate', name: 'Karl', patch: { mood: 'happy' } })).toMatchObject({ ok: false });
+    expect(await pixelApi({ action: 'pixelOfficeUpdate', name: 'Noise', patch: { message: 'x'.repeat(61) } })).toMatchObject({ ok: false });
+    expect(await pixelApi({ action: 'pixelOfficeUpdate', name: 'Noise', patch: { mood: 'evil' } })).toMatchObject({ ok: false });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
@@ -4423,9 +4451,9 @@ describe('Pixel Office shared state', () => {
       };
 
       // 貼出：每位設計師才能貼、只收 data URL 圖片。
-      expect(await api({ action: 'pixelOfficeStoryAdd', name: 'Karl', image })).toMatchObject({ ok: false });
-      expect(await api({ action: 'pixelOfficeStoryAdd', name: 'Leona', image: 'javascript:alert(1)' })).toMatchObject({ ok: false });
-      const added = await api({ action: 'pixelOfficeStoryAdd', name: 'Leona', image });
+      expect(await pixelApi({ action: 'pixelOfficeStoryAdd', name: 'Karl', image })).toMatchObject({ ok: false });
+      expect(await pixelApi({ action: 'pixelOfficeStoryAdd', name: 'Leona', image: 'javascript:alert(1)' })).toMatchObject({ ok: false });
+      const added = await pixelApi({ action: 'pixelOfficeStoryAdd', name: 'Leona', image });
       expect(added.ok).toBe(true);
       const story = (added.stories as Record<string, unknown>[])[0];
       expect(story).toMatchObject({ name: 'Leona', likes: [], comments: [], expiresAt: Date.parse('2026-10-01T02:00:00Z') });
@@ -4443,16 +4471,16 @@ describe('Pixel Office shared state', () => {
       expect(served.headers.get('Content-Type')).toBe('image/jpeg');
 
       // 按讚（再按一次取消）、留言、已讀。
-      expect(await api({ action: 'pixelOfficeStoryReact', id }, amber)).toMatchObject({ ok: true });
-      expect(await api({ action: 'pixelOfficeStoryReact', id })).toMatchObject({ ok: false });
-      await api({ action: 'pixelOfficeStoryReact', id }, noise);
-      await api({ action: 'pixelOfficeStoryReact', id }, noise);
-      expect(await api({ action: 'pixelOfficeStoryComment', id, text: '   ' }, amber)).toMatchObject({ ok: false });
-      expect(await api({ action: 'pixelOfficeStoryComment', id, text: 'x'.repeat(101) }, amber)).toMatchObject({ ok: false });
-      await api({ action: 'pixelOfficeStoryComment', id, text: '好可愛' }, amber);
-      expect(await api({ action: 'pixelOfficeStoryView', id }, anna)).toMatchObject({ changed: true });
-      expect(await api({ action: 'pixelOfficeStoryView', id }, anna)).toMatchObject({ changed: false });
-      const listed = (await api({ action: 'pixelOfficeState' })).stories as Record<string, unknown>[];
+      expect(await pixelApi({ action: 'pixelOfficeStoryReact', id }, amber)).toMatchObject({ ok: true });
+      expect(await pixelApi({ action: 'pixelOfficeStoryReact', id })).toMatchObject({ ok: false });
+      await pixelApi({ action: 'pixelOfficeStoryReact', id }, noise);
+      await pixelApi({ action: 'pixelOfficeStoryReact', id }, noise);
+      expect(await pixelApi({ action: 'pixelOfficeStoryComment', id, text: '   ' }, amber)).toMatchObject({ ok: false });
+      expect(await pixelApi({ action: 'pixelOfficeStoryComment', id, text: 'x'.repeat(101) }, amber)).toMatchObject({ ok: false });
+      await pixelApi({ action: 'pixelOfficeStoryComment', id, text: '好可愛' }, amber);
+      expect(await pixelApi({ action: 'pixelOfficeStoryView', id }, anna)).toMatchObject({ changed: true });
+      expect(await pixelApi({ action: 'pixelOfficeStoryView', id }, anna)).toMatchObject({ changed: false });
+      const listed = (await pixelApi({ action: 'pixelOfficeState' })).stories as Record<string, unknown>[];
       expect(listed[0]).toMatchObject({ likes: ['Amber'], viewerCount: 1, comments: [expect.objectContaining({ name: 'Amber', text: '好可愛' })] });
       await vi.waitFor(async () => {
         const row = (await reelsRows()).find(item => String(item['限時動態連結']).endsWith(`/pixel-story/${id}`));
@@ -4461,18 +4489,18 @@ describe('Pixel Office shared state', () => {
       });
 
       // 互動會換版本號：其他人的畫面下一次輪詢才會看到。
-      const state = await api({ action: 'pixelOfficeState' });
-      await api({ action: 'pixelOfficeStoryReact', id }, machi);
-      expect((await api({ action: 'pixelOfficeState', since: state.version })).unchanged).toBeUndefined();
+      const state = await pixelApi({ action: 'pixelOfficeState' });
+      await pixelApi({ action: 'pixelOfficeStoryReact', id }, machi);
+      expect((await pixelApi({ action: 'pixelOfficeState', since: state.version })).unchanged).toBeUndefined();
 
       // 24 小時後自動下架：從列表消失、圖片網址 404，而且沒有人動作也會換版本號讓畫面更新。
-      const before = await api({ action: 'pixelOfficeState' });
+      const before = await pixelApi({ action: 'pixelOfficeState' });
       vi.setSystemTime(new Date('2026-10-01T02:00:01Z'));
-      const after = await api({ action: 'pixelOfficeState', since: before.version });
+      const after = await pixelApi({ action: 'pixelOfficeState', since: before.version });
       expect(after.unchanged).toBeUndefined();
       expect(after.stories).toEqual([]);
       expect((await SELF.fetch(`https://worker.test/pixel-story/${id}`)).status).toBe(404);
-      expect(await api({ action: 'pixelOfficeStoryReact', id }, amber)).toMatchObject({ ok: false });
+      expect(await pixelApi({ action: 'pixelOfficeStoryReact', id }, amber)).toMatchObject({ ok: false });
       // 互動紀錄留在後台：按讚與留言沒有被清掉。
       const kept = (await reelsRows()).find(item => String(item['限時動態連結']).endsWith(`/pixel-story/${id}`));
       expect(kept).toMatchObject({ '名字': 'Leona' });
@@ -4481,9 +4509,9 @@ describe('Pixel Office shared state', () => {
       // 同時最多 5 則；移除會下架並鏡射。
       vi.setSystemTime(new Date('2026-10-02T02:00:00Z'));
       const ids: string[] = [];
-      for (let n = 0; n < 5; n += 1) ids.push(String(((await api({ action: 'pixelOfficeStoryAdd', name: 'Amber', image })).stories as Record<string, unknown>[]).at(-1)?.id));
-      expect(await api({ action: 'pixelOfficeStoryAdd', name: 'Amber', image })).toMatchObject({ ok: false });
-      const removed = await api({ action: 'pixelOfficeStoryRemove', id: ids[0] });
+      for (let n = 0; n < 5; n += 1) ids.push(String(((await pixelApi({ action: 'pixelOfficeStoryAdd', name: 'Amber', image })).stories as Record<string, unknown>[]).at(-1)?.id));
+      expect(await pixelApi({ action: 'pixelOfficeStoryAdd', name: 'Amber', image })).toMatchObject({ ok: false });
+      const removed = await pixelApi({ action: 'pixelOfficeStoryRemove', id: ids[0] });
       expect((removed.stories as unknown[]).length).toBe(4);
       await vi.waitFor(async () => expect((await reelsRows()).find(item => String(item['限時動態連結']).endsWith(`/pixel-story/${ids[0]}`))).toMatchObject({ '狀態': '下架' }));
       expect(puts.length).toBeGreaterThan(0);
@@ -4505,11 +4533,11 @@ describe('Pixel Office shared state', () => {
     const video = `data:video/mp4;base64,${base64}`;
 
     // 種類檢查：只收 GIF 與 mp4／webm／mov 影片，內容不是 base64 也擋下。
-    expect(await api({ action: 'pixelOfficeStoryAdd', name: 'Noise', media: 'data:video/x-msvideo;base64,AAAA' })).toMatchObject({ ok: false });
-    expect(await api({ action: 'pixelOfficeStoryAdd', name: 'Noise', media: 'data:video/mp4;base64,@@@@' })).toMatchObject({ ok: false });
-    expect(await api({ action: 'pixelOfficeStoryAdd', name: 'Noise', media: `data:video/mp4;base64,${'A'.repeat(14_000_004)}` })).toMatchObject({ ok: false });
+    expect(await pixelApi({ action: 'pixelOfficeStoryAdd', name: 'Noise', media: 'data:video/x-msvideo;base64,AAAA' })).toMatchObject({ ok: false });
+    expect(await pixelApi({ action: 'pixelOfficeStoryAdd', name: 'Noise', media: 'data:video/mp4;base64,@@@@' })).toMatchObject({ ok: false });
+    expect(await pixelApi({ action: 'pixelOfficeStoryAdd', name: 'Noise', media: `data:video/mp4;base64,${'A'.repeat(14_000_004)}` })).toMatchObject({ ok: false });
 
-    const gifAdded = await api({ action: 'pixelOfficeStoryAdd', name: 'Noise', media: gif });
+    const gifAdded = await pixelApi({ action: 'pixelOfficeStoryAdd', name: 'Noise', media: gif });
     expect(gifAdded.ok).toBe(true);
     const gifStory = (gifAdded.stories as Record<string, unknown>[]).find(story => story.mime === 'image/gif');
     expect(gifStory).toMatchObject({ mediaType: 'image', mime: 'image/gif' });
@@ -4517,7 +4545,7 @@ describe('Pixel Office shared state', () => {
     expect(gifServed.headers.get('Content-Type')).toBe('image/gif');
 
     // 影片（1.2 MB 超過單列上限，會分段存）：內容原樣還原，Safari 需要的 Range 也要對。
-    const added = await api({ action: 'pixelOfficeStoryAdd', name: 'Noise', media: video });
+    const added = await pixelApi({ action: 'pixelOfficeStoryAdd', name: 'Noise', media: video });
     expect(added.ok).toBe(true);
     const story = (added.stories as Record<string, unknown>[]).find(item => item.mediaType === 'video');
     expect(story).toMatchObject({ mime: 'video/mp4', mediaType: 'video' });
@@ -4536,7 +4564,7 @@ describe('Pixel Office shared state', () => {
     expect((await SELF.fetch(url, { headers: { Range: 'bytes=9999999-' } })).status).toBe(416);
 
     // 移除後檔案就打不開；內容先留著，要等備份到 Google Drive 之後才清（見下一個測試）。
-    await api({ action: 'pixelOfficeStoryRemove', id: story?.id });
+    await pixelApi({ action: 'pixelOfficeStoryRemove', id: story?.id });
     expect((await SELF.fetch(url)).status).toBe(404);
     const stub = env.DATABASE_COORDINATOR.getByName('primary') as DurableObjectStub<DatabaseCoordinator>;
     const left = await runInDurableObject(stub, async (_instance, state) => state.storage.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM pixel_office_story_chunks WHERE story_id = ?', String(story?.id)).one().n);
@@ -4545,27 +4573,27 @@ describe('Pixel Office shared state', () => {
 
   it('shares what a designer is listening to (Spotify / Apple Music link + title) and only accepts those links', async () => {
     const spotify = 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC';
-    const set = await api({ action: 'pixelOfficeUpdate', name: 'Noise', patch: { music: { url: spotify, title: '  Never Gonna   Give You Up  ' } } });
+    const set = await pixelApi({ action: 'pixelOfficeUpdate', name: 'Noise', patch: { music: { url: spotify, title: '  Never Gonna   Give You Up  ' } } });
     expect(set).toMatchObject({ ok: true, person: { music: { url: spotify, provider: 'spotify', title: 'Never Gonna Give You Up' } } });
-    const state = await api({ action: 'pixelOfficeState' });
+    const state = await pixelApi({ action: 'pixelOfficeState' });
     expect((state.people as Record<string, unknown>[]).find(person => person.name === 'Noise')).toMatchObject({ music: { provider: 'spotify' } });
     // 其他欄位的更新不會洗掉正在聽的音樂。
-    await api({ action: 'pixelOfficeUpdate', name: 'Noise', patch: { mood: 'happy' } });
-    expect(((await api({ action: 'pixelOfficeState' })).people as Record<string, unknown>[]).find(person => person.name === 'Noise')).toMatchObject({ mood: 'happy', music: { url: spotify } });
+    await pixelApi({ action: 'pixelOfficeUpdate', name: 'Noise', patch: { mood: 'happy' } });
+    expect(((await pixelApi({ action: 'pixelOfficeState' })).people as Record<string, unknown>[]).find(person => person.name === 'Noise')).toMatchObject({ mood: 'happy', music: { url: spotify } });
     const apple = 'https://music.apple.com/tw/album/some-song/1234567?i=1234568';
-    expect(await api({ action: 'pixelOfficeUpdate', name: 'Noise', patch: { music: { url: apple, title: '' } } }))
+    expect(await pixelApi({ action: 'pixelOfficeUpdate', name: 'Noise', patch: { music: { url: apple, title: '' } } }))
       .toMatchObject({ ok: true, person: { music: { provider: 'apple', title: 'Apple Music 單曲' } } });
     // 不是這兩家的連結（含 javascript: 與冒名網域）一律擋下。
     for (const url of ['javascript:alert(1)', 'https://evil.example/https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC', 'https://open.spotify.com.evil.example/track/4uLU6hMCjMI75M1A2tKUQC', 'http://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC', 'https://open.spotify.com/user/someone', 'https://open.spotify.com/artist/37i9dQZF1DXcBWIGoYBM5M', 'https://open.spotify.com/playlist/short']) {
-      expect(await api({ action: 'pixelOfficeUpdate', name: 'Noise', patch: { music: { url, title: 'x' } } })).toMatchObject({ ok: false });
+      expect(await pixelApi({ action: 'pixelOfficeUpdate', name: 'Noise', patch: { music: { url, title: 'x' } } })).toMatchObject({ ok: false });
     }
     // Podcast 與歌單、專輯也可以分享。
     for (const kind of ['episode', 'show', 'playlist', 'album']) {
-      expect(await api({ action: 'pixelOfficeUpdate', name: 'Noise', patch: { music: { url: `https://open.spotify.com/${kind}/37i9dQZF1DXcBWIGoYBM5M`, title: kind } } }))
+      expect(await pixelApi({ action: 'pixelOfficeUpdate', name: 'Noise', patch: { music: { url: `https://open.spotify.com/${kind}/37i9dQZF1DXcBWIGoYBM5M`, title: kind } } }))
         .toMatchObject({ ok: true, person: { music: { provider: 'spotify' } } });
     }
     // 停止分享。
-    const cleared = await api({ action: 'pixelOfficeUpdate', name: 'Noise', patch: { music: '' } });
+    const cleared = await pixelApi({ action: 'pixelOfficeUpdate', name: 'Noise', patch: { music: '' } });
     expect((cleared.person as Record<string, unknown>).music).toBeUndefined();
   });
 
@@ -4595,15 +4623,15 @@ describe('Pixel Office shared state', () => {
       const stored = (id: string) => runInDurableObject(stub, async (_instance, state) => state.storage.sql.exec<{ image: string; backed_up: number; backup_url: string }>('SELECT image, backed_up, backup_url FROM pixel_office_stories WHERE id = ?', id).one());
       const reels = () => runInDurableObject(stub, async (_instance, state) => (JSON.parse(state.storage.sql.exec<{ json: string }>('SELECT json FROM database_state WHERE id = ?', 'primary').one().json) as DatabaseSnapshot).tables.reels.rows);
 
-      const added = await api({ action: 'pixelOfficeStoryAdd', name: 'Leona', media: image });
+      const added = await pixelApi({ action: 'pixelOfficeStoryAdd', name: 'Leona', media: image });
       const id = String((added.stories as Record<string, unknown>[])[0].id);
-      await api({ action: 'pixelOfficeStoryReact', id }, amber);
+      await pixelApi({ action: 'pixelOfficeStoryReact', id }, amber);
 
       // 還沒到期：不備份。
       expect(await backup()).toMatchObject({ due: 0 });
       // 到期後：備份失敗（Drive 回錯誤）→ 內容保留、沒有標成已備份。
       vi.setSystemTime(new Date('2026-10-01T02:01:00Z'));
-      await api({ action: 'pixelOfficeState' });
+      await pixelApi({ action: 'pixelOfficeState' });
       expect(await backup()).toMatchObject({ due: 1, backedUp: 0, failures: [expect.stringContaining('Drive 暫時無法使用')] });
       expect(await stored(id)).toMatchObject({ backed_up: 0, image });
       // 5 分鐘內不重試，過了才再試。
@@ -4620,22 +4648,22 @@ describe('Pixel Office shared state', () => {
 
       // 提前移除也要備份。
       vi.setSystemTime(new Date('2026-10-02T02:00:00Z'));
-      const second = await api({ action: 'pixelOfficeStoryAdd', name: 'Noise', media: image });
+      const second = await pixelApi({ action: 'pixelOfficeStoryAdd', name: 'Noise', media: image });
       const secondId = String((second.stories as Record<string, unknown>[]).at(-1)?.id);
-      await api({ action: 'pixelOfficeStoryRemove', id: secondId });
+      await pixelApi({ action: 'pixelOfficeStoryRemove', id: secondId });
       expect(await stored(secondId)).toMatchObject({ image, backed_up: 0 });
       expect(await backup()).toMatchObject({ due: 1, backedUp: 1 });
       expect(await stored(secondId)).toMatchObject({ image: '', backed_up: 1 });
 
       // 備份一直失敗：最多保留 30 天，不讓內容無限增長。
       driveOk = false;
-      const third = await api({ action: 'pixelOfficeStoryAdd', name: 'Anna', media: image });
+      const third = await pixelApi({ action: 'pixelOfficeStoryAdd', name: 'Anna', media: image });
       const thirdId = String((third.stories as Record<string, unknown>[]).at(-1)?.id);
       vi.setSystemTime(new Date('2026-10-04T02:00:00Z'));
-      await api({ action: 'pixelOfficeState' });
+      await pixelApi({ action: 'pixelOfficeState' });
       expect((await stored(thirdId)).image).toBe(image);
       vi.setSystemTime(new Date('2026-11-05T02:00:00Z'));
-      await api({ action: 'pixelOfficeState' });
+      await pixelApi({ action: 'pixelOfficeState' });
       expect((await stored(thirdId)).image).toBe('');
     } finally {
       vi.useRealTimers();
@@ -4643,17 +4671,17 @@ describe('Pixel Office shared state', () => {
   });
 
   it('shares each designer\'s look (outfit, cap, glasses) and rejects values outside the wardrobe', async () => {
-    const set = await api({ action: 'pixelOfficeUpdate', name: 'Anna', patch: { look: { outfit: 3, cap: 'blue', glasses: 'sun' } } });
+    const set = await pixelApi({ action: 'pixelOfficeUpdate', name: 'Anna', patch: { look: { outfit: 3, cap: 'blue', glasses: 'sun' } } });
     expect(set).toMatchObject({ ok: true, person: { look: { outfit: 3, cap: 'blue', glasses: 'sun' } } });
-    expect(((await api({ action: 'pixelOfficeState' })).people as Record<string, unknown>[]).find(person => person.name === 'Anna')).toMatchObject({ look: { outfit: 3, cap: 'blue', glasses: 'sun' } });
+    expect(((await pixelApi({ action: 'pixelOfficeState' })).people as Record<string, unknown>[]).find(person => person.name === 'Anna')).toMatchObject({ look: { outfit: 3, cap: 'blue', glasses: 'sun' } });
     // 其他欄位更新不會洗掉造型。
-    await api({ action: 'pixelOfficeUpdate', name: 'Anna', patch: { mood: 'joy' } });
-    expect(((await api({ action: 'pixelOfficeState' })).people as Record<string, unknown>[]).find(person => person.name === 'Anna')).toMatchObject({ mood: 'joy', look: { outfit: 3 } });
+    await pixelApi({ action: 'pixelOfficeUpdate', name: 'Anna', patch: { mood: 'joy' } });
+    expect(((await pixelApi({ action: 'pixelOfficeState' })).people as Record<string, unknown>[]).find(person => person.name === 'Anna')).toMatchObject({ mood: 'joy', look: { outfit: 3 } });
     for (const look of [{ outfit: 6, cap: '', glasses: '' }, { outfit: 0, cap: 'red', glasses: '' }, { outfit: 0, cap: '', glasses: 'monocle' }, { outfit: -2, cap: '', glasses: '' }]) {
-      expect(await api({ action: 'pixelOfficeUpdate', name: 'Anna', patch: { look } })).toMatchObject({ ok: false });
+      expect(await pixelApi({ action: 'pixelOfficeUpdate', name: 'Anna', patch: { look } })).toMatchObject({ ok: false });
     }
     // 全是預設值（原本造型）＝清掉。
-    const reset = await api({ action: 'pixelOfficeUpdate', name: 'Anna', patch: { look: { outfit: -1, cap: '', glasses: '' } } });
+    const reset = await pixelApi({ action: 'pixelOfficeUpdate', name: 'Anna', patch: { look: { outfit: -1, cap: '', glasses: '' } } });
     expect((reset.person as Record<string, unknown>).look).toBeUndefined();
   });
 
@@ -4662,8 +4690,8 @@ describe('Pixel Office shared state', () => {
     const key = 'test-nas-watcher-key';
     // 2026-09-21 是星期一。Date 用台北時間換算：UTC 03:00 = 台北 11:00；UTC 11:30 = 台北 19:30。
     const at = (iso: string) => vi.setSystemTime(new Date(iso));
-    const heartbeat = (name: string, serviceKey: string | undefined = key) => api({ action: 'pixelOfficeHeartbeat', name, serviceKey });
-    const statusOf = async (name: string) => ((await api({ action: 'pixelOfficeState' })).people as Record<string, unknown>[]).find(person => person.name === name)?.status;
+    const heartbeat = (name: string, serviceKey: string | undefined = key) => pixelApi({ action: 'pixelOfficeHeartbeat', name, serviceKey });
+    const statusOf = async (name: string) => ((await pixelApi({ action: 'pixelOfficeState' })).people as Record<string, unknown>[]).find(person => person.name === name)?.status;
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
       // 金鑰不對、沒帶、名字不存在都擋下。
@@ -4678,10 +4706,10 @@ describe('Pixel Office shared state', () => {
       expect(await statusOf('Noise')).toBe('present');
 
       // 狀態沒變的心跳不能驚動其他人的畫面：版本號不變，since 輪詢仍是 unchanged。
-      const before = await api({ action: 'pixelOfficeState' });
+      const before = await pixelApi({ action: 'pixelOfficeState' });
       at('2026-09-21T03:01:00Z');
       expect(await heartbeat('Noise')).toMatchObject({ ok: true, status: 'present', changed: false });
-      expect(await api({ action: 'pixelOfficeState', since: before.version })).toMatchObject({ ok: true, unchanged: true });
+      expect(await pixelApi({ action: 'pixelOfficeState', since: before.version })).toMatchObject({ ok: true, unchanged: true });
 
       // 電腦一直開著、過了晚上七點：自動切成加班（台北 19:30）。
       at('2026-09-21T11:30:00Z');
@@ -4702,7 +4730,7 @@ describe('Pixel Office shared state', () => {
 
       // 使用者手動點「下班」：電腦還開著的期間，心跳不會把它蓋回在座。
       for (const minute of ['02', '04', '06', '08', '10']) { at(`2026-09-22T01:${minute}:00Z`); await heartbeat('Noise'); }
-      await api({ action: 'pixelOfficeUpdate', name: 'Noise', patch: { status: 'offwork' } });
+      await pixelApi({ action: 'pixelOfficeUpdate', name: 'Noise', patch: { status: 'offwork' } });
       at('2026-09-22T01:11:00Z');
       expect(await heartbeat('Noise')).toMatchObject({ status: 'offwork', changed: false });
       // 電腦關機再開機之後就重新由電腦決定。
@@ -4710,24 +4738,24 @@ describe('Pixel Office shared state', () => {
       expect(await heartbeat('Noise')).toMatchObject({ status: 'present', changed: true });
 
       // 出國／公出：電腦關機時不會被改成下班；下次開機才回到在座。
-      await api({ action: 'pixelOfficeUpdate', name: 'Noise', patch: { status: 'abroad' } });
+      await pixelApi({ action: 'pixelOfficeUpdate', name: 'Noise', patch: { status: 'abroad' } });
       at('2026-09-22T05:00:00Z');
       expect(await statusOf('Noise')).toBe('abroad');
       expect(await heartbeat('Noise')).toMatchObject({ status: 'present' });
 
       // 廁所：電腦關機超過門檻就是回家了，改成下班；使用者在電腦離線之後才手動指定的狀態則尊重。
       // 時間用下午三點：中午 12–14 點關機會被判成用餐（見下面那一則），這裡要測的是「回家」。
-      await api({ action: 'pixelOfficeUpdate', name: 'Noise', patch: { status: 'toilet' } });
+      await pixelApi({ action: 'pixelOfficeUpdate', name: 'Noise', patch: { status: 'toilet' } });
       at('2026-09-22T07:10:00Z');
       expect(await statusOf('Noise')).toBe('offwork');
-      await api({ action: 'pixelOfficeUpdate', name: 'Noise', patch: { status: 'present' } });
+      await pixelApi({ action: 'pixelOfficeUpdate', name: 'Noise', patch: { status: 'present' } });
       at('2026-09-22T07:12:00Z');
       expect(await statusOf('Noise')).toBe('present');
 
       // 電腦開著時手動解除下班（晚上 22:00），之後電腦離線超過 5 分鐘就直接回到下班，不必等兩小時。
       at('2026-09-22T14:00:00Z');
       await heartbeat('Noise');
-      await api({ action: 'pixelOfficeUpdate', name: 'Noise', patch: { status: 'present' } });
+      await pixelApi({ action: 'pixelOfficeUpdate', name: 'Noise', patch: { status: 'present' } });
       at('2026-09-22T14:02:00Z');
       expect(await statusOf('Noise')).toBe('present');
       at('2026-09-22T14:08:00Z');
@@ -4737,24 +4765,24 @@ describe('Pixel Office shared state', () => {
       // 跨時段或關機重開（2026-09-22 誤把 Leona 設成手動的下班，就是靠這個救回來的）。
       at('2026-09-22T03:00:00Z');
       await heartbeat('Noise');
-      await api({ action: 'pixelOfficeUpdate', name: 'Noise', patch: { status: 'offwork' } });
+      await pixelApi({ action: 'pixelOfficeUpdate', name: 'Noise', patch: { status: 'offwork' } });
       expect(await statusOf('Noise')).toBe('offwork');
-      const held = await api({ action: 'pixelOfficeState' });
+      const held = await pixelApi({ action: 'pixelOfficeState' });
       expect((held.people as Record<string, unknown>[]).find(p => p.name === 'Noise')).toMatchObject({ statusSource: 'manual' });
-      await api({ action: 'pixelOfficeUpdate', name: 'Noise', patch: { status: 'auto' } });
-      const freed = (await api({ action: 'pixelOfficeState' })).people as Record<string, unknown>[];
+      await pixelApi({ action: 'pixelOfficeUpdate', name: 'Noise', patch: { status: 'auto' } });
+      const freed = (await pixelApi({ action: 'pixelOfficeState' })).people as Record<string, unknown>[];
       // 台北 11:00 的上班時間，交還之後應該回到在座，而且不再帶手動標記。
       expect(freed.find(p => p.name === 'Noise')).toMatchObject({ status: 'present', statusSource: 'auto' });
       expect(freed.find(p => p.name === 'Noise')).not.toHaveProperty('statusBaseline');
 
       // 從來沒有心跳的人（沒安裝爬蟲）完全不會被自動改狀態。
-      await api({ action: 'pixelOfficeUpdate', name: 'Leona', patch: { status: 'present' } });
+      await pixelApi({ action: 'pixelOfficeUpdate', name: 'Leona', patch: { status: 'present' } });
       at('2026-09-23T05:00:00Z');
       expect(await statusOf('Leona')).toBe('present');
 
       // 加班可以由使用者手動指定，也能被驗證接受。
-      expect(await api({ action: 'pixelOfficeUpdate', name: 'Leona', patch: { status: 'overtime' } })).toMatchObject({ ok: true });
-      expect(await api({ action: 'pixelOfficeUpdate', name: 'Leona', patch: { status: 'sleeping' } })).toMatchObject({ ok: false });
+      expect(await pixelApi({ action: 'pixelOfficeUpdate', name: 'Leona', patch: { status: 'overtime' } })).toMatchObject({ ok: true });
+      expect(await pixelApi({ action: 'pixelOfficeUpdate', name: 'Leona', patch: { status: 'sleeping' } })).toMatchObject({ ok: false });
       expect(fetchSpy).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
@@ -4772,7 +4800,7 @@ describe('Pixel Office shared state', () => {
       await seedCalendarToken();
       // 先讓五個人都有資料（心跳），狀態是在座。
       for (const name of ['Machi', 'Anna', 'Amber', 'Leona', 'Noise']) {
-        await api({ action: 'pixelOfficeHeartbeat', name, serviceKey: key, idleSeconds: 3 });
+        await pixelApi({ action: 'pixelOfficeHeartbeat', name, serviceKey: key, idleSeconds: 3 });
       }
 
       // Machi 正在開一小時的會、Anna 整天請假（超過四小時的忙碌不算會議）、Amber 沒事、
@@ -4793,25 +4821,25 @@ describe('Pixel Office shared state', () => {
 
       // 開會中敲一下鍵盤還不算回座位：要連續在電腦前 3 分鐘才收回，不然畫面會一直閃。
       at('2026-09-21T06:10:00Z');
-      expect(await api({ action: 'pixelOfficeHeartbeat', name: 'Machi', serviceKey: key, idleSeconds: 3 }))
+      expect(await pixelApi({ action: 'pixelOfficeHeartbeat', name: 'Machi', serviceKey: key, idleSeconds: 3 }))
         .toMatchObject({ status: 'meeting', changed: false });
 
       // 開會中離開座位也不會被改成廁所，而且「連續在電腦前」的計時要被打斷重來。
       at('2026-09-21T06:11:00Z');
-      expect(await api({ action: 'pixelOfficeHeartbeat', name: 'Machi', serviceKey: key, idleSeconds: 30 * 60 }))
+      expect(await pixelApi({ action: 'pixelOfficeHeartbeat', name: 'Machi', serviceKey: key, idleSeconds: 30 * 60 }))
         .toMatchObject({ status: 'meeting' });
       at('2026-09-21T06:14:00Z');
-      expect(await api({ action: 'pixelOfficeHeartbeat', name: 'Machi', serviceKey: key, idleSeconds: 3 }))
+      expect(await pixelApi({ action: 'pixelOfficeHeartbeat', name: 'Machi', serviceKey: key, idleSeconds: 3 }))
         .toMatchObject({ status: 'meeting', changed: false });
 
       // 散會了但行事曆上的事件還沒結束：人連續在電腦前 3 分鐘，就把會議收回成在座
       // （2026-09-23 使用者要求「人還在電腦前就把狀態改回位置上」）。
       for (const minute of ['15', '16']) {
         at(`2026-09-21T06:${minute}:00Z`);
-        await api({ action: 'pixelOfficeHeartbeat', name: 'Machi', serviceKey: key, idleSeconds: 3 });
+        await pixelApi({ action: 'pixelOfficeHeartbeat', name: 'Machi', serviceKey: key, idleSeconds: 3 });
       }
       at('2026-09-21T06:17:00Z');
-      expect(await api({ action: 'pixelOfficeHeartbeat', name: 'Machi', serviceKey: key, idleSeconds: 3 }))
+      expect(await pixelApi({ action: 'pixelOfficeHeartbeat', name: 'Machi', serviceKey: key, idleSeconds: 3 }))
         .toMatchObject({ status: 'present', changed: true });
       expect(await statusOfPerson('Machi')).toMatchObject({ status: 'present', statusSource: 'auto' });
 
@@ -4829,7 +4857,7 @@ describe('Pixel Office shared state', () => {
 
       // 換一個情境測「散會後交還」：人離開座位去會議室開會，事件結束才由行事曆收回。
       at('2026-09-21T06:20:00Z');
-      await api({ action: 'pixelOfficeHeartbeat', name: 'Machi', serviceKey: key, idleSeconds: 30 * 60 });
+      await pixelApi({ action: 'pixelOfficeHeartbeat', name: 'Machi', serviceKey: key, idleSeconds: 30 * 60 });
       const inMeeting = Date.parse('2026-09-21T06:21:00Z');
       at('2026-09-21T06:21:00Z');
       fetchSpy = mockFreeBusy({
@@ -4841,7 +4869,7 @@ describe('Pixel Office shared state', () => {
       fetchSpy.mockRestore();
       for (const minute of ['25', '30', '35', '40', '44']) {
         at(`2026-09-21T06:${minute}:00Z`);
-        await api({ action: 'pixelOfficeHeartbeat', name: 'Machi', serviceKey: key, idleSeconds: 30 * 60 });
+        await pixelApi({ action: 'pixelOfficeHeartbeat', name: 'Machi', serviceKey: key, idleSeconds: 30 * 60 });
       }
       const after = Date.parse('2026-09-21T06:45:00Z');
       at('2026-09-21T06:45:00Z');
@@ -4854,7 +4882,7 @@ describe('Pixel Office shared state', () => {
       fetchSpy.mockRestore();
 
       // 手動點的公出、出國是電腦看不出來的，行事曆不覆蓋（使用者的選擇優先）。
-      await api({ action: 'pixelOfficeUpdate', name: 'Amber', patch: { status: 'out' } });
+      await pixelApi({ action: 'pixelOfficeUpdate', name: 'Amber', patch: { status: 'out' } });
       fetchSpy = mockFreeBusy({
         'machi.chen@emctaipei.com': [], 'anna.hsu@emctaipei.com': [],
         'amber.tian@emctaipei.com': [[after - 10 * 60_000, after + 10 * 60_000]],
@@ -4866,7 +4894,7 @@ describe('Pixel Office shared state', () => {
 
       // 但手動點的「在座」這種電腦自己也判斷得出來的狀態，行事曆可以蓋掉——不然手動點過一次之後
       // 行事曆就永遠卡住（2026-09-22 使用者回報「行事曆有會議但狀態沒更新」）。
-      await api({ action: 'pixelOfficeUpdate', name: 'Amber', patch: { status: 'present' } });
+      await pixelApi({ action: 'pixelOfficeUpdate', name: 'Amber', patch: { status: 'present' } });
       fetchSpy = mockFreeBusy({
         'machi.chen@emctaipei.com': [], 'anna.hsu@emctaipei.com': [],
         'amber.tian@emctaipei.com': [[after - 10 * 60_000, after + 10 * 60_000]],
@@ -4883,7 +4911,7 @@ describe('Pixel Office shared state', () => {
       expect(await runCalendarSync(after)).toMatchObject({ released: ['Amber'] });
       expect(await statusOfPerson('Amber')).toMatchObject({ statusSource: 'auto' });
       fetchSpy.mockRestore();
-      await api({ action: 'pixelOfficeUpdate', name: 'Amber', patch: { status: 'out' } });
+      await pixelApi({ action: 'pixelOfficeUpdate', name: 'Amber', patch: { status: 'out' } });
       fetchSpy = mockFreeBusy({
         'machi.chen@emctaipei.com': [], 'anna.hsu@emctaipei.com': [],
         'amber.tian@emctaipei.com': [[after - 10 * 60_000, after + 10 * 60_000]],
@@ -4891,7 +4919,7 @@ describe('Pixel Office shared state', () => {
       });
       expect(await statusOfPerson('Amber')).toMatchObject({ status: 'out', statusSource: 'manual' });
       // 手動點的會議，行事曆散會時也不會幫忙收回——要自己取消。
-      await api({ action: 'pixelOfficeUpdate', name: 'Amber', patch: { status: 'meeting' } });
+      await pixelApi({ action: 'pixelOfficeUpdate', name: 'Amber', patch: { status: 'meeting' } });
       fetchSpy.mockRestore();
       fetchSpy = mockFreeBusy({
         'machi.chen@emctaipei.com': [], 'anna.hsu@emctaipei.com': [], 'amber.tian@emctaipei.com': [],
@@ -4919,68 +4947,68 @@ describe('Pixel Office shared state', () => {
       const at = (iso: string) => vi.setSystemTime(new Date(Date.parse(iso)));
       // 平日下午（台北 15:00），電腦開著、人在座位上。
       at('2026-09-21T07:00:00Z');
-      await api({ action: 'pixelOfficeHeartbeat', name: 'Leona', serviceKey: key, idleSeconds: 3 });
+      await pixelApi({ action: 'pixelOfficeHeartbeat', name: 'Leona', serviceKey: key, idleSeconds: 3 });
 
       // 自己點了公出。電腦判斷不出來，所以只要人不在電腦前就一直維持。
-      await api({ action: 'pixelOfficeUpdate', name: 'Leona', patch: { status: 'out' } });
+      await pixelApi({ action: 'pixelOfficeUpdate', name: 'Leona', patch: { status: 'out' } });
       at('2026-09-21T07:01:00Z');
-      expect(await api({ action: 'pixelOfficeHeartbeat', name: 'Leona', serviceKey: key, idleSeconds: 30 * 60 }))
+      expect(await pixelApi({ action: 'pixelOfficeHeartbeat', name: 'Leona', serviceKey: key, idleSeconds: 30 * 60 }))
         .toMatchObject({ status: 'out' });
 
       // 回來了：頭兩分鐘還不算數（敲一下鍵盤就跳回去的話畫面會一直閃）。
       at('2026-09-21T07:02:00Z');
-      expect(await api({ action: 'pixelOfficeHeartbeat', name: 'Leona', serviceKey: key, idleSeconds: 3 }))
+      expect(await pixelApi({ action: 'pixelOfficeHeartbeat', name: 'Leona', serviceKey: key, idleSeconds: 3 }))
         .toMatchObject({ status: 'out', changed: false });
       at('2026-09-21T07:04:00Z');
-      expect(await api({ action: 'pixelOfficeHeartbeat', name: 'Leona', serviceKey: key, idleSeconds: 3 }))
+      expect(await pixelApi({ action: 'pixelOfficeHeartbeat', name: 'Leona', serviceKey: key, idleSeconds: 3 }))
         .toMatchObject({ status: 'out', changed: false });
       // 連續滿 3 分鐘：收回成在座（2026-09-23 使用者要求）。
       at('2026-09-21T07:05:00Z');
-      expect(await api({ action: 'pixelOfficeHeartbeat', name: 'Leona', serviceKey: key, idleSeconds: 3 }))
+      expect(await pixelApi({ action: 'pixelOfficeHeartbeat', name: 'Leona', serviceKey: key, idleSeconds: 3 }))
         .toMatchObject({ status: 'present', changed: true });
       expect(await statusOfPerson('Leona')).toMatchObject({ status: 'present', statusSource: 'auto' });
 
       // 中間離開一次，計時要重來，不能把離開前後的時間加在一起。
-      await api({ action: 'pixelOfficeUpdate', name: 'Leona', patch: { status: 'out' } });
+      await pixelApi({ action: 'pixelOfficeUpdate', name: 'Leona', patch: { status: 'out' } });
       at('2026-09-21T07:06:00Z');
-      await api({ action: 'pixelOfficeHeartbeat', name: 'Leona', serviceKey: key, idleSeconds: 3 });
+      await pixelApi({ action: 'pixelOfficeHeartbeat', name: 'Leona', serviceKey: key, idleSeconds: 3 });
       at('2026-09-21T07:08:00Z');
-      await api({ action: 'pixelOfficeHeartbeat', name: 'Leona', serviceKey: key, idleSeconds: 30 * 60 });
+      await pixelApi({ action: 'pixelOfficeHeartbeat', name: 'Leona', serviceKey: key, idleSeconds: 30 * 60 });
       at('2026-09-21T07:10:00Z');
-      expect(await api({ action: 'pixelOfficeHeartbeat', name: 'Leona', serviceKey: key, idleSeconds: 3 }))
+      expect(await pixelApi({ action: 'pixelOfficeHeartbeat', name: 'Leona', serviceKey: key, idleSeconds: 3 }))
         .toMatchObject({ status: 'out', changed: false });
 
       // 手動點的「用餐」也一樣收得回來（中午沒去吃、一直在電腦前）。
       at('2026-09-21T04:00:00Z');
-      await api({ action: 'pixelOfficeHeartbeat', name: 'Amber', serviceKey: key, idleSeconds: 3 });
-      await api({ action: 'pixelOfficeUpdate', name: 'Amber', patch: { status: 'lunch' } });
+      await pixelApi({ action: 'pixelOfficeHeartbeat', name: 'Amber', serviceKey: key, idleSeconds: 3 });
+      await pixelApi({ action: 'pixelOfficeUpdate', name: 'Amber', patch: { status: 'lunch' } });
       for (const minute of ['01', '02', '03']) {
         at(`2026-09-21T04:${minute}:00Z`);
-        await api({ action: 'pixelOfficeHeartbeat', name: 'Amber', serviceKey: key, idleSeconds: 3 });
+        await pixelApi({ action: 'pixelOfficeHeartbeat', name: 'Amber', serviceKey: key, idleSeconds: 3 });
       }
       at('2026-09-21T04:04:00Z');
-      expect(await api({ action: 'pixelOfficeHeartbeat', name: 'Amber', serviceKey: key, idleSeconds: 3 }))
+      expect(await pixelApi({ action: 'pixelOfficeHeartbeat', name: 'Amber', serviceKey: key, idleSeconds: 3 }))
         .toMatchObject({ status: 'present' });
 
       // 出國與休假不收：那兩個期間開電腦處理一點事很正常，不該被改成在座。
       for (const [name, status] of [['Noise', 'abroad'], ['Anna', 'leave']] as const) {
         at('2026-09-21T07:20:00Z');
-        await api({ action: 'pixelOfficeHeartbeat', name, serviceKey: key, idleSeconds: 3 });
-        await api({ action: 'pixelOfficeUpdate', name, patch: { status } });
+        await pixelApi({ action: 'pixelOfficeHeartbeat', name, serviceKey: key, idleSeconds: 3 });
+        await pixelApi({ action: 'pixelOfficeUpdate', name, patch: { status } });
         for (const minute of ['21', '22', '23', '24', '25']) {
           at(`2026-09-21T07:${minute}:00Z`);
-          await api({ action: 'pixelOfficeHeartbeat', name, serviceKey: key, idleSeconds: 3 });
+          await pixelApi({ action: 'pixelOfficeHeartbeat', name, serviceKey: key, idleSeconds: 3 });
         }
         expect(await statusOfPerson(name)).toMatchObject({ status, statusSource: 'manual' });
       }
 
       // 舊版爬蟲沒回報 idleSeconds：電腦開著不等於人在，不能拿來收回公出。
       at('2026-09-21T08:00:00Z');
-      await api({ action: 'pixelOfficeHeartbeat', name: 'Leona', serviceKey: key, idleSeconds: 3 });
-      await api({ action: 'pixelOfficeUpdate', name: 'Leona', patch: { status: 'out' } });
+      await pixelApi({ action: 'pixelOfficeHeartbeat', name: 'Leona', serviceKey: key, idleSeconds: 3 });
+      await pixelApi({ action: 'pixelOfficeUpdate', name: 'Leona', patch: { status: 'out' } });
       for (const minute of ['01', '02', '03', '04', '05']) {
         at(`2026-09-21T08:${minute}:00Z`);
-        await api({ action: 'pixelOfficeHeartbeat', name: 'Leona', serviceKey: key });
+        await pixelApi({ action: 'pixelOfficeHeartbeat', name: 'Leona', serviceKey: key });
       }
       expect(await statusOfPerson('Leona')).toMatchObject({ status: 'out', statusSource: 'manual' });
     } finally {
@@ -4996,7 +5024,7 @@ describe('Pixel Office shared state', () => {
       vi.setSystemTime(new Date(now));
       await seedCalendarToken('https://www.googleapis.com/auth/calendar.freebusy https://www.googleapis.com/auth/calendar.events.readonly');
       for (const name of ['Machi', 'Anna', 'Amber', 'Leona', 'Noise']) {
-        await api({ action: 'pixelOfficeHeartbeat', name, serviceKey: key, idleSeconds: 3 });
+        await pixelApi({ action: 'pixelOfficeHeartbeat', name, serviceKey: key, idleSeconds: 3 });
       }
       const shortBusy: [number, number][] = [[now - 20 * 60_000, now + 40 * 60_000]];
       const allDayBusy: [number, number][] = [[Date.parse('2026-09-20T16:00:00Z'), Date.parse('2026-09-21T16:00:00Z')]];
@@ -5038,7 +5066,7 @@ describe('Pixel Office shared state', () => {
       fetchSpy.mockRestore();
 
       // 電腦仍有心跳也不覆蓋行事曆休假。
-      expect(await api({ action: 'pixelOfficeHeartbeat', name: 'Anna', serviceKey: key, idleSeconds: 3 }))
+      expect(await pixelApi({ action: 'pixelOfficeHeartbeat', name: 'Anna', serviceKey: key, idleSeconds: 3 }))
         .toMatchObject({ status: 'leave', changed: false });
 
       // 真實團隊行事曆會把「Leona休假」分享給每個人，而且事件本身設為空閒。共享事件只應
@@ -5088,7 +5116,7 @@ describe('Pixel Office shared state', () => {
     try {
       const now = Date.parse('2026-09-21T06:00:00Z');
       vi.setSystemTime(new Date(now));
-      await api({ action: 'pixelOfficeHeartbeat', name: 'Machi', serviceKey: key, idleSeconds: 3 });
+      await pixelApi({ action: 'pixelOfficeHeartbeat', name: 'Machi', serviceKey: key, idleSeconds: 3 });
 
       // 還沒重新授權（沒有帶行事曆權限的 token）：這一輪什麼都不做。
       expect(await runCalendarSync(now)).toMatchObject({ ok: false, reason: 'no-token' });
@@ -5112,7 +5140,7 @@ describe('Pixel Office shared state', () => {
   it('shows 用餐 at lunch time when the computer is idle, and 下班 on weekends and public holidays', async () => {
     const key = 'test-nas-watcher-key';
     const at = (iso: string) => vi.setSystemTime(new Date(iso));
-    const heartbeat = (idleSeconds?: number) => api({ action: 'pixelOfficeHeartbeat', name: 'Amber', serviceKey: key, ...(idleSeconds === undefined ? {} : { idleSeconds }) });
+    const heartbeat = (idleSeconds?: number) => pixelApi({ action: 'pixelOfficeHeartbeat', name: 'Amber', serviceKey: key, ...(idleSeconds === undefined ? {} : { idleSeconds }) });
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
       // 2026-09-21 是星期一。台北 = UTC+8。
@@ -5140,7 +5168,7 @@ describe('Pixel Office shared state', () => {
       at('2026-09-21T07:06:00Z');
       expect(await heartbeat(3)).toMatchObject({ status: 'present' });
 
-      const statusNow = async () => ((await api({ action: 'pixelOfficeState' })).people as Record<string, unknown>[])
+      const statusNow = async () => ((await pixelApi({ action: 'pixelOfficeState' })).people as Record<string, unknown>[])
         .find(person => person.name === 'Amber')?.status;
       // 離席後電腦跟著睡著、心跳停了：一小時內維持廁所，不當成下班；超過才轉下班。
       at('2026-09-21T07:10:00Z');
@@ -5197,7 +5225,7 @@ describe('Pixel Office shared state', () => {
       // 手動指定只在同一個時段內有效。晚上手動點在座（規則說是加班）：當晚電腦開著都維持在座。
       at('2026-09-29T11:30:00Z');
       await heartbeat(5);
-      await api({ action: 'pixelOfficeUpdate', name: 'Amber', patch: { status: 'present' } });
+      await pixelApi({ action: 'pixelOfficeUpdate', name: 'Amber', patch: { status: 'present' } });
       at('2026-09-29T11:31:00Z');
       expect(await heartbeat(5)).toMatchObject({ status: 'present', changed: false });
 
@@ -5205,7 +5233,7 @@ describe('Pixel Office shared state', () => {
       at('2026-09-30T01:00:00Z');
       expect(await heartbeat(5)).toMatchObject({ status: 'present' });
       at('2026-09-30T01:01:00Z');
-      await api({ action: 'pixelOfficeUpdate', name: 'Amber', patch: { status: 'overtime' } });
+      await pixelApi({ action: 'pixelOfficeUpdate', name: 'Amber', patch: { status: 'overtime' } });
       at('2026-09-30T01:02:00Z');
       expect(await heartbeat(5)).toMatchObject({ status: 'overtime', changed: false });
       at('2026-09-30T11:30:00Z');
@@ -5216,12 +5244,12 @@ describe('Pixel Office shared state', () => {
       // 會議：電腦看不出來有沒有在開會，所以手動點了就維持——離開座位滿五分鐘也不會被改成廁所。
       at('2026-09-30T02:00:00Z');
       await heartbeat(5);
-      await api({ action: 'pixelOfficeUpdate', name: 'Amber', patch: { status: 'meeting' } });
+      await pixelApi({ action: 'pixelOfficeUpdate', name: 'Amber', patch: { status: 'meeting' } });
       at('2026-09-30T02:01:00Z');
       expect(await heartbeat(30 * 60)).toMatchObject({ status: 'meeting', changed: false });
       // 帶著筆電去會議室（電腦關機）也不會被改成下班。
       at('2026-09-30T02:30:00Z');
-      const inMeeting = (await api({ action: 'pixelOfficeState' })).people as Record<string, unknown>[];
+      const inMeeting = (await pixelApi({ action: 'pixelOfficeState' })).people as Record<string, unknown>[];
       expect(inMeeting.find(person => person.name === 'Amber')?.status).toBe('meeting');
       // 回到座位開機：重新由電腦決定。
       expect(await heartbeat(5)).toMatchObject({ status: 'present', changed: true });
@@ -5230,7 +5258,7 @@ describe('Pixel Office shared state', () => {
       //（加班時段結束）也不會被交還給自動。
       at('2026-09-30T21:55:00Z');
       await heartbeat(5);
-      await api({ action: 'pixelOfficeUpdate', name: 'Amber', patch: { status: 'abroad' } });
+      await pixelApi({ action: 'pixelOfficeUpdate', name: 'Amber', patch: { status: 'abroad' } });
       at('2026-09-30T21:58:00Z');
       expect(await heartbeat(5)).toMatchObject({ status: 'abroad', changed: false });
       at('2026-09-30T22:01:00Z');
@@ -5385,7 +5413,7 @@ describe('平台幣', () => {
       expect(await api({ action: 'pixelOfficeFun', id: 'd:5:901:0', v: 1, token: who })).toMatchObject({ won: true, energy: 1 });
       expect(await api({ action: 'pixelOfficeFun', id: 'd:5:901:0', v: 1, token: who })).toMatchObject({ won: false, energy: 0 });
       expect(await api({ action: 'pixelOfficeFun', id: 'n:901:0', v: 1, token: who })).toMatchObject({ won: true, energy: 0 });
-      expect(await api({ action: 'pixelOfficeFun', id: 'd:5:901:1', v: 1 })).toMatchObject({ won: true, energy: 0 });
+      expect(await api({ action: 'pixelOfficeFun', id: 'd:5:901:1', v: 1 })).toMatchObject({ ok: false, reason: 'TOKEN_EXPIRED' });
       expect(await api({ action: 'pixelOfficeFun', id: 'p:901:0', v: 1, token: who })).toMatchObject({ won: true, energy: 2 });
       expect(await api({ action: 'pixelOfficeFun', id: 'p:901:0', v: 1, token: who })).toMatchObject({ won: false, energy: 0 });
     } finally { spy.mockRestore(); }
@@ -5491,8 +5519,8 @@ describe('平台幣', () => {
     const state = await api({ action: 'pixelOfficeState' }) as { staff: Array<{ seat: number; name: string }>; people: Array<{ name: string; look?: { outfit: string; head: string } }> };
     expect(state.staff.map(item => item.name)).toEqual(Array.from({ length: 16 }, (_, index) => `座位${index}`));
     expect(state.people.find(item => item.name === '座位2')?.look).toMatchObject({ outfit: `c:${outfit}`, head: `h:${head}` });
-    expect(await api({ action: 'pixelOfficeUpdate', name: '座位1', patch: { message: '哈囉', x: 2000, y: 700 } })).toMatchObject({ ok: true });
-    expect(await api({ action: 'pixelOfficeUpdate', name: '座位18', patch: { message: '沒座位' } })).toMatchObject({ ok: false });
+    expect(await api({ action: 'pixelOfficeUpdate', name: '座位1', patch: { message: '哈囉', x: 2000, y: 700 } }, await seedSession('seat1@emctaipei.test', '座位1'))).toMatchObject({ ok: true });
+    expect(await api({ action: 'pixelOfficeUpdate', name: '座位18', patch: { message: '沒座位' } }, await seedSession('seat18@emctaipei.test', '座位18'))).toMatchObject({ ok: false });
   });
 
   it('lets the monitor refresh someone else\'s avatar snapshot (target), but nobody else', async () => {
@@ -5524,18 +5552,18 @@ describe('平台幣', () => {
   it('lets the monitor (admin or Machi) punish someone: stuck at the seat, no moving or changing clothes, with a reason and a day count', async () => {
     const admin = await login();
     const leona = await seedDesigner('leona@emctaipei.test', 'Leona');
-    expect(await api({ action: 'pixelOfficeUpdate', name: 'Leona', patch: { x: 700, y: 500 } })).toMatchObject({ ok: true });
+    expect(await api({ action: 'pixelOfficeUpdate', name: 'Leona', patch: { x: 700, y: 500 } }, leona)).toMatchObject({ ok: true });
     expect(await api({ action: 'pixelOfficePunish', name: 'Leona', reason: '遲到', days: 2 }, leona)).toMatchObject({ ok: false });   // 一般人不能處罰
     const punished = await api({ action: 'pixelOfficePunish', name: 'Leona', reason: '遲到', days: 2 }, admin) as { ok: boolean; punish: { reason: string; days: number; until: number } };
     expect(punished).toMatchObject({ ok: true, punish: { reason: '遲到', days: 2 } });
     expect(punished.punish.until).toBeGreaterThan(Date.now() + 86_400_000);
     const state = await api({ action: 'pixelOfficeState' }) as { people: Array<{ name: string; x?: number; y?: number; punish?: { reason: string } }> };
     expect(state.people.find(item => item.name === 'Leona')).toMatchObject({ x: 548, y: 355, punish: { reason: '遲到' } });   // 被放回自己的座位
-    expect(await api({ action: 'pixelOfficeUpdate', name: 'Leona', patch: { x: 700, y: 500 } })).toMatchObject({ ok: false });
-    expect(await api({ action: 'pixelOfficeUpdate', name: 'Leona', patch: { look: { outfit: -1, cap: 'black', glasses: '' } } })).toMatchObject({ ok: false });
-    expect(await api({ action: 'pixelOfficeUpdate', name: 'Leona', patch: { message: '我知道錯了' } })).toMatchObject({ ok: true });   // 對話、心情仍可以
+    expect(await api({ action: 'pixelOfficeUpdate', name: 'Leona', patch: { x: 700, y: 500 } }, leona)).toMatchObject({ ok: false });
+    expect(await api({ action: 'pixelOfficeUpdate', name: 'Leona', patch: { look: { outfit: -1, cap: 'black', glasses: '' } } }, leona)).toMatchObject({ ok: false });
+    expect(await api({ action: 'pixelOfficeUpdate', name: 'Leona', patch: { message: '我知道錯了' } }, leona)).toMatchObject({ ok: true });   // 對話、心情仍可以
     expect(await api({ action: 'pixelOfficePunish', name: 'Leona', days: 0 }, admin)).toMatchObject({ ok: true, punish: null });
-    expect(await api({ action: 'pixelOfficeUpdate', name: 'Leona', patch: { x: 700, y: 500 } })).toMatchObject({ ok: true });
+    expect(await api({ action: 'pixelOfficeUpdate', name: 'Leona', patch: { x: 700, y: 500 } }, leona)).toMatchObject({ ok: true });
   });
 
   it('transfers instantly between designers, refuses overdrafts and self-transfers, and records both sides', async () => {
@@ -5616,11 +5644,12 @@ describe('平台幣', () => {
 describe('Pixel Office look: custom outfits', () => {
   it('accepts a published custom outfit id and rejects malformed ones', async () => {
     const id = `c:${crypto.randomUUID()}`;
-    const ok = await api({ action: 'pixelOfficeUpdate', name: 'Leona', patch: { look: { outfit: id, cap: '', glasses: '' } } }) as { ok: boolean; person?: { look?: { outfit?: string } } };
+    const admin = await login();
+    const ok = await api({ action: 'pixelOfficeUpdate', name: 'Leona', patch: { look: { outfit: id, cap: '', glasses: '' } } }, admin) as { ok: boolean; person?: { look?: { outfit?: string } } };
     expect(ok.ok).toBe(true);
     expect(ok.person?.look?.outfit).toBe(id);
     // 格式不對的字串一律當成「原本造型」，不會被存進去
-    const bad = await api({ action: 'pixelOfficeUpdate', name: 'Leona', patch: { look: { outfit: 'c:not-a-uuid' } } }) as { ok: boolean; person?: { look?: unknown } };
+    const bad = await api({ action: 'pixelOfficeUpdate', name: 'Leona', patch: { look: { outfit: 'c:not-a-uuid' } } }, admin) as { ok: boolean; person?: { look?: unknown } };
     expect(bad.ok).toBe(true);
     expect(bad.person?.look).toBeUndefined();
   });

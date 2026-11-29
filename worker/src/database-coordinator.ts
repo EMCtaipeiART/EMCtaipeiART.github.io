@@ -3047,9 +3047,9 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     return name && ['pet', 'treat', 'play', 'company', 'call', 'greet'].includes(kind) && Date.now() - at < 300_000 ? { name, kind, at } : null;
   }
 
-  private pixelOfficeCat(payload: ApiPayload): ApiResult {
+  private pixelOfficeCat(payload: ApiPayload, admin = false): ApiResult {
     const name = text(payload.name), pk = ['cat2', 'dog1', 'dog2'].includes(text(payload.pet)) ? text(payload.pet) : 'cat';   // 每隻寵物用自己的鍵前綴（cat:／cat2:／dog1:／dog2:），資料完全分開
-    if (text(payload.op).startsWith('name')) return this.pixelOfficeCatNaming(payload, name, pk);
+    if (text(payload.op).startsWith('name')) return this.pixelOfficeCatNaming(payload, name, pk, admin);
     if (!this.pixelOfficeKnownName(name)) return { ok: false, action: 'pixelOfficeCat', error: '找不到這位同仁' } as ApiResult;
     const sql = this.ctx.storage.sql, now = Date.now(), day = new Date(now + 8 * 3_600_000).toISOString().slice(0, 10);
     const read = (key: string): Row => { const row = sql.exec<{ value: string }>('SELECT value FROM pixel_office_settings WHERE key = ?', key).toArray()[0]; try { return asRow(JSON.parse(row?.value || '{}')); } catch { return {}; } };
@@ -3079,15 +3079,15 @@ export class DatabaseCoordinator extends DurableObject<Env> {
   /** 貓的取名投票（cat:name）：op = nameGet／namePropose（text）／nameVote（id）／nameClose／nameRemove（id）。
    *  nameGet 任何人（含訪客）都能讀；其餘要是已知同仁。管理者＝名字是 Machi（和 pixelOfficeUpdate 一樣不驗證身分，只擋畫面上的操作）。
    *  有變動才寫入（寫入會更新時間戳、驚動所有人的輪詢）。 */
-  private pixelOfficeCatNaming(payload: ApiPayload, name: string, pk = 'cat'): ApiResult {
+  private pixelOfficeCatNaming(payload: ApiPayload, name: string, pk = 'cat', admin = false): ApiResult {
     const op = text(payload.op), known = name !== '' && this.pixelOfficeKnownName(name), who = known ? name : '';
     if (name && !known && op !== 'nameGet') return { ok: false, action: 'pixelOfficeCat', error: '找不到這位同仁' } as ApiResult;
-    const sql = this.ctx.storage.sql, now = Date.now(), admin = known && name.toLowerCase() === 'machi';
+    const sql = this.ctx.storage.sql, now = Date.now();
     const row = sql.exec<{ value: string }>('SELECT value FROM pixel_office_settings WHERE key = ?', pk + ':name').toArray()[0];
     let raw: unknown = null; try { raw = row ? JSON.parse(row.value) : null; } catch { raw = null; }
     const before: CatNaming = normalizeNaming(raw, now), res = applyNamingOp(before, op, who, text(payload.arg), now, admin);
     const json = JSON.stringify(res.naming);
-    if (!row || json !== JSON.stringify(before) || json !== row.value) sql.exec('INSERT INTO pixel_office_settings(key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', pk + ':name', json, now);
+    if (op !== 'nameGet' && (!row || json !== JSON.stringify(before) || json !== row.value)) sql.exec('INSERT INTO pixel_office_settings(key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', pk + ':name', json, now);
     if (res.error) return { ok: false, action: 'pixelOfficeCat', error: res.error, naming: namingView(res.naming, who, admin) } as ApiResult;
     return { ok: true, action: 'pixelOfficeCat', naming: namingView(res.naming, who, admin) } as ApiResult;
   }
@@ -3991,6 +3991,17 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       this.persistSnapshot(latest);
       return latest;
     });
+  }
+
+  private async pixelActor(payload: ApiPayload) {
+    const session = await this.sessionFor(payload);
+    if (!session) return null;
+    const database = (await this.snapshot()).database;
+    const row = settingsRow(database, session.account || session.user);
+    const staff = this.pixelOfficeStaff().find(item => item.account && canonicalAccount(item.account) === canonicalAccount(session.account));
+    const labels = [staff?.name, row?.['名字'], row?.['顯示名']].map(value => text(value).toLowerCase()).filter(Boolean);
+    return { session, admin: isManager(database, session), selfName: staff?.name || text(row?.['名字']) || text(row?.['顯示名']) || text(session.user),
+      owns: (name: string) => Boolean(name) && (sessionMatchesName(session, name) || labels.includes(name.toLowerCase())) };
   }
 
   private async sessionFor(payload: ApiPayload): Promise<SessionRecord | null> {
@@ -5835,7 +5846,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     setPixelForceMode(await this.ctx.storage.get<string>('pixelForceMode'));
     const result = await this.handleCore(actionValue, payload, context);
     const action = text(actionValue || payload.action || '');
-    if (action.startsWith('pixelOffice') && !['pixelOfficeStoryImage', 'pixelOfficeCalendarStatus'].includes(action)) {
+    if (action.startsWith('pixelOffice') && !['pixelOfficeStoryImage', 'pixelOfficeCalendarStatus'].includes(action) && !(action === 'pixelOfficeCat' && !['act', 'care'].includes(text(payload.op)) && (!text(payload.op).startsWith('name') || text(payload.op) === 'nameGet'))) {
       // 夜間：電腦心跳（每台每分鐘一次）不立刻比對版本，交給每 5 分鐘的排程；其他操作（改狀態、貼動態…）照舊即時推送。
       if (!['pixelOfficeState'].includes(action)) this.pixelVersionMemo = null;
       if (!(action === 'pixelOfficeHeartbeat' && isQuietHours(Date.now()))) {
@@ -5894,12 +5905,30 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       if (action === 'getHeroConfig') return { ok: true, action, config: (await this.ctx.storage.get<HeroConfig>('heroConfig')) || null };
       if (action === 'releaseInfo') return { ok: true, action: 'releaseInfo', release: Number(await this.ctx.storage.get('appRelease')) || 0 };
       if (action === 'pixelOfficeState') { let hidden: string[] = []; try { hidden = hiddenPeopleNames((await this.snapshot()).database); } catch { /* 讀不到就不隱藏 */ } return { ...this.pixelOfficeState(payload), hidden }; }
+      const catRead = action === 'pixelOfficeCat' && !['act', 'care'].includes(text(payload.op)) && (!text(payload.op).startsWith('name') || text(payload.op) === 'nameGet');
+      const ownActions = ['pixelOfficeUpdate', 'pixelOfficeStaffBack', 'pixelOfficeStoryAdd', 'pixelOfficeStoryRemove', 'pixelOfficeProgress'];
+      const needsActor = ownActions.includes(action) || action === 'pixelOfficeFun' || action === 'pixelOfficeLevelTitlesUpdate'
+        || (action === 'officeMergeRank' && text(payload.op) === 'save') || (action === 'pixelOfficeCat' && !catRead);
+      let actor: Awaited<ReturnType<DatabaseCoordinator['pixelActor']>> = null;
+      if (needsActor) {
+        actor = await this.pixelActor(payload);
+        if (!actor) return { ok: false, action, error: '請先登入後再操作元宇宙（登入狀態已失效）', reason: 'TOKEN_EXPIRED' };
+        const name = action === 'pixelOfficeStoryRemove' ? this.pixelOfficeStoryRow(text(payload.id)).name : text(payload.name);
+        const forbidden = action === 'pixelOfficeLevelTitlesUpdate' ? !actor.admin
+          : action === 'officeMergeRank' ? !actor.owns(name)
+          : (ownActions.includes(action) || action === 'pixelOfficeCat') && !actor.admin && !actor.owns(name);
+        if (forbidden) return { ok: false, action, error: '只能操作自己的人物', reason: 'FORBIDDEN' };
+      }
       if (action === 'pixelOfficeUpdate') return this.pixelOfficeUpdate(payload);
       if (action === 'pixelOfficeStaffBack') return await this.pixelOfficeStaffBack(payload);
       if (action === 'pixelOfficeFun') return await this.pixelOfficeFun(payload);
       if (action === 'pixelOfficeProgress') return this.pixelOfficeProgress(payload);
       if (action === 'officeMergeRank') return this.officeMergeRank(payload);
-      if (action === 'pixelOfficeCat') return this.pixelOfficeCat(payload);
+      if (action === 'pixelOfficeCat') {
+        if (catRead && text(payload.op) === 'nameGet' && sessionToken(payload)) actor = await this.pixelActor(payload);
+        const name = text(payload.name);
+        return this.pixelOfficeCat(catRead && text(payload.op) === 'nameGet' && !actor?.owns(name) ? { ...payload, name: '' } : payload, actor?.admin || false);
+      }
       if (action === 'pixelOfficeHeartbeat') return await this.pixelOfficeHeartbeat(payload);
       if (action === 'pixelOfficeCalendarStatus') return await this.pixelOfficeCalendarStatus(payload);
       if (action === 'pixelOfficePhoto') return this.pixelOfficePhoto(payload);
