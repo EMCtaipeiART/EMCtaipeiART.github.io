@@ -158,6 +158,8 @@ export function makePet(THREE, {mergeVertices}, id, HULL_LAYER, {ready, fail, sc
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
       }`});
+    // 模型載入期間遊戲已經在呼叫 update() 擺姿勢：綁定前一定要先歸回站姿，否則骨架綁在趴睡等姿勢上，之後走路身體會被拉變形
+    for (const k of order) { const b = bones[k]; b.position.copy(b.userData.rest); b.rotation.set(0, 0, 0); b.scale.set(1, 1, 1); }
     group.updateMatrixWorld(true);
     const skeleton = new THREE.Skeleton(order.map(k => bones[k]));
     const mesh = new THREE.SkinnedMesh(g, skin); mesh.frustumCulled = false; group.add(mesh); mesh.updateMatrixWorld(true); mesh.bind(skeleton);
