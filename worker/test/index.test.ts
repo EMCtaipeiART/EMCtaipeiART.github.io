@@ -6098,3 +6098,64 @@ describe('assistant actions', () => {
     expect(await api({ action: 'ping' }, token)).toMatchObject({ revision: 7 });
   });
 });
+
+describe('protected reads', () => {
+  it('rejects anonymous, expired and disabled sessions', async () => {
+    const token = await seedSession('test.user@emctaipei.com');
+    const stub = env.DATABASE_COORDINATOR.getByName('primary') as DurableObjectStub<DatabaseCoordinator>;
+    for (const action of ['sessionDatabase', 'sessionDataFile']) expect(await api({ action })).toMatchObject({ ok: false, reason: 'TOKEN_EXPIRED', error: '請先登入後再讀取資料' });
+    await runInDurableObject(stub, async (_, state) => { state.storage.sql.exec('UPDATE sessions SET expires_at = 1'); });
+    for (const action of ['sessionDatabase', 'sessionDataFile']) expect(await api({ action }, token)).toMatchObject({ ok: false, reason: 'TOKEN_EXPIRED' });
+    const valid = await seedSession('test.user@emctaipei.com');
+    await runInDurableObject(stub, async (_, state) => {
+      const db = JSON.parse(state.storage.sql.exec<{json: string}>('SELECT json FROM database_state WHERE id = ?', 'primary').one().json);
+      db.tables['帳號權限'].rows.push({ '帳號': 'test.user@emctaipei.com', '狀態': '停用' });
+      state.storage.sql.exec('UPDATE database_state SET json = ? WHERE id = ?', JSON.stringify(db), 'primary');
+    });
+    for (const action of ['sessionDatabase', 'sessionDataFile']) expect(await api({ action }, valid)).toMatchObject({ ok: false, reason: 'ACCOUNT_DISABLED' });
+  });
+  it('returns the public shape without internal and supports since', async () => {
+    const token = await login();
+    const result = await api({ action: 'sessionDatabase' }, token);
+    expect(result).toEqual({ ...await api({ action: 'publicDatabase' }), action: 'sessionDatabase' });
+    expect(result.database).not.toHaveProperty('internal');
+    expect(await api({ action: 'sessionDatabase', since: 7 }, token)).toEqual({ ok: true, action: 'sessionDatabase', revision: 7, unchanged: true });
+  });
+  it('restricts files, reads raw content and caches it', async () => {
+    const token = await seedSession('test.user@emctaipei.com');
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      expect(String(input)).toContain('/contents/data/');
+      expect(new Headers(init?.headers).get('Accept')).toBe('application/vnd.github.raw+json');
+      expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer test-github-token');
+      return new Response(JSON.stringify({ value: 'x'.repeat(1024 * 1024 + 1) }));
+    });
+    for (const file of ['database_archive', 'designer_levels', 'works/2026']) {
+      expect(await api({ action: 'sessionDataFile', file }, token)).toMatchObject({ ok: true, file });
+      expect(await api({ action: 'sessionDataFile', file }, token)).toMatchObject({ ok: true, file });
+    }
+    for (const file of ['../db', 'works/../2026', 'works\\2026', '/database_archive', 'works/2026.json', 'works/２０２６', 'designer_levels/']) expect(await api({ action: 'sessionDataFile', file }, token)).toMatchObject({ ok: false });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    fetchMock.mockRejectedValueOnce(new Error('secret internal URL'));
+    const failure = await api({ action: 'sessionDataFile', file: 'works/2027' }, token);
+    expect(failure).toMatchObject({ ok: false, error: '資料檔讀取失敗' });
+    expect(JSON.stringify(failure)).not.toContain('secret internal URL');
+  });
+  it('requires the NAS key and filters every table and field', async () => {
+    expect(await api({ action: 'nasDatabase', serviceKey: 'wrong' })).toMatchObject({ ok: false });
+    const stub = env.DATABASE_COORDINATOR.getByName('primary') as DurableObjectStub<DatabaseCoordinator>;
+    await runInDurableObject(stub, async (_, state) => {
+      const db = JSON.parse(state.storage.sql.exec<{json: string}>('SELECT json FROM database_state WHERE id = ?', 'primary').one().json);
+      db.tables.database.rows[0]['秘密'] = 'hidden';
+      db.tables['修改統計表'].rows.push({ '案件編號': '1', '修改次數': 2, '圖片連結': '[]', '秘密': 'hidden' });
+      db.tables['客戶別'].rows.push({ '客戶別': 'test', 'NAS資料夾': '[]', '秘密': 'hidden' });
+      state.storage.sql.exec('UPDATE database_state SET json = ? WHERE id = ?', JSON.stringify(db), 'primary');
+    });
+    const result = await api({ action: 'nasDatabase', serviceKey: 'test-nas-watcher-key' });
+    expect(result).toMatchObject({ ok: true, revision: 7 });
+    const db = result.database as { tables: Record<string, { rows: Record<string, unknown>[] }> };
+    const allowed: Record<string, string[]> = { database: ['案件編號','狀態','設計負責人','客戶別','開始日期','專案名稱','項目細節','設計圖資料夾清單','設計圖資料夾連結','設計圖檔名關鍵字'], '修改統計表': ['案件編號','修改次數','待修改圖片','圖片連結','圖片更新時間','建立日期'], '客戶別': ['客戶別','NAS資料夾'] };
+    expect(Object.keys(db.tables).sort()).toEqual(Object.keys(allowed).sort());
+    for (const [name, table] of Object.entries(db.tables)) for (const row of table.rows) expect(Object.keys(row).every(key => allowed[name].includes(key))).toBe(true);
+    expect(db.tables['修改統計表'].rows[0]).toMatchObject({ '案件編號': '1', '圖片連結': '[]' });
+  });
+});

@@ -19,7 +19,7 @@ import {
   normalizeSignaturePresetsValue, normalizeSignaturePresetDefaultValue, normalizeDepartmentName, normalizeSettingsDepartments, normalizeCaseStatuses,
   isAllowedLoginAccount,
 } from './model';
-import { commitGitHubDatabase, loadGitHubDatabase, appendAuditFile, loadAuditFile, loadBackupFile, saveBackupFile } from './github-store';
+import { commitGitHubDatabase, loadGitHubDatabase, loadGitHubDataFile, appendAuditFile, loadAuditFile, loadBackupFile, saveBackupFile } from './github-store';
 import { auditActor, diffAudit, maskRecipients, type AuditEntry } from './audit';
 import { DUTY_ATTENDEES, DUTY_ERIC_EMAIL, DUTY_ROOM_EMAIL, dutyEventBody, dutyMeetings, dutyMonthKey, dutyOf, isDutyName, type DutyMeeting, type DutyOverrides } from './duty';
 import { importBoxKey, isSealed, openText, sealText } from './secure-box';
@@ -32,6 +32,11 @@ import type {
 } from './types';
 
 const STATE_KEY = 'primary';
+const NAS_DATABASE_FIELDS: Record<string, readonly string[]> = {
+  database: ['案件編號', '狀態', '設計負責人', '客戶別', '開始日期', '專案名稱', '項目細節', '設計圖資料夾清單', '設計圖資料夾連結', '設計圖檔名關鍵字'],
+  '修改統計表': ['案件編號', '修改次數', '待修改圖片', '圖片連結', '圖片更新時間', '建立日期'],
+  '客戶別': ['客戶別', 'NAS資料夾']
+};
 import { COIN_KIND_LABEL, COIN_SPEND_PER_GENERATION, COIN_SPEND_PER_REGENERATION, COIN_START_DATE, coinHash, coinsToTenths, endedOnOrAfterStart, safeEqual, COIN_TENTHS, tenthsToCoins, verifyCoinChain, type CoinEntry, type CoinKind } from './coins';
 const PIXEL_OFFICE_NAMES = ['Leona', 'Amber', 'Noise', 'Anna', 'Machi'];
 /** 合成遊戲「辦公室翻身記」闖關榜可上榜的人物（與 office-merge/logic.js 的 PEOPLE 一致）。 */
@@ -1501,6 +1506,7 @@ export function isQuietHours(nowMs: number): boolean {
 
 export class DatabaseCoordinator extends DurableObject<Env> {
   private writeTail: Promise<void> = Promise.resolve();
+  private dataFileCache = new Map<string, { data: unknown; expiresAt: number }>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -5951,6 +5957,32 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       const database = stored.database;
       const session = await this.sessionFor(payload);
       const baseUrl = text(payload.supplementBaseUrl) || context.baseUrl;
+
+      if (action === 'sessionDatabase' || action === 'sessionDataFile') {
+        if (!session) return { ok: false, action, reason: 'TOKEN_EXPIRED', error: '請先登入後再讀取資料' };
+        const account = canonicalAccount(session.account || session.user);
+        const permission = database.tables['帳號權限']?.rows.find(row => canonicalAccount(row['帳號']) === account);
+        if (accessProfile(database, session).status === '停用' || text(permission?.['狀態']) === '停用') {
+          return { ok: false, action, reason: 'ACCOUNT_DISABLED', error: '帳號已停用' };
+        }
+        if (action === 'sessionDatabase') {
+          if (Number(payload.since) === database.revision && database.revision > 0) return { ok: true, action, revision: database.revision, unchanged: true };
+          return { ok: true, action, revision: database.revision, database: { schemaVersion: database.schemaVersion, revision: database.revision, createdAt: database.createdAt, updatedAt: database.updatedAt, tables: database.tables } };
+        }
+        const file = typeof payload.file === 'string' ? payload.file : '';
+        if (!/^(?:database_archive|designer_levels|works\/[0-9]{4})$/.test(file)) return { ok: false, action, error: '不允許讀取此資料檔' };
+        const cached = this.dataFileCache.get(file);
+        if (cached && cached.expiresAt > Date.now()) return { ok: true, action, file, data: cached.data };
+        const data = await loadGitHubDataFile(this.env, file);
+        this.dataFileCache.set(file, { data, expiresAt: Date.now() + 10 * 60_000 });
+        return { ok: true, action, file, data };
+      }
+      if (action === 'nasDatabase') {
+        const apiKey = text(payload.serviceKey || payload.apiKey);
+        if (!(apiKey && this.env.NAS_WATCHER_API_KEY) || !(await secureEqual(apiKey, this.env.NAS_WATCHER_API_KEY))) return { ok: false, action, reason: 'FORBIDDEN', error: '服務金鑰不正確' };
+        const tables = Object.fromEntries(Object.entries(NAS_DATABASE_FIELDS).map(([name, fields]) => [name, { rows: (database.tables[name]?.rows || []).map(row => Object.fromEntries(fields.filter(field => Object.hasOwn(row, field)).map(field => [field, row[field]]))) }]));
+        return { ok: true, action, revision: database.revision, database: { schemaVersion: database.schemaVersion, revision: database.revision, updatedAt: database.updatedAt, tables } };
+      }
 
       if (!session && ['append', 'create', 'add', 'submit', 'save', 'batchAdd', 'batchAppend', 'addRows', 'update', 'batchUpdate', 'addModificationRecord', 'addCustomer'].includes(action)) {
         return { ok: false, action, error: '請先登入後再新增或修改案件資料（登入狀態已失效）', reason: 'TOKEN_EXPIRED' };

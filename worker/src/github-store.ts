@@ -189,3 +189,16 @@ export async function saveBackupFile(env: Env, content: string): Promise<void> {
   });
   if (!response.ok) throw await githubError(response, '寫入備份檔');
 }
+
+/** 只供已驗證的資料檔讀取使用；呼叫端必須先驗證白名單。 */
+export async function loadGitHubDataFile(env: Env, file: string): Promise<unknown> {
+  if (!text(env.GITHUB_TOKEN)) throw new Error('尚未設定資料讀取憑證');
+  const path = `data/${file}.json`.split('/').map(encodeURIComponent).join('/');
+  const url = new URL(`https://api.github.com/repos/${encodeURIComponent(env.GITHUB_OWNER)}/${encodeURIComponent(env.GITHUB_REPO)}/contents/${path}`);
+  url.searchParams.set('ref', env.GITHUB_BRANCH);
+  let response: Response;
+  try { response = await fetch(url, { method: 'GET', headers: githubHeaders(env, 'application/vnd.github.raw+json'), redirect: 'follow' }); }
+  catch { throw new Error('資料檔讀取失敗'); }
+  if (!response.ok) throw new Error(`資料檔讀取失敗（HTTP ${response.status}）`);
+  try { return JSON.parse(await response.text()); } catch { throw new Error('資料檔 JSON 格式錯誤'); }
+}
