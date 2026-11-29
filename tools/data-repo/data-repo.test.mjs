@@ -5,6 +5,13 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { migrate } from './migrate.mjs';
+test('Pages template removes data and does not commit or push', async () => {
+ const workflow = await readFile(new URL('./site-pages.yml', import.meta.url), 'utf8');
+ assert.doesNotMatch(workflow, /\bgit\s+(?:commit|push)\b/i);
+ assert.match(workflow, /rm\s+-rf\s+backend\/data\s+data\s+backups/);
+ assert.ok(workflow.indexOf('rm -rf backend/data data backups') < workflow.indexOf('actions/upload-pages-artifact'));
+ assert.match(workflow, /actions\/deploy-pages@v5/g);
+});
 test('copies and verifies data without overwriting', async () => {
  const root = await mkdtemp(join(tmpdir(), 'data-migration-'));
  try {

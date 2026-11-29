@@ -51,6 +51,19 @@ async function githubError(response: Response, label: string): Promise<Error> {
   return error;
 }
 
+export async function loadGitHubDatabaseAtCommit(env: Env, commitSha: string): Promise<Record<string, unknown>> {
+  if (!/^[0-9a-fA-F]{7,40}$/.test(commitSha)) throw new Error('Invalid commitSha');
+  if (!text(env.GITHUB_TOKEN)) throw new Error('GITHUB_TOKEN is required');
+  const url = new URL(databaseApiUrl(env));
+  url.searchParams.set('ref', commitSha);
+  const response = await fetch(url, { method: 'GET', headers: githubHeaders(env, 'application/vnd.github.raw+json'), redirect: 'follow' });
+  if (!response.ok) throw await githubError(response, 'Read GitHub JSON');
+  const data = await response.json() as Record<string, unknown>;
+  if (!data || typeof data !== 'object' || Array.isArray(data) || !data.tables || typeof data.tables !== 'object') throw new Error('Invalid GitHub JSON');
+  const { internal: _internal, ...database } = data;
+  return database;
+}
+
 export async function loadGitHubDatabase(env: Env): Promise<StoredSnapshot> {
   const url = new URL(databaseApiUrl(env));
   url.searchParams.set('ref', env.GITHUB_BRANCH);
