@@ -287,7 +287,8 @@ function readJsonBody(req) {
  * 個路徑，個別資料夾失敗也只會影響它自己這一筆結果。
  */
 async function backupSelectedFolder({ config, configDir, mountRoot, relPath, caseId, keyword, folderIndex = 0, onPreviews = null, onlyFiles = null }) {
-  const dbData = await lib.fetchDatabaseWithCase(config, caseId);
+  const secrets = await lib.loadSecrets(lib.resolvePath(configDir, config.secretsFile));
+  const dbData = await lib.fetchDatabaseWithCase(config, caseId, { secrets });
   const meta = lib.findCaseMeta(dbData, caseId);
   if (!meta) {
     return { attempted: false, uploadedCount: 0, message: '資料庫查不到這個案件編號，僅登記路徑，未嘗試備份' };
@@ -295,7 +296,6 @@ async function backupSelectedFolder({ config, configDir, mountRoot, relPath, cas
 
   const stateFile = lib.resolvePath(configDir, config.stateFile);
   const previewDir = lib.resolvePath(configDir, config.previewDir);
-  const secrets = await lib.loadSecrets(lib.resolvePath(configDir, config.secretsFile));
   const lockFile = `${stateFile}.lock`;
   const warnings = [];
 
@@ -344,7 +344,7 @@ async function backupSelectedFolder({ config, configDir, mountRoot, relPath, cas
       // 的圖片被錯誤歸到舊的（甚至已確認過的）那一輪，而不是剛建立的新一輪；這正是
       // nas_design_image_watcher.mjs 的排程掃描迴圈已經修過的同一種輪次判斷競態
       // （見 uploadPendingRound 呼叫端的既有註解），這裡（立即備份）之前漏掉了同一步。
-      const latestDbData = await lib.fetchDatabaseWithCase(config, caseId);
+      const latestDbData = await lib.fetchDatabaseWithCase(config, caseId, { secrets: await lib.loadSecrets(lib.resolvePath(configDir, config.secretsFile)) });
       const upload = await lib.uploadPendingRound({
         config, secrets, dbData: latestDbData, caseId, // 這裡一律用真正的案件編號，不是 stateKey——寫回資料庫、比對修改統計表都要用真實案件編號，只有本機狀態快取才需要用 stateKey 隔開不同資料夾
         designer: project.designer, client: project.client, start: project.start,
@@ -1293,7 +1293,7 @@ async function main() {
         let guessMeta = null;
         if (caseId) {
           try {
-            const dbData = await lib.fetchDatabaseWithCase(config, caseId);
+            const dbData = await lib.fetchDatabaseWithCase(config, caseId, { secrets: await lib.loadSecrets(lib.resolvePath(configDir, config.secretsFile)) });
             const meta = lib.findCaseMeta(dbData, caseId);
             guessDb = dbData; guessMeta = meta;
             client = meta?.client || '';
@@ -1398,7 +1398,7 @@ async function main() {
         let guessMeta = null;
         const caseId = url.searchParams.get('caseId') || '';
         if (caseId) {
-          try { guessDb = await lib.fetchDatabaseWithCase(config, caseId); guessMeta = lib.findCaseMeta(guessDb, caseId); } catch { /* 查不到客戶就從預設根目錄找 */ }
+          try { guessDb = await lib.fetchDatabaseWithCase(config, caseId, { secrets: await lib.loadSecrets(lib.resolvePath(configDir, config.secretsFile)) }); guessMeta = lib.findCaseMeta(guessDb, caseId); } catch { /* 查不到客戶就從預設根目錄找 */ }
         }
         const guess = await guessBrowsePath(mountRoot, config, guessDb, guessMeta);
         const hits = await lib.locateFolderByFiles(mountRoot, guess.relPath, files, { ignore: config.ignoreFolderNames });
@@ -1446,7 +1446,7 @@ async function main() {
       const rawFolders = Array.isArray(body.folders) ? body.folders : [];
       if (!caseId || !rawFolders.length) { sendJson(res, 400, { success: false, message: '缺少案件編號或資料夾清單' }); return; }
       try {
-        const dbData = await lib.fetchDatabaseWithCase(config, caseId);
+        const dbData = await lib.fetchDatabaseWithCase(config, caseId, { secrets: await lib.loadSecrets(lib.resolvePath(configDir, config.secretsFile)) });
         const folders = [];
         for (const folder of rawFolders) {
           const keyword = typeof folder.keyword === 'string' ? folder.keyword : '';
