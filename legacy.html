@@ -6830,6 +6830,7 @@
     html[data-theme="dark"] .system-announcement-card{background:#17191b;border-color:#3d4440}html[data-theme="dark"] .system-announcement-head{background:#17191b;border-color:#3d4440}html[data-theme="dark"] .system-announcement-head h2,html[data-theme="dark"] .system-announcement-body h1,html[data-theme="dark"] .system-announcement-body h2,html[data-theme="dark"] .system-announcement-body h3,html[data-theme="dark"] .system-announcement-body strong{color:#eef4f1}html[data-theme="dark"] .system-announcement-version,html[data-theme="dark"] .system-announcement-body{color:#b9c2bd}html[data-theme="dark"] .system-announcement-close{background:#17191b!important;border-color:#4a514d!important;color:#cbd3cf!important}html[data-theme="dark"] .system-announcement-close:hover{background:#3b2427!important;border-color:#84535a!important;color:#ffb8c0!important}html[data-theme="dark"] .system-announcement-body hr{background:#3c4440}html[data-theme="dark"] .system-announcement-body blockquote{background:#1d3027;color:#c8ebd9}html[data-theme="dark"] .system-announcement-footer{background:#141617;border-color:#3d4440}html[data-theme="dark"] .system-announcement-dismiss{color:#b8c0bc!important}
     .gmail-scheduled-edit-banner{padding:9px 12px;border-radius:10px;background:#fff8e6;border:1px solid #f5d487;color:#714c00;font-size:12px;font-weight:850;line-height:1.45}.gmail-scheduled-edit-banner[hidden]{display:none!important}.gmail-scheduled-item-edit{flex:0 0 auto!important;min-height:26px!important;border-radius:999px!important;padding:0 10px!important;background:#fff!important;color:#0f8f61!important;border:1px solid #bbf7d0!important;font-size:11.5px!important;font-weight:850!important;cursor:pointer!important;box-shadow:none!important}.gmail-scheduled-item-edit:hover{background:#eef8f2!important}html[data-theme="dark"] .gmail-scheduled-edit-banner{background:#332b17!important;color:#f6d98c!important;border-color:#725d27!important}html[data-theme="dark"] .gmail-scheduled-item-edit{background:#24272a!important;color:#9ce0bd!important;border-color:#3d6252!important}html[data-theme="dark"] .gmail-scheduled-item-edit:hover{background:#1c2e26!important}
   </style>
+  <script src="assets/ui-dialog.js"></script>
   <script src="assets/access-control.js?v=20260811-worker-auth-4"></script>
 </head>
 <body>
@@ -8155,7 +8156,8 @@ function applyCustomerOwnerLock(){
 }
 async function handleClientSelectChange(el){
   if(el.value!=='__new__'){applyCustomerDesignerAutoFill(true);return}
-  const name=String(prompt('請輸入新客戶別名稱：')||'').trim();
+  const name=String(await emcUI.prompt('請輸入新客戶別名稱：')||'').trim();
+  if(!el.isConnected)return;
   if(!name){el.value='';return}
   el.disabled=true;
   try{
@@ -8992,7 +8994,7 @@ function insertRichLink(editorId){
   if(editor)insertRichLinkIntoEditor(editor);
 }
 /** 個人設定裡的簽名檔／信件範本編輯器沒有固定 id（是動態插入的），所以真正的邏輯改成吃元素本身。 */
-function insertRichLinkIntoEditor(editor){
+async function insertRichLinkIntoEditor(editor){
   if(!editor)return;
   editor.focus();
   restoreRichSelection();
@@ -9002,12 +9004,12 @@ function insertRichLinkIntoEditor(editor){
   const hasSelection=inEditor&&!range.collapsed;
   // prompt() 會讓編輯器失焦，Safari 會順便清掉選取範圍；問完網址後要把原本的範圍放回去再建立連結。
   const restore=()=>{editor.focus();if(inEditor){const current=window.getSelection();current.removeAllRanges();current.addRange(range)}};
-  const url=prompt('請輸入連結網址（需以 http:// 或 https:// 開頭）：','https://');
-  if(!url)return;
+  const url=await emcUI.prompt('請輸入連結網址（需以 http:// 或 https:// 開頭）：',{value:'https://'});
+  if(!url||!editor.isConnected)return;
   if(!/^https?:\/\//i.test(url)){setSync('連結網址需要以 http:// 或 https:// 開頭',true);return}
   if(hasSelection){restore();document.execCommand('createLink',false,url);return}
-  const linkText=prompt('請輸入連結顯示文字：',url);
-  if(linkText===null)return;
+  const linkText=await emcUI.prompt('請輸入連結顯示文字：',{value:url});
+  if(linkText===null||!editor.isConnected)return;
   restore();
   const link=document.createElement('a');
   link.href=url;
@@ -9096,16 +9098,16 @@ function insertRichNasPath(editorId){
   insertRichNasPathViaPrompt(editorId);
 }
 /** 插入 NAS 路徑並自動轉成粗體的陽春 fallback：沒有設定 NAS 資料夾選擇器時使用，沿用 insertRichLink 同一種 execCommand 做法與選取範圍處理方式。 */
-function insertRichNasPathViaPrompt(editorId){
+async function insertRichNasPathViaPrompt(editorId){
   const editor=document.getElementById(editorId);
   if(!editor)return;
   editor.focus();
   const selection=window.getSelection();
-  const range=selection&&selection.rangeCount?selection.getRangeAt(0):null;
+  const range=selection&&selection.rangeCount?selection.getRangeAt(0).cloneRange():null;
   const rangeInEditor=Boolean(range&&editor.contains(range.commonAncestorContainer));
   const defaultPath=currentGmailEditorCaseRow(editorId)?.designImageFolderUrl||'';
-  const path=String(prompt('請輸入要插入的 NAS 路徑：',defaultPath)||'').trim();
-  if(!path)return;
+  const path=String(await emcUI.prompt('請輸入要插入的 NAS 路徑：',{value:defaultPath})||'').trim();
+  if(!path||!editor.isConnected)return;
   insertNasPathIntoEditor(editorId,path,rangeInEditor?range:null);
 }
 let savedRichSelectionRange=null;
@@ -10865,7 +10867,8 @@ function scheduledMailItemHtml(item,kind,caseId){
 async function editScheduledMailItem(id,kind,caseId){
   const ui=scheduledMailEditUi(kind);
   if(!ui.modal||!ui.editor||String(ui.modal.dataset.caseId||'')!==String(caseId)||ui.modal.hidden)return;
-  if(!confirm('載入這筆排程的內容會取代編輯器目前尚未儲存的內容，確定繼續嗎？'))return;
+  if(!await emcUI.confirm('載入這筆排程的內容會取代編輯器目前尚未儲存的內容，確定繼續嗎？'))return;
+  if(String(ui.modal.dataset.caseId||'')!==String(caseId)||ui.modal.hidden)return;
   try{
     setSync('正在載入排程內容...');
     const data=await sheetApi('getScheduledMail',{id,editorToken:currentEditorToken});
@@ -10970,7 +10973,7 @@ async function refreshScheduledMailList(caseId,kind){
   }
 }
 async function cancelScheduledMailItem(id,kind,caseId){
-  if(!confirm('確定要取消這筆排程寄信嗎？'))return;
+  if(!await emcUI.confirm('確定要取消這筆排程寄信嗎？',{danger:true,okText:'取消排程',cancelText:'返回'}))return;
   try{
     await sheetApi('cancelScheduledMail',{id,editorToken:currentEditorToken});
     setSync('已取消排程',false,2200);
@@ -11356,7 +11359,7 @@ function mailTemplateRowHtml(content='',index=0,{defaultName='',scope='mail'}={}
 function syncMailTemplateRows(list){if(!list)return;const rows=[...list.querySelectorAll('[data-reply-template-row]')];rows.forEach((row,index)=>{const label=row.querySelector('[data-reply-template-label]');if(label)label.textContent=`範本 ${index+1}`});if(rows.length&&!rows.some(row=>row.querySelector('[data-reply-template-default]')?.checked))rows[0].querySelector('[data-reply-template-default]').checked=true}
 function renderMailTemplateEditor(list,settings={},scope='mail'){if(!list)return;const normalized=normalizeReplyTemplateSettings(settings.templates??settings,settings.defaultName??settings.replyTemplateDefault);list.dataset.mailTemplateScope=scope;list.innerHTML=Object.entries(normalized.templates).map(([name,content],index)=>mailTemplateRowHtml(content,index,{defaultName:normalized.defaultName,scope})).join('');syncMailTemplateRows(list);bindMailTemplateEditor(list)}
 function addMailTemplateRow(list,content=''){if(!list)return;const index=list.querySelectorAll('[data-reply-template-row]').length,scope=list.dataset.mailTemplateScope||'mail';list.insertAdjacentHTML('beforeend',mailTemplateRowHtml(content,index,{defaultName:index?'':`範本 1`,scope}));syncMailTemplateRows(list);list.querySelector('[data-reply-template-row]:last-child textarea')?.focus()}
-function bindMailTemplateEditor(list){if(!list||list.dataset.mailTemplateBound==='1')return;list.dataset.mailTemplateBound='1';bindRichSettingsEditor(list,'[data-reply-template-content]');list.addEventListener('input',event=>{const editor=event.target.closest('[data-reply-template-content]'); if(editor)markSignaturePresetContentInvalid(editor,false)});list.addEventListener('click',event=>{const button=event.target.closest('[data-remove-reply-template]');if(!button)return;const row=button.closest('[data-reply-template-row]');if(!row||!confirm(`確定刪除「${row.querySelector('[data-reply-template-label]')?.textContent||'這個範本'}」？`))return;row.remove();syncMailTemplateRows(list)})}
+function bindMailTemplateEditor(list){if(!list||list.dataset.mailTemplateBound==='1')return;list.dataset.mailTemplateBound='1';bindRichSettingsEditor(list,'[data-reply-template-content]');list.addEventListener('input',event=>{const editor=event.target.closest('[data-reply-template-content]'); if(editor)markSignaturePresetContentInvalid(editor,false)});list.addEventListener('click',async event=>{const button=event.target.closest('[data-remove-reply-template]');if(!button)return;const row=button.closest('[data-reply-template-row]');if(!row||!await emcUI.confirm(`確定刪除「${row.querySelector('[data-reply-template-label]')?.textContent||'這個範本'}」？`,{danger:true,okText:'刪除'})||!row.isConnected)return;row.remove();syncMailTemplateRows(list)})}
 /** 信件範本內容從純文字 textarea 改成跟簽名檔一樣的格式化編輯區，所以這裡存的是 HTML；
  * 空白判斷看實際可見文字（contenteditable 清空後常留 <br>），錯誤提示也比照簽名檔用紅框＋狀態列。 */
 function collectMailTemplateEditor(list,{requireContent=true}={}){
@@ -11474,11 +11477,11 @@ function bindSignaturePresetEditor(list){
   list.dataset.signaturePresetBound='1';
   bindRichSettingsEditor(list,'[data-signature-preset-content]');
   list.addEventListener('input',event=>{if(event.target.closest('[data-signature-preset-content]'))markSignaturePresetContentInvalid(event.target.closest('[data-signature-preset-content]'),false)});
-  list.addEventListener('click',event=>{
+  list.addEventListener('click',async event=>{
     const removeButton=event.target.closest('[data-remove-signature-preset]');
     if(removeButton){
       const row=removeButton.closest('[data-signature-preset-row]'),name=row?.querySelector('[data-signature-preset-name]')?.value.trim()||'這個簽名檔';
-      if(!row||!confirm(`確定刪除「${name}」？`))return;
+      if(!row||!await emcUI.confirm(`確定刪除「${name}」？`,{danger:true,okText:'刪除'})||!row.isConnected)return;
       row.remove();syncSignaturePresetRows(list);
       return;
     }
@@ -11868,7 +11871,7 @@ function restoreCaseDesignUploadModal(){const modal=$('#uploadModal'); if(!modal
 function showCaseDesignUploadBadge(){const badge=$('#caseDesignUploadBadge'); if(badge)badge.hidden=false}
 function hideCaseDesignUploadBadge(){const badge=$('#caseDesignUploadBadge'); if(badge)badge.hidden=true}
 function updateCaseDesignUploadBadge(done,total,currentFileName){const text=$('#caseDesignUploadBadgeText'); if(text)text.textContent=`設計圖上傳中 ${done}/${total}${currentFileName?`：${currentFileName}`:''}`; if($('#uploadModal')?.hidden)showCaseDesignUploadBadge()}
-function cancelCaseDesignUpload(event){event?.stopPropagation(); if(!confirm('確定要取消上傳嗎？已經上傳成功的圖片會保留，尚未上傳的檔案會捨棄。'))return; $('#uploadFrame')?.contentWindow?.postMessage({type:'machi-cancel-case-design-upload'},'*')}
+async function cancelCaseDesignUpload(event){event?.stopPropagation(); if(!await emcUI.confirm('確定要取消上傳嗎？已經上傳成功的圖片會保留，尚未上傳的檔案會捨棄。',{danger:true,okText:'取消上傳',cancelText:'返回'}))return; $('#uploadFrame')?.contentWindow?.postMessage({type:'machi-cancel-case-design-upload'},'*')}
 function showNasFolderBackupBadge(text){const badge=$('#nasFolderBackupBadge'), textEl=$('#nasFolderBackupBadgeText'); if(textEl&&text)textEl.textContent=text; if(badge)badge.hidden=false}
 function hideNasFolderBackupBadge(){const badge=$('#nasFolderBackupBadge'); if(badge)badge.hidden=true}
 function handleUploadFrameMessage(event){
@@ -12078,7 +12081,7 @@ async function loadIssueReports({background=false}={}){
   }
   if(loadId===issueReportsLoadId){const shouldRender=!$('#issueReportModal')?.hidden&&(changed||issueReportsLoading); issueReportsLoading=false; if(shouldRender)renderIssueReports(); if(changed)renderNotifications()}
 }
-function openIssueReportModal(preserve=false){if(!isLoggedIn()&&!preserve){alert('請先登入後再回報問題');return}closeFilters(); const modal=$('#issueReportModal'), form=$('#issueReportForm'); if(!modal||!form)return; form.reset(); form.querySelectorAll('textarea').forEach(updateIssueReportCount); modal.style.removeProperty('display'); modal.hidden=false; renderIssueReports(); loadIssueReports({background:Boolean(issueReports.length)}); setTimeout(()=>form.elements.content?.focus?.(),40)}
+function openIssueReportModal(preserve=false){if(!isLoggedIn()&&!preserve){emcUI.alert('請先登入後再回報問題');return}closeFilters(); const modal=$('#issueReportModal'), form=$('#issueReportForm'); if(!modal||!form)return; form.reset(); form.querySelectorAll('textarea').forEach(updateIssueReportCount); modal.style.removeProperty('display'); modal.hidden=false; renderIssueReports(); loadIssueReports({background:Boolean(issueReports.length)}); setTimeout(()=>form.elements.content?.focus?.(),40)}
 function closeIssueReportModal(){const modal=$('#issueReportModal'); if(!modal)return; document.activeElement?.blur?.(); modal.hidden=true; modal.style.display='none'; setTimeout(()=>modal.style.removeProperty('display'),120)}
 async function changeIssueReportStatus(event){
   const select=event.target.closest('.issue-report-status'); if(!select)return;
@@ -12093,7 +12096,7 @@ async function changeIssueReportStatus(event){
 }
 async function submitIssueReport(event){
   event.preventDefault();
-  if(!isLoggedIn()){alert('請先登入後再回報問題');return}
+  if(!isLoggedIn()){emcUI.alert('請先登入後再回報問題');return}
   if(!requireAccess('issue.report','此帳號沒有新增問題回報權限'))return;
   const form=event.target, submit=$('#issueReportSubmit'), content=form.elements.content.value.trim(), suggestion=form.elements.suggestion.value.trim();
   if(!content){setSync('請填寫問題內容',true);return}
@@ -13843,7 +13846,7 @@ async function testAppsScriptConnection(){
   console.info('[Cloudflare Worker 測試連線]',status);
   if(!status.ok){
     setSync(status.message,true);
-    alert(status.message);
+    emcUI.alert(status.message);
     return;
   }
   setSync('Cloudflare Worker 測試連線中...');
@@ -13854,12 +13857,12 @@ async function testAppsScriptConnection(){
     const version=data.version||data.scriptVersion||'(未回傳版本)';
     const text=`Cloudflare Worker 連線成功｜版本：${version}｜資料修訂：${data.revision??'-'}｜儲存：${data.storage||'—'}`;
     setSync(text);
-    alert(`${text}\n${apiUrl}`);
+    emcUI.alert(`${text}\n${apiUrl}`);
   }catch(err){
     console.error('[Cloudflare Worker ping 失敗]',{error:err,apiUrl});
     const message=`Cloudflare Worker API 讀取失敗：${err.message||err}\\nAPI：${apiUrl}`;
     setSync(message,true);
-    alert(message);
+    emcUI.alert(message);
   }
 }
 function withSheetTarget(payload={}){return {...payload,targetSpreadsheetId,targetSheetName,targetSheetId}}
@@ -13876,7 +13879,10 @@ function publishDatabaseRefresh(action,data={}){
   try{localStorage.setItem(databaseRefreshStorageKey,JSON.stringify(message))}catch(error){}
   if('BroadcastChannel' in window){try{const channel=new BroadcastChannel(databaseRefreshChannelName);channel.postMessage(message);channel.close()}catch(error){}}
 }
-async function sessionRead(action,payload={}){
+/* 第一次讀主資料時顯示載入畫面，之後的背景更新不打擾。 */
+let sessionDatabaseShown=false;
+function sessionRead(action,payload={}){const task=sessionReadRaw(action,payload);if(action!=='sessionDatabase'||sessionDatabaseShown||!window.emcUI)return task;sessionDatabaseShown=true;return window.emcUI.loading(task,'資料讀取中…')}
+async function sessionReadRaw(action,payload={}){
   const token=currentEditorToken;if(!token)throw new Error('請先登入才能查看');
   const response=await fetch(apiUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action,...payload,editorToken:token}),cache:'no-store'});
   const data=await response.json();
@@ -13884,7 +13890,10 @@ async function sessionRead(action,payload={}){
   if(!data||data.ok===false){const err=new Error(data?.error||'資料讀取失敗');err.reason=data?.reason;if(['TOKEN_EXPIRED','ACCOUNT_DISABLED'].includes(err.reason))endDataSession(err.reason);throw err}
   return data;
 }
-async function sheetApi(action,payload={}){
+/* 使用者等待後端時顯示載入畫面；清單外的動作（背景同步、已有送出畫面的新增與修改）不顯示。 */
+const legacyBusyText={delete:'刪除中…',deleteModificationRecord:'刪除中…',removeCaseDesignImage:'刪除中…',cancelScheduledMail:'取消中…',saveDesignerProfiles:'儲存中…',saveCustomerSettings:'儲存中…',moveCaseDesignImages:'儲存中…',createFlatProject:'儲存中…',ownerConfirmCases:'儲存中…',updateIssueReportStatus:'儲存中…',bindExistingThread:'儲存中…',updateScheduledMail:'儲存中…',reportIssue:'傳送中…',getCaseMailThread:'資料讀取中…',searchGmailThreads:'資料讀取中…'};
+function sheetApi(action,payload={}){const task=sheetApiGuarded(action,payload),text=legacyBusyText[action];return text&&window.emcUI?window.emcUI.loading(task,text):task}
+async function sheetApiGuarded(action,payload={}){
   const exempt=['verifyToken','logout','googleLogin','login'];
   if(!currentEditorToken&&!exempt.includes(action))throw new Error('請先登入才能查看');
   if(currentEditorToken&&!payload.editorToken)payload={...payload,editorToken:currentEditorToken};
@@ -15138,7 +15147,7 @@ function adjustCaseSplitHeight(){
     timeline?.style.removeProperty('height');
   });
 }
-async function copyText(t,options={}){const text=String(t||''), target=options.target||(!$('#modifyRecent')?.hidden?$('#modifyCopyMsg'):msg); try{let copied=false; if(navigator.clipboard){try{await navigator.clipboard.writeText(text); copied=true}catch(err){copied=false}} if(!copied){const area=document.createElement('textarea'); area.value=text; area.setAttribute('readonly',''); area.style.position='fixed'; area.style.left='12px'; area.style.top='12px'; area.style.opacity='0'; document.body.appendChild(area); area.focus(); area.select(); area.setSelectionRange(0,text.length); copied=document.execCommand('copy'); area.remove()} if(!copied)throw new Error('copy command failed'); if(!options.silent&&target){target.textContent='已複製：'+text; setTimeout(()=>target.textContent='',3500)} return true}catch(err){if(!options.silent){window.prompt('請複製以下文字',text); if(target){target.textContent='已開啟手動複製視窗'; setTimeout(()=>target.textContent='',3500)}} return false}}
+async function copyText(t,options={}){const text=String(t||''), target=options.target||(!$('#modifyRecent')?.hidden?$('#modifyCopyMsg'):msg); try{let copied=false; if(navigator.clipboard){try{await navigator.clipboard.writeText(text); copied=true}catch(err){copied=false}} if(!copied){const area=document.createElement('textarea'); area.value=text; area.setAttribute('readonly',''); area.style.position='fixed'; area.style.left='12px'; area.style.top='12px'; area.style.opacity='0'; document.body.appendChild(area); area.focus(); area.select(); area.setSelectionRange(0,text.length); copied=document.execCommand('copy'); area.remove()} if(!copied)throw new Error('copy command failed'); if(!options.silent&&target){target.textContent='已複製：'+text; setTimeout(()=>target.textContent='',3500)} return true}catch(err){if(!options.silent){emcUI.prompt('請複製以下文字',{value:text}); if(target){target.textContent='已開啟手動複製視窗'; setTimeout(()=>target.textContent='',3500)}} return false}}
 /** disabled=true（2026-08-19 新增）：不在客戶別「權限設定」名單裡但案件本身可見時，兩顆按鈕都照樣渲染，
  * 只是加上 disabled 呈現灰階、拿掉 onclick，不能點擊——比照使用者要求的「灰階無法點選」而不是整個隱藏。 */
 function actionButtons(r,{icon=false,disabled=false}={}){const id=jsArg(r.id); const lockedTitle='沒有編輯／刪除權限'; const showDelete=disabled||canDeleteCaseRow(r); const del=showDelete?`<button class="secondary case-delete-btn" ${disabled?`disabled aria-disabled="true" title="${lockedTitle}"`:''} onclick="${disabled?'':`deleteRow('${id}')`}">${icon?deleteIcon():''}<span>刪除</span></button>`:''; return `<div class="row-actions"><button class="secondary" ${disabled?`disabled aria-disabled="true" title="${lockedTitle}"`:''} onclick="${disabled?'':`editRow('${id}')`}">${icon?editIcon():''}<span>編輯</span></button>${del}</div>`}
@@ -15276,7 +15285,7 @@ function applyBatchEdit(){
   if(status)changes.status=status;
   if(detail)changes.details=detail;
   if(!Object.keys(changes).length){setSync('請選擇要批次修改的狀態或項目細節',true);return}
-  if(changes.details&&!sameDetailGroup(selected)){alert('選取案件的設計類型或階段不同，無法批次修改項目細節。');return}
+  if(changes.details&&!sameDetailGroup(selected)){emcUI.alert('選取案件的設計類型或階段不同，無法批次修改項目細節。');return}
   const scoringChanged=Object.hasOwn(changes,'details');
   const keys=[...Object.keys(changes),...(scoringChanged?['weight']:[])];
   const selectedIds=new Set(selected.map(row=>String(row.id)));
@@ -15530,7 +15539,7 @@ async function submitDraftModificationRecord(event){
 let appConfirmResolve=null;
 function showAppConfirm({title='確認刪除',message='',confirmText='確定刪除',cancelText='取消',tone='danger'}={}){
   const dialog=$('#appConfirmDialog'), titleEl=$('#appConfirmTitle'), messageEl=$('#appConfirmMessage'), okBtn=$('#appConfirmOk'), cancelBtn=$('#appConfirmCancel');
-  if(!dialog||!titleEl||!messageEl||!okBtn||!cancelBtn)return Promise.resolve(window.confirm([title,message].filter(Boolean).join('\n\n')));
+  if(!dialog||!titleEl||!messageEl||!okBtn||!cancelBtn)return emcUI.confirm(message,{title,okText:confirmText,cancelText,danger:tone==='danger'});
   if(appConfirmResolve)appConfirmResolve(false);
   titleEl.textContent=title;
   messageEl.textContent=message;
@@ -15682,7 +15691,7 @@ function clearSessionData(){
   document.querySelectorAll('.modal:not(#loginModal)').forEach(el=>{el.hidden=true});
   render();renderDesigners();renderIssueReports();
 }
-function endDataSession(reason=''){
+function endDataSession(reason=''){sessionDatabaseShown=false;
   clearLoginAuthState();clearSessionData();updateLoginUi();
   showLoginModal(reason==='ACCOUNT_DISABLED'?'帳號已停用，請聯絡管理者':'請先登入才能查看');setSync('請先登入才能查看');
 }
@@ -16303,7 +16312,7 @@ function setEditMode(id=null){editingId=id; requestKind=editingId?'設計修改�
 function openRequestKind(kind){editingId=null; ownerTouchedByUser=false; if(kind==='modify')modifyPage=1; $('#requestForm').reset(); resetRequestExtras(); populateDesignSelects(); setRequestKind(kind); resetDateSelectGroupsToToday(); setEditMode(null); applyCurrentUserProfile(currentUserProfile)}
 function editRow(id){const r=rows.find(row=>String(row.id)===String(id)); if(!r)return; if(!canCaseEditRow(r)){setSync('此案件目前不可編輯',true);return} closeCaseDetail(); expandSectionForAction('request'); const form=$('#requestForm'); requestBatchMode=false; form.hidden=false; populateDesignSelects(r.type,r.stage,r.details); Object.entries(r).forEach(([key,value])=>{if(form.elements[key]&&key!=='details'&&key!=='platforms') form.elements[key].value=key==='owner'?ownerDisplay(value):value}); syncDateSelectGroupsFromHidden(); setRequestPlatformValues(r.platforms); const supplement=form.querySelector('.request-supplement'); if(supplement)supplement.open=requestSupplementHasData(r); if(currentLoginOwnerName())form.elements.owner.value=currentLoginOwnerName(); setDetailsValue(r.details); setEditMode(id); requestAnimationFrame(()=>{(document.querySelector('.request-card')||form).scrollIntoView({behavior:'smooth',block:'start'})})}
 async function deleteRow(id){const target=rows.find(row=>String(row.id)===String(id)); if(!canDeleteCaseRow(target||{})){setSync('此帳號沒有刪除此案件的權限',true);return} const recordCount=modificationRecordsFor(id).length, imageCount=modificationRecordsFor(id).reduce((sum,record)=>sum+((record.images||[]).length),0); if(!(await showAppConfirm({title:`刪除案件 ${id}`,message:`確定刪除案件 ${id}？\n\n${recordCount?`這個案件的 ${recordCount} 筆修改紀錄${imageCount?`（含 ${imageCount} 張設計圖）`:''}也會一起刪除。\n`:''}此動作無法復原。`})))return; const index=rows.findIndex(row=>String(row.id)===String(id)), original=index>=0?rows[index]:null; if(!original)return; rows.splice(index,1); modificationRecords.delete(String(id)); modificationCounts.delete(String(id)); rememberLocalWrite(id,{__deleted:true}); save(); render(); setSync(`案件 ${id} 已從畫面移除，背景刪除 JSON 資料中...`); if(!apiUrl){setSync('已從本機刪除');return} void enqueueInlineWrite(()=>sheetApi('delete',{id,editorToken:currentEditorToken})).then(data=>{setSync(data?.backup?.ok?`案件 ${id} 已從 JSON 刪除，試算表備份完成`:`案件 ${id} 已從 JSON 刪除，試算表備份等待重試`);refreshAfterFormWrite('案件已刪除')}).catch(err=>{forgetLocalWrite(id);if(!rows.some(row=>String(row.id)===String(id)))rows.splice(Math.min(index,rows.length),0,original);save();render();setSync(`刪除失敗，已還原畫面：${err.message}`,true)})}
-function cancelRow(id){const row=rows.find(r=>String(r.id)===String(id)); if(!row)return; if(!canListEditRow(row)){setSync('此功能僅開放設計組使用',true);return} if(row.status==='已取消'){setSync(`案件 ${id} 已經是已取消`); return} if(!confirm(`確定將案件 ${id} 狀態改為已取消？`))return; updateCaseRow(id,{status:'已取消'},'已更新為已取消')}
+async function cancelRow(id){const row=rows.find(r=>String(r.id)===String(id)); if(!row)return; if(!canListEditRow(row)){setSync('此功能僅開放設計組使用',true);return} if(row.status==='已取消'){setSync(`案件 ${id} 已經是已取消`); return} if(!await emcUI.confirm(`確定將案件 ${id} 狀態改為已取消？`))return; updateCaseRow(id,{status:'已取消'},'已更新為已取消')}
 
 /* Central permission guards keep every entry point consistent, including inline table actions. */
 const updateCaseRowWithoutAccess=updateCaseRow;

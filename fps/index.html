@@ -6,6 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <title>辦公室槍戰</title>
 <style>html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}button,a,[role=button]{touch-action:manipulation}</style>
+<script src="../assets/ui-dialog.js"></script>
 <script>/* 手機防誤放大 */
 (function(){var p=function(e){e.preventDefault()};['gesturestart','gesturechange','gestureend'].forEach(function(n){document.addEventListener(n,p,{passive:false})});
 document.addEventListener('touchmove',function(e){if(e.touches.length>1&&e.cancelable)e.preventDefault()},{passive:false});})();</script>
@@ -1481,7 +1482,7 @@ function showRecords() {
     + (L.length ? '<div style="display:flex;flex-wrap:wrap;gap:8px 18px;margin:12px 0;font-size:13px"><span>場數 <b>' + L.length + '</b></span><span>勝率 <b style="color:#5fe08a">' + Math.round(W / L.length * 100) + '%</b>（' + W + ' 勝）</span><span>擊倒 <b>' + K + '</b></span><span>陣亡 <b>' + Dd + '</b></span><span>總傷害 <b>' + DM + '</b></span><span>總治療 <b>' + HE + '</b></span><span>單場最高擊倒 <b style="color:#ffd166">' + bk + '</b></span><span>單場最高傷害 <b style="color:#ffd166">' + bd + '</b></span></div><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="color:#8a97a6;text-align:left"><th>時間</th><th>英雄</th><th>結果</th><th>進度</th><th>擊倒/陣亡</th><th>傷害</th><th>治療</th><th>模式</th></tr></thead><tbody>' + rows + '</tbody></table><div style="margin-top:12px"><button id="recClr" type="button" class="exitbtn">清除全部紀錄</button></div>' : '<p style="color:#8a97a6;margin:18px 0">還沒有紀錄，打完一場就會自動記下來。</p>') + '</div>';
   box.style.display = 'flex'; box.querySelectorAll('td,th').forEach(c => { c.style.padding = '5px 8px'; c.style.borderBottom = '1px solid #232c36'; });
   $('recX').onclick = () => { box.style.display = 'none'; }; box.onclick = e => { if (e.target === box) box.style.display = 'none'; };
-  const cl = $('recClr'); if (cl) cl.onclick = () => { if (confirm('確定要清除這台裝置上的全部戰績嗎？')) { try { localStorage.removeItem(REC_KEY); } catch (e) {} showRecords(); } };
+  const cl = $('recClr'); if (cl) cl.onclick = async () => { if (await emcUI.confirm('確定要清除這台裝置上的全部戰績嗎？', {danger:true, okText:'清除'})) { try { localStorage.removeItem(REC_KEY); } catch (e) {} showRecords(); } };
 }
 // ───────── 雲端排行榜（勝場、單場最高傷害；只有登入網站的帳號會被記錄）─────────
 const FPS_API = 'https://machi-design-api.machi-chen.workers.dev/minigames/fps';
