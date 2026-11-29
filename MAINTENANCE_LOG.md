@@ -4466,3 +4466,7 @@ Worker 資料讀取及問題回報加入登入與停用檢查，保留 NAS 舊�
 
 - 小遊戲規則檔複製到 `worker/src/minigames/`，後端改引用這份；打包結果除路徑註解外相同。
 - `archive/` 仍保留：網站首頁（暫停中的）頭像橋接與部分測試還在使用。
+
+## 2026-11-29 Worker maintenance mode
+
+Added MAINTENANCE_MODE to freeze primary GitHub data writes and defer audit, backup and scheduled mail during migration.

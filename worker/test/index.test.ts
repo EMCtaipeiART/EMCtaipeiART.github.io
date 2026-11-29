@@ -3141,7 +3141,7 @@ describe('Machi Design API Worker', () => {
     const token = await login();
     let commits = 0;
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      if (String(input) === 'https://api.github.com/repos/EMCtaipeiART/EMCtaipeiART.github.io/contents/backend/data/db.json') {
+      if (String(input) === `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/contents/backend/data/db.json`) {
         expect(init?.method).toBe('PUT');
         commits += 1;
         return Response.json({ content: { sha: `settings-file-${crypto.randomUUID()}` }, commit: { sha: 'settings-commit-sha' } });
@@ -3188,7 +3188,7 @@ describe('Machi Design API Worker', () => {
     }
     function mockGitHubCommit(): void {
       vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-        if (String(input) === 'https://api.github.com/repos/EMCtaipeiART/EMCtaipeiART.github.io/contents/backend/data/db.json') {
+        if (String(input) === `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/contents/backend/data/db.json`) {
           expect(init?.method).toBe('PUT');
           return Response.json({ content: { sha: `customer-file-${crypto.randomUUID()}` }, commit: { sha: 'customer-commit-sha' } });
         }
@@ -3518,7 +3518,7 @@ describe('Machi Design API Worker', () => {
         }
         // 送出成功後，dispatchScheduledMailItem 會跟立即寄信（sendCaseMail）一樣呼叫 mutate() 把
         // Gmail信件串ID／Gmail寄件帳號寫回 database 表，這一步會真的呼叫 GitHub Contents API 提交。
-        if (url === 'https://api.github.com/repos/EMCtaipeiART/EMCtaipeiART.github.io/contents/backend/data/db.json') {
+        if (url === `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/contents/backend/data/db.json`) {
           expect(init?.method).toBe('PUT');
           return Response.json({ content: { sha: `scheduled-file-${crypto.randomUUID()}` }, commit: { sha: 'scheduled-commit-sha' } });
         }
@@ -3583,7 +3583,7 @@ describe('Machi Design API Worker', () => {
         if (url.startsWith('https://gmail.googleapis.com/gmail/v1/users/me/drafts/') && String(init?.method).toUpperCase() === 'DELETE') {
           return Response.json({});
         }
-        if (url === 'https://api.github.com/repos/EMCtaipeiART/EMCtaipeiART.github.io/contents/backend/data/db.json') {
+        if (url === `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/contents/backend/data/db.json`) {
           expect(init?.method).toBe('PUT');
           return Response.json({ content: { sha: 'single-file-sha' }, commit: { sha: 'single-commit-sha' } });
         }
@@ -4041,7 +4041,7 @@ describe('Machi Design API Worker', () => {
           expect(decodeBase64UrlText(String(JSON.parse(String(init?.body)).raw))).toContain('To: client@example.com');
           return Response.json({ id: 'no-draft-msg', threadId: 'no-draft-thread' });
         }
-        if (url === 'https://api.github.com/repos/EMCtaipeiART/EMCtaipeiART.github.io/contents/backend/data/db.json') {
+        if (url === `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/contents/backend/data/db.json`) {
           return Response.json({ content: { sha: `no-draft-file-${crypto.randomUUID()}` }, commit: { sha: 'no-draft-commit' } });
         }
         throw new Error(`unexpected fetch during no-draft dispatch: ${url}`);
@@ -4078,7 +4078,7 @@ describe('Machi Design API Worker', () => {
         if (url.startsWith('https://gmail.googleapis.com/gmail/v1/users/me/drafts/') && String(init?.method).toUpperCase() === 'DELETE') {
           return Response.json({ error: { message: 'Requested entity was not found.' } }, { status: 404 });
         }
-        if (url === 'https://api.github.com/repos/EMCtaipeiART/EMCtaipeiART.github.io/contents/backend/data/db.json') {
+        if (url === `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/contents/backend/data/db.json`) {
           return Response.json({ content: { sha: `sent-anyway-${crypto.randomUUID()}` }, commit: { sha: 'sent-anyway-commit' } });
         }
         throw new Error(`unexpected fetch: ${url}`);
@@ -4170,7 +4170,7 @@ describe('Machi Design API Worker', () => {
       vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
         const url = String(input);
         if (url === 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send') return Response.json({ id: 'merged-msg', threadId: 'merged-thread' });
-        if (url === 'https://api.github.com/repos/EMCtaipeiART/EMCtaipeiART.github.io/contents/backend/data/db.json') {
+        if (url === `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/contents/backend/data/db.json`) {
           expect(init?.method).toBe('PUT');
           return Response.json({ content: { sha: `merged-file-${crypto.randomUUID()}` }, commit: { sha: 'merged-commit-sha' } });
         }
@@ -4234,7 +4234,7 @@ describe('Machi Design API Worker', () => {
       vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
         const url = String(input);
         if (url === 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send') return Response.json({ id: 'recovered-msg-1', threadId: 'recovered-thread-1' });
-        if (url === 'https://api.github.com/repos/EMCtaipeiART/EMCtaipeiART.github.io/contents/backend/data/db.json') {
+        if (url === `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/contents/backend/data/db.json`) {
           expect(init?.method).toBe('PUT');
           return Response.json({ content: { sha: `recovered-file-${crypto.randomUUID()}` }, commit: { sha: 'recovered-commit-sha' } });
         }
