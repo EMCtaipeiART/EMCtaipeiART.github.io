@@ -2183,12 +2183,9 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     const st2={loaded:false,loading:false,error:'',display:'',avatar:'',nicknames:[],templates:[],tplDefault:0,presets:[],presetDefault:0,custCurrent:'',custDrafts:new Map(),open:{profile:true,templates:false,nicknames:false,signatures:false,customers:false,groups:new Set()},busy:''};
     const selfAccount=()=>{const s=session();const a=String(s.account||s.user||'').trim().toLowerCase();return a.includes('@')?a:(a?`${a}@emctaipei.com`:'')};
     const canonAcc=v=>{const a=String(v||'').trim().toLowerCase();return !a||a.startsWith('local:')?a:(a.includes('@')?a:`${a}@emctaipei.com`)};
-    /* 目前上架的小幫手角色。角色不是永久的（小黃是剛失業、暫時代班，之後會因為熱門話題或時事換成別的角色）；換角色只改這個物件（與 Worker 的 assistant-character.ts）：
+    /* 目前上架的小幫手角色。角色不是永久的（之後會因為熱門話題或時事換角色；下架的封存在 assistant-characters/）；換角色只改這個物件（與 Worker 的 assistant-character.ts）：
        id（換一個新的，頭像旁就會對每位同事顯示 NEW 標籤）、launched（上架日）、名字、頭像、自我介紹；眼皮與嘴的位置用 vars（CSS 變數 --lid-top／--lid-h／--lid-w／--lid-l／--lid-r／--lid-color／--mouth-l／--mouth-t／--mouth-w／--mouth-h）調整。 */
     const ASSISTANT_CHARACTERS=[
-      {id:'xiaohuang-return-2026-11',launched:'2026-11-24',name:'小黃',sub:'回鍋支援設計部',img:'assets/xiaohuang.webp',
-        intro:'嗨，我是小黃，我又回來啦！我回鍋原本的公司上班了，不過放心不下設計部，所以兼任支援，之後會一直輪值幫忙。我能查案量、找案件、介紹系統功能，也會跟你分享新公告和設計圈新聞。點我就能問～',
-        vars:{}},
       {id:'pet-calico-2026-11',launched:'2026-11-24',name:'坂本龍喵',sub:'辦公室三花貓輪值',img:'assets/xiaohua.webp',
         intro:'喵～我是坂本龍喵，住在五樓的三花貓，趁午休來輪值幫設計部的忙！我能查案量、找案件、介紹系統功能，也會分享新公告。點我就能問～',vars:{'--lid-color':'#f3e3cf','--lid-l':'32.3%','--lid-r':'57.2%','--lid-w':'11.5%','--lid-top':'38.5%','--lid-h':'12.5%','--mouth-l':'45%','--mouth-t':'56.5%','--mouth-w':'10%','--mouth-h':'5%'}}
       ,{id:'pet-beige-2026-11',launched:'2026-11-24',name:'咪咪喵',sub:'辦公室米貓輪值',img:'assets/xiaomai.webp',
@@ -2198,7 +2195,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       ,{id:'pet-samoyed-2026-11',launched:'2026-11-24',name:'北泡泡',sub:'辦公室薩摩耶輪值',img:'assets/xiaoxue.webp',
         intro:'汪～我是北泡泡，住在五樓的白色薩摩耶，笑嘻嘻地來輪值幫設計部的忙！我能查案量、找案件、介紹系統功能，也會分享新公告。點我就能問～',vars:{'--lid-color':'#fff3f0','--lid-l':'34.8%','--lid-r':'58%','--lid-w':'6.5%','--lid-top':'36%','--lid-h':'7%','--mouth-l':'43.8%','--mouth-t':'50%','--mouth-w':'12.5%','--mouth-h':'8%'}}
     ];
-    /* 多位角色隨機出現（小黃回鍋與四隻辦公室寵物）：每次開啟／重新整理頁面就重新抽一位；同一次載入內不會換人（對話只存在頁面記憶體，重新整理本來就會清掉）；NEW 標籤各角色分開計算 */
+    /* 多位角色隨機出現（四隻辦公室寵物）：每次開啟／重新整理頁面就重新抽一位；同一次載入內不會換人（對話只存在頁面記憶體，重新整理本來就會清掉）；NEW 標籤各角色分開計算 */
     let ASSISTANT_CHARACTER=ASSISTANT_CHARACTERS[Math.floor(Math.random()*ASSISTANT_CHARACTERS.length)];
     const NEW_DAYS=14;/* 新角色上架後，頭像旁的 NEW 標籤最多顯示幾天（Worker assistant-character.ts 的 newDays 同步） */
     /* 右下角小幫手（個人設定）：隨機輪替（預設）／指定一位常駐／關閉；本機先記一份讓切換立即生效，同時寫進雲端個人設定跨裝置同步 */
