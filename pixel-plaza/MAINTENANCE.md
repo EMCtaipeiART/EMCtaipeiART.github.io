@@ -184,6 +184,7 @@
 - 試作版貓眼睛：貼齊頭面（只高出約 0.014，更高會被說太凸、挖低會被說凹），改完要看 0／40／65／90 度；貼片半徑是眼睛的 1.2 倍（貼圖清眼睛的範圍要比它小）。不要挖眼窩或壓平臉面、不要依視角切換貼片、不要另畫側面笑嘴（使用者都退回過）。
 
 ## 生成版 3D 貓（遊戲裡的兩隻貓）
+- `update()` 在模型載入前就會被呼叫：`makePet` 建立 `Skeleton` 之前一定要把骨頭歸回 `userData.rest`（位置、旋轉、縮放），拿掉會出現走路身體變形。
 - `pets3d-gen.js`（遊戲 `index.html` 的 `catBuild` 與 `viewer.html` 共用；狗仍用 `pets3d.js`）＋`assets/pets3d-gen/`。遊戲裡縮放 .485、外框 .055；改模組要同時更新 `index.html` import 的 `?v=`。
 - 重建貼圖要帶 id：`gen_cat_texture.py cat|cat2`；虎斑貓的模型另加 `whiskers` 旗標清掉生成出來的鬍鬚管。每隻貓的骨架、脖子線、鈴鐺、尾巴參數在 `IDS`。虎斑貓臉較平，正 90 度只看得到眼睛邊緣；不要改成另外投一顆側面眼睛（斜面會出現四顆眼）。
 - 重建：`models/pets/gen_cat_model.py`（Blender，原始 GLB 在本機 `ai-views/cat-glb/`）→ `models/pets/gen_cat_texture.py`；改貼圖要更新 `pets3d-gen.js` 的 `?v=`。
