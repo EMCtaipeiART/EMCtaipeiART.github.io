@@ -7701,18 +7701,17 @@ const seed = [{
   details: loadingText
 }];
 const localRowsKey = 'designRequestsDatabaseV3';
-const cachedRows = JSON.parse(localStorage.getItem(localRowsKey) || 'null');
+const cachedRows = null;
 const deprecatedSeedIds = new Set(['25120001','25120002','25120003','25120004','25120005','25120011','25120012','25120013','25120018','25120020']);
 const sanitizedCachedRows = Array.isArray(cachedRows) ? cachedRows.filter(row=>!deprecatedSeedIds.has(String(row?.id||row?.['案件編號']||''))) : null;
 let activeWeightRules=[];
-let rows = (sanitizedCachedRows?.length ? sanitizedCachedRows : seed).map(normalizeRow).filter(r=>!r.archived);
-if(!rows.length) rows = seed.map(normalizeRow).filter(r=>!r.archived);
+let rows = [];
 let editingId = null;
 let monthFilterInitialized = false;
 let yearFilterInitialized = false;
 let filtersResetting = false;
 let selectedCaseIds = new Set();
-let dataReady = Array.isArray(sanitizedCachedRows) && sanitizedCachedRows.length > 0;
+let dataReady = true;
 let archiveRows = [];
 let archiveRowsLoaded = false;
 let archiveRowsLoading = false;
@@ -7763,7 +7762,7 @@ let currentEditorDepartment = '';
 let currentEditorRawGroup = '';
 const issueReportsCacheKey = 'designRequestIssueReportsV1';
 function readIssueReportsCache(){try{const cached=JSON.parse(localStorage.getItem(issueReportsCacheKey)||'[]');return Array.isArray(cached)?cached:[]}catch(err){return []}}
-let issueReports = readIssueReportsCache();
+let issueReports = [];
 let issueReportsLoading = false;
 let issueReportsLoadId = 0;
 const cloudflareWorkerApiUrl = 'https://machi-design-api.machi-chen.workers.dev/api';
@@ -7780,7 +7779,6 @@ function resolveDesignApiUrl(){
 const apiUrl = resolveDesignApiUrl();
 document.documentElement.dataset.apiBackend=apiUrl;
 const supplementLinkFields = Object.freeze({briefUrl:{slot:'a',column:'A'},assetUrl:{slot:'b',column:'B'},referenceUrl:{slot:'c',column:'C'},otherUrl:{slot:'d',column:'D'}});
-const githubJsonDatabaseUrl = 'backend/data/db.json';
 let githubJsonDatabaseCache = null;
 let githubJsonDatabaseLoadedAt = 0;
 let githubJsonDatabaseInflight=null;
@@ -7791,6 +7789,7 @@ const GITHUB_JSON_FRESH_REUSE_MS=3000;
 async function fetchGithubJsonDatabase({fresh=false}={}){
   // fresh 也接受「3 秒內剛下載完」的資料：Pages 本來就要幾分鐘才會更新，進站時設計師名單緊接著
   // 要求 fresh，會把剛下載完的 1.4MB 資料庫再抓一次（2026-09-17 量到進站 1 秒內下載兩次）。
+  if(!currentEditorToken)throw new Error('請先登入才能查看');
   const cacheAge=Date.now()-githubJsonDatabaseLoadedAt;
   if(githubJsonDatabaseCache&&cacheAge<(fresh?GITHUB_JSON_FRESH_REUSE_MS:10000))return githubJsonDatabaseCache;
   if(githubJsonDatabaseInflight)return githubJsonDatabaseInflight;
@@ -7803,9 +7802,8 @@ async function downloadGithubJsonDatabase(){
   //（2026-09-21 量到一次進站就抓了 9 次、共 14 MB，這就是進站很慢的主因）。
   // 改成固定網址加 no-cache：瀏覽器照樣每次都去問伺服器，但內容沒變時走 304，只有幾百 bytes。
   // 真的變了才會下載，而且下面本來就有 revision 檢查擋住比較舊的版本，不會因為快取而退版。
-  const response=await fetch(githubJsonDatabaseUrl,{cache:'no-cache'});
-  if(!response.ok)throw new Error(`GitHub JSON 讀取失敗：HTTP ${response.status}`);
-  const database=await response.json();
+  const result=await sessionRead('sessionDatabase',githubJsonDatabaseCache?.revision?{since:githubJsonDatabaseCache.revision}:{});
+  const database=result.unchanged?githubJsonDatabaseCache:result.database;
   if(!database?.tables?.database?.rows)throw new Error('GitHub JSON 資料庫格式錯誤');
   const incomingRevision=Number(database.revision)||0, cachedRevision=Number(githubJsonDatabaseCache?.revision)||0;
   if(githubJsonDatabaseCache&&incomingRevision<cachedRevision){
@@ -11190,7 +11188,7 @@ function normalizeDesignerRow(row={}){
   const avatar=String(row['頭像連結']||row.avatar||'').trim(),skills=splitSkills(row['技能']||row.skills||''),visible=String(row['設計師顯示']??row.enabled??'').trim().toLowerCase(),name=String(row['名字']||row['設計師名字']||row.name||'').trim(),designType=String(row['組別']||row['設計類型']||row.designType||'').trim(),defaultActive=defaultDesigners.some(profile=>profile.name===name),replySettings=normalizeReplyTemplateSettings(row['回信範本設定']??row.replyTemplates,row['預設回信範本']??row.replyTemplateDefault),signatureSettings=normalizeSignaturePresetSettings(row['簽名檔清單']??row.signaturePresets,row['預設簽名檔']??row.signaturePresetDefault);
   return {designType,name,account:loginAccountFull(row['帳號']||row.account||row.email||''),avatar,poster:String(row['頭像大圖連結']||row.poster||avatar).trim(),musicUrl:String(row['分享音樂']||row.musicUrl||row.appleMusicUrl||'').trim(),musicStartAt:Math.max(0,Number(row['音樂起始秒數']??row.musicStartAt??row.startAt??0)||0),imageFolder:String(row['圖片資料夾']||row.imageFolder||row.folderId||'').trim(),status:String(row['狀態']||row.status||'普通').trim()||'普通',skills,skillTargets:normalizeDesignerSkillMappings(row['技能表單設定']??row.skillMappings??row.skillTargets,skills),quote:String(row['對話框']||row.quote||'').trim(),replyTemplates:replySettings.templates,replyTemplateDefault:replySettings.defaultName,signaturePresets:signatureSettings.presets,signaturePresetDefault:signatureSettings.defaultName,rotation:Number(row['新專案輪值']??row.rotation??99)||99,enabled:visible?!/^(?:x|false|0|停用|否)$/.test(visible):defaultActive};
 }
-function initialDesignerProfiles(){try{const cached=JSON.parse(localStorage.getItem(designerProfilesCacheKey)||'null'); if(Array.isArray(cached)&&cached.length)return cached.map(normalizeDesignerRow).filter(profile=>profile.enabled)}catch(err){} return defaultDesigners.map(profile=>normalizeDesignerRow({...profile,enabled:true}))}
+function initialDesignerProfiles(){return defaultDesigners.map(profile=>normalizeDesignerRow({...profile,enabled:true}))}
 function cacheDesignerProfiles(list){try{localStorage.setItem(designerProfilesCacheKey,JSON.stringify(list||[]))}catch(err){console.warn('設計師資料快取寫入失敗',err)}}
 function mergeDesignerProfile(base={},patch={}){const merged={...base,...patch}; ['avatar','poster','imageFolder','designType','status','account'].forEach(key=>{if(!patch[key]&&base[key])merged[key]=base[key]}); if(!patch.rotation&&base.rotation)merged.rotation=base.rotation; if(!patch.skills?.length&&base.skills?.length)merged.skills=base.skills; if(!patch.skillMappings&&!patch.skillTargets&&base.skillTargets)merged.skillTargets=base.skillTargets; return normalizeDesignerRow(merged)}
 function syncDesignerOptionLists(list=designers){const active=(list||[]).filter(profile=>profile?.enabled!==false&&profile?.name&&['平面','影音'].includes(normalizeDesignGroup(profile.designType)));designerOptions=unique(active.map(profile=>profile.name));flatDesignerOptions=active.filter(profile=>normalizeDesignGroup(profile.designType)==='平面').map(profile=>profile.name);videoDesignerOptions=active.filter(profile=>normalizeDesignGroup(profile.designType)==='影音').map(profile=>profile.name);newProjectDesignerOptions=[...flatDesignerOptions,...videoDesignerOptions];populateDesignerSelect()}
@@ -11323,11 +11321,14 @@ function handleDesignerPosterImageError(image){const shell=image?.closest('.avat
 async function fetchDesignerReels(){if(!apiUrl)throw new Error('尚未設定 Cloudflare Worker API 網址'); const data=await sheetApi('listReels'); return (data.reels||[]).map(normalizeDesignerReel).filter(reel=>reel.imageUrl)}
 async function fetchDesignerProfiles(){try{const rows=await githubJsonTableRows('設定',{fresh:true}); if(Array.isArray(rows)&&rows.length)return rows}catch(err){console.warn('設計師設定 GitHub JSON 讀取失敗，改用 JSON API',err)} if(apiUrl){try{const data=await sheetApi('listDesignerProfiles'); return Array.isArray(data.profiles)?data.profiles:[]}catch(err){console.warn('設計師設定 JSON API 讀取失敗，保留目前快取資料',err)}} return designers.length?designers:[]}
 async function loadDesignerRoster({background=false}={}){
+  if(!isLoggedIn())return;
   if(!background)renderDesigners();
   let changed=false;
   // 頭像卡、Reels、海報與分享音樂已從前台下架；仍讀設計師設定供表單選項、輪值與技能設定使用，
   // 但不再對 Worker 發出 listReels，也不在通知中顯示已無可開啟入口的限動互動。後端資料保留不動。
+  const token=currentEditorToken;
   const [profilesResult]=await Promise.allSettled([fetchDesignerProfiles()]);
+  if(!token||token!==currentEditorToken)return;
   if(profilesResult.status==='fulfilled'){
     const list=profilesResult.value.map(normalizeDesignerRow).filter(d=>d.enabled&&d.name&&['平面','影音'].includes(normalizeDesignGroup(d.designType)));
     syncDesignerOptionLists(list);cacheDesignerProfiles(list);if(designerProfilesKey(list)!==designerProfilesKey(designers)){designers=list;changed=true}
@@ -12055,6 +12056,7 @@ function renderIssueReports(){
   }).join('');
 }
 async function loadIssueReports({background=false}={}){
+  if(!isLoggedIn())return;
   const loadId=++issueReportsLoadId;
   const modalOpen=!$('#issueReportModal')?.hidden;
   let changed=false;
@@ -12526,8 +12528,7 @@ function showDesignerMonthlyCases(designer){
   setSync(`已切換至 ${designer} ${year} 年 ${month} 總案件：${total} 件`);
   requestAnimationFrame(()=>$('#casesSection')?.scrollIntoView({behavior:'smooth',block:'start'}));
 }
-const HISTORY_DATABASE_JSON_URL='data/database_archive.json';
-async function fetchArchiveDatabaseObjects(){const response=await fetch(`${HISTORY_DATABASE_JSON_URL}?v=${Date.now()}`,{cache:'no-store'});if(!response.ok)throw new Error(`歷史資料庫回應失敗：${response.status}`);const data=await response.json();if(!Array.isArray(data?.rows))throw new Error('歷史資料庫缺少 rows');return data.rows}
+async function fetchArchiveDatabaseObjects(){const data=(await sessionRead('sessionDataFile',{file:'database_archive'})).data;if(!Array.isArray(data?.rows))throw new Error('歷史資料庫缺少 rows');return data.rows}
 function isCaseId_(value){return /^\d{8}$/.test(String(value||'').trim())}
 function caseIdMonthRange(date){
   const yy=date.getFullYear()%100, month=date.getMonth()+1, prefix=yy*100+month;
@@ -13874,84 +13875,100 @@ function publishDatabaseRefresh(action,data={}){
   try{localStorage.setItem(databaseRefreshStorageKey,JSON.stringify(message))}catch(error){}
   if('BroadcastChannel' in window){try{const channel=new BroadcastChannel(databaseRefreshChannelName);channel.postMessage(message);channel.close()}catch(error){}}
 }
+async function sessionRead(action,payload={}){
+  const token=currentEditorToken;if(!token)throw new Error('請先登入才能查看');
+  const response=await fetch(apiUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action,...payload,editorToken:token}),cache:'no-store'});
+  const data=await response.json();
+  if(token!==currentEditorToken)throw new Error('登入狀態已變更');
+  if(!data||data.ok===false){const err=new Error(data?.error||'資料讀取失敗');err.reason=data?.reason;if(['TOKEN_EXPIRED','ACCOUNT_DISABLED'].includes(err.reason))endDataSession(err.reason);throw err}
+  return data;
+}
 async function sheetApi(action,payload={}){
+  const exempt=['verifyToken','logout','googleLogin','login'];
+  if(!currentEditorToken&&!exempt.includes(action))throw new Error('請先登入才能查看');
+  if(currentEditorToken&&!payload.editorToken)payload={...payload,editorToken:currentEditorToken};
+  const token=payload.editorToken;
+  try{const result=await sheetApiImpl(action,payload);if(token&&action!=='verifyToken'&&action!=='logout'&&token!==currentEditorToken)throw new Error('登入狀態已變更');return result}
+  catch(err){if(token&&token===currentEditorToken&&['TOKEN_EXPIRED','ACCOUNT_DISABLED'].includes(err.reason))endDataSession(err.reason);throw err}
+}
+async function sheetApiImpl(action,payload={}){
   if(!apiUrl) throw new Error('尚未設定 Cloudflare Worker API 網址');
   payload = withSheetTarget(payload);
   if(['listReels','toggleReelReaction','addReelComment'].includes(action)){
     const data=await writeToSheetByJsonp({action,...payload},20000,action==='listReels'?'限時動態載入逾時':'限時動態回應同步逾時');
-    if(!data.ok)throw new Error(data.error||'限時動態同步失敗');
+    if(!data.ok)throw Object.assign(new Error(data.error||'限時動態同步失敗'),{reason:data.reason});
     if(data.action!==action)throw new Error(`Cloudflare Worker 尚未支援 ${action}`);
     return data;
   }
   if(action==='createFlatProject'){
     const data=await writeToSheetByJsonp({action,...payload});
-    if(!data.ok)throw new Error(data.error||'新專案寫入失敗');
+    if(!data.ok)throw Object.assign(new Error(data.error||'新專案寫入失敗'),{reason:data.reason});
     if(data.action!==action)throw new Error('Cloudflare Worker 尚未回傳新專案寫入結果');
     publishDatabaseRefresh(action,data);return data;
   }
   if(action==='googleLogin'){
     const data=await googleLoginByFrame(payload.credential||payload.idToken||'');
-    if(!data.ok)throw new Error(data.error||'Google 登入失敗');
+    if(!data.ok)throw Object.assign(new Error(data.error||'Google 登入失敗'),{reason:data.reason});
     if(data.action!==action)throw new Error('Cloudflare Worker 尚未回傳 Google 登入結果');
     return data;
   }
   if(action==='verifyToken'||action==='logout'){
     const data=await writeToSheetByJsonp({action,...payload},20000,`${action==='verifyToken'?'登入狀態驗證':'登出'}沒有回應，請稍後再試。`);
-    if(!data.ok)throw new Error(data.error||`${action} 失敗`);
+    if(!data.ok)throw Object.assign(new Error(data.error||`${action} 失敗`),{reason:data.reason});
     if(data.action!==action)throw new Error(`Cloudflare Worker 尚未支援 ${action}`);
     return data;
   }
   if(action==='saveUserSettings'){
     const data=await postToSheetByFrame({action,...payload,_requireResponse:true,_timeoutMs:30000,_timeoutMessage:'個人設定寫入逾時，請稍後再試。'});
-    if(!data.ok)throw new Error(data.error||'個人設定寫入失敗');
+    if(!data.ok)throw Object.assign(new Error(data.error||'個人設定寫入失敗'),{reason:data.reason});
     if(data.action!==action)throw new Error('Cloudflare Worker 尚未回傳個人設定寫入結果');
     return data;
   }
   if(action==='updateModificationConfirm'){
     const data=await writeToSheetByJsonp({action,...payload},60000,'確認修正日寫入逾時，請稍後重新整理確認。');
-    if(!data.ok)throw new Error(data.error||'確認修正日寫入失敗');
+    if(!data.ok)throw Object.assign(new Error(data.error||'確認修正日寫入失敗'),{reason:data.reason});
     if(data.action!==action)throw new Error('Cloudflare Worker 尚未支援確認修正日寫入');
     return data;
   }
   if(action==='removeCaseDesignImage'){
     const data=await writeToSheetByJsonp({action,...payload},30000,'刪除圖片逾時，請稍後重新整理確認。');
-    if(!data.ok)throw new Error(data.error||'刪除圖片失敗');
+    if(!data.ok)throw Object.assign(new Error(data.error||'刪除圖片失敗'),{reason:data.reason});
     if(data.action!==action)throw new Error('Cloudflare Worker 尚未支援刪除案件設計圖');
     return data;
   }
 	  if(action==='addModificationRecord'){
 	    const data=await postToSheetByFrame({action,...payload,_requireResponse:true,_timeoutMs:60000,_timeoutMessage:'修改紀錄寫入較慢，請稍後重新整理確認。'});
-	    if(!data.ok)throw new Error(data.error||'修改紀錄寫入失敗');
+	    if(!data.ok)throw Object.assign(new Error(data.error||'修改紀錄寫入失敗'),{reason:data.reason});
 	    if(data.action!==action)throw new Error('Cloudflare Worker 尚未支援修改紀錄寫入');
     return data;
   }
   if(action==='uploadDesignerImage'){
 	    const data=await postToSheetByFrame({action,...payload,_requireResponse:true});
-	    if(!data.ok)throw new Error(data.error||'照片上傳失敗');
+	    if(!data.ok)throw Object.assign(new Error(data.error||'照片上傳失敗'),{reason:data.reason});
 	    if(data.action!==action)throw new Error('圖片上傳服務尚未回傳照片上傳結果');
 	    return data;
 	  }
 	  if(action==='reportIssue'){
 	    const data=await writeToSheetByJsonp({action,...payload},20000,'問題回報寫入逾時，請稍後再試。');
-	    if(!data.ok)throw new Error(data.error||'問題回報送出失敗');
+	    if(!data.ok)throw Object.assign(new Error(data.error||'問題回報送出失敗'),{reason:data.reason});
 	    if(data.action!==action)throw new Error('Cloudflare Worker 尚未支援問題回報');
 	    return data;
 	  }
 	  if(action==='listIssueReports'){
 	    const data=await writeToSheetByJsonp({action,...payload},5000,'回報列表讀取逾時');
-	    if(!data.ok)throw new Error(data.error||'回報列表讀取失敗');
+	    if(!data.ok)throw Object.assign(new Error(data.error||'回報列表讀取失敗'),{reason:data.reason});
 	    if(data.action!==action)throw new Error('Cloudflare Worker 尚未支援回報列表');
 	    return data;
 	  }
 	  if(action==='updateIssueReportStatus'){
 	    const data=await writeToSheetByJsonp({action,...payload},15000,'回報狀態同步逾時，請稍後再試。');
-	    if(!data.ok)throw new Error(data.error||'回報列表同步失敗');
+	    if(!data.ok)throw Object.assign(new Error(data.error||'回報列表同步失敗'),{reason:data.reason});
 	    if(data.action!==action)throw new Error(`Cloudflare Worker 尚未支援 ${action}`);
 	    return data;
 	  }
 	  if(action==='add'||action==='batchAdd'){
     const data=await writeCreateToSheet(action,payload);
-    if(!data.ok)throw new Error(data.error||(action==='batchAdd'?'批次新增失敗':'新增失敗'));
+    if(!data.ok)throw Object.assign(new Error(data.error||(action==='batchAdd'?'批次新增失敗':'新增失敗')),{reason:data.reason});
     publishDatabaseRefresh(action,data);return data;
   }
 	  if(action==='update'||action==='batchUpdate'){
@@ -13960,7 +13977,7 @@ async function sheetApi(action,payload={}){
     const data=payloadLength<6500
       ? await writeToSheetByJsonp(writePayload,30000,action==='batchUpdate'?'批次編輯寫入較慢，正在改用備援方式。':'編輯寫入較慢，正在改用備援方式。').catch(()=>postToSheet(writePayload))
       : await postToSheet(writePayload);
-    if(!data.ok)throw new Error(data.error||(action==='batchUpdate'?'批次更新失敗':'更新失敗'));
+    if(!data.ok)throw Object.assign(new Error(data.error||(action==='batchUpdate'?'批次更新失敗':'更新失敗')),{reason:data.reason});
     publishDatabaseRefresh(action,data);return data;
   }
   if(action==='list')throw new Error('database 案件列表僅允許直接讀取 JSON');
@@ -14047,7 +14064,7 @@ async function readActionWithFrameFallback(payload,timeoutMs=20000,timeoutMessag
 }
 async function googleLoginByPost(payload,timeoutMessage='Google 登入驗證沒有回應。請按「測試連線」檢查 Cloudflare Worker。',timeoutMs=20000){
   const data=await appsScriptPost(payload,timeoutMs);
-  if(!data.ok)throw new Error(data.error||'Google 登入失敗');
+  if(!data.ok)throw Object.assign(new Error(data.error||'Google 登入失敗'),{reason:data.reason});
   if(data.action!==payload.action)throw new Error('Cloudflare Worker 尚未回傳 Google 登入結果');
   return data;
 }
@@ -14194,6 +14211,7 @@ function runQueuedSheetLoad(){
 }
 function refreshOpenModificationViews(){refreshOpenRevisionModal($('#revisionModal')?.dataset?.caseId); refreshOpenCaseDetail?.($('#caseDetailModal')?.dataset?.caseId)}
 async function loadSheet({full=false,background=false,quick=false,forceFresh=false}={}){
+  if(!isLoggedIn())return false;
   if(loadingSheet)return queueSheetLoad({full,background,quick,forceFresh});
   loadingSheet=true;
   try{
@@ -15150,7 +15168,7 @@ function enqueueInlineWrite(task){
 function hasPriorityWritePending(){return inlineWritePending>0||updatingCells.size>0}
 function backgroundRefreshInteractionActive(){const recentlyTyping=Date.now()-lastBackgroundRefreshInputAt<1500; return document.hidden||recentlyTyping||Boolean(document.querySelector('.login-modal:not([hidden]),.field-popover:not([hidden]),.multi-filter[open]'))}
 function refreshLatestInBackground(){
-  if(document.hidden)return;/* 分頁在背景時不輪詢，節省 Cloudflare Workers 免費額度 */
+  if(!isLoggedIn()||document.hidden)return;/* 分頁在背景時不輪詢，節省 Cloudflare Workers 免費額度 */
   if(!apiUrl||editingId||hasPriorityWritePending()||backgroundRefreshInteractionActive())return;
   const now=Date.now(), full=now-lastFullBackgroundRefreshAt>=backgroundFullRefreshMs;
   if(full)lastFullBackgroundRefreshAt=now;
@@ -15188,7 +15206,7 @@ function restoreOpenGmailEditorFocus({onlyIfLost=false}={}){
   selection.addRange(range);
 }
 function refreshWhenPageReturns(){
-  if(!apiUrl||document.hidden)return;
+  if(!isLoggedIn()||!apiUrl||document.hidden)return;
   clearTimeout(returnRefreshTimer);
   returnRefreshTimer=setTimeout(()=>{
     const now=Date.now();
@@ -15618,7 +15636,7 @@ function saveLoginPreference(account,password,remember){localStorage.setItem('de
 function showLoginModal(message='',{skipGoogleInit=false}={}){closeFilters(); const modal=$('#loginModal'), password=$('#loginPassword'), adminPanel=$('#adminLoginPanel'); if(!modal)return; modal.hidden=false; password.value=''; if(adminPanel&&!message)adminPanel.hidden=true; if(!message)setGoogleLoginEmail(''); setLoginNote(message||'請使用 @emctaipei.com 公司 Email 登入。'); if(!skipGoogleInit)initGoogleLogin(); setTimeout(()=>$('#loginSubmit')?.focus?.(),50)}
 function hideLoginModal(){const modal=$('#loginModal'), password=$('#loginPassword'), adminPanel=$('#adminLoginPanel'); if(!modal)return; modal.hidden=true; password.value=''; if(adminPanel)adminPanel.hidden=true; setLoginNote('請使用 @emctaipei.com 公司 Email 登入。')}
 function resetGoogleLoginState(account=currentEditorAccount,{revoke=false}={}){try{window.google?.accounts?.id?.disableAutoSelect?.(); if(revoke&&account)window.google?.accounts?.id?.revoke?.(loginAccountFull(account),()=>{})}catch(err){console.warn('Google 登入狀態清除失敗',err)} sessionStorage.removeItem('designRequestGoogleLoginState'); localStorage.removeItem('designRequestSavedAccount'); localStorage.removeItem('designRequestSavedPassword'); localStorage.removeItem('designRequestRememberLogin')}
-function isExpiredEditorSessionError(error){return /TOKEN_EXPIRED|登入狀態已失效|token.*expired/i.test(String(error?.message||error||''))}
+function isExpiredEditorSessionError(error){return /TOKEN_EXPIRED|ACCOUNT_DISABLED|登入狀態已失效|token.*expired/i.test(String(error?.reason||error?.message||error||''))}
 async function verifyStoredEditorToken(){
   const token=currentEditorToken||pendingEditorSession.token;
   if(!token){clearLoginAuthState();updateLoginUi();return false}
@@ -15626,6 +15644,7 @@ async function verifyStoredEditorToken(){
   try{
     const data=await sheetApi('verifyToken',{editorToken:token});
     if(!data?.ok||!data?.user)throw new Error(data?.error||'TOKEN_EXPIRED');
+    if(editorSessionValue('designRequestEditorToken')!==token)return false;
     console.info('[登入狀態驗證成功]',{account:data.account||data.email,user:data.user,appBuildVersion});
     currentEditor=pendingEditorSession.user||data.user||'';
     currentEditorDisplayName=pendingEditorSession.displayName||remoteDisplayName(data.settings)||currentEditor;
@@ -15637,9 +15656,10 @@ async function verifyStoredEditorToken(){
     loginEditor(data.user,token,data.settings,data.account||data.email||currentEditorAccount);
     return true;
   }catch(err){
+    if(editorSessionValue('designRequestEditorToken')!==token)return false;
     console.warn('[登入狀態驗證失敗]',err);
     if(isExpiredEditorSessionError(err)){
-      clearLoginAuthState();applyAccountSettingsIfNeeded();updateLoginUi();render();return false;
+      endDataSession(err.reason);return false;
     }
     currentEditor=pendingEditorSession.user||currentEditor;
     currentEditorDisplayName=pendingEditorSession.displayName||currentEditorDisplayName||currentEditor;
@@ -15648,13 +15668,36 @@ async function verifyStoredEditorToken(){
     currentEditorGroup=pendingEditorSession.group||currentEditorGroup;
     currentEditorDepartment=normalizeDepartmentName(pendingEditorSession.department)||currentEditorDepartment;
     currentEditorRawGroup=pendingEditorSession.rawGroup||currentEditorRawGroup;
-    persistEditorSession();applyCurrentUserProfile();updateLoginUi();render();
+    persistEditorSession();applyCurrentUserProfile();updateLoginUi();render();loadAuthenticatedData();
     setSync('登入驗證暫時沒有回應，已保留登入狀態並稍後重試',true,5000);
     return true;
   }
 }
-async function logoutEditor(){const oldAccount=currentEditorAccount, oldToken=currentEditorToken; try{if(oldToken&&apiUrl)await sheetApi('logout',{editorToken:oldToken})}catch(err){console.warn('後端登出失敗，仍會清除前端登入狀態',err)} resetGoogleLoginState(oldAccount); currentEditor=''; currentEditorDisplayName=''; currentEditorAccount=''; currentEditorToken=''; currentEditorGroup=''; currentEditorDepartment=''; currentEditorRawGroup=''; currentAccountAvatar=''; clearEditorWindowSession(); selectedCaseIds.clear(); setGoogleLoginEmail(''); $('#batchTools').hidden=true; applyAccountSettingsIfNeeded(); applyCustomerOwnerLock(); updateLoginUi(); render(); setSync('已登出')}
-function loginEditor(user,token,settings=null,account=''){currentAccountAvatar=''; currentEditor=user; currentEditorDisplayName=remoteDisplayName(settings)||user; currentEditorAccount=account||currentEditorAccount; currentEditorToken=token||''; currentEditorGroup=remoteDesignGroup(settings)||fallbackDesignGroupForUser(user); currentEditorDepartment=remoteDepartment(settings)||currentEditorDepartment; currentEditorRawGroup=remoteRawGroup(settings)||currentEditorRawGroup; lastEditorSessionKeepAliveAt=Date.now(); persistEditorSession(); ownerTouchedByUser=false; applyCurrentUserProfile(); applyAccountSettingsIfNeeded(settings); updateLoginUi(); render(); setSync(`已登入：${currentUserDisplayName()}，已套用個人欄位與篩選設定`); const appliedAccount=currentEditorAccount, appliedUser=user, settingsRevision=accountSettingsRevision; fetchAccountSettings(appliedAccount,appliedUser).then(remoteSettings=>{if(!remoteSettings||currentEditor!==appliedUser||currentEditorAccount!==appliedAccount||accountSettingsRevision!==settingsRevision)return; applyAccountSettingsIfNeeded({...settings,...remoteSettings}); updateLoginUi(); render(); setSync(`已登入：${currentUserDisplayName()}，已同步試算表篩選設定`)}).catch(err=>console.warn('帳號篩選設定讀取失敗',err))}
+async function logoutEditor(){const token=currentEditorToken;endDataSession();if(token&&apiUrl)try{await sheetApi('logout',{editorToken:token})}catch(err){}}
+function clearSessionData(){
+  githubJsonDatabaseCache=null;githubJsonDatabaseLoadedAt=0;githubJsonDatabaseInflight=null;currentSystemAnnouncement=null;gmailThreadMessagesCache=[];recentLocalWrites.clear();scheduledThreadWatches.clear();designLists=JSON.parse(JSON.stringify(baseDesignLists));
+  rows=[];archiveRows=[];archiveRowsLoaded=false;archiveRowsLoading=false;dataReady=true;issueReports=[];issueReportsLoadId++;modificationCounts.clear();modificationRecords.clear();activeWeightRules=[];designerReels=[];designers=initialDesignerProfiles();customerDirectoryRows=[];selectedCaseIds.clear();
+  [localRowsKey,issueReportsCacheKey,designerProfilesCacheKey,recentLocalWritesKey,scheduledThreadWatchKey,'designDashboardIdentityV1'].forEach(key=>{localStorage.removeItem(key);sessionStorage.removeItem(key)});
+  document.querySelectorAll('.modal:not(#loginModal)').forEach(el=>{el.hidden=true});
+  render();renderDesigners();renderIssueReports();
+}
+function endDataSession(reason=''){
+  clearLoginAuthState();clearSessionData();updateLoginUi();
+  showLoginModal(reason==='ACCOUNT_DISABLED'?'帳號已停用，請聯絡管理者':'請先登入才能查看');setSync('請先登入才能查看');
+}
+function loadAuthenticatedData(){
+  if(!isLoggedIn())return;
+  hideLoginModal();loadDesignLists();loadDesignerRoster();loadIssueReports({background:true});loadSystemAnnouncement();
+  loadSheet({quick:true,forceFresh:true}).catch(err=>{if(isLoggedIn())setSync(err.message,true)});
+}
+window.addEventListener('storage',event=>{
+  if(event.key===editorLoggedOutKey&&event.newValue==='1'){if(isLoggedIn())endDataSession();return}
+  if(event.key==='designRequestEditorToken'&&event.newValue&&event.newValue!==currentEditorToken){
+    sessionStorage.removeItem(editorLoggedOutKey);Object.assign(pendingEditorSession,{token:event.newValue,user:localStorage.getItem('designRequestEditorUser')||'',account:localStorage.getItem('designRequestEditorAccount')||'',displayName:localStorage.getItem('designRequestEditorDisplayName')||''});
+    currentEditorToken='';clearSessionData();verifyStoredEditorToken();
+  }
+});
+function loginEditor(user,token,settings=null,account=''){queueMicrotask(loadAuthenticatedData);currentAccountAvatar=''; currentEditor=user; currentEditorDisplayName=remoteDisplayName(settings)||user; currentEditorAccount=account||currentEditorAccount; currentEditorToken=token||''; currentEditorGroup=remoteDesignGroup(settings)||fallbackDesignGroupForUser(user); currentEditorDepartment=remoteDepartment(settings)||currentEditorDepartment; currentEditorRawGroup=remoteRawGroup(settings)||currentEditorRawGroup; lastEditorSessionKeepAliveAt=Date.now(); persistEditorSession(); ownerTouchedByUser=false; applyCurrentUserProfile(); applyAccountSettingsIfNeeded(settings); updateLoginUi(); render(); setSync(`已登入：${currentUserDisplayName()}，已套用個人欄位與篩選設定`); const appliedAccount=currentEditorAccount, appliedUser=user, settingsRevision=accountSettingsRevision; fetchAccountSettings(appliedAccount,appliedUser).then(remoteSettings=>{if(!remoteSettings||currentEditor!==appliedUser||currentEditorAccount!==appliedAccount||accountSettingsRevision!==settingsRevision)return; applyAccountSettingsIfNeeded({...settings,...remoteSettings}); updateLoginUi(); render(); setSync(`已登入：${currentUserDisplayName()}，已同步試算表篩選設定`)}).catch(err=>console.warn('帳號篩選設定讀取失敗',err))}
 async function keepEditorSessionAlive(){
   if(!isLoggedIn()||isLocalPreviewToken()||document.hidden||Date.now()-lastEditorSessionKeepAliveAt<editorSessionKeepAliveMs)return false;
   lastEditorSessionKeepAliveAt=Date.now();
@@ -15666,7 +15709,7 @@ async function keepEditorSessionAlive(){
   }catch(err){
     console.warn('[登入狀態保活失敗]',err);
     if(isExpiredEditorSessionError(err)){
-      clearLoginAuthState();applyAccountSettingsIfNeeded();updateLoginUi();render();setSync('登入狀態已到期，請重新登入',true);
+      endDataSession(err.reason);
     }
     return false;
   }
@@ -16765,7 +16808,7 @@ document.addEventListener('drop',handleColumnHeaderDrop);
 document.addEventListener('dragend',handleColumnHeaderDragEnd);
 document.addEventListener('pointerdown',event=>{const handle=event.target.closest?.('.column-resize-handle'); if(handle)startColumnResize(event,handle.dataset.resizeColumn||'')});
 document.addEventListener('input',()=>{lastBackgroundRefreshInputAt=Date.now()},{capture:true});
-	applyTheme(currentTheme(),{save:false}); populateDesignSelects(); populateDesignerSelect(); populateCustomerSelect(); setRequestKind('new'); initDateSelectGroups(); resetDateSelectGroupsToToday(); applyCurrentUserProfile(); renderCollapsibleSections(); initTimelineResizer(); initTimelineDragScroll(); initCaseTableDragScroll(); initCaseTableTouchAxisLock(); initDatabaseRefreshListener(); loadDesignLists(); loadDesignerRoster(); loadIssueReports({background:true}); setTimeout(loadSystemAnnouncement,700); renderOverviewOnly(); scheduleHeavyRender(); const startSheetLoad=()=>loadSheet({quick:true,forceFresh:true}); dataReady?setTimeout(startSheetLoad,350):startSheetLoad(); handleErpRedirectReturn().then(async erpHandled=>{if(erpHandled)return true; const gmailHandled=await handleGmailOauthConnectRedirectReturn(); if(gmailHandled)return true; return handleGoogleRedirectReturn()}).then(async handled=>{if(!handled){if(pendingEditorSession.token)await verifyStoredEditorToken(); else {clearLoginAuthState(); updateLoginUi(); render()} trySavedLogin()}}); setTimeout(initGoogleLogin,600); setInterval(refreshLatestInBackground,backgroundRefreshMs); setInterval(()=>keepEditorSessionAlive(),15*60*1000); document.addEventListener('visibilitychange',()=>{if(!document.hidden){restoreOpenGmailEditorFocus({onlyIfLost:true});refreshWhenPageReturns();keepEditorSessionAlive()}}); setInterval(()=>{if(!document.hidden)loadDesignerRoster({background:true})},60000); setInterval(()=>{if(!document.hidden)loadIssueReports({background:true})},60000); setInterval(()=>renderNotifications(),60000);
+	applyTheme(currentTheme(),{save:false}); populateDesignSelects(); populateDesignerSelect(); populateCustomerSelect(); setRequestKind('new'); initDateSelectGroups(); resetDateSelectGroupsToToday(); applyCurrentUserProfile(); renderCollapsibleSections(); initTimelineResizer(); initTimelineDragScroll(); initCaseTableDragScroll(); initCaseTableTouchAxisLock(); initDatabaseRefreshListener(); renderOverviewOnly(); scheduleHeavyRender(); handleErpRedirectReturn().then(async erpHandled=>{if(erpHandled)return true; const gmailHandled=await handleGmailOauthConnectRedirectReturn(); if(gmailHandled)return true; return handleGoogleRedirectReturn()}).then(async handled=>{if(!handled){if(pendingEditorSession.token)await verifyStoredEditorToken(); else {endDataSession()} trySavedLogin()}}); setTimeout(initGoogleLogin,600); setInterval(refreshLatestInBackground,backgroundRefreshMs); setInterval(()=>keepEditorSessionAlive(),15*60*1000); document.addEventListener('visibilitychange',()=>{if(!document.hidden){restoreOpenGmailEditorFocus({onlyIfLost:true});refreshWhenPageReturns();keepEditorSessionAlive()}}); setInterval(()=>{if(!document.hidden)loadDesignerRoster({background:true})},60000); setInterval(()=>{if(!document.hidden)loadIssueReports({background:true})},60000); setInterval(()=>renderNotifications(),60000);
 
 /* ───── 自動更新（2026-09-30）：大家常常整天開著這個頁面，不會自己按重新整理 ─────
  * 每 3 分鐘（切回分頁時也會）用 HEAD 問一次首頁的 ETag，跟載入當下的比：不一樣就是有新版上線。

@@ -119,21 +119,6 @@
     if (path === 'json_upload.html' && new URLSearchParams(location.search).get('mode') === 'user') return 'avatar_upload';
     return PAGE_CATALOG.find(item => item.path === path)?.key || '';
   }
-  function databaseUrl() {
-    const current = new URL(location.href);
-    const depth = /\/upload\//.test(current.pathname) ? '../' : '';
-    return new URL(`${depth}backend/data/db.json`, current).href;
-  }
-  async function fetchDatabase() {
-    if (global.fetchGithubJsonDatabase && typeof global.fetchGithubJsonDatabase === 'function') {
-      lastDatabase = await global.fetchGithubJsonDatabase({ fresh: true });
-      return lastDatabase;
-    }
-    const response = await fetch(`${databaseUrl()}?access=${Date.now()}`, { cache: 'no-store', credentials: 'omit' });
-    if (!response.ok) throw new Error(`權限資料讀取失敗：HTTP ${response.status}`);
-    lastDatabase = await response.json();
-    return lastDatabase;
-  }
   function accessApiUrl() {
     const query = new URLSearchParams(location.search).get('api') || '';
     const meta = document.querySelector('meta[name="design-api-url"]')?.content || '';

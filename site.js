@@ -90,7 +90,7 @@
     const paintHero=()=>{heroFrameOn=!(heroCfg&&heroCfg.frame===false);applyHeroBg(heroValueFor(heroCfg))};
     paintHero();
     async function pullHeroCfg(){
-      try{const res=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action:'getHeroConfig'}),cache:'no-store'});const j=await res.json();
+      try{const res=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action:'getHeroConfig',editorToken:session().token}),cache:'no-store'});const j=await res.json();
         if(j&&j.ok){heroCfg=j.config||null;try{if(j.config)localStorage.setItem(HERO_KEY,JSON.stringify(j.config));else localStorage.removeItem(HERO_KEY)}catch(err){}paintHero()}}catch(err){}
     }
     const heroCanEdit=()=>loggedIn()&&(isAdminAcct()||isMachiUser());
@@ -137,8 +137,8 @@
       document.body.appendChild(back);
     }
     document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#heroEdit'))openHeroEditor()});
-    setTimeout(()=>{pullHeroCfg();syncHeroEdit()},0);
-    setInterval(()=>{if(!document.hidden){pullHeroCfg()}},30*60*1000);
+    setTimeout(()=>{if(session().token)pullHeroCfg();syncHeroEdit()},0);
+    setInterval(()=>{if(!document.hidden&&session().token){pullHeroCfg()}},30*60*1000);
     const COL_ORDER_KEY='v5ColOrder',COL_STATUSES=COLUMNS.map(c=>c.status);
     let colOrderSynced=null;
     const cleanColOrder=list=>{const seen=new Set();return (Array.isArray(list)?list:[]).filter(s=>COL_STATUSES.includes(s)&&!seen.has(s)&&seen.add(s))};
@@ -194,9 +194,11 @@
     const session=()=>({token:sessionValue('designRequestEditorToken'),user:sessionValue('designRequestEditorUser'),name:sessionValue('designRequestEditorDisplayName')||sessionValue('designRequestEditorUser'),account:sessionValue('designRequestEditorAccount')});
     const loggedIn=()=>{const s=session();return Boolean(s.token&&(s.user||s.name))};
     async function api(action,payload={}){
-      const res=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action,...payload,editorToken:session().token}),cache:'no-store'});
+      const token=session().token;if(!token&&!['login','googleLogin'].includes(action))throw new Error('請先登入才能查看');
+      const res=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action,...payload,editorToken:token}),cache:'no-store'});
       const data=await res.json();
-      if(!data||data.ok===false){const err=new Error(data?.error||'操作失敗');err.reason=data?.reason;throw err}
+      if(token&&token!==session().token)throw new Error('登入狀態已變更');
+      if(!data||data.ok===false){const err=new Error(data?.error||'操作失敗');err.reason=data?.reason;if(token&&['TOKEN_EXPIRED','ACCOUNT_DISABLED'].includes(err.reason))clearSession(err.reason);throw err}
       return data;
     }
     function toast(message,error=false){const el=$('toast');el.textContent=message;el.classList.toggle('error',error);el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),error?5200:3200)}
@@ -266,13 +268,13 @@
       /* 等級先用上次記下的分數立刻顯示，再讀只有幾百 bytes 的 designer_levels.json 更新；讀不到才退回下載整份歷史快照。 */
       try{const c=JSON.parse(localStorage.getItem('v5Levels')||'null');if(c&&typeof c==='object'){state.archive=Object.fromEntries(DESIGNERS.map(n=>[n,Number(c[n])||0]));renderTeam()}}catch(err){}
       try{
-        const res=await fetch('data/designer_levels.json',{cache:'no-cache'});if(!res.ok)throw Error(res.status);
-        const scores=(await res.json()).scores||{};const totals=Object.fromEntries(DESIGNERS.map(n=>[n,Number(scores[n.toLowerCase()])||0]));
+        const payload=(await api('sessionDataFile',{file:'designer_levels'})).data;
+        const scores=payload.scores||{};const totals=Object.fromEntries(DESIGNERS.map(n=>[n,Number(scores[n.toLowerCase()])||0]));
         state.archive=totals;try{localStorage.setItem('v5Levels',JSON.stringify(totals))}catch(err){}
         state.archiveLoading=false;renderTeam();return;
       }catch(err){}
       try{
-        const res=await fetch('data/database_archive.json',{cache:'no-cache'});const payload=await res.json();
+        const payload=(await api('sessionDataFile',{file:'database_archive'})).data;
         const totals=Object.fromEntries(DESIGNERS.map(n=>[n,0])),nameMap=Object.fromEntries(DESIGNERS.map(n=>[n.toLowerCase(),n]));
         const num=v=>{const n=Number(String(v??'').trim());return String(v??'').trim()!==''&&Number.isFinite(n)?n:null};
         const year=row=>{for(const k of ['開始日期','結束日期','填單時間','時間標記']){const m=String(row[k]||'').match(/(20\d{2})/);if(m)return +m[1]}const m=String(row['案件編號']||'').match(/^(\d{2})/);return m?2000+ +m[1]:0};
@@ -305,6 +307,7 @@
       </div>`;
     }
     function renderTeam(){
+      if(!session().token){$('team').innerHTML='';return}
       const team=$('team'),openName=team.querySelector('.member.is-open')?.dataset.name||'';
       const anySay=DESIGNERS.some(n=>{const q=state.people[n],st=q&&q.status||'',aw=Boolean(st)&&!WORKING.has(st),z=state.pixAvatars&&state.pixAvatars[n];return !aw&&z&&z.message});
       team.innerHTML=DESIGNERS.map(name=>{
@@ -1068,7 +1071,7 @@
     const WALL_INDEX_YEARS=[2026];
     function wallLoadIndex(){
       if(state.worksIdx!==undefined)return;state.worksIdx=null;
-      Promise.all(WALL_INDEX_YEARS.map(y=>fetch('data/works/'+y+'.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null))).then(list=>{
+      Promise.all(WALL_INDEX_YEARS.map(y=>api('sessionDataFile',{file:'works/'+y}).then(r=>r.data).catch(()=>null))).then(list=>{
         state.worksIdx=list.filter(Boolean);
         if(state.worksIdx.length&&state.view==='wall'){state.wallItems=wallShuffle(wallBuild());renderWallPage()}
       });
@@ -1415,7 +1418,7 @@
     }
     function updateRail(){syncHeroEdit();renderRailExtra();try{updateProjBadge()}catch(e){}setTimeout(()=>{try{if(innerWidth<=720){const a=document.querySelector('.rail .is-active');if(a)a.scrollIntoView({inline:'center',block:'nearest'})}}catch(err){}},0);const active=state.view==='settings'?'settings':state.view==='projects'?'projects':(['board','form','mail','detail','universe','arena'].includes(state.view)?(state.home==='projects'&&state.view!=='form'&&state.view!=='mail'?'projects':'board'):'');document.querySelectorAll('[data-nav]').forEach(b=>{const on=b.dataset.nav===active;b.classList.toggle('is-active',on);on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')})}
     const KEEP_VIEWS=['universe','arena','projects','calendar','assign','notes','wall','issues','links'];
-    function show(view){const pv=state.view;try{if(state.restored)sessionStorage.setItem('v5LastView',KEEP_VIEWS.includes(view)?view:'')}catch(err){}if(view==='universe')setTimeout(openPendingStory,0);state.tlLeft=null;if(view==='universe'||pv==='universe'||view==='form'||view==='mail'||view==='arena'||pv==='arena'){window.scrollTo(0,0)}if(view==='board'&&pv!=='board'){window.scrollTo(0,0);/* 回首頁：綠底收成只剩下拉列，畫面停在「最新案件列表」標題 */setTimeout(()=>{$('team')?.classList.add('is-collapsed');setTimeout(()=>{const h=document.querySelector('.section-head');if(h&&state.view==='board')window.scrollTo(0,Math.max(0,h.getBoundingClientRect().top+window.scrollY-86))},560)},0)}else if(view==='board'){$('team')?.classList.remove('is-collapsed')}
+    function show(view){if(view!=='login'&&!session().token){state.back=view;view='login'}const pv=state.view;try{if(state.restored)sessionStorage.setItem('v5LastView',KEEP_VIEWS.includes(view)?view:'')}catch(err){}if(view==='universe')setTimeout(openPendingStory,0);state.tlLeft=null;if(view==='universe'||pv==='universe'||view==='form'||view==='mail'||view==='arena'||pv==='arena'){window.scrollTo(0,0)}if(view==='board'&&pv!=='board'){window.scrollTo(0,0);/* 回首頁：綠底收成只剩下拉列，畫面停在「最新案件列表」標題 */setTimeout(()=>{$('team')?.classList.add('is-collapsed');setTimeout(()=>{const h=document.querySelector('.section-head');if(h&&state.view==='board')window.scrollTo(0,Math.max(0,h.getBoundingClientRect().top+window.scrollY-86))},560)},0)}else if(view==='board'){$('team')?.classList.remove('is-collapsed')}
       if((view==='projects'||view==='board')&&pv!==view)state.cardEnter=true;
       state.view=view;
       document.body.classList.toggle('no-hero',view==='arena'||view==='projects'||view==='login'||view==='settings'||view==='thread'||view==='owner'||view==='issues'||view==='links'||view==='wall'||view==='notes'||view==='assign'||view==='calendar'||view==='outfit'||(view==='detail'&&state.home==='projects')||(innerWidth<=720&&view!=='board'&&view!=='universe'));
@@ -4276,7 +4279,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       setTimeout(mountGoogle,0);
       $('stage').innerHTML=`<div class="login-page">
         <img class="lp-logo" src="assets/EMC_design_logo.svg" alt="EMC 設計部">
-        <h2>登入設計需求系統</h2><p class="lp-sub">請使用公司帳號登入（@emctaipei.com；呈鈺顧問用 @jadeit.cc）</p>
+        <h2>登入設計需求系統</h2><p class="lp-sub">請先登入才能查看。<br>請使用公司帳號登入（@emctaipei.com；呈鈺顧問用 @jadeit.cc）</p>
         ${isStandaloneApp()?(login.busy?'<div class="gsi-slot" id="gsiBtn"><div class="lp-note">登入中…</div></div>':'<button type="button" class="lp-google" data-lp="google">使用 Google 帳號登入</button><div id="gsiBtn" hidden></div>'):`<div class="gsi-slot" id="gsiBtn">${login.busy?'<div class="lp-note">登入中…</div>':''}</div>`}
         <button type="button" class="lp-toggle" data-lp="google">Google 按鈕沒反應？改用彈出視窗登入</button>
         <button type="button" class="lp-toggle" data-lp="toggle">${login.showPw?'收起密碼登入':'改用密碼登入'}</button>
@@ -4295,9 +4298,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     function finishLogin(data){
       if(!data||!data.token||!data.user)throw new Error(data?.error||'登入沒有完成驗證');
       saveSession(data);refreshAccess();login.busy=false;login.pwBusy=false;login.error='';
-      const back=state.back;state.back='';
       afterLogin();
-      if(state.view==='login')show(back&&back!=='login'?back:state.home);
     }
     const isStandaloneApp=()=>{try{return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches}catch(err){return false}};
     /* 整頁跳轉登入回來：網址 #id_token=...&state=...，state 要跟出發前存的一致才採用 */
@@ -4375,21 +4376,31 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       if(menuHtml){if(!host){host=document.createElement('div');host.id='loginMenuHost';document.body.appendChild(host)}host.innerHTML=menuHtml}else if(host)host.remove();
       $('promptHint').textContent=on?'':'登入後才能新增設計需求（點左下角頭像登入）';
     }
-    async function logout(){
-      state.loginMenu=false;
-      try{if(session().token)await api('logout')}catch(err){console.warn('後端登出失敗，仍會清除本機登入狀態',err)}
-      try{localStorage.removeItem('v5SessionBackup');SESSION_KEYS.forEach(k=>{localStorage.removeItem(k);sessionStorage.removeItem(k)});localStorage.setItem('designRequestEditorLoggedOut','1');sessionStorage.setItem('designRequestEditorLoggedOut','1')}catch(err){}
-      refreshAccess();renderLogin();updateRail();if(state.view==='form'||state.editing)rerender();refreshView();toast('已登出');
+    function clearSession(reason){
+      if(!session().token&&state.view==='login'&&!state.activeToken)return;
+      try{localStorage.removeItem('v5SessionBackup');SESSION_KEYS.forEach(k=>{localStorage.removeItem(k);sessionStorage.removeItem(k)});localStorage.setItem('designRequestEditorLoggedOut','1');sessionStorage.setItem('designRequestEditorLoggedOut','1');['v5Levels','v5PixAvCache','v5AvSnapMap','designDashboardIdentityV1'].forEach(k=>localStorage.removeItem(k))}catch(err){}
+      if(state.view!=='login')state.back=state.view;document.dispatchEvent(new Event('machi:logout'));state.activeToken='';Object.assign(state,{rows:[],settings:[],customers:[],weights:[],permissions:[],annRows:[],delReq:[],people:{},avatars:new Map(),mods:new Map(),archive:null,levelConfig:null,worksIdx:undefined,wallItems:null,pixAvatars:null,avatarSnap:null,officeJson:'',officeLoaded2:false,dbRev:0,dbStamp:undefined,loaded:true,form:null,mail:null,thread:null,editRow:null,editing:false,loginMenu:false});
+      state.localRows.clear();state.edits.clear();state.lb=[];issues.list=[];issues.loaded=false;links.list=[];links.loaded=false;dcCal.cache.clear();sched.items=[];sched.loaded=false;Object.assign(st2,{loaded:false,display:'',avatar:'',nicknames:[],templates:[],presets:[]});document.getElementById('asHelper')?.remove();
+      document.querySelectorAll('dialog[open]').forEach(el=>el.close());document.querySelectorAll('.modal,.nc-back,.ai-modal').forEach(el=>{el.hidden=true});
+      $('team').innerHTML='';fillClients();refreshAccess();renderLogin();show('login');
+      if(reason)toast(reason==='ACCOUNT_DISABLED'?'帳號已停用，請聯絡管理者':'登入已過期，請重新登入',true);
     }
-    function afterLogin(){
-      state.loginMenu=false;renderLogin();updateRail();
-      if(!loggedIn())return; FILT.home.synced=null;FILT.projects.synced=null;pullFilters(true);
+    async function logout(){
+      const token=session().token;clearSession();toast('已登出');
+      if(token)try{await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action:'logout',editorToken:token}),cache:'no-store'})}catch(err){}
+    }
+    async function afterLogin(){
+      if(!loggedIn()){if(state.view!=='login')clearSession();return}
+      const token=session().token;if(state.activeToken===token)return;state.activeToken=token;
+      state.loginMenu=false;renderLogin();updateRail();FILT.home.synced=null;FILT.projects.synced=null;
+      await loadDatabase();if(token!==session().token)return;
+      document.dispatchEvent(new Event('visibilitychange'));loadOffice();pullHeroCfg();pullFilters(true);refreshAccess();
+      const back=state.back;state.back='';if(state.view==='login')show(back&&!['login','form','mail','thread'].includes(back)?back:state.home);
       toast(`已登入：${session().name||session().user}`);setTimeout(dutyRemind,1500);
-      if(state.pendingStart){const client=state.pendingStart;state.pendingStart='';state.form=newForm(client);show('form');return}
-      if(state.view==='form'||state.editing){readRowsSafe();rerender()}
+      if(state.pendingStart){const client=state.pendingStart;state.pendingStart='';state.form=newForm(client);show('form')}
     }
     window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.type==='v5-login')afterLogin()});
-    window.addEventListener('storage',e=>{if(e.key==='v5LoginDone'||e.key==='designRequestEditorToken')afterLogin()});
+    window.addEventListener('storage',e=>{if(['v5LoginDone','designRequestEditorToken','designRequestEditorLoggedOut'].includes(e.key)){if(e.key==='designRequestEditorLoggedOut'&&e.newValue!=='1')return;if(e.key==='designRequestEditorToken'&&e.newValue&&localStorage.getItem('designRequestEditorLoggedOut')!=='1')sessionStorage.removeItem('designRequestEditorLoggedOut');if(!session().token)clearSession();else afterLogin()}});
 
     /* ---------- 新增客戶別（跟現行系統同一個用法：輸入名稱，Worker 建立） ---------- */
     /* ---------- 設計部行事曆 ---------- */
@@ -4850,13 +4861,11 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
 
     /* ---------- 資料 ---------- */
     async function loadDatabase(background,viaWorker){
+      if(!session().token)return;
       try{
-        /* 收到後端「有新版本」的推送時，直接向後端要最新資料（不必等 GitHub Pages 重新發布）；失敗就退回讀 db.json */
-        let db=null;
-        /* 背景輪詢先只問「目前版本號」（極小的回應、後端不用解析整份資料庫）；沒有新版本就直接結束，不下載、不解析 1.2 MB 的 JSON */
-        if(background&&!viaWorker&&state.dbRev){try{const rr=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action:'publicRevision'}),cache:'no-store'});const rj=await rr.json();if(rj&&rj.ok&&rj.revision){if(Number(rj.revision)<=state.dbRev)return;viaWorker=true}}catch(err){}}
-        if(viaWorker){try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action:'publicDatabase',since:state.dbRev}),cache:'no-store'});const j=await r.json();if(j&&j.ok){if(j.unchanged)return;db=j.database}}catch(err){}}
-        if(!db){const res=await fetch('backend/data/db.json',{cache:'no-cache'});db=await res.json()}
+        const result=await api('sessionDatabase',background&&state.dbRev?{since:state.dbRev}:{});
+        if(result.unchanged)return;
+        const db=result.database;if(!db)throw new Error('資料庫回應不完整');
         const t=db.tables||{};
         const rev=Number(db.revision)||0,stamp0=String(db.updatedAt||'');
         if(background&&state.dbStamp!==undefined){if(rev<state.dbRev||(rev===state.dbRev&&stamp0===state.dbStamp))return}
@@ -4872,7 +4881,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         const stamp=new Date(db.updatedAt||Date.now());
         state.syncText=`資料更新：${stamp.toLocaleString('zh-TW',{timeZone:'Asia/Taipei',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})}`;
         fillClients();try{updateProjBadge()}catch(e){}checkNtToast();
-      }catch(err){console.warn('案件資料讀取失敗',err);if(background)return;state.loaded=true;state.syncText='案件資料讀取失敗，請重新整理'}
+      }catch(err){if(!session().token)return;console.warn('案件資料讀取失敗',err);if(background)return;state.loaded=true;state.syncText='案件資料讀取失敗，請重新整理'}
       if(background&&bgBusy()){state.dirty=true;return}
       state.dirty=false;
       keepScroll(()=>{if(state.view==='board')renderBoard();else if(state.view==='projects')renderProjects()});renderTeam();renderLogin();try{annSync()}catch(e){}
@@ -4944,9 +4953,9 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       }catch(err){}
     }
     async function loadOffice(){
+      if(!session().token)return;
       try{
-        const res=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action:'pixelOfficeState'}),cache:'no-store'});
-        const data=await res.json();state.officeLoaded=true;
+        const data=await api('pixelOfficeState');state.officeLoaded=true;
         if(data&&data.ok){const snapBefore=JSON.stringify(state.avatarSnap||{});state.avatarSnap=data.avatars||state.avatarSnap||{};try{localStorage.setItem('v5AvSnapMap',JSON.stringify(state.avatarSnap))}catch(err){}if(JSON.stringify(state.avatarSnap)!==snapBefore){try{renderLogin()}catch(err){}/* 個人形象快照到了：側邊欄頭像跟著換 */try{applySnapshots();if(state.loaded){if(state.view==='detail'){if(!state.editing)keepScroll(refreshView)}else if(state.view==='board'||state.view==='projects'){if(bgBusy())state.dirty=true;else keepScroll(refreshView)}}}catch(err){}/* 卡牌比快照清單先畫好時，清單到了要重畫，頭像才不會停在字首 */}const oj=JSON.stringify([data.people,data.levels]);if(oj===state.officeJson&&state.officeLoaded2)return;state.officeJson=oj;state.officeLoaded2=true;state.people=Object.fromEntries((data.people||[]).map(p=>[p.name,p]));mergeOfficeIntoAvatars(data);if(data.levels&&data.levels.ok)state.levelConfig=data.levels;renderTeam()}
       }catch(err){console.warn('像素辦公室狀態讀取失敗',err);if(!state.officeLoaded){state.officeLoaded=true;renderTeam()}}
     }
@@ -4957,8 +4966,8 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     (()=>{let last=window.scrollY,lock=0,up=0;/* 往上滑要累積距離才算（慢慢滑每次事件只動幾 px，單次比較永遠不夠），回到頂端附近一定展開；鎖定期間也要更新位置，不然解鎖後第一次比較會失準 */window.addEventListener('scroll',()=>{const y=window.scrollY;if(state.view!=='board'){last=y;up=0;return}const team=$('team');if(!team){last=y;return}const d=y-last;last=y;if(Date.now()<lock){up=0;return}if(d>0)up=0;else up-=d;const col=team.classList.contains('is-collapsed');if(!col&&d>6&&y>60){team.classList.add('is-collapsed');lock=Date.now()+450;up=0}else if(col&&(up>24||y<=60)){team.classList.remove('is-collapsed');lock=Date.now()+450;up=0}},{passive:true})})();
     /* 登入資料被其他分頁／舊網站清掉時（沒有明確登出），從備份還原 */
     try{if(!session().token&&localStorage.getItem('designRequestEditorLoggedOut')!=='1'&&sessionStorage.getItem('designRequestEditorLoggedOut')!=='1'){const bk=JSON.parse(localStorage.getItem('v5SessionBackup')||'null');if(bk&&bk.designRequestEditorToken)for(const [k,v] of Object.entries(bk)){if(v){localStorage.setItem(k,v);sessionStorage.setItem(k,v)}}}}catch(err){}
-    renderTeam();renderBoard();bindTeam();renderLogin();
-    loadDatabase();loadOffice();setTimeout(dutyRemind,3500);
+    bindTeam();renderLogin();
+    if(session().token){afterLogin()}else{state.loaded=true;show('login')}
     /* 即時推送：後端（Durable Object）用 WebSocket 通知「人物狀態／對話框／音樂／限時動態有變」，收到就馬上重讀。
        連線正常時備援輪詢拉長到 5 分鐘；斷線（或瀏覽器不支援）就維持每 60 秒。 */
     let officeTick=0;
@@ -4993,9 +5002,10 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     (function pixelPush(){
       if(!('WebSocket' in window))return;
       let ws=null,pingT=0,retry=0;
+      document.addEventListener('machi:logout',()=>{if(ws)ws.close();clearInterval(pingT)});
       const url=API.replace(/^http/i,'ws').replace(/\/api\/?$/,'')+'/ws';
       function connect(){
-        if(ws&&ws.readyState<=1)return;
+        if(!session().token||ws&&ws.readyState<=1)return;
         try{ws=new WebSocket(url)}catch(err){return}
         ws.onopen=()=>{retry=0;state.pushOk=true;clearInterval(pingT);pingT=setInterval(()=>{try{if(ws.readyState===1)ws.send('ping')}catch(err){}},25000);/* 斷線期間漏掉的更新（例如分頁在背景、電腦睡眠）重連後馬上補抓；分頁在背景也持續 ping，避免連線被閒置斷掉 */loadDatabase(true,true)};
         ws.onmessage=e=>{let m=null;try{m=JSON.parse(e.data)}catch(err){return}if(m&&m.type==='reload'){relCheck(Number(m.rel)||0);return}if(m&&m.type==='db'){if((Number(m.rev)||0)>(state.dbRev||0))loadDatabase(true,true);return}if(m&&m.type==='pixel'&&m.v!==state.pushV){state.pushV=m.v;loadOffice()}};
@@ -5020,7 +5030,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     {const o=renderProjects;renderProjects=function(){keepBoardScroll(o,this,arguments);try{applyHl()}catch(e){}try{restoreOpenCards()}catch(e){}scheduleEqualize()}}
     {const o=renderBoard;renderBoard=function(){keepBoardScroll(o,this,arguments);try{restoreOpenCards()}catch(e){}scheduleEqualize()}}
     /* 隱藏的像素辦公室小視窗：把每個人的造型頭像（帽子、眼鏡、耳機）、對話與分享的音樂傳回來，顯示在上方頭像框 */
-    window.addEventListener('message',e=>{if(e.origin!==location.origin||!e.data||e.data.type!=='pixelOfficeAvatars'||!e.data.list)return;const snapOf=k=>Boolean(state.avatarSnap&&state.avatarSnap[k]),j=JSON.stringify(Object.fromEntries(Object.entries(e.data.list).map(([k,v])=>[k,snapOf(k)?{...v,img:''}:v])));if(j===state.pixAvatarsJson)return;const ik=Object.entries(e.data.list).map(([k,v])=>snapOf(k)?'snap':(v.img||'').length+':'+(v.img||'').slice(-24)).join('|'),imgChanged=ik!==state.pixImgKey;state.pixImgKey=ik;state.pixAvatarsJson=j;state.pixAvatars=e.data.list;applySnapshots();try{const o={};Object.keys(e.data.list).forEach(k=>{const v=e.data.list[k];if(v&&/^data:image\/png/.test(v.img||''))o[k]=v.img});localStorage.setItem('v5PixAvCache',JSON.stringify(o))}catch(err){}if(!document.querySelector('.member.is-open'))renderTeam();if(imgChanged){try{renderLogin()}catch(err){}try{if(state.view==='settings'&&ownDesignerName())renderSettings()}catch(err){}if(state.view==='board'||state.view==='projects'){if(typeof bgBusy==='function'&&bgBusy())state.dirty=true;else keepScroll(refreshView)}}});
+    window.addEventListener('message',e=>{if(!session().token||e.origin!==location.origin||!e.data||e.data.type!=='pixelOfficeAvatars'||!e.data.list)return;const snapOf=k=>Boolean(state.avatarSnap&&state.avatarSnap[k]),j=JSON.stringify(Object.fromEntries(Object.entries(e.data.list).map(([k,v])=>[k,snapOf(k)?{...v,img:''}:v])));if(j===state.pixAvatarsJson)return;const ik=Object.entries(e.data.list).map(([k,v])=>snapOf(k)?'snap':(v.img||'').length+':'+(v.img||'').slice(-24)).join('|'),imgChanged=ik!==state.pixImgKey;state.pixImgKey=ik;state.pixAvatarsJson=j;state.pixAvatars=e.data.list;applySnapshots();try{const o={};Object.keys(e.data.list).forEach(k=>{const v=e.data.list[k];if(v&&/^data:image\/png/.test(v.img||''))o[k]=v.img});localStorage.setItem('v5PixAvCache',JSON.stringify(o))}catch(err){}if(!document.querySelector('.member.is-open'))renderTeam();if(imgChanged){try{renderLogin()}catch(err){}try{if(state.view==='settings'&&ownDesignerName())renderSettings()}catch(err){}if(state.view==='board'||state.view==='projects'){if(typeof bgBusy==='function'&&bgBusy())state.dirty=true;else keepScroll(refreshView)}}});
     window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.type==='pixelOfficeStoryClosed'){const br=document.getElementById('avatarBridge');if(br)br.style.cssText='position:fixed;width:320px;height:120px;right:0;bottom:0;border:0;opacity:.01;pointer-events:none;z-index:-1'}});
     window.addEventListener('message',e=>{if(e.origin!==location.origin||!e.data||e.data.type!=='pixelOfficeMusicState')return;state.musicNow=String(e.data.playing||'');state.musicLoading=String(e.data.loading||'');clearTimeout(state.musicWarn);if(state.musicLoading)state.musicWarn=setTimeout(()=>{if(state.musicLoading&&!state.musicNow)toast('瀏覽器擋住了自動播放，請再點一次音樂框')},3500);document.querySelectorAll('.member-music').forEach(b=>{const on=b.dataset.music===state.musicNow,ld=b.dataset.music===state.musicLoading;b.classList.toggle('is-playing',on);const ic=b.querySelector('.mm-ic');if(ic)ic.innerHTML=musicIcon(on,ld)})});
     window.addEventListener('load',()=>setTimeout(ensureArchive,200));/* 等級資料很小，進站就先讀，不等到滑過頭像才開始 */

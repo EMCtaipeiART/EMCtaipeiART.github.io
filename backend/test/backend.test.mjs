@@ -159,12 +159,10 @@ test('system announcement keeps only the header megaphone and centers its circul
   assert.match(html, /\.system-announcement-close\{[^}]*display:grid!important;place-items:center!important;[^}]*border-radius:50%!important/);
 });
 
-test('front end initializes weight rules before normalizing cached database rows', async () => {
+test('front end starts without cached database rows', async () => {
   const html = await readFile(new URL('../../legacy.html', import.meta.url), 'utf8');
-  assert.ok(
-    html.indexOf('let activeWeightRules=[];') < html.indexOf("let rows = (sanitizedCachedRows?.length"),
-    'activeWeightRules must be initialized before normalizeRow reads cached rows'
-  );
+  assert.match(html, /let rows = \[\];/);
+  assert.match(html, /const cachedRows = null;/);
 });
 
 test('new-case copy modal replaces the final action with a red Gmail account link', async () => {
@@ -1078,7 +1076,7 @@ test('front end does not roll back newly written rows when a stale JSON refresh 
   assert.match(html, /cachedRows\.filter\(row=>!isCaseId_\(row\.id\)\|\|authoritativeIds\.has\(String\(row\.id\)\)\)/);
   assert.match(html, /function refreshWhenPageReturns\(\)/);
   assert.match(html, /loadSheet\(\{full:true,background:true,forceFresh:true\}\)/);
-  assert.match(html, /const githubJsonDatabaseUrl = 'backend\/data\/db\.json'/);
+  assert.match(html, /sessionRead\('sessionDatabase'/);
   assert.doesNotMatch(html, /raw\.githubusercontent\.com\/EMCtaipeiART\/EMCtaipeiART\.github\.io\/main\/backend\/data\/db\.json/);
   assert.match(html, /function initDatabaseRefreshListener\(\)/);
   assert.match(html, /receiveDatabaseRefresh\(JSON\.parse\(event\.newValue\)\)/);
@@ -1264,10 +1262,12 @@ test('archive snapshot and dashboard use JSON database sources only', async () =
     assert.ok(archivedRow, `archive is missing database row ${id}#${occurrence + 1}`);
     for (const [key, value] of Object.entries(sourceRow)) assert.equal(archivedRow[key], value, `${id}.${key} is stale`);
   }
-  assert.match(dashboard, /const ARCHIVE_JSON_URL='data\/database_archive\.json'/);
-  // The data files are requested from <head> before Chart.js/fonts (revalidated with ETag), and the manual reload falls back to the same two sources.
-  assert.match(dashboard, /window\.__dashboardEarlyData=Promise\.all\(\['data\/database_archive\.json','backend\/data\/db\.json'\]\.map\(url=>fetch\(url,\{cache:'no-cache'\}\)\)\)/);
-  assert.match(dashboard, /Promise\.all\(\[ARCHIVE_JSON_URL,PRIMARY_DATABASE_URL\]\.map\(url=>fetch\(url,\{cache:forceFresh\?'reload':'no-cache'\}\)\)\)/);
+  // Dashboard data is available only through authenticated session actions.
+  assert.doesNotMatch(dashboard, /fetch\([^\n]*(?:db\.json|data\/[^'"`]*\.json)/);
+  assert.match(dashboard, /dashboardRead\('sessionDataFile',\{file:'database_archive'\}\)/);
+  assert.match(dashboard, /dashboardRead\('sessionDatabase'\)/);
+  assert.match(dashboard, /if\(!dashboardToken\(\)\)return/);
+  assert.match(dashboard, /TOKEN_EXPIRED','ACCOUNT_DISABLED/);
   assert.match(dashboard, /database\?\.dashboardData\?\.settings/);
   assert.match(dashboard, /database\?\.dashboardData\?\.modifications/);
   assert.doesNotMatch(dashboard, /docs\.google\.com\/spreadsheets|fetchGvizJSONP|SHEET_JSONP_URL/);
@@ -1280,15 +1280,16 @@ test('archive snapshot and dashboard use JSON database sources only', async () =
   assert.doesNotMatch(dashboard, /renderHeatmap\(y,m\);renderRank\(\);renderAnalysis\(y,m,des\)/);
   assert.match(archiveAdmin, /<h1>歷史資料庫管理<\/h1>/);
   assert.match(archiveAdmin, /function alignHistoryWithPrimary\(history,primary\)/);
-  assert.match(archiveAdmin, /Promise\.all\(\[fetch\(`\$\{SNAPSHOT_URL\}/);
-  assert.match(archiveAdmin, /fetch\(`\$\{PRIMARY_DATABASE_URL\}/);
+  assert.match(archiveAdmin, /databaseRead\('sessionDataFile',\{file:'database_archive'\},token\)/);
+  assert.match(archiveAdmin, /databaseRead\('sessionDatabase',\{\},token\)/);
+  assert.doesNotMatch(archiveAdmin, /fetch\(`\$\{(?:SNAPSHOT_URL|PRIMARY_DATABASE_URL)\}/);
   assert.match(archiveAdmin, /machi-database-refresh-v1/);
   assert.match(archiveAdmin, /<th data-sort="修改次數"><button class="sort-button" type="button">修改<\/button><\/th>/);
   assert.match(archiveAdmin, /<td>\$\{esc\(row\['加權'\]\)\}<\/td><td>\$\{esc\(row\['修改次數'\]\)\}<\/td><td>\$\{esc\(row\['開始日期'\]\)\}<\/td>/);
   assert.match(archiveAdmin, /colspan="13">沒有符合條件的資料/);
   assert.match(archiveAdmin, /\['案件編號','加權','修改次數','開始日期','結束日期'\]\.includes\(key\)/);
   assert.match(archiveAdmin, /if\(key==='加權'\|\|key==='修改次數'\)\{const value=String\(row\[key\]\?\?''\)\.trim\(\);return value===''\?'':Number\(value\.replace\(\/,\/g,''\)\)\}/);
-  assert.match(indexHtml, /const HISTORY_DATABASE_JSON_URL='data\/database_archive\.json'/);
+  assert.match(indexHtml, /sessionRead\('sessionDataFile',\{file:'database_archive'\}\)/);
   assert.match(indexHtml, /mergeRowsById\(archiveRows,rows\)/);
   assert.match(indexHtml, /stages:\{'平面':\['提案','再製','新製','印刷'\]/);
   assert.match(indexHtml, /normalizedType==='平面'\?'新製':normalizedType==='影音'\?'後製'/);
@@ -1309,6 +1310,28 @@ test('archive snapshot and dashboard use JSON database sources only', async () =
   assert.equal(scoring.score({ '設計種類': '平面', '階段': '新製', '項目細節': '修圖', '數量': '2', '加權': '' }), 1);
   assert.equal(scoring.score({ '設計種類': '平面', '階段': '後製', '項目細節': '修圖', '數量': '99', '加權': '17.5' }), 17.5);
   assert.equal(scoring.score({ '設計種類': '平面', '階段': '後製', '項目細節': '修圖', '數量': '99', '加權': '0' }), 0);
+});
+
+test('dashboard session reads require a token and clear expired sessions', async () => {
+  const html = await readFile(new URL('../../design_dashboard.html', import.meta.url), 'utf8');
+  const code = html.slice(html.indexOf('function dashboardToken()'), html.indexOf('function isDashboardAdmin()'));
+  const storage = () => { const values = new Map(); return { getItem: key => values.get(key) || null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) }; };
+  const localStorage = storage(), sessionStorage = storage(), calls = [];
+  let reply = { ok: true, database: { revision: 1 } }, reloads = 0;
+  const fetch = async (url, options) => { calls.push(JSON.parse(options.body)); return { ok: true, json: async () => reply }; };
+  const api = new Function('localStorage', 'sessionStorage', 'fetch', 'location', 'ACCOUNT_IDENTITY', 'dashboardApiUrl', `${code}\nreturn {dashboardRead,fetchGithubJsonDatabase};`)(localStorage, sessionStorage, fetch, { reload: () => reloads++ }, { authToken: '' }, () => '/api');
+  await assert.rejects(api.dashboardRead('sessionDatabase'));
+  assert.equal(calls.length, 0);
+  localStorage.setItem('designRequestEditorToken', 'token');
+  assert.equal((await api.fetchGithubJsonDatabase()).revision, 1);
+  assert.deepEqual(calls[0], { action: 'sessionDatabase', editorToken: 'token' });
+  await api.dashboardRead('sessionDatabase', { since: 1 });
+  assert.equal(calls[1].since, 1);
+  reply = { ok: false, reason: 'TOKEN_EXPIRED' };
+  await assert.rejects(api.dashboardRead('sessionDataFile', { file: 'database_archive' }));
+  assert.equal(reloads, 1);
+  assert.equal(localStorage.getItem('designRequestEditorToken'), null);
+  assert.equal(localStorage.getItem('designRequestEditorLoggedOut'), '1');
 });
 
 test('dashboard follows the active designer directory and exposes quarterly performance', async () => {
@@ -1445,7 +1468,7 @@ test('JSON database admin renders actions first and updates JSON optimistically'
   assert.match(html, /database-design-path[^}]+width:360px[^}]+white-space:normal[^}]+overflow-wrap:anywhere/);
   assert.match(html, /\.database-link\{[^}]*color:var\(--ink\)/);
   assert.match(html, /\.action-col\{position:sticky!important;left:0/);
-  assert.match(html, /const DATABASE_FILE_URL=new URL\('backend\/data\/db\.json',location\.href\)\.href/);
+  assert.doesNotMatch(html, /DATABASE_FILE_URL/); // 改為登入後經 Worker 讀取
   assert.doesNotMatch(html, /DATABASE_CONTENTS_API|api\.github\.com\/repos\/EMCtaipeiART/);
   assert.doesNotMatch(html, /spreadsheetBackupOptions|backupToSheet/); // 雲端試算表備份功能已移除
   assert.match(html, /已先更新畫面，JSON 背景寫入中/);
@@ -3396,14 +3419,14 @@ test('page load downloads the database once, UI preference saves are batched and
   assert.ok(fetchDb && downloadDb, 'could not locate the database loader');
   const loader = new Function(`
     let calls = 0;
-    const githubJsonDatabaseUrl = 'backend/data/db.json';
+    let currentEditorToken = 'test-token';
     const appBuildVersion = 'test';
     let githubJsonDatabaseCache = null;
     let githubJsonDatabaseLoadedAt = 0;
     const syncWeightRulesFromDatabase = () => {};
     const syncDesignListsFromDatabase = () => {};
     const syncCustomerDirectoryFromDatabase = () => {};
-    const fetch = async () => { calls += 1; await new Promise(resolve => setTimeout(resolve, 5)); return { ok: true, json: async () => ({ revision: calls, tables: { database: { rows: [] } } }) }; };
+    const sessionRead = async (action, payload) => { if(action !== 'sessionDatabase') throw new Error('unexpected action'); calls += 1; await new Promise(resolve => setTimeout(resolve, 5)); return { database: { revision: calls, tables: { database: { rows: [] } } } }; };
     ${fetchDb}
     ${downloadDb}
     return { fetchGithubJsonDatabase, calls: () => calls };
@@ -5178,4 +5201,31 @@ test('平台幣：前台左側選單有「服裝」入口（token 放在網址 #
   for (const action of ['coinLedger', 'coinAdjust', 'coinEarnSyncNow']) assert.ok(admin.includes(`'${action}'`), action);
   assert.match(admin, /帳本驗證/);
   assert.doesNotMatch(admin, /serviceKey/, '服務金鑰不能出現在前端');
+});
+
+
+test('legacy session reads require a token and discard stale responses', async () => {
+  const html = await readFile(new URL('../../legacy.html', import.meta.url), 'utf8');
+  const source = html.match(/async function sessionRead\(action,payload=\{\}\)\{[\s\S]*?\n\}/)?.[0];
+  assert.ok(source);
+  const create = new Function('fetch', 'endDataSession', `
+    let currentEditorToken = '';
+    const apiUrl = '/api';
+    ${source}
+    return { sessionRead, setToken: token => { currentEditorToken = token; } };
+  `);
+  const requests = [], ended = [];
+  let reply = { ok: true, database: { revision: 3 } };
+  const api = create(async (url, options) => { requests.push(JSON.parse(options.body)); return { json: async () => reply }; }, reason => ended.push(reason));
+  await assert.rejects(api.sessionRead('sessionDatabase'), /請先登入才能查看/);
+  assert.equal(requests.length, 0);
+  api.setToken('abc');
+  await api.sessionRead('sessionDatabase', { since: 2 });
+  assert.deepEqual(requests[0], { action: 'sessionDatabase', since: 2, editorToken: 'abc' });
+  reply = { ok: false, reason: 'ACCOUNT_DISABLED', error: 'disabled' };
+  await assert.rejects(api.sessionRead('sessionDataFile', { file: 'database_archive' }), /disabled/);
+  assert.deepEqual(ended, ['ACCOUNT_DISABLED']);
+  const stale = create(async () => ({ json: async () => { stale.setToken(''); return { ok: true }; } }), () => {});
+  stale.setToken('old');
+  await assert.rejects(stale.sessionRead('sessionDatabase'), /登入狀態已變更/);
 });

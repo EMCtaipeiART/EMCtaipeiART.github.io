@@ -1,7 +1,7 @@
 /**
  * 瀏覽器煙霧測試：用真的 Chrome 開首頁，模擬登入，逐一打開主要頁面，
  * 任何一頁出現程式錯誤（頁面例外、console error）或畫面是空的就判定失敗。
- * 後端 API 一律用假資料回應，不會碰到正式資料庫；案件資料讀本機的 backend/data/db.json。
+ * 後端 API 一律用假資料回應，不會碰到正式資料庫；案件資料由模擬後端提供。
  *
  * 執行：npm run smoke（需要本機有 Chrome；可用 CHROME_PATH 指定）
  */
@@ -31,11 +31,19 @@ const server = http.createServer((req, res) => {
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
 
+const fixture = JSON.parse(fs.readFileSync(path.join(root, 'backend/data/db.json'), 'utf8'));
+const calls = [];
 const apiReply = (body) => {
-  let action = '';
-  try { action = JSON.parse(body || '{}').action || ''; } catch { /* ignore */ }
+  let action = '', payload = {};
+  try { payload = JSON.parse(body || '{}'); action = payload.action || ''; } catch { /* ignore */ }
+  calls.push(payload);
+  if (!['login', 'verifyToken'].includes(action) && payload.editorToken !== 'smoke-token') return { ok: false, reason: 'TOKEN_EXPIRED' };
   const ok = (extra = {}) => ({ ok: true, action, ...extra });
   switch (action) {
+    case 'login': return ok({ token: 'smoke-token', user: 'Machi', account: 'machi.chen@emctaipei.com', settings: { group: '管理者' } });
+    case 'verifyToken': return ok({ account: 'machi.chen@emctaipei.com', access: { role: '管理者', status: '啟用', pages: ['request','dashboard','archive','database_admin','media_admin','avatar_upload'], capabilities: [] } });
+    case 'sessionDatabase': return payload.since ? ok({ unchanged: true }) : ok({ database: fixture });
+    case 'sessionDataFile': return ok({ data: payload.file === 'designer_levels' ? { scores: {} } : payload.file.startsWith('works/') ? { works: [] } : { rows: [] } });
     case 'getAssignments': return ok({ items: [
       { id: 'a1', designer: 'Machi', client: 'DJI', team: 'Odin/Allen', monthly: '社群 ｜ 4-6 篇起/月', note: '', sort: 10 },
       { id: 'a2', designer: 'Anna', client: 'Epson', team: '', monthly: '', note: '', sort: 20 }
@@ -43,7 +51,6 @@ const apiReply = (body) => {
     case 'getNotebook': return ok({ items: [{ id: 'n1', category: '測試', section: '', title: '測試卡片', fields: [{ label: '帳號', value: 'x', secret: false }, { label: '密碼', value: 'p', secret: true }], sort: 10, updatedAt: 0, updatedBy: '' }], categoryOrder: [] });
     case 'designCalendar': return ok({ events: [], leaves: [], holidays: [] });
     case 'getDutyOverrides': return ok({ overrides: {} });
-    case 'publicRevision': return ok({ revision: 1 });
     default: return ok();
   }
 };
@@ -78,10 +85,11 @@ page.on('console', msg => {
   if (/Failed to load resource|net::ERR|favicon|WebSocket connection/i.test(text)) return;
   failures.push(`[${current}] console.error：${text.slice(0, 200)}`);
 });
+await page.evaluateOnNewDocument(() => { delete window.WebSocket; });
 await page.setRequestInterception(true);
 page.on('request', req => {
   const url = req.url();
-  if (url.startsWith(base)) { req.continue(); return; }
+  if (url.startsWith(base)) { if (/\/(?:backend\/data\/db|data\/.*)\.json(?:\?|$)/.test(url)) { failures.push('[資料] 頁面讀取靜態 JSON：' + url); req.abort(); } else req.continue(); return; }
   if (/machi-design-api\.machi-chen\.workers\.dev/.test(url)) {
     if (req.method() === 'OPTIONS') { req.respond({ status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' } }); return; }
     req.respond({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(apiReply(req.postData())) });
@@ -89,24 +97,7 @@ page.on('request', req => {
   }
   req.respond({ status: 200, contentType: /\.css|fonts\.googleapis/.test(url) ? 'text/css' : 'text/plain', headers: { 'Access-Control-Allow-Origin': '*' }, body: '' });
 });
-await page.evaluateOnNewDocument(() => {
-  try {
-    localStorage.setItem('designRequestEditorToken', 'smoke-token');
-    localStorage.setItem('designRequestEditorUser', 'Machi');
-    localStorage.setItem('designRequestEditorDisplayName', 'Machi');
-    localStorage.setItem('designRequestEditorAccount', 'machi.chen@emctaipei.com');
-    localStorage.removeItem('designRequestEditorLoggedOut');
-    sessionStorage.removeItem('designRequestEditorLoggedOut');
-  } catch { /* ignore */ }
-});
-
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-async function unlock() {
-  await page.evaluate(() => {
-    window.MachiAccess = { state: { loaded: true, role: '管理者' }, can: () => true, refresh() {}, ready: Promise.resolve() };
-    document.getElementById('machiAccessDenied')?.remove();
-  });
-}
 
 const checks = [
   { name: '首頁', selector: null, expect: '最新' },
@@ -120,9 +111,14 @@ const checks = [
 
 try {
   await page.goto(`${base}/index.html`, { waitUntil: 'domcontentloaded' });
-  await unlock();
+  await sleep(2000);
+  const guest = await page.evaluate(() => ({ text: document.querySelector('#stage')?.innerText || '', team: document.querySelector('#team')?.innerText || '', splash: Boolean(document.querySelector('#emcSplash')) }));
+  if (!guest.text.includes('請先登入才能查看') || guest.team || guest.splash || calls.length) failures.push('[未登入] 畫面、載入動畫或資料請求不符合預期：' + JSON.stringify({ guest, calls }));
+  await page.click('[data-lp="toggle"]');
+  await page.type('#pwForm input', 'test');
+  await page.click('#pwForm button');
   await sleep(2500);
-  await unlock();
+  if (!calls.some(c => c.action === 'sessionDatabase' && c.editorToken === 'smoke-token')) failures.push('[登入] 沒有使用 token 讀取資料庫');
   for (const check of checks) {
     current = check.name;
     if (check.selector) {
@@ -152,6 +148,13 @@ try {
     if (check.expect && check.name !== '首頁' && !info.stage.includes(check.expect)) failures.push(`[${check.name}] 畫面沒有出現「${check.expect}」`);
     if (info.len < 200 && check.name !== '首頁') failures.push(`[${check.name}] 畫面是空的`);
   }
+  current = '登出';
+  await page.evaluate(() => document.querySelector('[data-login="toggle"]').click());
+  await sleep(300);
+  await page.evaluate(() => { const button = document.querySelector('[data-login="logout"]'); if (!button) throw new Error('找不到登出按鈕：' + document.querySelector('#railLogin')?.innerText); button.click(); });
+  await sleep(500);
+  const loggedOut = await page.evaluate(() => ({ text: document.querySelector('#stage')?.innerText || '', team: document.querySelector('#team')?.innerText || '', rows: window.__v5.rows.length, token: localStorage.getItem('designRequestEditorToken'), cache: localStorage.getItem('v5Levels') }));
+  if (!loggedOut.text.includes('請先登入才能查看') || loggedOut.team || loggedOut.rows || loggedOut.token || loggedOut.cache) failures.push('[登出] 資料未清除：' + JSON.stringify(loggedOut));
 } catch (error) {
   failures.push(`[${current}] 測試執行失敗：${error.message}`);
 }
