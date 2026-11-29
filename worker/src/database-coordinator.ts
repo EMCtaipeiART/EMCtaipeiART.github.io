@@ -62,6 +62,11 @@ const PIXEL_OFFICE_AUTO_STATUSES = ['present', 'overtime', 'lunch', 'toilet', 'o
 // 就當作電腦關機（或睡眠），把「在座／加班／用餐／廁所」改成下班。5 分鐘 = 容許漏報 4 次，避免網路小卡頓就誤判。
 const PIXEL_OFFICE_OFFLINE_MS = 5 * 60 * 1000;
 const PIXEL_OFFICE_STAFF_MANUAL_HOLD_MS = 5 * 60 * 1000;   // 企劃部／專案部手動狀態維持幾分鐘
+/** 平台幣、個人形象、座位開放給全體同仁（2026-11-29）；設計部走 PIXEL_OFFICE_NAMES 那一套，測試員不開帳戶（生成免扣點）。 */
+function isStaffDepartment(value: unknown): boolean {
+  const department = normalizeDepartmentName(value);
+  return Boolean(department) && department !== '設計部' && department !== '測試員';
+}
 /** 企劃部／專案部同仁（沒有電腦心跳）依時間規則該有的狀態：午休用餐、上班時段在座、其餘下班。 */
 export function pixelOfficeStaffStatus(nowMs: number): 'present' | 'lunch' | 'offwork' {
   const f = pixelForceNow(nowMs);
@@ -3514,7 +3519,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       const isMonitor = hasCapability(database, current, 'database.manage') || this.coinDesignerName(database, current) === 'Machi';
       if (!isMonitor) throw new Error('只有管理者與 Machi 可以更新別人的頭像快照');
       // 企劃／專案／呈鈺顧問同仁用角色工坊發佈角色後，不一定已排進元宇宙座位清單（pixel_office_staff）；設定表有這個人就算認得（朱祖翎：已發佈、已在畫面，但管理者更新頭像被擋）
-      const listed = (database.tables['設定']?.rows || []).some(item => (text(item['名字']) === target || text(item['顯示名']) === target) && /^(企劃部|專案部|呈鈺顧問)$/.test(normalizeDepartmentName(item['部門'])));
+      const listed = (database.tables['設定']?.rows || []).some(item => (text(item['名字']) === target || text(item['顯示名']) === target) && isStaffDepartment(item['部門']));
       if (!this.pixelOfficeKnownName(target) && !listed) throw new Error('找不到這位同仁');
       name = target;
     }
@@ -3642,7 +3647,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
 
   /** 企劃部、專案部同仁（2026-10-15 起也有平台幣）：帳本的持有人就是設定表的「名字」。 */
   private coinStaffRows(database: DatabaseSnapshot): Row[] {
-    return (database.tables['設定']?.rows || []).filter(row => /^(企劃部|專案部|呈鈺顧問)$/.test(normalizeDepartmentName(row['部門'])) && text(row['名字']) && !PIXEL_OFFICE_NAMES.includes(text(row['名字'])));
+    return (database.tables['設定']?.rows || []).filter(row => isStaffDepartment(row['部門']) && text(row['名字']) && !PIXEL_OFFICE_NAMES.includes(text(row['名字'])));
   }
 
   /** 這個登入者在帳本裡的持有人：設計師用 Pixel Office 的名字，企劃／專案同仁用設定表的名字；沒有錢包回傳空字串。 */
@@ -3651,7 +3656,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     if (designer || !session) return designer;
     const row = settingsRow(database, session.account || session.user);
     const name = text(row?.['名字']);
-    return row && /^(企劃部|專案部|呈鈺顧問)$/.test(normalizeDepartmentName(row['部門'])) && name ? name : '';
+    return row && isStaffDepartment(row['部門']) && name ? name : '';
   }
 
   /** 專案負責人欄位寫的可能是名字、顯示名或帳號：對到企劃／專案同仁的持有人名字。 */
@@ -3743,7 +3748,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     const current = this.requireSession(session);
     const row = settingsRow(database, current.account || current.user);
     const department = normalizeDepartmentName(row?.['部門']);
-    if (!/^(企劃部|專案部|呈鈺顧問)$/.test(department) && !hasCapability(database, current, 'database.manage')) throw new Error('只有企劃部、專案部同仁可以建立個人形象');
+    if (!isStaffDepartment(department) && !hasCapability(database, current, 'database.manage')) throw new Error('找不到你的同仁資料，無法建立個人形象');
     const name = text(row?.['名字']) || text(current.user) || text(current.account);
     if (!name || PIXEL_OFFICE_NAMES.includes(name)) throw new Error('設計師請使用元宇宙的頭像快照');
     const lookKey = text(payload.lookKey) || 'persona';
@@ -3757,7 +3762,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     // 元宇宙座位：完成角色的企劃／專案同仁依序入座，造型用剛做好的頭像與身體（之後可以在元宇宙裡自己換）
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
     let seat = -1;
-    if (/^(企劃部|專案部|呈鈺顧問)$/.test(department) && uuid.test(text(payload.headId)) && uuid.test(text(payload.outfitId))) {
+    if (isStaffDepartment(department) && uuid.test(text(payload.headId)) && uuid.test(text(payload.outfitId))) {
       seat = this.pixelOfficeAssignSeat(name, current.account);
       if (seat >= 0) {
         const look = { outfit: `c:${text(payload.outfitId)}`, cap: '', glasses: '', head: `h:${text(payload.headId)}` };
@@ -3782,7 +3787,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     if (!name || PIXEL_OFFICE_NAMES.includes(name)) return { ok: true, action: 'characterSeatFor', name, seat: -1, skipped: true };
     const row = (database.tables['設定']?.rows || []).find(item => text(item['名字']) === name);
     const department = normalizeDepartmentName(row?.['部門']);
-    if (!row || !/^(企劃部|專案部|呈鈺顧問)$/.test(department)) return { ok: true, action: 'characterSeatFor', name, seat: -1, skipped: true };
+    if (!row || !isStaffDepartment(department)) return { ok: true, action: 'characterSeatFor', name, seat: -1, skipped: true };
     const sql = this.ctx.storage.sql;
     const seat = this.pixelOfficeAssignSeat(name, text(row['帳號']));
     if (seat < 0) return { ok: true, action: 'characterSeatFor', name, seat: -1, full: true };
@@ -3829,7 +3834,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
   private async coinTransfer(payload: ApiPayload, database: DatabaseSnapshot, session: SessionRecord | null): Promise<ApiResult> {
     const current = this.requireSession(session);
     const from = this.coinHolderName(database, current);
-    if (!from) throw new Error('只有設計師、企劃部、專案部同仁可以轉讓平台幣');
+    if (!from) throw new Error('這個帳號沒有平台幣帳戶，無法轉讓平台幣');
     const to = text(payload.to);
     if (!this.isCoinHolder(database, to)) throw new Error('找不到收款的同仁');
     if (to === from) throw new Error('不能轉給自己');
@@ -3861,7 +3866,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       // 角色工坊（payload.character）：設計部或測試員帳號就算沒有平台幣帳戶（例如設計部的測試人員）也免扣；服裝生成器維持原規則
       const dept = normalizeDepartmentName(settingsRow(database, current.account || current.user)?.['部門']);
       if (dept === '測試員' || (payload.character === true && dept === '設計部')) return { ok: true, action: 'coinReserve', exempt: true, account: current.account, name: '', balance: 0 };
-      throw new Error('只有設計師、企劃部、專案部帳號有平台幣，才能使用服裝生成器');
+      throw new Error('這個帳號沒有平台幣帳戶，無法使用服裝生成器');
     }
     const generationId = text(payload.ref);
     if (!/^[0-9a-f-]{36}$/.test(generationId)) throw new Error('缺少生成編號');
@@ -3908,8 +3913,9 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       { label: '設計部', names: [...PIXEL_OFFICE_NAMES] },
       { label: '企劃部', names: staff.filter(row => normalizeDepartmentName(row['部門']) === '企劃部').map(row => text(row['名字'])) },
       { label: '專案部', names: staff.filter(row => normalizeDepartmentName(row['部門']) === '專案部').map(row => text(row['名字'])) },
-      { label: '呈鈺顧問', names: staff.filter(row => normalizeDepartmentName(row['部門']) === '呈鈺顧問').map(row => text(row['名字'])) }
-    ];
+      { label: '呈鈺顧問', names: staff.filter(row => normalizeDepartmentName(row['部門']) === '呈鈺顧問').map(row => text(row['名字'])) },
+      { label: '其他部門', names: staff.filter(row => !['企劃部', '專案部', '呈鈺顧問'].includes(normalizeDepartmentName(row['部門']))).map(row => text(row['名字'])) }
+    ].filter(group => group.names.length > 0);
     for (const group of groups) for (const name of group.names) balances[name] = tenthsToCoins(this.coinBalance(name));   // 企劃部、專案部同仁（沒有紀錄的也列出，餘額 0）
     for (const entry of all) if (!(entry.holder in balances)) balances[entry.holder] = tenthsToCoins(this.coinBalance(entry.holder));   // 已離開或改部門但還有紀錄的人
     const totals: Record<string, number> = {};
