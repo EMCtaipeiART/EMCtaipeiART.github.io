@@ -4,7 +4,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>EMC · 像素辦公室</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
-<script type="importmap">{"imports":{"three":"../character-studio/vendor/three.module.js"}}</script>
+<script src="../assets/ui-dialog.js"></script>
+  <script type="importmap">{"imports":{"three":"../character-studio/vendor/three.module.js"}}</script>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#cfd9e0;font-family:system-ui,"Noto Sans TC",sans-serif;touch-action:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
@@ -3735,8 +3736,8 @@ function catNameBind(){
   const act = async (op, arg) => { if (catNameBusy) return; catNameBusy = true; const r = await catNameCall(op, arg); catNameBusy = false; if (!r.ok) { showQuote('', r.error || '失敗了，晚點再試'); await catNameCall('nameGet'); } catRender(); };
   const f = catPanel.querySelector('#catNameF'); if (f) f.onsubmit = e => { e.preventDefault(); const t = f.querySelector('input').value.trim(); if (t) act('namePropose', t); };
   catPanel.querySelectorAll('[data-vote]').forEach(b => b.onclick = () => act('nameVote', b.dataset.vote));
-  catPanel.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { if (confirm('移除這個提名？')) act('nameRemove', b.dataset.rm); });
-  const c = catPanel.querySelector('#catNameClose'); if (c) c.onclick = () => { if (confirm('現在就結算，票數最高的名字立刻成為貓的名字？')) act('nameClose'); };
+  catPanel.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => { if (await emcUI.confirm('移除這個提名？', {danger:true, okText:'移除'})) act('nameRemove', b.dataset.rm); });
+  const c = catPanel.querySelector('#catNameClose'); if (c) c.onclick = async () => { if (await emcUI.confirm('現在就結算，票數最高的名字立刻成為貓的名字？', {okText:'結算'})) act('nameClose'); };
 }
 // 貓的貼圖：assets/cat/cat-atlas.webp（10 個姿勢 × 正／側／背三視角，側面朝右，朝左用鏡像）；貼圖面向鏡頭，依貓和鏡頭的相對角度挑視角
 const CAT_POSES = ['stand', 'walkA', 'walkB', 'sit', 'loaf', 'sleep', 'eat', 'run', 'groom', 'belly'], CAT_CW = 391, CAT_CH = 253, CAT_K = DEF.k || .0042, CAT_FOOT = DEF.foot || 11, POSES = DEF.poses || CAT_POSES;   // 格子大小與腳底離格底的像素數見 assets/cat/cat-atlas.json

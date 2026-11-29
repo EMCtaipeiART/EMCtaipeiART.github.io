@@ -354,6 +354,7 @@ body.enterprise{background:#f6f8fb;color:#101828;font-size:13px;overflow:hidden}
 .quarter-switcher{display:flex;align-items:center;gap:10px}.quarter-year{color:#475467;font-size:12px;font-weight:800;white-space:nowrap}.analysis-heading-tools .quarter-controls{margin:0;width:auto;justify-content:flex-start}.analysis-heading-tools .quarter-controls button{height:34px;min-width:44px;padding:0 12px;font-size:12px;border-radius:8px}
 .workload .panel-title{flex-wrap:wrap;row-gap:4px}.workload .panel-title .status{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:4px 10px}.load-mode{margin:-2px 0 8px;color:#667085;font-size:11px;font-weight:700}.load-pct{display:grid;line-height:1.15;justify-items:end;white-space:nowrap}.load-pct small{font-size:9px;color:#667085;font-weight:700}.load-status.free{background:#e0f2fe;color:#0369a1}.load-status.idle{background:#f2f4f7;color:#667085}
 </style>
+  <script src="assets/ui-dialog.js"></script>
   <script src="assets/access-control.js?v=20260811-worker-auth-4"></script>
 </head>
 <body class="enterprise">
@@ -1371,7 +1372,7 @@ async function exportQuarterPdf(){
     let top=margin;placed.forEach(piece=>{pdf.addImage(piece.canvas.toDataURL('image/jpeg',.92),'JPEG',margin,top,piece.drawWidth,piece.drawHeight,undefined,'FAST');top+=piece.drawHeight+gap});
     const who=(designer&&designer!=='所有設計師'&&designer!=='全部')?`_${designer}`:'';
     pdf.save(`EMC設計部_季度分析_${y}-Q${quarter}${who}.pdf`)
-  }catch(error){console.error(error);alert(`打包失敗：${error.message||error}`)}
+  }catch(error){console.error(error);emcUI.alert(`打包失敗：${error.message||error}`)}
   finally{button.disabled=false;label.textContent='一鍵打包'}
 }
 // 季度切換（按鈕、長條圖、品牌點選）後，整頁一起更新：圖表、設計師表現與季度紀錄表。

@@ -1223,8 +1223,8 @@ test('front-end destructive actions require confirmation before deletion', async
     assert.ok(from >= 0 && to > from, `missing source range: ${start}`);
     return html.slice(from, to);
   };
-  assert.match(functionSource('function bindMailTemplateEditor(', 'function collectMailTemplateEditor('), /if\(!row\|\|!confirm\(/);
-  assert.match(functionSource('async function cancelScheduledMailItem(', 'function monthFromDate('), /if\(!confirm\(/);
+  assert.match(functionSource('function bindMailTemplateEditor(', 'function collectMailTemplateEditor('), /if\(!row\|\|!await emcUI\.confirm\(/);
+  assert.match(functionSource('async function cancelScheduledMailItem(', 'function monthFromDate('), /if\(!await emcUI\.confirm\(/);
   // 案件刪除與修改紀錄的垃圾桶改用站內警示視窗（showAppConfirm），刪除前一樣必須先確認。
   assert.match(functionSource('async function removeSelectedCaseDesignImages(', 'function refreshOpenRevisionModal('), /if\(!\(await showAppConfirm\(/);
   assert.match(functionSource('async function removeCaseDesignImage(', 'function detailOptionsForRow('), /if\(!\(await showAppConfirm\(/);
@@ -5206,13 +5206,13 @@ test('平台幣：前台左側選單有「服裝」入口（token 放在網址 #
 
 test('legacy session reads require a token and discard stale responses', async () => {
   const html = await readFile(new URL('../../legacy.html', import.meta.url), 'utf8');
-  const source = html.match(/async function sessionRead\(action,payload=\{\}\)\{[\s\S]*?\n\}/)?.[0];
+  const source = html.match(/async function sessionReadRaw\(action,payload=\{\}\)\{[\s\S]*?\n\}/)?.[0];
   assert.ok(source);
   const create = new Function('fetch', 'endDataSession', `
     let currentEditorToken = '';
     const apiUrl = '/api';
     ${source}
-    return { sessionRead, setToken: token => { currentEditorToken = token; } };
+    return { sessionRead: sessionReadRaw, setToken: token => { currentEditorToken = token; } };
   `);
   const requests = [], ended = [];
   let reply = { ok: true, database: { revision: 3 } };
