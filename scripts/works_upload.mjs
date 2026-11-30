@@ -3,7 +3,7 @@
 // 預設 dry-run（只列出將上傳什麼）。真的上傳要加 --execute。可中斷續跑（manifest 以 dedupeKey 紀錄）。
 //
 // 用法：
-//   node scripts/works_upload.mjs --year 26 [--decisions notes/works-review-decisions-26.json]
+//   node scripts/works_upload.mjs --year 26 --data <私有資料儲存庫> [--decisions notes/works-review-decisions-26.json]
 //        [--limit-cases 20] [--max-per-work 1] [--execute]
 // 納入規則：配對「高信心」整批納入；中／低信心只納入 decisions 裡被勾選的作品。
 import fs from 'node:fs/promises';
@@ -11,6 +11,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { worksDataRoot } from './works_data_root.mjs';
 import { loadConfig, loadSecrets, resolveMountRoot, compressToJpeg, postAppsScriptJsonWithRetry } from './nas_design_image_lib.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -25,13 +26,14 @@ const root = path.join(here, '..');
 const stateDir = path.join(here, 'nas_design_image_watcher.state');
 const manifestFile = path.join(stateDir, `works-upload-manifest-${year}.json`);
 
+const dataRoot = await worksDataRoot(args); // 上傳前就確認，避免傳完才發現索引寫不了
 const config = await loadConfig(path.join(here, 'nas_design_image_watcher.config.json'));
 const secrets = await loadSecrets(path.resolve(here, config.secretsFile));
 const mountRoot = (await resolveMountRoot(config)) || config.mountRoot;
 const match = JSON.parse(await fs.readFile(path.join(root, 'notes', `works-match-${year}.json`), 'utf8'));
 const decided = new Set();
 if (decisionsFile) for (const a of JSON.parse(await fs.readFile(decisionsFile, 'utf8')).accepted) decided.add(`${a.caseId}|${a.stem}`);
-const dbRows = new Map(JSON.parse(await fs.readFile(path.join(root, 'data', 'database_archive.json'), 'utf8')).rows.map((r) => [r['案件編號'], r]));
+const dbRows = new Map(JSON.parse(await fs.readFile(path.join(dataRoot, 'data', 'database_archive.json'), 'utf8')).rows.map((r) => [r['案件編號'], r]));
 let manifest = {};
 try { manifest = JSON.parse(await fs.readFile(manifestFile, 'utf8')); } catch { /* 第一次執行 */ }
 
@@ -89,6 +91,6 @@ await fs.rm(tmp, { recursive: true, force: true });
 const byCase = {};
 for (const v of Object.values(manifest)) (byCase[v.caseId] ||= []).push({ id: v.fileId, name: v.name });
 const items = Object.entries(byCase).map(([id, imgs]) => { const r = dbRows.get(id); return { caseId: id, client: r['客戶別'], project: r['專案名稱'], type: r['設計種類'], designer: r['設計負責人'], start: r['開始日期'], imgs }; }).sort((a, b) => a.caseId.localeCompare(b.caseId));
-await fs.mkdir(path.join(root, 'data', 'works'), { recursive: true });
-await fs.writeFile(path.join(root, 'data', 'works', `20${year}.json`), JSON.stringify({ year: 2000 + +year, generatedAt: new Date().toISOString(), imageUrl: 'https://lh3.googleusercontent.com/d/{id}=w{size}', items }));
-console.log(`完成：上傳 ${done} 張、失敗/略過 ${failed}、索引 ${items.length} 案 → data/works/20${year}.json`);
+await fs.mkdir(path.join(dataRoot, 'data', 'works'), { recursive: true });
+await fs.writeFile(path.join(dataRoot, 'data', 'works', `20${year}.json`), JSON.stringify({ year: 2000 + +year, generatedAt: new Date().toISOString(), imageUrl: 'https://lh3.googleusercontent.com/d/{id}=w{size}', items }));
+console.log(`完成：上傳 ${done} 張、失敗/略過 ${failed}、索引 ${items.length} 案 → ${path.join(dataRoot, 'data', 'works', `20${year}.json`)}（要在私有資料儲存庫 commit、push 才會生效）`);

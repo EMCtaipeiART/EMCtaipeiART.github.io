@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // 作品牆階段 0：唯讀盤點。只讀 NAS 與資料庫，不上傳、不寫入任何正式資料。
-// 用法：node scripts/works_inventory.mjs --year 26 [--out <dir>]
+// 用法：node scripts/works_inventory.mjs --year 26 --data <私有資料儲存庫> [--out <dir>]
 // 產出：<out>/inventory-<yy>.json（案件→候選檔案對照）與終端機摘要。
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { worksDataRoot } from './works_data_root.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -16,7 +17,8 @@ const roots = ['專案企劃部/執行中', '專案企劃部/已結案'];
 const IMG = new Set(['.jpg', '.jpeg', '.png']);
 const SKIP_DIRS = /^(links?|素材|參考用?|reference|font|logos?|照片|影片)$/i;
 
-const db = JSON.parse(await fs.readFile(path.join(here, '..', 'data', 'database_archive.json'), 'utf8'));
+const dataRoot = await worksDataRoot(args);
+const db = JSON.parse(await fs.readFile(path.join(dataRoot, 'data', 'database_archive.json'), 'utf8'));
 const cases = db.rows.filter((r) => r['案件編號'].startsWith(year));
 
 const norm = (s) => String(s || '').toLowerCase().replace(/[\s_\-()（）【】\[\]]/g, '');

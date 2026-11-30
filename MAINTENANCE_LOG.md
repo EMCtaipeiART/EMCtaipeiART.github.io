@@ -4508,3 +4508,10 @@ Added MAINTENANCE_MODE to freeze primary GitHub data writes and defer audit, bac
 - 切換後到 08:20：案件、修改紀錄、客戶別內容與切換前一致（夜間只有新增後刪除的操作），沒有需要補記的備份；公開網址資料檔回 404，公開儲存庫沒有新的資料 commit。
 - 尚未完成：其他電腦是否更新到新版未確認，所以 CUTOVER.md 第 5 步（移除公開儲存庫舊資料檔）還沒做。iMac 已登入 Cloudflare，確認後可在這台部署。
 - 注意：私有儲存庫快照排程設每小時，今晨只看到 06:42 一次自動執行（成功），需再觀察。
+
+## 2026-11-30 收尾前缺口：作品索引腳本與一項測試時限
+
+- `works_inventory`、`works_match`、`works_upload` 改讀寫私有儲存庫 `emc-design-data` 的本機複本：要加 `--data <路徑>` 或設 `DATA_ROOT`，沒指定、指到公開程式儲存庫或缺資料檔就停止（`scripts/works_data_root.mjs`）。索引寫出後要在私有儲存庫 commit、push 才生效。
+- `.gitignore` 排除 `notes/works-*`（含案件資料的中間檔）。
+- 第二份修補檔給「protected reads」那項長測試 20 秒時限。暫存複本套修補檔並移除資料檔後：Node 320 項、Worker 337 項、型別檢查、煙霧測試全過。
+- 第 5 步仍保留，等其他電腦確認。
