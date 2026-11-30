@@ -1,11 +1,11 @@
 {
-  "version": "20261126-1017",
-  "publishedAt": "2026-11-26T02:17:40.873Z",
+  "version": "20261130-0818",
+  "publishedAt": "2026-11-30T00:18:34.322Z",
   "files": {
-    "nas_design_image_lib.mjs": "cf1849ccb1f9b41482c40ad94469ed31c0336d01a9f651c2a22fc29f25abbdf7",
+    "nas_design_image_lib.mjs": "869ee50c18a7699e29843c648e5f1cadfecfd58c095ebbfdc97d0da5a131f8a8",
     "nas_design_image_watcher.config.json": "88d12378e0ee24417d91ad802a9fbfef4f16ddc650c7e3b4e1af2af3b3594949",
-    "nas_design_image_watcher.mjs": "d571aa4a17529589a69aefd695b8e3eb161752e81a6a4bc6c33bd3579dd904ef",
-    "nas_folder_picker_server.mjs": "a2159d9a77aab23685f5c6a62ecd16326b6f55510da3c4d9154919c119927bb6",
+    "nas_design_image_watcher.mjs": "bb9756a2ee60a7ee66add10ead271c6d7d4d212c89e057c1e52e5178253bd21d",
+    "nas_folder_picker_server.mjs": "4710c47569a59fc56842004282450a50fbe919b0bacf01f86dedb71c964381ee",
     "nas_watcher_installer.mjs": "85dade7569b864b9b1c1005e3537892ed36c111681002920c434f3fe32945acf"
   }
 }
