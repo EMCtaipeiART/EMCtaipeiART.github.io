@@ -197,7 +197,7 @@
     const BUSY_TEXT={
       刪除中:['delete','deleteAssignment','deleteCalMemo','deleteModificationRecord','deleteNotebookItem','deleteShortLink','deleteShortLinks','removeCaseDesignImage'],
       取消中:['cancelScheduledMail'],
-      傳送中:['sendCaseMail','replyCaseMail','scheduleCaseMail','scheduleCaseReply','updateScheduledMail','reportIssue','replyIssueReport'],
+      傳送中:['reportIssue','replyIssueReport'],
       /* 只有「下一步一定要等結果」的才遮畫面；其他存檔列在 BG_SAVE，在背景做 */
       儲存中:['addCustomer'],
       資料讀取中:['designCalendar','listShortLinks','searchGmailThreads']
@@ -205,10 +205,14 @@
     const BG_SAVE=['add','batchAdd','addModificationRecord','updateModificationConfirm','saveAssignment','saveCalMemo','saveCustomerSettings','saveDutyOverride','saveHeroConfig','saveNotebookCategoryOrder','saveNotebookItem','savePixelHours','createShortLink','createShortLinksBatch','updateShortLink','moveCaseDesignImages','moveNotebookItem','ownerConfirmCases','updateIssueReportStatus','bookDutyMeetings','bindExistingThread'];
     /* 背景存檔：不遮畫面，上方小標籤顯示進度，做完之前關頁面會先提醒 */
     let bgSaves=0;
+    /* 正在背景寄送的信（草稿物件）：寄完前同一件案件不能再開一封，避免重複寄出 */
+    const outbox=new Set();
+    const mailBusy=id=>[...outbox].some(d=>(d.ids||[d.id]).map(String).includes(String(id)));
+    function blockIfSending(id){if(!mailBusy(id))return false;toast(`案件 ${id} 的信還在寄送中，寄完再操作`);return true}
     function paintSaveBadge(){
       let el=document.getElementById('bgSaveBadge');
-      if(!el){if(!bgSaves)return;el=document.createElement('div');el.id='bgSaveBadge';el.className='bg-save';el.setAttribute('role','status');el.innerHTML='<span class="bg-save-spin" aria-hidden="true"></span>背景儲存中…';document.body.appendChild(el)}
-      el.hidden=!bgSaves;
+      if(!el){if(!bgSaves)return;el=document.createElement('div');el.id='bgSaveBadge';el.className='bg-save';el.setAttribute('role','status');el.innerHTML='<span class="bg-save-spin" aria-hidden="true"></span><span class="bg-save-text"></span>';document.body.appendChild(el)}
+      el.querySelector('.bg-save-text').textContent=outbox.size?'信件寄送中…':'背景儲存中…';el.hidden=!bgSaves;
     }
     const inBackground=task=>{bgSaves++;paintSaveBadge();return Promise.resolve(task).finally(()=>{bgSaves--;paintSaveBadge()})};
     window.addEventListener('beforeunload',e=>{if(bgSaves){e.preventDefault();e.returnValue=''}});
@@ -2100,6 +2104,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     function startRowMail(id,reply){
       const row=allRows().find(r=>idKey(r)===id);if(!row)return;
       if(!loggedIn()){toast('請先登入後再寄信',true);startLogin();return}
+      if(blockIfSending(id))return;
       const d={id,row,to:recipientFor(row['設計負責人']),cc:ccFor(row['客戶別'],row['設計負責人']).join(', '),subject:`${reply?'Re: ':''}【${id}】${reply?'':mailSubjectTags(row)}${row['客戶別']}_${row['專案名稱']}`,body:reply?'<br>':mailBodyHtml(row),sent:false,reply:Boolean(reply),existing:true};
       state.mail={drafts:[d],index:0,sending:false,sentCount:0,gmailChecked:false,candidates:reply?[]:mergeCandidates(row)};state.form=null;show('mail');loadGmailContext();
     }
@@ -2113,7 +2118,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     function mergeExtra(){
       saveMailDraft();const m=state.mail,picks=[...document.querySelectorAll('[data-merge-extra]:checked')].map(i=>i.dataset.mergeExtra);
       if(!picks.length){toast('請勾選要一起寄出的案件',true);return}
-      const base=m.drafts[m.index];if(!base||base.reply||base.ids||base.sent)return;
+      const base=m.drafts[m.index];if(!base||base.reply||base.ids||base.sent||base.sending)return;
       const extras=(m.candidates||[]).filter(r=>picks.includes(idKey(r))).map(mailDraftFor);if(!extras.length)return;
       m.candidates=(m.candidates||[]).filter(r=>!picks.includes(idKey(r)));
       m.drafts.splice(m.index+1,0,...extras);
@@ -2617,6 +2622,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     async function startReply(id,mode,opts){
       const row=allRows().find(r=>idKey(r)===id);if(!row)return;
       if(!loggedIn()){toast('請先登入後再回信',true);startLogin();return}
+      if(blockIfSending(id))return;
       if(mode==='designer'&&!opts){openDrChooser(id);return}
       if(!st2.loaded&&loggedIn()){try{await loadUserSettings()}catch(err){}for(let i=0;i<30&&st2.loading;i++)await new Promise(r=>setTimeout(r,100))}
       const dr=mode==='designer'?{round:opts.round,skip:Boolean(opts.skip),folders:opts.folders||[],fileFolders:{},later:Boolean(opts.later),pending:!opts.later,baseUrls:new Set(((state.mods.get(id)||[]).find(x=>(+x['修改次數']||0)===opts.round)?imageList((state.mods.get(id)||[]).find(x=>(+x['修改次數']||0)===opts.round)):[]).map(i=>i.url))}:null;
@@ -2647,6 +2653,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       stage.innerHTML=`<div class="page"><div class="page-top"><div><h2 class="page-title">已排程的信件</h2><p class="page-sub">案件 ${esc(id)}${row?`・${esc(row['客戶別']||'')}_${esc(row['專案名稱']||'')}`:''}。時間到系統會自動寄出；寄出前都可以編輯或取消。</p></div></div>${list}<div class="form-actions"><button type="button" class="btn" data-sched="back">回案件列表</button></div></div>`;
     }
     async function cancelSched(sid){
+      if([...outbox].some(d=>d.editSchedId===String(sid))){toast('這封排程的修改還在儲存中，存完再操作');return}
       if(!await emcUI.confirm('確定要取消這封排程信件嗎？取消後不會寄出，也無法復原。',{danger:true,okText:'取消排程'}))return;
       try{await api('cancelScheduledMail',{id:sid});toast('已取消排程，這封信不會寄出')}catch(err){toast(`取消失敗：${err.message}`,true)}
       await refreshSched(true);
@@ -2655,6 +2662,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       try{
         const data=await api('getScheduledMail',{id:sid}),item=data.item||{},id=String(item.caseId||''),row=allRows().find(r=>idKey(r)===id);
         if(!row){toast('找不到這封排程對應的案件',true);return}
+        if(blockIfSending(id))return;
         const reply=item.kind==='reply',images={},box=document.createElement('div');
         box.innerHTML=String(item.bodyHtml||'');
         (item.inlineImages||[]).forEach(im=>{images[im.contentId]={contentId:im.contentId,fileName:im.fileName||'照片',mimeType:im.mimeType,base64:im.base64}});
@@ -3013,7 +3021,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       if(mn){if(local&&![...mn.options].some(o=>o.value===local.slice(14,16)))mn.add(new Option(local.slice(14,16),local.slice(14,16)));mn.value=local.slice(14,16)}
       const sum=schedSummary(local),el=$('mSchSummary');if(el){el.textContent=sum.text;el.className='sch-summary '+sum.cls}
       document.querySelectorAll('[data-sch-chip]').forEach(b=>b.classList.toggle('on',b.dataset.schChip===local));
-      const send=$('sendBtn');if(send&&!d.editSchedId&&!m.sending&&!d.sent&&!(d.dr&&d.dr.pending))send.textContent=local?'排程寄出':'寄出信件';
+      const send=$('sendBtn');if(send&&!d.editSchedId&&!d.sending&&!d.sent&&!(d.dr&&d.dr.pending))send.textContent=local?'排程寄出':'寄出信件';
     }
     document.addEventListener('click',e=>{const c=e.target.closest?.('[data-sch-chip]');if(c&&state.view==='mail')setScheduleLocal(c.dataset.schChip)});
     document.addEventListener('change',e=>{
@@ -3026,9 +3034,9 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     function renderMail(){
       const m=state.mail,stage=$('stage');if(!m){backToBoard();return;}
       /* 重畫前先把編輯框裡已打的字存回目前這封草稿（背景備份完成等非使用者動作觸發重畫時，不會把文字洗回預設內容） */
-      {const o=$('mBody');if(o&&o.__d&&!m.sending&&m.drafts.includes(o.__d)&&!o.__d.sent&&o.getAttribute('contenteditable')==='true')o.__d.body=o.innerHTML}
+      {const o=$('mBody');if(o&&o.__d&&!o.__d.sending&&m.drafts.includes(o.__d)&&!o.__d.sent&&o.getAttribute('contenteditable')==='true')o.__d.body=o.innerHTML}
       setTimeout(()=>{collapseChips('to');collapseChips('cc')},0);
-      const d=m.drafts[m.index],total=m.drafts.length,g=state.gmail,locked=d.sent;
+      const d=m.drafts[m.index],total=m.drafts.length,g=state.gmail,locked=d.sent||d.sending;
             const gmailNotice=!m.gmailChecked?'<div class="notice">正在確認 Gmail 連線…</div>'
         :!g?.connected?`<div class="notice error" role="alert">${g?.error?`無法確認 Gmail 連線狀態：${esc(g.error)}。`:'您的帳號尚未連接 Gmail，現在無法從系統寄信。'}<button type="button" class="btn primary" data-gmail-connect style="margin-left:6px">串接 Gmail</button>　連接完成後即可寄信；也可以先按「略過，回案件列表」。</div>`:'';
       const canMerge=total>1&&m.drafts.every(x=>!x.reply)&&m.drafts.some(x=>!x.sent&&!x.ids);
@@ -3046,7 +3054,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         <div id="drNotice">${drNoticeHtml(d)}</div>
         ${(d.dr&&d.mode==='designer'&&!d.sent)?`<section class="dr-nas" aria-label="NAS 路徑"><div class="dr-nas-head"><b>NAS 路徑</b><button type="button" class="btn" data-mail="dr-track">${nasTrackLabel(d.id)?'更換／追加':'補上 NAS 路徑'}</button></div>${nasTrackItems(d.id)}</section>`:''}
         ${drClassifyHtml(d)}
-        <div class="queue-bar"><span class="queue-step">${total>1?`第 ${m.index+1} / ${total} 封`:'1 封'}</span>${d.sent?`<span class="pill st-done">${d.scheduledDone?'已排程':'這封已寄出'}</span>`:''}${total>1?`<button type="button" class="btn" data-mail="prev"${m.index===0?' disabled':''}>上一封</button><button type="button" class="btn" data-mail="next"${m.index===total-1?' disabled':''}>下一封</button>`:''}</div>
+        <div class="queue-bar"><span class="queue-step">${total>1?`第 ${m.index+1} / ${total} 封`:'1 封'}</span>${d.sent?`<span class="pill st-done">${d.scheduledDone?'已排程':'這封已寄出'}</span>`:d.sending?'<span class="pill">寄送中…</span>':''}${total>1?`<button type="button" class="btn" data-mail="prev"${m.index===0?' disabled':''}>上一封</button><button type="button" class="btn" data-mail="next"${m.index===total-1?' disabled':''}>下一封</button>`:''}</div>
         ${mergePanel}
         <div class="mail-head">
           <div class="mail-row"><span>寄件人</span><div class="static">${esc(g?.address||'（Gmail 連接後顯示）')}</div></div>
@@ -3064,8 +3072,8 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         ${sigShown?`<div class="signature"><span class="signature-label">簽名檔（寄出時自動附上；也可按工具列「簽名檔」放進內文指定位置）</span>${state.signature}</div>`:''}
         ${d.scheduleOpen?schedulePickerHtml(d):''}
         <div class="form-actions mail-actions">
-          <button type="button" class="btn primary" id="sendBtn" data-mail="send"${(!g?.connected||m.sending||d.sent)?' disabled':''}>${m.sending?'處理中…':(d.editSchedId?'儲存排程修改':d.scheduleOpen&&d.scheduledAt?'排程寄出':(total>1?(m.drafts.filter(x=>!x.sent).length===1?'寄出這封並完成':'寄出這封，下一封'):'寄出信件'))}</button>
-          ${d.editSchedId?'<button type="button" class="btn" data-mail="sched-abort">放棄修改，回已排程清單</button>':`<button type="button" class="btn" data-mail="schedule-toggle"${d.sent?' disabled':''}>${d.scheduleOpen?'立即寄出':'指定排程時間'}</button>`}
+          <button type="button" class="btn primary" id="sendBtn" data-mail="send"${(!g?.connected||d.sending||d.sent)?' disabled':''}>${d.sending?'寄送中…':(d.editSchedId?'儲存排程修改':d.scheduleOpen&&d.scheduledAt?'排程寄出':(total>1?(m.drafts.filter(x=>!x.sent&&!x.sending).length===1?'寄出這封並完成':'寄出這封，下一封'):'寄出信件'))}</button>
+          ${d.editSchedId?'<button type="button" class="btn" data-mail="sched-abort">放棄修改，回已排程清單</button>':`<button type="button" class="btn" data-mail="schedule-toggle"${locked?' disabled':''}>${d.scheduleOpen?'立即寄出':'指定排程時間'}</button>`}
           ${d.editSchedId?'':'<button type="button" class="btn" data-mail="skip">略過，回案件列表</button>'}
         </div>
       </div>`;
@@ -3097,43 +3105,64 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         toast(`已記錄進修改紀錄（第 ${count} 輪）`);refreshView();
       }catch(err){toast(`信已寄出，但寫入修改紀錄失敗：${err.message}`,true)}
     }
+    /* 寄信在背景進行：按下寄出就離開這封（下一封或回列表），寄完用提示告知；失敗會帶回原信，內容不會掉 */
     async function sendCurrent(){
-      const m=state.mail;if(!m||m.sending)return;
+      const m=state.mail;if(!m)return;
+      {const cur=m.drafts[m.index];if(!cur||cur.sending||cur.sent)return}
       const bad=saveMailDraft();if(bad){toast(bad,true);return}
       const d=m.drafts[m.index];
       if(!d.to){toast('請填寫收件人',true);return}if(!d.subject){toast('請填寫主旨',true);return}if(d.reply&&d.mode==='modification'&&!d.modDate){toast('請填寫預計收到日',true);return}
       if(d.scheduleOpen&&!d.scheduledAt){toast('請選擇排程寄出時間',true);return}
       if(d.scheduleOpen&&schedSummary(d.scheduledAt).cls==='warn'){toast('排程時間已經過了或太近，請選 3 分鐘以後的時間',true);return}
+      const ids=d.ids||[d.id];if(ids.some(blockIfSending))return;
       if(d.dr&&d.dr.pending){const t=document.createElement('div');t.innerHTML=d.body;t.querySelectorAll('.dr-up').forEach(x=>x.remove());d.body=t.innerHTML}
-      m.sending=true;renderMail();
+      let bodyHtml,inlineImages,base;
       try{
-        const {bodyHtml,inlineImages}=prepareBody(d),signatureHtml=d.sigInserted?'':(state.signature||''),attachments=(d.attachments||[]).map(a=>({fileName:a.fileName,mimeType:a.mimeType,base64:a.base64})),ids=d.ids||[d.id];
-        const base={to:d.to,cc:d.cc,bodyHtml,signatureHtml,inlineImages,attachments};
-        if(d.editSchedId){
-          await api('updateScheduledMail',{id:d.editSchedId,...base,subject:d.reply?'':d.subject,scheduledAt:toIso(d.scheduledAt)});
-          state.mail=null;toast('已儲存排程修改');await refreshSched(true);openSchedPage(d.id);return;
-        }
-        if(d.scheduleOpen&&d.scheduledAt){
-          const scheduledAt=toIso(d.scheduledAt);
-          if(d.reply){await api('scheduleCaseReply',{caseId:d.id,...base,scheduledAt});if(d.mode==='modification')inBackground(recordModificationFromReply(d,bodyHtml))}
-          else await api('scheduleCaseMail',{caseId:ids[0],caseIds:ids,...base,subject:d.subject,scheduledAt});
-          d.scheduledDone=true;
-        }else if(d.reply){await api('replyCaseMail',{caseId:d.id,...base});if(d.mode==='modification')inBackground(recordModificationFromReply(d,bodyHtml))}
-        else await api('sendCaseMail',{caseId:ids[0],caseIds:ids,...base,subject:d.subject});
-        if(d.reply&&d.mode==='designer')inBackground(afterDesignerSend(d,inlineImages));
-        else if(d.reply&&!d.scheduledDone&&isDesignerSession()){const r0=allRows().find(r=>idKey(r)===d.id),st0=String(r0&&r0['狀態']||'').trim();if(d.mode==='modification'){if(st0&&st0!=='修改中'&&st0!=='暫停中')applyMove(d.id,'修改中')}else if(st0==='執行中'||st0==='修改中'){if(st0==='修改中')inBackground(markLatestRoundDone(d.id));applyMove(d.id,'過稿中')}}
-        d.sent=true;m.sentCount++;m.sending=false;
-        const next=m.drafts.findIndex(x=>!x.sent);
-        if(d.scheduledDone&&next>=0)toast(`已排程於 ${d.scheduledAt.replace('T',' ')} 寄出`);
-        if(d.scheduledDone)refreshSched(true);
-        const schedMsg=`已排程於 ${String(d.scheduledAt||'').replace('T',' ')} 寄出。要修改或取消，請到案件列表該案件旁的「已排程」按鈕`;
-        if(next>=0){m.index=next;if(!d.scheduledDone)toast(`已寄出 ${ids.join('、')}，繼續下一封`);renderMail()}else{finishMail();if(d.scheduledDone)toast(schedMsg)}
-      }catch(err){m.sending=false;renderMail();toast(`寄信失敗：${err.message}`,true)}
+        ({bodyHtml,inlineImages}=prepareBody(d));
+        const signatureHtml=d.sigInserted?'':(state.signature||''),attachments=(d.attachments||[]).map(a=>({fileName:a.fileName,mimeType:a.mimeType,base64:a.base64}));
+        base={to:d.to,cc:d.cc,bodyHtml,signatureHtml,inlineImages,attachments};
+      }catch(err){toast(`寄信失敗：${err.message}`,true);return}
+      const schedMsg=`已排程於 ${String(d.scheduledAt||'').replace('T',' ')} 寄出。要修改或取消，請到案件列表該案件旁的「已排程」按鈕`;
+      d.sending=true;outbox.add(d);
+      inBackground((async()=>{
+        try{
+          if(d.editSchedId){
+            await api('updateScheduledMail',{id:d.editSchedId,...base,subject:d.reply?'':d.subject,scheduledAt:toIso(d.scheduledAt)});
+            d.sent=true;toast('已儲存排程修改');refreshSched(true);return;
+          }
+          if(d.scheduleOpen&&d.scheduledAt){
+            const scheduledAt=toIso(d.scheduledAt);
+            if(d.reply){await api('scheduleCaseReply',{caseId:d.id,...base,scheduledAt});if(d.mode==='modification')inBackground(recordModificationFromReply(d,bodyHtml))}
+            else await api('scheduleCaseMail',{caseId:ids[0],caseIds:ids,...base,subject:d.subject,scheduledAt});
+            d.scheduledDone=true;
+          }else if(d.reply){await api('replyCaseMail',{caseId:d.id,...base});if(d.mode==='modification')inBackground(recordModificationFromReply(d,bodyHtml))}
+          else await api('sendCaseMail',{caseId:ids[0],caseIds:ids,...base,subject:d.subject});
+          d.sent=true;m.sentCount++;
+          if(d.reply&&d.mode==='designer')inBackground(afterDesignerSend(d,inlineImages));
+          else if(d.reply&&!d.scheduledDone&&isDesignerSession()){const r0=allRows().find(r=>idKey(r)===d.id),st0=String(r0&&r0['狀態']||'').trim();if(d.mode==='modification'){if(st0&&st0!=='修改中'&&st0!=='暫停中')applyMove(d.id,'修改中')}else if(st0==='執行中'||st0==='修改中'){if(st0==='修改中')inBackground(markLatestRoundDone(d.id));applyMove(d.id,'過稿中')}}
+          if(d.scheduledDone){refreshSched(true);toast(schedMsg)}else toast(`已寄出 ${ids.join('、')}`);
+        }catch(err){d.sending=false;outbox.delete(d);mailFailed(d,m,ids,err)}
+        finally{d.sending=false;outbox.delete(d);if(state.view==='mail'&&state.mail&&state.mail.drafts[state.mail.index]===d&&d.sent)renderMail()}
+      })());
+      if(d.editSchedId){state.mail=null;openSchedPage(d.id);return}
+      const next=m.drafts.findIndex(x=>!x.sent&&!x.sending);
+      if(next>=0){m.index=next;renderMail();toast(`${ids.join('、')} 寄送中，請繼續下一封`)}else{finishMail();toast(`${ids.join('、')} 寄送中，完成後會通知你`)}
+    }
+    /* 背景寄送失敗：跳提示，按確定回到那封信（正在寫別封就併進同一個佇列，兩邊內容都保留） */
+    async function mailFailed(d,m,ids,err){
+      toast(`寄信失敗：${err.message}`,true);
+      await emcUI.alert(`案件 ${ids.join('、')} 的信寄送失敗：${err.message}\n信件內容已保留，按「確定」回到這封信。`);
+      if(d.sent||d.sending)return;
+      if(state.view==='mail')saveMailDraft();else if(state.view==='form')readRowsSafe();
+      const box=state.mail||m;if(!box.drafts.includes(d))box.drafts.push(d);
+      box.index=box.drafts.indexOf(d);state.mail=box;
+      if(state.view==='mail')renderMail();else show('mail');
+      loadGmailContext();if(d.reply)loadThread(d.id,false);
     }
     function mergeSelected(){
       saveMailDraft();const m=state.mail,picks=[...document.querySelectorAll('[data-merge]:checked')].map(i=>i.dataset.merge);
       if(picks.length<2){toast('請勾選至少 2 筆案件',true);return}
-      const sel=m.drafts.filter(x=>picks.includes(x.id)&&!x.sent&&!x.reply&&!x.ids);if(sel.length<2)return;
+      const sel=m.drafts.filter(x=>picks.includes(x.id)&&!x.sent&&!x.sending&&!x.reply&&!x.ids);if(sel.length<2)return;
       mergeDrafts(sel);
     }
     function mergeDrafts(sel){
@@ -3144,13 +3173,10 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       const at=m.drafts.indexOf(sel[0]);m.drafts=m.drafts.filter(x=>!sel.includes(x));m.drafts.splice(at,0,merged);m.index=at;renderMail();toast(`已合併 ${ids.length} 筆案件為一封信`);
     }
     function unmergeCurrent(){
-      saveMailDraft();const m=state.mail,d=m.drafts[m.index];const target=d.ids?d:m.drafts.find(x=>x.ids);if(!target)return;
+      saveMailDraft();const m=state.mail,d=m.drafts[m.index];const target=d.ids?d:m.drafts.find(x=>x.ids);if(!target||target.sent||target.sending)return;
       const at=m.drafts.indexOf(target);m.drafts.splice(at,1,...target.merged);m.index=at;renderMail();toast('已取消合併');
     }
-    function finishMail(){
-      const m=state.mail,sent=m?m.sentCount:0,total=m?m.drafts.length:0;
-      state.mail=null;toast(sent===total?`已處理 ${sent} 封信件，案件已建立`:`已處理 ${sent}／${total} 封；其餘案件已建立，可到案件補寄`);show(state.home);
-    }
+    function finishMail(){state.mail=null;show(state.home)}
     /* 編輯器：工具列、選取範圍記憶、貼上圖片、收件人標籤 */
     document.addEventListener('mousedown',e=>{if(e.target.closest?.('.editor-tools.rich button'))e.preventDefault()});
     document.addEventListener('selectionchange',()=>{if(state.view==='mail')saveMailRange()});
@@ -3348,7 +3374,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       return m;
     }
     function drClassifyHtml(d){
-      if(!d.dr||d.mode!=='designer'||d.sent)return '';
+      if(!d.dr||d.mode!=='designer'||d.sent||d.sending)return '';
       const sib=drSiblings(d.id);if(sib.length<2)return '';
       const names=drFileNames(d),thumbs=drThumbs(d);
       const assign=d.dr.assign||(d.dr.assign={});
@@ -3366,7 +3392,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     }
     /* 按「略過」放棄這封回信：這次回信已經備份進系統的圖片（不在開始回信前的清單裡）一律從紀錄移除；備份還在跑就等它跑完再清。 */
     async function drDiscard(d){
-      if(!d||!d.dr||d.sent||d.dr.discarding)return;const dr=d.dr;dr.discarding=true;dr.cancelled=true;
+      if(!d||!d.dr||d.sent||d.sending||d.dr.discarding)return;const dr=d.dr;dr.discarding=true;dr.cancelled=true;
       const id=d.id,round=dr.round;
       try{
         if(dr.pending){toast('已略過；背景備份完成後會把這次回信備份的圖片移除');for(let i=0;i<360&&dr.pending;i++)await new Promise(r=>setTimeout(r,500))}
@@ -3415,7 +3441,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     function drRefreshUi(d){
       const m=state.mail;if(!(state.view==='mail'&&m&&m.drafts[m.index]===d))return;
       const box=$('drNotice');if(box)box.innerHTML=drNoticeHtml(d);
-      const bt=$('sendBtn');if(bt&&!m.sending&&!d.sent&&!(d.dr&&d.dr.pending)&&bt.textContent==='圖片上傳中…')bt.textContent='寄出信件';
+      const bt=$('sendBtn');if(bt&&!d.sending&&!d.sent&&!(d.dr&&d.dr.pending)&&bt.textContent==='圖片上傳中…')bt.textContent='寄出信件';
     }
     function drMutate(d,fn){
       const live=state.view==='mail'&&state.mail&&state.mail.drafts[state.mail.index]===d&&$('mBody');
@@ -4847,7 +4873,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       if(mail==='dr-cls-ok'){const d=state.mail.drafts[state.mail.index];saveMailDraft();if(d.dr){d.dr.clsOk=true;toast('分類已確認：'+drClassifySummary(d))}renderMail();return}
       if(mail==='dr-track'){const d=state.mail.drafts[state.mail.index];saveMailDraft();nasTrackOpen(d.id,d.dr?d.dr.round:0);return}
       if(mail==='send'){sendCurrent();return}
-      if(mail==='skip'){saveMailDraft();const m=state.mail;for(const x of (m0=>m0?m0.drafts:[])(state.mail))if(x.dr&&x.mode==='designer'&&!x.sent)drDiscard(x);toast(m&&m.sentCount?`已寄出 ${m.sentCount} 封；其餘案件已建立，可稍後補寄`:'案件已建立，信件稍後再寄');state.mail=null;show(state.home);return}
+      if(mail==='skip'){saveMailDraft();const m=state.mail;for(const x of (m0=>m0?m0.drafts:[])(state.mail))if(x.dr&&x.mode==='designer'&&!x.sent&&!x.sending)drDiscard(x);toast(m&&m.sentCount?`已寄出 ${m.sentCount} 封；其餘案件已建立，可稍後補寄`:'案件已建立，信件稍後再寄');state.mail=null;show(state.home);return}
       if(mail==='prev'||mail==='next'){saveMailDraft();state.mail.index+=mail==='next'?1:-1;renderMail();return}
       if(mail==='merge'){mergeSelected();return}
       if(mail==='merge-extra'){mergeExtra();return}

@@ -22,7 +22,7 @@ test('v5 case board and mail page can find, edit and cancel pending scheduled ma
   assert.match(html, /d\.editSchedId\?'':'<button type="button" class="btn" data-mail="schedule-clear">/);
   // 排程成功後的提示要說明去哪裡找回（之前被 finishMail 的提示蓋掉，根本沒人看到）。
   assert.match(html, /要修改或取消，請到案件列表該案件旁的「已排程」按鈕/);
-  assert.match(html, /else\{finishMail\(\);if\(d\.scheduledDone\)toast\(schedMsg\)\}/);
+  assert.match(html, /if\(d\.scheduledDone\)\{refreshSched\(true\);toast\(schedMsg\)\}/);
 });
 
 test('v5 new-request form offers 送出並排程寄信, which opens the mail page with the schedule time already expanded; the mail action bar stays visible', async () => {
