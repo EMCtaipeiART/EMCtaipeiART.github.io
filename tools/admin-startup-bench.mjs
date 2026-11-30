@@ -27,7 +27,7 @@ const require = createRequire(path.join(path.resolve(here, '..'), 'package.json'
 const puppeteer = require('puppeteer-core');
 const chrome = process.env.CHROME_PATH || (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : 'C:/Program Files/Google/Chrome/Application/chrome.exe');
 
-const DB = JSON.parse(fs.readFileSync(path.join(ROOT, 'backend/data/db.json'), 'utf8'));
+const DB = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/database.json'), 'utf8'));
 const types = { '.html': 'text/html;charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const server = http.createServer((req, res) => {
   const p = path.join(ROOT, decodeURIComponent(new URL(req.url, 'http://x').pathname));

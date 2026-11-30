@@ -6105,8 +6105,14 @@ describe('protected reads', () => {
     for (const action of actions) expect(await api({ action })).toMatchObject({ ok: false, reason: 'TOKEN_EXPIRED', error: '請先登入後再讀取資料' });
     const token = await login();
     for (const action of actions.filter(a => a !== 'reportIssue')) expect(await api({ action }, token)).toMatchObject({ ok: true });
-    for (const action of ['bundle', 'listModificationRecords']) expect(await api({ action })).toMatchObject({ ok: true });
-  });
+    for (const action of ['bundle', 'listModificationRecords']) {
+      expect(await api({ action })).toMatchObject({ ok: false, reason: 'TOKEN_EXPIRED' });
+      expect(await api({ action, serviceKey: 'wrong' })).toMatchObject({ ok: false, reason: 'TOKEN_EXPIRED' });
+      expect(await api({ action }, token)).toMatchObject({ ok: true });
+      expect(await api({ action, serviceKey: 'test-nas-watcher-key' })).toMatchObject({ ok: true });
+      expect(await api({ action, apiKey: 'test-nas-watcher-key' })).toMatchObject({ ok: true });
+    }
+  }, 20000); // 這項要連續呼叫很多次，整套一起跑時會超過預設的 5 秒
   it('accepts a logged-in issue report', async () => {
     const token = await login();
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ content: { sha: 'file' }, commit: { sha: 'commit' } }));
@@ -6173,14 +6179,14 @@ describe('protected reads', () => {
     const stub = env.DATABASE_COORDINATOR.getByName('primary') as DurableObjectStub<DatabaseCoordinator>;
     for (const action of ['sessionDatabase', 'sessionDataFile']) expect(await api({ action })).toMatchObject({ ok: false, reason: 'TOKEN_EXPIRED', error: '請先登入後再讀取資料' });
     await runInDurableObject(stub, async (_, state) => { state.storage.sql.exec('UPDATE sessions SET expires_at = 1'); });
-    for (const action of ['sessionDatabase', 'sessionDataFile']) expect(await api({ action }, token)).toMatchObject({ ok: false, reason: 'TOKEN_EXPIRED' });
+    for (const action of ['sessionDatabase', 'sessionDataFile', 'bundle', 'listModificationRecords']) expect(await api({ action }, token)).toMatchObject({ ok: false, reason: 'TOKEN_EXPIRED' });
     const valid = await seedSession('test.user@emctaipei.com');
     await runInDurableObject(stub, async (_, state) => {
       const db = JSON.parse(state.storage.sql.exec<{json: string}>('SELECT json FROM database_state WHERE id = ?', 'primary').one().json);
       db.tables['帳號權限'].rows.push({ '帳號': 'test.user@emctaipei.com', '狀態': '停用' });
       state.storage.sql.exec('UPDATE database_state SET json = ? WHERE id = ?', JSON.stringify(db), 'primary');
     });
-    for (const action of ['sessionDatabase', 'sessionDataFile', 'publicDatabase', 'list', 'recent', 'statsData', 'listCustomers', 'listDesignerProfiles', 'listIssueReports', 'listReels', 'pixelOfficeDesigners', 'reportIssue']) expect(await api({ action }, valid)).toMatchObject({ ok: false, reason: 'ACCOUNT_DISABLED' });
+    for (const action of ['sessionDatabase', 'sessionDataFile', 'bundle', 'listModificationRecords', 'publicDatabase', 'list', 'recent', 'statsData', 'listCustomers', 'listDesignerProfiles', 'listIssueReports', 'listReels', 'pixelOfficeDesigners', 'reportIssue']) expect(await api({ action }, valid)).toMatchObject({ ok: false, reason: 'ACCOUNT_DISABLED' });
   });
   it('returns the public shape without internal and supports since', async () => {
     const token = await login();

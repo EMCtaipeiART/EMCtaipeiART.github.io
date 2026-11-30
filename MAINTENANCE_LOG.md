@@ -4521,3 +4521,9 @@ Added MAINTENANCE_MODE to freeze primary GitHub data writes and defer audit, bac
 - 案件 26110171 的資料夾名稱結尾多一個空格，監看程式讀路徑時把空格去掉，回報找不到資料夾（ENOENT）。
 - `resolveCaseFolderPath` 照原路徑找不到時，逐層比對去掉頭尾空格後同名的資料夾；同層有多個符合就維持原結果。新增 `backend/test/nas-folder-spaces.test.mjs`。
 - iMac 實際掃描確認找得到；該圖資料庫已有同名紀錄，沒有重複備份。
+
+## 2026-11-30 資料搬移收尾：關閉匿名讀取、移除公開儲存庫舊資料檔
+
+- 套用 CUTOVER.md 第 5 步：`bundle`、`listModificationRecords` 改為需要登入或 NAS 服務金鑰；移除公開儲存庫目前版本的 `backend/data`、`data`；測試改用 `tests/fixtures/`。
+- 依使用者指示在公司 iMac 執行（原手冊建議觀察至少一天，這次提前）。
+- 尚未處理：公開儲存庫的 Git 歷史仍含舊資料（CUTOVER.md 第 6 節）。

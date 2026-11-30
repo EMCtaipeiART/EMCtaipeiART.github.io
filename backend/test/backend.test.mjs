@@ -96,7 +96,7 @@ test('404 page resolves short links through the API; the old static short link i
   assert.match(page, /resolveShortLink/, '短網址由 API 即時解析，改名或改目標後立刻生效');
   assert.match(page, /resolveSupplementLink/, '舊的補充資料連結轉址仍保留');
   await assert.rejects(readFile(path.join(root, 'data', 'short_link_index.json'), 'utf8'), /ENOENT/);
-  const db = JSON.parse(await readFile(path.join(root, 'backend', 'data', 'db.json'), 'utf8'));
+  const db = JSON.parse(await readFile(path.join(root, 'tests', 'fixtures', 'database.json'), 'utf8'));
   assert.ok(Array.isArray(db.tables['短連結']?.rows ?? []), '短連結資料表存在（內容是使用者建立的真實資料，不在此斷言）');
 });
 
@@ -1237,8 +1237,8 @@ test('archive snapshot and dashboard use JSON database sources only', async () =
   const dashboard = await readFile(new URL('../../design_dashboard.html', import.meta.url), 'utf8');
   const archiveAdmin = await readFile(new URL('../../database_archive_admin.html', import.meta.url), 'utf8');
   const indexHtml = await readFile(new URL('../../legacy.html', import.meta.url), 'utf8');
-  const database = JSON.parse(await readFile(new URL('../data/db.json', import.meta.url), 'utf8'));
-  const archive = JSON.parse(await readFile(new URL('../../data/database_archive.json', import.meta.url), 'utf8'));
+  const database = JSON.parse(await readFile(new URL('../../tests/fixtures/database.json', import.meta.url), 'utf8'));
+  const archive = JSON.parse(await readFile(new URL('../../tests/fixtures/database_archive.json', import.meta.url), 'utf8'));
   assert.match(generator, /backend\/data\/db\.json/);
   assert.match(generator, /mode: 'preserve-history-and-sync-primary-database-deletions'/);
   assert.match(generator, /function removeDeletedCurrentRows\(/);

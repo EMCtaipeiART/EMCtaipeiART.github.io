@@ -1,0 +1,19 @@
+{
+  "rowCount": 1,
+  "rows": [
+    {
+      "案件編號": "99010001",
+      "客戶別": "Example client",
+      "專案名稱": "Example project",
+      "設計負責人": "Example Designer"
+    }
+  ],
+  "sources": {
+    "archiveBase": {
+      "mode": "preserve-history-and-sync-primary-database-deletions"
+    }
+  },
+  "currentDatabaseRowKeys": [
+    "99010001"
+  ]
+}
