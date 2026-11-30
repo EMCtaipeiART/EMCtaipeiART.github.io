@@ -616,7 +616,27 @@ export function resolveCaseFolderPath(mountRoot, rawFolderPath) {
     .split(/[\\/]+/)
     .filter(Boolean);
   if (segments.length && segments[0] === shareName) segments.shift();
-  return path.join(mountRoot, ...segments);
+  const full = path.join(mountRoot, ...segments);
+  return fsSync.existsSync(full) ? full : findFolderIgnoringEdgeSpaces(mountRoot, segments) || full;
+}
+
+/**
+ * NAS 上有些資料夾名稱頭尾帶空格（看不出來），但讀路徑時整串會被 trim 掉，就變成找不到。
+ * 照原路徑找不到時逐層比對「去掉頭尾空格後同名」的資料夾；同一層有兩個以上符合就不猜。
+ */
+function findFolderIgnoringEdgeSpaces(mountRoot, segments) {
+  const key = name => name.trim().normalize('NFC');
+  let current = mountRoot;
+  for (const segment of segments) {
+    const exact = path.join(current, segment);
+    if (fsSync.existsSync(exact)) { current = exact; continue; }
+    let names;
+    try { names = fsSync.readdirSync(current); } catch { return null; }
+    const matches = names.filter(name => key(name) === key(segment));
+    if (matches.length !== 1) return null;
+    current = path.join(current, matches[0]);
+  }
+  return current;
 }
 
 /**

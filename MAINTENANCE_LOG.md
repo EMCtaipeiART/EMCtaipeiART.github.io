@@ -4515,3 +4515,9 @@ Added MAINTENANCE_MODE to freeze primary GitHub data writes and defer audit, bac
 - `.gitignore` 排除 `notes/works-*`（含案件資料的中間檔）。
 - 第二份修補檔給「protected reads」那項長測試 20 秒時限。暫存複本套修補檔並移除資料檔後：Node 320 項、Worker 337 項、型別檢查、煙霧測試全過。
 - 第 5 步仍保留，等其他電腦確認。
+
+## 2026-11-30 NAS 資料夾名稱結尾有空格時找不到
+
+- 案件 26110171 的資料夾名稱結尾多一個空格，監看程式讀路徑時把空格去掉，回報找不到資料夾（ENOENT）。
+- `resolveCaseFolderPath` 照原路徑找不到時，逐層比對去掉頭尾空格後同名的資料夾；同層有多個符合就維持原結果。新增 `backend/test/nas-folder-spaces.test.mjs`。
+- iMac 實際掃描確認找得到；該圖資料庫已有同名紀錄，沒有重複備份。
