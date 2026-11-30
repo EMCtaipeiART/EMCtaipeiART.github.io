@@ -199,10 +199,14 @@
       取消中:['cancelScheduledMail'],
       傳送中:['sendCaseMail','replyCaseMail','scheduleCaseMail','scheduleCaseReply','updateScheduledMail','reportIssue','replyIssueReport'],
       儲存中:['add','batchAdd','addCustomer','addModificationRecord','updateModificationConfirm','saveAssignment','saveCalMemo','saveCustomerSettings','saveDutyOverride','saveHeroConfig','saveNotebookCategoryOrder','saveNotebookItem','savePixelHours','createShortLink','createShortLinksBatch','updateShortLink','moveCaseDesignImages','moveNotebookItem','ownerConfirmCases','updateIssueReportStatus','bookDutyMeetings','bindExistingThread'],
-      資料讀取中:['designCalendar','listShortLinks','getCaseMailThread','searchGmailThreads']
+      資料讀取中:['designCalendar','listShortLinks','searchGmailThreads']
     };
-    function api(action,payload={}){
-      const text=Object.keys(BUSY_TEXT).find(k=>BUSY_TEXT[k].includes(action));
+    /* 寄信後的存檔在背景做：不遮畫面（quiet），做完之前關頁面會先提醒 */
+    let bgSaves=0;
+    const inBackground=task=>{bgSaves++;return Promise.resolve(task).finally(()=>{bgSaves--})};
+    window.addEventListener('beforeunload',e=>{if(bgSaves){e.preventDefault();e.returnValue=''}});
+    function api(action,payload={},{quiet=false}={}){
+      const text=!quiet&&Object.keys(BUSY_TEXT).find(k=>BUSY_TEXT[k].includes(action));
       const task=apiRequest(action,payload);
       return text&&window.emcUI?window.emcUI.loading(task,text+'…'):task;
     }
@@ -2557,8 +2561,22 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         state.thread={id,loading:false,messages:data.messages||[],suggestedTo:withNames(data.suggestedTo),suggestedCc:withNames(data.suggestedCc),replyFrom:data.replyFrom||'',error:''};
         if(applyReply&&state.mail){if(state.view==='mail')saveMailDraft();const d=state.mail.drafts[state.mail.index];if(d&&d.reply&&d.id===id){if(!d.to&&state.thread.suggestedTo)d.to=state.thread.suggestedTo;if(!d.cc&&state.thread.suggestedCc)d.cc=state.thread.suggestedCc;applied=true}}
       }catch(err){state.thread={id,loading:false,messages:[],error:err.message||'讀取失敗'}}
-      if(state.view==='mail'&&state.mail){if(!applied)saveMailDraft();renderMailKeep()}
+      if(state.view==='mail'&&state.mail){if(!showThreadInPlace(applied)){if(!applied)saveMailDraft();renderMailKeep()}}
       else if(state.view==='thread')renderThreadPage();
+    }
+    /* 信件串晚一點才到：只換信件串區塊、補上建議收件人，不重畫編輯框（打字中、注音組字中都不受影響） */
+    function showThreadInPlace(applied){
+      const box=document.querySelector('#stage .thread-cards'),ed=$('mBody'),d=state.mail.drafts[state.mail.index];
+      if(!box||!ed||ed.__d!==d)return false;
+      const typing=document.activeElement===ed,top=ed.getBoundingClientRect().top;
+      box.outerHTML=threadPanelHtml(false);
+      if(applied)for(const f of ['to','cc']){
+        const input=document.querySelector(`[data-chip-input="${f}"]`);if(!input||readChips(f).length)continue;
+        for(const entry of splitEntries(d[f]).map(x=>x.trim()).filter(Boolean))input.insertAdjacentHTML('beforebegin',chipHtml(entry));
+        collapseChips(f);
+      }
+      if(typing)window.scrollBy(0,ed.getBoundingClientRect().top-top);
+      return true;
     }
     function renderThreadPage(){
       const row=allRows().find(r=>idKey(r)===state.thread?.id);
@@ -3049,11 +3067,11 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       const div=document.createElement('div');div.innerHTML=bodyHtml;
       const links=[...div.querySelectorAll('a[href]')].map(a=>({text:(a.textContent||'').trim(),url:a.getAttribute('href')})).filter(l=>l.text&&/^https?:/i.test(l.url)&&content.includes(l.text));
       try{
-        const modifier=session().name||session().user,data=await api('addModificationRecord',{record:{caseId:d.id,modifyDate:d.modDate||nextWorkdayInput(),content,links,modifier,targetImages:[]}});
+        const modifier=session().name||session().user,data=await api('addModificationRecord',{record:{caseId:d.id,modifyDate:d.modDate||nextWorkdayInput(),content,links,modifier,targetImages:[]}},{quiet:true});
         const count=Number(data.count)||((state.mods.get(d.id)||[]).reduce((n,m)=>Math.max(n,+m['修改次數']||0),0)+1);
         if(!data.deduplicated){const list=state.mods.get(d.id)||[];list.push({'案件編號':d.id,'修改次數':String(count),'修改日期':d.modDate||nextWorkdayInput(),'修改內容':content,'修改人':modifier});state.mods.set(d.id,list);applyLocalEdit(d.id,{'修改次數':String(count)})}
         if(data.statusChanged&&data.status)applyLocalEdit(d.id,{'狀態':data.status});
-        toast(`已記錄進修改紀錄（第 ${count} 輪）`);
+        toast(`已記錄進修改紀錄（第 ${count} 輪）`);refreshView();
       }catch(err){toast(`信已寄出，但寫入修改紀錄失敗：${err.message}`,true)}
     }
     async function sendCurrent(){
@@ -3074,13 +3092,13 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         }
         if(d.scheduleOpen&&d.scheduledAt){
           const scheduledAt=toIso(d.scheduledAt);
-          if(d.reply){await api('scheduleCaseReply',{caseId:d.id,...base,scheduledAt});if(d.mode==='modification')await recordModificationFromReply(d,bodyHtml)}
+          if(d.reply){await api('scheduleCaseReply',{caseId:d.id,...base,scheduledAt});if(d.mode==='modification')inBackground(recordModificationFromReply(d,bodyHtml))}
           else await api('scheduleCaseMail',{caseId:ids[0],caseIds:ids,...base,subject:d.subject,scheduledAt});
           d.scheduledDone=true;
-        }else if(d.reply){await api('replyCaseMail',{caseId:d.id,...base});if(d.mode==='modification')await recordModificationFromReply(d,bodyHtml)}
+        }else if(d.reply){await api('replyCaseMail',{caseId:d.id,...base});if(d.mode==='modification')inBackground(recordModificationFromReply(d,bodyHtml))}
         else await api('sendCaseMail',{caseId:ids[0],caseIds:ids,...base,subject:d.subject});
-        if(d.reply&&d.mode==='designer')afterDesignerSend(d,inlineImages);
-        else if(d.reply&&!d.scheduledDone&&isDesignerSession()){const r0=allRows().find(r=>idKey(r)===d.id),st0=String(r0&&r0['狀態']||'').trim();if(d.mode==='modification'){if(st0&&st0!=='修改中'&&st0!=='暫停中')applyMove(d.id,'修改中')}else if(st0==='執行中'||st0==='修改中'){if(st0==='修改中')markLatestRoundDone(d.id);applyMove(d.id,'過稿中')}}
+        if(d.reply&&d.mode==='designer')inBackground(afterDesignerSend(d,inlineImages));
+        else if(d.reply&&!d.scheduledDone&&isDesignerSession()){const r0=allRows().find(r=>idKey(r)===d.id),st0=String(r0&&r0['狀態']||'').trim();if(d.mode==='modification'){if(st0&&st0!=='修改中'&&st0!=='暫停中')applyMove(d.id,'修改中')}else if(st0==='執行中'||st0==='修改中'){if(st0==='修改中')inBackground(markLatestRoundDone(d.id));applyMove(d.id,'過稿中')}}
         d.sent=true;m.sentCount++;m.sending=false;
         const next=m.drafts.findIndex(x=>!x.sent);
         if(d.scheduledDone&&next>=0)toast(`已排程於 ${d.scheduledAt.replace('T',' ')} 寄出`);
@@ -3208,10 +3226,10 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     }
 
     /* ---------- 修改紀錄：確認修正完成／設計師回覆信（NAS 與電腦上傳）---------- */
-    async function setConfirm(id,n,on){
+    async function setConfirm(id,n,on,options){
       const rec=(state.mods.get(id)||[]).find(m=>(+m['修改次數']||0)===n);if(!rec)return false;
       const old=rec['確認修正日'],date=on?ymd(taipeiToday()):'';rec['確認修正日']=date;
-      try{const data=await api('updateModificationConfirm',{record:{caseId:id,count:n,confirmedDate:date}});rec['確認修正日']=(data.record&&(data.record['確認修正日']??data.record.confirmedDate))??date;return true}
+      try{const data=await api('updateModificationConfirm',{record:{caseId:id,count:n,confirmedDate:date}},options);rec['確認修正日']=(data.record&&(data.record['確認修正日']??data.record.confirmedDate))??date;return true}
       catch(err){rec['確認修正日']=old;throw err}
     }
     async function refreshMods(id){
@@ -3356,7 +3374,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       for(const [t,names] of moves){
         const items=[];for(const nm of names){const hit=imgs.find(i=>i.fileName===nm)||imgs.find(i=>base(i.fileName)===base(nm));if(hit&&!items.some(x=>x.url===hit.url))items.push({round,url:hit.url})}
         if(!items.length){fail.push(`${t}（找不到備份的檔案）`);continue}
-        try{const r=await api('moveCaseDesignImages',{caseId:d.id,toCaseId:t,toRound:round,images:items});done+=Number(r&&r.moved)||items.length}catch(err){fail.push(`${t}：${err.message}`)}
+        try{const r=await api('moveCaseDesignImages',{caseId:d.id,toCaseId:t,toRound:round,images:items},{quiet:true});done+=Number(r&&r.moved)||items.length}catch(err){fail.push(`${t}：${err.message}`)}
       }
       await refreshMods(d.id).catch(()=>{});for(const t of moves.keys())await refreshMods(t).catch(()=>{});
       loadDatabase(true,true).catch(()=>{});
@@ -3468,7 +3486,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       if(state.view==='mail'&&m&&m.drafts[m.index]===d){saveMailDraft();drRefreshUi(d)}
     }
     /* 修改中用一般回覆寄出：把最新一輪尚未確認的修改標記為已修改（同設計師回覆的做法） */
-    async function markLatestRoundDone(id){try{const list=state.mods.get(id)||[],last=list.reduce((m,x)=>Math.max(m,+x['修改次數']||0),0);if(last<=0)return;const rec=list.find(x=>(+x['修改次數']||0)===last);if(rec&&!String(rec['確認修正日']||'').trim())await setConfirm(id,last,true)}catch(err){toast(`自動標記修改完成失敗：${err.message}`,true)}}
+    async function markLatestRoundDone(id){try{const list=state.mods.get(id)||[],last=list.reduce((m,x)=>Math.max(m,+x['修改次數']||0),0);if(last<=0)return;const rec=list.find(x=>(+x['修改次數']||0)===last);if(rec&&!String(rec['確認修正日']||'').trim())await setConfirm(id,last,true,{quiet:true})}catch(err){toast(`自動標記修改完成失敗：${err.message}`,true)}}
     async function afterDesignerSend(d,imgs){
       const round=d.dr?d.dr.round:null;
       { /* 狀態先改（不等圖片備份與確認標記，那些比較慢），案件馬上變「過稿中」 */
@@ -3479,7 +3497,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       try{const nasIds=(d.dr&&d.dr.nasIds)||new Set();imgs=imgs.filter(i=>!nasIds.has(i.contentId));if(imgs.length&&round!==null){await api('backupReplyInlineImages',{caseId:d.id,round,images:imgs.filter(i=>i.base64&&/^image\//.test(i.mimeType||'')).map(i=>({fileName:i.fileName||'照片',mimeType:i.mimeType,base64:i.base64}))});await refreshMods(d.id)}}catch(err){toast(`信已寄出，但信件照片備份至修改紀錄失敗：${err.message}`,true)}
       try{await drSaveClassification(d)}catch(err){toast(`分類寫入後台失敗：${err.message}`,true)}
       try{await drDistribute(d,round)}catch(err){toast(`歸類到各專案失敗：${err.message}`,true)}
-      if(round>0){try{const rec=(state.mods.get(d.id)||[]).find(x=>(+x['修改次數']||0)===round);if(rec&&!String(rec['確認修正日']||'').trim())await setConfirm(d.id,round,true)}catch(err){toast(`自動標記${roundLabel(round)}設計完成確認失敗：${err.message}`,true)}}
+      if(round>0){try{const rec=(state.mods.get(d.id)||[]).find(x=>(+x['修改次數']||0)===round);if(rec&&!String(rec['確認修正日']||'').trim())await setConfirm(d.id,round,true,{quiet:true})}catch(err){toast(`自動標記${roundLabel(round)}設計完成確認失敗：${err.message}`,true)}}
       refreshView();
     }
 
@@ -3525,7 +3543,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         const wasSupp=up.supp;closeUp();toast(failed?`已上傳 ${count} 張，${failed} 張失敗，請檢查後重新上傳`:`已上傳 ${count} 張設計圖`,Boolean(failed));
         if(wasSupp){refreshMods(id).then(()=>{const ml=$('mmList');if(ml&&state.modId===id)ml.innerHTML=modListHtml(id);refreshView()}).catch(()=>{});return}
         openDrEditor(id,{folders:[],round,skip});
-        drFinish(id,round,{skip}).then(()=>{if(count&&round>0){const rec=(state.mods.get(id)||[]).find(x=>(+x['修改次數']||0)===round);if(rec&&!String(rec['確認修正日']||'').trim())setConfirm(id,round,true).then(refreshView).catch(()=>{})}}).catch(err=>toast(`圖片已上傳成功，但自動帶入信件失敗：${err.message}`,true));
+        drFinish(id,round,{skip}).then(()=>{if(count&&round>0){const rec=(state.mods.get(id)||[]).find(x=>(+x['修改次數']||0)===round);if(rec&&!String(rec['確認修正日']||'').trim())setConfirm(id,round,true,{quiet:true}).then(refreshView).catch(()=>{})}}).catch(err=>toast(`圖片已上傳成功，但自動帶入信件失敗：${err.message}`,true));
         return;
       }
       if(data.type==='machi-nas-folder-backup-started'){

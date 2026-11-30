@@ -4527,3 +4527,10 @@ Added MAINTENANCE_MODE to freeze primary GitHub data writes and defer audit, bac
 - 套用 CUTOVER.md 第 5 步：`bundle`、`listModificationRecords` 改為需要登入或 NAS 服務金鑰；移除公開儲存庫目前版本的 `backend/data`、`data`；測試改用 `tests/fixtures/`。
 - 依使用者指示在公司 iMac 執行（原手冊建議觀察至少一天，這次提前）。
 - 尚未處理：公開儲存庫的 Git 歷史仍含舊資料（CUTOVER.md 第 6 節）。
+
+## 2026-11-30 回信流程加快
+
+- 開回信頁不再用整頁載入畫面等信件串；信件串到了只換那一塊、補上建議收件人，不重畫編輯框，打字不受影響。
+- 寄出後的修改紀錄、設計完成確認、檔案歸類改在背景做（不遮畫面，完成或失敗以提示告知）；做完前關閉或重新整理頁面會先提醒。寄出本身仍顯示「傳送中」。
+- 後端讀信件串時圖片改為同時下載（一次最多 6 張），張數上限不變。
+- 主資料每次寫入要提交到 GitHub（約 3～4 秒一筆），這次沒有改變，只是不讓使用者等。
