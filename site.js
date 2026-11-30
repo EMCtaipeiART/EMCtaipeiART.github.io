@@ -198,16 +198,24 @@
       刪除中:['delete','deleteAssignment','deleteCalMemo','deleteModificationRecord','deleteNotebookItem','deleteShortLink','deleteShortLinks','removeCaseDesignImage'],
       取消中:['cancelScheduledMail'],
       傳送中:['sendCaseMail','replyCaseMail','scheduleCaseMail','scheduleCaseReply','updateScheduledMail','reportIssue','replyIssueReport'],
-      儲存中:['add','batchAdd','addCustomer','addModificationRecord','updateModificationConfirm','saveAssignment','saveCalMemo','saveCustomerSettings','saveDutyOverride','saveHeroConfig','saveNotebookCategoryOrder','saveNotebookItem','savePixelHours','createShortLink','createShortLinksBatch','updateShortLink','moveCaseDesignImages','moveNotebookItem','ownerConfirmCases','updateIssueReportStatus','bookDutyMeetings','bindExistingThread'],
+      /* 只有「下一步一定要等結果」的才遮畫面；其他存檔列在 BG_SAVE，在背景做 */
+      儲存中:['addCustomer'],
       資料讀取中:['designCalendar','listShortLinks','searchGmailThreads']
     };
-    /* 寄信後的存檔在背景做：不遮畫面（quiet），做完之前關頁面會先提醒 */
+    const BG_SAVE=['add','batchAdd','addModificationRecord','updateModificationConfirm','saveAssignment','saveCalMemo','saveCustomerSettings','saveDutyOverride','saveHeroConfig','saveNotebookCategoryOrder','saveNotebookItem','savePixelHours','createShortLink','createShortLinksBatch','updateShortLink','moveCaseDesignImages','moveNotebookItem','ownerConfirmCases','updateIssueReportStatus','bookDutyMeetings','bindExistingThread'];
+    /* 背景存檔：不遮畫面，上方小標籤顯示進度，做完之前關頁面會先提醒 */
     let bgSaves=0;
-    const inBackground=task=>{bgSaves++;return Promise.resolve(task).finally(()=>{bgSaves--})};
+    function paintSaveBadge(){
+      let el=document.getElementById('bgSaveBadge');
+      if(!el){if(!bgSaves)return;el=document.createElement('div');el.id='bgSaveBadge';el.className='bg-save';el.setAttribute('role','status');el.innerHTML='<span class="bg-save-spin" aria-hidden="true"></span>背景儲存中…';document.body.appendChild(el)}
+      el.hidden=!bgSaves;
+    }
+    const inBackground=task=>{bgSaves++;paintSaveBadge();return Promise.resolve(task).finally(()=>{bgSaves--;paintSaveBadge()})};
     window.addEventListener('beforeunload',e=>{if(bgSaves){e.preventDefault();e.returnValue=''}});
     function api(action,payload={},{quiet=false}={}){
       const text=!quiet&&Object.keys(BUSY_TEXT).find(k=>BUSY_TEXT[k].includes(action));
       const task=apiRequest(action,payload);
+      if(!quiet&&BG_SAVE.includes(action))return inBackground(task);
       return text&&window.emcUI?window.emcUI.loading(task,text+'…'):task;
     }
     async function apiRequest(action,payload={}){
@@ -1358,6 +1366,7 @@
       return '<div class="nbf-row"><input class="input nbf-label" list="nbLabels" placeholder="項目（例如：帳號）" value="'+esc(f.label)+'" maxlength="40"><textarea class="input nbf-value'+(f.secret?' is-secret':'')+'" rows="1" placeholder="內容" maxlength="2000">'+esc(f.value)+'</textarea><label class="nbf-sec" title="勾選後預設遮住"><input type="checkbox" class="nbf-secret"'+(f.secret?' checked':'')+'>遮住</label><button type="button" class="nb-ic nbf-x" data-nbf-del title="移除這個欄位" aria-label="移除欄位">×</button></div>';
     }
     function nbOpenEditor(id){
+      state.nbSeq=(state.nbSeq||0)+1;
       const nb=state.nb,it=id?nb.items.find(i=>i.id===id):null,cats=nbCategories();
       const cat=it?it.category:(nb.cat!=='all'?nb.cat:(cats[0]||'AI 工具與素材'));
       const sections=[...new Set(nb.items.filter(i=>i.category===cat).map(i=>i.section).filter(Boolean))];
@@ -1378,9 +1387,9 @@
       const fields=[...m.querySelectorAll('.nbf-row')].map(r=>({label:r.querySelector('.nbf-label').value.trim(),value:r.querySelector('.nbf-value').value.trim(),secret:r.querySelector('.nbf-secret').checked})).filter(f=>f.label&&f.value);
       const item={id:m.dataset.id||undefined,category:$('nbCat').value.trim(),section:$('nbSec').value.trim(),title:$('nbTitle').value.trim(),fields};
       if(!item.title){toast('請填寫名稱',true);return}if(!item.category){toast('請填寫分類',true);return}
-      btn.disabled=true;
-      try{const data=await api('saveNotebookItem',{item});state.nb.items=data.items||state.nb.items;if(state.nb.cat!=='all'&&item.category!==state.nb.cat)state.nb.cat=item.category;nbCloseEditor();nbPaint();toast('已儲存')}
-      catch(err){toast('儲存失敗：'+(err.message||err),true);btn.disabled=false}
+      btn.disabled=true;const seq=state.nbSeq;
+      try{const data=await api('saveNotebookItem',{item});state.nb.items=data.items||state.nb.items;if(state.nbSeq===seq){if(state.nb.cat!=='all'&&item.category!==state.nb.cat)state.nb.cat=item.category;nbCloseEditor()}nbPaint();toast('已儲存')}
+      catch(err){toast(`「${item.title}」儲存失敗：`+(err.message||err),true);btn.disabled=false}
     }
     document.addEventListener('click',async e=>{
       const t=e.target;if(!t.closest||!state.nb)return;
@@ -1791,15 +1800,17 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       const label=cross?`案件 ${toCaseId} 的${roundLabel(toRound)}`:roundLabel(toRound);
       $('drModal').hidden=true;
       if(!await emcUI.confirm(`確定要把這 ${items.length} 張設計圖移到「${label}」的修改紀錄嗎？${cross?'\n（這幾張圖會從原案件的紀錄移除；目標案件沒有初稿時會自動建立，狀態改為「過稿中」）':''}\n（Google Drive 原始檔案不會被搬動或刪除）`))return;if(state.modId!==id||!items.every(it=>state.selImg.has(selKey(it.round,it.url))))return;
-      toast('移動圖片中...');
+      if(state.movingImages){toast('上一次移動還在處理中，請稍候',true);return}
+      state.movingImages=true;toast('移動圖片中...');
       try{
         const data=await api('moveCaseDesignImages',{caseId:id,toRound,...(cross?{toCaseId:String(toCaseId).trim()}:{}),images:items});
-        state.selImg.clear();
+        items.forEach(it=>state.selImg.delete(selKey(it.round,it.url)));
         const moved=Number(data?.moved)||items.length,skipped=Number(data?.skipped)||0;
         toast(`已把 ${moved} 張設計圖移到${label}${skipped?`（${skipped} 張略過，可能已經在那一輪）`:''}`);
         await afterImgChange(cross?[id,String(toCaseId).trim()]:[id]);
         if(cross)loadDatabase(true,true).catch(()=>{});
       }catch(err){toast(`移動圖片失敗：${err.message}`,true)}
+      finally{state.movingImages=false}
     }
     /* 修改紀錄的新增／刪除／補圖／刪圖：設計師與管理者（含 Machi）都可以 */
     const canModEdit=()=>loggedIn()&&(isDesignerSession()||isAdminUser()||isMachiUser());
@@ -1814,9 +1825,11 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       if(state.modId!==id)state.selImg.clear();state.modId=id;const mods=(state.mods.get(id)||[]).slice().sort((a,b)=>(+b['修改次數']||0)-(+a['修改次數']||0));
       $('mmSub').textContent=`${id}｜${row['專案名稱']||''}`;
       $('mmList').innerHTML=modListHtml(id);
-      const f=$('mmForm');f.elements.modifyDate.value=todayInput();f.elements.content.value='';f.hidden=true;$('mmToggle').hidden=!(canModEdit()&&acc('modification.create',true)&&(()=>{const r0=allRows().find(r=>idKey(r)===id);return r0?canEditRow(r0):true})());$('modModal').hidden=false;
+      const f=$('mmForm');const kept=modDrafts.get(id);f.elements.modifyDate.value=kept?kept.date:todayInput();f.elements.content.value=kept?kept.content:'';f.hidden=true;$('mmToggle').hidden=!(canModEdit()&&acc('modification.create',true)&&(()=>{const r0=allRows().find(r=>idKey(r)===id);return r0?canEditRow(r0):true})());$('modModal').hidden=false;
     }
     function closeModModal(){$('modModal').hidden=true;state.modId=''}
+    /* 背景存檔失敗時保留打過的內容，重開同一件案件會帶回來 */
+    const modDrafts=new Map();
     async function submitMod(){
       const id=state.modId,f=$('mmForm'),row=allRows().find(r=>idKey(r)===id);if(!id||!row)return;
       const date=f.elements.modifyDate.value,content=f.elements.content.value.trim();if(!date||!content){toast('請填寫預計收到日與修改內容',true);return}
@@ -1827,8 +1840,8 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         const count=Number(data.count)||((state.mods.get(id)||[]).reduce((n,m)=>Math.max(n,+m['修改次數']||0),0)+1);
         if(!data.deduplicated){const list=state.mods.get(id)||[];list.push({'案件編號':id,'修改次數':String(count),'修改日期':date,'修改內容':content,'修改人':data.record?.['修改人']||modifier});state.mods.set(id,list);applyLocalEdit(id,{'修改次數':String(count)})}
         if(data.statusChanged&&data.status)applyLocalEdit(id,{'狀態':data.status});
-        closeModModal();refreshView();toast(`已新增 ${id} 第 ${count} 輪修改紀錄`);
-      }catch(err){toast(/TOKEN|過期|請先登入/.test(`${err.reason||''}${err.message}`)?'登入已過期，請重新登入後再操作':`新增失敗：${err.message}`,true)}
+        modDrafts.delete(id);if(state.modId===id)closeModModal();refreshView();toast(`已新增 ${id} 第 ${count} 輪修改紀錄`);
+      }catch(err){modDrafts.set(id,{date,content});toast(/TOKEN|過期|請先登入/.test(`${err.reason||''}${err.message}`)?'登入已過期，請重新登入後再操作':`新增失敗：${err.message}`,true)}
       btn.disabled=false;btn.textContent='新增修改紀錄';
     }
     function closeDetailModal(){$('detailModal').hidden=true;state.pendingMove=null}
@@ -2006,6 +2019,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       f.busy=true;renderForm();
       const items=[f,...f.extra];
       const requestId=crypto.randomUUID?crypto.randomUUID():`v5-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const stayed=()=>state.view==='form'&&state.form===f;
       try{
         const rows=items.map(item=>({...payloadRow(item),status:'未開始'}));
         const data=items.length>1?await api('batchAdd',{requestId,rows}):await api('add',{requestId,row:rows[0]});
@@ -2013,10 +2027,15 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         if(!created.length||created.some(r=>!/^\d{8}$/.test(String(r.id||''))))throw new Error('寫入完成但沒有取得案件編號，請重新整理確認');
         const drafts=created.map((r,i)=>{const id=String(r.id),item=items[i]||items[0],header={...rowHeaders(item),'案件編號':id,'狀態':'未開始','填單時間':ymd(taipeiToday())};state.localRows.set(id,header);return {id,row:header}});
         toast(`已新增 ${drafts.length} 筆案件：${drafts.map(d=>d.id).join('、')}`);try{loadDatabase(true,true)}catch(e){}
+        if(!stayed()){
+          if(state.view==='mail'||state.view==='form'||!await emcUI.confirm(`案件 ${drafts.map(d=>d.id).join('、')} 已建立。要現在撰寫信件嗎？`,{okText:'撰寫信件',cancelText:'稍後再寄'}))return;
+        }
         startMail(drafts,{schedule:Boolean(opts.schedule)});
       }catch(err){
-        f.busy=false;renderForm();
-        toast(/TOKEN|過期|請先登入/.test(`${err.reason||''}${err.message}`)?'登入已過期，請重新點左下角頭像登入後再送出':`新增失敗：${err.message}`,true);
+        f.busy=false;const message=/TOKEN|過期|請先登入/.test(`${err.reason||''}${err.message}`)?'登入已過期，請重新點左下角頭像登入後再送出':`新增失敗：${err.message}`;
+        if(stayed()){renderForm();toast(message,true);return}
+        toast(message,true);
+        if(await emcUI.confirm(`${message}\n要回到剛才填寫的內容嗎？`,{okText:'回到填寫內容',cancelText:'放棄'})){state.form=f;show('form');renderForm()}
       }
     }
 
@@ -2447,11 +2466,11 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
             if(!sameSet(draft.mails.map(emailOf),stored.mails.map(emailOf)))payload.mails=draft.mails;
             if(draft.designers.join('\n')!==stored.designers.join('\n'))payload.designers=draft.designers;
             if(!('owners' in payload||'rules' in payload||'mails' in payload||'designers' in payload)){st2.custDrafts.delete(name);continue}
-            const res=await api('saveCustomerSettings',payload);
+            const sent=JSON.stringify(draft),res=await api('saveCustomerSettings',payload);
             if(res.customer)state.customers=sortCustomers([...state.customers.filter(r=>String(r['客戶別']||'').trim()!==name),res.customer]);
-            st2.custDrafts.delete(name);if(!res.unchanged)saved++;
+            if(JSON.stringify(st2.custDrafts.get(name))===sent)st2.custDrafts.delete(name);if(!res.unchanged)saved++;
           }
-          st2.busy='';renderSettings();setStatus(saved?`已儲存 ${saved} 個客戶設定`:'客戶設定沒有變更');return;
+          st2.busy='';if(state.view==='settings')renderSettings();setStatus(saved?`已儲存 ${saved} 個客戶設定`:'客戶設定沒有變更');return;
         }
         const data=await api('saveUserSettings',{account:selfAccount(),settings}),saved=data.settings||{};
         if(section==='nicknames')st2.nicknames=normNicknames(saved.nicknameMap??saved['稱呼對照']);
@@ -2460,8 +2479,8 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
           try{localStorage.setItem('designRequestEditorDisplayName',nm);sessionStorage.setItem('designRequestEditorDisplayName',nm)}catch(e){}
           st2.display=nm;renderLogin();
         }
-        st2.busy='';renderSettings();setStatus(`已儲存${label}`);
-      }catch(err){st2.busy='';renderSettings();setStatus(`儲存失敗：${err.message}`,true)}
+        st2.busy='';if(state.view==='settings')renderSettings();setStatus(`已儲存${label}`);
+      }catch(err){st2.busy='';if(state.view==='settings')renderSettings();setStatus(`儲存失敗：${err.message}`,true)}
     }
     /* 事件：設定頁 */
     document.addEventListener('mousedown',e=>{if(e.target.closest?.('.mini-tools button,[data-sc-ins],.mini-tools .rc-c,#rcPick button'))e.preventDefault()});
@@ -2691,12 +2710,16 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       const list=bind.loading?'<p class="ai-sub">正在搜尋「'+esc(bind.query)+'」…</p>':bind.error?`<div class="notice error">搜尋失敗：${esc(bind.error)}</div>`:bind.threads.length?`<div class="option-list reply-list">${bind.threads.map(t=>`<button type="button" class="option reply-opt" data-bind-thread="${esc(t.threadId)}"><span>${esc(t.subject||'（沒有主旨）')}</span><small>${esc(t.from||'未知寄件人')}${t.date?`｜${esc(t.date)}`:''}${t.count?`｜符合 ${esc(t.count)} 封`:''}</small></button>`).join('')}</div>`:`<p class="ai-sub">沒有找到符合「${esc(bind.query)}」的信件，可以換個關鍵字重新搜尋，或改用手動輸入 Message-ID。</p>`;
       body.innerHTML=`<p class="ai-sub">用你登入帳號的 Gmail 搜尋往來信件，點選要串接的信件串即可。</p><div class="bind-search"><input class="input" id="bindQuery" value="${esc(bind.query)}" placeholder="搜尋關鍵字（案件編號、專案名稱…）"><button type="button" class="btn" data-bind="search">搜尋</button></div>${list}<div class="ai-actions"><button type="button" class="btn" data-bind="manual">手動輸入 Message-ID</button><button type="button" class="btn" data-bind="close">關閉</button></div>`;
     }
+    const binding=new Set();
     async function doBind(payload){
+      const id=bind.id;if(binding.has(id)){toast('這件案件正在串接中，請稍候');return}
+      binding.add(id);
       try{
-        const data=await api('bindExistingThread',{caseId:bind.id,...payload});
-        applyLocalEdit(bind.id,{'Gmail信件串ID':data.threadId||payload.threadId||'bound'});
-        const id=bind.id;closeBindModal();refreshView();toast('已成功串接既有信件串，現在可以直接回信了');
-      }catch(err){toast(`串接失敗：${err.message}`,true)}
+        const data=await api('bindExistingThread',{caseId:id,...payload});
+        applyLocalEdit(id,{'Gmail信件串ID':data.threadId||payload.threadId||'bound'});
+        if(bind.id===id)closeBindModal();refreshView();toast(`${id} 已成功串接既有信件串，現在可以直接回信了`);
+      }catch(err){toast(`${id} 串接失敗：${err.message}`,true)}
+      finally{binding.delete(id)}
     }
     document.addEventListener('click',e=>{
       const t=e.target;
@@ -3350,7 +3373,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         await refreshMods(id).catch(()=>{});
         const rec=(state.mods.get(id)||[]).find(x=>(+x['修改次數']||0)===round),base=dr.baseUrls||new Set();
         const fresh=rec?imageList(rec).filter(i=>!base.has(i.url)):[];
-        let n=0;for(const i of fresh){try{await api('removeCaseDesignImage',{caseId:id,round,url:i.url});n++}catch(err){}}
+        let n=0;for(const i of fresh){try{await inBackground(api('removeCaseDesignImage',{caseId:id,round,url:i.url},{quiet:true}));n++}catch(err){}}
         if(n){await refreshMods(id).catch(()=>{});refreshView();toast(`已移除這次回信備份的 ${n} 張圖片`)}
       }catch(err){toast(`移除已備份的圖片失敗：${err.message}`,true)}
       drLive.delete(`${id}|${round}`);
@@ -3628,7 +3651,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       const rc=t.closest?.('[data-rev-confirm]');
       if(rc){
         const id=state.modId,n=+rc.dataset.revConfirm,done=rc.classList.contains('is-done');rc.disabled=true;
-        setConfirm(id,n,!done).then(()=>{$('mmList').innerHTML=modListHtml(id);refreshView();toast(done?`已取消 ${id} ${roundLabel(n)} 修正確認`:`已確認 ${id} ${roundLabel(n)} 修正完成`)}).catch(err=>{rc.disabled=false;toast(`${done?'取消確認':'確認修正完成'}失敗：${err.message}`,true)});
+        setConfirm(id,n,!done).then(()=>{if(state.modId===id)$('mmList').innerHTML=modListHtml(id);refreshView();toast(done?`已取消 ${id} ${roundLabel(n)} 修正確認`:`已確認 ${id} ${roundLabel(n)} 修正完成`)}).catch(err=>{rc.disabled=false;toast(`${done?'取消確認':'確認修正完成'}失敗：${err.message}`,true)});
         return;
       }
       if(t.closest?.('[data-mm="toggle"]')){const f=$('mmForm');f.hidden=false;$('mmToggle').hidden=true;f.scrollIntoView({block:'nearest'});setTimeout(()=>f.elements.content.focus(),50);return}
@@ -3853,7 +3876,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         if(done.size)refreshView();
         const skipped=data.skipped||[];
         toast(skipped.length?`已完成 ${done.size} 筆，${skipped.length} 筆未變更：${skipped.map(x=>`${x.id}（${x.reason}）`).join('、')}`:`已確認 ${done.size} 筆案件完成`,Boolean(skipped.length&&!done.size));
-        if(page)renderOwnerPage();else{renderOwnerList();if(!ownerRows().length)closeOwner()}
+        if(page){if(state.view==='owner')renderOwnerPage()}else{renderOwnerList();if(!ownerRows().length)closeOwner()}
         renderRailExtra();
       }catch(err){toast(`確認失敗：${err.message}`,true);syncOwnerSel()}
     }
@@ -3947,7 +3970,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       const prev={...r};r['狀態']=sel.value;renderIssuesPage(true);
       try{const data=await api('updateIssueReportStatus',{rowNumber:n,status:sel.value});Object.assign(r,normIssue(data.row||{...r},n));toast(`回報狀態已更新為${r['狀態']}`)}
       catch(err){Object.assign(r,prev);toast(`回報狀態寫入失敗，已還原：${err.message}`,true)}
-      renderIssuesPage(true);
+      if(state.view==='issues')renderIssuesPage(true);
     }
     document.addEventListener('submit',e=>{if(e.target.id==='issueForm'){e.preventDefault();submitIssue(e.target)}});
     document.addEventListener('input',e=>{const t=e.target;if(t.closest&&t.closest('#issueForm')&&t.name){const c=document.querySelector(`[data-issue-count="${t.name}"]`);if(c)c.textContent=`${t.value.length}/300`}});
@@ -4062,7 +4085,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
           const data=await api('updateShortLink',{code:l.code,newCode:l.code,name:n.name,project:l.project||'',visibility:linkVisCode(l.visibility),url:n.url});
           links.list=links.list.map(x=>x.code===l.code?data.link:x);
         }
-        links.groupEdit='';links.groupDraft=null;links.saving=false;toast('整包已更新');renderLinksPage(true);
+        links.groupEdit='';links.groupDraft=null;links.saving=false;toast('整包已更新');if(state.view==='links')renderLinksPage(true);
       }catch(err){links.saving=false;toast(`儲存失敗：${err.message}`,true);if(state.view==='links')renderLinksPage(true)}
     }
     /* 批次：每行一個網址，可在網址前或後加名稱（例如「夏季素材 https://…」）；逗號、Tab 也行 */
@@ -4102,7 +4125,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       try{
         const data=await api('createShortLink',{url,name,code,project,visibility:form.elements.visibility.value,...linkUtmValues(form)});
         links.list=[data.link,...links.list.filter(x=>x.code!==data.link.code)];
-        await copyText(shortFull(data.link.code));links.creating=false;toast('短網址已建立並複製到剪貼簿');renderLinksPage();
+        await copyText(shortFull(data.link.code));links.creating=false;toast('短網址已建立並複製到剪貼簿');if(state.view==='links')renderLinksPage();
       }catch(err){links.creating=false;toast(`建立失敗：${err.message}`,true);if(state.view==='links')renderLinksPage(true)}
     }
     async function submitBatch(form){
@@ -4135,7 +4158,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       links.saving=true;const b=form.querySelector('[type=submit]');b.disabled=true;b.textContent='儲存中…';
       try{
         const data=await api('updateShortLink',{code:old,newCode:code,name:form.elements.name.value.trim(),project,visibility:form.elements.visibility.value,...linkUtmValues(form),url:form.elements.url.value.trim()});
-        links.list=links.list.map(x=>x.code===old?data.link:x);links.editing='';links.saving=false;toast('短網址已更新');renderLinksPage(true);
+        links.list=links.list.map(x=>x.code===old?data.link:x);links.editing='';links.saving=false;toast('短網址已更新');if(state.view==='links')renderLinksPage(true);
       }catch(err){links.saving=false;toast(`儲存失敗：${err.message}`,true);if(state.view==='links')renderLinksPage(true)}
     }
     /* 刪除採「先從畫面移除、背景寫入」：伺服器要把資料庫寫回 GitHub 需要幾秒，失敗再還原 */
@@ -4466,7 +4489,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       const btns=canBook?'<span class="dc-bk-btns"><button type="button" class="btn" data-duty-book="'+mk+'">'+(st&&st.status==='done'?'重新檢查／補建':'立即預約會議室 H')+'</button>'+(isDuty&&st&&st.status==='needs-auth'?'<button type="button" class="btn primary" data-duty-auth>授權 Google 行事曆</button>':'')+'</span>':'';
       return '<div class="dc-bk"><b>會議室 H 預約</b>'+line+btns+'</div>';
     }
-    let dutyPickOpen=false;
+    let dutyPickOpen=false,dutyBooking=false;
     function dutyBarHtml(){
       if(!dutyOverLoaded&&!dutyOverBusy){dutyOverBusy=1;dutyLoadOver().then(()=>{if(state.view==='calendar')renderCalendarPage()})}
       const y=dcCal.y,m=dcCal.m,who=dutyWho(y,m),meets=dutyMeetings(y,m),me=ownDesignerName();
@@ -4512,8 +4535,9 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       const book=e.target.closest&&e.target.closest('[data-duty-book]');
       if(book){
         const mk=book.dataset.dutyBook;if(!await emcUI.confirm('將使用值日生的 Google 行事曆，建立 '+mk.replace('-','年')+'月的兩場「【設計部雙週會】」（第 2、第 4 個星期三 14:00–15:00），並寄出邀請給會議室 H 與 Eric、Machi、Anna、Noise、Amber、Leona。已建立過的不會重複。確定要預約嗎？'))return;if(!book.isConnected||state.view!=='calendar')return;
-        book.disabled=true;book.textContent='預約中…（約需 10 秒）';
-        api('bookDutyMeetings',{month:mk}).then(d=>{dutyCache[mk]=d.state;toast(d.state.status==='done'?'已預約會議室 H 並建立雙週會':d.state.message,d.state.status!=='done');if(state.view==='calendar')renderCalendarPage();const box=document.getElementById('dutyBookState');if(box){const m=mk.match(/^(\d+)-(\d+)$/);box.innerHTML=dutyBookHtml(+m[1],+m[2]-1,ownDesignerName(),ownDesignerName()).replace(/^<div class="dc-bk">|<\/div>$/g,'')}}).catch(err=>{toast('預約失敗：'+(err.message||err),true);book.disabled=false;book.textContent='立即預約會議室 H'});
+        if(dutyBooking){toast('會議正在預約中，請稍候');return}
+        dutyBooking=true;book.disabled=true;book.textContent='預約中…（約需 10 秒）';
+        api('bookDutyMeetings',{month:mk}).finally(()=>{dutyBooking=false}).then(d=>{dutyCache[mk]=d.state;toast(d.state.status==='done'?'已預約會議室 H 並建立雙週會':d.state.message,d.state.status!=='done');if(state.view==='calendar')renderCalendarPage();const box=document.getElementById('dutyBookState');if(box){const m=mk.match(/^(\d+)-(\d+)$/);box.innerHTML=dutyBookHtml(+m[1],+m[2]-1,ownDesignerName(),ownDesignerName()).replace(/^<div class="dc-bk">|<\/div>$/g,'')}}).catch(err=>{toast('預約失敗：'+(err.message||err),true);book.disabled=false;book.textContent='立即預約會議室 H'});
         return;
       }
       if(e.target.closest&&e.target.closest('[data-duty-auth]')){toast('請在新視窗授權，並勾選允許「查看、編輯、建立與刪除行事曆活動」');startGmailConnect(true)}
@@ -4605,7 +4629,20 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     }
     window.addEventListener('resize',()=>{if(state.view==='calendar')dcPlaceNotes()});
     const dcNoteById=id=>id==='new'?dcMemo.draft:dcMemo.list.find(x=>x.id===id);
-    const dcMemoSave=m=>api('saveCalMemo',m).then(d=>{dcMemo.list=d.memos||[];dcMemo.editId=null;dcMemo.draft=null;dcPlaceNotes()}).catch(err=>toast('便條儲存失敗：'+(err.message||err),true));
+    const dcMemoSaving=new Set();
+    /* 背景存檔：只收掉剛存的那張便條，期間在編輯的另一張保留打到一半的字 */
+    const dcMemoSave=m=>{
+      const key=m.id||'new',draft=dcMemo.draft,mark=m.id||draft;
+      if(dcMemoSaving.has(mark)){toast('這張便條正在儲存中');return}
+      dcMemoSaving.add(mark);
+      return api('saveCalMemo',m).then(d=>{
+        dcMemo.list=d.memos||[];
+        if(key==='new'){if(dcMemo.draft===draft){dcMemo.draft=null;if(dcMemo.editId==='new')dcMemo.editId=null}}else if(dcMemo.editId===key)dcMemo.editId=null;
+        const box=dcMemo.editId&&document.querySelector('.dc-notes [data-dc-ntext]'),typed=box?box.value:null;
+        dcPlaceNotes();
+        const next=typed!==null&&document.querySelector('.dc-notes [data-dc-ntext]');if(next)next.value=typed;
+      }).catch(err=>toast('便條儲存失敗：'+(err.message||err),true)).finally(()=>dcMemoSaving.delete(mark));
+    };
     document.addEventListener('pointerdown',e=>{
       if(state.view!=='calendar')return;const n=e.target.closest?.('[data-dc-note]');if(!n)return;
       if(e.target.closest('textarea,input,button,label')||dcMemo.editId===n.dataset.dcNote)return;
