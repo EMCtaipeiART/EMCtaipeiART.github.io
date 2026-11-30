@@ -31,14 +31,18 @@ const server = http.createServer((req, res) => {
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
 
-const fixture = JSON.parse(fs.readFileSync(path.join(root, 'backend/data/db.json'), 'utf8'));
+const fixture = JSON.parse(fs.readFileSync(path.join(root, 'tests/fixtures/database.json'), 'utf8'));
 const calls = [];
 const apiReply = (body) => {
   let action = '', payload = {};
   try { payload = JSON.parse(body || '{}'); action = payload.action || ''; } catch { /* ignore */ }
   calls.push(payload);
   if (!['login', 'verifyToken'].includes(action) && payload.editorToken !== 'smoke-token') return { ok: false, reason: 'TOKEN_EXPIRED' };
-  const ok = (extra = {}) => ({ ok: true, action, ...extra });
+  const ok = (extra = {}) => {
+    if (action === 'login') extra.settings.department = '\u8a2d\u8a08\u90e8';
+    if (action === 'verifyToken') extra.access.capabilities.push('request.status');
+    return { ok: true, action, ...extra };
+  };
   switch (action) {
     case 'login': return ok({ token: 'smoke-token', user: 'Machi', account: 'machi.chen@emctaipei.com', settings: { group: '管理者' } });
     case 'verifyToken': return ok({ account: 'machi.chen@emctaipei.com', access: { role: '管理者', status: '啟用', pages: ['request','dashboard','archive','database_admin','media_admin','avatar_upload'], capabilities: [] } });

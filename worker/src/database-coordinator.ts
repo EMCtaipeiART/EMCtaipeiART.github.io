@@ -6013,6 +6013,15 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         return await this.dataRepoWriteCheck(action);
       }
 
+      if (['bundle', 'listModificationRecords'].includes(action)) {
+        const apiKey = text(payload.serviceKey || payload.apiKey);
+        const nasAuthorized = Boolean(apiKey && this.env.NAS_WATCHER_API_KEY) && await secureEqual(apiKey, this.env.NAS_WATCHER_API_KEY);
+        if (!nasAuthorized) {
+          const failure = this.sessionReadFailure(database, session, action);
+          if (failure) return failure;
+        }
+      }
+
       if (['sessionDatabase', 'sessionDataFile', 'publicDatabase', 'list', 'recent', 'statsData', 'listCustomers', 'listDesignerProfiles', 'listIssueReports', 'listReels', 'pixelOfficeDesigners', 'reportIssue'].includes(action)) {
         const failure = this.sessionReadFailure(database, session, action);
         if (failure) return failure;

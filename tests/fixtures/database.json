@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "tables": {
+    "database": {
+      "headers": [
+        "案件編號",
+        "客戶別",
+        "專案名稱",
+        "設計負責人"
+      ],
+      "rows": [
+        {
+          "案件編號": "99010001",
+          "客戶別": "Example client",
+          "專案名稱": "Example project",
+          "設計負責人": "Example Designer"
+        }
+      ]
+    },
+    "設定": {
+      "headers": [
+        "部門",
+        "組別",
+        "名字",
+        "顯示名",
+        "帳號"
+      ],
+      "rows": [
+        {
+          "部門": "設計部",
+          "組別": "Example",
+          "名字": "Example Designer",
+          "顯示名": "Example Designer",
+          "帳號": "fixture@example.invalid"
+        }
+      ]
+    },
+    "短連結": {
+      "headers": [],
+      "rows": []
+    }
+  }
+}
