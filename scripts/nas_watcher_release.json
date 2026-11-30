@@ -1,8 +1,8 @@
 {
-  "version": "20261130-0818",
-  "publishedAt": "2026-11-30T00:18:34.322Z",
+  "version": "20261130-0901",
+  "publishedAt": "2026-11-30T01:01:18.531Z",
   "files": {
-    "nas_design_image_lib.mjs": "869ee50c18a7699e29843c648e5f1cadfecfd58c095ebbfdc97d0da5a131f8a8",
+    "nas_design_image_lib.mjs": "b0d3737c9f541fa841c43d0a4d2c8dd8b43302097f6608ade16ade06079558a3",
     "nas_design_image_watcher.config.json": "88d12378e0ee24417d91ad802a9fbfef4f16ddc650c7e3b4e1af2af3b3594949",
     "nas_design_image_watcher.mjs": "bb9756a2ee60a7ee66add10ead271c6d7d4d212c89e057c1e52e5178253bd21d",
     "nas_folder_picker_server.mjs": "4710c47569a59fc56842004282450a50fbe919b0bacf01f86dedb71c964381ee",
