@@ -4683,8 +4683,8 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     if (!canAccessCaseMailThread(current.account, owner, rawMessages, isCaseDesignerSession(row, current))) {
       return { ok: false, action: 'getCaseMailThread', error: '此信件串的收件人/副本裡沒有這個帳號，無法查看內容', reason: 'GMAIL_THREAD_NOT_PARTICIPANT' };
     }
-    let remainingImageBudget = GMAIL_THREAD_IMAGE_LIMIT_TOTAL;
     const messages: Row[] = [];
+    const imageJobs: Array<{ messageId: string; parts: GmailMessagePart[]; images: Array<{ dataUrl: string; contentId: string }> }> = [];
     for (const message of rawMessages) {
       const messageRow = asRow(message);
       const payloadPart = messageRow.payload as GmailMessagePart | undefined;
@@ -4696,35 +4696,36 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       // 處理過而其實都沒有處理的風險。
       const bodyHtml = gmailMessageVisibleHtml(messageRow, knownSignatureHtmlList);
       const images: Array<{ dataUrl: string; contentId: string }> = [];
-      if (remainingImageBudget > 0) {
-        const imageParts = collectGmailImageParts(payloadPart).slice(0, Math.min(GMAIL_THREAD_IMAGE_LIMIT_PER_MESSAGE, remainingImageBudget));
-        for (const part of imageParts) {
-          const attachmentId = text(part.body?.attachmentId);
-          if (!attachmentId) continue;
-          try {
-            const attResponse = await fetch(
-              `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(text(messageRow.id))}/attachments/${encodeURIComponent(attachmentId)}`,
-              { headers: { Authorization: `Bearer ${accessToken}` } }
-            );
-            if (!attResponse.ok) continue;
-            const attData = await attResponse.json().catch(() => ({})) as Row;
-            const rawData = text(attData.data);
-            if (!rawData) continue;
-            // Content-ID 標頭原始格式帶尖括號（例如 <abc123@mail.gmail.com>），HTML 內文裡對應的
-            // <img src="cid:abc123@mail.gmail.com"> 參照不帶尖括號——去掉頭尾尖括號才能讓前端正確比對，
-            // 把這張圖片安插回本文裡原本引用它的位置，而不是變成跟本文脫節、只能另外看的縮圖清單。
-            const contentId = gmailHeaderValue(part.headers, 'Content-ID').replace(/^<|>$/g, '').trim();
-            images.push({ dataUrl: gmailAttachmentDataUrl(text(part.mimeType), rawData), contentId });
-            remainingImageBudget -= 1;
-          } catch { /* 單張圖片抓取失敗不擋整封信的顯示，略過這一張即可 */ }
-        }
-      }
+      imageJobs.push({ messageId: text(messageRow.id), parts: collectGmailImageParts(payloadPart).slice(0, GMAIL_THREAD_IMAGE_LIMIT_PER_MESSAGE).filter(part => text(part.body?.attachmentId)), images });
       messages.push({
         id: text(messageRow.id), from: gmailHeaderValue(payloadPart?.headers, 'From'), to: gmailHeaderValue(payloadPart?.headers, 'To'),
         cc: gmailHeaderValue(payloadPart?.headers, 'Cc'), date: formatGmailDateForDisplay(gmailHeaderValue(payloadPart?.headers, 'Date')),
         snippet: text(messageRow.snippet), bodyText, bodyHtml, links, images
       });
     }
+    // 圖片一張一張抓是開信最慢的一段：先依信件順序分配總量上限，再同時抓（一次最多 6 張，Worker 的同時連線上限）。
+    const downloads = imageJobs.flatMap(job => job.parts.map(part => ({ job, part }))).slice(0, GMAIL_THREAD_IMAGE_LIMIT_TOTAL);
+    const fetched: Array<{ dataUrl: string; contentId: string } | null> = [];
+    for (let start = 0; start < downloads.length; start += 6) {
+      fetched.push(...await Promise.all(downloads.slice(start, start + 6).map(async ({ job, part }) => {
+        try {
+          const attResponse = await fetch(
+            `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(job.messageId)}/attachments/${encodeURIComponent(text(part.body?.attachmentId))}`,
+            { headers: { Authorization: `Bearer ${accessToken}` } }
+          );
+          if (!attResponse.ok) { await attResponse.body?.cancel(); return null; }
+          const attData = await attResponse.json().catch(() => ({})) as Row;
+          const rawData = text(attData.data);
+          if (!rawData) return null;
+          // Content-ID 標頭原始格式帶尖括號（例如 <abc123@mail.gmail.com>），HTML 內文裡對應的
+          // <img src="cid:abc123@mail.gmail.com"> 參照不帶尖括號——去掉頭尾尖括號才能讓前端正確比對，
+          // 把這張圖片安插回本文裡原本引用它的位置，而不是變成跟本文脫節、只能另外看的縮圖清單。
+          const contentId = gmailHeaderValue(part.headers, 'Content-ID').replace(/^<|>$/g, '').trim();
+          return { dataUrl: gmailAttachmentDataUrl(text(part.mimeType), rawData), contentId };
+        } catch { return null; /* 單張圖片抓取失敗不擋整封信的顯示，略過這一張即可 */ }
+      })));
+    }
+    fetched.forEach((image, index) => { if (image) downloads[index].job.images.push(image); });
     // 給前端「回覆」編輯器預先帶入、可再修改的收件人／副本建議值——跟 replyCaseMail 送出時如果前端
     // 沒帶 to/cc 會用的 fallback 是同一套計算方式（computeReplySuggestion），確保兩邊看到的預設值一致。
     const suggestion = rawMessages.length ? this.computeReplySuggestion(rawMessages, current.account) : { to: '', cc: '' };
