@@ -136,7 +136,7 @@ diff --git a/worker/test/index.test.ts b/worker/test/index.test.ts
 index 0a6a696..cb1e99b 100644
 --- a/worker/test/index.test.ts
 +++ b/worker/test/index.test.ts
-@@ -6107,3 +6107,9 @@ describe('protected reads', () => {
+@@ -6107,4 +6107,10 @@ describe('protected reads', () => {
      for (const action of actions.filter(a => a !== 'reportIssue')) expect(await api({ action }, token)).toMatchObject({ ok: true });
 -    for (const action of ['bundle', 'listModificationRecords']) expect(await api({ action })).toMatchObject({ ok: true });
 +    for (const action of ['bundle', 'listModificationRecords']) {
@@ -146,7 +146,9 @@ index 0a6a696..cb1e99b 100644
 +      expect(await api({ action, serviceKey: 'test-nas-watcher-key' })).toMatchObject({ ok: true });
 +      expect(await api({ action, apiKey: 'test-nas-watcher-key' })).toMatchObject({ ok: true });
 +    }
-   });
+-  });
++  }, 20000); // 這項要連續呼叫很多次，整套一起跑時會超過預設的 5 秒
+   it('accepts a logged-in issue report', async () => {
 @@ -6175,3 +6181,3 @@ describe('protected reads', () => {
      await runInDurableObject(stub, async (_, state) => { state.storage.sql.exec('UPDATE sessions SET expires_at = 1'); });
 -    for (const action of ['sessionDatabase', 'sessionDataFile']) expect(await api({ action }, token)).toMatchObject({ ok: false, reason: 'TOKEN_EXPIRED' });

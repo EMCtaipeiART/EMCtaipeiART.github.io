@@ -24,3 +24,5 @@ EMC-ART-Pixel-Office/design/office-map/office-map-source.png
 EMC-ART-Pixel-Office/design/minigames-art/raw/*.log
 EMC-ART-Pixel-Office/design/minigames-art/refs/
 EMC-ART-Pixel-Office/design/minigames-art/processed/
+# 作品索引的中間檔含案件資料，不可進公開儲存庫
+notes/works-*

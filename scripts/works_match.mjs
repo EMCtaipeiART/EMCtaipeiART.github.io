@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // 作品牆階段 0：用「NAS 目錄快取」離線配對 案件 ↔ 作品圖。完全不碰 NAS、不上傳。
-// 用法：node scripts/works_match.mjs --year 26 [--trust-pending-alias] [--out <dir>]
+// 用法：node scripts/works_match.mjs --year 26 --data <私有資料儲存庫> [--trust-pending-alias] [--out <dir>]
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { worksDataRoot } from './works_data_root.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -12,8 +13,9 @@ const year = opt('year', '26');
 const outDir = opt('out', path.join(here, '..', 'notes'));
 const trustPending = args.includes('--trust-pending-alias');
 
+const dataRoot = await worksDataRoot(args);
 const idx = JSON.parse(await fs.readFile(path.join(here, 'nas_design_image_watcher.state', 'works-nas-index.json'), 'utf8'));
-const db = JSON.parse(await fs.readFile(path.join(here, '..', 'data', 'database_archive.json'), 'utf8'));
+const db = JSON.parse(await fs.readFile(path.join(dataRoot, 'data', 'database_archive.json'), 'utf8'));
 const aliasFile = JSON.parse(await fs.readFile(path.join(here, 'works_client_alias.json'), 'utf8'));
 const alias = { ...aliasFile['確定'], ...(trustPending ? aliasFile['待確認'] : {}) };
 const rules = aliasFile['規則'] || {};
