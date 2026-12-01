@@ -195,6 +195,15 @@ export function pixelOfficeStreakCalendar(nowMs: number): { today: string; workd
   return { today: dashed(nowMs), workday: isWork(nowMs), prev: dashed(back) };
 }
 
+const PIXEL_LEVEL_STEP = 10;         // 每升幾級算一個里程碑
+const PIXEL_LEVEL_COINS = 10;        // 每個里程碑發幾點平台幣
+const PIXEL_LEVEL_DAILY_CAP = 100;   // 每天最多認列幾次撿拾（＝20 級）
+
+/** 台北時間本週一的日期（排行榜「本週」用）。 */
+export function pixelWeekStart(nowMs: number): string {
+  return taipeiClock(nowMs - ((taipeiClock(nowMs).weekday + 6) % 7) * 86400000).date;
+}
+
 /**
  * 電腦開著時這個時間點應該顯示的狀態。
  * 週六日與國定假日：電腦離線是下班；電腦開著、人在電腦前就是加班（2026-11-08 起，設計部假日開電腦要算加班），
@@ -2915,6 +2924,74 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     return { ok: true, action: 'pixelOfficeProgress', progress: { dex: { d: dexD, n: dexN }, stat, last, ...fresh }, ...(added === undefined ? {} : { added }) } as ApiResult;
   }
 
+  /* ---------- 元宇宙等級里程碑與排行榜 ----------
+   *  每升 10 級發 10 點平台幣。次數是瀏覽器回報的，所以另記一份「認列次數」：第一次以伺服器原本存的次數認列（舊等級全部補發），
+   *  之後每天最多多認列 PIXEL_LEVEL_DAILY_CAP 次，超過的留到之後幾天；帳本以 lvpay:<名字>:<等級> 為 ref，同一個里程碑只發一次。 */
+  private pixelLevelRecord(name: string): { credit: number; paid: number; day: string; today: number; week: string; weekN: number } | null {
+    const row = this.ctx.storage.sql.exec<{ value: string }>('SELECT value FROM pixel_office_settings WHERE key = ?', 'levelpay:' + name).toArray()[0];
+    if (!row) return null;
+    try { const v = asRow(JSON.parse(row.value)); return { credit: Number(v.credit) || 0, paid: Number(v.paid) || 0, day: text(v.day), today: Number(v.today) || 0, week: text(v.week), weekN: Number(v.weekN) || 0 }; } catch { return null; }
+  }
+
+  private pixelLevelSave(name: string, record: object): void {
+    this.ctx.storage.sql.exec('INSERT INTO pixel_office_settings(key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', 'levelpay:' + name, JSON.stringify(record), Date.now());
+  }
+
+  private pixelStoredTotal(name: string): number {
+    const row = this.ctx.storage.sql.exec<{ value: string }>('SELECT value FROM pixel_office_settings WHERE key = ?', 'progress:' + name).toArray()[0];
+    try { const stat = asRow(asRow(JSON.parse(row?.value || '{}')).stat); return (Number(stat.found) || 0) + (Number(stat.notes) || 0) + (Number(stat.flush) || 0); } catch { return 0; }
+  }
+
+  /** 進度存取之後呼叫：before 是這次寫入「之前」伺服器上的次數。回傳這次發出的平台幣點數。 */
+  private async pixelLevelReward(name: string, before: number): Promise<number> {
+    const now = Date.now(), day = taipeiClock(now).date, week = pixelWeekStart(now);
+    const old = this.pixelLevelRecord(name);
+    const record = old || { credit: before, paid: 0, day, today: 0, week, weekN: 0 };
+    if (record.day !== day) { record.day = day; record.today = 0; }
+    if (record.week !== week) { record.week = week; record.weekN = 0; }
+    const add = Math.max(0, Math.min(this.pixelStoredTotal(name) - record.credit, PIXEL_LEVEL_DAILY_CAP - record.today));
+    record.credit += add; record.today += add; record.weekN += add;
+    this.pixelLevelSave(name, record);
+    const reached = Math.floor((1 + Math.floor(record.credit / 5)) / PIXEL_LEVEL_STEP);
+    if (reached <= record.paid) return 0;
+    try {
+      const database = (await this.snapshot()).database;
+      if (!this.isCoinHolder(database, name)) return 0;
+      const sql = this.ctx.storage.sql;
+      const inputs: Array<{ kind: CoinKind; holder: string; amount: number; ref: string; memo: string; actor: string }> = [];
+      for (let k = 1; k <= reached; k++) {
+        const level = k * PIXEL_LEVEL_STEP, ref = `lvpay:${name}:${level}`;
+        if (!sql.exec('SELECT 1 FROM coin_ledger WHERE kind = ? AND ref = ?', 'earn', ref).toArray().length) inputs.push({ kind: 'earn', holder: name, amount: coinsToTenths(PIXEL_LEVEL_COINS), ref, memo: `元宇宙升到 Lv.${level} 里程碑獎勵`, actor: 'system' });
+      }
+      if (inputs.length) await this.coinAppend(inputs);
+      const latest = this.pixelLevelRecord(name) || record;
+      this.pixelLevelSave(name, { ...latest, paid: Math.max(latest.paid, reached) });
+      return inputs.length * PIXEL_LEVEL_COINS;
+    } catch { return 0; }   // 發放失敗（例如同一時間重複送出）：下次存進度再補
+  }
+
+  /** 排行榜（公開讀取，只有名字與遊戲數字）：等級、圖鑑、連續上線天數、本週認列次數。隱藏人物不列。 */
+  private pixelOfficeLeaderboard(hidden: string[]): ApiResult {
+    const sql = this.ctx.storage.sql, week = pixelWeekStart(Date.now()), prev = pixelOfficeStreakCalendar(Date.now()).prev;
+    const states = new Map<string, Row>();
+    for (const row of sql.exec<{ name: string; state: string }>('SELECT name, state FROM pixel_office_people').toArray()) { try { states.set(row.name, asRow(JSON.parse(row.state))); } catch { /* 略過壞資料 */ } }
+    const rows: Row[] = [];
+    for (const item of sql.exec<{ key: string; value: string }>("SELECT key, value FROM pixel_office_settings WHERE key LIKE 'progress:%'").toArray()) {
+      const name = item.key.slice('progress:'.length);
+      if (!this.pixelOfficeKnownName(name) || hidden.includes(name)) continue;
+      let saved: Row = {};
+      try { saved = asRow(JSON.parse(item.value)); } catch { continue; }
+      const stat = asRow(saved.stat), dex = asRow(saved.dex), state = states.get(name) || {}, record = this.pixelLevelRecord(name);
+      const total = (Number(stat.found) || 0) + (Number(stat.notes) || 0) + (Number(stat.flush) || 0);
+      const stale = text(state.streakAt) !== '' && text(state.streakAt) < prev;   // 上一個上班日起都沒上線：連續天數已經斷了
+      rows.push({
+        name, lv: 1 + Math.floor(total / 5), total, dex: (Array.isArray(dex.d) ? dex.d.length : 0) + (Array.isArray(dex.n) ? dex.n.length : 0),
+        streak: stale ? 0 : Number(state.streak) || 0, week: record && record.week === week ? record.weekN : 0, title: text(state.title)
+      });
+    }
+    return { ok: true, action: 'pixelOfficeLeaderboard', weekStart: week, rows } as ApiResult;
+  }
+
   /** 合成遊戲「辦公室翻身記」闖關榜：每人存關卡、本關進度、完成訂單數與經驗值，只往前記（舊裝置或重新開始不會蓋掉最佳紀錄）。
    *  op:'list' 讀全部；op:'save' 記一筆並回傳全部。存 pixel_office_settings 的 merge:<名字>，不寫 GitHub。與其他元宇宙寫入一樣不驗證身分。 */
   private officeMergeRank(payload: ApiPayload): ApiResult {
@@ -3174,7 +3251,9 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     }
     // 元宇宙等級與連續上線天數（只顯示用，由前端算好送來；限制範圍避免亂值）
     if ('lv' in patch) { const lv = Math.floor(Number(patch.lv)); if (!Number.isFinite(lv) || lv < 1 || lv > 999) throw new Error('等級不正確'); state.lv = lv; }
-    if ('streak' in patch) { const streak = Math.floor(Number(patch.streak)); if (!Number.isFinite(streak) || streak < 0 || streak > 9999) throw new Error('連續天數不正確'); state.streak = streak; }
+    if ('streak' in patch) { const streak = Math.floor(Number(patch.streak)); if (!Number.isFinite(streak) || streak < 0 || streak > 9999) throw new Error('連續天數不正確'); state.streak = streak; state.streakAt = taipeiClock(Date.now()).date; state.bestStreak = Math.max(streak, Number(state.bestStreak) || 0); }
+    // 自選稱號：只存代號（l50、h_flush…），文字在前端；空字串＝跟著目前等級
+    if ('title' in patch) { const title = text(patch.title); if (!/^[a-z0-9_]{0,16}$/.test(title)) throw new Error('稱號不正確'); state.title = title; }
     if ('mood' in patch) {
       const mood = text(patch.mood);
       if (!['', 'happy', 'angry', 'sad', 'joy'].includes(mood)) throw new Error('心情不正確');
@@ -5872,7 +5951,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     setPixelForceMode(await this.ctx.storage.get<string>('pixelForceMode'));
     const result = await this.handleCore(actionValue, payload, context);
     const action = text(actionValue || payload.action || '');
-    if (action.startsWith('pixelOffice') && !['pixelOfficeStoryImage', 'pixelOfficeCalendarStatus'].includes(action) && !(action === 'pixelOfficeCat' && !['act', 'care'].includes(text(payload.op)) && (!text(payload.op).startsWith('name') || text(payload.op) === 'nameGet'))) {
+    if (action.startsWith('pixelOffice') && !['pixelOfficeStoryImage', 'pixelOfficeCalendarStatus', 'pixelOfficeLeaderboard'].includes(action) && !(action === 'pixelOfficeCat' && !['act', 'care'].includes(text(payload.op)) && (!text(payload.op).startsWith('name') || text(payload.op) === 'nameGet'))) {
       // 夜間：電腦心跳（每台每分鐘一次）不立刻比對版本，交給每 5 分鐘的排程；其他操作（改狀態、貼動態…）照舊即時推送。
       if (!['pixelOfficeState'].includes(action)) this.pixelVersionMemo = null;
       if (!(action === 'pixelOfficeHeartbeat' && isQuietHours(Date.now()))) {
@@ -5986,7 +6065,14 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       if (action === 'pixelOfficeUpdate') return this.pixelOfficeUpdate(payload);
       if (action === 'pixelOfficeStaffBack') return await this.pixelOfficeStaffBack(payload);
       if (action === 'pixelOfficeFun') return await this.pixelOfficeFun(payload);
-      if (action === 'pixelOfficeProgress') return this.pixelOfficeProgress(payload);
+      if (action === 'pixelOfficeProgress') {
+        const name = text(payload.name), before = this.pixelStoredTotal(name);
+        const result = this.pixelOfficeProgress(payload);
+        if (result.ok === false) return result;
+        const levelCoins = await this.pixelLevelReward(name, before);
+        return (levelCoins ? { ...result, levelCoins } : result) as ApiResult;
+      }
+      if (action === 'pixelOfficeLeaderboard') { let hidden: string[] = []; try { hidden = hiddenPeopleNames((await this.snapshot()).database); } catch { /* 讀不到就不隱藏 */ } return this.pixelOfficeLeaderboard(hidden); }
       if (action === 'officeMergeRank') return this.officeMergeRank(payload);
       if (action === 'pixelOfficeCat') {
         if (catRead && text(payload.op) === 'nameGet' && sessionToken(payload)) actor = await this.pixelActor(payload);

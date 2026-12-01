@@ -4333,6 +4333,26 @@ describe('Pixel Office shared state', () => {
     expect((await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'get' })).progress).not.toHaveProperty('fresh');
   });
 
+  it('等級里程碑：舊等級全部補發、同一里程碑只發一次、每天認列有上限；排行榜列出本週認列次數', async () => {
+    const stub = env.DATABASE_COORDINATOR.getByName('primary');
+    await runInDurableObject(stub, async (_instance, state) => {   // 上線前就存在的進度：Lv.25（120 次）
+      state.storage.sql.exec('INSERT INTO pixel_office_settings(key, value, updated_at) VALUES (?, ?, ?)', 'progress:Machi', JSON.stringify({ dex: { d: [1], n: [] }, stat: { found: 120, notes: 0, flush: 0 } }), 1);
+    });
+    const paid = () => runInDurableObject(stub, async (_instance, state) => state.storage.sql.exec<{ ref: string; amount: number }>("SELECT ref, amount FROM coin_ledger WHERE ref LIKE 'lvpay:%' ORDER BY seq").toArray());
+    const save = (found: number) => pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'save', progress: { stat: { found } } });
+    const token = await seedSession('machi.chen@emctaipei.com', 'Machi');
+    expect((await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'get' }, token)).levelCoins).toBe(20);
+    expect((await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'get' }, token)).levelCoins).toBeUndefined();
+    expect(await paid()).toEqual([{ ref: 'lvpay:Machi:10', amount: 100 }, { ref: 'lvpay:Machi:20', amount: 100 }]);
+    expect((await save(100000)).levelCoins).toBe(20);   // 一天最多再認列 100 次 → Lv.45
+    expect((await save(100001)).levelCoins).toBeUndefined();
+    expect((await paid()).map(row => row.ref)).toEqual(['lvpay:Machi:10', 'lvpay:Machi:20', 'lvpay:Machi:30', 'lvpay:Machi:40']);
+    const board = await pixelApi({ action: 'pixelOfficeLeaderboard' });
+    expect(board).toMatchObject({ ok: true, rows: [{ name: 'Machi', week: 100, total: 100001, dex: 1 }] });
+    expect(await pixelApi({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { title: 'h_flush', streak: 3 } })).toMatchObject({ ok: true, person: { title: 'h_flush', bestStreak: 3 } });
+    expect((await pixelApi({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { title: '<b>' } })).ok).toBe(false);
+  });
+
   it('辦公室小樂趣：先到先得、投影機可反覆切換、狀態回傳所有人共用的紀錄', async () => {
     const first = await pixelApi({ action: 'pixelOfficeFun', id: 'd:5:100:0', v: 1 });
     expect(first.won).toBe(true);
