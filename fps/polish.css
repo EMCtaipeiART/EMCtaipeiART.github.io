@@ -1,0 +1,102 @@
+/* 共用金框與手繪按鈕；最後一段維持手機覆寫。 */
+:root{--metal:#bd9b52;--metal-hi:#ffdf8a}
+:root[data-theme=light]{--panel2:#ffffff;--metal:#aa8644;--metal-hi:#8a5300}
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+#c3{background:var(--bg)}
+#sceneShade{position:fixed;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at 50% 43%,transparent 45%,rgba(3,17,10,.3));opacity:.45}
+html[data-view=top] #sceneShade{opacity:1}
+:root[data-theme=light] #sceneShade{opacity:.32}
+.card{border:18px solid transparent;border-image:url('./art/scene/ui_frame.webp') 60 64 stretch;border-image-outset:0;border-radius:0;background:linear-gradient(135deg,var(--panel2),var(--panel) 70%);background-clip:padding-box;padding:18px;box-shadow:0 14px 42px #0004;gap:14px}
+.card>.head{background:linear-gradient(90deg,var(--panel),var(--panel2));border-bottom:1px solid var(--metal);padding:5px 0 13px}
+.head h2{letter-spacing:.08em}
+.btn,.pill,.tabs button,.skin button,.x{border-width:1px;border-color:var(--metal);background:linear-gradient(180deg,var(--panel2),var(--panel));box-shadow:inset 0 1px #ffffff30; color:var(--ink)}
+.btn:hover:not(:disabled),.tabs button:hover{border-color:var(--metal-hi);filter:brightness(1.08)}
+.btn.main,.acts .btn.gold{border:0;background:var(--acc) url('./art/scene/ui_btn.webp') center/100% 100% no-repeat;color:#fffced;text-shadow:0 1px 2px #073514,0 0 3px #073514;font-weight:900;border-radius:999px;box-shadow:none;padding:15px 26px;letter-spacing:.08em;min-height:48px}
+.btn.main:disabled,.acts .btn.gold:disabled{filter:saturate(.35);opacity:.65}
+.acts .btn.gold{font-size:13px;padding:10px 16px;letter-spacing:0;min-height:40px}
+.acts .btn.gold .coin{color:#fffced;text-shadow:0 1px 2px #073514}
+.btn.gold{color:var(--gold)}
+.btn.ghost{background:linear-gradient(180deg,var(--panel2),var(--panel))}
+#menu{background:radial-gradient(ellipse at 28% 45%,transparent,var(--veil) 85%)}
+#menu .card{width:min(580px,100%);display:flex}
+#menu .menu-hero{margin:0;height:245px;padding:18px;border-radius:6px;border:1px solid var(--metal);overflow:hidden}
+.menu-hero h1{font-size:inherit;margin:0;line-height:1;-webkit-text-stroke:0;text-shadow:none;letter-spacing:0}
+.menu-hero>div:first-of-type{width:100%}
+.menu-logo{display:block;width:min(100%,410px);height:auto;max-height:130px;object-fit:contain;filter:drop-shadow(0 4px 5px #06130c90);margin-top:8px}
+.menu-hero p{display:none}
+.menu-hero::after{background:linear-gradient(0deg,#061a12d9,transparent 65%)}
+.cover-art{object-position:47% 48%}
+.hero-actions .btn,.hero-actions .x{border:1px solid #c6a759;background:#0b1d15d9;color:#fff5d4}
+.me{grid-template-columns:auto minmax(0,1fr);background:linear-gradient(145deg,var(--panel2),var(--panel));border-color:var(--line2)}
+.me>div{min-width:0}
+.slot{background:radial-gradient(ellipse at 50% 20%,var(--panel2),var(--panel));border-color:var(--metal)}
+.slot i{color:var(--gold);letter-spacing:.05em}
+.item{background:radial-gradient(ellipse at 20% 0%,var(--panel2),var(--panel) 75%);border:1px solid var(--metal);box-shadow:inset 0 1px #ffffff21}
+.item.using{border-color:var(--metal-hi);box-shadow:inset 0 0 0 1px var(--line2)}
+.chip,.tm,#hpBox,#toast{border:1px solid var(--metal);background:linear-gradient(160deg,var(--panel2),var(--hud) 65%);box-shadow:inset 0 1px #ffffff30,0 2px 8px #03130b30;backdrop-filter:none}
+#waveBox{border-left:3px solid var(--metal-hi);border-radius:4px 12px 12px 4px}
+#waveBox b{color:var(--gold)}
+#coinBox{border-color:var(--metal);border-radius:999px;padding-right:16px}
+#topR .btn{border:1px solid var(--metal);background:linear-gradient(180deg,var(--panel2),var(--panel))}
+#hpBox{border-color:var(--metal-hi);padding:2px;border-radius:6px}
+#hpFill{background:linear-gradient(180deg,#c1ffc4 0%,#5fe08a 23%,#1c9a52 60%,#117542 95%);box-shadow:inset 0 1px #ffffff9c;top:2px;bottom:2px;left:2px;max-width:calc(100% - 4px);border-radius:3px}
+#hpBox.low #hpFill{background:linear-gradient(#ffb27c,#ed584a 42%,#a42b26)}
+#weaponTag{border-color:var(--metal)}
+#banner.on #bnT{display:inline-block;border:1px solid #c4a461;border-left:0;border-right:0;background:linear-gradient(90deg,transparent,#0b291eeb 20%,#183b2cf5 80%,transparent);padding:10px 52px;color:#fff3c0;box-shadow:0 8px 22px #0002}
+#bnS{color:#fff;text-shadow:0 1px 3px #03170d}
+.stats div,.rank{border-color:var(--metal);background:linear-gradient(145deg,var(--panel2),var(--panel))}
+/* FPS 把手持圖保留在下緣，血條上移；桌機技能在左下不與槍疊合。 */
+html[data-view=fps] #bottom{bottom:auto;top:calc(62px + env(safe-area-inset-top));width:240px}
+html:not(.touch)[data-view=fps] #skills{left:calc(18px + env(safe-area-inset-left));right:auto}
+@media (min-width:1100px) and (min-height:650px){
+  #menu .card{width:min(1220px,96vw);display:grid;grid-template-columns:minmax(0,1.35fr) minmax(360px,1fr);grid-template-rows:auto auto;gap:22px;padding:20px}
+  #menu .menu-hero{grid-column:1;grid-row:1/3;align-self:stretch;height:auto;min-height:660px;padding:26px;display:flex;align-items:flex-end}
+  #menu .col{grid-column:2;gap:12px;justify-content:center}
+  #menu .menu-logo{width:100%;max-height:175px}
+  #menu .cover-art{object-position:18% center}
+  #menu .menu-hero::after{background:linear-gradient(0deg,#061a12e0,transparent 55%)}
+  #menu .slot b.art-label{flex-direction:row}.slot b>.art{width:64px;height:64px}
+}
+/* 電腦第一人稱：血量在左下、技能疊在血量上方（下方中央與右下留給手上的武器） */
+@media (min-width:701px) and (min-height:521px){
+  html:not(.touch)[data-view=fps] #bottom{top:auto;bottom:18px;left:18px;right:auto;transform:none;width:280px;text-align:left}
+  html:not(.touch)[data-view=fps] #skills{left:22px;right:auto;bottom:102px;gap:14px}
+  html:not(.touch)[data-view=fps] #toast{bottom:240px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* 手機 media query 維持在最後，直式與橫式皆可捲動面板。 */
+@media (max-width:700px),(max-height:520px){
+  .btn,.btn.main,.acts .btn,.tabs button,.pill,.slot,.skin button,.x,.hero-actions .btn{font-size:12px;border-width:1px}
+  .btn{padding:7px 11px}.btn.main{padding:12px 20px;min-height:43px;border:0}.acts .btn.gold{padding:9px 12px;min-height:37px;border:0}
+  .card{padding:10px;border-width:12px;gap:10px}
+  #menu .menu-hero{margin:0;height:185px;padding:12px;grid-column:1/-1;min-height:0}
+  .menu-logo{max-width:300px;max-height:92px;margin-top:4px}.menu-hero p{font-size:10px}
+  .hero-actions{top:9px;right:9px}.hero-actions .x{width:30px;height:30px}
+  #banner.on #bnT{padding:7px 25px}
+  .skin canvas{width:62px;height:62px}.me{gap:6px}.skin button{width:24px}
+  .slot b.art-label{font-size:12px}.slot b>.art{width:54px;height:54px}
+}
+@media (orientation:landscape) and (max-height:520px){
+  #menu .card{width:min(820px,100%);display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  #menu .menu-hero{height:122px;grid-column:1/-1;grid-row:auto}
+  .menu-logo{width:230px;max-height:68px}.cover-art{object-position:50% 36%}
+  #menu .col{grid-column:auto;gap:8px}
+}
+@media (max-width:700px) and (orientation:portrait){
+  .over{padding-left:10px;padding-right:10px}
+  #menu .card{display:flex;width:100%}
+  #menu .menu-hero{height:195px;flex:none}
+  .menu-logo{width:100%;max-height:94px}
+  #menu .slot b.art-label{flex-direction:column}
+  .head{gap:6px}.head h2{font-size:19px}
+}
+
+@media (max-width:700px) and (orientation:portrait){
+  html[data-view=fps] #bottom{width:46vw;top:calc(64px + env(safe-area-inset-top))}
+  html[data-view=fps] #skills{left:auto;right:calc(18px + env(safe-area-inset-right))}
+  html[data-view=fps] #stick{left:calc(72px + env(safe-area-inset-left))}
+}
+@media (orientation:landscape) and (max-height:520px){
+  html[data-view=fps] #bottom{width:26vw;top:calc(55px + env(safe-area-inset-top))}
+  html[data-view=fps] #skills{left:auto;right:calc(18px + env(safe-area-inset-right))}
+}

@@ -1,8 +1,9 @@
 // 主程式：輸入、玩家、技能、畫面介面、商店、連線合作。
 // 怪物與波數由「房主」計算（單人時自己就是房主），每個人各自控制自己的角色、血量與開槍。
 import * as D from './data.js';
+import { artImage, preloadLoadout, preloadAllArt } from './art.js?v=4';
 import { Horde, fireWeapon, explode, nearestMob, assistTarget, angleTo, dirOf, wrapAngle, moveCircle, blocked, rayLength, applySnapshot } from './sim.js';
-import { createView, skinList, cloudReady, loadAtlas } from './view.js';
+import { createView, skinList, cloudReady, loadAtlas } from './view.js?v=4';
 import { sfx, say, music, unlock, opts, setOpt } from './audio.js';
 import * as store from './store.js';
 import * as net from './net.js';
@@ -13,6 +14,26 @@ const touch = matchMedia('(pointer:coarse)').matches, embed = Q.has('embed');
 const VIEW = ['top', 'fps'].includes(Q.get('view')) ? Q.get('view') : touch ? 'top' : 'fps';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+// 圖示旁已有名稱時使用空 alt，避免螢幕閱讀器重複朗讀。
+const artLabel = (tag, cls, kind, id, text, key) => {
+  const node = el(tag, 'art-label ' + cls);
+  node.title = text; node.append(artImage(kind, id, key), el('span', 'art-name', text)); return node;
+};
+const setArtLabel = (node, kind, id, text) => {
+  node.replaceChildren(artImage(kind, id), el('span', 'art-name', text)); node.classList.add('art-label');
+};
+const coinLabel = amount => { const node = el('span', 'coin'); node.append(artImage('coin'), String(amount)); return node; };
+let loadingLoadout = '', loadedLoadout = '';
+function prepareLoadout(save) {
+  const key = save.w + '/' + save.p;
+  if (loadingLoadout === key) return;
+  loadingLoadout = key;
+  // 開始按鈕等已裝備圖示解碼；網路異常時仍可使用文字介面進場。
+  Promise.race([preloadLoadout(save.w, save.p), new Promise(resolve => setTimeout(resolve, 6000))]).then(() => {
+    if (loadingLoadout !== key) return;
+    loadedLoadout = key; drawStartButton();
+  });
+}
 const num = (v, d = 0) => Number.isFinite(+v) ? +v : d;
 const read = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -69,7 +90,7 @@ function buff(k, v, t, id) { me.buffs = me.buffs.filter(b => b.id !== id || b.k 
 let bannerT = 0, toastT = 0;
 function banner(title, sub = '', dur = 2.2) { $('bnT').textContent = title; $('bnS').textContent = sub; $('banner').classList.add('on'); bannerT = dur; }
 function toast(t) { $('toast').textContent = t; $('toast').classList.add('on'); toastT = 2.2; }
-const floatText = (x, y, z, t, c, s) => view.text(x, y, z, t, c, s);
+const floatText = (x, y, z, t, c, s, art) => view.text(x, y, z, t, c, s, .9, art);
 
 // ───────── 開局與結束 ─────────
 function startRun(wave, asHost) {
@@ -135,8 +156,8 @@ function onEvent(e) {
     store.setSave({ ...save, earned: save.earned + e.coin, kills: save.kills + (mine ? 1 : 0) }, false);
     const def = MON[e.kind] || MON.grunt, big = e.kind === 'boss' || e.elite;
     view.burst(e.x, def.size * .45, e.z, e.elite ? 0xffd166 : 0xffffff, big ? 22 : 7, big ? 8 : 5);
-    view.burst(e.x, def.size * .45, e.z, 0xff8a3d, big ? 12 : 3);
-    floatText(e.x, def.size * .8 + .4, e.z, `+${e.coin}`, '#ffd166', big ? 1.5 : .85);
+    view.loot(e.x, def.size * .45, e.z, big);
+    floatText(e.x, def.size * .8 + .4, e.z, `+${e.coin}`, '#ffd166', big ? 1.5 : .85, ['coin']);
     sfx.kill(); $('coinBox').classList.remove('pop'); void $('coinBox').offsetWidth; $('coinBox').classList.add('pop');
     if (e.kind === 'boss') { banner('魔王倒下！', `+${e.coin} 金幣`, 2.4); view.shake(.8); sfx.boom(); say('kill'); }
   } else if (e.t === 'spawn') view.ring(e.x, e.z, e.boss ? 4 : 1.6, 0xff5a4a, .5);
@@ -266,7 +287,10 @@ function applyHits(hits) {
     const mob = list.find(o => o.id === h.id); if (mob) mob.hp = Math.max(1, mob.hp - h.dmg);
   }
 }
-function addRocket(r, mine) { G.rockets.push({ ...r, mine, ball: view.ball(0x6ff0c0, .22) }); }
+function addRocket(r, mine) {
+  const origin = mine && VIEW === 'fps' ? view.muzzle(G.myId, G.myId, r.x, r.z, me.aim) : null;
+  G.rockets.push({ ...r, mine, ball: view.ball(0x6ff0c0, .22, origin, [r.x, 1.1, r.z]) });
+}
 function stepProjectiles(dt) {
   for (let i = G.rockets.length - 1; i >= 0; i--) {
     const r = G.rockets[i], go = Math.min(r.left, r.speed * dt);
@@ -338,7 +362,7 @@ function applyCast(c, by) {
   const pack = PACKS[c.pk], def = pack?.[c.k];
   if (!def || !SKILL_KEYS.includes(c.k)) return;
   const id = c.pk + '.' + c.k, near = r => Math.hypot(c.x - me.x, c.z - me.z) < r;
-  floatText(c.x, 3.6, c.z, `${def.icon} ${def.n}`, c.k === 'q' ? '#ffd166' : '#eafff2', c.k === 'q' ? 1.35 : 1);
+  floatText(c.x, 3.6, c.z, def.n, c.k === 'q' ? '#ffd166' : '#eafff2', c.k === 'q' ? 1.35 : 1, ['skill', c.pk, c.k]);
   view.ring(c.x, c.z, c.k === 'q' ? 5 : 2, c.k === 'q' ? 0xffd166 : 0x5fe08a, c.k === 'q' ? .7 : .4);
   sfx.skill();
   if (id === 'machi.e') G.heals.push({ x: c.x, z: c.z, r: 3.6, hps: 15, t: 6 });
@@ -424,7 +448,7 @@ function drawLobby() {
   const rows = [{ id: G.myId, name: myName() + '（你）', skin: mySkin(), w: s.w, lv: s.lv[s.w] || 1, pk: s.p }, ...[...G.peers.values()]].sort((a, b) => a.id - b.id);
   for (const p of rows) {
     const row = el('div', 'mate');
-    row.append(el('b', '', (p.id === 0 ? '👑 ' : '') + p.name), el('span', '', `${WEAPONS[p.w].icon} ${WEAPONS[p.w].name} Lv${p.lv}`), el('span', 'pk', `${PACKS[p.pk].icon} ${PACKS[p.pk].name}`));
+    row.append(el('b', '', (p.id === 0 ? '房主・' : '') + p.name), artLabel('span', '', 'weapon', p.w, `${WEAPONS[p.w].name} Lv${p.lv}`), artLabel('span', 'pk', 'pack', p.pk, PACKS[p.pk].name));
     box.append(row);
   }
   $('netSt').textContent = G.link.role === 'host' ? (rows.length < 2 ? '等朋友加入（最多 4 人），也可以先開始' : `${rows.length} 人到齊就按「開始合作」`) : '已加入房間，等房主開始';
@@ -432,8 +456,9 @@ function drawLobby() {
 }
 function drawStartButton() {
   const b = $('startB'), guest = G.link && G.link.role === 'guest';
-  b.textContent = !G.link ? '開始打怪' : guest ? '等房主開始…' : '開始合作';
-  b.disabled = !!guest;
+  const loading = loadedLoadout !== loadingLoadout || !loadedLoadout;
+  b.textContent = loading ? '裝備載入中…' : !G.link ? '開始打怪' : guest ? '等房主開始…' : '開始合作';
+  b.disabled = !!guest || loading; b.setAttribute('aria-busy', String(loading));
   $('soloNote').hidden = !!G.link;
 }
 function hostStart(wave) {
@@ -502,8 +527,13 @@ function drawFrame(dt) {
 
 // ───────── 畫面資訊 ─────────
 function setupSkillButtons() {
-  const pack = PACKS[store.getSave().p];
-  for (const k of SKILL_KEYS) { const b = $('sk-' + k); b.querySelector('.ic').textContent = pack[k].icon; b.querySelector('.nm').textContent = pack[k].n; b.title = pack[k].d; }
+  const save = store.getSave(), pack = PACKS[save.p];
+  void preloadLoadout(save.w, save.p);
+  for (const k of SKILL_KEYS) {
+    const b = $('sk-' + k); b.querySelector('.ic').replaceChildren(artImage('skill', save.p, k));
+    b.querySelector('.nm').textContent = pack[k].n; b.title = pack[k].d;
+    b.setAttribute('aria-label', `${k === 's' ? 'Shift' : k.toUpperCase()}：${pack[k].n}，${pack[k].d}`);
+  }
 }
 let hudT = 0;
 function updateHud(dt) {
@@ -519,7 +549,7 @@ function updateHud(dt) {
   $('hpBox').classList.toggle('low', f < .3);
   $('lowhp').style.opacity = me.dead ? .8 : f < .4 ? (1 - f / .4) * .7 : 0;
   const key = save.w + save.lv[save.w] + [m.rate, m.dmg].join();
-  if ($('weaponTag').dataset.key !== key) { $('weaponTag').dataset.key = key; $('weaponTag').textContent = `${st.icon} ${st.name} Lv${st.lv}${m.dmg > 1 || m.rate > 1 ? '・強化中' : ''}`; }
+  if ($('weaponTag').dataset.key !== key) { $('weaponTag').dataset.key = key; setArtLabel($('weaponTag'), 'weapon', save.w, `${st.name} Lv${st.lv}${m.dmg > 1 || m.rate > 1 ? '・強化中' : ''}`); }
   for (const k of SKILL_KEYS) {
     const b = $('sk-' + k), def = pack[k], cd = k === 'q' ? 0 : me.cd[k];
     const p = k === 'q' ? 1 - me.ult / 100 : cd / def.cd, ready = p <= 0 && !me.dead;
@@ -532,12 +562,17 @@ function updateHud(dt) {
   if (me.dead) $('downText').textContent = me.revT > 0 ? `救援中… ${Math.ceil(PLAYER.reviveTime - me.revT)}` : `倒下了：${Math.ceil(me.downT)} 秒後自己站起來`;
   const team = $('team'); team.hidden = !G.peers.size;
   if (G.peers.size) {
-    team.replaceChildren(...[...G.peers.values()].filter(p => p.s).map(p => {
-      const row = el('div', 'tm' + (p.dead ? ' dead' : ''));
-      const bar = el('i'), fill = el('u'); fill.style.width = clamp(p.hp / p.mx, 0, 1) * 100 + '%'; bar.append(fill);
-      row.append(el('b', '', p.name), el('span', '', `${WEAPONS[p.w].icon}${WEAPONS[p.w].name} Lv${p.lv}`), el('span', 'pk', `${PACKS[p.pk].icon}${PACKS[p.pk].name}`), bar);
-      return row;
-    }));
+    // 只有顯示內容改變才重建名單，避免每個 HUD tick 替換已解碼的圖片。
+    const teamKey = JSON.stringify([...G.peers.values()].filter(p => p.s).map(p => [p.id, p.name, p.w, p.lv, p.pk, p.dead, Math.ceil(p.hp), p.mx]));
+    if (team.dataset.key !== teamKey) {
+      team.dataset.key = teamKey;
+      team.replaceChildren(...[...G.peers.values()].filter(p => p.s).map(p => {
+        const row = el('div', 'tm' + (p.dead ? ' dead' : ''));
+        const bar = el('i'), fill = el('u'); fill.style.width = clamp(p.hp / p.mx, 0, 1) * 100 + '%'; bar.append(fill);
+        row.append(el('b', '', p.name), artLabel('span', '', 'weapon', p.w, `${WEAPONS[p.w].name} Lv${p.lv}`), artLabel('span', 'pk', 'pack', p.pk, PACKS[p.pk].name), bar);
+        return row;
+      }));
+    }
   }
   if (VIEW === 'fps') drawRadar();
 }
@@ -557,8 +592,9 @@ function drawMenu() {
   const save = store.getSave(), w = WEAPONS[save.w], pk = PACKS[save.p];
   $('mCoins').textContent = D.coins(save); $('mStatus').textContent = store.getStatus();
   $('mBest').textContent = save.best ? `最高打過第 ${save.best} 波・累計打倒 ${save.kills} 隻` : '還沒打過任何一波';
-  $('mWeapon').textContent = `${w.icon} ${w.name}`; $('mWeaponSub').textContent = `Lv${save.lv[save.w]}／${MAX_LV}`;
-  $('mPack').textContent = `${pk.icon} ${pk.name}`; $('mPackSub').textContent = SKILL_KEYS.map(k => pk[k].n).join('・');
+  prepareLoadout(save);
+  setArtLabel($('mWeapon'), 'weapon', save.w, w.name); $('mWeaponSub').textContent = `Lv${save.lv[save.w]}／${MAX_LV}`;
+  setArtLabel($('mPack'), 'pack', save.p, pk.name); $('mPackSub').textContent = SKILL_KEYS.map(k => pk[k].n).join('・');
   $('skinName').textContent = mySkin(); drawPortrait(mySkin());
   const picks = D.startWaves(save.best);
   if (!picks.includes(G.startPick)) G.startPick = picks[picks.length - 1];
@@ -600,10 +636,10 @@ function drawShop() {
   const save = store.getSave(), money = D.coins(save);
   $('shopCoins').textContent = money;
   document.querySelectorAll('#shopTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === shopTab));
-  const btn = (label, cls, fn, disabled, cost) => { const b = el('button', 'btn ' + cls, label); b.type = 'button'; b.disabled = !!disabled; b.onclick = fn; if (cost !== undefined) b.append(' ', el('span', 'coin', String(cost))); return b; };
+  const btn = (label, cls, fn, disabled, cost) => { const b = el('button', 'btn ' + cls, label); b.type = 'button'; b.disabled = !!disabled; b.onclick = fn; if (cost !== undefined) b.append(' ', coinLabel(cost)); return b; };
   const cards = shopTab === 'weapon' ? Object.entries(WEAPONS).map(([id, w]) => {
     const lv = save.lv[id] || 0, using = save.w === id, card = el('div', 'item' + (using ? ' using' : '') + (lv ? '' : ' locked'));
-    const head = el('div', 'ih'); head.append(el('i', 'big', w.icon)); const nm = el('div'); nm.append(el('b', '', w.name), el('small', '', lv ? `Lv${lv}／${MAX_LV}` : '尚未購買')); head.append(nm);
+    const head = el('div', 'ih'); head.append(artImage('weapon', id, undefined, '', 'big')); const nm = el('div'); nm.append(el('b', '', w.name), el('small', '', lv ? `Lv${lv}／${MAX_LV}` : '尚未購買')); nm.append(el('em', 'item-state', using ? '裝備中' : lv ? '已擁有' : '未擁有')); head.append(nm);
     const dps = el('p', 'dps', (lv && lv < MAX_LV ? `單體火力 ${D.weaponDps(id, lv)} → ${D.weaponDps(id, lv + 1)}` : `單體火力 ${D.weaponDps(id, lv || 1)}`) + (['pierce', 'rocket', 'beam'].includes(w.kind) ? '（一次打多隻）' : ''));
     const meter = el('div', 'meter'); for (let i = 1; i <= MAX_LV; i++) meter.append(el('i', (i <= lv ? 'on' : '') + (i === 5 || i === MAX_LV ? ' star' : '')));
     const miles = el('p', 'miles', `Lv5 ${w.m5}　Lv${MAX_LV} ${w.m10}`);
@@ -617,8 +653,8 @@ function drawShop() {
     return card;
   }) : Object.entries(PACKS).map(([id, p]) => {
     const own = save.packs.includes(id), using = save.p === id, card = el('div', 'item' + (using ? ' using' : '') + (own ? '' : ' locked'));
-    const head = el('div', 'ih'); head.append(el('i', 'big', p.icon)); const nm = el('div'); nm.append(el('b', '', p.name), el('small', '', p.desc)); head.append(nm);
-    const list = el('ul'); for (const k of SKILL_KEYS) { const li = el('li'); li.append(el('kbd', '', k === 'q' ? '大招' : touch ? (k === 'e' ? '招式 1' : '招式 2') : k === 'e' ? 'E' : 'Shift'), el('b', '', `${p[k].icon} ${p[k].n}`), el('span', '', p[k].d + (p[k].cd ? `（${p[k].cd} 秒）` : ''))); list.append(li); }
+    const head = el('div', 'ih'); head.append(artImage('pack', id, undefined, '', 'big')); const nm = el('div'); nm.append(el('b', '', p.name), el('small', '', p.desc)); nm.append(el('em', 'item-state', using ? '裝備中' : own ? '已擁有' : '未擁有')); head.append(nm);
+    const list = el('ul'); for (const k of SKILL_KEYS) { const li = el('li'); li.append(artImage('skill', id, k, '', 'skill-preview'), el('kbd', '', k === 'q' ? '大招' : touch ? (k === 'e' ? '招式 1' : '招式 2') : k === 'e' ? 'E' : 'Shift'), el('b', '', p[k].n), el('span', '', p[k].d + (p[k].cd ? `（${p[k].cd} 秒）` : ''))); list.append(li); }
     const act = el('div', 'acts');
     act.append(!own ? btn('購買', 'gold', () => buy('pack', id), money < p.price, p.price) : btn(using ? '使用中' : '裝備', using ? 'ghost' : '', () => buy('pack', id), using));
     card.append(head, list, act);
@@ -636,7 +672,9 @@ async function openBoard() {
     if (!rows.length) { body.replaceChildren(el('p', 'empty', '還沒有人上榜，登入網站後打一場就會出現。')); return; }
     body.replaceChildren(...rows.map((r, i) => {
       const w = WEAPONS[r.w] || WEAPONS.stapler, p = PACKS[r.p] || PACKS.noise, row = el('div', 'rank' + (r.nick === store.me.name ? ' mine' : ''));
-      row.append(el('i', '', String(i + 1)), el('b', '', r.nick), el('span', '', `第 ${r.best} 波・${r.kills} 隻`), el('small', '', `${w.icon}${w.name} Lv${r.lv}　${p.icon}${p.name}`));
+      const loadout = el('small', 'rank-loadout');
+      loadout.append(artLabel('span', '', 'weapon', r.w, `${w.name} Lv${r.lv}`), artLabel('span', '', 'pack', r.p, p.name));
+      row.append(el('i', '', String(i + 1)), el('b', '', r.nick), el('span', '', `第 ${r.best} 波・${r.kills} 隻`), loadout);
       return row;
     }));
   } catch (e) { body.replaceChildren(el('p', 'empty', '排行榜暫時讀不到，稍後再試。')); }
@@ -720,7 +758,15 @@ pad.addEventListener('pointermove', e => {
   } else if (e.pointerId === lookId) { me.yaw = wrapAngle(me.yaw - (e.clientX - lx) * .0055 * sens); me.pitch = clamp(me.pitch - (e.clientY - ly) * .004 * sens, -1.2, 1.2); lx = e.clientX; ly = e.clientY; }
 });
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(ev, e => { if (e.pointerId === stickId) endStick(); if (e.pointerId === lookId) lookId = null; });
-for (const k of SKILL_KEYS) $('sk-' + k).addEventListener('pointerdown', e => { e.preventDefault(); unlock(); useSkill(k); });
+for (const k of SKILL_KEYS) {
+  const button = $('sk-' + k);
+  button.addEventListener('pointerdown', e => {
+    e.preventDefault(); unlock(); useSkill(k);
+    button.classList.add('pressed'); clearTimeout(button.pressTimer);
+    button.pressTimer = setTimeout(() => button.classList.remove('pressed'), 140);
+  });
+  button.addEventListener('click', e => { if (e.detail === 0) { unlock(); useSkill(k); } });
+}
 
 // ───────── 按鈕 ─────────
 $('startB').onclick = () => { unlock(); if (inRoom() && !G.host) return; hostStart(G.startPick); };
@@ -761,7 +807,12 @@ store.onChange(() => { if (G.screen === 'menu') drawMenu(); if (!$('shop').hidde
 function resize() { view.resize(Math.max(280, innerWidth), Math.max(240, innerHeight)); }
 addEventListener('resize', resize); resize();
 cloudReady.then(() => { portraitSkin = ''; drawMenu(); hello(); });
-drawMenu();
+$('menuHero').prepend(artImage('cover', undefined, undefined, '', 'cover-art'));
+$('menuHero').querySelector('h1').append(artImage('scene', 'logo', undefined, '', 'menu-logo'));
+document.querySelectorAll('.coin').forEach(node => node.prepend(artImage('coin')));
+$('ovCoins').before(artImage('coin', undefined, undefined, '', 'result-coin'));
+setupSkillButtons(); drawMenu();
+void preloadAllArt();
 store.sync();
 { const room = (Q.get('room') || '').toUpperCase(); if (/^[A-Z0-9]{6}$/.test(room)) { $('netBox').hidden = false; $('joinIn').value = room; $('netSt').textContent = `受邀加入房間 ${room}：按「加入」`; $('joinB').classList.add('pulse'); } }
 

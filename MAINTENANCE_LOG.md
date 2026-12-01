@@ -4638,3 +4638,11 @@ Added MAINTENANCE_MODE to freeze primary GitHub data writes and defer audit, bac
 - 最多 4 人合作（沿用對決的中繼房間），看得到彼此的武器、等級、技能包；倒下可互救。
 - 紀錄跟著登入帳號存雲端（Worker 新增 `/minigames/fpssave`，**要部署 Worker 才生效**；部署前與沒登入時存在本機）。舊的 `/minigames/fps` 排行端點保留未用。
 - 舊的單人職業關卡、5 對 5 搶點與對戰模式移除。說明與改法見 `fps/README.md`，規則測試 `node fps/test.mjs`。小黃知識庫同步改寫（同樣要部署 Worker）。
+
+## 2026-12-01 辦公室槍戰介面與場景美術升級
+
+使用者覺得場景和介面太簡陋，分兩輪換成手繪手遊風（用 Higgsfield 生圖，共花 73 點；使用者核准上限 90 點）。
+- 圖示：8 個技能包各 3 招的金屬徽章、6 把武器、金幣、主選單主視覺（`fps/art/`），取代原本的 emoji。
+- 場景：地板、牆（深色夜景／淺色白天）、天花板、桌櫃沙發柱子貼圖，場外道具、怪物出生法陣、電腦版手持武器圖（`fps/art/scene/`、`scene-art.js`、`viewmodel.js`）。
+- 介面：標題字圖、金框面板與主按鈕（`polish.css`）；電腦版血條與技能鈕移到左下，避免蓋住手上的武器。
+- 遊戲規則、數值、碰撞、連線與存檔格式沒有改，只動前端，不需要部署 Worker。細節與限制見 `fps/README.md`。
