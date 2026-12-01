@@ -11,7 +11,7 @@ export function artURL(kind, id, key = 'q') {
   }
   else if (kind === 'coin' || kind === 'cover') file = kind;
   else throw new Error('未知美術類別');
-  return new URL(`./art/${file}.webp?v=5`, import.meta.url).href;
+  return new URL(`./art/${file}.webp?v=6`, import.meta.url).href;
 }
 
 export function artImage(kind, id, key, alt = '', cls = '') {

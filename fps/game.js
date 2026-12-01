@@ -1,9 +1,9 @@
 // 主程式：輸入、玩家、技能、畫面介面、商店、連線合作。
 // 怪物與波數由「房主」計算（單人時自己就是房主），每個人各自控制自己的角色、血量與開槍。
 import * as D from './data.js';
-import { artImage, preloadLoadout, preloadAllArt } from './art.js?v=5';
+import { artImage, preloadLoadout, preloadAllArt } from './art.js?v=6';
 import { Horde, fireWeapon, explode, nearestMob, assistTarget, angleTo, dirOf, wrapAngle, moveCircle, blocked, rayLength, applySnapshot } from './sim.js';
-import { createView, skinList, cloudReady, loadAtlas } from './view.js?v=5';
+import { createView, skinList, cloudReady, loadAtlas } from './view.js?v=6';
 import { sfx, say, music, unlock, opts, setOpt } from './audio.js';
 import * as store from './store.js';
 import * as net from './net.js';
@@ -162,7 +162,7 @@ function onEvent(e) {
     if (e.kind === 'boss') { banner('魔王倒下！', `+${e.coin} 金幣`, 2.4); view.shake(.8); sfx.boom(); say('kill'); }
   } else if (e.t === 'spawn') view.ring(e.x, e.z, e.boss ? 4 : 1.6, 0xff5a4a, .5);
   else if (e.t === 'atk') { if (e.to === G.myId) { const m = mobs().find(o => o.id === e.id); damage(e.d, m); } }
-  else if (e.t === 'spit') G.spits.push({ x: num(e.x), z: num(e.z), vx: num(e.vx), vz: num(e.vz), d: num(e.d), life: 2.2, ball: view.ball(0xffffff, .28) });
+  else if (e.t === 'spit') G.spits.push({ x: num(e.x), z: num(e.z), vx: num(e.vx), vz: num(e.vz), d: num(e.d), life: 2.2, ball: view.ball(0xff1f3d, .34, null, null, true) });
   else if (e.t === 'slam') { G.slams.push({ x: num(e.x), z: num(e.z), r: num(e.r, 3), wait: num(e.wait, 1.5), d: num(e.d) }); view.warn(num(e.x), num(e.z), num(e.r, 3), num(e.wait, 1.5)); }
   else if (e.t === 'boom') { view.ring(e.x, e.z, e.r, e.c, .5); view.burst(e.x, .6, e.z, e.c, Math.min(26, 8 + e.r * 3), 7); sfx.boom(); if (Math.hypot(e.x - me.x, e.z - me.z) < e.r + 6) view.shake(.35); }
   else if (e.t === 'zap') view.tracer(e.x, 1.3, e.z, e.tx, 1, e.tz, e.c, .09, .14);

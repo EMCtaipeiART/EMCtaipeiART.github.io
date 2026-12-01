@@ -1,6 +1,6 @@
 // 六把武器的立體造型（黑線框）。第一人稱帶雙手，隊友手上的版本不帶手。
 // 座標：槍管朝 -Z、上方 +Y、握把在原點附近，全長約 1。
-import { G, Part, Decals, toonMaterial, label, oval } from './kit.js?v=5';
+import { G, Part, Decals, toonMaterial, label, oval } from './kit.js?v=6';
 const T = window.THREE;
 const H = Math.PI / 2;
 const SKIN = 0xffc79c, SLEEVE = 0x1fae72, CUFF = 0xffc938, METAL = 0xcfd8e6, DARK = 0x39425a, GOLD = 0xffd166;
