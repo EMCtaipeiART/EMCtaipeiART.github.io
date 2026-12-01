@@ -19,8 +19,6 @@ export function ranking(state) {
   // 自己的樓層：取雲端最佳紀錄與這台裝置較前面的那個
   const mine = { level: G.stageInfo(state).no, progress: G.stageInfo(state).have, done: state.done, xp: state.xp };
   if (me && !(all[me] && ahead(all[me], mine) > 0)) all[me] = mine;
-  // 還沒玩過的同仁也站進地圖（第 1 關），用自己的頭像、並列排名，不再歸成訪客剪影
-  for (const name of G.PEOPLE) if (!all[name]) all[name] = { level: 1, progress: 0, done: 0, xp: 0 };
   const ranked = Object.entries(all)
     .map(([name, p]) => ({ name, ...p, level: p.level || 1, stage: stageOf(p) }))
     .sort((a, b) => ahead(b, a));
@@ -28,7 +26,7 @@ export function ranking(state) {
     const prev = ranked[i - 1];
     p.rank = prev && !ahead(prev, p) ? prev.rank : i + 1;
   });
-  return { ranked, waiting: [] };
+  return { ranked };
 }
 
 // 上榜的人用自己的角色；沒登入（還沒上榜、訪客）一律是透明人
@@ -36,8 +34,11 @@ const person = p => {
   const mine = me ? p.name === me : p.guest;
   const look = p.rank ? p.name : GHOST;
   return `<figure class="climber${mine ? ' me' : ''}${p.rank && p.rank <= 3 ? ` top${p.rank}` : ''}${look === GHOST ? ' ghost' : ''}">
-  ${p.rank ? `<i>${p.rank}</i>` : ''}<img src="${face(look)}" alt=""><figcaption>${p.name}${p.stage ? `<small>${p.stage.have}/${p.stage.goal}</small>` : ''}</figcaption></figure>`;
+  ${p.rank ? `<i>${p.rank}</i>` : ''}<img src="${face(look)}" alt=""><figcaption>${p.name}${p.stage ? `<small>${p.note || `${p.stage.have}/${p.stage.goal}`}</small>` : ''}</figcaption></figure>`;
 };
+
+// 大廳：固定在地圖下方的目前排名，打開首頁不用滑地圖就看得到（沒玩過的人不列）
+const lobby = ranked => `<header><b>大廳</b>目前排名</header><div class="row">${ranked.map(p => person({ ...p, note: `第 ${p.stage.no} 關` })).join('')}</div>`;
 
 // 版面：高度單位 px，左右用百分比。蛇行幅度不固定，看起來比較自然
 const xOf = n => Math.round(50 + 26 * Math.sin(n * 1.15) + 5 * Math.sin(n * .47));
@@ -119,12 +120,15 @@ function note(mine) {
 function draw(scroll) {
   const keep = $('tower').scrollTop;
   $('tower').innerHTML = tower(shown);
-  const mine = ranking(shown).ranked.find(p => p.name === me);
+  const { ranked } = ranking(shown);
+  const mine = ranked.find(p => p.name === me);
+  const hall = $('lobby');   // 先畫大廳：它的高度會影響地圖要捲到哪裡
+  if (hall) { hall.hidden = !ranked.length; hall.innerHTML = lobby(ranked); }
   $('myRank').textContent = note(mine);
   $('whoami').innerHTML = `<img src="${face(me || GHOST)}" alt="">${me ? `我是 ${me}` : '訪客'}`;
   if (!scroll) { $('tower').scrollTop = keep; return; }
-  const target = $('tower').querySelector('.stop.mine') || $('tower').querySelector('.lobby');
-  $('tower').scrollTop = target.offsetTop - $('tower').clientHeight * .55;
+  const target = $('tower').querySelector('.stop.mine');
+  if (target) $('tower').scrollTop = target.offsetTop - $('tower').clientHeight * .55;
 }
 
 // 雲端進度讀回來後換掉畫面上的資料
