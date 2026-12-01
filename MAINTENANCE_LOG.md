@@ -4556,3 +4556,10 @@ Added MAINTENANCE_MODE to freeze primary GitHub data writes and defer audit, bac
 
 ## 2026-12-01 補圖一律勾選修改完成確認
 - 修改輪次補圖且該輪有圖時一律打勾（含舊輪次、不論案件狀態）；狀態改過稿中仍只限最新一輪且非已完成／暫停中。
+
+## 2026-12-01 辦公室翻身記：補上漏掉的可上榜同仁（謝榕反饋讀不到帳號）
+- 謝榕反應進遊戲讀不到帳號、被當訪客——跟登入無關，是 `office-merge/logic.js` 的 `PEOPLE` 和 Worker 的 `OFFICE_MERGE_NAMES` 這兩份「可上榜名單」沒跟著補，`identify()` 比對不到名字就直接當匿名。
+- 用正式後端 `pixelOfficeState`（公開、不用登入）查目前元宇宙已建立角色的全部同仁，核對後名單少了「陳雅筠」「謝榕」兩位，已補進 `PEOPLE`／`OFFICE_MERGE_NAMES`（兩邊要一起改，見 README）。
+- 大廳闖關地圖、頭像載入都是看 `PEOPLE` 跑的（`home.js`／`chars.js`），不用額外改畫面，補完名單兩人就會自動出現在大廳、能抓到頭像。
+- 驗證：`node office-merge/test.mjs` 通過；Worker `tsc --noEmit` 乾淨、`vitest run` 334 過 3 敗（敗的 3 項是既有、跟 NAS watcher／session 逾時有關，跟這次改的名單無關，不是我這次造成的）；本機用 mock 後端開大廳截圖，確認「陳雅筠」「謝榕」出現在尚未上榜列、頭像正常顯示。
+- Worker 有改（`database-coordinator.ts`），需要有登入 Cloudflare 的電腦 `cd worker && wrangler deploy` 才會真的生效；這台 Mac 沒登入，部署麻煩你在 Windows 那台跑。

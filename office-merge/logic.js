@@ -53,7 +53,7 @@ export function genStatus(g, now = Date.now()) {
   return { cap, left: cap - used, wait };
 }
 // 訂單角色＝多元宇宙辦公室的人物（圖在 chars.js 載入）
-export const PEOPLE = ['Amber', 'Anna', 'Leona', 'Machi', 'Noise', '余采馨', '吳冠賢', '廖秦葦', '李明庭', '鄭筱舢', '黎子瑄', '王藍庭'];
+export const PEOPLE = ['Amber', 'Anna', 'Leona', 'Machi', 'Noise', '余采馨', '吳冠賢', '廖秦葦', '李明庭', '鄭筱舢', '黎子瑄', '王藍庭', '陳雅筠', '謝榕'];
 
 export const value = lv => 2 ** (lv - 1);
 export const nameOf = o => o.gen ? `${LINES[o.line].gen}（機台 ${o.lv} 級）` : LINES[o.line].items[o.lv - 1];
