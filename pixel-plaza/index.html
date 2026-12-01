@@ -2135,8 +2135,11 @@ function syncExtraStatus(){   // 額外人物沒有後端狀態：依時間規�
   if (hoursForce !== 'work' && simStatus(true) === 'offwork') for (const n of new Set([...STAFF_NAMES, ...extraNames])) {
     const c = chars[n]; if (!c || c.statusSource === 'calendar' || !['present', 'overtime'].includes(c.rawStatus || 'present')) continue;
     const online = c === player ? Date.now() - (c.actAt || 0) < IDLE_LOCK_MS : (c.localAwake || (c.remote && !remoteParked(c)));
-    if (online && c.status !== 'overtime') { c.status = 'overtime'; c.appliedStatus = null; applyStatus(c, c === player); }
+    if (online && c.status !== 'overtime') { c.status = 'overtime'; if (c === player) wakeApply(c); else { c.appliedStatus = null; applyStatus(c); } }
   }
+  // 自己是企劃／專案同仁：下班時段五分鐘沒有任何走動或操作，才鎖回下班
+  const me = player;
+  if (me && ownPlayer(me) && isStaffName(me.name) && me.actAt && Date.now() - me.actAt >= IDLE_LOCK_MS && hoursForce !== 'work' && simStatus(true) === 'offwork' && me.statusSource !== 'calendar' && ['present', 'overtime', 'offwork'].includes(me.rawStatus || 'present') && (me.status !== 'offwork' || me.holder.visible)) { me.localAwake = false; me.status = 'offwork'; me.appliedStatus = null; applyStatus(me, true); }
   syncEmptyDesks();
 }
 async function pollOnce(){
@@ -3136,9 +3139,13 @@ let awayReleasing = 0;
 function releaseAway(c){   // 本人在遊戲裡操作（走動／點物件）卻還掛著離開辦公室的狀態：解除，人物回到座位並可以走
   if (!c || (!ownPlayer(c) && !isAdmin()) || !AWAY.has(c.status) || performance.now() - awayReleasing < 3000) return; awayReleasing = performance.now();
   c.actAt = Date.now(); if (isStaffName(c.name)) c.localAwake = true;   // 企劃／專案：本機也記住「現在是醒著的」，五分鐘沒動作才由時間規則收回
-  c.rawStatus = 'present'; c.status = forcedStatus(c.localAwake && simStatus(true) === 'offwork' && hoursForce !== 'work' ? 'overtime' : 'present', c); c.appliedStatus = null; c.autoPendingUntil = Date.now() + 25000; applyStatus(c, true);
+  c.rawStatus = 'present'; c.status = forcedStatus(c.localAwake && simStatus(true) === 'offwork' && hoursForce !== 'work' ? 'overtime' : 'present', c); c.autoPendingUntil = Date.now() + 25000; wakeApply(c);
   if (!activeToken()) return;
   writeState(c, {status:'present'}).then(ok => { if (ok) live.version = 0; }); setTimeout(() => { live.version = 0; }, 26000);
+}
+function wakeApply(c){   // 解除離開狀態／套用加班：人物看得到（正在走動）就只換狀態與加班濾鏡，不搬回座位；原本不在畫面上才放回座位
+  if (!c.holder.visible) { c.appliedStatus = null; applyStatus(c, true); return; }
+  c.appliedStatus = c.status; c.btn.textContent = c.name + ' ' + STATUS[c.status][1]; c.sprite.material.color.set(c.status === 'overtime' ? 0xa9afd6 : 0xffffff);
 }
 function hopChar(c){ c.hopAt = performance.now(); }
 function moodFx(c, m){   // 設定心情時：頭上的心情圖示彈出、人物跳一下、飄出心情字
