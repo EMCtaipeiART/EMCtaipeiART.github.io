@@ -11,8 +11,8 @@ document.addEventListener('touchmove',function(e){if(e.touches.length>1&&e.cance
 <script>/* 深淺色跟網站的按鈕 */
 try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <style>
-:root{--bg:#0b1d15;--panel:#163a2a;--panel2:#1d4a36;--line:#2f6b4f;--line2:#4f9a74;--ink:#eafff2;--dim:#9cc5ae;--acc:#5fe08a;--gold:#ffd166;--red:#ff6b5e;--on-acc:#062014;--veil:rgba(5,18,12,.72);--hud:rgba(11,29,21,.78)}
-:root[data-theme=light]{--bg:#eaf5ee;--panel:#d0e8da;--panel2:#d0e8da;--line:#86bfa0;--line2:#4f9a74;--ink:#0d2a1c;--dim:#4a7660;--acc:#1c9a52;--gold:#8a5300;--red:#c9342a;--on-acc:#ffffff;--veil:rgba(214,236,224,.8);--hud:rgba(234,245,238,.86)}
+:root{--bg:#0b1d15;--panel:#1d4a36;--panel2:#2f6b4f;--line:#2f6b4f;--line2:#4f9a74;--ink:#eafff2;--dim:#9cc5ae;--acc:#5fe08a;--gold:#ffd166;--red:#ff6b5e;--on-acc:#062014;--veil:rgba(79,154,116,.18);--hud:rgba(29,74,54,.94)}
+:root[data-theme=light]{--bg:#eaf5ee;--panel:#d0e8da;--panel2:#ffffff;--line:#86bfa0;--line2:#4f9a74;--ink:#0d2a1c;--dim:#4a7660;--acc:#1c9a52;--gold:#8a5300;--red:#c9342a;--on-acc:#ffffff;--veil:rgba(234,245,238,.26);--hud:rgba(234,245,238,.86)}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 [hidden]{display:none!important}
@@ -140,7 +140,6 @@ details summary{cursor:pointer;font-size:13px;font-weight:800;color:var(--dim)}
 #shopList{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
 .item{background:var(--panel2);border:2px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:7px}
 .item.using{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
-.item.locked .big{filter:grayscale(.7)}
 .ih{display:flex;gap:10px;align-items:center}
 .big{font-style:normal;font-size:30px;line-height:1}
 .ih b{display:block;font-size:16px}.ih small{display:block;font-size:12px;color:var(--dim)}
@@ -218,7 +217,6 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 #shopList{gap:14px}
 .item{position:relative;border-width:1px;background:var(--panel);padding:14px;gap:10px;box-shadow:inset 0 1px rgba(255,255,255,.08)}
 .item.using{border-color:var(--acc);box-shadow:inset 0 2px var(--acc)}
-.item.locked .big{filter:grayscale(1);opacity:.65}
 .ih{gap:12px}.ih>div{min-width:0}.ih .big{width:84px;height:84px;flex:none}
 .ih b{font-size:16px}.ih small{line-height:1.5;margin-top:3px}
 .item-state{display:inline-block;margin-top:6px;padding:2px 7px;border:1px solid var(--line2);border-radius:5px;font-size:10px;font-style:normal;font-weight:800;color:var(--dim)}
@@ -301,7 +299,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
   #toast{bottom:auto;top:30%}
 }
 </style>
-<link rel="stylesheet" href="polish.css?v=4">
+<link rel="stylesheet" href="polish.css?v=5">
 </head>
 <body>
 <canvas id="c3"></canvas>
@@ -426,6 +424,6 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 <div id="lock" hidden><div>點一下畫面開始瞄準<span>WASD 移動・E／Shift／Q 技能・B 商店・Esc 暫停</span></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script type="module" src="game.js?v=4"></script>
+<script type="module" src="game.js?v=5"></script>
 </body>
 </html>

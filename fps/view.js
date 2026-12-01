@@ -1,10 +1,13 @@
 // 畫面：three.js 場景。手機用俯視角（top），電腦用第一人稱（fps），同一份場景兩種鏡頭。
 import { MON, WEAPONS, PACKS, PLAYER } from './data.js';
 import { dirOf, wrapAngle } from './sim.js';
-import { artURL, loadArt } from './art.js?v=4';
+import { artURL, loadArt } from './art.js?v=5';
 
-import { createArtLibrary, buildOffice } from './scene-art.js?v=4';
-import { createViewmodel } from './viewmodel.js?v=4';
+import { createArtLibrary, buildOffice } from './scene-art.js?v=5';
+import { createViewmodel } from './viewmodel.js?v=5';
+import { createMob } from './mobs3d.js?v=5';
+import { createGun } from './guns.js?v=5';
+import { outlineImage } from './outline.js?v=5';
 
 const THREE = window.THREE;
 const ANGLES = 12, CHAR_SCALE = { Leona: 1.1, 廖秦葦: 1.18 };
@@ -21,7 +24,7 @@ export function loadAtlas(name, walk, done) {
     const local = '../pixel-plaza/' + (walk ? 'sprites-walk-hd/' : 'sprites-hd/') + encodeURIComponent(name) + '.webp';
     const im = new Image(); let fell = !v;
     im.crossOrigin = 'anonymous';
-    im.onload = () => done(im);
+    im.onload = () => done(outlineImage(im, ANGLES, walk ? 2 : 1));
     im.onerror = () => { if (!fell) { fell = true; im.removeAttribute('crossorigin'); im.src = local; } };
     im.src = v ? `${CHAR_API}/${encodeURIComponent(name)}/${walk ? 'walk-hd.png' : 'atlas-hd.png'}?v=${v}` : local;
   });
@@ -55,7 +58,7 @@ function textTex(text, color, w = 256, h = 64, font = 40, art) {
   return t;
 }
 
-const THEMES = { dark: { sky: 0x0b1d15 }, light: { sky: 0xeaf5ee } };
+const THEMES = { dark: { sky: 0x39775b }, light: { sky: 0xcfeadb } };
 
 export function createView(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -68,91 +71,84 @@ export function createView(canvas) {
   const mesh = (g, m) => new THREE.Mesh(g, m), lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o }), basic = o => new THREE.MeshBasicMaterial(o);
   let mode = 'top', theme = THEMES.dark;
 
-  const edgeMat = new THREE.LineBasicMaterial({ color: 0x526552, transparent: true, opacity: .35 });
+  const edgeMat = new THREE.LineBasicMaterial({ color: 0x08140e });
   const art = createArtLibrary(renderer);
   const starTex = canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 1, 32, 32, 31); r.addColorStop(0, 'rgba(255,255,245,1)'); r.addColorStop(.18, 'rgba(255,235,180,.9)'); r.addColorStop(.5, 'rgba(255,190,100,.25)'); r.addColorStop(1, 'rgba(255,140,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
   const shadowTex = canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 2, 32, 32, 31); r.addColorStop(0, 'rgba(0,0,0,.65)'); r.addColorStop(.45, 'rgba(0,0,0,.32)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
+  const sparkTex = canvasTex(64,64,g => {
+    g.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4,r=i%2?8:28;g.lineTo(32+Math.cos(a)*r,32+Math.sin(a)*r);}g.closePath();g.strokeStyle='#08140e';g.lineWidth=5;g.stroke();g.fillStyle='#fff9dd';g.fill();
+  });
   const office = buildOffice(scene, art, starTex, shadowTex);
   function setTheme(dark) {
     theme = dark ? THEMES.dark : THEMES.light;
     scene.background = new THREE.Color(theme.sky); scene.fog.color.set(theme.sky);
-    hemi.color.set(dark ? 0xc4e7df : 0xfff9e7); hemi.groundColor.set(dark ? 0x244c3b : 0x85a88e);
-    hemi.intensity = dark ? .75 : .55; ambient.intensity = dark ? .4 : .35;
-    sun.color.set(dark ? 0xffd394 : 0xfff1ce); sun.intensity = dark ? .35 : .25;
+    // 加總約 1.1 倍：再高顏色會發白（黃變淡黃、紫變粉紅）
+    hemi.color.set(0xffffff); hemi.groundColor.set(dark ? 0x8fc4a8 : 0x9fcdb2);
+    hemi.intensity = .36; ambient.intensity = dark ? .32 : .36;
+    sun.color.set(0xffeed1); sun.intensity = .45;
     office.setTheme(dark);
   }
 
-  // ───────── 怪物 ─────────
-  const monTex = {};
-  function texOfMon(file) {
-    if (monTex[file]) return monTex[file];
-    const t = new THREE.Texture(); t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
-    const im = new Image(); im.onload = () => { t.image = im; t.needsUpdate = true; }; im.src = '../expedition/monsters/' + file + '.webp';
-    return monTex[file] = t;
-  }
+  // ───────── 怪物（立體造型在 mobs3d.js） ─────────
   const shadowGeo = new THREE.PlaneGeometry(1, 1), shadowMat = basic({ map: shadowTex, transparent: true, depthWrite: false });
   const ringGeo = new THREE.RingGeometry(.8, 1, 32);
   const flat = (geo, mat) => { const m = mesh(geo, mat); m.rotation.x = -Math.PI / 2; return m; };
   const bar = (color, order) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ color, depthTest: false, fog: false })); s.renderOrder = order; return s; };
   const mobs = new Map();
-  function syncMobs(list, dt, now) {
+  function syncMobs(list, targets, dt, now) {
     const seen = new Set();
     for (const m of list) {
       seen.add(m.id);
       const d = MON[m.kind], size = d.size * (m.elite ? 1.3 : 1) * (mode === 'fps' ? 1.15 : 1.2);
       let o = mobs.get(m.id);
       if (!o) {
-        const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: texOfMon(d.files[(m.v || 0) % d.files.length]), transparent: true, alphaTest: .15 }));
-        spr.center.set(.5, 0);
+        const q = createMob(d.files[(m.v || 0) % d.files.length]);
         const sh = flat(shadowGeo, shadowMat); sh.scale.set(size, size, 1);
         const bg = bar(0x06140d, 5), fg = bar(m.kind === 'boss' ? 0xff7a2e : m.elite ? 0xffd166 : 0xff4f46, 6);
-        scene.add(spr, sh, bg, fg);
+        scene.add(q.root, sh, bg, fg);
         let aura = null;
         if (m.elite || m.kind === 'boss') { aura = flat(ringGeo, basic({ color: m.elite ? 0xffd166 : 0xff5a4a, transparent: true, opacity: .85, depthWrite: false, side: THREE.DoubleSide })); aura.scale.setScalar(m.r * 1.25); scene.add(aura); }
-        o = { spr, sh, bg, fg, aura, born: 0, px: m.x, pz: m.z, ph: Math.random() * 6, flash: 0, hp: m.hp };
+        o = { q, sh, bg, fg, aura, born: 0, px: m.x, pz: m.z, ph: Math.random() * 6, flash: 0, hp: m.hp, yaw: null };
         mobs.set(m.id, o);
       }
       o.born = Math.min(1, o.born + dt * 4);
       if (m.hp < o.hp - .01) o.flash = .09;
       o.hp = m.hp; o.flash -= dt;
-      const moving = Math.hypot(m.x - o.px, m.z - o.pz) > dt * .4; o.px = m.x; o.pz = m.z;
-      if (moving && !(m.stun > 0)) o.ph += dt * d.speed * 4;
-      const hop = Math.abs(Math.sin(o.ph)) * .14 * size, sq = 1 + Math.sin(o.ph * 2) * .04;
-      o.spr.position.set(m.x, hop, m.z); o.spr.scale.set(size * o.born / sq, size * o.born * sq, 1);
-      o.spr.material.color.setHex(o.flash > 0 ? 0xff6a5a : m.stun > 0 ? 0x9fd8ff : m.slow > 0 ? 0xbfe4ff : m.mark > 0 ? 0xff9ad2 : m.elite ? 0xffe29a : 0xffffff);
+      const stunned = m.stun > 0, moving = !stunned && Math.hypot(m.x - o.px, m.z - o.pz) > dt * .4; o.px = m.x; o.pz = m.z;
+      if (moving) o.ph += dt * d.speed * 4;
+      const q = o.q;
+      // 面向最近的玩家；俯視時臉要朝得到鏡頭
+      let near = null, best = Infinity;
+      for (const p of targets) { if (p.dead) continue; const v = (p.x - m.x) ** 2 + (p.z - m.z) ** 2; if (v < best) { best = v; near = p; } }
+      let want = near ? Math.atan2(near.x - m.x, near.z - m.z) : 0;
+      if (mode === 'top') want = Math.max(-.85, Math.min(.85, want));
+      if (o.yaw === null) o.yaw = want; else if (!stunned) o.yaw += wrapAngle(want - o.yaw) * Math.min(1, dt * 8);
+      const step = Math.sin(o.ph), sq = 1 + Math.sin(o.ph * 2) * .035;
+      const lift = q.float ? (.1 + Math.sin(now * 3 + m.id) * .05) * size : Math.abs(step) * .08 * size;
+      q.root.position.set(m.x, lift, m.z); q.root.scale.set(size * o.born / sq, size * o.born * sq, size * o.born / sq);
+      q.lean.rotation.x = mode === 'top' ? -.5 : 0;
+      q.body.rotation.set(moving && q.float ? .14 : 0, o.yaw, moving ? step * .07 : 0);
+      q.limbs.forEach((leg, i) => { if (leg) leg.rotation.x = moving ? step * (i ? -.75 : .75) : 0; });
+      const tint = o.flash > 0 ? 0xffb0a8 : stunned ? 0x9fd8ff : m.slow > 0 ? 0xbfe4ff : m.mark > 0 ? 0xff9ad2 : m.elite ? 0xfff0c0 : 0xffffff;
+      for (const mat of q.mats) mat.color.setHex(tint);
+      q.mats[0].emissive.setHex(o.flash > 0 ? 0x8a1a10 : m.elite ? 0x3a2600 : 0);
       o.sh.position.set(m.x, .025, m.z);
       if (o.aura) { o.aura.position.set(m.x, .04, m.z); o.aura.material.opacity = .55 + Math.sin(now * 6) * .3; }
-      const f = Math.max(0, Math.min(1, m.hp / m.max)), show = f < .999 || m.kind === 'boss' || m.elite, bw = size * .75, by = size + .22;
+      const f = Math.max(0, Math.min(1, m.hp / m.max)), show = f < .999 || m.kind === 'boss' || m.elite, bw = size * .75, by = size * 1.18 + .15;
       o.bg.visible = o.fg.visible = show;
       if (show) {
         // 第一人稱貼臉時血條跟著縮小，才不會蓋住半個畫面
-        const near = mode === 'fps' ? Math.max(.25, Math.min(1, Math.hypot(m.x - camera.position.x, m.z - camera.position.z) / 8)) : 1;
-        o.bg.position.set(m.x, by, m.z); o.bg.scale.set((bw + .08) * near, .2 * near, 1);
-        o.fg.position.set(m.x, by, m.z); o.fg.scale.set(Math.max(.001, bw * f * near), .12 * near, 1); o.fg.center.set(.5 / Math.max(.001, f), .5);
+        const close = mode === 'fps' ? Math.max(.25, Math.min(1, Math.hypot(m.x - camera.position.x, m.z - camera.position.z) / 8)) : 1;
+        o.bg.position.set(m.x, by, m.z); o.bg.scale.set((bw + .08) * close, .2 * close, 1);
+        o.fg.position.set(m.x, by, m.z); o.fg.scale.set(Math.max(.001, bw * f * close), .12 * close, 1); o.fg.center.set(.5 / Math.max(.001, f), .5);
       }
     }
     for (const [id, o] of mobs) if (!seen.has(id)) removeMob(id, o);
   }
   function removeMob(id, o) {
-    scene.remove(o.spr, o.sh, o.bg, o.fg); o.spr.material.dispose(); o.bg.material.dispose(); o.fg.material.dispose();
+    scene.remove(o.q.root, o.sh, o.bg, o.fg); for (const mat of o.q.mats) mat.dispose(); o.bg.material.dispose(); o.fg.material.dispose();
     if (o.aura) { scene.remove(o.aura); o.aura.material.dispose(); }
     mobs.delete(id);
-  }
-
-  // ───────── 槍（手上拿的模型；每把外形和顏色都不同，隊友一眼看得出來）─────────
-  const gunModels = new Map();
-  function gunModel(id) {
-    if (gunModels.has(id)) return gunModels.get(id).clone(true);
-    const g = new THREE.Group();
-    const add = (geo, c, x, y, z, rx = 0) => { const o = mesh(geo, new THREE.MeshPhongMaterial({ color: c, specular: 0xffedc1, shininess: 45 })); o.position.set(x, y, z); o.rotation.x = rx; g.add(o); o.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), edgeMat)); return o; };
-    const B = (w, h, d) => new THREE.BoxGeometry(w, h, d), C = (r, l) => new THREE.CylinderGeometry(r, r, l, 10), flatZ = Math.PI / 2;
-    if (id === 'stapler') { add(B(.16, .12, .56), 0xe8307a, 0, .02, -.1); add(B(.13, .05, .46), 0xff7ab0, 0, .11, -.1); add(B(.13, .06, .5), 0x2b2d3a, 0, -.07, -.1); add(C(.04, .3), 0xaab3c2, 0, .02, -.52, flatZ); add(B(.07, .2, .1), 0x2b2d3a, 0, -.19, .08); }
-    else if (id === 'mouse') for (const x of [-.12, .12]) { const m = add(new THREE.SphereGeometry(.1, 12, 8), 0xeef6ff, x, 0, -.05); m.scale.set(.9, .65, 1.6); add(C(.03, .34), 0x3aa8ff, x, 0, -.34, flatZ); }
-    else if (id === 'shotgun') { add(B(.42, .07, .5), 0x23262f, 0, 0, -.12); for (let r = 0; r < 4; r++) add(B(.36, .035, .065), r % 2 ? 0xffd166 : 0xeef0f4, 0, .05, -.31 + r * .12); for (const x of [-.1, .1]) add(C(.035, .5), 0x6b7488, x, -.01, -.55, flatZ); }
-    else if (id === 'ruler') { add(B(.07, .07, 1.35), 0xf2c14e, 0, .03, -.42); add(C(.055, .34), 0x1b241f, 0, .15, -.2, flatZ); add(B(.08, .16, .2), 0x1b241f, 0, -.08, .1); }
-    else if (id === 'phone') { add(C(.15, .7), 0x1c9a7a, 0, .02, -.25, flatZ); add(C(.18, .12), 0x6ff0c0, 0, .02, -.64, flatZ); add(B(.12, .1, .26), 0x16241d, 0, .2, -.12); }
-    else { add(C(.065, .62), 0x2a2036, 0, 0, -.22, flatZ); add(C(.09, .12), 0xff4fd8, 0, 0, -.58, flatZ); add(new THREE.SphereGeometry(.06, 10, 8), 0xffb4ee, 0, 0, -.68); add(B(.05, .06, .16), 0xffd166, 0, .1, -.15); }
-    gunModels.set(id, g); return g.clone(true);
   }
 
   // ───────── 玩家 ─────────
@@ -179,7 +175,7 @@ export function createView(canvas) {
         players.set(p.id, o);
       }
       const self = p.id === selfId, hidden = self && mode === 'fps', k = CHAR_SCALE[p.skin] || 1;
-      if (o.w !== p.w) { if (o.gun) scene.remove(o.gun); o.w = p.w; o.gun = gunModel(p.w); o.gun.scale.setScalar(1.25); scene.add(o.gun); }
+      if (o.w !== p.w) { if (o.gun) scene.remove(o.gun); o.w = p.w; o.gun = createGun(p.w); o.gun.scale.setScalar(1.1); scene.add(o.gun); }
       o.yaw += wrapAngle(p.a - o.yaw) * Math.min(1, dt * 12);
       o.kick = Math.max(0, o.kick - dt * 7);
       const toCam = Math.atan2(camera.position.x - p.x, camera.position.z - p.z), rel = wrapAngle(o.yaw + Math.PI - toCam);
@@ -228,7 +224,7 @@ export function createView(canvas) {
   }
 
   // ───────── 第一人稱手持槍 ─────────
-  const viewmodel = createViewmodel(art, starTex);
+  const viewmodel = createViewmodel(sparkTex);
   function kick(id, selfId) { if (id === selfId) viewmodel.kick(); const o = players.get(id); if (o) o.kick = 1; }
 
   // ───────── 特效 ─────────
@@ -238,13 +234,14 @@ export function createView(canvas) {
   const tracerGeo = new THREE.BoxGeometry(1, 1, 1);
   /** 從 (x0,y0,z0) 到 (x1,y1,z1) 的光束 */
   function tracer(x0, y0, z0, x1, y1, z1, color, width = .05, dur = .07) {
-    const m = mesh(tracerGeo, basic({ color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const m = mesh(tracerGeo, basic({ color, transparent: true, depthWrite: false, blending: THREE.NormalBlending }));
     const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, len = Math.hypot(dx, dy, dz);
     if (len < .05) { m.material.dispose(); return; }
     m.position.set(x0 + dx / 2, y0 + dy / 2, z0 + dz / 2); m.lookAt(x1, y1, z1); m.scale.set(width, width, len);
     add(m, dur, k => { m.material.opacity = 1 - k * k; });
-    const halo = mesh(tracerGeo, basic({ color, map: starTex, transparent: true, opacity: .5, depthWrite: false, blending: THREE.AdditiveBlending }));
-    halo.position.copy(m.position); halo.quaternion.copy(m.quaternion); halo.scale.set(width * 4, width * 4, len);
+    const halo = mesh(tracerGeo, basic({ color:0x08140e, transparent:true, opacity:.8, depthWrite:false }));
+    halo.renderOrder = 1; m.renderOrder = 2;
+    halo.position.copy(m.position); halo.quaternion.copy(m.quaternion); halo.scale.set(width * 1.9, width * 1.9, len);
     add(halo, dur, k => { halo.material.opacity = .5 * (1 - k); });
   }
   /** 槍口位置 */
@@ -254,7 +251,7 @@ export function createView(canvas) {
   }
   function burst(x, y, z, color, n = 8, speed = 5) {
     for (let i = 0; i < n; i++) {
-      const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: starTex, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })), a = Math.random() * 6.283, v = speed * (.35 + Math.random() * .75), vy = 1 + Math.random() * speed * .7;
+      const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTex, color, transparent: true, depthWrite: false, blending: THREE.NormalBlending })), a = Math.random() * 6.283, v = speed * (.35 + Math.random() * .75), vy = 1 + Math.random() * speed * .7;
       m.scale.setScalar(.25); m.position.set(x, y, z);
       add(m, .45 + Math.random() * .25, (k, t) => { m.position.set(x + Math.cos(a) * v * t, Math.max(.07, y + vy * t - 8 * t * t), z + Math.sin(a) * v * t); m.material.opacity = 1 - k; m.rotation.x = m.rotation.y = t * 9; });
     }
@@ -264,6 +261,7 @@ export function createView(canvas) {
     for (const r of [48,58,62]) { g.beginPath(); g.arc(64,64,r,0,Math.PI*2); g.stroke(); }
     for (let i=0;i<24;i++) { const a=i*Math.PI/12; g.save(); g.translate(64,64); g.rotate(a); g.fillStyle='#fff'; g.fillRect(50,-2,i%3 ? 6 : 12,4); g.restore(); }
   });
+  runeTex.image = outlineImage(runeTex.image,1,1,.012); runeTex.needsUpdate = true;
   const debrisGeo = new THREE.PlaneGeometry(1,1);
   let coinTex = null; art.texture('coin').then(t => { coinTex = t; });
   function loot(x,y,z,big = false) {
@@ -277,14 +275,14 @@ export function createView(canvas) {
     }
   }
   function ring(x, z, r, color, dur = .45) {
-    const m = flat(ringGeo, basic({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, map: runeTex })); m.position.set(x, .09, z);
+    const m = flat(ringGeo, basic({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.NormalBlending, map: runeTex })); m.position.set(x, .09, z);
     add(m, dur, k => { m.scale.setScalar(Math.max(.05, r * Math.min(1, .15 + k * 1.2))); m.material.opacity = 1 - k; });
   }
   const discGeo = new THREE.CircleGeometry(1, 40);
   /** 魔王重擊的預警紅圈 */
   function warn(x, z, r, dur) {
     const outer = flat(ringGeo, basic({ color: 0xff3b2e, transparent: true, depthWrite: false, side: THREE.DoubleSide })); outer.position.set(x, .11, z); outer.scale.setScalar(r);
-    outer.material.map = runeTex; outer.material.blending = THREE.AdditiveBlending; outer.material.needsUpdate = true;
+    outer.material.map = runeTex; outer.material.blending = THREE.NormalBlending; outer.material.needsUpdate = true;
     add(outer, dur, k => { outer.rotation.z = k * .6; outer.material.opacity = .65 + Math.sin(k * 45) * .3; });
     const fill = flat(discGeo, basic({ color: 0xff3b2e, transparent: true, opacity: .35, depthWrite: false })); fill.position.set(x, .1, z);
     add(fill, dur, k => { fill.scale.setScalar(Math.max(.05, r * k)); });
@@ -300,7 +298,7 @@ export function createView(canvas) {
   function ball(color, r, origin = null, anchor = null) {
     const m = mesh(ballGeo, basic({ color })); m.scale.setScalar(r);
     m.add(new THREE.LineSegments(ballEdgeGeo, edgeMat));
-    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map:starTex, color, transparent:true, opacity:.6, depthWrite:false, blending:THREE.AdditiveBlending }));
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map:starTex, color, transparent:true, opacity:.6, depthWrite:false, blending:THREE.NormalBlending }));
     halo.scale.setScalar(4); m.add(halo); scene.add(m);
     const offset = origin && anchor ? origin.map((v,i) => v-anchor[i]) : null;
     if (origin) m.position.set(...origin);
@@ -326,7 +324,7 @@ export function createView(canvas) {
     const key = `${type}/${r}`;
     if (zoneTemplates.has(key)) return zoneTemplates.get(key).clone(true);
     const g = new THREE.Group();
-    const area = (color, o = .22) => { const d = flat(discGeo, basic({ color, transparent: true, opacity: o, depthWrite: false })); d.scale.setScalar(r); d.position.y = .06; g.add(d); const e = flat(ringGeo, basic({ color, map: runeTex, transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); e.scale.setScalar(r); e.position.y = .07; g.add(e); };
+    const area = (color, o = .22) => { const d = flat(discGeo, basic({ color, transparent: true, opacity: o, depthWrite: false })); d.scale.setScalar(r); d.position.y = .06; g.add(d); const e = flat(ringGeo, basic({ color, map: runeTex, transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide, blending: THREE.NormalBlending })); e.scale.setScalar(r); e.position.y = .07; g.add(e); };
     if (type === 'bubble') { area(0x5fe08a, .18); g.add(mesh(new THREE.SphereGeometry(r, 24, 12, 0, 6.3, 0, Math.PI / 2), basic({ color: 0x8dffc0, transparent: true, opacity: .2, depthWrite: false, side: THREE.DoubleSide }))); }
     else if (type === 'chill') area(0x9fe8ff);
     else if (type === 'mine') { const m = mesh(new THREE.CylinderGeometry(.35, .42, .18, 12), lam(0xff5fa2)); m.position.y = .1; g.add(m); const s = badge('mine'); s.position.y = .6; s.scale.set(.6, .6, 1); g.add(s); }
@@ -361,12 +359,13 @@ export function createView(canvas) {
       const dist = Math.max(21, 13 / (.828 * camera.aspect)), tilt = 1.03;
       camera.position.set(cam.x + sx, Math.sin(tilt) * dist, cam.z + Math.cos(tilt) * dist + sz);
       camera.rotation.set(-tilt, 0, 0);
-      scene.fog.near = dist + 14; scene.fog.far = dist + 60;
+      scene.fog.near = dist + 80; scene.fog.far = dist + 180;
     } else {
       bob += dt * (cam.moving ? 10 : 0);
-      camera.position.set(cam.x + sx * .4, (cam.dead ? .5 : 1.6) + (cam.moving ? Math.sin(bob) * .04 : 0), cam.z + sz * .4);
-      camera.rotation.set(cam.pitch, cam.yaw, cam.dead ? .5 : 0);
-      scene.fog.near = 26; scene.fog.far = 80;
+      // 倒下時拉高往下看，立體怪物圍上來也不會整個塞滿畫面
+      camera.position.set(cam.x + sx * .4, (cam.dead ? 8.4 : 1.6) + (cam.moving ? Math.sin(bob) * .04 : 0), cam.z + sz * .4);
+      camera.rotation.set(cam.dead ? -1.15 : cam.pitch, cam.yaw, cam.dead ? .12 : 0);
+      scene.fog.near = 85; scene.fog.far = 160;
     }
     viewmodel.update(cam, mode, dt, now);
   }
@@ -374,7 +373,7 @@ export function createView(canvas) {
     const now = performance.now() / 1000;
     if (state.weapon) viewmodel.setGun(state.weapon);
     placeCamera(state.cam, dt, now);
-    syncMobs(state.mobs, dt, now);
+    syncMobs(state.mobs, state.players, dt, now);
     syncPlayers(state.players, dt, state.selfId, now);
     syncZones(state.zones);
     office.update(now);
