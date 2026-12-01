@@ -493,7 +493,7 @@ button,summary,select,label[for],input[type=file],.cui-story,.mplay,.cp-story .t
   .hp-info{min-width:0;overflow:hidden}
   .hp-name,.hp-st{max-width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
-</style><link rel="stylesheet" href="gameui.css?v=20261201f"></head><body>
+</style><link rel="stylesheet" href="gameui.css?v=20261201g"></head><body>
 <script>if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed')</script>
 <div id="title">
   <div class="t-inner">
@@ -2353,6 +2353,7 @@ async function fridgeTake(slot){
     const r = await fridgeCall({action:'take', slot}); if (r && r.stock) { fridgeState = r; renderFridge(); }
     const f = FOODS[slot];
     if (r.ok) {
+      stat.snack = (stat.snack || 0) + 1; saveStat();   // 排行榜與稱號用，不算進等級
       let text = f[1], mood = f[2];
       if (r.caught) { text = '🚨 被抓到下班偷吃「' + f[0] + '」！'; mood = 'angry'; } else if (r.surprise === 'rare') { text = FOODS.rare[1]; mood = 'joy'; } else if (r.surprise === 'expired') { text = FOODS.expired[1]; mood = 'sad'; }
       showQuote('', text); const c = player, prev = c.mood; c.mood = mood; moodFx(c, mood); setTimeout(() => { if (c.mood === mood) c.mood = prev; }, 3200);
@@ -3429,7 +3430,7 @@ function progDirty(){ clearTimeout(progTimer); progTimer = setTimeout(progSave, 
 function coinToast(r){ if (r && r.levelCoins) setTimeout(() => showQuote('', '🪙 等級里程碑獎勵：+' + r.levelCoins + ' 平台幣'), 600); }
 function progApply(p, atLogin){   // 與雲端合併：圖鑑取聯集、次數取較大值；「上次位置」只在登入讀取時採用（之後每次存檔回傳的位置是舊的，採用會把人物拉回去）
   if (!p) return; if (atLogin && p.last && Number.isFinite(p.last.x) && Date.now() - Number(p.last.at) < LAST_TTL && (!pendingRestore || p.last.at > pendingRestore.at)) pendingRestore = p.last; for (const kind of ['d', 'n']) for (const id of ((p.dex || {})[kind] || [])) if (!dex[kind].includes(id)) dex[kind].push(id);
-  for (const k of ['flush', 'found', 'notes']) stat[k] = Math.max(stat[k] || 0, Number((p.stat || {})[k]) || 0);
+  for (const k of ['flush', 'found', 'notes', 'snack', 'pet']) stat[k] = Math.max(stat[k] || 0, Number((p.stat || {})[k]) || 0);
   try { localStorage.setItem('pixelDex' + progScope, JSON.stringify(dex)); localStorage.setItem('pixelFun' + progScope, JSON.stringify(stat)); } catch (e) {}
   for (const kind of ['d', 'n']) dexFresh[kind] = (((p.fresh || {})[kind]) || []).filter(id => !dexSeen[kind].includes(id));
   dexBadge();
@@ -3497,7 +3498,7 @@ $('gamesBody').onclick = e => { const b = e.target.closest('[data-game]'); if (!
 $('bHelp').onclick = () => { profClose(); $('rankPanel').hidden = true; $('helpPanel').hidden = false; $('dexPanel').hidden = true; $('gamesPanel').hidden = true; panelAnchor = null; };
 document.querySelectorAll('.px-x').forEach(b => b.onclick = () => { $('gamesPanel').hidden = true; $('dexPanel').hidden = true; $('helpPanel').hidden = true; $('drawer').hidden = true; $('rankPanel').hidden = true; profClose(); });
 // 排行榜・稱號
-const RANK_TABS = [['lv', '等級'], ['week', '本週'], ['streak', '連續上線'], ['dex', '圖鑑'], ['title', '我的稱號']];
+const RANK_TABS = [['lv', '等級'], ['week', '本週'], ['streak', '連續上線'], ['dex', '圖鑑'], ['snack', '零食'], ['pet', '毛孩'], ['title', '我的稱號']];
 let rankTab = 'lv', rankData = null, rankErr = '';
 async function rankLoad(){
   try { const r = await post({action:'pixelOfficeLeaderboard'}); if (!r || !r.rows) throw new Error('no rows'); rankData = r; rankErr = ''; }
@@ -3530,14 +3531,14 @@ function renderRank(){
   }
   if (!rankData) { body.innerHTML = '<p class="rk-note">' + (rankErr || '讀取中…') + '</p>'; return; }
   const total = DROP_IDS.length + NOTE_IDS.length, key = rankTab;
-  const unit = {lv:r => 'Lv.' + r.lv, week:r => r.week + ' 次', streak:r => r.streak + ' 天', dex:r => r.dex + '/' + total}[key];
+  const unit = {lv:r => 'Lv.' + r.lv, week:r => r.week + ' 次', streak:r => r.streak + ' 天', dex:r => r.dex + '/' + total, snack:r => r.snack + ' 次', pet:r => r.pet + ' 次'}[key];
   const list = rankData.rows.filter(r => r[key] > 0).sort((a, b) => b[key] - a[key] || b.total - a.total);
   const top = rankData.rows.slice().sort((a, b) => b.week - a.week)[0];
   body.innerHTML = '<div class="rk-board">' + (top && top.week ? '本週撿最多：<b>' + esc(top.name) + '</b>　' + top.week + ' 次' : '本週還沒有人撿到東西，搶頭香！') + '</div>'
     + (list.length ? '<ol class="rk-list">' + list.map((r, i) => { const ch = chars[r.name], rank = list.findIndex(x => x[key] === r[key]) + 1;
         return '<li class="' + (player && player.name === r.name ? 'me ' : '') + 'p' + rank + '"><i>' + rank + '</i><span class="rk-av fr' + lvFrame(r.lv) + '">' + (ch && ch.avatar ? '<img alt="" src="' + ch.avatar + '">' : '') + '</span><span class="rk-who"><b>' + esc(r.name) + '</b><small>' + esc(titleName(r.title) || lvTitle(r.lv)) + '</small></span><em>' + unit(r) + '</em></li>'; }).join('') + '</ol>'
       : '<p class="rk-note">目前還沒有資料</p>')
-    + (key === 'week' ? '<p class="rk-note">每週一重新計算</p>' : '');
+    + (key === 'week' ? '<p class="rk-note">每週一重新計算</p>' : '') + (key === 'snack' ? '<p class="rk-note">從冰箱拿東西的次數，12/1 起計算</p>' : '') + (key === 'pet' ? '<p class="rk-note">摸摸、點心、餵食、玩耍、陪伴的有效次數（每天有上限），12/1 起計算</p>' : '');
 }
 $('rankTabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; rankTab = b.dataset.tab; renderRank(); };
 $('rankBody').onchange = e => { if (e.target.id === 'ttSel') setTitle(e.target.value); };
@@ -3622,7 +3623,7 @@ const LV_TITLES = [   // Lv.10 起每 10 級一個
 const lvTitle = lv => { let t = LV_TITLES[0][1]; for (const [n, name] of LV_TITLES) if (lv >= n) t = name; return t; };
 const FR_FX = '<span class="frfx" aria-hidden="true"><s class="rays"></s><s class="wing l"></s><s class="wing r"></s><s class="halo"></s><s class="wing two l"></s><s class="wing two r"></s><s class="orbit"></s><s class="planet"></s><s class="planet b"></s><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>';   // 100 級以上的頭像特效層（逐級增加）（樣式在 gameui.css）
 const lvFrame = lv => lv >= 500 ? 10 : lv >= 400 ? 9 : lv >= 300 ? 8 : lv >= 200 ? 7 : lv >= 100 ? 6 : lv >= 50 ? 5 : lv >= 18 ? 4 : lv >= 12 ? 3 : lv >= 8 ? 2 : lv >= 5 ? 1 : 0;   // 頭像外框等級 .fr1～.fr10：100 銅、200 銀、300 金、400 白金、500 彩虹（樣式在 gameui.css）
-// 稱號收藏：等級稱號到了就永久擁有；隱藏稱號（沖馬桶、撿東西、出勤、圖鑑）靠累積解鎖。自己挑一個掛名牌，沒挑就跟著目前等級
+// 稱號收藏：等級稱號到了就永久擁有；隱藏稱號（沖馬桶、撿東西、出勤、零食、毛孩、圖鑑）靠累積解鎖。自己挑一個掛名牌，沒挑就跟著目前等級
 const HIDDEN_TITLES = [
   ['h_flush1', '初次沖水', '沖馬桶 1 次', s => [s.flush, 1], '沖馬桶'],
   ['h_flush10', '馬桶新鮮人', '沖馬桶 10 次', s => [s.flush, 10], '沖馬桶'],
@@ -3645,12 +3646,24 @@ const HIDDEN_TITLES = [
   ['h_streak', '全勤獎得主', '連續上線 30 個上班日', s => [s.best, 30], '出勤'],
   ['h_streak60', '公司是我家', '連續上線 60 個上班日', s => [s.best, 60], '出勤'],
   ['h_streak100', '請問你有回家嗎', '連續上線 100 個上班日', s => [s.best, 100], '出勤'],
+['h_snack1', '零食櫃新客', '從冰箱拿零食 1 次', s => [s.snack, 1], '零食'],
+  ['h_snack20', '嘴饞星人', '從冰箱拿零食 20 次', s => [s.snack, 20], '零食'],
+  ['h_snack50', '冰箱常駐會員', '從冰箱拿零食 50 次', s => [s.snack, 50], '零食'],
+  ['h_snack100', '零食鑑定師', '從冰箱拿零食 100 次', s => [s.snack, 100], '零食'],
+  ['h_snack300', '行走的熱量', '從冰箱拿零食 300 次', s => [s.snack, 300], '零食'],
+  ['h_snack500', '冰箱掏空者', '從冰箱拿零食 500 次', s => [s.snack, 500], '零食'],
+  ['h_pet1', '第一次摸摸', '和貓狗互動 1 次', s => [s.pet, 1], '毛孩'],
+  ['h_pet20', '毛孩點頭之交', '和貓狗互動 20 次', s => [s.pet, 20], '毛孩'],
+  ['h_pet50', '鏟屎官實習生', '和貓狗互動 50 次', s => [s.pet, 50], '毛孩'],
+  ['h_pet100', '首席鏟屎官', '和貓狗互動 100 次', s => [s.pet, 100], '毛孩'],
+  ['h_pet300', '毛孩乾爹乾媽', '和貓狗互動 300 次', s => [s.pet, 300], '毛孩'],
+  ['h_pet500', '喵汪語翻譯官', '和貓狗互動 500 次', s => [s.pet, 500], '毛孩'],
   ['h_dex25', '收集癖初期', '圖鑑收集 25%', s => [s.dex, Math.ceil(s.dexAll * 0.25)], '圖鑑'],
   ['h_dex50', '半本百科全書', '圖鑑收集 50%', s => [s.dex, Math.ceil(s.dexAll * 0.5)], '圖鑑'],
   ['h_dex75', '差一點會很難受', '圖鑑收集 75%', s => [s.dex, Math.ceil(s.dexAll * 0.75)], '圖鑑'],
   ['h_dex', '圖鑑大滿貫', '圖鑑收集 100%', s => [s.dex, Math.ceil(s.dexAll * 1.0)], '圖鑑']];
 const titleName = id => { if (!id) return ''; if (id[0] === 'l') { const t = LV_TITLES.find(x => 'l' + x[0] === id); return t ? t[1] : ''; } const h = HIDDEN_TITLES.find(x => x[0] === id); return h ? h[1] : ''; };
-const myTitleStat = () => ({flush:stat.flush, found:stat.found, notes:stat.notes, best:Math.max(streak, (player && player.best) || 0), dex:dex.d.length + dex.n.length, dexAll:DROP_IDS.length + NOTE_IDS.length});
+const myTitleStat = () => ({snack:stat.snack || 0, pet:stat.pet || 0, flush:stat.flush, found:stat.found, notes:stat.notes, best:Math.max(streak, (player && player.best) || 0), dex:dex.d.length + dex.n.length, dexAll:DROP_IDS.length + NOTE_IDS.length});
 const myLv = () => 1 + Math.floor((stat.found + stat.notes + stat.flush) / 5);
 const myTitle = () => (player && titleName(player.title)) || (streak >= 10 ? '全勤・' : '') + lvTitle(myLv());
 let streak = 0, streakCal = null;   // 連續上線天數（只存本機，依帳號分開）。只算上班日：週末與國定假日不累加、沒上線也不中斷
@@ -4166,7 +4179,7 @@ function catClick(){ if (!catG) return; catPanel.dataset.cat = DEF.id; catRender
 function catCare(kind, effect){   // 一次有效互動：每天前幾次增加進度，之後不再增加
   if (!meName()) { showQuote('', '登入後才會累積和' + CAT.name + '的感情'); return false; }
   catRollDay(); const g = CAT_GAIN[kind], n = catState.daily[kind] | 0; catState.total[kind] = (catState.total[kind] | 0) + 1; let gained = false;
-  if (n < g.cap) { catState.daily[kind] = n + 1; catState.trust = Math.min(100, catState.trust + g.trust); catOffice.belong += g.belong; gained = true; }
+  if (n < g.cap) { catState.daily[kind] = n + 1; catState.trust = Math.min(100, catState.trust + g.trust); catOffice.belong += g.belong; gained = true; stat.pet = (stat.pet || 0) + 1; saveStat(); }
   if (effect === 'food') catOffice.bowlAt = Date.now(); if (effect === 'water') catOffice.waterAt = Date.now();
   catSave(); catCheckLevel(); catCloud('care', kind, effect); catRender(); return gained;
 }

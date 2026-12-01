@@ -2904,6 +2904,8 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     const cleanLast = (value: unknown): { x: number; z: number; at: number } | null => { const v = asRow(value), x = Number(v.x), z = Number(v.z), at = Number(v.at), now = Date.now(); return Number.isFinite(x) && Number.isFinite(z) && Number.isFinite(at) && x >= 0 && x <= 6000 && z >= -300 && z <= 2000 && at <= now + 60_000 && now - at < 7 * 86_400_000 ? { x: Math.round(x), z: Math.round(z), at: Math.round(at) } : null; };
     let last = cleanLast(saved.last);
     let dexD = ids(dexOld.d), dexN = ids(dexOld.n), stat = { flush: count(statOld.flush), found: count(statOld.found), notes: count(statOld.notes) };
+    const extra: { snack?: number; pet?: number } = {};
+    for (const key of ['snack', 'pet'] as const) { const n = count(statOld[key]); if (n) extra[key] = n; }
     // fresh：從合成遊戲解鎖、本人還沒在圖鑑看過的格子（元宇宙標紅色 NEW）
     const freshOld = asRow(saved.fresh);
     let freshD = ids(freshOld.d), freshN = ids(freshOld.n), added: number | undefined;
@@ -2917,11 +2919,13 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       freshD = freshD.filter(n => !seenD.includes(n)); freshN = freshN.filter(n => !seenN.includes(n));
       dexD = ids([...dexD, ...ids(dexIn.d)]); dexN = ids([...dexN, ...ids(dexIn.n)]);
       stat = { flush: Math.max(stat.flush, count(statIn.flush)), found: Math.max(stat.found, count(statIn.found)), notes: Math.max(stat.notes, count(statIn.notes)) };
+      // 吃零食、貓狗互動次數：只用在排行榜與稱號，不算進等級；0 就不寫
+      for (const key of ['snack', 'pet'] as const) { const n = Math.max(count(statOld[key]), count(statIn[key])); if (n) extra[key] = n; }
       const lastIn = cleanLast(incoming.last); if (lastIn && (!last || lastIn.at > last.at)) last = lastIn;   // 最後停留的位置：取較新的（一天內有效由前端判斷）
-      sql.exec('INSERT INTO pixel_office_settings(key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', key, JSON.stringify({ dex: { d: dexD, n: dexN }, stat, last, fresh: { d: freshD, n: freshN } }), Date.now());
+      sql.exec('INSERT INTO pixel_office_settings(key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', key, JSON.stringify({ dex: { d: dexD, n: dexN }, stat: { ...stat, ...extra }, last, fresh: { d: freshD, n: freshN } }), Date.now());
     }
     const fresh = freshD.length || freshN.length ? { fresh: { d: freshD, n: freshN } } : {};
-    return { ok: true, action: 'pixelOfficeProgress', progress: { dex: { d: dexD, n: dexN }, stat, last, ...fresh }, ...(added === undefined ? {} : { added }) } as ApiResult;
+    return { ok: true, action: 'pixelOfficeProgress', progress: { dex: { d: dexD, n: dexN }, stat: { ...stat, ...extra }, last, ...fresh }, ...(added === undefined ? {} : { added }) } as ApiResult;
   }
 
   /* ---------- 元宇宙等級里程碑與排行榜 ----------
@@ -2986,6 +2990,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       const stale = text(state.streakAt) !== '' && text(state.streakAt) < prev;   // 上一個上班日起都沒上線：連續天數已經斷了
       rows.push({
         name, lv: 1 + Math.floor(total / 5), total, dex: (Array.isArray(dex.d) ? dex.d.length : 0) + (Array.isArray(dex.n) ? dex.n.length : 0),
+        snack: Number(stat.snack) || 0, pet: Number(stat.pet) || 0,
         streak: stale ? 0 : Number(state.streak) || 0, week: record && record.week === week ? record.weekN : 0, title: text(state.title)
       });
     }
