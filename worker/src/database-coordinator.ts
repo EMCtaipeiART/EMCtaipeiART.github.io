@@ -186,6 +186,15 @@ export function pixelOfficeIsWorkday(nowMs: number): boolean {
   return !(PIXEL_OFFICE_HOLIDAYS[date.slice(0, 4)] || []).includes(date);
 }
 
+/** 連續上線天數用的日曆：只看週末與國定假日（不受「全員上班／下班」與上下班設定開關影響），回傳今天是否上班日、上一個上班日。 */
+export function pixelOfficeStreakCalendar(nowMs: number): { today: string; workday: boolean; prev: string } {
+  const isWork = (ms: number) => { const { date, weekday } = taipeiClock(ms); return weekday !== 0 && weekday !== 6 && !(PIXEL_OFFICE_HOLIDAYS[date.slice(0, 4)] || []).includes(date); };
+  let back = nowMs - 86400000;
+  for (let i = 0; i < 30 && !isWork(back); i++) back -= 86400000;
+  const dashed = (ms: number) => taipeiClock(ms).date.replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');   // 前端記的是 YYYY-MM-DD
+  return { today: dashed(nowMs), workday: isWork(nowMs), prev: dashed(back) };
+}
+
 /**
  * 電腦開著時這個時間點應該顯示的狀態。
  * 週六日與國定假日：電腦離線是下班；電腦開著、人在電腦前就是加班（2026-11-08 起，設計部假日開電腦要算加班），
@@ -2849,7 +2858,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     // 全員共用的貓（歸屬感、貓碗）與伺服器時間：每個人（含訪客）每次輪詢都帶回，貓的行程才會在每個人畫面上一致（不依賴各人本機存檔與電腦時鐘）
     const catOfficeOf = (key: string) => { let o: Row = {}; try { const row = this.ctx.storage.sql.exec<{ value: string }>('SELECT value FROM pixel_office_settings WHERE key = ?', key).toArray()[0]; o = asRow(JSON.parse(row?.value || '{}')); } catch { o = {}; } return { belong: Math.max(0, Math.floor(Number(o.belong) || 0)), bowlAt: Math.floor(Number(o.bowlAt) || 0), waterAt: Math.floor(Number(o.waterAt) || 0), act: this.pixelOfficeCatAct(o.act) }; };
     const office = catOfficeOf('cat:office'), office2 = catOfficeOf('cat2:office'), dog1Office = catOfficeOf('dog1:office'), dog2Office = catOfficeOf('dog2:office');
-    if (Number(payload.since) === version && version > 0) return { ok: true, action: 'pixelOfficeState', version, unchanged: true, workday: pixelOfficeIsWorkday(Date.now()), serverNow: Date.now(), xmas: this.pixelOfficeXmasOn(), catOffice: office, cat2Office: office2, dog1Office, dog2Office };   // 國定假日要在不換版本時也傳到畫面
+    if (Number(payload.since) === version && version > 0) return { ok: true, action: 'pixelOfficeState', version, unchanged: true, workday: pixelOfficeIsWorkday(Date.now()), streakCal: pixelOfficeStreakCalendar(Date.now()), serverNow: Date.now(), xmas: this.pixelOfficeXmasOn(), catOffice: office, cat2Office: office2, dog1Office, dog2Office };   // 國定假日要在不換版本時也傳到畫面
     const rows = this.ctx.storage.sql.exec<{ name: string; state: string; photo_version: number; updated_at: number }>(
       'SELECT name, state, photo_version, updated_at FROM pixel_office_people'
     ).toArray();
@@ -2861,7 +2870,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     // 稱號跟著狀態一起回：前端不必為了它多打一次 API，改了也會隨輪詢傳到每個人的畫面。
     const avatars: Record<string, number> = {};
     for (const row of this.ctx.storage.sql.exec<{ name: string; updated_at: number }>('SELECT name, updated_at FROM pixel_office_avatar_current').toArray()) avatars[row.name] = Number(row.updated_at) || 0;
-    return { ok: true, action: 'pixelOfficeState', version, serverNow: Date.now(), xmas: this.pixelOfficeXmasOn(), catOffice: office, cat2Office: office2, dog1Office, dog2Office, people, staff: this.pixelOfficeStaff().map(item => ({ seat: item.seat, name: item.name })), staffMeetings: this.pixelOfficeStaffMeetings(), funClaims: this.pixelOfficeFunClaims(), levels: this.pixelOfficeLevelTitlesResult(), stories: this.pixelOfficeActiveStories(), avatars, hours: { dayStart: pixelHours.dayStart, workEnd: pixelHours.workEnd, overtimeStart: pixelHours.overtimeStart, force: pixelForceNow(Date.now()) }, workday: pixelOfficeIsWorkday(Date.now()) };
+    return { ok: true, action: 'pixelOfficeState', version, serverNow: Date.now(), xmas: this.pixelOfficeXmasOn(), catOffice: office, cat2Office: office2, dog1Office, dog2Office, people, staff: this.pixelOfficeStaff().map(item => ({ seat: item.seat, name: item.name })), staffMeetings: this.pixelOfficeStaffMeetings(), funClaims: this.pixelOfficeFunClaims(), levels: this.pixelOfficeLevelTitlesResult(), stories: this.pixelOfficeActiveStories(), avatars, hours: { dayStart: pixelHours.dayStart, workEnd: pixelHours.workEnd, overtimeStart: pixelHours.overtimeStart, force: pixelForceNow(Date.now()) }, workday: pixelOfficeIsWorkday(Date.now()), streakCal: pixelOfficeStreakCalendar(Date.now()) };
   }
 
   /** 辦公室小樂趣（便便、驚喜道具、遺落物、投影機）的「已被處理」紀錄：所有人共用。
