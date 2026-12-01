@@ -299,7 +299,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
   #toast{bottom:auto;top:30%}
 }
 </style>
-<link rel="stylesheet" href="polish.css?v=6">
+<link rel="stylesheet" href="polish.css?v=7">
 </head>
 <body>
 <canvas id="c3"></canvas>
@@ -309,9 +309,10 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
   <div id="lowhp"></div><div id="hurt"></div><div id="hurtDir"></div>
   <div id="xh"></div>
   <div id="top">
-    <div id="waveBox" class="chip"><b>第 <span id="waveN" style="font-size:inherit;color:inherit">1</span> 波</b><span id="waveLeft"></span></div>
+    <div id="waveBox" class="chip"><b>第 <span id="chN">1</span> 章</b><span class="wv">波 <span id="waveN">1／5</span></span><span id="waveLeft"></span></div>
     <div id="topR">
       <div id="coinBox" class="chip coin"><span id="coinN">0</span></div>
+      <div id="gemBox" class="chip gem"><span id="gemN">0</span></div>
       <button type="button" class="btn" id="hudShopB">商店</button>
       <button type="button" class="btn" id="pauseB">選單</button>
     </div>
@@ -340,23 +341,28 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
   <div class="card">
     <div class="menu-hero" id="menuHero"><div><p>集結同事・突破重圍</p><h1><span class="sr-only">辦公室槍戰</span></h1></div><div class="hero-actions"><button type="button" class="btn ghost" id="boardB">排行榜</button><button type="button" class="x" id="exitB" aria-label="離開">✕</button></div></div>
     <div class="col">
-      <p class="sub">拿起機關槍打怪賺金幣！越後面的怪越強、金幣越多。<span id="mBest"></span></p>
+      <p class="sub">一章 5 波、第 5 波魔王，一場大約 4 分鐘。武器可以一直升級，越後面賺越多。<span id="mBest"></span></p>
       <div class="me">
         <div class="skin"><button type="button" id="skinPrev" aria-label="上一個角色">‹</button><canvas id="portrait" width="240" height="240"></canvas><button type="button" id="skinNext" aria-label="下一個角色">›</button></div>
         <div><input id="nickIn" maxlength="12" aria-label="遊戲暱稱" autocomplete="off"><small>角色：<span id="skinName"></span></small></div>
       </div>
-      <div class="money"><span class="coin"><span id="mCoins">0</span></span><small id="mStatus"></small></div>
+      <div class="money"><span class="wallet"><span class="coin"><span id="mCoins">0</span></span><span class="gem"><span id="mGems">0</span></span></span><small id="mStatus"></small></div>
       <div class="load">
         <button type="button" class="slot" id="mWeaponB"><i>武器・點我升級</i><b id="mWeapon"></b><span id="mWeaponSub"></span></button>
-        <button type="button" class="slot" id="mPackB"><i>技能包・點我更換</i><b id="mPack"></b><span id="mPackSub"></span></button>
+        <button type="button" class="slot" id="mSkillB"><i>技能・點我搭配</i><b id="mSkills"></b><span id="mSkillSub"></span></button>
       </div>
+      <div class="daily"><b id="dailySum">每日任務</b><div id="dailyList"></div></div>
     </div>
     <div class="col">
-      <div class="row" id="startRow" hidden><span class="sub">從哪一波開始</span><span class="row" id="starts"></span></div>
-      <button type="button" class="btn main" id="startB">開始打怪</button>
-      <div class="row fill"><button type="button" class="btn" id="shopB">商店</button><button type="button" class="btn" id="coopB">揪朋友合作</button></div>
+      <div class="chapter" id="chapter">
+        <button type="button" id="chPrev" aria-label="上一章">‹</button>
+        <div><b id="chTitle">第 1 章</b><small id="chInfo"></small><span class="prizes" id="chReward"></span></div>
+        <button type="button" id="chNext" aria-label="下一章">›</button>
+      </div>
+      <button type="button" class="btn main" id="startB">挑戰第 1 章</button>
+      <div class="row fill"><button type="button" class="btn" id="shopB">商店</button><button type="button" class="btn" id="talentB">能力</button><button type="button" class="btn" id="coopB">揪朋友合作</button></div>
       <div class="net" id="netBox" hidden>
-        <p class="sub" id="soloNote">最多 4 人一起打，大家看得到彼此用什麼武器和技能包。</p>
+        <p class="sub" id="soloNote">最多 4 人一起打，章節由房主選，大家看得到彼此的武器和技能。</p>
         <div class="row fill"><button type="button" class="btn" id="qmB">快速配對</button><button type="button" class="btn" id="mkB">開房間</button></div>
         <div class="row"><input id="joinIn" maxlength="6" placeholder="房間碼" aria-label="房間碼" autocomplete="off"><button type="button" class="btn" id="joinB">加入</button></div>
         <div id="share" hidden><span id="shCode"></span><button type="button" class="btn gold" id="cpLink">複製邀請連結</button></div>
@@ -371,9 +377,11 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
           <li class="k-touch"><b>右邊三顆圓鈕</b>是技能，亮起來就能按</li>
           <li class="k-desk"><b>WASD</b> 移動、<b>滑鼠</b>瞄準，準心靠近怪就會自動開火（也可按住左鍵）</li>
           <li class="k-desk"><b>E／Shift／Q</b> 技能、<b>B</b> 商店、<b>Esc</b> 暫停</li>
-          <li>打倒怪物拿<b>金幣</b>，每波清完再加獎勵、血量回滿</li>
-          <li>地上出現<b>紅圈</b>是魔王重擊，快跑開</li>
-          <li>金幣可以<b>升級武器</b>或買<b>技能包</b>，紀錄會保留</li>
+          <li>撐過 5 波、打倒<b>魔王</b>就通關並開放下一章；首次通關獎勵特別多</li>
+          <li><b>金幣</b>升級武器和招式、買技能包；武器沒有等級上限</li>
+          <li><b>魔王結晶</b>（打魔王、首次通關、每日任務）用來每 10 級突破武器、解鎖能力</li>
+          <li>打不過就回前面的章節賺金幣，升級後再挑戰</li>
+          <li>地上出現<b>紅圈</b>代表怪物要出手，快跑開</li>
         </ul>
       </details>
     </div>
@@ -383,11 +391,13 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 
 <div class="over" id="over" hidden>
   <div class="card">
-    <div class="head"><h2>被怪物淹沒了</h2></div>
-    <div class="stats"><div><b id="ovWave">1</b><span>打到第幾波</span></div><div><b id="ovKills">0</b><span>打倒</span></div><div><b id="ovCoins" style="color:var(--gold)">0</b><span>本場金幣</span></div><div><b id="ovBest">0</b><span>最高清除</span></div></div>
+    <div class="head"><h2 id="ovTitle">被怪物淹沒了</h2></div>
+    <div class="stats"><div><b id="ovWave">1</b><span>打到第幾波</span></div><div><b id="ovKills">0</b><span>打倒</span></div><div><b id="ovCoins" style="color:var(--gold)">0</b><span>本場金幣</span></div><div><b id="ovGems">0</b><span>本場結晶</span></div></div>
+    <div id="ovBonus" class="bonus" hidden></div>
     <p class="sub" id="ovTip"></p>
+    <button type="button" class="btn main" id="ovNext">挑戰下一章</button>
     <button type="button" class="btn main" id="ovAgain">再打一次</button>
-    <p class="sub" id="ovWait" hidden>等房主決定要不要再來一場…</p>
+    <p class="sub" id="ovWait" hidden>等房主決定下一場…</p>
     <div class="row fill"><button type="button" class="btn gold" id="ovShop">去商店升級</button><button type="button" class="btn" id="ovMenu">回主選單</button></div>
   </div>
 </div>
@@ -408,8 +418,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 
 <div class="over" id="shop" hidden>
   <div class="card wide">
-    <div class="head"><h2>商店</h2><span class="coin" style="font-size:20px"><span id="shopCoins">0</span></span><button type="button" class="x" id="shopX" aria-label="關閉">✕</button></div>
-    <div class="tabs" id="shopTabs"><button type="button" data-t="weapon" class="on">武器</button><button type="button" data-t="pack">技能包</button></div>
+    <div class="head"><h2>商店</h2><span class="wallet"><span class="coin"><span id="shopCoins">0</span></span><span class="gem"><span id="shopGems">0</span></span></span><button type="button" class="x" id="shopX" aria-label="關閉">✕</button></div>
+    <div class="tabs" id="shopTabs"><button type="button" data-t="weapon" class="on">武器</button><button type="button" data-t="skill">技能</button><button type="button" data-t="talent">能力</button></div>
     <div id="shopList"></div>
   </div>
 </div>
@@ -424,6 +434,6 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 <div id="lock" hidden><div>點一下畫面開始瞄準<span>WASD 移動・E／Shift／Q 技能・B 商店・Esc 暫停</span></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script type="module" src="game.js?v=6"></script>
+<script type="module" src="game.js?v=7"></script>
 </body>
 </html>

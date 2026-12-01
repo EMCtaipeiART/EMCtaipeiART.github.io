@@ -1,13 +1,13 @@
 // 畫面：three.js 場景。手機用俯視角（top），電腦用第一人稱（fps），同一份場景兩種鏡頭。
-import { MON, WEAPONS, PACKS, PLAYER } from './data.js';
-import { dirOf, wrapAngle } from './sim.js';
-import { artURL, loadArt } from './art.js?v=6';
+import { MON, WEAPONS, PLAYER, tierOf } from './data.js?v=7';
+import { dirOf, wrapAngle } from './sim.js?v=7';
+import { artURL, loadArt } from './art.js?v=7';
 
-import { createArtLibrary, buildOffice } from './scene-art.js?v=6';
-import { createViewmodel } from './viewmodel.js?v=6';
-import { createMob } from './mobs3d.js?v=6';
-import { createGun } from './guns.js?v=6';
-import { outlineImage } from './outline.js?v=6';
+import { createArtLibrary, buildOffice } from './scene-art.js?v=7';
+import { createViewmodel } from './viewmodel.js?v=7';
+import { createMob } from './mobs3d.js?v=7';
+import { createGun } from './guns.js?v=7';
+import { outlineImage } from './outline.js?v=7';
 
 const THREE = window.THREE;
 const ANGLES = 12, CHAR_SCALE = { Leona: 1.1, 廖秦葦: 1.18 };
@@ -200,7 +200,8 @@ export function createView(canvas) {
         players.set(p.id, o);
       }
       const self = p.id === selfId, hidden = self && mode === 'fps', k = CHAR_SCALE[p.skin] || 1;
-      if (o.w !== p.w) { if (o.gun) scene.remove(o.gun); o.w = p.w; o.gun = createGun(p.w); o.gun.scale.setScalar(1.1); scene.add(o.gun); }
+      const tier = tierOf(p.lv || 1), gunKey = p.w + tier;
+      if (o.w !== gunKey) { if (o.gun) scene.remove(o.gun); o.w = gunKey; o.gun = createGun(p.w, { tier }); o.gun.scale.setScalar(1.1); scene.add(o.gun); }
       o.yaw += wrapAngle(p.a - o.yaw) * Math.min(1, dt * 12);
       o.kick = Math.max(0, o.kick - dt * 7);
       const toCam = Math.atan2(camera.position.x - p.x, camera.position.z - p.z), rel = wrapAngle(o.yaw + Math.PI - toCam);
@@ -221,14 +222,14 @@ export function createView(canvas) {
       const label = !self;
       o.tag.visible = o.bg.visible = o.fg.visible = label;
       if (label) {
-        const w = WEAPONS[p.w], pk = PACKS[p.pk], key = [p.name, p.w, p.lv, p.pk, p.dead].join('|');
+        const w = WEAPONS[p.w], key = [p.name, p.w, p.lv, p.dead].join('|');
         if (o.tagKey !== key) {
           o.tagKey = key; o.tag.material.map?.dispose();
           o.tag.material.map = canvasTex(384, 104, (g, cw) => {
             g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeStyle = '#04150c';
             const line = (t, y, size, color) => { g.font = `900 ${size}px "Noto Sans TC","PingFang TC",system-ui,sans-serif`; g.lineWidth = 8; g.strokeText(t, cw / 2, y, cw - 10); g.fillStyle = color; g.fillText(t, cw / 2, y, cw - 10); };
             line(p.dead ? '倒下了！靠近救他' : p.name, 28, 38, p.dead ? '#ff9d8f' : '#eafff2');
-            line(`${w.name} Lv${p.lv}・${pk.name}`, 76, 30, '#ffd166');
+            line(`${w.name} Lv${p.lv}${tier ? ' ★' + tier : ''}`, 76, 30, '#ffd166');
           });
           o.tag.material.needsUpdate = true;
         }
@@ -266,8 +267,9 @@ export function createView(canvas) {
     add(m, dur, k => { m.material.opacity = 1 - k * k; });
     const halo = mesh(tracerGeo, basic({ color:0x08140e, transparent:true, opacity:.8, depthWrite:false }));
     halo.renderOrder = 1; m.renderOrder = 2;
-    halo.position.copy(m.position); halo.quaternion.copy(m.quaternion); halo.scale.set(width * 1.9, width * 1.9, len);
-    add(halo, dur, k => { halo.material.opacity = .5 * (1 - k); });
+    const wide = width > .1;   // 粗光束的黑框收窄調淡，不然會變成一大片陰影
+    halo.position.copy(m.position); halo.quaternion.copy(m.quaternion); halo.scale.set(width * (wide ? 1.35 : 1.9), width * (wide ? 1.35 : 1.9), len);
+    add(halo, dur, k => { halo.material.opacity = (wide ? .22 : .5) * (1 - k); });
   }
   /** 槍口位置 */
   function muzzle(id, selfId, x, z, a) {
@@ -408,7 +410,7 @@ export function createView(canvas) {
   }
   function render(state, dt) {
     const now = performance.now() / 1000;
-    if (state.weapon) viewmodel.setGun(state.weapon);
+    if (state.weapon) viewmodel.setGun(state.weapon, state.tier || 0);
     placeCamera(state.cam, dt, now);
     syncMobs(state.mobs, state.players, dt, now);
     syncPlayers(state.players, dt, state.selfId, now);

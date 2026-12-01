@@ -1,7 +1,7 @@
 // 戰場邏輯（不碰畫面）。
 // Horde：怪物、波數與技能對怪物的效果，單人時在自己這台跑，連線時只有房主跑。
 // fireWeapon／explode：開槍的人在自己這台算打到誰，再把傷害交給 Horde。
-import { ARENA, OBSTACLES, DOORS, MON, MONSTERS, ELITE, WINDUP, waveInfo, coinFor, clearBonus } from './data.js';
+import { ARENA, OBSTACLES, DOORS, MON, MONSTERS, ELITE, WINDUP, WAVES, BREAK, waveInfo, skillBoost } from './data.js?v=7';
 
 const dist = (ax, az, bx, bz) => Math.hypot(bx - ax, bz - az);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -136,6 +136,16 @@ export function fireWeapon(stats, from, aim, mobs, { target = null, mul = 1, rnd
   return { hits, shots, rocket };
 }
 
+/** 突破效果：替這一發的命中決定暴擊與擊倒爆裂（在開槍的人那邊算） */
+export function procHits(hits, stats, rnd = Math.random) {
+  if (!stats.crit && !stats.pop) return hits;
+  for (const h of hits) {
+    if (stats.pop) h.pop = h.dmg * stats.pop;
+    if (stats.crit && rnd() < stats.crit) { h.dmg *= 2; h.crit = true; }
+  }
+  return hits;
+}
+
 // ───────── 怪物群與波數 ─────────
 const GN = ARENA * 2;
 const cell = v => clamp(Math.floor(v + ARENA), 0, GN - 1);
@@ -149,9 +159,10 @@ export class Horde {
     this.mobs = []; this.wave = 0; this.running = false;
     this.field = new Int16Array(GN * GN); this.queue = new Int32Array(GN * GN);
   }
-  start(wave = 1) {
+  /** 開始挑戰第 ch 章 */
+  start(ch = 1) {
     this.mobs = []; this.running = true; this.nextId = 1; this.pending = []; this.zones = []; this.later = [];
-    this.fieldT = 0; this.deadT = 0; this.kills = 0; this.wave = wave - 1; this.breakT = 3;
+    this.fieldT = 0; this.deadT = 0; this.kills = 0; this.ch = ch; this.wave = 0; this.info = null; this.breakT = 3; this.time = 0;
   }
   get left() { return this.pending.length + this.mobs.length; }
   /** 休息時間可以提早開下一波 */
@@ -159,8 +170,8 @@ export class Horde {
 
   beginWave(players) {
     this.wave++;
-    const info = this.info = waveInfo(this.wave, players);
-    const pool = MONSTERS.filter(m => m.weight && this.wave >= m.from), total = pool.reduce((n, m) => n + m.weight, 0);
+    const info = this.info = waveInfo(this.ch, this.wave, players), stage = (this.ch - 1) * WAVES + this.wave;
+    const pool = MONSTERS.filter(m => m.weight && stage >= m.from), total = pool.reduce((n, m) => n + m.weight, 0);
     this.pending = [];
     for (let i = 0; i < info.count; i++) {
       let r = this.rng() * total, pick = pool[0];
@@ -168,14 +179,14 @@ export class Horde {
       this.pending.push({ kind: pick.id, elite: this.rng() < info.eliteChance });
     }
     // 剛出現的新種類放在前面讓玩家看到
-    for (const m of pool) if (m.from === this.wave && m.from > 1 && !this.pending.some(p => p.kind === m.id)) this.pending.unshift({ kind: m.id, elite: false });
+    for (const m of pool) if (m.from === stage && m.from > 1 && !this.pending.some(p => p.kind === m.id)) this.pending.unshift({ kind: m.id, elite: false });
     if (info.boss) this.pending.splice(Math.floor(this.pending.length / 2), 0, { kind: 'boss', elite: false });
     this.spawnT = 0;
-    this.emit({ t: 'wave', n: this.wave, boss: info.boss, fresh: pool.filter(m => m.from === this.wave && m.from > 1).map(m => m.id) });
+    this.emit({ t: 'wave', n: this.wave, boss: info.boss, fresh: pool.filter(m => m.from === stage && m.from > 1).map(m => m.id) });
   }
 
   spawn(kind, elite, x, z) {
-    const d = MON[kind], info = this.info || waveInfo(Math.max(1, this.wave));
+    const d = MON[kind], info = this.info || waveInfo(this.ch, Math.max(1, this.wave));
     const hp = Math.round(d.hp * info.hpMul * (elite ? ELITE.hp : 1) * (kind === 'boss' ? .6 + .4 * (this.nPlayers || 1) : 1));
     const m = { id: this.nextId++, kind, elite, x, z, hp, max: hp, r: d.r * (elite ? 1.2 : 1), v: Math.floor(this.rng() * d.files.length), cd: .8, stun: 0, slow: 0, mark: 0, kx: 0, kz: 0, slam: 5, call: 9 };
     this.mobs.push(m);
@@ -229,7 +240,10 @@ export class Horde {
       m.hp -= h.dmg * (m.mark > 0 ? 1.4 : 1);
       const heavy = m.kind === 'boss' ? .08 : m.kind === 'brute' || m.elite ? .35 : 1;
       m.kx += clamp(h.kx || 0, -14, 14) * heavy; m.kz += clamp(h.kz || 0, -14, 14) * heavy;
-      if (m.hp <= 0) this.die(m, by);
+      if (m.hp <= 0) {
+        this.die(m, by);
+        if (h.pop > 0) this.boom(m.x, m.z, 2.4, h.pop, by, { knock: 3, c: 0xffd166 });   // 爆裂打到的不會再連鎖
+      }
     }
   }
   die(m, by) {
@@ -237,7 +251,7 @@ export class Horde {
     const i = this.mobs.indexOf(m);
     if (i >= 0) this.mobs.splice(i, 1);
     this.kills++;
-    this.emit({ t: 'kill', id: m.id, by, x: +m.x.toFixed(2), z: +m.z.toFixed(2), kind: m.kind, elite: m.elite, coin: coinFor(m.kind, m.elite, this.wave) });
+    this.emit({ t: 'kill', id: m.id, by, x: +m.x.toFixed(2), z: +m.z.toFixed(2), kind: m.kind, elite: m.elite, w: Math.max(1, this.wave) });
   }
   around(x, z, r) { return this.mobs.filter(m => dist(x, z, m.x, m.z) - m.r <= r); }
   boom(x, z, r, dmg, by, extra = {}) {
@@ -249,29 +263,29 @@ export class Horde {
     this.emit({ t: 'boom', x: +x.toFixed(2), z: +z.toFixed(2), r, c: extra.c || 0xffb000 });
   }
 
-  /** 技能對怪物的效果。c = { pk, k, x, z, a, tx, tz, m(傷害倍率) } */
+  /** 技能對怪物的效果。c = { pk, k, x, z, a, tx, tz, m(傷害倍率), l(招式等級) } */
   cast(c, by) {
     if (!this.running) return;
-    const { x, z } = c, mul = clamp(c.m || 1, 1, 4), id = c.pk + '.' + c.k, [dx, dz] = dirOf(c.a || 0);
+    const { x, z } = c, mul = clamp(c.m || 1, 1, 1e15), dur = skillBoost(clamp(c.l || 1, 1, 30)), id = c.pk + '.' + c.k, [dx, dz] = dirOf(c.a || 0);
     const zone = o => this.zones.push({ by, mul, tick: 0, ...o });
-    if (id === 'machi.e') zone({ type: 'bubble', x, z, r: 3.6, life: 6 });
+    if (id === 'machi.e') zone({ type: 'bubble', x, z, r: 3.6, life: 6 * dur });
     else if (id === 'machi.s') for (const m of [...this.mobs]) {
       const rx = m.x - x, rz = m.z - z, t = rx * dx + rz * dz;
       if (t > -1 && t < 9 && Math.abs(rx * dz - rz * dx) < m.r + 1.4) this.hit([{ id: m.id, dmg: 90 * mul, kx: (rx - dx * t) * 5 + dx * 6, kz: (rz - dz * t) * 5 + dz * 6 }], by);
     }
     else if (id === 'machi.q') this.boom(x, z, 8, 170 * mul, by, { stun: 1.5, knock: 9 });
-    else if (id === 'anna.s') for (const m of this.around(x, z, 15)) m.mark = 6;
+    else if (id === 'anna.s') for (const m of this.around(x, z, 15)) m.mark = 6 * dur;
     else if (id === 'leona.e') {
       const near = [...this.mobs].sort((p, q) => dist(x, z, p.x, p.z) - dist(x, z, q.x, q.z)).slice(0, 5);
       near.forEach((m, i) => this.later.push({ t: .12 * i + .15, run: () => { if (m.hp > 0) { this.emit({ t: 'zap', x, z, tx: m.x, tz: m.z, c: 0x5ef0a4 }); this.hit([{ id: m.id, dmg: 85 * mul }], by); } } }));
     }
     else if (id === 'copy.e') zone({ type: 'decoy', x, z, r: 3.5, life: 6 });
     else if (id === 'copy.s') for (let i = 0; i < 3; i++) { const a = (c.a || 0) + i * Math.PI * 2 / 3; zone({ type: 'mine', x: clamp(x - Math.sin(a) * 2, -ARENA + 1, ARENA - 1), z: clamp(z - Math.cos(a) * 2, -ARENA + 1, ARENA - 1), r: 2.6, life: 18 }); }
-    else if (id === 'copy.q') for (const side of [-1, 1]) zone({ type: 'clone', owner: by, side, x: x + side * 1.4, z, r: 14, life: 9, dps: 150 });
+    else if (id === 'copy.q') for (const side of [-1, 1]) zone({ type: 'clone', owner: by, side, x: x + side * 1.4, z, r: 14, life: 9 * dur, dps: 150 });
     else if (id === 'frost.e') { const tx = c.tx ?? x + dx * 8, tz = c.tz ?? z + dz * 8; this.emit({ t: 'zap', x, z, tx, tz, c: 0x9fe8ff }); this.boom(tx, tz, 3.8, 70 * mul, by, { stun: 2, c: 0x9fe8ff }); }
-    else if (id === 'frost.s') zone({ type: 'chill', owner: by, x, z, r: 6, life: 6, dps: 26 });
+    else if (id === 'frost.s') zone({ type: 'chill', owner: by, x, z, r: 6, life: 6 * dur, dps: 26 });
     else if (id === 'frost.q') { for (const m of [...this.mobs]) { m.stun = Math.max(m.stun, m.kind === 'boss' ? 1.5 : 4); this.hit([{ id: m.id, dmg: 110 * mul }], by); } this.emit({ t: 'boom', x, z, r: 22, c: 0x9fe8ff }); }
-    else if (id === 'build.e') zone({ type: 'turret', x, z, r: 14, life: 12, dps: 110 });
+    else if (id === 'build.e') zone({ type: 'turret', x, z, r: 14, life: 12 * dur, dps: 110 });
     else if (id === 'build.s') {
       const tx = clamp(x + dx * 6, -ARENA + 2, ARENA - 2), tz = clamp(z + dz * 6, -ARENA + 2, ARENA - 2);
       for (const m of this.around(x, z, 11)) if (m.kind !== 'boss') { m.kx += (tx - m.x) * 5; m.kz += (tz - m.z) * 5; m.stun = Math.max(m.stun, .9); }
@@ -317,8 +331,9 @@ export class Horde {
     if (!this.running) return;
     this.nPlayers = Math.max(1, players.length);
     if (players.length && players.every(p => p.dead)) {
-      if ((this.deadT += dt) > 1.2) { this.running = false; this.emit({ t: 'over', wave: this.wave, kills: this.kills }); return; }
+      if ((this.deadT += dt) > 1.2) { this.running = false; this.emit({ t: 'over', ch: this.ch, wave: this.wave, kills: this.kills }); return; }
     } else this.deadT = 0;
+    this.time += dt;
     for (let i = this.later.length - 1; i >= 0; i--) if ((this.later[i].t -= dt) <= 0) this.later.splice(i, 1)[0].run();
     this.stepZones(dt, players);
     if (this.breakT > 0) { if ((this.breakT -= dt) <= 0) { this.breakT = 0; this.beginWave(this.nPlayers); } return; }
@@ -339,9 +354,9 @@ export class Horde {
       moveCircle(a, -ux * push, -uz * push, a.r * .5); moveCircle(b, ux * push, uz * push, b.r * .5);
     }
     if (!this.pending.length && !this.mobs.length) {
-      const bonus = clearBonus(this.wave);
-      this.breakT = 10;
-      this.emit({ t: 'clear', n: this.wave, bonus });
+      this.emit({ t: 'clear', n: this.wave });
+      if (this.wave >= WAVES) { this.running = false; this.emit({ t: 'chapter', ch: this.ch, secs: Math.round(this.time) }); }
+      else this.breakT = BREAK;
     }
   }
 
@@ -391,7 +406,7 @@ export class Horde {
 
   // 連線快照：[編號, 種類, 圖樣, x×10, z×10, 血量‰, 狀態旗標, 最大血量]
   snapshot() {
-    return { w: this.wave, left: this.left, brk: Math.ceil(this.breakT || 0),
+    return { ch: this.ch, w: this.wave, left: this.left, brk: Math.ceil(this.breakT || 0),
       ms: this.mobs.map(m => [m.id, MON[m.kind].i, m.v, Math.round(m.x * 10), Math.round(m.z * 10), Math.max(1, Math.ceil(m.hp / m.max * 1000)), (m.elite ? 1 : 0) | (m.stun > 0 ? 2 : 0) | (m.slow > 0 ? 4 : 0) | (m.mark > 0 ? 8 : 0) | (m.wind > 0 ? 16 : 0), m.max]),
       zs: this.zones.map(o => [o.type, Math.round(o.x * 10), Math.round(o.z * 10), o.r]) };
   }

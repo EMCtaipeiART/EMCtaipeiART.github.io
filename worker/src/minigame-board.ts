@@ -19,22 +19,53 @@ const reply = (status: number, body: Record<string, unknown>): Reply => ({ statu
 const hex = (n: number) => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
 export const cleanNick = (v: unknown) => String(v ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 12);
 
-/** 辦公室槍戰（打怪版）的帳號紀錄：金幣只記累計賺到多少，加上擁有的武器等級與技能包 */
-export type FpsSave = { v: 1; earned: number; lv: Record<string, number>; packs: string[]; w: string; p: string; best: number; kills: number; at: number };
-const FPS_ID = /^[a-z]{2,12}$/;   // 武器與技能包的代號；清單在 fps/data.js，這裡只檢查格式，新增武器不用改後端
+/**
+ * 辦公室槍戰（打怪版）的帳號紀錄：金幣與結晶只記累計拿到多少，加上擁有的武器、技能、能力與章節進度。
+ * 價目與解鎖規則都在 fps/data.js；這裡只檢查格式與範圍，新增武器或技能不用改後端。
+ */
+export type FpsSave = {
+  v: 2; earned: number; gems: number; lv: Record<string, number>; packs: string[]; w: string; p: string;
+  sl?: { e: string; s: string; q: string }; sk: Record<string, number>; tal: Record<string, number>;
+  ch: number; t: number; best: number; kills: number; d?: { day: string; k: number; c: number; b: number; got: number }; at: number;
+};
+const FPS_ID = /^[a-z]{2,12}$/;
+const FPS_SKILL = /^[a-z]{2,12}\.[esq]$/;
 const whole = (v: unknown, max: number) => Number.isFinite(Number(v)) ? Math.max(0, Math.min(max, Math.floor(Number(v)))) : 0;
+const bag = (v: unknown): Record<string, any> => v && typeof v === 'object' ? v as Record<string, any> : {};
+const levels = (v: unknown, key: RegExp, min: number, max: number) => {
+  const out: Record<string, number> = {};
+  for (const [id, n] of Object.entries(bag(v)).slice(0, 60)) { const l = whole(n, max); if (key.test(id) && l >= min) out[id] = l; }
+  return out;
+};
 export function cleanFpsSave(raw: unknown): FpsSave {
-  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, any>;
-  const lv: Record<string, number> = { stapler: 1 };
-  for (const [id, v] of Object.entries(r.lv && typeof r.lv === 'object' ? r.lv : {}).slice(0, 30)) { const n = whole(v, 10); if (FPS_ID.test(id) && n) lv[id] = n; }
+  const r = bag(raw);
+  const lv: Record<string, number> = { stapler: 1, ...levels(r.lv, FPS_ID, 1, 500) };
   const packs = [...new Set(['noise', ...(Array.isArray(r.packs) ? r.packs.slice(0, 30) : []).filter((id: unknown): id is string => typeof id === 'string' && FPS_ID.test(id))])];
-  return { v: 1, earned: whole(r.earned, 1e9), lv, packs, w: Object.hasOwn(lv, r.w) ? r.w : 'stapler', p: packs.includes(r.p) ? r.p : 'noise', best: whole(r.best, 999), kills: whole(r.kills, 1e9), at: whole(r.at, 1e15) };
+  const save: FpsSave = {
+    v: 2, earned: whole(r.earned, 1e30), gems: whole(r.gems, 1e9), lv, packs, w: Object.hasOwn(lv, r.w) ? r.w : 'stapler', p: packs.includes(r.p) ? r.p : 'noise',
+    sk: levels(r.sk, FPS_SKILL, 2, 30), tal: levels(r.tal, FPS_ID, 1, 100),
+    ch: whole(r.ch, 999), t: whole(r.t, 36000), best: whole(r.best, 4995), kills: whole(r.kills, 1e12), at: whole(r.at, 1e15),
+  };
+  const sl = bag(r.sl);
+  if ([sl.e, sl.s, sl.q].every(ref => typeof ref === 'string' && FPS_SKILL.test(ref))) save.sl = { e: sl.e, s: sl.s, q: sl.q };
+  const d = bag(r.d);
+  if (typeof d.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.day)) save.d = { day: d.day, k: whole(d.k, 1e9), c: whole(d.c, 1e6), b: whole(d.b, 1e6), got: whole(d.got, 255) };
+  return save;
 }
 /** 兩台裝置的紀錄合併：數字取大、買過的都算、裝備以較新的為準（和 fps/data.js 的 mergeSave 相同） */
 export function mergeFpsSave(a: FpsSave, b: FpsSave): FpsSave {
-  const newer = b.at >= a.at ? b : a, lv = { ...a.lv };
-  for (const [id, n] of Object.entries(b.lv)) lv[id] = Math.max(n, lv[id] || 0);
-  return { ...newer, earned: Math.max(a.earned, b.earned), best: Math.max(a.best, b.best), kills: Math.max(a.kills, b.kills), lv, packs: [...new Set([...a.packs, ...b.packs])] };
+  const newer = b.at >= a.at ? b : a, older = newer === b ? a : b;
+  const top = (x: Record<string, number>, y: Record<string, number>) => { const o = { ...x }; for (const [id, n] of Object.entries(y)) o[id] = Math.max(n, o[id] || 0); return o; };
+  const d = a.d && b.d
+    ? (a.d.day === b.d.day ? { day: a.d.day, k: Math.max(a.d.k, b.d.k), c: Math.max(a.d.c, b.d.c), b: Math.max(a.d.b, b.d.b), got: a.d.got | b.d.got } : a.d.day > b.d.day ? a.d : b.d)
+    : a.d || b.d;
+  const sl = newer.sl || older.sl;   // 舊版遊戲存的紀錄沒有技能搭配，保留另一份
+  return {
+    ...newer, earned: Math.max(a.earned, b.earned), gems: Math.max(a.gems, b.gems), best: Math.max(a.best, b.best), kills: Math.max(a.kills, b.kills),
+    lv: top(a.lv, b.lv), packs: [...new Set([...a.packs, ...b.packs])], sk: top(a.sk, b.sk), tal: top(a.tal, b.tal),
+    ch: Math.max(a.ch, b.ch), t: a.ch === b.ch ? Math.min(a.t || b.t, b.t || a.t) : a.ch > b.ch ? a.t : b.t,
+    ...(sl ? { sl } : {}), ...(d ? { d } : {}),
+  };
 }
 
 export class MinigameBoard extends DurableObject<Env> {
@@ -128,9 +159,12 @@ export class MinigameBoard extends DurableObject<Env> {
     this.sql().exec('INSERT OR REPLACE INTO fps_save (account, data, best, kills, at) VALUES (?, ?, ?, ?, ?)', nick, JSON.stringify(save), save.best, save.kills, this.clock());
     return reply(200, { ok: true, login: true, nick, save });
   }
+  /** 章節排行：通過的章節高的在前，同章節比通關秒數，再比累計擊倒（舊版只有波數紀錄的不列入） */
   fpsSaveTop(): Reply {
-    const rows = this.all<{ account: string; data: string }>('SELECT account, data FROM fps_save WHERE best > 0 OR kills > 0 ORDER BY best DESC, kills DESC, at ASC LIMIT ?', LIMITS.boardSize);
-    return reply(200, { ok: true, top: rows.map((r, i) => { const s = cleanFpsSave(JSON.parse(r.data)); return { rank: i + 1, nick: r.account, best: s.best, kills: s.kills, w: s.w, lv: s.lv[s.w] || 1, p: s.p }; }) });
+    const rows = this.all<{ account: string; data: string }>('SELECT account, data FROM fps_save ORDER BY at ASC');
+    const list = rows.flatMap(r => { try { const s = cleanFpsSave(JSON.parse(r.data)); return s.ch > 0 ? [{ nick: r.account, s }] : []; } catch { return []; } });
+    list.sort((a, b) => b.s.ch - a.s.ch || (a.s.t || Infinity) - (b.s.t || Infinity) || b.s.kills - a.s.kills);
+    return reply(200, { ok: true, top: list.slice(0, LIMITS.boardSize).map(({ nick, s }, i) => ({ rank: i + 1, nick, ch: s.ch, t: s.t, kills: s.kills, w: s.w, lv: s.lv[s.w] || 1, sl: s.sl ? [s.sl.e, s.sl.s, s.sl.q] : [`${s.p}.e`, `${s.p}.s`, `${s.p}.q`] })) });
   }
 
   // ───────── 開局：發票 ─────────

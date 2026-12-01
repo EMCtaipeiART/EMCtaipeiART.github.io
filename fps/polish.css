@@ -47,6 +47,63 @@
 #stick{border:2px solid var(--outline);background:#a2dcb570}
 #lock{background:#4f9a741c}
 .tabs button.on,.pill.on{border-color:var(--outline);background:linear-gradient(#a5f3bd,#5fe08a);color:#0d2a1c}
+/* ───── 章節、結晶、每日任務、技能搭配 ───── */
+.gem{display:inline-flex;align-items:center;gap:5px;font-weight:900;color:var(--ink);font-variant-numeric:tabular-nums}
+.gem .art{width:1.35em;height:1.35em;flex:none}
+.wallet{display:flex;gap:14px;align-items:center;font-size:21px;white-space:nowrap}
+.head .wallet{font-size:19px;align-self:center}
+#gemBox{font-size:18px;min-height:40px;border-radius:999px;padding-right:14px}
+#coinBox,#gemBox{display:inline-flex;align-items:center}
+#waveBox b span{font-size:inherit;color:inherit}
+#waveBox .wv{font-weight:800;color:var(--ink)}
+#mBest{display:block;color:var(--gold);font-weight:800}
+.acts{flex-wrap:wrap}.acts .btn{white-space:nowrap}.acts .btn.gold{padding-inline:10px}
+.acts .btn:not(.gold):not(:only-child){flex:0 0 auto;padding-inline:12px}
+.chapter{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;gap:8px;align-items:stretch;border:2px solid var(--outline);border-radius:14px;padding:8px;background:linear-gradient(145deg,var(--panel2),var(--panel));box-shadow:inset 0 0 0 1px var(--metal)}
+.chapter>div{display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;min-width:0}
+.chapter b{font-size:19px;color:var(--gold);letter-spacing:.05em}
+.chapter small{font-size:12px;font-weight:700}
+.chapter button{border:2px solid var(--outline);border-radius:10px;background:linear-gradient(180deg,var(--panel2),var(--panel));font-size:22px;font-weight:900;cursor:pointer;color:var(--ink);padding:0;box-shadow:inset 0 0 0 1px var(--metal)}
+.chapter button:disabled{opacity:.35;cursor:default}
+.prizes{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:12px;font-weight:800}
+.daily{border:2px solid var(--outline);border-radius:14px;padding:9px 11px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--metal);display:flex;flex-direction:column;gap:7px}
+.daily>b{font-size:13px;color:var(--gold)}
+#dailyList{display:flex;flex-direction:column;gap:7px}
+.mission{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;align-items:center;font-size:12px}
+.mission b{font-size:12px}.mission small{font-size:11px;color:var(--dim);text-align:right;font-variant-numeric:tabular-nums}
+.mission i{height:7px;border-radius:4px;background:#08140e55;overflow:hidden;border:1px solid var(--outline);box-sizing:content-box}
+.mission u{display:block;height:100%;background:var(--acc)}
+.mission .prize{display:flex;gap:7px;justify-content:flex-end;font-size:11px;font-weight:800}
+.mission.done b{color:var(--dim)}.mission.done .prize{color:var(--acc)}
+.skill-icons{display:inline-flex;gap:4px;align-items:center;vertical-align:middle}
+.skill-icons .art{width:30px;height:30px}
+.slot b .skill-icons{width:100%;justify-content:center}.slot b .skill-icons .art{width:clamp(34px,28%,52px);height:auto}
+.slot b#mSkills{display:flex;align-items:center;min-height:68px}
+.bonus{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;border:2px solid var(--outline);border-radius:12px;padding:9px;background:linear-gradient(145deg,var(--panel2),var(--panel));box-shadow:inset 0 0 0 1px var(--metal);font-size:16px}
+.bonus b{color:var(--gold)}.bonus span:not(.coin):not(.gem){flex-basis:100%;text-align:center;font-size:13px;font-weight:800;color:var(--acc)}
+#over.win .head h2{color:var(--gold)}
+.item.tiered .ih .big{filter:drop-shadow(0 0 5px var(--tier)) drop-shadow(0 0 2px var(--tier))}
+.item.tiered .ih small{font-weight:900}
+.meter.slim{height:9px;border:1px solid var(--outline);border-radius:5px;background:#08140e55;overflow:hidden}.meter.slim u{display:block;height:100%;background:var(--acc)}
+.acts .btn.combo{flex:0 0 auto}
+.loadout-box,.shop-note{grid-column:1/-1}
+.shop-note{margin:0;font-size:13px;font-weight:700}
+.loadout-box{border:2px solid var(--outline);border-radius:14px;padding:11px;background:linear-gradient(145deg,var(--panel2),var(--panel));box-shadow:inset 0 0 0 1px var(--metal);display:flex;flex-direction:column;gap:9px}
+.box-title{font-size:13px;color:var(--gold)}
+.slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.slot-now{display:flex;gap:9px;align-items:center;min-width:0}
+.slot-now .art{width:52px;height:52px}
+.slot-now div{display:flex;flex-direction:column;min-width:0}.slot-now small{font-size:11px;font-weight:800;color:var(--dim)}.slot-now b{font-size:14px}.slot-now span{font-size:11px;color:var(--dim);font-weight:800}
+.item li{grid-template-columns:44px minmax(0,1fr);align-items:start;gap:6px 9px}
+.item li>.skill-preview{grid-row:auto}
+.skill-info{display:flex;flex-direction:column;gap:1px;min-width:0}
+.skill-info b{font-size:13px}.skill-info b em{font-style:normal;font-size:10px;font-weight:800;color:var(--dim);margin-left:7px}
+.item li .skill-info span.now{color:var(--gold);font-weight:800}
+.skill-acts{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
+.skill-acts .btn{flex:1 1 auto;padding:6px 8px;font-size:12px;border-radius:9px}
+.skill-acts .btn.on:disabled{opacity:1;background:linear-gradient(#a5f3bd,#5fe08a);color:#0d2a1c}
+.skill-acts .btn.gold .coin{color:inherit}
+
 /* FPS 把手持圖保留在下緣，血條上移；桌機技能在左下不與槍疊合。 */
 html[data-view=fps] #bottom{bottom:auto;top:calc(62px + env(safe-area-inset-top));width:240px}
 html:not(.touch)[data-view=fps] #skills{left:calc(18px + env(safe-area-inset-left));right:auto}
@@ -79,6 +136,16 @@ html:not(.touch)[data-view=fps] #skills{left:calc(18px + env(safe-area-inset-lef
   .skin canvas{width:62px;height:62px}.me{gap:6px}.skin button{width:24px}
   .slot b.art-label{font-size:12px}.slot b>.art{width:54px;height:54px}
 }
+@media (max-width:700px),(max-height:520px){
+  .wallet{font-size:17px;gap:10px}.head .wallet{font-size:15px;gap:8px}
+  #gemBox{font-size:14px;min-height:32px;padding-right:9px}
+  .chapter{grid-template-columns:30px minmax(0,1fr) 30px;padding:6px}.chapter b{font-size:15px}.chapter small,.prizes{font-size:11px}.chapter button{border-width:2px;font-size:18px}
+  .daily{padding:7px 9px;border-width:2px;gap:5px}#dailyList{gap:5px}.mission b{font-size:11px}
+  .slot b#mSkills{min-height:54px}
+  .slots{grid-template-columns:1fr;gap:6px}.slot-now .art{width:40px;height:40px}.slot-now div{flex-direction:row;gap:8px;align-items:baseline;flex-wrap:wrap}
+  .skill-acts .btn{font-size:12px;padding:5px 7px;border-width:2px;min-height:0}
+  .bonus{font-size:14px;padding:7px}
+}
 @media (orientation:landscape) and (max-height:520px){
   #menu .card{width:min(900px,100%);display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1fr) minmax(0,1fr);align-items:stretch;gap:12px}
   #menu .menu-hero{height:auto;min-height:0;grid-column:1;grid-row:auto;align-self:stretch;padding:0 6px 4px}
@@ -104,4 +171,13 @@ html:not(.touch)[data-view=fps] #skills{left:calc(18px + env(safe-area-inset-lef
 @media (orientation:landscape) and (max-height:520px){
   html[data-view=fps] #bottom{width:26vw;top:auto;bottom:calc(14px + env(safe-area-inset-bottom));left:50%;right:auto;transform:translateX(-50%)}
   html[data-view=fps] #skills{left:auto;right:calc(18px + env(safe-area-inset-right))}
+}
+
+/* 戰鬥中上方列：金幣數字變長後仍維持一行 */
+#topR{flex-wrap:nowrap}#coinBox,#gemBox,#topR .btn{white-space:nowrap}
+@media (max-width:700px) and (orientation:portrait){
+  #top{gap:4px;padding-left:calc(8px + env(safe-area-inset-left));padding-right:calc(8px + env(safe-area-inset-right))}
+  #waveBox{max-width:96px;flex:none}#topR{gap:4px}
+  #coinBox{font-size:13px;padding:3px 7px;gap:3px}#gemBox{font-size:12px;padding:3px 7px;gap:3px}
+  #topR .btn{padding:6px 7px;font-size:12px}
 }
