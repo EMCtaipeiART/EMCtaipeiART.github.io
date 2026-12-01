@@ -4352,6 +4352,14 @@ describe('Pixel Office shared state', () => {
     await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'save', progress: { stat: { snack: 7, pet: 4 } } });
     await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'save', progress: { stat: { snack: 2 } } });
     expect(await pixelApi({ action: 'pixelOfficeLeaderboard' })).toMatchObject({ rows: [{ name: 'Machi', total: 100001, snack: 7, pet: 4 }] });   // 零食與毛孩不算進等級
+    await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'save', progress: { stat: { snackMax: 20, rush: 1 } } });
+    await expect(pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'get' })).resolves.toMatchObject({ progress: { stat: { snackMax: 20, rush: 1 } } });
+    const eaten = await pixelApi({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { binge: 'toilet' } }) as { person: { binge: Record<string, number> } };
+    expect(eaten.person.binge.toilet - Date.now()).toBeGreaterThan(290_000);
+    expect(eaten.person.binge.toilet - Date.now()).toBeLessThanOrEqual(300_000);
+    const both = await pixelApi({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { binge: 'burp' } }) as { person: { binge: Record<string, number> } };
+    expect(Object.keys(both.person.binge).sort()).toEqual(['burp', 'toilet']);
+    expect(await pixelApi({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { binge: 'forever' } })).toMatchObject({ ok: false });
     expect(await pixelApi({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { title: 'h_flush', streak: 3 } })).toMatchObject({ ok: true, person: { title: 'h_flush', bestStreak: 3 } });
     expect((await pixelApi({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { title: '<b>' } })).ok).toBe(false);
   });

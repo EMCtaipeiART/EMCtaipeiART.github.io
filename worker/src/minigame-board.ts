@@ -275,7 +275,7 @@ export class MinigameBoard extends DurableObject<Env> {
       const t = new Date(this.clock() + 8 * 3600_000), hour = t.getUTCHours(), weekend = [0, 6].includes(t.getUTCDay());
       const caught = weekend || hour < 9 || hour >= 19;
       this.logEvent(floor, nick, 'take', slot, caught ? 'caught' : surprise ?? '');
-      return reply(200, { ...view(), took: slot, surprise, caught });
+      return reply(200, { ...view(), took: slot, surprise, caught, count: (used?.took ?? 0) + 1 });   // count：這個人今天拿的第幾個（吃太多的反應用）
     }
     if (action === 'box') {
       const boxes: string[] = JSON.parse(this.meta(floor, 'boxes') || '[]'), at = boxes.indexOf(slot);

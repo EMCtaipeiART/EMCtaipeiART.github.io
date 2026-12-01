@@ -201,6 +201,7 @@ button{font-family:inherit}
 /* 提示框與浮動文字 */
 #quote{bottom:92px;background:#fff;color:var(--ink);border:3px solid var(--ink);border-radius:18px;box-shadow:0 6px 0 rgba(11,61,30,.35);font-family:'Fredoka','Noto Sans TC',sans-serif;font-weight:700;z-index:30}
 #quote b{color:var(--c2)}
+.bztag{position:fixed;left:0;top:0;z-index:7;pointer-events:none;display:none;white-space:nowrap;background:#fff;color:#102418;border:2px solid #0b0d10;border-radius:999px;padding:2px 10px;font:700 13px 'Fredoka','Noto Sans TC',sans-serif}
 .ftx{position:fixed;left:0;top:0;z-index:7;pointer-events:none;font:700 22px 'Fredoka','Noto Sans TC',sans-serif;color:var(--yellow);-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;animation:floatup 1.3s ease-out forwards;white-space:nowrap}
 @keyframes floatup{from{opacity:1;margin-top:0;scale:.6}15%{scale:1.15}to{opacity:0;margin-top:-70px;scale:1}}
 .lbl{font-family:'Fredoka','Noto Sans TC',sans-serif;border-radius:999px;padding:3px 10px;background:var(--glass);border:2px solid var(--line)}
@@ -2082,6 +2083,7 @@ function applyStatus(c, force){
   if (c.hidden) { c.holder.visible = false; return; }
   const st = STATUS[c.status] ? c.status : 'present'; stationFx(c, 0);   // 先把座位／桌面還原，人物才坐得下去
   c.btn.textContent = c.name + ' ' + STATUS[st][1];
+  if (bingeLocked(c) && !AWAY.has(st)) { c.appliedStatus = null; c.holder.visible = true; return; }   // 吃太撐關廁所／昏睡中：狀態改變也不搬動人物，結束後再照狀態安排
   if (c === player && !force) return;               // 正在操控的角色不被即時資料搬動（自己改狀態時除外）
   const key = st === 'meeting' ? st + ':' + (c.meetingRoom || '') : st;
   if (c.appliedStatus === key) return; c.appliedStatus = key;
@@ -2195,6 +2197,7 @@ function pushPosition(){
 addEventListener('pagehide', () => { try { if (player && live.ok) { const l = lastPos();   // 離開時不清掉位置：人物就停在原地，下次進站接著走
     if (l && meName()) { try { localStorage.setItem('pixelLast' + progScope, JSON.stringify(l)); } catch (e) {} if (activeToken()) navigator.sendBeacon(API, JSON.stringify({action:'pixelOfficeProgress', name:meName(), op:'save', progress:{dex, stat, last:l}, editorToken:activeToken()})); } } } catch (e) {} });
 function remoteFromState(c, e){
+  if (e.binge) { const m = {...c.binge}; for (const k in BINGE_MS) if (Number(e.binge[k]) > (m[k] || 0)) m[k] = Number(e.binge[k]); c.binge = m; }
   c.best = Number.isFinite(e.bestStreak) ? e.bestStreak : 0; if (!(c.titleAt && Date.now() - c.titleAt < 20000)) c.title = typeof e.title === 'string' ? e.title : '';
   if (c === player) return;
   c.lv = Number.isFinite(e.lv) ? e.lv : 0; c.streak = Number.isFinite(e.streak) ? e.streak : 0;   // 同事的等級與連續上線天數（名牌顯示用）
@@ -2306,6 +2309,7 @@ const fridgePanel = document.createElement('div'); fridgePanel.id = 'fridgeP'; f
 const fridgeFront = () => { const i = player && floorOf(player) === 4 ? 2 : 0, a = fridges[i], b = fridges[i + 1]; return a && b ? {x:(a.cx + b.cx) / 2, z:Math.max(a.zf, b.zf) + 2.0} : null; };
 function fridgeInteract(){
   if (!player || !fridges.length) return;
+  if (bingeLocked(player)) { bingeNag(); return; }
   if (AWAY.has(player.status)) releaseAway(player);
   const f = fridgeFront(); if (!f) return; const d = Math.hypot(f.x - player.holder.position.x, f.z - player.holder.position.z);
   if (d < 2.2) { fridgeOpen(); return; }
@@ -2348,7 +2352,7 @@ function renderFridge(){
   fridgePanel.querySelectorAll('.fr-it').forEach(b => b.onclick = () => fridgeTake(b.dataset.id));
 }
 async function fridgeTake(slot){
-  if (fridgeBusy || !player) return; fridgeBusy = true;
+  if (fridgeBusy || !player) return; if (bingeLocked(player)) { bingeNag(); fridgeClose(); return; } fridgeBusy = true;
   try {
     const r = await fridgeCall({action:'take', slot}); if (r && r.stock) { fridgeState = r; renderFridge(); }
     const f = FOODS[slot];
@@ -2356,9 +2360,90 @@ async function fridgeTake(slot){
       stat.snack = (stat.snack || 0) + 1; saveStat();   // 排行榜與稱號用，不算進等級
       let text = f[1], mood = f[2];
       if (r.caught) { text = '🚨 被抓到下班偷吃「' + f[0] + '」！'; mood = 'angry'; } else if (r.surprise === 'rare') { text = FOODS.rare[1]; mood = 'joy'; } else if (r.surprise === 'expired') { text = FOODS.expired[1]; mood = 'sad'; }
+      const react = bingeEat(r.count); if (react) text = react;
       showQuote('', text); const c = player, prev = c.mood; c.mood = mood; moodFx(c, mood); setTimeout(() => { if (c.mood === mood) c.mood = prev; }, 3200);
     } else showQuote('', r.error === 'empty' ? '😢 空了……等人補貨' : r.error === 'full-stomach' ? '🤰 你今天吃太多了' : '發生一點問題，等等再試');
   } catch (e) { showQuote('', '連線失敗：' + (live.ok ? e.message : '目前網址未被後端放行')); } finally { fridgeBusy = false; }
+}
+// ---- 零食吃太多的反應（每天重算：第 5／10／15／20／25／30 個）：效果的結束時間存在人物狀態裡同步給大家，重新整理也還在 ----
+const BINGE_MS = {burp:6000, fat:600000, slow:600000, toilet:300000, coma:30000, ball:180000};   // 和後端 PIXEL_BINGE_MS 一致
+const BINGE_AT = {5:'burp', 10:'fat', 15:'slow', 20:'toilet', 25:'coma', 30:'ball'};
+const BINGE_SAY = {burp:'嗝～', fat:'🫃 肚子圓起來了，走路搖搖晃晃（10 分鐘）', slow:'🐢 吃太撐，跑不動了（10 分鐘）', toilet:'🚽 肚子警報！直接衝廁所，5 分鐘出不來', coma:'😵 食物昏迷，睡 30 秒…', ball:'🎱 把自己吃成一顆球了（3 分鐘）'};
+const bingeOn = (c, k) => Boolean(c && c.binge && c.binge[k] > syncNow());
+const bingeLocked = c => bingeOn(c, 'toilet') ? 'toilet' : bingeOn(c, 'coma') ? 'coma' : '';
+let bingeNagAt = 0;
+function bingeNag(){ const k = bingeLocked(player); if (!k || performance.now() - bingeNagAt < 2500) return; bingeNagAt = performance.now(); const left = Math.ceil((player.binge[k] - syncNow()) / 1000); showQuote('', k === 'toilet' ? '🚽 還出不來，再等 ' + Math.floor(left / 60) + ' 分 ' + (left % 60) + ' 秒' : '😴 昏睡中，叫不醒（' + left + ' 秒）'); }
+function bingeEat(count){   // 拿到今天第 count 個：回傳要顯示的訊息（沒有反應回傳空字串）。只有本人操作自己的人物才有反應
+  if (!count || !ownPlayer(player)) return '';
+  stat.snackMax = Math.max(stat.snackMax || 0, count);
+  const k = BINGE_AT[count]; if (k === 'toilet') stat.rush = (stat.rush || 0) + 1;
+  saveStat(); if (!k) return '';
+  const c = player; c.binge = {...c.binge, [k]:syncNow() + BINGE_MS[k]};
+  if (activeToken() && live.ok) post({action:'pixelOfficeUpdate', name:c.name, patch:{binge:k}}).catch(() => {});
+  if (k === 'toilet' || k === 'coma' || k === 'ball') { fridgeClose(); target = null; wantSeat = null; wantElev = false; c.dancing = false; }
+  return BINGE_SAY[k];
+}
+function bingeToilet(c){   // 直接關到同一層的廁所（優先自己性別那間）
+  const want = FEMALE_STAFF.has(c.name) ? 'f' : 'm', fl = floorOf(c), here = chairSeats.filter(q => q.kind === 'toilet' && (!q.by || q.by === c) && (q.x > (FX4 - 100) * U ? 4 : 5) === fl);
+  const st = here.find(q => q.sex === want) || here[0]; if (!st) return;
+  releaseSeat(c); sitAt(c, st);
+  if (c === player) { const p = c.holder.position, o = camOff(10.9 * camZoom, 12.2 * camZoom); camPos.set(p.x + o.x, o.y, p.z + o.z); look.copy(p); floatAt(p.x, 3.4, p.z, '衝啊！'); }
+}
+function bingeBall(c){   // 圓滾滾的球：正面貼本人的頭像
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; const g = cv.getContext('2d');
+  g.fillStyle = '#ffb347'; g.fillRect(0, 0, 256, 128); g.fillStyle = '#ff8a3d'; for (let x = 0; x < 256; x += 32) g.fillRect(x + 128 > 255 ? x - 128 : x + 128, 0, 12, 128);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const face = () => { g.save(); g.beginPath(); g.arc(64, 48, 30, 0, Math.PI * 2); g.fillStyle = '#fff6e8'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#0b0807'; g.stroke(); g.clip(); if (img.width) g.drawImage(img, 32, 16, 64, 64); g.restore(); tex.needsUpdate = true; };
+  const img = new Image(); img.onload = face; face(); if (c.avatar) img.src = c.avatar;
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(.95, 32, 24), new THREE.MeshBasicMaterial({map:tex}));
+  ball.add(new THREE.Mesh(new THREE.SphereGeometry(1.0, 32, 24), new THREE.MeshBasicMaterial({color:0x0b0807, side:THREE.BackSide})));
+  ball.position.y = .98; c.holder.add(ball); return ball;
+}
+const _bzQ = new THREE.Quaternion(), _bzV = new THREE.Vector3();
+function bingeStep(c){
+  if (!c.binge) return;
+  const toilet = bingeOn(c, 'toilet'), coma = !toilet && bingeOn(c, 'coma'), ball = !toilet && !coma && bingeOn(c, 'ball'), fat = !ball && bingeOn(c, 'fat');
+  if (toilet) { c.bzToilet = true; if (!AWAY.has(c.status) && (c === player || !c.remote) && !(c.sitting && c.sitting.kind === 'toilet')) { c.dancing = false; bingeToilet(c); } }
+  else if (c.bzToilet) { c.bzToilet = false; if (c === player) { standUp(c); showQuote('', '😌 舒暢！可以出來了'); } else if (!c.remote) { c.appliedStatus = null; applyStatus(c); } }
+  if (coma) { if (c === player && c.sitting) standUp(c); c.face = camYaw; }
+  if (bingeOn(c, 'ball') && c.binge.ball - (c.bzBallAt || 0) > 30000) { const fresh = c.binge.ball - syncNow() > BINGE_MS.ball - 30000; c.bzBallAt = c.binge.ball; if (fresh) showQuote('', '🎱 ' + c.name + ' 把冰箱吃空了！'); }
+  const p = c.holder.position, waddle = fat && c.moving > 0 && !c.sitting ? Math.sin(c.phase * .5) * .17 : 0;
+  const rx = Math.cos(camYaw), rz = -Math.sin(camYaw);   // 畫面的右邊
+  if (c.m3d) {
+    const rig = c.m3d.rig; rig.scale.set(fat && !coma ? 1.65 : 1, fat && !coma ? .95 : 1, fat && !coma ? 1.65 : 1); c.m3d.J.head.scale.set(fat && !coma ? .7 : 1, 1, fat && !coma ? .7 : 1);   // 身體變寬、略矮；頭只稍微變大
+    if (coma) { rig.quaternion.setFromAxisAngle(_bzV.set(Math.sin(camYaw), 0, Math.cos(camYaw)), Math.PI / 2); rig.position.set(rx * 1.2, .6, rz * 1.2); }
+    else { rig.quaternion.setFromAxisAngle(_bzV.set(Math.sin(camYaw), 0, Math.cos(camYaw)), waddle); rig.position.set(0, 0, 0); }
+    if (ball) rig.visible = false;
+  } else {
+    if (fat) c.sprite.scale.x *= 1.55;
+    if (waddle) c.sprite.quaternion.multiply(_bzQ.setFromAxisAngle(_z, waddle));
+    if (coma) { c.sprite.quaternion.multiply(_bzQ.setFromAxisAngle(_z, Math.PI / 2)); c.sprite.position.set(rx * 1.2, .6, rz * 1.2); } else { c.sprite.position.x = 0; c.sprite.position.z = 0; }
+  }
+  c.sprite.material.visible = !c.m3d && !ball;
+  if (ball && !c.bzBall) c.bzBall = bingeBall(c);
+  if (c.bzBall) {
+    const b = c.bzBall; b.visible = ball && c.holder.visible;
+    if (ball) { const last = c.bzLast || (c.bzLast = {x:p.x, z:p.z}), dx = p.x - last.x, dz = p.z - last.z, d = Math.hypot(dx, dz); last.x = p.x; last.z = p.z;
+      if (d > .002 && d < 1) b.rotateOnWorldAxis(_bzV.set(dz / d, 0, -dx / d), d / .98); else b.quaternion.slerp(_bzQ.setFromAxisAngle(_bzV.set(0, 1, 0), camYaw), .08); }
+    else { c.holder.remove(b); c.bzBall = null; c.bzLast = null; }
+  }
+}
+function updateBingeTags(){
+  for (const c of Object.values(chars)) {
+    let text = '', y = 3.7;
+    if (c.binge && c.holder.visible) {
+      if (bingeOn(c, 'toilet')) { const left = Math.ceil((c.binge.toilet - syncNow()) / 1000); text = '🚽 吃太撐 ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'); }
+      else if (bingeOn(c, 'coma')) { text = ['Z', 'Zz', 'Zzz…'][Math.floor(performance.now() / 500) % 3]; y = 2.3; }
+      else if (bingeOn(c, 'burp')) text = '嗝～';
+      else if (bingeOn(c, 'ball')) { text = '🎱 好撐…'; y = 2.9; }
+      else if (bingeOn(c, 'slow') && c.moving > 0 && !c.sitting) text = c === player && (keys.ShiftLeft || keys.ShiftRight || Math.hypot(joy.x, joy.y) > .85) ? '💦 呼…呼…跑不動' : '💦';
+    }
+    if (!text) { if (c.bzTag) c.bzTag.style.display = 'none'; continue; }
+    if (!c.bzTag) { c.bzTag = document.createElement('div'); c.bzTag.className = 'bztag'; document.body.appendChild(c.bzTag); }
+    _bzV.copy(c.holder.position); _bzV.y = y; _bzV.project(camera); const vis = _bzV.z < 1 && Math.abs(_bzV.x) < 1.1 && Math.abs(_bzV.y) < 1.1;
+    c.bzTag.style.display = vis ? 'block' : 'none'; if (c.bzTag.textContent !== text) c.bzTag.textContent = text;
+    if (vis) c.bzTag.style.transform = 'translate(-50%,-100%) translate(' + ((_bzV.x * .5 + .5) * innerWidth) + 'px,' + ((-_bzV.y * .5 + .5) * innerHeight) + 'px)';
+  }
 }
 // 其他人開冰箱／拿東西：和 2D 版同一份後端事件（/minigames/fridge?floor=…&since=…），收到就在自己的畫面重演（門打開、顯示誰拿了什麼）
 const fridgeEv = {5:null, 4:null}, fridgeRemote = {5:0, 4:0};
@@ -2511,7 +2596,7 @@ function elevCover(label, mid, done){   // 綠色像素方塊由下往上快速�
   setTimeout(() => { elevFx.classList.remove('out'); elevFx.innerHTML = ''; done(); }, 1450);
 }
 function elevGo(to){
-  if (elevBusy || !player) return; wantElev = false; elevArmed = false; target = null; elevBusy = true; wheelClose(); fridgeClose();
+  if (elevBusy || !player) return; if (bingeLocked(player)) { bingeNag(); wantElev = false; return; } wantElev = false; elevArmed = false; target = null; elevBusy = true; wheelClose(); fridgeClose();
   elevCover(to + 'F', () => { releaseSeat(player); const sp = elevSpot(to); player.holder.position.set(sp.x, 0, sp.z + .6); player.face = 0; { const o = camOff(10.9, 12.8); camPos.set(sp.x + o.x, o.y, sp.z + o.z); } look.set(sp.x, 0, sp.z); }, () => { elevBusy = false; showQuote('', '🛗 到了 ' + to + ' 樓'); });
 }
 // ---- 自動更新：網站有新版本時（ETag 變了），等使用者閒置 60 秒後分頁自己重新載入，避免有人開著舊版一直回報舊的座位／位置 ----
@@ -2722,7 +2807,7 @@ function sitDown(c){
   return true;
 }
 function standUp(c){
-  const st = c.sitting; if (!st) return;
+  const st = c.sitting; if (!st || (st.kind === 'toilet' && bingeOn(c, 'toilet'))) return;
   const fx = Math.sin(st.face), fz = Math.cos(st.face);
   for (const k of [-1, 1]) { const x = st.x + fx * k * 1.0, z = st.z + fz * k * 1.0; if (!blocked(x, z)) { c.holder.position.set(x, 0, z); break; } }
   st.by = null; c.sitting = null;
@@ -3430,7 +3515,7 @@ function progDirty(){ clearTimeout(progTimer); progTimer = setTimeout(progSave, 
 function coinToast(r){ if (r && r.levelCoins) setTimeout(() => showQuote('', '🪙 等級里程碑獎勵：+' + r.levelCoins + ' 平台幣'), 600); }
 function progApply(p, atLogin){   // 與雲端合併：圖鑑取聯集、次數取較大值；「上次位置」只在登入讀取時採用（之後每次存檔回傳的位置是舊的，採用會把人物拉回去）
   if (!p) return; if (atLogin && p.last && Number.isFinite(p.last.x) && Date.now() - Number(p.last.at) < LAST_TTL && (!pendingRestore || p.last.at > pendingRestore.at)) pendingRestore = p.last; for (const kind of ['d', 'n']) for (const id of ((p.dex || {})[kind] || [])) if (!dex[kind].includes(id)) dex[kind].push(id);
-  for (const k of ['flush', 'found', 'notes', 'snack', 'pet']) stat[k] = Math.max(stat[k] || 0, Number((p.stat || {})[k]) || 0);
+  for (const k of ['flush', 'found', 'notes', 'snack', 'pet', 'snackMax', 'rush']) stat[k] = Math.max(stat[k] || 0, Number((p.stat || {})[k]) || 0);
   try { localStorage.setItem('pixelDex' + progScope, JSON.stringify(dex)); localStorage.setItem('pixelFun' + progScope, JSON.stringify(stat)); } catch (e) {}
   for (const kind of ['d', 'n']) dexFresh[kind] = (((p.fresh || {})[kind]) || []).filter(id => !dexSeen[kind].includes(id));
   dexBadge();
@@ -3593,6 +3678,7 @@ const canDance = c => Boolean(c && c.m3d && MODEL3D[c.name] && MODEL3D[c.name].d
 function toggleDance(){
   const c = player; if (!c) { showQuote('', '請先登入才能操作人物'); return; }
   if (c.dancing) { c.dancing = false; return; }
+  if (bingeLocked(c)) { bingeNag(); return; }
   if (!canDance(c)) { showQuote('', '這個人物還沒有跳舞動作'); return; }
   if (elevBusy || expBusy || !radial.hidden || !$('sv').hidden) return;
   c.actAt = Date.now(); staffBackCheck(); if (AWAY.has(c.status)) releaseAway(c);
@@ -3652,6 +3738,8 @@ const HIDDEN_TITLES = [
   ['h_snack100', '零食鑑定師', '從冰箱拿零食 100 次', s => [s.snack, 100], '零食'],
   ['h_snack300', '行走的熱量', '從冰箱拿零食 300 次', s => [s.snack, 300], '零食'],
   ['h_snack500', '冰箱掏空者', '從冰箱拿零食 500 次', s => [s.snack, 500], '零食'],
+  ['h_snackday', '肚子裡有宇宙', '一天吃 30 個零食', s => [s.snackMax, 30], '零食'],
+  ['h_rush', '腸胃急行軍', '吃到衝廁所 10 次', s => [s.rush, 10], '零食'],
   ['h_pet1', '第一次摸摸', '和貓狗互動 1 次', s => [s.pet, 1], '毛孩'],
   ['h_pet20', '毛孩點頭之交', '和貓狗互動 20 次', s => [s.pet, 20], '毛孩'],
   ['h_pet50', '鏟屎官實習生', '和貓狗互動 50 次', s => [s.pet, 50], '毛孩'],
@@ -3663,7 +3751,7 @@ const HIDDEN_TITLES = [
   ['h_dex75', '差一點會很難受', '圖鑑收集 75%', s => [s.dex, Math.ceil(s.dexAll * 0.75)], '圖鑑'],
   ['h_dex', '圖鑑大滿貫', '圖鑑收集 100%', s => [s.dex, Math.ceil(s.dexAll * 1.0)], '圖鑑']];
 const titleName = id => { if (!id) return ''; if (id[0] === 'l') { const t = LV_TITLES.find(x => 'l' + x[0] === id); return t ? t[1] : ''; } const h = HIDDEN_TITLES.find(x => x[0] === id); return h ? h[1] : ''; };
-const myTitleStat = () => ({snack:stat.snack || 0, pet:stat.pet || 0, flush:stat.flush, found:stat.found, notes:stat.notes, best:Math.max(streak, (player && player.best) || 0), dex:dex.d.length + dex.n.length, dexAll:DROP_IDS.length + NOTE_IDS.length});
+const myTitleStat = () => ({snackMax:stat.snackMax || 0, rush:stat.rush || 0, snack:stat.snack || 0, pet:stat.pet || 0, flush:stat.flush, found:stat.found, notes:stat.notes, best:Math.max(streak, (player && player.best) || 0), dex:dex.d.length + dex.n.length, dexAll:DROP_IDS.length + NOTE_IDS.length});
 const myLv = () => 1 + Math.floor((stat.found + stat.notes + stat.flush) / 5);
 const myTitle = () => (player && titleName(player.title)) || (streak >= 10 ? '全勤・' : '') + lvTitle(myLv());
 let streak = 0, streakCal = null;   // 連續上線天數（只存本機，依帳號分開）。只算上班日：週末與國定假日不累加、沒上線也不中斷
@@ -4249,6 +4337,7 @@ function tick(){
       0,
       (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + joy.y);
     if (keys.KeyQ) camYaw += 1.6 * dt; if (keys.KeyE) camYaw -= 1.6 * dt;
+    if (bingeLocked(player)) { if (dir.lengthSq() > .01 || target) bingeNag(); dir.set(0, 0, 0); target = null; wantSeat = null; fridgeWant = false; wantElev = false; }
     if (dir.lengthSq() > .0001 && camYaw) { const cs = Math.cos(camYaw), sn = Math.sin(camYaw), dx = dir.x, dz = dir.z; dir.x = dx * cs + dz * sn; dir.z = -dx * sn + dz * cs; }   // 按鍵／搖桿的方向相對鏡頭
     const run = keys.ShiftLeft || keys.ShiftRight || Math.hypot(joy.x, joy.y) > .85;
     if (dir.lengthSq() > .01) { target = null; wantSeat = null; fridgeWant = false; wantElev = false; wheelClose(); }
@@ -4262,7 +4351,7 @@ function tick(){
     if (!radial.hidden || !$('sv').hidden || AWAY.has(player.status) || elevBusy || expBusy) { dir.set(0, 0, 0); target = null; }   // 角色頁面開著時人物不跟著走
     if (player.sitting && dir.lengthSq() > 1e-4) standUp(player);
     if (player.dancing && (dir.lengthSq() > .01 || target || player.sitting || AWAY.has(player.status) || elevBusy || expBusy)) player.dancing = false;
-    if (!player.sitting) { unstick(player); moveChar(player, dir, run ? RUN_SPEED : WALK_SPEED, dt); }
+    if (!player.sitting) { unstick(player); moveChar(player, dir, bingeOn(player, 'slow') && !bingeOn(player, 'ball') ? WALK_SPEED * .55 : run ? RUN_SPEED : WALK_SPEED, dt); }
     { const st = player.m3d && player.m3d.state, sec = player.dancing && st ? Math.floor(st.beat / 8) % DANCE_NAMES.length : -1; if (sec !== player.danceSec) { player.danceSec = sec; if (sec >= 0) floatAt(player.holder.position.x, 3.1, player.holder.position.z, '♪ ' + DANCE_NAMES[sec]); } }
     if (wantElev) { const sp = elevSpot(floorOf(player)); if (Math.hypot(sp.x - player.holder.position.x, sp.z - player.holder.position.z) < 1.6) elevGo(floorOf(player) === 5 ? 4 : 5); }
     if (wantSeat) { const st = wantSeat; if (st.by || st.hidden || player.sitting) wantSeat = null; else if (Math.hypot(st.x - player.holder.position.x, st.z - player.holder.position.z) < 1.0) { wantSeat = null; target = null; sitAt(player, st); } }
@@ -4273,7 +4362,7 @@ function tick(){
     else if (c.wander && !c.sitting) wanderSynced(c);
     if (c.sitting) { const sp = sitSpot(c.sitting); if (Math.hypot(sp.x - c.holder.position.x, sp.z - c.holder.position.z) > .6 || (c.moving > 0 && c === player)) releaseSeat(c); }   // 走動中就不是坐著：離開座位的人一律解除入座
     if (c !== player && c.dancing && performance.now() > c.danceUntil) c.dancing = false;
-    updateSprite(c, dt); stationFx(c, dt); moodOrb(c); levelFx(c);
+    updateSprite(c, dt); bingeStep(c); stationFx(c, dt); moodOrb(c); levelFx(c);
     if (c.hopAt) { const k = (performance.now() - c.hopAt) / 600; if (k >= 1) { c.hopAt = 0; c.holder.position.y = 0; } else c.holder.position.y = Math.abs(Math.sin(k * Math.PI * 2)) * .6 * (1 - k); }
   }
   if (window.__cinema && window.__cinema.active) window.__cinema.camera(dt);
@@ -4283,7 +4372,7 @@ function tick(){
     camera.position.copy(camPos); look.lerp(p, 1 - Math.pow(.001, dt)); camera.lookAt(look.x, 1, look.z);
   } else { const k = 1 - Math.pow(.0005, dt); camPos.lerp(new THREE.Vector3(guestAt.x, 10.9, guestAt.z + 12.2), k); camera.position.copy(camPos); look.lerp(new THREE.Vector3(guestAt.x, 1, guestAt.z), k); camera.lookAt(look); }   // 沒登入：滾輪／左鍵拖曳平移畫面，點電梯換看另一層
   { const cx = player ? player.holder.position : guestAt; sun.target.position.set(cx.x, 0, cx.z); sun.position.set(cx.x - 13, 22, cx.z - 5); /* 光從左後上方斜照：影子落向右前方 */ }
-  CATS.forEach(c => c.update(dt)); updateBillboards(); updateLabels(); updateProjectionView(); updateGameplay(); updateTags(); placeRadial(); updateFridge(); updateElev(); updateTheater(); pushPosition(); pushDance(); trackLast();
+  CATS.forEach(c => c.update(dt)); updateBillboards(); updateLabels(); updateProjectionView(); updateGameplay(); updateTags(); updateBingeTags(); placeRadial(); updateFridge(); updateElev(); updateTheater(); pushPosition(); pushDance(); trackLast();
   if (xmas) xmas.update(performance.now(), look, renderer);
   renderFrame();
   requestAnimationFrame(tick);

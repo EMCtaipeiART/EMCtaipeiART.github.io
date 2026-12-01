@@ -278,6 +278,8 @@ const PIXEL_OFFICE_CALENDAR_MAX_MEETING_MS = 4 * 60 * 60 * 1000;
 // 中判斷，不寫入 Durable Object、log 或前端，避免把行事曆內容帶進設計系統。
 const PIXEL_OFFICE_LEAVE_KEYWORDS = /(?:休假|請假|特休|年假|補休|病假|事假|婚假|產假|陪產|喪假|公假|生理假|家庭照顧假|vacation|\bpto\b|annual\s+leave|sick\s+leave|personal\s+leave|day\s+off|out\s+of\s+office|\booo\b)/i;
 // 動作（人物小動畫）：id → 可以使用的人。畫面那邊（app.js 的 WARDROBE_ACTIONS）要一致。
+// 零食吃太多的反應（第 5／10／15／20／25／30 個）：持續時間由後端決定，前端只送是哪一種
+const PIXEL_BINGE_MS: Record<string, number> = { burp: 6_000, fat: 600_000, slow: 600_000, toilet: 300_000, coma: 30_000, ball: 180_000 };
 const PIXEL_OFFICE_ACTIONS: Record<string, string[]> = { dodge: ['Machi'], bear: ['Machi'], kick: ['Machi'] };
 // 只在這個時段查行事曆，其餘時間不必浪費 API 配額（台北時間）。
 const PIXEL_OFFICE_CALENDAR_START_HOUR = 8;
@@ -2904,8 +2906,8 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     const cleanLast = (value: unknown): { x: number; z: number; at: number } | null => { const v = asRow(value), x = Number(v.x), z = Number(v.z), at = Number(v.at), now = Date.now(); return Number.isFinite(x) && Number.isFinite(z) && Number.isFinite(at) && x >= 0 && x <= 6000 && z >= -300 && z <= 2000 && at <= now + 60_000 && now - at < 7 * 86_400_000 ? { x: Math.round(x), z: Math.round(z), at: Math.round(at) } : null; };
     let last = cleanLast(saved.last);
     let dexD = ids(dexOld.d), dexN = ids(dexOld.n), stat = { flush: count(statOld.flush), found: count(statOld.found), notes: count(statOld.notes) };
-    const extra: { snack?: number; pet?: number } = {};
-    for (const key of ['snack', 'pet'] as const) { const n = count(statOld[key]); if (n) extra[key] = n; }
+    const extra: { snack?: number; pet?: number; snackMax?: number; rush?: number } = {};
+    for (const key of ['snack', 'pet', 'snackMax', 'rush'] as const) { const n = count(statOld[key]); if (n) extra[key] = n; }
     // fresh：從合成遊戲解鎖、本人還沒在圖鑑看過的格子（元宇宙標紅色 NEW）
     const freshOld = asRow(saved.fresh);
     let freshD = ids(freshOld.d), freshN = ids(freshOld.n), added: number | undefined;
@@ -2920,7 +2922,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       dexD = ids([...dexD, ...ids(dexIn.d)]); dexN = ids([...dexN, ...ids(dexIn.n)]);
       stat = { flush: Math.max(stat.flush, count(statIn.flush)), found: Math.max(stat.found, count(statIn.found)), notes: Math.max(stat.notes, count(statIn.notes)) };
       // 吃零食、貓狗互動次數：只用在排行榜與稱號，不算進等級；0 就不寫
-      for (const key of ['snack', 'pet'] as const) { const n = Math.max(count(statOld[key]), count(statIn[key])); if (n) extra[key] = n; }
+      for (const key of ['snack', 'pet', 'snackMax', 'rush'] as const) { const n = Math.max(count(statOld[key]), count(statIn[key])); if (n) extra[key] = n; }
       const lastIn = cleanLast(incoming.last); if (lastIn && (!last || lastIn.at > last.at)) last = lastIn;   // 最後停留的位置：取較新的（一天內有效由前端判斷）
       sql.exec('INSERT INTO pixel_office_settings(key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', key, JSON.stringify({ dex: { d: dexD, n: dexN }, stat: { ...stat, ...extra }, last, fresh: { d: freshD, n: freshN } }), Date.now());
     }
@@ -3259,6 +3261,14 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     if ('streak' in patch) { const streak = Math.floor(Number(patch.streak)); if (!Number.isFinite(streak) || streak < 0 || streak > 9999) throw new Error('連續天數不正確'); state.streak = streak; state.streakAt = taipeiClock(Date.now()).date; state.bestStreak = Math.max(streak, Number(state.bestStreak) || 0); }
     // 自選稱號：只存代號（l50、h_flush…），文字在前端；空字串＝跟著目前等級
     if ('title' in patch) { const title = text(patch.title); if (!/^[a-z0-9_]{0,16}$/.test(title)) throw new Error('稱號不正確'); state.title = title; }
+    if ('binge' in patch) {
+      const key = text(patch.binge);
+      if (!Object.hasOwn(PIXEL_BINGE_MS, key)) throw new Error('零食反應不正確');
+      const at = Date.now(), active: Row = {};
+      for (const [k, until] of Object.entries(asRow(state.binge))) if (Number(until) > at) active[k] = until;
+      active[key] = at + PIXEL_BINGE_MS[key];
+      state.binge = active;
+    }
     if ('mood' in patch) {
       const mood = text(patch.mood);
       if (!['', 'happy', 'angry', 'sad', 'joy'].includes(mood)) throw new Error('心情不正確');

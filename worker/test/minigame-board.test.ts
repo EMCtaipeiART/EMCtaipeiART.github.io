@@ -283,6 +283,7 @@ describe('茶水間冰箱', () => {
     expect(r.caught).toBe(false);
     expect(r.stock.chips).toBe(s0.stock.chips - 1);
     expect(r.kings[0]).toEqual({ nick: 'Anna', n: 1 });
+    expect(r.count).toBe(1);
     for (let k = 0; k < s0.stock.chips - 1; k++) await stub().fridgeAct({ action: 'take', slot: 'chips', nick: 'Bob' });
     const empty = await stub().fridgeAct({ action: 'take', slot: 'chips', nick: 'Bob' });
     expect(empty.status).toBe(409);
