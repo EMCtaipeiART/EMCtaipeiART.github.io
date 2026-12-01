@@ -19,6 +19,8 @@ export function ranking(state) {
   // 自己的樓層：取雲端最佳紀錄與這台裝置較前面的那個
   const mine = { level: G.stageInfo(state).no, progress: G.stageInfo(state).have, done: state.done, xp: state.xp };
   if (me && !(all[me] && ahead(all[me], mine) > 0)) all[me] = mine;
+  // 還沒玩過的同仁也站進地圖（第 1 關），用自己的頭像、並列排名，不再歸成訪客剪影
+  for (const name of G.PEOPLE) if (!all[name]) all[name] = { level: 1, progress: 0, done: 0, xp: 0 };
   const ranked = Object.entries(all)
     .map(([name, p]) => ({ name, ...p, level: p.level || 1, stage: stageOf(p) }))
     .sort((a, b) => ahead(b, a));
@@ -26,7 +28,7 @@ export function ranking(state) {
     const prev = ranked[i - 1];
     p.rank = prev && !ahead(prev, p) ? prev.rank : i + 1;
   });
-  return { ranked, waiting: G.PEOPLE.filter(n => !all[n]) };
+  return { ranked, waiting: [] };
 }
 
 // 上榜的人用自己的角色；沒登入（還沒上榜、訪客）一律是透明人
@@ -60,7 +62,7 @@ function curve(rows) {
 }
 
 function tower(state) {
-  const { ranked, waiting } = ranking(state);
+  const { ranked } = ranking(state);
   // 訪客以透明人站在自己的那一關，不佔名次
   const guest = me ? [] : [{ name: '訪客（你）', guest: true, level: G.stageInfo(state).no, stage: G.stageInfo(state) }];
   // 自己站的位置以排行紀錄與這台裝置較前面的為準
@@ -94,8 +96,7 @@ function tower(state) {
   const at = n => Math.round(rows[TOP - n].y);
   const sky = `linear-gradient(180deg,#4b3f8f 0,#8a6fd1 ${at(125)}px,#ffb08a ${at(95)}px,#ffe3a6 ${at(70)}px,#9fdcff ${at(40)}px,#cdf0ff ${at(20)}px,#d9f6bf ${at(8)}px,#c4ec9c 100%)`;
   return `<div class="map" style="height:${height}px;--sky:${sky}"><svg viewBox="0 0 100 ${height}" preserveAspectRatio="none" aria-hidden="true">
-      <path class="edge" d="${path(0)}"/><path class="road" d="${path(0)}"/><path class="walked" d="${mineNo > 1 ? path(mineAt) : ''}"/><path class="dash" d="${path(0)}"/></svg>${stops}</div>
-    <section class="lobby"><header><b>大廳</b>尚未上榜</header><div class="row">${waiting.map(name => person({ name })).join('')}</div></section>`;
+      <path class="edge" d="${path(0)}"/><path class="road" d="${path(0)}"/><path class="walked" d="${mineNo > 1 ? path(mineAt) : ''}"/><path class="dash" d="${path(0)}"/></svg>${stops}</div>`;
 }
 
 // 點站點：下方說明這一關
