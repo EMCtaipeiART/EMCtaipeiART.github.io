@@ -19,6 +19,24 @@ const reply = (status: number, body: Record<string, unknown>): Reply => ({ statu
 const hex = (n: number) => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
 export const cleanNick = (v: unknown) => String(v ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 12);
 
+/** 辦公室槍戰（打怪版）的帳號紀錄：金幣只記累計賺到多少，加上擁有的武器等級與技能包 */
+export type FpsSave = { v: 1; earned: number; lv: Record<string, number>; packs: string[]; w: string; p: string; best: number; kills: number; at: number };
+const FPS_ID = /^[a-z]{2,12}$/;   // 武器與技能包的代號；清單在 fps/data.js，這裡只檢查格式，新增武器不用改後端
+const whole = (v: unknown, max: number) => Number.isFinite(Number(v)) ? Math.max(0, Math.min(max, Math.floor(Number(v)))) : 0;
+export function cleanFpsSave(raw: unknown): FpsSave {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, any>;
+  const lv: Record<string, number> = { stapler: 1 };
+  for (const [id, v] of Object.entries(r.lv && typeof r.lv === 'object' ? r.lv : {}).slice(0, 30)) { const n = whole(v, 10); if (FPS_ID.test(id) && n) lv[id] = n; }
+  const packs = [...new Set(['noise', ...(Array.isArray(r.packs) ? r.packs.slice(0, 30) : []).filter((id: unknown): id is string => typeof id === 'string' && FPS_ID.test(id))])];
+  return { v: 1, earned: whole(r.earned, 1e9), lv, packs, w: Object.hasOwn(lv, r.w) ? r.w : 'stapler', p: packs.includes(r.p) ? r.p : 'noise', best: whole(r.best, 999), kills: whole(r.kills, 1e9), at: whole(r.at, 1e15) };
+}
+/** 兩台裝置的紀錄合併：數字取大、買過的都算、裝備以較新的為準（和 fps/data.js 的 mergeSave 相同） */
+export function mergeFpsSave(a: FpsSave, b: FpsSave): FpsSave {
+  const newer = b.at >= a.at ? b : a, lv = { ...a.lv };
+  for (const [id, n] of Object.entries(b.lv)) lv[id] = Math.max(n, lv[id] || 0);
+  return { ...newer, earned: Math.max(a.earned, b.earned), best: Math.max(a.best, b.best), kills: Math.max(a.kills, b.kills), lv, packs: [...new Set([...a.packs, ...b.packs])] };
+}
+
 export class MinigameBoard extends DurableObject<Env> {
   /** 測試可覆寫的時鐘 */
   clock: () => number = () => Date.now();
@@ -37,6 +55,7 @@ export class MinigameBoard extends DurableObject<Env> {
       sql.exec(`CREATE INDEX IF NOT EXISTS idx_exp_scores ON exp_scores(score DESC)`);
       sql.exec(`CREATE TABLE IF NOT EXISTS fps_scores (id INTEGER PRIMARY KEY AUTOINCREMENT, nick TEXT NOT NULL, win INTEGER NOT NULL, dmg INTEGER NOT NULL, kills INTEGER NOT NULL, hero TEXT NOT NULL, mode INTEGER NOT NULL, secs INTEGER NOT NULL, ip_hash TEXT NOT NULL, at INTEGER NOT NULL)`);
       sql.exec(`CREATE INDEX IF NOT EXISTS idx_fps_scores ON fps_scores(nick, at)`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS fps_save (account TEXT PRIMARY KEY, data TEXT NOT NULL, best INTEGER NOT NULL, kills INTEGER NOT NULL, at INTEGER NOT NULL)`);
       sql.exec(`CREATE TABLE IF NOT EXISTS fridge_stock (slot TEXT PRIMARY KEY, qty INTEGER NOT NULL)`);
       sql.exec(`CREATE TABLE IF NOT EXISTS fridge_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)`);
       sql.exec(`CREATE TABLE IF NOT EXISTS fridge_events (id INTEGER PRIMARY KEY AUTOINCREMENT, floor INTEGER NOT NULL, nick TEXT NOT NULL, kind TEXT NOT NULL, slot TEXT NOT NULL DEFAULT '', flag TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL)`);
@@ -97,6 +116,21 @@ export class MinigameBoard extends DurableObject<Env> {
     this.sql().exec('DELETE FROM fps_scores WHERE at < ?', now - LIMITS.retentionDays * DAY);
     const mine = this.one<{ wins: number; games: number; best: number }>('SELECT SUM(win) AS wins, COUNT(*) AS games, MAX(dmg) AS best FROM fps_scores WHERE nick = ?', nick);
     return reply(200, { ok: true, recorded: true, ...this.fpsBoards('all'), me: { nick, wins: mine?.wins ?? 0, games: mine?.games ?? 0, best: mine?.best ?? 0 } });
+  }
+
+  // ───────── 辦公室槍戰（打怪版）：登入帳號的金幣、武器、技能包紀錄，跨裝置共用 ─────────
+  fpsSaveSync(req: { account?: unknown; save?: unknown }): Reply {
+    const nick = cleanNick(req.account);
+    if (!nick || nick === '未登入') return reply(200, { ok: true, login: false });
+    const old = this.one<{ data: string }>('SELECT data FROM fps_save WHERE account = ?', nick);
+    let save = cleanFpsSave(req.save);
+    if (old) { try { save = mergeFpsSave(cleanFpsSave(JSON.parse(old.data)), save); } catch { /* 舊資料壞掉就用新的 */ } }
+    this.sql().exec('INSERT OR REPLACE INTO fps_save (account, data, best, kills, at) VALUES (?, ?, ?, ?, ?)', nick, JSON.stringify(save), save.best, save.kills, this.clock());
+    return reply(200, { ok: true, login: true, nick, save });
+  }
+  fpsSaveTop(): Reply {
+    const rows = this.all<{ account: string; data: string }>('SELECT account, data FROM fps_save WHERE best > 0 OR kills > 0 ORDER BY best DESC, kills DESC, at ASC LIMIT ?', LIMITS.boardSize);
+    return reply(200, { ok: true, top: rows.map((r, i) => { const s = cleanFpsSave(JSON.parse(r.data)); return { rank: i + 1, nick: r.account, best: s.best, kills: s.kills, w: s.w, lv: s.lv[s.w] || 1, p: s.p }; }) });
   }
 
   // ───────── 開局：發票 ─────────
