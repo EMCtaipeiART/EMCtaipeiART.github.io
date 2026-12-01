@@ -3306,13 +3306,14 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     // 只要還在走動就一直重新計時，停下來五分鐘（pixelOfficeApplyOffline）才回到時間規則（2026-11-06）。
     const moved = !('status' in patch) && ('x' in patch || 'y' in patch || 'fx' in patch || 'fy' in patch);
     const staffMember = this.pixelOfficeStaff().some(item => item.name === name);
+    const walked = moved && ([['x', 'x'], ['y', 'y'], ['fx', 'f4x'], ['fy', 'f4y']] as const).some(([from, to]) => from in patch && Math.round(Number(patch[from])) !== Number(state[to]));
     if (moved && text(state.status) === 'lunch' && pixelOfficeWorkStatus(Date.now()) === 'present') {
       state.status = 'present'; state.statusSource = staffMember ? 'manual' : 'auto'; delete state.activeSince; state.statusAt = Date.now();
-    } else if (moved && staffMember && text(state.status) === 'offwork' && state.statusSource !== 'calendar' && pixelOfficeStaffStatus(Date.now()) === 'offwork') {
-      // 下班也是同一套：走動解除下班（先套用加班），還在走動就重新計時，停下五分鐘回下班
+    } else if (moved && staffMember && ['offwork', 'present'].includes(text(state.status) || 'present') && state.statusSource !== 'calendar' && pixelOfficeStaffStatus(Date.now()) === 'offwork') {
+      // 下班也是同一套：走動解除下班（先套用加班），還在走動就重新計時，停下五分鐘回下班。白天留下的「在座」也算（2026-12-01）
       state.status = 'overtime'; state.statusSource = 'manual'; delete state.activeSince; state.statusAt = Date.now();
-    } else if (moved && staffMember && state.statusSource === 'manual' && ['present', 'overtime'].includes(text(state.status))) {
-      state.statusAt = Date.now();
+    } else if (walked && staffMember && state.statusSource === 'manual' && ['present', 'overtime'].includes(text(state.status))) {
+      state.statusAt = Date.now();   // 位置真的有變才重新計時；原地的在線回報不算動作
     }
     if ('x' in patch || 'y' in patch) {
       const x = Number(patch.x), y = Number(patch.y);

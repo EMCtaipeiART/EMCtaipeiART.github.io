@@ -4820,6 +4820,32 @@ describe('Pixel Office shared state', () => {
     }
   });
 
+  it('企劃／專案同仁下班後走動：舊的「在座」變加班，停下五分鐘（原地回報不算）回下班', async () => {
+    const at = (iso: string) => vi.setSystemTime(new Date(iso));
+    const mine = async () => ((await pixelApi({ action: 'pixelOfficeState' })).people as Record<string, unknown>[]).find(p => p.name === '李明庭');
+    const walk = (fx: number) => pixelApi({ action: 'pixelOfficeUpdate', name: '李明庭', patch: { floor: 4, fx, fy: 500, fdir: 'down' } });
+    await runInDurableObject(env.DATABASE_COORDINATOR.getByName('primary'), async (_instance, state) => {
+      state.storage.sql.exec('INSERT OR REPLACE INTO pixel_office_staff(seat, name, account, joined_at) VALUES (?, ?, ?, ?)', 90, '李明庭', '', Date.now());
+    });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      at('2026-09-21T03:00:00Z');
+      await pixelApi({ action: 'pixelOfficeUpdate', name: '李明庭', patch: { status: 'auto' } });
+      at('2026-09-21T12:00:00Z');   // 台北 20:00
+      await walk(700);
+      expect(await mine()).toMatchObject({ status: 'overtime' });
+      at('2026-09-21T12:04:00Z');
+      await walk(760);
+      at('2026-09-21T12:08:00Z');
+      await walk(760);   // 沒有移動
+      expect(await mine()).toMatchObject({ status: 'overtime' });
+      at('2026-09-21T12:09:30Z');
+      expect(await mine()).toMatchObject({ status: 'offwork' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('turns Google Calendar meetings into 會議 and hands the status back when the meeting ends', async () => {
     const key = 'test-nas-watcher-key';
     const at = (iso: string) => vi.setSystemTime(new Date(iso));
