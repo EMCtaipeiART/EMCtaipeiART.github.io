@@ -1,18 +1,20 @@
 // 主程式：輸入、玩家、技能、畫面介面、商店、連線合作。
 // 怪物與波數由「房主」計算（單人時自己就是房主），每個人各自控制自己的角色、血量與開槍。
-import * as D from './data.js?v=7';
-import { artImage, preloadLoadout, preloadAllArt } from './art.js?v=7';
-import { Horde, fireWeapon, procHits, explode, nearestMob, assistTarget, angleTo, dirOf, wrapAngle, moveCircle, blocked, rayLength, applySnapshot } from './sim.js?v=7';
-import { createView, skinList, cloudReady, loadAtlas } from './view.js?v=7';
-import { createShop } from './shop.js?v=7';
-import { el, setArtLabel, coinLabel, gemLabel, weaponLabel, skillIcons } from './ui.js?v=7';
-import { sfx, say, music, unlock, opts, setOpt } from './audio.js?v=7';
-import * as store from './store.js?v=7';
-import * as net from './net.js?v=7';
+import * as D from './data.js?v=8';
+import { newHero, mods, hurt, heal, tick, dashStep, selfSkill, allySkill, stepHeals, ultFromHit, ULT_PASSIVE } from './hero.js?v=8';
+import { artImage, preloadLoadout, preloadAllArt } from './art.js?v=8';
+import { Horde, fireWeapon, procHits, explode, nearestMob, assistTarget, angleTo, dirOf, wrapAngle, moveCircle, blocked, rayLength, applySnapshot } from './sim.js?v=8';
+import { createView, skinList, cloudReady, loadAtlas } from './view.js?v=8';
+import { createShop } from './shop.js?v=8';
+import { createLobby } from './lobby.js?v=8';
+import { el, setArtLabel, coinLabel, gemLabel, weaponLabel, skillIcons } from './ui.js?v=8';
+import { sfx, say, music, unlock, opts, setOpt } from './audio.js?v=8';
+import * as store from './store.js?v=8';
+import * as net from './net.js?v=8';
 
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search);
 const { WEAPONS, PLAYER, MON, MAX_LV, WAVES, SKILL_KEYS, fmt } = D;
-const NET_V = 3;   // 連線訊息格式版本（章節制）
+const NET_V = 4;   // 連線訊息格式版本（聯動系統）
 const touch = matchMedia('(pointer:coarse)').matches, embed = Q.has('embed');
 const VIEW = ['top', 'fps'].includes(Q.get('view')) ? Q.get('view') : touch ? 'top' : 'fps';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -51,7 +53,7 @@ addEventListener('message', e => { if (e.origin === location.origin && e.data?.t
 const NICK_KEY = 'emcFpsNick', SKIN_KEY = 'emcFpsSkin';
 const cleanName = s => String(s || '').replace(/[<>&"]/g, '').trim().slice(0, 12);
 const myName = () => cleanName(read(NICK_KEY, '')) || store.me.name || '同事';
-const mySkin = () => { const c = read(SKIN_KEY, ''), list = skinList(); return list.includes(c) ? c : list.includes(store.me.name) ? store.me.name : 'Noise'; };
+const mySkin = () => { const list = skinList(); return [read(SKIN_KEY, ''), store.getSave().face, store.me.name].find(c => list.includes(c)) || 'Noise'; };
 let autoFire = read('emcFpsAuto', '1') === '1';
 let sens = clamp(num(read('emcFpsSens', '1'), 1), .3, 2.5);
 
@@ -68,20 +70,13 @@ const myMax = () => D.maxHp(store.getSave());
 const talent = id => D.talentMul(store.getSave(), id);
 /** 某一顆技能鈕目前裝的招式與等級 */
 function slotSkill(k) { const save = store.getSave(), s = D.skillOf(save.sl[k]); return { ...s, lv: save.sk[s.ref] || 1 }; }
-const newPlayer = () => ({ x: 0, z: 3, yaw: 0, pitch: -.06, aim: 0, hp: myMax(), dead: false, downT: 0, revT: 0, since: 9, inv: 0, shield: 0, shieldT: 0, cd: { e: 0, s: 0 }, ult: 0, buffs: [], dash: null, cool: 0, moving: false, firing: false });
+const newPlayer = () => newHero(myMax());
 let me = newPlayer();
 const mobs = () => (G.host ? G.horde?.mobs : G.netMobs) || [];
 const inRoom = () => !!G.link;
 const playing = () => G.screen === 'play';
 const overlayOpen = () => ['shop', 'pause', 'over', 'board', 'menu'].some(id => !$(id).hidden);
 const paused = () => playing() && !inRoom() && overlayOpen();   // 單人打開任何面板就暫停
-
-function mods() {
-  const m = { spd: 1, rate: 1, dmg: 1, lock: false };
-  for (const b of me.buffs) { if (b.k === 'lock') m.lock = true; else m[b.k] *= b.v; }
-  return m;
-}
-function buff(k, v, t, id) { me.buffs = me.buffs.filter(b => b.id !== id || b.k !== k); me.buffs.push({ k, v, t, id }); }
 
 // ───────── 訊息與提示 ─────────
 let bannerT = 0, toastT = 0;
@@ -151,7 +146,9 @@ function loseTip(save) {
   if (D.coins(save) >= D.upgradeCost(lv) && D.upgradeGems(lv) <= D.gemsLeft(save)) return '身上的金幣夠升級武器了，升完再來會輕鬆很多。';
   if (D.upgradeGems(lv) > D.gemsLeft(save)) return '突破需要魔王結晶：回前面的章節打魔王、或解每日任務。';
   if (lv < D.recommendedLv(G.ch)) return `這一章建議武器 Lv${D.recommendedLv(G.ch)}，回前面章節賺金幣再回來。`;
-  return '一邊後退一邊開火，紅圈出現時快閃開；也可以試試別的技能搭配。';
+  const w = WEAPONS[save.w], st = D.STATUS[w.combo.on].n;
+  if (!D.comboRefs(save.w, save.sl).length) return `${w.name}打「${st}」的怪傷害 +${Math.round(w.combo.bonus * 100)}%，但目前三招都上不了${st}：到商店換一招。`;
+  return `先用招式讓怪「${st}」再集中打；紅圈出現時快閃開。`;
 }
 
 // ───────── 戰鬥事件（房主產生，每個人各自處理）─────────
@@ -201,10 +198,9 @@ function onEvent(e) {
 
 // ───────── 自己的角色 ─────────
 function damage(d, from) {
-  if (me.dead || me.inv > 0 || !playing()) return;
-  d = Math.max(0, num(d));
-  if (me.shield > 0) { const a = Math.min(me.shield, d); me.shield -= a; d -= a; }
-  me.hp -= d; me.since = 0;
+  if (!playing()) return;
+  d = hurt(me, num(d));
+  if (d < 0) return;
   if (d > 0) {
     sfx.hurt(); view.shake(.25);
     $('hurt').classList.add('on'); setTimeout(() => $('hurt').classList.remove('on'), 120);
@@ -212,7 +208,7 @@ function damage(d, from) {
   }
   if (me.hp > 0 && me.hp < myMax() * .3) say('low_hp');
   if (me.hp <= 0) {
-    me.hp = 0; me.dead = true; me.downT = PLAYER.downTime; me.revT = 0; me.buffs = []; me.dash = null;
+    me.hp = 0; me.dead = true; me.downT = PLAYER.downTime; me.revT = 0; me.buffs = []; me.dash = null; me.shield = 0;
     sfx.die(); say('you_died');
     if (inRoom()) banner('你倒下了', '隊友靠近就能救你', 2.2);
   }
@@ -222,9 +218,6 @@ function revive(frac) {
   me.dead = false; me.hp = Math.round(myMax() * frac); me.inv = 2.5;
   view.ring(me.x, me.z, 2.5, 0x5fe08a, .6); say('revived');
 }
-/** 回血：frac＝最大血量的幾成 */
-function heal(frac) { if (!me.dead) me.hp = Math.min(myMax(), me.hp + myMax() * frac); }
-
 function moveInput() {
   let x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
   let z = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + joy.y;
@@ -236,12 +229,8 @@ function stats() { const s = store.getSave(); return D.weaponStats(s.w, s.lv[s.w
 const ultRate = () => talent('ult') * D.skillCharge(slotSkill('q').lv);
 
 function updateMe(dt) {
-  const m = mods();
-  for (const b of me.buffs) b.t -= dt;
-  me.buffs = me.buffs.filter(b => b.t > 0);
-  me.inv = Math.max(0, me.inv - dt); me.since += dt;
-  if ((me.shieldT -= dt) <= 0) me.shield = 0;
-  for (const k of ['e', 's']) me.cd[k] = Math.max(0, me.cd[k] - dt);
+  tick(me, dt, talent('regen'));
+  const m = mods(me);
   if (me.dead) {
     me.firing = me.moving = false;
     if (!inRoom()) return;
@@ -252,18 +241,12 @@ function updateMe(dt) {
     return;
   }
   const had = me.ult;
-  me.ult = Math.min(100, me.ult + dt * .6 * ultRate());
+  me.ult = Math.min(100, me.ult + dt * ULT_PASSIVE * ultRate());
   if (me.ult >= 100 && had < 100) say('ult_ready');
-  if (me.since > PLAYER.regenDelay) heal(PLAYER.regen / PLAYER.hp * talent('regen') * dt);
   // 移動
   const [ix, iz] = moveInput(), len = Math.hypot(ix, iz);
   me.moving = len > .1;
-  if (me.dash) {
-    moveCircle(me, me.dash.vx * dt, me.dash.vz * dt, PLAYER.radius);
-    if ((me.dash.t -= dt) <= 0) me.dash = null;
-  } else if (me.moving) { const v = PLAYER.speed * talent('spd') * m.spd; moveCircle(me, ix * v * dt, iz * v * dt, PLAYER.radius); }
-  // 補血區
-  for (const h of G.heals) { const src = h.follow === undefined ? h : h.follow === G.myId ? me : G.peers.get(h.follow) || h; if (Math.hypot(src.x - me.x, src.z - me.z) < h.r) heal(h.hps * dt); }
+  if (!dashStep(me, dt) && me.moving) { const v = PLAYER.speed * talent('spd') * m.spd; moveCircle(me, ix * v * dt, iz * v * dt, PLAYER.radius); }
   // 瞄準與開火
   const st = stats(), list = mobs();
   let target = null, aim;
@@ -284,8 +267,8 @@ function updateMe(dt) {
     const r = fireWeapon(st, me, aim, list, { target, mul: m.dmg });
     shotFx(G.myId, me.x, me.z, aim, st, r.shots, target);
     sfx.shot(st.id);
-    if (r.rocket) addRocket({ ...r.rocket, st }, true);
-    applyHits(procHits(r.hits, st));
+    if (r.rocket) addRocket({ ...r.rocket, st, marking: m.lock }, true);
+    applyHits(procHits(r.hits, st, Math.random, list, m.lock));
   } else if (!me.firing) me.cool = Math.max(0, me.cool);
 }
 function shotFx(id, x, z, aim, st, shots, target) {
@@ -307,19 +290,19 @@ const dmgText = new Map();
 function applyHits(hits) {
   if (!hits.length) return;
   const list = mobs();
-  const per = 75 * D.waveInfo(G.ch, Math.max(1, G.wave)).hpMul;   // 打掉多少「第 1 章血量」算充能
+  const hpMul = D.waveInfo(G.ch, Math.max(1, G.wave)).hpMul;
   for (const h of hits) {
     const mob = list.find(o => o.id === h.id);
     if (!mob) continue;
-    me.ult = Math.min(100, me.ult + Math.min(h.dmg, mob.hp) / per * ultRate());
+    me.ult = Math.min(100, me.ult + ultFromHit(h.dmg, mob.hp, hpMul, ultRate()));
     const t = dmgText.get(h.id) || { n: 0, t: .22 };
-    t.n += h.dmg; t.crit ||= h.crit; t.x = mob.x; t.z = mob.z; t.y = MON[mob.kind].size * (mob.elite ? 1.3 : 1) * .75; dmgText.set(h.id, t);
+    t.n += h.dmg; t.crit ||= h.crit; t.combo ||= h.combo; t.x = mob.x; t.z = mob.z; t.y = MON[mob.kind].size * (mob.elite ? 1.3 : 1) * .75; dmgText.set(h.id, t);
   }
   sfx.hit();
   const x = $('xh'); x.classList.add('hit'); clearTimeout(applyHits.t); applyHits.t = setTimeout(() => x.classList.remove('hit'), 90);
   if (G.host) G.horde?.hit(hits, G.myId);
   else for (const h of hits) {   // 訪客：攢起來一起送給房主
-    const q = G.hitQueue.get(h.id) || [h.id, 0, 0, 0, 0]; q[1] += h.dmg; q[2] += h.kx; q[3] += h.kz; q[4] = Math.max(q[4], h.pop || 0); G.hitQueue.set(h.id, q);
+    const q = G.hitQueue.get(h.id) || [h.id, 0, 0, 0, 0, 0]; q[1] += h.dmg; q[2] += h.kx; q[3] += h.kz; q[4] = Math.max(q[4], h.pop || 0); q[5] = Math.max(q[5], h.mark || 0); G.hitQueue.set(h.id, q);
     const mob = list.find(o => o.id === h.id); if (mob) mob.hp = Math.max(1, mob.hp - h.dmg);
   }
 }
@@ -335,7 +318,7 @@ function stepProjectiles(dt) {
     const hit = mobs().some(m => Math.hypot(m.x - r.x, m.z - r.z) < m.r + .2);
     if (r.left > .01 && !hit) continue;
     r.ball.remove(); G.rockets.splice(i, 1);
-    const blast = (x, z) => { view.ring(x, z, r.splash, r.color, .4); view.burst(x, .8, z, r.color, 14, 7); sfx.boom(); if (r.mine) applyHits(procHits(explode(x, z, r.splash, r.dmg, mobs()), r.st)); };
+    const blast = (x, z) => { view.ring(x, z, r.splash, r.color, .4); view.burst(x, .8, z, r.color, 14, 7); sfx.boom(); if (r.mine) applyHits(procHits(explode(x, z, r.splash, r.dmg, mobs()), r.st, Math.random, mobs(), r.marking)); };
     blast(r.x, r.z);
     if (r.repeat) { const x = r.x, z = r.z; setTimeout(() => { if (playing()) blast(x, z); }, 320); }
   }
@@ -351,8 +334,8 @@ function stepProjectiles(dt) {
     G.slams.splice(i, 1); view.ring(s.x, s.z, s.r * 1.15, 0xff5a4a, .4); view.burst(s.x, .3, s.z, 0xff5a4a, 18, 7); sfx.boom();
     if (Math.hypot(s.x - me.x, s.z - me.z) < s.r) damage(s.d, s);
   }
-  for (let i = G.heals.length - 1; i >= 0; i--) if ((G.heals[i].t -= dt) <= 0) G.heals.splice(i, 1);
-  for (const [id, t] of dmgText) if ((t.t -= dt) <= 0) { floatText(t.x, t.y, t.z, fmt(t.n) + (t.crit ? '！' : ''), t.crit ? '#ffd166' : '#ffffff', t.crit ? .8 : .55); dmgText.delete(id); }
+  stepHeals(me, G.heals, dt, id => id === G.myId ? me : G.peers.get(id));
+  for (const [id, t] of dmgText) if ((t.t -= dt) <= 0) { floatText(t.x, t.y, t.z, fmt(t.n) + (t.crit ? '！' : '') + (t.combo ? ' 連動' : ''), t.combo ? D.STATUS[t.combo].c : t.crit ? '#ffd166' : '#ffffff', t.crit || t.combo ? .8 : .55); dmgText.delete(id); }
 }
 
 // ───────── 技能 ─────────
@@ -365,50 +348,28 @@ function useSkill(slot) {
   const [ix, iz] = moveInput(), moving = Math.hypot(ix, iz) > .1;
   const a = VIEW === 'fps' ? me.yaw : moving ? angleTo(0, 0, ix, iz) : me.aim;
   // 傷害跟著手上武器的等級走，招式等級再加成
-  const c = { pk: s.pk, k: s.k, l: s.lv, x: +me.x.toFixed(2), z: +me.z.toFixed(2), a: +a.toFixed(3), m: +(D.powerMul(save.lv[save.w] || 1) * D.skillDamage(s.lv)).toPrecision(6) };
+  const c = { pk: s.pk, k: s.k, l: s.lv, x: +me.x.toFixed(2), z: +me.z.toFixed(2), a: +a.toFixed(3), m: +(D.powerMul(save.lv[save.w] || 1) * D.skillDamage(s.lv) * (me.shield > 0 ? 1 + D.SHIELD.bonus : 1)).toPrecision(6) };
   if (target) { c.tx = +target.x.toFixed(2); c.tz = +target.z.toFixed(2); }
-  selfSkill(c, [ix, iz], moving);
+  const mates = [...G.peers.values()].filter(p => p.s);
+  const done = selfSkill(me, c, { move: [ix, iz], moving, mobs: mobs(), mates });
+  if (done.from) view.ring(done.from[0], done.from[1], 1.5, 0x5ef0a4);
   applyCast(c, G.myId);
   G.link?.send({ t: 'c', ...c });
-}
-/** 只作用在施放者自己身上的效果 */
-function selfSkill(c, [ix, iz], moving) {
-  const id = c.pk + '.' + c.k, boost = D.skillBoost(c.l);
-  const dash = (dx, dz, len, t) => { me.dash = { vx: dx * len / t, vz: dz * len / t, t }; };
-  const [ax, az] = dirOf(c.a);
-  if (id === 'noise.e') { const [dx, dz] = moving ? [ix, iz] : [ax, az]; dash(dx, dz, 7, .24); me.inv = Math.max(me.inv, .35); }
-  else if (id === 'noise.s') { buff('spd', 1.4, 6 * boost, 'coffee'); buff('rate', 1.3, 6 * boost, 'coffee'); }
-  else if (id === 'noise.q') { buff('rate', 1.6, 8 * boost, 'rage'); buff('dmg', 1.4, 8 * boost, 'rage'); }
-  else if (id === 'machi.s') { dash(ax, az, 9, .35); me.inv = Math.max(me.inv, .6); heal(.4); }
-  else if (id === 'anna.e') { const [dx, dz] = moving ? [-ix, -iz] : [-ax, -az]; dash(dx, dz, 7, .3); me.inv = Math.max(me.inv, .4); heal(.125 * boost); }
-  else if (id === 'anna.q') { buff('lock', 1, 6 * boost, 'lock'); buff('dmg', 1.8, 6 * boost, 'lock'); }
-  else if (id === 'leona.e') heal(.15 * boost);
-  else if (id === 'leona.s') {
-    const mate = [...G.peers.values()].filter(p => p.s && !p.dead).sort((p, q) => p.hp / p.mx - q.hp / q.mx)[0];
-    let spot = null;
-    if (mate) spot = [mate.x + .9, mate.z + .4];
-    else {   // 挑一個離怪最遠的點
-      let best = -1;
-      for (let i = 0; i < 24; i++) { const t = i / 24 * Math.PI * 2, x = me.x + Math.cos(t) * 10, z = me.z + Math.sin(t) * 10; if (blocked(x, z, .6)) continue; const near = Math.min(30, ...mobs().map(m => Math.hypot(m.x - x, m.z - z))); if (near > best) { best = near; spot = [x, z]; } }
-    }
-    if (spot && !blocked(spot[0], spot[1], PLAYER.radius)) { view.ring(me.x, me.z, 1.5, 0x5ef0a4); [me.x, me.z] = spot; }
-    me.inv = 2.5; heal(.3 * boost);
-  }
 }
 /** 每個人收到施放時都會跑：特效、對自己的補助、（房主）對怪物的效果 */
 function applyCast(c, by) {
   const def = D.skillOf(c.pk + '.' + c.k)?.def;
   if (!def) return;
-  const id = c.pk + '.' + c.k, boost = D.skillBoost(clamp(num(c.l, 1), 1, D.SKILL_MAX)), near = r => Math.hypot(c.x - me.x, c.z - me.z) < r;
+  const id = c.pk + '.' + c.k, level = clamp(num(c.l, 1), 1, D.SKILL_MAX);
   floatText(c.x, 3.6, c.z, def.n, c.k === 'q' ? '#ffd166' : '#eafff2', c.k === 'q' ? 1.35 : 1, ['skill', c.pk, c.k]);
   view.ring(c.x, c.z, c.k === 'q' ? 5 : 2, c.k === 'q' ? 0xffd166 : 0x5fe08a, c.k === 'q' ? .7 : .4);
   sfx.skill();
-  if (id === 'machi.e') G.heals.push({ x: c.x, z: c.z, r: 3.6, hps: .075 * boost, t: 6 * boost });
-  else if (id === 'machi.q') view.shake(.7);
-  else if (id === 'amber.e') G.heals.push({ x: c.x, z: c.z, r: 7, hps: .09 * boost, t: 5 * boost, follow: by });
-  else if (id === 'amber.s') { if (near(12)) { buff('spd', 1.3, 6 * boost, 'cheer'); buff('rate', 1.25, 6 * boost, 'cheer'); } view.ring(c.x, c.z, 12, 0xffd166, .6); }
-  else if (id === 'amber.q') { revive(1); me.hp = myMax(); view.ring(me.x, me.z, 3, 0x5fe08a, .7); }
-  else if (id === 'leona.q') { revive(.6); me.shield = myMax() * .5 * boost; me.shieldT = 8; view.ring(me.x, me.z, 3, 0xffd166, .7); }
+  const was = me.dead;
+  allySkill(me, c, by, G.heals, level);
+  if (was && !me.dead) { view.ring(me.x, me.z, 2.5, 0x5fe08a, .6); say('revived'); }
+  if (id === 'machi.q') view.shake(.7);
+  else if (id === 'amber.s') view.ring(c.x, c.z, 12, 0xffd166, .6);
+  else if (id === 'amber.q' || id === 'leona.q') view.ring(me.x, me.z, 3, id === 'amber.q' ? 0x5fe08a : 0xffd166, .7);
   if (G.host) G.horde?.cast(c, by);
 }
 
@@ -430,10 +391,10 @@ function peer(id) {
 }
 function onMessage(m) {
   const from = m.i;
-  if (m.t === 'join' || (m.t === 'ready' && G.link.role === 'host')) { peer(m.i); hello(m.i); drawLobby(); return; }
+  if (m.t === 'join' || (m.t === 'ready' && G.link.role === 'host')) { peer(m.i); hello(m.i); drawLobby(); store.sync(); return; }
   if (m.t === 'gone') {
     if (from === 0) { leaveRoom('房主離開了，房間結束'); return; }
-    const p = G.peers.get(from); if (p) { G.peers.delete(from); if (playing()) toast(`${p.name} 離開了`); drawLobby(); }
+    const p = G.peers.get(from); if (p) { G.peers.delete(from); if (playing()) toast(`${p.name} 離開了`); drawLobby(); store.sync(); }
     return;
   }
   if (typeof from !== 'number') return;
@@ -447,7 +408,7 @@ function onMessage(m) {
     if (G.screen !== 'play' || Math.hypot(p.s.x - p.x, p.s.z - p.z) > 6) { p.x = p.s.x; p.z = p.s.z; }
     p.hp = num(m.hp); p.dead = !!m.d; p.f = !!m.f; p.inv = !!m.n; p.shield = !!m.sh; peerLook(p, m);
   } else if (m.t === 'c') { if (playing() && D.skillOf(m.pk + '.' + m.k)) applyCast({ pk: m.pk, k: m.k, l: clamp(num(m.l, 1) | 0, 1, D.SKILL_MAX), x: num(m.x), z: num(m.z), a: num(m.a), m: clamp(num(m.m, 1), 1, 1e15), tx: m.tx === undefined ? undefined : num(m.tx), tz: m.tz === undefined ? undefined : num(m.tz) }, from); }
-  else if (m.t === 'h' && G.host) { if (Array.isArray(m.l)) G.horde?.hit(m.l.slice(0, 80).map(h => ({ id: h[0], dmg: clamp(num(h[1]), 0, 1e18), kx: num(h[2]), kz: num(h[3]), pop: clamp(num(h[4]), 0, 1e18) })), from); }
+  else if (m.t === 'h' && G.host) { if (Array.isArray(m.l)) G.horde?.hit(m.l.slice(0, 80).map(h => ({ id: h[0], dmg: clamp(num(h[1]), 0, 1e18), kx: num(h[2]), kz: num(h[3]), pop: clamp(num(h[4]), 0, 1e18), mark: clamp(num(h[5]), 0, 8) })), from); }
   else if (from === 0 && !G.host) {
     if (m.t === 'st') { if (m.v !== NET_V) { toast('房主的遊戲版本不同，請雙方重新整理頁面'); return; } startRun(clamp(num(m.ch, 1) | 0, 1, D.MAX_CH), false); hello(); }
     else if (m.t === 'm' && playing()) { G.netMobs = applySnapshot(G.netMobs, m.ms || []); G.zones = (m.zs || []).map(z => [z[0], z[1] / 10, z[2] / 10, z[3]]); G.wave = clamp(num(m.w) | 0, 0, WAVES); G.left = m.left; G.brk = m.brk; }
@@ -464,8 +425,18 @@ async function enter(kind, code) {
   G.myId = r.id; G.host = r.role === 'host'; G.peers.clear();
   for (const id of r.ids) if (id !== r.id) peer(id);
   hello();
-  setNetBusy(true, ''); drawLobby(); drawMenu();
+  setNetBusy(true, ''); drawLobby(); drawMenu(); store.sync();
 }
+/** 大廳顯示「加入」按下去的房間碼 */
+function joinFromHall(code) {
+  if (inRoom()) return;
+  $('netBox').hidden = false; $('joinIn').value = code;
+  enter('join', code);
+  setTimeout(() => $('netBox').scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 30);
+}
+/** 回報給大廳：只有「我開的房間、還沒開打、還有空位」才讓別人看到 */
+const openRoom = () => G.link && G.link.role === 'host' && !G.link.started && !G.link.room.startsWith('MQ') && G.peers.size < 3 ? G.link.room : '';
+function refreshHall() { if (!document.hidden && G.screen === 'menu') store.loadLobby(); else if (!document.hidden || openRoom()) store.sync(); }
 function leaveRoom(msg = '') {
   const was = G.link; G.link = null; net.cancel(); was?.close();
   G.peers.clear(); G.myId = 0; G.host = true;
@@ -473,6 +444,7 @@ function leaveRoom(msg = '') {
   if (G.screen !== 'menu') toMenu(); else drawMenu();
   if (msg && was) toast(msg);
   drawLobby();
+  if (was) store.sync();
 }
 function setNetBusy(busy, msg) {
   for (const id of ['qmB', 'mkB', 'joinB', 'joinIn']) $(id).disabled = busy;
@@ -502,7 +474,7 @@ function drawStartButton() {
   $('soloNote').hidden = !!G.link;
 }
 function hostStart(ch) {
-  if (inRoom()) G.link.send({ t: 'st', v: NET_V, ch });
+  if (inRoom()) { G.link.send({ t: 'st', v: NET_V, ch }); G.link.started = true; store.sync(); }
   startRun(ch, true);
 }
 function netSend(dt) {
@@ -511,7 +483,7 @@ function netSend(dt) {
     G.sendT = .08;
     const s = store.getSave();
     G.link.send({ t: 's', x: +me.x.toFixed(2), z: +me.z.toFixed(2), a: +me.aim.toFixed(2), hp: Math.round(me.hp), d: me.dead ? 1 : 0, f: me.firing ? 1 : 0, n: me.inv > 0 ? 1 : 0, sh: me.shield > 0 ? 1 : 0, ...loadout(s) });
-    if (!G.host && G.hitQueue.size) { G.link.send({ t: 'h', to: 0, l: [...G.hitQueue.values()].map(q => [q[0], Math.round(q[1] * 10) / 10, Math.round(q[2]), Math.round(q[3]), Math.round(q[4])]) }); G.hitQueue.clear(); }
+    if (!G.host && G.hitQueue.size) { G.link.send({ t: 'h', to: 0, l: [...G.hitQueue.values()].map(q => [q[0], Math.round(q[1] * 10) / 10, Math.round(q[2]), Math.round(q[3]), Math.round(q[4]), q[5]]) }); G.hitQueue.clear(); }
   }
   if (G.host && G.horde && (G.snapT -= dt) <= 0) { G.snapT = .1; G.link.send({ t: 'm', ...G.horde.snapshot() }); }
 }
@@ -582,7 +554,7 @@ function updateHud(dt) {
   if (toastT > 0 && (toastT -= dt) <= 0) $('toast').classList.remove('on');
   if (G.screen !== 'play' || (hudT -= dt) > 0) return;
   hudT = .08;
-  const save = store.getSave(), st = stats(), m = mods();
+  const save = store.getSave(), st = stats(), m = mods(me);
   $('chN').textContent = G.ch; $('waveN').textContent = `${Math.max(1, G.wave)}／${WAVES}`;
   $('waveLeft').textContent = G.endT > 0 ? '通關！' : G.brk > 0 ? `下一波 ${G.brk} 秒` : `剩 ${G.left} 隻`;
   $('coinN').textContent = fmt(D.coins(save)); $('gemN').textContent = fmt(D.gemsLeft(save));
@@ -590,6 +562,7 @@ function updateHud(dt) {
   $('hpFill').style.width = f * 100 + '%'; $('hpN').textContent = Math.ceil(me.hp) + (me.shield > 0 ? ` ＋${Math.ceil(me.shield)}` : '');
   $('hpBox').classList.toggle('low', f < .3);
   $('lowhp').style.opacity = me.dead ? .8 : f < .4 ? (1 - f / .4) * .7 : 0;
+  $('shFill').style.width = clamp(me.shield / myMax(), 0, 1) * 100 + '%';
   const key = save.w + save.lv[save.w] + [m.rate, m.dmg].join();
   if ($('weaponTag').dataset.key !== key) { $('weaponTag').dataset.key = key; setArtLabel($('weaponTag'), 'weapon', save.w, `${st.name} Lv${st.lv}${st.tier ? ` ★${st.tier}` : ''}${m.dmg > 1 || m.rate > 1 ? '・強化中' : ''}`); }
   for (const k of SKILL_KEYS) {
@@ -637,7 +610,7 @@ function drawMenu() {
   $('mCoins').textContent = fmt(D.coins(save)); $('mGems').textContent = fmt(D.gemsLeft(save)); $('mStatus').textContent = store.getStatus();
   $('mBest').textContent = save.ch ? `已通過第 ${save.ch} 章・累計打倒 ${fmt(save.kills)} 隻` : '還沒通過任何一章';
   prepareLoadout(save);
-  setArtLabel($('mWeapon'), 'weapon', save.w, w.name); $('mWeaponSub').textContent = `Lv${lv}${tier ? ` ★${tier}` : ''}・火力 ${fmt(D.weaponDps(save.w, lv))}`;
+  setArtLabel($('mWeapon'), 'weapon', save.w, w.name); $('mWeaponSub').textContent = `Lv${lv}${tier ? ` ★${tier}` : ''}・剋「${D.STATUS[w.combo.on].n}」的怪`;
   $('mSkills').replaceChildren(skillIcons(SKILL_KEYS.map(k => save.sl[k])));
   $('mSkillSub').textContent = SKILL_KEYS.map(k => slotSkill(k).def.n).join('・');
   $('skinName').textContent = mySkin(); drawPortrait(mySkin());
@@ -651,6 +624,7 @@ function drawMenu() {
   $('chPrev').disabled = ch <= 1; $('chNext').disabled = ch >= maxPick(save);
   drawDaily(save);
   drawStartButton();
+  lobby.draw();
 }
 function drawDaily(save) {
   const d = D.dailyOf(save);
@@ -675,7 +649,7 @@ function drawPortrait(name) {
 }
 function changeSkin(d) {
   const list = skinList(), i = (list.indexOf(mySkin()) + d + list.length) % list.length;
-  write(SKIN_KEY, list[i]); drawMenu(); hello(); drawLobby();
+  write(SKIN_KEY, list[i]); store.setSave({ ...store.getSave(), face: list[i], at: Date.now() }); drawMenu(); hello(); drawLobby();
 }
 
 // ───────── 商店 ─────────
@@ -686,7 +660,7 @@ const shop = createShop({
     const after = store.getSave();
     if (playing()) {
       if (SKILL_KEYS.some(k => before.sl[k] !== after.sl[k])) { me.cd = { e: 2, s: 2 }; me.ult = Math.min(me.ult, 50); }
-      if (after.tal.hp !== before.tal.hp && !me.dead) me.hp += D.maxHp(after) - D.maxHp(before);
+      if (after.tal.hp !== before.tal.hp) { if (!me.dead) me.hp += D.maxHp(after) - D.maxHp(before); me.max = D.maxHp(after); }
     }
     setupSkillButtons(); drawMenu(); hello(); drawLobby();
   },
@@ -698,27 +672,12 @@ function closeShop() {
   else if (playing()) { setupSkillButtons(); if (VIEW === 'fps' && !touch) askLock(); }
 }
 
-// ───────── 排行榜、暫停、設定 ─────────
-async function openBoard() {
-  $('board').hidden = false;
-  const body = $('boardList'); body.replaceChildren(el('p', 'empty', '讀取中…'));
-  try {
-    const rows = await store.leaderboard();
-    if (!rows.length) { body.replaceChildren(el('p', 'empty', '章節制新榜還沒有人，登入網站後通關第 1 章就會出現。')); return; }
-    body.replaceChildren(...rows.map((r, i) => {
-      const row = el('div', 'rank' + (r.nick === store.me.name ? ' mine' : ''));
-      const kit = el('small', 'rank-loadout');
-      const sl = Array.isArray(r.sl) ? r.sl.filter(x => D.skillOf(x)) : [];
-      kit.append(weaponLabel({ w: WEAPONS[r.w] ? r.w : 'stapler', lv: r.lv }), skillIcons(sl));
-      row.append(el('i', '', String(i + 1)), el('b', '', r.nick), el('span', '', `第 ${r.ch} 章${r.t ? `・${Math.floor(r.t / 60)}:${String(r.t % 60).padStart(2, '0')}` : ''}`), kit);
-      return row;
-    }));
-  } catch (e) { body.replaceChildren(el('p', 'empty', '排行榜暫時讀不到，稍後再試。')); }
-}
+// ───────── 大廳、暫停、設定 ─────────
+const lobby = createLobby({ store, myName, mySkin, canJoin: () => !inRoom() && !$('joinB').disabled, join: joinFromHall });
 function openPause() { if (!playing() || !$('shop').hidden || G.endT > 0) return; releaseLock(); mouseDown = false; $('pauseTitle').textContent = inRoom() ? '選單（連線中，遊戲不暫停）' : '暫停'; $('pause').hidden = false; }
 function closePause() { $('pause').hidden = true; if (playing() && VIEW === 'fps' && !touch) askLock(); }
 const goBack = () => {
-  store.sync(true); leaveRoom(''); releaseLock();
+  store.sync(true, true); leaveRoom(''); releaseLock();
   if (embed) { parent.postMessage({ type: 'expeditionExit' }, location.origin); return; }
   if (history.length > 1) history.back(); else location.href = '../';
 };
@@ -762,7 +721,7 @@ addEventListener('keyup', e => { keys[e.code] = false; });
 const releaseAll = () => { for (const k in keys) keys[k] = false; mouseDown = false; endStick(); };
 addEventListener('blur', releaseAll);
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) { music.resume(); return; }
+  if (!document.hidden) { music.resume(); refreshHall(); return; }
   releaseAll(); music.pause(); store.sync(true);
   if (playing() && !inRoom() && $('shop').hidden) openPause();
 });
@@ -809,7 +768,7 @@ $('startB').onclick = () => { unlock(); if (inRoom() && !G.host) return; hostSta
 $('chPrev').onclick = () => pickChapter(-1); $('chNext').onclick = () => pickChapter(1);
 $('exitB').onclick = goBack;
 $('shopB').onclick = () => openShop('weapon'); $('mWeaponB').onclick = () => openShop('weapon'); $('mSkillB').onclick = () => openShop('skill'); $('talentB').onclick = () => openShop('talent');
-$('boardB').onclick = openBoard; $('boardX').onclick = () => { $('board').hidden = true; };
+$('boardB').onclick = () => { lobby.show(); store.loadLobby(); }; $('boardX').onclick = lobby.close;
 $('shopX').onclick = closeShop;
 $('skinPrev').onclick = () => changeSkin(-1); $('skinNext').onclick = () => changeSkin(1);
 { const nick = $('nickIn'); nick.value = read(NICK_KEY, ''); nick.placeholder = store.me.name || '同事'; nick.oninput = () => write(NICK_KEY, cleanName(nick.value)); nick.onchange = () => { hello(); drawLobby(); }; }
@@ -838,12 +797,15 @@ $('ovMenu').onclick = () => { if (inRoom()) leaveRoom(''); else toMenu(); };
   sens$.value = Math.round(sens * 100); sens$.oninput = () => { sens = sens$.value / 100; write('emcFpsSens', String(sens)); };
 }
 for (const id of ['menu', 'shop', 'pause', 'over', 'board']) $(id).addEventListener('pointerdown', unlock);
-addEventListener('pagehide', () => store.sync(true));
+addEventListener('pagehide', () => store.sync(true, true));
 
-store.onChange(() => { if (G.screen === 'menu') drawMenu(); if (!$('shop').hidden) shop.draw(); });
+store.onChange(() => { if (G.screen === 'menu') drawMenu(); else if (!$('board').hidden) lobby.draw(); if (!$('shop').hidden) shop.draw(); });
+store.setPresence(() => ({ room: openRoom() }));
+{ const chosen = read(SKIN_KEY, ''); if (chosen && !store.getSave().face) store.setSave({ ...store.getSave(), face: chosen }, false); }
 function resize() { view.resize(Math.max(280, innerWidth), Math.max(240, innerHeight)); }
 addEventListener('resize', resize); resize();
 cloudReady.then(() => { portraitSkin = ''; drawMenu(); hello(); });
+setInterval(refreshHall, 60000);
 $('menuHero').prepend(artImage('cover', undefined, undefined, '', 'cover-art'));
 $('menuHero').querySelector('h1').append(artImage('scene', 'logo', undefined, '', 'menu-logo'));
 document.querySelectorAll('.coin').forEach(node => node.prepend(artImage('coin')));
@@ -852,7 +814,7 @@ $('ovCoins').before(artImage('coin', undefined, undefined, '', 'result-coin'));
 $('ovGems').before(artImage('gem', undefined, undefined, '', 'result-coin'));
 setupSkillButtons(); drawMenu();
 void preloadAllArt();
-store.sync();
+store.loadLobby();
 { const room = (Q.get('room') || '').toUpperCase(); if (/^[A-Z0-9]{6}$/.test(room)) { $('netBox').hidden = false; $('joinIn').value = room; $('netSt').textContent = `受邀加入房間 ${room}：按「加入」`; $('joinB').classList.add('pulse'); } }
 
 let before = performance.now();

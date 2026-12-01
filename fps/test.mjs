@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import * as D from './data.js';
 import { Horde, fireWeapon, procHits, explode, nearestMob, angleTo, moveCircle, blocked, applySnapshot } from './sim.js';
+import { play as arenaPlay } from './arena.mjs';
+import { newHero, mods, heal, addShield, hurt, tick } from './hero.js';
 
 const pass = name => console.log('通過：' + name);
 const seeded = n => () => { n = (n * 1103515245 + 12345) % 2147483648; return n / 2147483648; };
@@ -149,50 +151,31 @@ for (const pk of Object.keys(D.PACKS)) for (const k of D.SKILL_KEYS) {
 }
 pass('八個技能包招式');
 
-// ── 平衡模擬：不太會走位、完全不放技能的玩家打一章 ──
-function play({ ch = 1, lv = 1, weapon = 'stapler', hpLv = 0, seed = 11, kite = true }) {
-  const save = { ...D.newSave(), tal: { hp: hpLv }, ch: ch - 1 };
-  const max = D.maxHp(save), rnd = seeded(seed + 7);
-  let coins = 0, gems = 0, hp = max, wave = 0, won = false, over = false, since = 9;
-  const p = { id: 0, x: 0, z: 0, dead: false }, events = [];
-  const h = new Horde({ rng: seeded(seed), emit: e => events.push(e) });
-  h.start(ch);
-  const stats = D.weaponStats(weapon, lv);
-  let cool = 0, rockets = [], spits = [], slams = [], t = 0;
-  while (!over && !won && t < 900) {
-    const dt = .05; t += dt; since += dt;
-    h.step(dt, [p]);
-    const m = nearestMob(p.x, p.z, h.mobs, stats.range);
-    if ((cool -= dt) <= 0 && m) {
-      cool = 1 / stats.rate;
-      const r = fireWeapon(stats, p, angleTo(p.x, p.z, m.x, m.z), h.mobs, { target: m, rnd });
-      if (r.rocket) rockets.push({ ...r.rocket, t: r.rocket.left / r.rocket.speed });
-      h.hit(procHits(r.hits, stats, rnd));
-    }
-    for (let i = rockets.length - 1; i >= 0; i--) { const q = rockets[i]; if ((q.t -= dt) <= 0) { h.hit(procHits(explode(q.x + q.dx * q.left, q.z + q.dz * q.left, q.splash, q.dmg, h.mobs), stats, rnd)); rockets.splice(i, 1); } }
-    const near = nearestMob(p.x, p.z, h.mobs, 5);
-    if (kite && near) {   // 繞著場地逃
-      const a = Math.atan2(p.z, p.x) + .5, tx = Math.cos(a) * 12, tz = Math.sin(a) * 12, d = Math.hypot(tx - p.x, tz - p.z) || 1;
-      moveCircle(p, (tx - p.x) / d * D.PLAYER.speed * .8 * dt, (tz - p.z) / d * D.PLAYER.speed * .8 * dt, .45);
-    }
-    const warn = slams.find(s => Math.hypot(s.x - p.x, s.z - p.z) < s.r + .3 && s.wait < 1.1);   // 看到紅圈會往外走
-    if (kite && warn) { const a = Math.atan2(p.z - warn.z, p.x - warn.x) + .01; moveCircle(p, Math.cos(a) * D.PLAYER.speed * dt, Math.sin(a) * D.PLAYER.speed * dt, .45); }
-    for (const e of events.splice(0)) {
-      if (e.t === 'atk') { hp -= e.d; since = 0; }
-      if (e.t === 'spit') spits.push({ ...e, life: 2 });
-      if (e.t === 'slam') slams.push({ ...e });
-      if (e.t === 'kill') { coins += D.coinFor(e.kind, e.elite, ch, e.w); if (e.kind === 'boss') gems += D.bossGems(ch); }
-      if (e.t === 'clear') { wave = e.n; coins += D.waveBonus(ch, e.n); hp = max; }
-      if (e.t === 'chapter') won = true;
-      if (e.t === 'over') over = true;
-    }
-    for (let i = spits.length - 1; i >= 0; i--) { const s = spits[i]; s.x += s.vx * dt; s.z += s.vz * dt; s.life -= dt; if (Math.hypot(s.x - p.x, s.z - p.z) < .7) { hp -= s.d; since = 0; spits.splice(i, 1); } else if (s.life <= 0) spits.splice(i, 1); }
-    for (let i = slams.length - 1; i >= 0; i--) { const s = slams[i]; if ((s.wait -= dt) <= 0) { if (Math.hypot(s.x - p.x, s.z - p.z) < s.r) { hp -= s.d; since = 0; } slams.splice(i, 1); } }
-    if (since > D.PLAYER.regenDelay) hp = Math.min(max, hp + D.PLAYER.regen * (max / D.PLAYER.hp) * dt);
-    if (hp <= 0) p.dead = true;
+// ── 聯動、護盾、大廳頭像 ──
+{
+  const me = newHero(200);
+  heal(me, .2); assert.equal(me.hp, 200); assert.equal(me.shield, 40, '滿血時回血變護盾');
+  assert.equal(mods(me).dmg, 1 + D.SHIELD.bonus, '有護盾火力提高');
+  assert.equal(hurt(me, 50), 10); assert.equal(me.hp, 190); assert.equal(me.shield, 0); assert.equal(mods(me).dmg, 1);
+  addShield(me, 9); assert.equal(me.shield, 200 * D.SHIELD.cap, '護盾有上限');
+  tick(me, D.SHIELD.time + .1); assert.equal(me.shield, 0, '護盾會過期');
+  me.since = 99; me.hp = 200; tick(me, 1); assert.equal(me.shield, 0, '自然回血不產生護盾');
+  for (const [id, w] of Object.entries(D.WEAPONS)) {
+    assert.ok(D.STATUS[w.combo.on] && w.combo.bonus > 0 && w.rank.length === 3, id);
+    const mob = { id: 1, stun: 0, slow: 0, mark: 0, [w.combo.on]: 1 }, st = D.weaponStats(id, 1);
+    const [on] = procHits([{ id: 1, dmg: 100 }], st, () => .99, [mob]), [off] = procHits([{ id: 1, dmg: 100 }], st, () => .99, [{ id: 1, stun: 0, slow: 0, mark: 0 }]);
+    assert.equal(on.combo, w.combo.on, id); assert.ok(Math.abs(on.dmg / off.dmg - 1 - w.combo.bonus) < 1e-9, id + ' 聯動加成');
   }
-  return { won, wave, coins, gems, secs: Math.round(t) };
+  for (const id of Object.keys(D.STATUS)) assert.ok(Object.values(D.PACKS).filter(p => D.SKILL_KEYS.some(k => p[k].st?.includes(id))).length >= 3, '每種狀態至少三個技能包做得到：' + id);
+  assert.deepEqual(D.comboRefs('mouse', { e: 'frost.s', s: 'amber.e', q: 'noise.q' }), ['frost.s']);
+  assert.equal(D.cleanSave({ face: ' <b>Anna ' }).face, 'bAnna');
+  assert.equal(D.cleanSave({}).face, undefined);
+  assert.equal(D.mergeSave({ face: 'Anna', at: 1 }, { at: 2 }).face, 'Anna');
+  assert.equal(D.mergeSave({ face: 'Anna', at: 2 }, { face: 'Noise', at: 1 }).face, 'Anna');
+  pass('聯動、護盾、大廳頭像');
 }
+// ── 養成進度模擬：不太會走位、完全不放技能的玩家打一章（模擬玩家在 arena.mjs）──
+const play = o => arenaPlay({ limit: 900, ...o });
 /** 單人從零開始一路打：每場打完把金幣全拿去升主武器，多的結晶點體魄 */
 function career(chapters, weapon = 'stapler', log = false) {
   let s = D.newSave(), secs = 0, runs = 0, seed = 100;

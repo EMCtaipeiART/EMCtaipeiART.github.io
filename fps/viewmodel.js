@@ -1,6 +1,6 @@
 // 第一人稱手上的立體武器：獨立的前景場景疊在畫面上。位置用螢幕像素配置，避開準心與操作鈕。
-import { createGun } from './guns.js?v=7';
-import { tierLook } from './data.js?v=7';
+import { createGun } from './guns.js?v=8';
+import { tierLook } from './data.js?v=8';
 const T = window.THREE;
 const FOV = 34, DEPTH = 3.2;
 // 每把槍在畫面上的相對大小

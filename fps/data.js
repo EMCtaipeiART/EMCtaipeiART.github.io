@@ -20,7 +20,15 @@ export const OBSTACLES = mirror([
 // 怪物出生門
 export const DOORS = [[0, -22.6], [0, 22.6], [-22.6, 0], [22.6, 0], [-22, -12], [22, 12], [12, -22], [-12, 22]];
 
-export const PLAYER = { hp: 200, speed: 6, radius: .45, regen: 10, regenDelay: 4, downTime: 12, reviveRange: 2.5, reviveTime: 2 };
+export const PLAYER = { hp: 200, speed: 6, radius: .45, regen: 6, regenDelay: 5, downTime: 12, reviveRange: 2.5, reviveTime: 2 };
+/** 護盾：招式回血超過上限的部分會變成護盾；有護盾時火力提高 */
+export const SHIELD = { cap: .6, time: 8, bonus: .25 };
+/** 怪物身上的狀態（聯動的材料）：招式附加狀態，武器打有那個狀態的怪會更痛 */
+export const STATUS = {
+  slow: { n: '緩速', c: '#7fd8ff', d: '怪物移動變慢' },
+  stun: { n: '定身', c: '#ffd166', d: '凍結或暈眩，怪物動不了' },
+  mark: { n: '標記', c: '#ff8fe0', d: '受到的傷害 +40%' },
+};
 export const WINDUP = .45;       // 近戰出手前的蓄力秒數（腳下亮紅圈，來得及跑開）
 export const MAX_ALIVE = 36;   // 場上同時最多幾隻（連線快照要塞得進一則訊息）
 
@@ -61,12 +69,12 @@ export const upgradeCost = lv => lv < 1 ? 0 : lv <= UPGRADE.length ? UPGRADE[lv 
 export const upgradeGems = lv => lv > 0 && lv % TIER_LV === 0 ? 3 + 2 * (lv / TIER_LV) : 0;
 
 export const WEAPONS = {
-  stapler: { name: '訂書機機槍', icon: '📌', price: 0, kind: 'bullet', dmg: 14, rate: 9, range: 20, color: 0xffd24a, desc: '穩定連射的機關槍，新手最好上手', m5: '雙排射擊', m10: '三排射擊' },
-  mouse: { name: '滑鼠雙槍', icon: '🖱️', price: 400, kind: 'bullet', dmg: 11, rate: 13, range: 18, color: 0x7fe3ff, desc: '射速超快，子彈會自己往附近的怪偏', m5: '子彈多穿透 1 隻', m10: '同時打兩個目標' },
-  shotgun: { name: '鍵盤霰彈槍', icon: '⌨️', price: 600, kind: 'shotgun', dmg: 22, rate: 2.1, range: 12, pellets: 8, cone: .34, color: 0xffffff, desc: '近距離一次轟一片，還能把怪震退', m5: '彈丸 +3', m10: '彈丸再 +3' },
-  ruler: { name: '直尺穿透槍', icon: '📏', price: 900, kind: 'pierce', dmg: 75, rate: 1.7, range: 32, pierce: 4, color: 0xffb000, desc: '一槍貫穿一整排，射程最遠', m5: '穿透 +3 隻', m10: '傷害再 +40%' },
-  phone: { name: '電話榴彈砲', icon: '☎️', price: 1400, kind: 'rocket', dmg: 75, rate: 1.2, range: 22, splash: 3.2, speed: 24, color: 0x6ff0c0, desc: '爆炸傷害，怪越擠越痛', m5: '爆炸範圍變大', m10: '落點再爆第二次' },
-  laser: { name: '簡報雷射筆', icon: '🔦', price: 2200, kind: 'beam', dmg: 13, rate: 12, range: 17, width: .35, color: 0xff4fd8, desc: '持續光束，貫穿路上所有怪', m5: '光束加粗', m10: '兩側多兩道光束' },
+  stapler: { name: '訂書機機槍', icon: '📌', price: 0, kind: 'bullet', dmg: 16.3, rate: 9, range: 20, color: 0xffd24a, desc: '穩定連射的機關槍，新手最好上手', m5: '雙排射擊', m10: '三排射擊', combo: { on: 'mark', bonus: .35 }, rank: [4, 3, 3] },
+  mouse: { name: '滑鼠雙槍', icon: '🖱️', price: 400, kind: 'bullet', dmg: 11.8, rate: 13, range: 18, color: 0x7fe3ff, desc: '射速超快，子彈會自己往附近的怪偏', m5: '子彈多穿透 1 隻', m10: '同時打兩個目標', combo: { on: 'slow', bonus: .35 }, rank: [4, 3, 3] },
+  shotgun: { name: '鍵盤霰彈槍', icon: '⌨️', price: 600, kind: 'shotgun', dmg: 20, rate: 2.1, range: 12, pellets: 8, cone: .34, color: 0xffffff, desc: '近距離一次轟一片，還能把怪震退', m5: '彈丸 +3', m10: '彈丸再 +3', combo: { on: 'stun', bonus: .5 }, rank: [5, 3, 1] },
+  ruler: { name: '直尺穿透槍', icon: '📏', price: 900, kind: 'pierce', dmg: 75, rate: 1.7, range: 32, pierce: 4, color: 0xffb000, desc: '一槍貫穿一整排，射程最遠', m5: '穿透 +3 隻', m10: '傷害再 +40%', combo: { on: 'stun', bonus: .45 }, rank: [3, 4, 5] },
+  phone: { name: '電話榴彈砲', icon: '☎️', price: 1400, kind: 'rocket', dmg: 75, rate: 1.2, range: 22, splash: 3.2, speed: 24, color: 0x6ff0c0, desc: '爆炸傷害，怪越擠越痛', m5: '爆炸範圍變大', m10: '落點再爆第二次', combo: { on: 'slow', bonus: .35 }, rank: [2, 5, 4] },
+  laser: { name: '簡報雷射筆', icon: '🔦', price: 2200, kind: 'beam', dmg: 13, rate: 12, range: 17, width: .35, color: 0xff4fd8, desc: '持續光束，貫穿路上所有怪', m5: '光束加粗', m10: '兩側多兩道光束', combo: { on: 'mark', bonus: .3 }, rank: [3, 5, 2] },
 };
 
 /** 某把武器在某等級的實際數值 */
@@ -94,39 +102,43 @@ export function weaponDps(id, lv) {
 // ───────── 技能：買技能包解鎖三招，三顆鈕可以跨包自由搭配，每招可再升級 ─────────
 export const PACKS = {
   noise: { name: '截稿狂熱', icon: '⚡', price: 0, desc: '衝刺與爆發火力',
-    e: { n: '閃身步', icon: '💨', cd: 5, d: '往移動方向急衝一段' },
+    e: { n: '閃身步', icon: '💨', cd: 5, d: '急衝一段並短暫無敵，原地的怪緩速，接著 3 秒射速提高', up: '持續時間', st: ['slow'] },
     s: { n: '咖啡因', icon: '☕', cd: 12, d: '6 秒內移速與射速提高', up: '持續時間' },
     q: { n: '截稿狂暴', icon: '🔥', d: '8 秒內射速 ×1.6、傷害 ×1.4', up: '持續時間' } },
   machi: { name: '責任壁壘', icon: '🛡️', price: 600, desc: '擋怪、衝撞、震地',
-    e: { n: '壁壘泡泡', icon: '🫧', cd: 12, d: '原地撐起泡泡 6 秒，怪物進不來，裡面的人回血', up: '持續時間與回血' },
-    s: { n: '衝鋒', icon: '🐂', cd: 8, d: '向前猛衝撞飛路上的怪，並回復 40% 血量', up: '衝撞傷害', atk: true },
-    q: { n: '震地', icon: '💥', d: '周圍 8 公尺重創並暈眩 1.5 秒', up: '傷害', atk: true } },
+    e: { n: '壁壘泡泡', icon: '🫧', cd: 12, d: '原地撐起泡泡 6 秒，怪進不來還會緩速，裡面的人回血', up: '持續時間與回血', st: ['slow'] },
+    s: { n: '衝鋒', icon: '🐂', cd: 8, d: '向前猛衝撞暈路上的怪，並回復 30% 血量', up: '衝撞傷害', atk: true, st: ['stun'] },
+    q: { n: '震地', icon: '💥', d: '周圍 8 公尺重創並暈眩 2 秒', up: '傷害', atk: true, st: ['stun'] } },
   anna: { name: '精準標記', icon: '🎯', price: 700, desc: '標記弱點與鎖定射擊',
-    e: { n: '彈跳', icon: '🦘', cd: 6, d: '朝移動方向的反方向跳開並回血', up: '回血量' },
-    s: { n: '標記', icon: '🔍', cd: 12, d: '附近的怪被標記 6 秒，受到傷害 +40%', up: '持續時間' },
-    q: { n: '鎖頭', icon: '👁️', d: '6 秒內子彈自動鎖定、傷害 ×1.8', up: '持續時間' } },
-  amber: { name: '茶歇補給', icon: '🍵', price: 700, desc: '補血與鼓舞全隊',
-    e: { n: '治療光環', icon: '💚', cd: 14, d: '5 秒內持續治療身邊的人（含自己）', up: '持續時間與回血' },
-    s: { n: '加油鼓舞', icon: '📣', cd: 12, d: '附近的人 6 秒內移速與射速提高', up: '持續時間' },
-    q: { n: '茶歇回復', icon: '🫖', d: '全隊回滿血，倒下的人立刻站起來' } },
+    e: { n: '彈跳', icon: '🦘', cd: 6, d: '往反方向跳開並回血，標記原地附近的怪', up: '回血量', st: ['mark'] },
+    s: { n: '標記', icon: '🔍', cd: 12, d: '附近的怪被標記 6 秒，受到傷害 +40%', up: '持續時間', st: ['mark'] },
+    q: { n: '鎖頭', icon: '👁️', d: '7 秒內子彈自動鎖定、傷害 ×1.8，打中就標記', up: '持續時間', st: ['mark'] } },
+  amber: { name: '茶歇補給', icon: '🍵', price: 700, desc: '補血、護盾與鼓舞全隊',
+    e: { n: '治療光環', icon: '💚', cd: 14, d: '5 秒內持續治療身邊的人，回滿後變護盾', up: '持續時間與回血' },
+    s: { n: '加油鼓舞', icon: '📣', cd: 12, d: '附近的人獲得護盾，6 秒內移速與射速提高', up: '持續時間與護盾' },
+    q: { n: '茶歇回復', icon: '🫖', d: '全隊回滿血加護盾、傷害提高，倒下的人立刻站起來', up: '護盾與時間' } },
   leona: { name: '電話客服', icon: '📞', price: 800, desc: '追蹤攻擊與保命',
-    e: { n: '療癒訊號', icon: '📡', cd: 7, d: '發射追蹤訊號打最近的 5 隻怪，打中自己回血', up: '傷害與回血', atk: true },
-    s: { n: '不再占線', icon: '✨', cd: 10, d: '瞬移到隊友身邊（單人則脫離怪群），2.5 秒無敵', up: '回血量' },
-    q: { n: '全頻道廣播', icon: '📢', d: '復活倒下的人，全隊獲得護盾', up: '護盾量' } },
+    e: { n: '療癒訊號', icon: '📡', cd: 8, d: '追蹤訊號打最近的 5 隻怪並標記，自己回血', up: '傷害與回血', atk: true, st: ['mark'] },
+    s: { n: '不再占線', icon: '✨', cd: 10, d: '瞬移脫離（連線時到隊友身邊）、短暫無敵並回血，原地的怪緩速', up: '回血量', st: ['slow'] },
+    q: { n: '全頻道廣播', icon: '📢', d: '復活倒下的人、全隊護盾與射速提高，震暈周圍的怪', up: '護盾量', st: ['stun'] } },
   copy: { name: '影印分身', icon: '🖨️', price: 900, desc: '誘敵、地雷與分身',
-    e: { n: '影印分身', icon: '👥', cd: 11, d: '放出分身吸引怪物，6 秒後爆炸', up: '爆炸傷害', atk: true },
-    s: { n: '紙花地雷', icon: '🎉', cd: 10, d: '腳邊撒下 3 顆地雷，怪踩到就爆', up: '爆炸傷害', atk: true },
-    q: { n: '分身大軍', icon: '🪖', d: '兩個分身跟著你開火 9 秒', up: '傷害與時間', atk: true } },
+    e: { n: '影印分身', icon: '👥', cd: 11, d: '放出分身吸引怪物，6 秒後爆炸震暈', up: '爆炸傷害', atk: true, st: ['stun'] },
+    s: { n: '紙花地雷', icon: '🎉', cd: 10, d: '腳邊撒下 3 顆地雷，踩到就爆並緩速', up: '爆炸傷害', atk: true, st: ['slow'] },
+    q: { n: '分身大軍', icon: '🪖', d: '兩個分身跟著你開火 9 秒，打中就標記', up: '傷害與時間', atk: true, st: ['mark'] } },
   frost: { name: '冷氣極寒', icon: '❄️', price: 1100, desc: '凍結與緩速控場',
-    e: { n: '冰咖啡', icon: '🧊', cd: 8, d: '砸向最近的怪群，範圍內凍結 2 秒', up: '傷害', atk: true },
-    s: { n: '冷氣屏障', icon: '🌬️', cd: 13, d: '6 秒內身邊的怪緩速並持續受傷', up: '傷害與時間', atk: true },
-    q: { n: '全場冷氣', icon: '🥶', d: '全場怪物凍結 4 秒並受傷', up: '傷害', atk: true } },
+    e: { n: '冰咖啡', icon: '🧊', cd: 8, d: '砸向最近的怪群，範圍內凍結 2.5 秒', up: '傷害', atk: true, st: ['stun'] },
+    s: { n: '冷氣屏障', icon: '🌬️', cd: 13, d: '6 秒內身邊的怪緩速並持續受傷', up: '傷害與時間', atk: true, st: ['slow'] },
+    q: { n: '全場冷氣', icon: '🥶', d: '全場怪物凍結 4 秒並受傷', up: '傷害', atk: true, st: ['stun'] } },
   build: { name: '工程支援', icon: '🔧', price: 1300, desc: '砲台、磁吸與空投',
-    e: { n: '投影砲台', icon: '📽️', cd: 15, d: '架設砲台 12 秒，自動射擊附近的怪', up: '傷害與時間', atk: true },
-    s: { n: '磁吸滑鼠墊', icon: '🧲', cd: 11, d: '把周圍的怪吸到前方一點並造成傷害', up: '傷害', atk: true },
-    q: { n: '空降便當', icon: '🍱', d: '3 秒內便當轟炸全場的怪', up: '傷害', atk: true } },
+    e: { n: '投影砲台', icon: '📽️', cd: 15, d: '架設砲台 12 秒自動射擊，打中就標記', up: '傷害與時間', atk: true, st: ['mark'] },
+    s: { n: '磁吸滑鼠墊', icon: '🧲', cd: 11, d: '把周圍的怪吸成一團、暈住並造成傷害', up: '傷害', atk: true, st: ['stun'] },
+    q: { n: '空降便當', icon: '🍱', d: '3 秒內便當轟炸全場，打中的怪緩速', up: '傷害', atk: true, st: ['slow'] } },
 };
 export const SKILL_KEYS = ['e', 's', 'q'];
+/** 這三招裡有哪幾招能替這把武器製造聯動狀態 */
+export const comboRefs = (weapon, slots) => { const on = WEAPONS[weapon]?.combo.on; return SKILL_KEYS.map(k => slots?.[k]).filter(ref => skillOf(ref)?.def.st?.includes(on)); };
+/** 平衡用的招式傷害倍率：數字由 fps/balance.mjs 量出來後調整（沒列的是 1） */
+export const TUNE = { 'leona.e': .55, 'build.e': .74, 'frost.s': 2.2, 'copy.s': 1.65, 'frost.e': 1.2, 'machi.q': 1.2 };
 export const SKILL_MAX = 30;
 /** 技能代號是「包.招」，例如 'frost.s' */
 export function skillOf(ref) {
@@ -251,6 +263,8 @@ export function progressDaily(save, add, day = dayKey()) {
 // ───────── 紀錄（金幣、結晶、武器、技能、能力、章節）─────────
 // 只記「累計賺到多少」和「擁有什麼」，目前金幣／結晶＝累計－花掉的；兩台裝置合併時不會互相蓋掉。
 export const newSave = () => ({ v: 2, earned: 0, gems: 0, lv: { stapler: 1 }, packs: ['noise'], w: 'stapler', p: 'noise', sl: { e: 'noise.e', s: 'noise.s', q: 'noise.q' }, sk: {}, tal: {}, ch: 0, t: 0, best: 0, kills: 0, d: freshDaily(''), at: 0 });
+/** 大廳頭像用的角色名字 */
+export const cleanFace = v => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f<>&"]/g, '').trim().slice(0, 24) : '';
 /** 三顆鈕裝的招式：要是自己有的包；大招鈕只能放大招，另外兩顆只能放一般招式且不重複 */
 function cleanSlots(raw, packs, fallback) {
   const out = {}, base = packs.includes(fallback) ? fallback : 'noise';
@@ -278,6 +292,7 @@ export function cleanSave(raw) {
   for (const id of Object.keys(TALENTS)) { const l = num(raw.tal?.[id], TALENTS[id].max); if (l) s.tal[id] = l; }
   const d = raw.d;
   if (d && /^\d{4}-\d{2}-\d{2}$/.test(d.day)) s.d = { day: d.day, k: num(d.k, 1e9), c: num(d.c, 1e6), b: num(d.b, 1e6), got: num(d.got, 255) };
+  const face = cleanFace(raw.face); if (face) s.face = face;
   return s;
 }
 export function spent(s) {
@@ -307,6 +322,7 @@ export function mergeSave(a, b) {
   // 較新的那份如果是舊版遊戲存的（沒有技能欄位），保留另一份的搭配
   const raw = newer === b ? [slotsB, slotsA] : [slotsA, slotsB];
   out.sl = cleanSlots(raw[0] || raw[1] || older.sl, out.packs, out.p);
+  if (!out.face && older.face) out.face = older.face;
   return out;
 }
 /** 買東西／升級／換裝。arg：upgrade 的 'max'、slot 的按鈕代號。成功回傳新紀錄，失敗回傳字串原因 */

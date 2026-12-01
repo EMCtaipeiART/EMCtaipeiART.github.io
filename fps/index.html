@@ -152,10 +152,7 @@ details summary{cursor:pointer;font-size:13px;font-weight:800;color:var(--dim)}
 .item li span{color:var(--dim);font-size:11px;line-height:1.4}
 .acts{display:flex;gap:8px;margin-top:auto;padding-top:3px}.acts .btn{flex:1;padding:7px 8px;font-size:13px}
 
-/* ───── 排行榜、結算、設定 ───── */
-.rank{display:grid;grid-template-columns:28px 1fr auto;column-gap:8px;align-items:center;background:var(--panel2);border:2px solid var(--line);border-radius:10px;padding:7px 10px;margin-bottom:6px}
-.rank i{grid-row:span 2;font-style:normal;font-weight:900;font-size:17px;color:var(--gold)}.rank span{font-size:12px;font-weight:800}.rank small{grid-column:2/4;font-size:11px;color:var(--dim)}
-.rank.mine{border-color:var(--acc)}
+/* ───── 結算、設定 ───── */
 .empty{text-align:center;color:var(--dim);font-size:13px}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
 .stats div{background:var(--panel2);border:2px solid var(--line);border-radius:12px;padding:8px 4px}
@@ -228,9 +225,6 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 .item li kbd{grid-column:2;grid-row:span 2;line-height:1.3}
 .item li>b,.item li>span{grid-column:3}
 .item .acts{border-top:1px solid var(--line);padding-top:10px}
-.rank{border-width:1px;grid-template-columns:28px minmax(0,1fr) auto;gap:5px 8px}
-.rank>b{overflow-wrap:anywhere}.rank-loadout{display:flex;gap:6px 14px;flex-wrap:wrap}.rank-loadout .art-label{font-size:11px}
-.rank .art{width:30px;height:30px}.rank.mine{box-shadow:inset 3px 0 var(--acc)}
 .stats{gap:6px}.stats div{border-width:1px;background:var(--panel);padding:12px 3px}.stats b{color:var(--gold);font-variant-numeric:tabular-nums}.stats span{display:block;margin-top:4px}
 .stats .result-coin{width:28px;height:28px;margin-bottom:2px}
 #over .stats div{display:flex;flex-direction:column;align-items:center;justify-content:center}
@@ -270,7 +264,6 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
   #bnT{font-size:24px}#bnS{font-size:13px}#banner.on #bnT{padding:7px 18px}
   #shopList{grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:10px}
   .item{padding:12px}.ih .big{width:76px;height:76px}
-  .rank{grid-template-columns:24px minmax(0,1fr);padding:8px}.rank>span{grid-column:2}.rank small{grid-column:2}.rank i{grid-row:1/4}
   .opt{font-size:13px;padding:7px 0}
 }
 @media (orientation:landscape) and (max-height:520px){
@@ -299,7 +292,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
   #toast{bottom:auto;top:30%}
 }
 </style>
-<link rel="stylesheet" href="polish.css?v=7">
+<link rel="stylesheet" href="polish.css?v=8">
 </head>
 <body>
 <canvas id="c3"></canvas>
@@ -321,7 +314,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
   <canvas id="radar" width="200" height="200"></canvas>
   <div id="bottom">
     <div id="weaponTag" class="chip"></div>
-    <div id="hpBox"><i id="hpFill"></i><span id="hpN">200</span></div>
+    <div id="hpBox"><i id="hpFill"></i><i id="shFill"></i><span id="hpN">200</span></div>
   </div>
   <div id="skills">
     <button type="button" class="sk" id="sk-e"><span class="ic"></span><span class="nm"></span><i class="sw"></i><span class="ct"></span><kbd>E</kbd></button>
@@ -339,7 +332,13 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 
 <div class="over" id="menu">
   <div class="card">
-    <div class="menu-hero" id="menuHero"><div><p>集結同事・突破重圍</p><h1><span class="sr-only">辦公室槍戰</span></h1></div><div class="hero-actions"><button type="button" class="btn ghost" id="boardB">排行榜</button><button type="button" class="x" id="exitB" aria-label="離開">✕</button></div></div>
+    <div class="stage">
+      <div class="menu-hero" id="menuHero"><div><p>集結同事・突破重圍</p><h1><span class="sr-only">辦公室槍戰</span></h1></div><div class="hero-actions"><button type="button" class="x" id="exitB" aria-label="離開">✕</button></div></div>
+      <section class="hall" aria-label="大廳">
+        <div class="hall-head"><b>大廳</b><small id="hallNote">讀取中…</small><button type="button" class="pill" id="boardB">全部玩家</button></div>
+        <div id="hallList"></div>
+      </section>
+    </div>
     <div class="col">
       <p class="sub">一章 5 波、第 5 波魔王，一場大約 4 分鐘。武器可以一直升級，越後面賺越多。<span id="mBest"></span></p>
       <div class="me">
@@ -382,6 +381,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
           <li><b>魔王結晶</b>（打魔王、首次通關、每日任務）用來每 10 級突破武器、解鎖能力</li>
           <li>打不過就回前面的章節賺金幣，升級後再挑戰</li>
           <li>地上出現<b>紅圈</b>代表怪物要出手，快跑開</li>
+          <li><b>聯動</b>：招式會讓怪<b>緩速</b>（藍色）、<b>定身</b>（黃色）、<b>標記</b>（粉紅色，受傷 +40%）；每把武器打其中一種特別痛，傷害數字會寫「連動」</li>
+          <li><b>護盾</b>：招式回血超過滿血的部分變成金色護盾（也可能直接給盾），有護盾時傷害 +25%</li>
         </ul>
       </details>
     </div>
@@ -426,7 +427,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 
 <div class="over" id="board" hidden>
   <div class="card">
-    <div class="head"><h2>排行榜</h2><button type="button" class="x" id="boardX" aria-label="關閉">✕</button></div>
+    <div class="head"><h2 id="boardTitle">大廳</h2><button type="button" class="x" id="boardX" aria-label="關閉">✕</button></div>
     <div id="boardList"></div>
   </div>
 </div>
@@ -434,6 +435,6 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 <div id="lock" hidden><div>點一下畫面開始瞄準<span>WASD 移動・E／Shift／Q 技能・B 商店・Esc 暫停</span></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script type="module" src="game.js?v=7"></script>
+<script type="module" src="game.js?v=8"></script>
 </body>
 </html>

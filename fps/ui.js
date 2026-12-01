@@ -1,6 +1,6 @@
 // 畫面小零件：主程式與商店共用。
-import { WEAPONS, skillOf, tierOf, fmt } from './data.js?v=7';
-import { artImage } from './art.js?v=7';
+import { WEAPONS, STATUS, skillOf, tierOf, fmt } from './data.js?v=8';
+import { artImage } from './art.js?v=8';
 
 export const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 // 圖示旁已有名稱時使用空 alt，避免螢幕閱讀器重複朗讀。
@@ -15,6 +15,8 @@ export const coinLabel = amount => { const node = el('span', 'coin'); node.appen
 export const gemLabel = amount => { const node = el('span', 'gem'); node.append(artImage('gem'), fmt(amount)); return node; };
 export const lvText = lv => { const tier = tierOf(lv); return `Lv${lv}${tier ? ` ★${tier}` : ''}`; };
 export const weaponLabel = p => artLabel('span', '', 'weapon', p.w, `${WEAPONS[p.w].name} ${lvText(p.lv)}`);
+/** 狀態小標籤（緩速／定身／標記）。hot＝手上的武器剛好吃這個狀態 */
+export const statusTag = (id, hot = false) => { const t = el('i', 'st st-' + id + (hot ? ' hot' : ''), STATUS[id].n + (hot ? '・連動' : '')); t.title = STATUS[id].d; return t; };
 /** 三顆鈕裝的招式，用小圖排一列 */
 export const skillIcons = refs => {
   const node = el('span', 'skill-icons');

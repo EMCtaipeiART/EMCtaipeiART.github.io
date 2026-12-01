@@ -1,9 +1,10 @@
 // 商店：武器升級與突破、技能搭配與升級、用結晶解鎖能力。規則都在 data.js 的 shop()。
-import * as D from './data.js?v=7';
-import { artImage } from './art.js?v=7';
-import { el, coinLabel, gemLabel, lvText } from './ui.js?v=7';
+import * as D from './data.js?v=8';
+import { artImage } from './art.js?v=8';
+import { el, coinLabel, gemLabel, lvText, statusTag } from './ui.js?v=8';
 
-const { WEAPONS, PACKS, TALENTS, SKILL_KEYS, TIER_LV, SKILL_MAX, fmt } = D;
+const { WEAPONS, PACKS, TALENTS, STATUS, SKILL_KEYS, TIER_LV, SKILL_MAX, fmt } = D;
+const RANKS = ['單體', '群體', '射程'];
 const $ = id => document.getElementById(id);
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 
@@ -43,11 +44,22 @@ export function createShop({ store, sfx, toast, touch, changed }) {
     // 這一階的 10 格進度
     const meter = el('div', 'meter');
     for (let i = 1; i <= TIER_LV; i++) meter.append(el('i', (lv && tier * TIER_LV + i <= lv ? 'on' : '') + (i === TIER_LV || (!tier && i === 5) ? ' star' : '')));
-    const at = lv || 1, dps = el('p', 'dps', `單體火力 ${fmt(D.weaponDps(id, at))}${lv && lv < D.MAX_LV ? ` → ${fmt(D.weaponDps(id, lv + 1))}` : ''}${['pierce', 'rocket', 'beam'].includes(w.kind) ? '（一次打多隻）' : ''}`);
+    const at = lv || 1, per = n => fmt(D.weaponStats(id, n).dmg);
+    const dps = el('p', 'dps', `${w.kind === 'shotgun' ? '每顆' : '每發'}傷害 ${per(at)}${lv && lv < D.MAX_LV ? ` → 升級後 ${per(lv + 1)}` : ''}`);
+    // 三項強弱各 5 顆，和這把怕什麼狀態
+    const ratings = el('div', 'ratings');
+    RANKS.forEach((name, i) => {
+      const row = el('span'), dots = el('u'); for (let n = 0; n < 5; n++) dots.append(el('i', n < w.rank[i] ? 'on' : ''));
+      dots.setAttribute('aria-label', `${w.rank[i]}／5`); row.append(el('b', '', name), dots); ratings.append(row);
+    });
+    const ready = D.comboRefs(id, save.sl).map(ref => D.skillOf(ref).def.n);
+    const combo = el('div', 'combo-box' + (ready.length ? ' ready' : ''));
+    const line = el('span', ''); line.append('打', statusTag(w.combo.on), `的怪 傷害 +${Math.round(w.combo.bonus * 100)}%`);
+    combo.append(line, el('small', '', ready.length ? `目前搭配可觸發：${ready.join('、')}` : `目前三招都上不了「${STATUS[w.combo.on].n}」，到「技能」換一招`));
     const perks = el('p', 'miles', tier ? `★${tier} 效果：${D.tierPerk(tier)}` : `Lv5 ${w.m5}　Lv${TIER_LV} ${w.m10}`);
     const nextAt = (tier + 1) * TIER_LV;
     const goal = el('p', 'miles', `Lv${nextAt} 之後可突破 ★${tier + 1}：換外型、傷害大增、${D.tierPerk(tier + 1)}`);
-    card.append(meter, dps, perks, goal);
+    card.append(ratings, combo, meter, dps, perks, goal);
     const acts = el('div', 'acts');
     if (!lv) acts.append(button('購買', 'gold', () => act('weapon', id), { disabled: money < w.price, cost: w.price }));
     else {
@@ -71,9 +83,11 @@ export function createShop({ store, sfx, toast, touch, changed }) {
     for (const k of SKILL_KEYS) {
       const s = D.skillOf(save.sl[k]), cell = el('div', 'slot-now');
       const text = el('div'); text.append(el('small', '', slotName(k)), el('b', '', s.def.n), el('span', '', `Lv${save.sk[s.ref] || 1}`));
-      cell.append(artImage('skill', s.pk, s.k), text); row.append(cell);
+      const tags = el('p', 'tags'); for (const id of s.def.st || []) tags.append(statusTag(id, id === WEAPONS[save.w].combo.on));
+      text.append(tags); cell.append(artImage('skill', s.pk, s.k), text); row.append(cell);
     }
-    box.append(row);
+    const on = WEAPONS[save.w].combo.on, ready = D.comboRefs(save.w, save.sl).map(ref => D.skillOf(ref).def.n);
+    box.append(row, el('p', 'combo-note', ready.length ? `聯動：${ready.join('、')}上「${STATUS[on].n}」→ ${WEAPONS[save.w].name}傷害 +${Math.round(WEAPONS[save.w].combo.bonus * 100)}%` : `手上的${WEAPONS[save.w].name}怕「${STATUS[on].n}」，裝一招能上${STATUS[on].n}的技能會強很多`));
     return box;
   }
   function packCard(save, money, [id, p]) {
@@ -85,7 +99,8 @@ export function createShop({ store, sfx, toast, touch, changed }) {
       const ref = `${id}.${k}`, def = p[k], lv = save.sk[ref] || 1, li = el('li');
       const info = el('div', 'skill-info');
       const name = el('b', '', def.n); name.append(el('em', '', (k === 'q' ? '大招' : '招式') + (own ? ` Lv${lv}` : '')));
-      info.append(name, el('span', '', def.d), el('span', 'now', D.skillSummary(ref, lv)));
+      const tags = el('p', 'tags'); for (const st of def.st || []) tags.append(statusTag(st, st === WEAPONS[save.w].combo.on));
+      info.append(name, el('span', '', def.d), tags, el('span', 'now', D.skillSummary(ref, lv)));
       li.append(artImage('skill', id, k, '', 'skill-preview'), info);
       if (own) {
         const acts = el('div', 'skill-acts');
