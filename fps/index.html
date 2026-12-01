@@ -12,7 +12,7 @@ document.addEventListener('touchmove',function(e){if(e.touches.length>1&&e.cance
 try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <style>
 :root{--bg:#0b1d15;--panel:#163a2a;--panel2:#1d4a36;--line:#2f6b4f;--line2:#4f9a74;--ink:#eafff2;--dim:#9cc5ae;--acc:#5fe08a;--gold:#ffd166;--red:#ff6b5e;--on-acc:#062014;--veil:rgba(5,18,12,.72);--hud:rgba(11,29,21,.78)}
-:root[data-theme=light]{--bg:#eaf5ee;--panel:#d0e8da;--panel2:#ffffff;--line:#86bfa0;--line2:#4f9a74;--ink:#0d2a1c;--dim:#4a7660;--acc:#1c9a52;--gold:#8a5300;--red:#c9342a;--on-acc:#ffffff;--veil:rgba(214,236,224,.8);--hud:rgba(234,245,238,.86)}
+:root[data-theme=light]{--bg:#eaf5ee;--panel:#d0e8da;--panel2:#d0e8da;--line:#86bfa0;--line2:#4f9a74;--ink:#0d2a1c;--dim:#4a7660;--acc:#1c9a52;--gold:#8a5300;--red:#c9342a;--on-acc:#ffffff;--veil:rgba(214,236,224,.8);--hud:rgba(234,245,238,.86)}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 [hidden]{display:none!important}
@@ -27,7 +27,7 @@ button,input{font:inherit;color:inherit;touch-action:manipulation}
 .btn.pulse{animation:pulse .8s infinite alternate}
 @keyframes pulse{to{box-shadow:0 0 0 4px rgba(95,224,138,.4)}}
 .coin{display:inline-flex;align-items:center;gap:5px;font-weight:900;color:var(--gold);font-variant-numeric:tabular-nums}
-.coin::before{content:'';width:.9em;height:.9em;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3c4,#ffcb45 55%,#c9860a);border:1px solid #8a5300}
+.coin .art{width:1.4em;height:1.4em;flex:none}
 
 /* ───── 遊戲中畫面 ───── */
 #hud{position:fixed;inset:0;pointer-events:none;z-index:5}
@@ -52,15 +52,20 @@ button,input{font:inherit;color:inherit;touch-action:manipulation}
 #hpBox span{position:relative;display:block;text-align:center;font-size:13px;font-weight:900;line-height:20px;color:#fff;text-shadow:0 0 4px #000,0 1px 2px #000}
 #hpBox.low{border-color:var(--red)}#hpBox.low #hpFill{background:var(--red)}
 #skills{position:absolute;right:calc(18px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:flex-end}
-.sk{pointer-events:auto;position:relative;width:66px;height:66px;border-radius:50%;border:2px solid var(--line);background:var(--hud);padding:0;cursor:pointer;touch-action:none}
-.sk .sw{position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(0,0,0,.62) calc(var(--p,0)*360deg),transparent 0)}
-.sk .ic{display:block;font-size:26px;line-height:34px;margin-top:6px}
-.sk .nm{display:block;font-size:10px;font-weight:800;white-space:nowrap}
-.sk .ct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:900;color:#fff;text-shadow:0 0 4px #000}
-.sk kbd{position:absolute;top:-6px;left:50%;transform:translateX(-50%);font:800 10px/1 system-ui;background:var(--panel2);border:1px solid var(--line2);border-radius:6px;padding:2px 5px}
-.sk.ready{border-color:var(--acc);box-shadow:0 0 10px rgba(95,224,138,.6)}
-#sk-q{width:76px;height:76px}#sk-q .ic{margin-top:11px}#sk-q.ready{border-color:var(--gold);box-shadow:0 0 14px #ffb000;animation:ult .6s infinite alternate}
-@keyframes ult{to{transform:scale(1.07)}}
+/* 徽章本身就是按鈕；遮罩只蓋內圓，不另加外框。 */
+.sk{pointer-events:auto;position:relative;width:76px;height:76px;flex:none;border:0;border-radius:50%;background:transparent;padding:0;cursor:pointer;touch-action:manipulation;isolation:isolate;transition:transform .12s}
+.sk .ic{display:block;width:100%;height:100%;filter:drop-shadow(0 2px 3px #04150c)}
+.sk .ic .art{width:100%;height:100%}
+.sk .sw{position:absolute;inset:8%;border-radius:50%;background:conic-gradient(rgba(2,12,8,.8) calc(var(--p,0)*360deg),transparent 0);pointer-events:none}
+.sk .nm{position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);font-size:11px;font-weight:900;white-space:nowrap;color:#fff;line-height:16px;text-shadow:0 1px 2px #04150c,1px 0 2px #04150c,-1px 0 2px #04150c,0 -1px 2px #04150c}
+.sk .ct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:23px;font-weight:900;color:#fff;text-shadow:0 2px 3px #000,0 0 5px #000;pointer-events:none}
+.sk kbd{position:absolute;top:-6px;left:50%;transform:translateX(-50%);font:800 11px/1 system-ui;background:var(--panel);color:var(--ink);border:1px solid var(--line2);border-radius:5px;padding:3px 6px}
+.sk.ready .ic{filter:drop-shadow(0 0 6px #5fe08a)}
+#sk-q{width:94px;height:94px}
+#sk-q.ready .ic{animation:ultGlow 1.4s ease-in-out infinite alternate}
+.sk:active,.sk.pressed{transform:scale(.9)}
+.sk:focus-visible{outline:2px solid var(--ink);outline-offset:5px}
+@keyframes ultGlow{from{filter:drop-shadow(0 0 4px #ffd166)}to{filter:drop-shadow(0 0 11px #ffb000) brightness(1.12)}}
 html.touch .sk kbd{display:none}
 #xh{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 4px #000,inset 0 0 4px #000}
 #xh::after{content:'';position:absolute;left:7px;top:7px;width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:0 0 3px #000}
@@ -164,42 +169,143 @@ html.touch .desk-only{display:none}
 
 .col{display:flex;flex-direction:column;gap:12px;min-width:0}
 
-/* ───── 橫放手機、直放手機（放最後才蓋得掉上面） ───── */
-@media (orientation:landscape) and (max-height:520px){
-  .card{width:min(760px,100%);gap:9px;padding:13px}
-  #menu .card{display:grid;grid-template-columns:1fr 1fr;align-items:start;column-gap:16px}
-  #menu .head{grid-column:1/3}
-  .col{gap:8px}
-  #banner{top:16%}#bnT{font-size:24px}
+/* ───── 金屬徽章介面 ───── */
+.art{display:inline-block;object-fit:contain;vertical-align:middle;flex-shrink:0;pointer-events:none;-webkit-user-drag:none;-webkit-touch-callout:none;user-select:none}
+.art-label{display:inline-flex;align-items:center;gap:6px;min-width:0;vertical-align:middle}
+.art-label>.art{width:28px;height:28px}
+.art-name{min-width:0;overflow-wrap:anywhere}
+button{transition:border-color .15s,background-color .15s,transform .12s}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.btn:active:not(:disabled),.slot:active,.pill:active{transform:translateY(1px)}
+.btn{box-shadow:inset 0 1px rgba(255,255,255,.1)}
+.btn.main{background:linear-gradient(160deg,var(--acc),var(--acc));letter-spacing:.08em}
+.over{overflow-x:hidden;overscroll-behavior:contain;padding-left:calc(16px + env(safe-area-inset-left));padding-right:calc(16px + env(safe-area-inset-right))}
+.card{flex-shrink:0;min-width:0;border:1px solid var(--line2);background:linear-gradient(145deg,var(--panel2),var(--panel) 65%);box-shadow:inset 0 1px rgba(255,255,255,.15),0 12px 32px rgba(0,0,0,.16);padding:20px;gap:16px}
+.card>.head{position:sticky;top:0;z-index:2;background:var(--panel);padding-bottom:12px;border-bottom:1px solid var(--line2)}
+.head h2{color:var(--ink);letter-spacing:.05em;overflow-wrap:anywhere;min-width:0}
+.x{border-width:1px;align-self:flex-start}
+#menu{background:radial-gradient(ellipse at top,var(--panel2),var(--veil) 70%)}
+#menu .card{width:min(560px,100%)}
+#menu .menu-hero{position:relative;isolation:isolate;display:flex;align-items:flex-end;height:224px;margin:-20px -20px 0;padding:22px;overflow:hidden;border-radius:17px 17px 0 0;border-bottom:1px solid var(--gold);grid-column:1/-1}
+.cover-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 48%;z-index:-2}
+.menu-hero::after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,rgba(3,16,10,.94),rgba(3,16,10,0) 75%);z-index:-1}
+.menu-hero h1{font-size:38px;font-weight:1000;letter-spacing:.08em;color:#fff;margin:3px 0 0;line-height:1.2;text-shadow:0 2px 0 #04150c,0 4px 12px #04150c}
+.menu-hero p{margin:0;color:#fff;font-size:11px;font-weight:800;letter-spacing:.22em;text-shadow:0 1px 3px #04150c}
+.hero-actions{position:absolute;top:12px;right:12px;display:flex;gap:8px;align-items:center}
+.hero-actions .btn,.hero-actions .x{background:rgba(11,29,21,.9);color:#fff;border:1px solid #4f9a74;text-shadow:0 1px 2px #04150c}
+.me{padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.skin canvas{background:radial-gradient(ellipse at 50% 75%,var(--line2),transparent 68%);border-radius:12px}
+.money{padding:6px 2px}.money small{max-width:65%}
+.slot{border-width:1px;background:var(--panel);padding:10px}
+.slot b.art-label{display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:14px}
+.slot b>.art{width:68px;height:68px;align-self:center;filter:drop-shadow(0 2px 3px rgba(0,0,0,.2))}
+.slot span.art-name{font-size:inherit;color:var(--ink);font-weight:900;margin:0}
+.slot>span{font-size:11px;min-height:2.8em}
+.net{border-top-width:1px}.mate{border-width:1px}.mate b{flex-basis:100%}
+.mate .art-name{color:inherit}.mate .art-label{max-width:100%}
+#skills{gap:14px;bottom:calc(40px + env(safe-area-inset-bottom))}
+.chip,.tm{border-width:1px;background:var(--hud);box-shadow:inset 0 1px rgba(255,255,255,.12);backdrop-filter:blur(8px)}
+#waveBox{border-left:3px solid var(--gold)}
+#coinBox{border-color:var(--line2);min-height:40px}
+#weaponTag.art-label{display:inline-flex;padding:3px 8px}
+#weaponTag>.art{width:30px;height:30px}
+#hpBox{border-width:1px;height:25px;border-radius:7px;box-shadow:inset 0 1px 3px rgba(0,0,0,.4)}
+#hpFill{background:linear-gradient(180deg,#a0f7b9,#5fe08a 45%,#1c9a52)}
+#hpBox span{line-height:23px;letter-spacing:.04em}
+.tm .art-label{gap:4px}.tm .art{width:23px;height:23px}.tm .art-name{font-size:inherit;color:inherit}
+#banner.on #bnT{display:inline-block;background:linear-gradient(90deg,transparent,rgba(11,29,21,.88) 20%,rgba(11,29,21,.88) 80%,transparent);padding:9px 28px;border-block:1px solid rgba(255,209,102,.65)}
+#bnT{letter-spacing:.06em}#bnS{color:#fff;text-shadow:0 1px 3px #04150c,0 0 7px #04150c}
+#shopList{gap:14px}
+.item{position:relative;border-width:1px;background:var(--panel);padding:14px;gap:10px;box-shadow:inset 0 1px rgba(255,255,255,.08)}
+.item.using{border-color:var(--acc);box-shadow:inset 0 2px var(--acc)}
+.item.locked .big{filter:grayscale(1);opacity:.65}
+.ih{gap:12px}.ih>div{min-width:0}.ih .big{width:84px;height:84px;flex:none}
+.ih b{font-size:16px}.ih small{line-height:1.5;margin-top:3px}
+.item-state{display:inline-block;margin-top:6px;padding:2px 7px;border:1px solid var(--line2);border-radius:5px;font-size:10px;font-style:normal;font-weight:800;color:var(--dim)}
+.using .item-state{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
+.locked .item-state{border-style:dashed;color:var(--dim)}
+.item ul{gap:10px;border-top:1px solid var(--line);padding-top:10px}
+.item li{grid-template-columns:44px 40px minmax(0,1fr);gap:3px 6px}
+.item li>.skill-preview{width:44px;height:44px;grid-column:1;grid-row:span 2}
+.item li kbd{grid-column:2;grid-row:span 2;line-height:1.3}
+.item li>b,.item li>span{grid-column:3}
+.item .acts{border-top:1px solid var(--line);padding-top:10px}
+.rank{border-width:1px;grid-template-columns:28px minmax(0,1fr) auto;gap:5px 8px}
+.rank>b{overflow-wrap:anywhere}.rank-loadout{display:flex;gap:6px 14px;flex-wrap:wrap}.rank-loadout .art-label{font-size:11px}
+.rank .art{width:30px;height:30px}.rank.mine{box-shadow:inset 3px 0 var(--acc)}
+.stats{gap:6px}.stats div{border-width:1px;background:var(--panel);padding:12px 3px}.stats b{color:var(--gold);font-variant-numeric:tabular-nums}.stats span{display:block;margin-top:4px}
+.stats .result-coin{width:28px;height:28px;margin-bottom:2px}
+#over .stats div{display:flex;flex-direction:column;align-items:center;justify-content:center}
+.opt{padding:10px 0;border-bottom:1px solid var(--line)}
+@media (min-width:1000px) and (min-height:521px){
+  #menu .card{width:min(920px,100%);display:grid;grid-template-columns:1fr 1fr;column-gap:24px}
+  #menu .menu-hero{height:282px}
+  .menu-hero h1{font-size:48px}
+  #menu .col{justify-content:center}
+  #menu .slot b.art-label{flex-direction:row}.slot b>.art{width:60px;height:60px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+
+/* ───── 手機規則必須留在所有樣式最後 ───── */
+@media (min-width:701px) and (max-width:1000px) and (min-height:521px){
+  #bottom{bottom:auto;top:calc(62px + env(safe-area-inset-top));width:220px}
 }
 @media (max-width:700px),(max-height:520px){
-  .btn{font-size:12px;padding:7px 11px;border-width:2px;border-radius:10px}
-  .btn.main{font-size:16px;padding:10px 16px}
-  .acts .btn{font-size:12px}
-  .card{padding:14px;gap:10px}
-  .head h1,.head h2{font-size:20px}
-  #waveBox b{font-size:16px}#coinBox{font-size:16px}
-  .chip{padding:4px 9px}
-  #topR .btn{padding:5px 9px}
+  .btn,.btn.main,.acts .btn,.tabs button,.pill,.slot{font-size:12px;border-width:2px}
+  .btn{padding:7px 11px;border-radius:10px}.btn.main{padding:11px 16px}
+  .card{padding:14px;gap:10px}.head h2{font-size:20px}.card>.head{padding-bottom:8px}
+  #menu .menu-hero{margin:-14px -14px 0;height:178px;padding:16px}
+  .menu-hero h1{font-size:30px}.menu-hero p{font-size:10px}
+  .hero-actions{top:10px;right:10px}.hero-actions .btn,.hero-actions .x{border-width:2px}
+  .me{gap:8px;padding:5px}.skin canvas{width:68px;height:68px}
+  .slot{padding:8px}.slot b.art-label{font-size:13px}.slot b>.art{width:58px;height:58px}
+  #top{gap:5px}#topR{gap:5px}#topR .btn{padding:5px 7px}
+  #waveBox{gap:4px;flex-wrap:wrap}#waveBox b{font-size:15px}#waveBox>span{font-size:10px}
+  #coinBox{font-size:15px;min-height:32px}.chip{padding:4px 7px}
   #radar{width:100px;height:100px;top:calc(52px + env(safe-area-inset-top))}
-  #team{top:calc(50px + env(safe-area-inset-top))}
-  .tm{min-width:0;padding:3px 7px 5px}
-  .sk{width:58px;height:58px}.sk .ic{font-size:22px;line-height:30px;margin-top:5px}#sk-q{width:68px;height:68px}#sk-q .ic{margin-top:9px}
-  #bnT{font-size:24px}#bnS{font-size:13px}
-  #shopList{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+  #team{top:calc(52px + env(safe-area-inset-top));max-width:43vw;gap:4px}
+  .tm{min-width:0;padding:3px 6px 4px}.tm .art{width:18px;height:18px}.tm .art-name{font-size:10px}.tm b{font-size:11px}
+  .sk{width:66px;height:66px}#sk-q{width:82px;height:82px}.sk .ct{font-size:20px}.sk .nm{font-size:10px}
+  #skills{gap:12px;bottom:calc(38px + env(safe-area-inset-bottom))}
+  #bnT{font-size:24px}#bnS{font-size:13px}#banner.on #bnT{padding:7px 18px}
+  #shopList{grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:10px}
+  .item{padding:12px}.ih .big{width:76px;height:76px}
+  .rank{grid-template-columns:24px minmax(0,1fr);padding:8px}.rank>span{grid-column:2}.rank small{grid-column:2}.rank i{grid-row:1/4}
+  .opt{font-size:13px;padding:7px 0}
+}
+@media (orientation:landscape) and (max-height:520px){
+  #menu .card{width:min(820px,100%);display:grid;grid-template-columns:1fr 1fr;align-items:start;column-gap:16px}
+  #menu .menu-hero{height:150px;grid-column:1/-1}
+  #menu .col{gap:8px}.slot b.art-label{flex-direction:row}.slot b>.art{width:44px;height:44px}
+  #banner{top:16%}#bnT{font-size:22px}
+  #bottom{width:26vw;max-width:240px}
+  #weaponTag.art-label{font-size:11px;padding:1px 5px}#weaponTag>.art{width:24px;height:24px}
+  #hpBox{height:20px}#hpBox span{line-height:18px;font-size:12px}
+  #team{width:27vw;max-width:230px}
+  .tm{grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:5px}
+  .tm>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tm>i{grid-column:1/-1}
+  .tm .art-label{position:relative}.tm .art-name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  #skills{right:calc(18px + env(safe-area-inset-right))}
+  #toast{bottom:auto;top:42%}
 }
 @media (max-width:700px) and (orientation:portrait){
-  #bottom{bottom:auto;top:calc(52px + env(safe-area-inset-top));left:auto;right:calc(12px + env(safe-area-inset-right));transform:none;width:46vw}
-  #hpBox{height:20px}#hpBox span{line-height:16px;font-size:12px}
-  #bottom{display:flex;flex-direction:column-reverse;gap:4px;text-align:right}#weaponTag{margin:0;align-self:flex-end;font-size:11px}
-  #skills{flex-direction:column;right:calc(16px + env(safe-area-inset-right));bottom:calc(26px + env(safe-area-inset-bottom));align-items:center}
-  html[data-view=fps] #radar{top:calc(112px + env(safe-area-inset-top))}
+  #waveBox{max-width:106px}#waveBox>span{flex-basis:100%}
+  #bottom{bottom:auto;top:calc(64px + env(safe-area-inset-top));left:auto;right:calc(12px + env(safe-area-inset-right));transform:none;width:46vw;display:flex;flex-direction:column-reverse;gap:4px;text-align:right}
+  #hpBox{height:20px}#hpBox span{line-height:18px;font-size:12px}
+  #weaponTag.art-label{margin:0;align-self:flex-end;font-size:10px}#weaponTag>.art{width:24px;height:24px}
+  #team{top:calc(64px + env(safe-area-inset-top))}
+  #skills{flex-direction:column;gap:26px;right:calc(18px + env(safe-area-inset-right));bottom:calc(42px + env(safe-area-inset-bottom));align-items:center}
+  html[data-view=fps] #radar{top:calc(130px + env(safe-area-inset-top))}
   #toast{bottom:auto;top:30%}
 }
 </style>
+<link rel="stylesheet" href="polish.css?v=4">
 </head>
 <body>
 <canvas id="c3"></canvas>
+<div id="sceneShade" aria-hidden="true"></div>
 
 <div id="hud" hidden>
   <div id="lowhp"></div><div id="hurt"></div><div id="hurtDir"></div>
@@ -234,7 +340,7 @@ html.touch .desk-only{display:none}
 
 <div class="over" id="menu">
   <div class="card">
-    <div class="head"><h1>辦公室槍戰</h1><button type="button" class="btn ghost" id="boardB">排行榜</button><button type="button" class="x" id="exitB" aria-label="離開">✕</button></div>
+    <div class="menu-hero" id="menuHero"><div><p>集結同事・突破重圍</p><h1><span class="sr-only">辦公室槍戰</span></h1></div><div class="hero-actions"><button type="button" class="btn ghost" id="boardB">排行榜</button><button type="button" class="x" id="exitB" aria-label="離開">✕</button></div></div>
     <div class="col">
       <p class="sub">拿起機關槍打怪賺金幣！越後面的怪越強、金幣越多。<span id="mBest"></span></p>
       <div class="me">
@@ -320,6 +426,6 @@ html.touch .desk-only{display:none}
 <div id="lock" hidden><div>點一下畫面開始瞄準<span>WASD 移動・E／Shift／Q 技能・B 商店・Esc 暫停</span></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script type="module" src="game.js?v=2"></script>
+<script type="module" src="game.js?v=4"></script>
 </body>
 </html>
