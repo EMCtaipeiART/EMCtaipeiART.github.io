@@ -140,11 +140,49 @@ html.embed #gMenuBtn,html.embed #gMenu,html.embed #gMask,html.embed #gWipe{displ
 :is(.hp-av,.cp-av,.rk-av).fr6{background:conic-gradient(from var(--fa),#a855f7,#ffd6fb,#6d28d9,#f472b6,#a855f7)!important;animation:frSpin 4s linear infinite}
 :is(.hp-av,.cp-av,.rk-av).fr7{background:conic-gradient(from var(--fa),#ff6b6b,#ffd166,#5fe08a,#4fc3f7,#a78bfa,#ff6b6b)!important;animation:frSpin 3.5s linear infinite}
 :is(.hp-av,.cp-av,.rk-av):is(.fr8,.fr9){background:conic-gradient(from var(--fa),#fff6c8,#f2a93b,#fff,#ffcf4a,#b7791f,#fff6c8)!important;animation:frSpin 2.6s linear infinite}
-#hud .hp-avwrap:is(.fr8,.fr9)::before,.cp-av:is(.fr8,.fr9)::before{content:'';position:absolute;inset:-9px;pointer-events:none;z-index:1;background:radial-gradient(circle at 8% 30%,#fff 0 2.4px,transparent 3.6px),radial-gradient(circle at 88% 16%,#ffe58a 0 2.4px,transparent 3.6px),radial-gradient(circle at 96% 62%,#fff 0 2.4px,transparent 3.6px),radial-gradient(circle at 20% 6%,#ffe58a 0 2.4px,transparent 3.6px),radial-gradient(circle at 3% 72%,#fff 0 2.4px,transparent 3.6px);animation:frTwinkle 1.8s ease-in-out infinite}
-#hud .hp-avwrap.fr9::after,.cp-av.fr9::after{content:'';position:absolute;left:50%;top:-11px;width:32px;height:22px;transform:translateX(-50%);z-index:2;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 22'%3E%3Cpath d='M3 19L1 5l8 6 7-9 7 9 8-6-2 14z' fill='%23ffd75e' stroke='%23143a26' stroke-width='2' stroke-linejoin='round'/%3E%3Ccircle cx='16' cy='14' r='2.2' fill='%23ff6b6b'/%3E%3C/svg%3E") center/contain no-repeat}
+#hud .hp-avwrap.fr9::after,.cp-av.fr9::after{content:'';position:absolute;left:50%;top:-17px;width:32px;height:22px;transform:translateX(-50%);z-index:5;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 22'%3E%3Cpath d='M3 19L1 5l8 6 7-9 7 9 8-6-2 14z' fill='%23ffd75e' stroke='%23143a26' stroke-width='2' stroke-linejoin='round'/%3E%3Ccircle cx='16' cy='14' r='2.2' fill='%23ff6b6b'/%3E%3C/svg%3E") center/contain no-repeat}
 .cui-tag.fr5{border-color:#2563eb;background:#e4f4ff}.cui-tag.fr6{border-color:#8b3fd9;background:#f6e8ff}.cui-tag.fr7{border-color:transparent;background:linear-gradient(#fff,#fff) padding-box,linear-gradient(90deg,#ff6b6b,#ffd166,#2fbf71,#4fc3f7,#a78bfa) border-box}
 .cui-tag.fr8,.cui-tag.fr9{border-color:#d9941b;background:linear-gradient(105deg,#fff3bf 20%,#fffdf0 45%,#ffe58a 70%)}
 @media (prefers-reduced-motion:reduce){:is(.hp-av,.cp-av,.rk-av,.hp-avwrap)[class*=" fr"],:is(.hp-avwrap,.cp-av)::before{animation:none!important}}
+
+/* ── Lv.300 以上：金色光芒、雙翼、環繞流星、升起的火星、卡片掃光（500 級再換成彩虹光芒＋皇冠） ── */
+.frfx{display:none}
+:is(.hp-avwrap,.cp-av):is(.fr8,.fr9) .frfx{display:block;position:absolute;inset:0;pointer-events:none;z-index:2}
+.cp-av:is(.fr8,.fr9) img{position:relative}
+.frfx s,.frfx i{position:absolute;display:block;text-decoration:none;font-style:normal}
+.frfx .rays{inset:-34%;border-radius:50%;background:repeating-conic-gradient(from var(--fa),rgba(255,236,150,.95) 0 5deg,transparent 5deg 22.5deg);
+  -webkit-mask:radial-gradient(closest-side,transparent 60%,#000 66%,rgba(0,0,0,.55) 80%,transparent 100%);mask:radial-gradient(closest-side,transparent 60%,#000 66%,rgba(0,0,0,.55) 80%,transparent 100%);animation:frSpin 9s linear infinite}
+.fr9 .frfx .rays{background:repeating-conic-gradient(from var(--fa),#ff8f8f 0 5deg,transparent 5deg 22.5deg,#ffe27a 22.5deg 27.5deg,transparent 27.5deg 45deg,#7ff0b0 45deg 50deg,transparent 50deg 67.5deg,#8fd0ff 67.5deg 72.5deg,transparent 72.5deg 90deg)}
+.frfx .orbit{inset:-13%;border-radius:50%;background:conic-gradient(from var(--fa),transparent 0 95deg,rgba(255,200,60,0) 100deg,#ffd34d 172deg,#fff 180deg,transparent 181deg 275deg,rgba(255,200,60,0) 280deg,#ffd34d 352deg,#fff 360deg);
+  -webkit-mask:radial-gradient(closest-side,transparent 84%,#000 87%,#000 97%,transparent 100%);mask:radial-gradient(closest-side,transparent 84%,#000 87%,#000 97%,transparent 100%);filter:drop-shadow(0 0 4px #ffcf3f);animation:frSpin 1.5s linear infinite}
+.frfx .wing{top:6%;width:36%;height:62%;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23fffbe0'/%3E%3Cstop offset='.5' stop-color='%23ffd34d'/%3E%3Cstop offset='1' stop-color='%23e8820c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill='url(%23g)' stroke='%237a3f00' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M2 34C12 14 24 6 39 2C36 12 30 17 22 21C28 20 33 19 38 19C33 28 26 31 18 32C24 33 28 34 32 36C26 43 20 43 13 42C17 46 19 48 22 52C14 55 6 50 2 42Z'/%3E%3C/g%3E%3C/svg%3E") center/100% 100% no-repeat;filter:drop-shadow(0 0 5px rgba(255,190,40,.95));z-index:-0}
+.frfx .wing.r{left:90%;transform-origin:0 70%;animation:frFlapR 1.5s ease-in-out infinite}
+.frfx .wing.l{right:90%;transform-origin:100% 70%;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23fffbe0'/%3E%3Cstop offset='.5' stop-color='%23ffd34d'/%3E%3Cstop offset='1' stop-color='%23e8820c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg transform="translate(40 0) scale(-1 1)" fill='url(%23g)' stroke='%237a3f00' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M2 34C12 14 24 6 39 2C36 12 30 17 22 21C28 20 33 19 38 19C33 28 26 31 18 32C24 33 28 34 32 36C26 43 20 43 13 42C17 46 19 48 22 52C14 55 6 50 2 42Z'/%3E%3C/g%3E%3C/svg%3E");animation:frFlapL 1.5s ease-in-out infinite}
+@keyframes frFlapR{0%,100%{transform:rotate(4deg) scale(.94)}50%{transform:rotate(-16deg) scale(1.1)}}
+@keyframes frFlapL{0%,100%{transform:rotate(-4deg) scale(.94)}50%{transform:rotate(16deg) scale(1.1)}}
+.frfx i{width:9%;height:9%;margin:-4.5% 0 0 -4.5%;background:radial-gradient(circle,#fff 0 28%,#ffd34d 55%,rgba(255,140,20,0) 72%);clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:frRise 2s ease-out infinite;opacity:0}
+.frfx i:nth-of-type(1){left:4%;top:70%;animation-delay:-0s;animation-duration:2.1s;width:15%;height:15%;margin:-7.5% 0 0 -7.5%}
+.frfx i:nth-of-type(2){left:16%;top:92%;animation-delay:-0.5s;animation-duration:1.7s}
+.frfx i:nth-of-type(3){left:32%;top:100%;animation-delay:-1.1s;animation-duration:2.4s}
+.frfx i:nth-of-type(4){left:52%;top:104%;animation-delay:-0.2s;animation-duration:1.9s;width:15%;height:15%;margin:-7.5% 0 0 -7.5%}
+.frfx i:nth-of-type(5){left:70%;top:98%;animation-delay:-1.4s;animation-duration:2.2s}
+.frfx i:nth-of-type(6){left:86%;top:88%;animation-delay:-0.8s;animation-duration:1.6s}
+.frfx i:nth-of-type(7){left:97%;top:66%;animation-delay:-1.7s;animation-duration:2.0s;width:15%;height:15%;margin:-7.5% 0 0 -7.5%}
+.frfx i:nth-of-type(8){left:92%;top:30%;animation-delay:-0.35s;animation-duration:2.5s}
+@keyframes frRise{0%{opacity:0;transform:translateY(0) scale(.3) rotate(0)}25%{opacity:1}100%{opacity:0;transform:translateY(-420%) scale(1.15) rotate(120deg)}}
+.cp-av:is(.fr8,.fr9){margin:10px 18px 4px}
+@media (max-width:640px){.cp-av:is(.fr8,.fr9){margin:8px 12px 4px}}
+:is(.hp-av,.cp-av):is(.fr8,.fr9){animation:frSpin 1.8s linear infinite,frGlow 1.5s ease-in-out infinite!important}
+@keyframes frGlow{0%,100%{box-shadow:0 0 0 2px #7a3f00,0 0 9px 2px rgba(255,196,50,.75),0 0 18px 4px rgba(255,130,20,.4)}50%{box-shadow:0 0 0 2px #7a3f00,0 0 15px 5px rgba(255,222,90,.95),0 0 32px 11px rgba(255,130,20,.65)}}
+#hud .hp-avwrap:is(.fr8,.fr9) .hp-badge{z-index:4;background:linear-gradient(180deg,#fff3b0,#ffc52e 55%,#e8860c);color:#4a2400;border-color:#fff8d6;box-shadow:0 0 10px rgba(255,196,50,.9)}
+.cp-av:is(.fr8,.fr9) .cp-lv{z-index:4;background:linear-gradient(180deg,#fff3b0,#ffc52e 55%,#e8860c);color:#4a2400;text-shadow:none;box-shadow:0 0 10px rgba(255,196,50,.9)}
+#hud .hp-avwrap:is(.fr8,.fr9){margin:0 8px 4px 9px}
+#hud .hp-card:has(.hp-avwrap:is(.fr8,.fr9)){box-shadow:inset 0 0 0 3px #ffd75e,0 0 18px rgba(255,190,40,.6),0 6px 16px rgba(0,0,0,.28)!important}
+#hud .hp-card:has(.hp-avwrap:is(.fr8,.fr9))::before{display:block!important;content:'';position:absolute;inset:0;width:auto;border-radius:inherit;clip-path:inset(0 round 24px);pointer-events:none;
+  background:linear-gradient(110deg,transparent 40%,rgba(255,244,190,.5) 50%,transparent 60%) no-repeat;background-size:260% 100%;animation:frSweep 3.2s ease-in-out infinite}
+@keyframes frSweep{0%{background-position:130% 0}55%,100%{background-position:-60% 0}}
+@media (max-width:640px){#hud .hp-avwrap:is(.fr8,.fr9){margin:0 5px 4px 6px}#hud .hp-card:has(.hp-avwrap:is(.fr8,.fr9))::before{clip-path:inset(0 round 20px)}}
+@media (prefers-reduced-motion:reduce){.frfx *,#hud .hp-card::before{animation:none!important}.frfx i{display:none}}
 
 /* ── 排行榜・稱號 ── */
 #rankPanel{color:var(--tx)}
