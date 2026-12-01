@@ -4349,6 +4349,9 @@ describe('Pixel Office shared state', () => {
     expect((await paid()).map(row => row.ref)).toEqual(['lvpay:Machi:10', 'lvpay:Machi:20', 'lvpay:Machi:30', 'lvpay:Machi:40']);
     const board = await pixelApi({ action: 'pixelOfficeLeaderboard' });
     expect(board).toMatchObject({ ok: true, rows: [{ name: 'Machi', week: 100, total: 100001, dex: 1 }] });
+    await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'save', progress: { stat: { snack: 7, pet: 4 } } });
+    await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'save', progress: { stat: { snack: 2 } } });
+    expect(await pixelApi({ action: 'pixelOfficeLeaderboard' })).toMatchObject({ rows: [{ name: 'Machi', total: 100001, snack: 7, pet: 4 }] });   // 零食與毛孩不算進等級
     expect(await pixelApi({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { title: 'h_flush', streak: 3 } })).toMatchObject({ ok: true, person: { title: 'h_flush', bestStreak: 3 } });
     expect((await pixelApi({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { title: '<b>' } })).ok).toBe(false);
   });
