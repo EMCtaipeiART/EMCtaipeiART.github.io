@@ -1,7 +1,7 @@
 // 商店：武器升級與突破、技能搭配與升級、用結晶解鎖能力。規則都在 data.js 的 shop()。
-import * as D from './data.js?v=8';
-import { artImage } from './art.js?v=8';
-import { el, coinLabel, gemLabel, lvText, statusTag } from './ui.js?v=8';
+import * as D from './data.js?v=9';
+import { artImage } from './art.js?v=9';
+import { el, coinLabel, gemLabel, lvText, statusTag } from './ui.js?v=9';
 
 const { WEAPONS, PACKS, TALENTS, STATUS, SKILL_KEYS, TIER_LV, SKILL_MAX, fmt } = D;
 const RANKS = ['單體', '群體', '射程'];
@@ -37,7 +37,7 @@ export function createShop({ store, sfx, toast, touch, changed }) {
 
   function weaponCard(save, money, gems, [id, w]) {
     const lv = save.lv[id] || 0, using = save.w === id, tier = D.tierOf(lv || 1), look = D.tierLook(tier);
-    const card = el('div', 'item' + (using ? ' using' : '') + (lv ? '' : ' locked') + (look ? ' tiered' : ''));
+    const card = el('div', 'item kind-weapon' + (using ? ' using' : '') + (lv ? '' : ' locked') + (look ? ' tiered' : ''));
     if (look) card.style.setProperty('--tier', hex(look.color));
     card.append(header(artImage('weapon', id, undefined, '', 'big'), w.name, lv ? lvText(lv) + (look ? `　${look.name}` : '') : '尚未購買', using ? '裝備中' : lv ? '已擁有' : '未擁有'));
     card.append(el('p', '', w.desc));
@@ -91,7 +91,7 @@ export function createShop({ store, sfx, toast, touch, changed }) {
     return box;
   }
   function packCard(save, money, [id, p]) {
-    const own = save.packs.includes(id), card = el('div', 'item' + (own ? '' : ' locked'));
+    const own = save.packs.includes(id), card = el('div', 'item kind-pack' + (own ? '' : ' locked'));
     const worn = SKILL_KEYS.filter(k => D.skillOf(save.sl[k]).pk === id).length;
     card.append(header(artImage('pack', id, undefined, '', 'big'), p.name, p.desc, !own ? '未擁有' : worn ? `裝備 ${worn} 招` : '已擁有'));
     const list = el('ul');
@@ -122,7 +122,7 @@ export function createShop({ store, sfx, toast, touch, changed }) {
   }
 
   function talentCard(save, gems, [id, t]) {
-    const lv = save.tal[id] || 0, card = el('div', 'item talent' + (lv ? '' : ' locked'));
+    const lv = save.tal[id] || 0, card = el('div', 'item talent kind-talent' + (lv ? '' : ' locked'));
     const pct = n => `${t.label} +${Math.round(t.per * n * 100)}%`;
     card.append(header(artImage('talent', id, undefined, '', 'big'), t.name, `Lv${lv}／${t.max}`, lv ? '已解鎖' : '未解鎖'));
     card.append(el('p', 'dps', lv >= t.max ? pct(lv) : `${lv ? pct(lv) : `${t.label} +0%`} → +${Math.round(t.per * (lv + 1) * 100)}%`));

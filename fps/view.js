@@ -1,13 +1,13 @@
 // 畫面：three.js 場景。手機用俯視角（top），電腦用第一人稱（fps），同一份場景兩種鏡頭。
-import { MON, WEAPONS, PLAYER, tierOf } from './data.js?v=8';
-import { dirOf, wrapAngle } from './sim.js?v=8';
-import { artURL, loadArt } from './art.js?v=8';
+import { MON, WEAPONS, PLAYER, tierOf } from './data.js?v=9';
+import { dirOf, wrapAngle } from './sim.js?v=9';
+import { artURL, loadArt } from './art.js?v=9';
 
-import { createArtLibrary, buildOffice } from './scene-art.js?v=8';
-import { createViewmodel } from './viewmodel.js?v=8';
-import { createMob } from './mobs3d.js?v=8';
-import { createGun } from './guns.js?v=8';
-import { outlineImage } from './outline.js?v=8';
+import { createArtLibrary, buildOffice } from './scene-art.js?v=9';
+import { createViewmodel } from './viewmodel.js?v=9';
+import { createMob } from './mobs3d.js?v=9';
+import { createGun } from './guns.js?v=9';
+import { outlineImage } from './outline.js?v=9';
 
 const THREE = window.THREE;
 const ANGLES = 12, CHAR_SCALE = { Leona: 1.1, 廖秦葦: 1.18 };

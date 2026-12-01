@@ -1,5 +1,5 @@
 // UI 美術唯一入口：路徑、DOM 圖片與可安全畫入 canvas 的預載圖片。
-import { WEAPONS, PACKS, TALENTS, SKILL_KEYS, skillOf } from './data.js?v=8';
+import { WEAPONS, PACKS, TALENTS, SKILL_KEYS, skillOf } from './data.js?v=9';
 
 export function artURL(kind, id, key = 'q') {
   let file, ext = 'webp';
@@ -13,7 +13,7 @@ export function artURL(kind, id, key = 'q') {
   else if (kind === 'gem') { file = 'gem'; ext = 'svg'; }
   else if (kind === 'talent') { file = `t_${TALENTS[id] ? id : 'hp'}`; ext = 'svg'; }
   else throw new Error('未知美術類別');
-  return new URL(`./art/${file}.${ext}?v=8`, import.meta.url).href;
+  return new URL(`./art/${file}.${ext}?v=9`, import.meta.url).href;
 }
 
 export function artImage(kind, id, key, alt = '', cls = '') {
