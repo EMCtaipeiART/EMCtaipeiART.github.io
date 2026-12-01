@@ -4625,3 +4625,7 @@ Added MAINTENANCE_MODE to freeze primary GitHub data writes and defer audit, bac
 
 企劃／專案同仁晚上停著不動時，不再五分鐘鎖回下班和座位；頁面開著就維持加班、人物留在原地。關掉頁面（或切到背景）約五分鐘後才回下班。
 
+
+## 2026-12-01 Worker 改成 push 到 main 自動部署
+
+新增 `.github/workflows/deploy-worker.yml`：`worker/` 有變動並進到 `main` 時，自動型別檢查後執行 `wrangler deploy`，也可在 GitHub Actions 頁面手動觸發。這樣用手機（雲端工作階段）改完 Worker 不必再回電腦部署。需要在 GitHub repo 的 Settings → Secrets and variables → Actions 設定 `CLOUDFLARE_API_TOKEN`（權限：Workers Scripts 編輯＋Durable Objects）與 `CLOUDFLARE_ACCOUNT_ID`。`wrangler secret put`（例如 `ANTHROPIC_API_KEY`）不受影響，仍只需設定一次。
