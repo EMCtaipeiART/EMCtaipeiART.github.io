@@ -3536,14 +3536,14 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     }
     /* 修改中用一般回覆寄出：把最新一輪尚未確認的修改標記為已修改（同設計師回覆的做法） */
     async function markLatestRoundDone(id){try{const list=state.mods.get(id)||[],last=list.reduce((m,x)=>Math.max(m,+x['修改次數']||0),0);if(last<=0)return;const rec=list.find(x=>(+x['修改次數']||0)===last);if(rec&&!String(rec['確認修正日']||'').trim())await setConfirm(id,last,true,{quiet:true})}catch(err){toast(`自動標記修改完成失敗：${err.message}`,true)}}
-    /* 補圖（不回信）：最新一輪的圖已備份進修改紀錄＝已交稿，比照設計師回覆信寄出——狀態改「過稿中」、修改輪次標記完成。
-     * 補舊輪次、沒有任何圖片、或案件已完成／暫停中時不動。 */
+    /* 補圖（不回信）：圖已備份進修改紀錄＝這一輪已交稿，修改輪次一律打勾確認（舊輪次也算）；
+     * 補的是最新一輪時再比照設計師回覆信寄出，狀態改「過稿中」（已完成／暫停中的案件不動）。沒有任何圖片時都不動。 */
     async function afterSuppBackup(id,round){
-      const list=state.mods.get(id)||[],last=list.reduce((n,x)=>Math.max(n,+x['修改次數']||0),0);if(round<last)return;
+      const list=state.mods.get(id)||[],last=list.reduce((n,x)=>Math.max(n,+x['修改次數']||0),0);
       const rec=list.find(x=>(+x['修改次數']||0)===round);if(!rec||!imageList(rec).length)return;
-      const row=allRows().find(r=>idKey(r)===id),st=String(row&&row['狀態']||'').trim();if(!row||['已完成','暫停中'].includes(st))return;
-      if(st!=='過稿中')applyMove(id,'過稿中');
-      if(round>0&&!String(rec['確認修正日']||'').trim())await setConfirm(id,round,true,{quiet:true}).catch(err=>toast(`自動標記修改完成失敗：${err.message}`,true));
+      const row=allRows().find(r=>idKey(r)===id),st=String(row&&row['狀態']||'').trim();
+      if(row&&round>=last&&!['過稿中','已完成','暫停中'].includes(st))applyMove(id,'過稿中');
+      if(round>0&&!String(rec['確認修正日']||'').trim())await setConfirm(id,round,true,{quiet:true}).catch(err=>toast(`圖片已備份，但自動勾選修改完成確認失敗：${err.message}`,true));
       refreshView();
     }
     async function afterDesignerSend(d,imgs){
