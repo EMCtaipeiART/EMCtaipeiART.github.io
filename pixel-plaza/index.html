@@ -493,7 +493,7 @@ button,summary,select,label[for],input[type=file],.cui-story,.mplay,.cp-story .t
   .hp-info{min-width:0;overflow:hidden}
   .hp-name,.hp-st{max-width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
-</style><link rel="stylesheet" href="gameui.css?v=20261201b"></head><body>
+</style><link rel="stylesheet" href="gameui.css?v=20261201c"></head><body>
 <script>if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed')</script>
 <div id="title">
   <div class="t-inner">
@@ -3502,7 +3502,7 @@ let rankTab = 'lv', rankData = null, rankErr = '';
 async function rankLoad(){
   try { const r = await post({action:'pixelOfficeLeaderboard'}); if (!r || !r.rows) throw new Error('no rows'); rankData = r; rankErr = ''; }
   catch (e) { rankErr = '排行榜暫時讀不到，請稍後再試'; }
-  if (!$('rankPanel').hidden) renderRank();
+  if (!$('rankPanel').hidden && rankTab !== 'title') renderRank();   // 稱號頁不重畫，才不會把打開中的下拉選單關掉
   renderProf();
 }
 function setTitle(id){
@@ -3516,10 +3516,16 @@ function renderRank(){
   if (rankTab === 'title') {
     if (!ownPlayer(player)) { body.innerHTML = '<p class="rk-note">登入後才能收藏與更換稱號</p>'; return; }
     const lv = myLv(), s = myTitleStat(), cur = player.title || '';
-    const chip = (id, name, cond, got) => '<button type="button" class="tt' + (got ? '' : ' lock') + (cur === id ? ' on' : '') + '"' + (got ? ' data-title="' + id + '"' : ' disabled') + '><b>' + name + '</b><small>' + cond + '</small></button>';
-    body.innerHTML = '<p class="rk-note">目前掛在名牌上：<b>' + esc(myTitle()) + '</b></p><div class="tt-grid">' + chip('', '跟著等級', '升級自動換新稱號', true) + '</div>'
-      + '<div class="dex-sec">等級稱號</div><div class="tt-grid">' + LV_TITLES.map(t => chip('l' + t[0], t[1], 'Lv.' + t[0], lv >= t[0])).join('') + '</div>'
-      + '<div class="dex-sec">隱藏稱號</div><div class="tt-grid">' + HIDDEN_TITLES.map(h => { const p = h[3](s), got = p[0] >= p[1]; return chip(h[0], got ? h[1] : '？？？', h[2] + (got ? '' : '（' + p[0] + '/' + p[1] + '）'), got); }).join('') + '</div>';
+    const opt = (id, text) => '<option value="' + id + '"' + (cur === id ? ' selected' : '') + '>' + text + '</option>';
+    const gotLv = LV_TITLES.filter(t => lv >= t[0]), gotHid = HIDDEN_TITLES.filter(h => { const p = h[3](s); return p[0] >= p[1]; });
+    const next = LV_TITLES.find(t => t[0] > lv), goals = [];
+    if (next) goals.push(['等級稱號', '升到 Lv.' + next[0], lv, next[0]]);
+    for (const h of HIDDEN_TITLES) { const p = h[3](s); if (p[0] < p[1] && !goals.some(g => g[0] === h[4])) goals.push([h[4], h[2], p[0], p[1]]); }   // 每一類只列最近的一個
+    body.innerHTML = '<p class="rk-note">目前掛在名牌上：<b>' + esc(myTitle()) + '</b></p>'
+      + '<select class="tt-sel" id="ttSel" aria-label="選擇稱號">' + opt('', '跟著等級（升級自動換新稱號）')
+      + '<optgroup label="等級稱號（' + gotLv.length + '/' + LV_TITLES.length + '）">' + gotLv.slice().reverse().map(t => opt('l' + t[0], 'Lv.' + t[0] + '　' + t[1])).join('') + '</optgroup>'
+      + (gotHid.length ? '<optgroup label="隱藏稱號（' + gotHid.length + '/' + HIDDEN_TITLES.length + '）">' + gotHid.map(h => opt(h[0], h[1] + '　— ' + h[2])).join('') + '</optgroup>' : '') + '</select>'
+      + '<div class="dex-sec">下一個目標</div>' + goals.map(g => '<div class="tt-goal"><b>？？？</b><small>' + g[1] + '</small><em>' + g[2] + '/' + g[3] + '</em><span><i style="width:' + Math.min(100, g[2] / g[3] * 100) + '%"></i></span></div>').join('');
     return;
   }
   if (!rankData) { body.innerHTML = '<p class="rk-note">' + (rankErr || '讀取中…') + '</p>'; return; }
@@ -3534,7 +3540,7 @@ function renderRank(){
     + (key === 'week' ? '<p class="rk-note">每週一重新計算</p>' : '');
 }
 $('rankTabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; rankTab = b.dataset.tab; renderRank(); };
-$('rankBody').onclick = e => { const b = e.target.closest('[data-title]'); if (b) setTitle(b.dataset.title); };
+$('rankBody').onchange = e => { if (e.target.id === 'ttSel') setTitle(e.target.value); };
 $('bRank').onclick = () => { profClose(); $('dexPanel').hidden = true; $('helpPanel').hidden = true; $('gamesPanel').hidden = true; $('rankPanel').hidden = false; panelAnchor = null; renderRank(); rankLoad(); };
 // 同事的角色介紹：點人物打開（唯讀）。管理者要代操作，按卡片裡的「切換操控」
 let profName = '', profSig = '';
@@ -3603,14 +3609,45 @@ function floatAt(x, y, z, text){
 }
 // HUD 更新
 const fmtTime = new Intl.DateTimeFormat('zh-TW', {timeZone:'Asia/Taipei', hour:'2-digit', minute:'2-digit', hour12:false, weekday:'short'});
-const LV_TITLES = [[1, '新來的撿東西員'], [3, '茶水間常客'], [5, '資深撿東西員'], [8, '失物招領主任'], [12, '辦公室尋寶達人'], [18, '傳說級掃地僧'], [25, '本棟活化石'], [50, '地毯式搜索官'], [100, '撿到成精'], [200, '辦公室土地公'], [300, '時空拾荒者'], [500, '多元宇宙之神']];
+const LV_TITLES = [   // Lv.10 起每 10 級一個
+  [1, '新來的撿東西員'], [3, '茶水間常客'], [5, '資深撿東西員'], [10, '失物招領主任'], [20, '傳說級掃地僧'], [30, '本棟活化石'],
+  [40, '零食雷達'], [50, '地毯式搜索官'], [60, '加班費沒領到王'], [70, '甲方翻譯官'], [80, '影印機馴獸師'], [90, '冰箱考古學家'],
+  [100, '撿到成精'], [110, '改稿不死鳥'], [120, '會議室幽靈'], [130, '咖啡因生物'], [140, '滑鼠磨損大師'], [150, '色票背誦者'],
+  [160, '便當預言家'], [170, '摸魚潛水教練'], [180, '圖層亂命名犯'], [190, 'final_v99守護者'], [200, '辦公室土地公'], [210, '椅子輪胎殺手'],
+  [220, '下午茶揪團長'], [230, '出血三毫米糾察'], [240, '字型收藏癖'], [250, '拖延症榮譽會員'], [260, '人體監視器'], [270, '打卡鐘的剋星'],
+  [280, '一稿過都市傳說'], [290, '掃地機器人轉世'], [300, '時空拾荒者'], [310, 'WiFi通靈師'], [320, '老闆腳步聲偵測器'], [330, '靈感資源回收業'],
+  [340, '假裝很忙宗師'], [350, '螢幕亮度戰神'], [360, '週一症候群代言人'], [370, '復原鍵時間魔法師'], [380, '垃圾桶深潛員'], [390, '行事曆塞爆大師'],
+  [400, '公司傳家寶'], [410, '地板包漿鑑定師'], [420, '零食櫃共同持有人'], [430, '退休金精算師'], [440, '走廊競速紀錄保持人'], [450, '撿到老闆都怕'],
+  [460, '宇宙級清道夫'], [470, '建築物本體'], [480, '比人資還資深'], [490, '神之一撿'], [500, '多元宇宙之神']];
 const lvTitle = lv => { let t = LV_TITLES[0][1]; for (const [n, name] of LV_TITLES) if (lv >= n) t = name; return t; };
 const lvFrame = lv => lv >= 500 ? 9 : lv >= 300 ? 8 : lv >= 200 ? 7 : lv >= 100 ? 6 : lv >= 50 ? 5 : lv >= 18 ? 4 : lv >= 12 ? 3 : lv >= 8 ? 2 : lv >= 5 ? 1 : 0;   // 頭像外框等級：.fr1～.fr9（5 級以上的流光／粒子／皇冠樣式在 gameui.css）
-// 稱號收藏：等級稱號到了就永久擁有；隱藏稱號靠累積次數解鎖。自己挑一個掛名牌，沒挑就跟著目前等級
+// 稱號收藏：等級稱號到了就永久擁有；隱藏稱號（沖馬桶、撿東西、出勤、圖鑑）靠累積解鎖。自己挑一個掛名牌，沒挑就跟著目前等級
 const HIDDEN_TITLES = [
-  ['h_flush', '衛生股長', '沖馬桶 100 次', s => [s.flush, 100]], ['h_flush2', '通樂代言人', '沖馬桶 500 次', s => [s.flush, 500]],
-  ['h_found', '失物招領之王', '撿地上驚喜 500 次', s => [s.found, 500]], ['h_notes', '紙條偵探', '撿會議室遺落物 100 次', s => [s.notes, 100]],
-  ['h_streak', '全勤獎得主', '連續上線 30 個上班日', s => [s.best, 30]], ['h_dex', '圖鑑大滿貫', '圖鑑全部收齊', s => [s.dex, s.dexAll]]];
+  ['h_flush1', '初次沖水', '沖馬桶 1 次', s => [s.flush, 1], '沖馬桶'],
+  ['h_flush10', '馬桶新鮮人', '沖馬桶 10 次', s => [s.flush, 10], '沖馬桶'],
+  ['h_flush50', '沖水鈕按到熟', '沖馬桶 50 次', s => [s.flush, 50], '沖馬桶'],
+  ['h_flush', '衛生股長', '沖馬桶 100 次', s => [s.flush, 100], '沖馬桶'],
+  ['h_flush200', '水箱調音師', '沖馬桶 200 次', s => [s.flush, 200], '沖馬桶'],
+  ['h_flush300', '便所守護神', '沖馬桶 300 次', s => [s.flush, 300], '沖馬桶'],
+  ['h_flush2', '通樂代言人', '沖馬桶 500 次', s => [s.flush, 500], '沖馬桶'],
+  ['h_flush1k', '沖水界天花板', '沖馬桶 1000 次', s => [s.flush, 1000], '沖馬桶'],
+  ['h_found100', '地上有寶', '撿地上驚喜 100 次', s => [s.found, 100], '撿驚喜'],
+  ['h_found', '失物招領之王', '撿地上驚喜 500 次', s => [s.found, 500], '撿驚喜'],
+  ['h_found1k', '行走的吸塵器', '撿地上驚喜 1000 次', s => [s.found, 1000], '撿驚喜'],
+  ['h_found2k', '連灰塵都不放過', '撿地上驚喜 2000 次', s => [s.found, 2000], '撿驚喜'],
+  ['h_notes10', '偷看紙條新手', '撿會議室遺落物 10 次', s => [s.notes, 10], '遺落物'],
+  ['h_notes50', '八卦集散中心', '撿會議室遺落物 50 次', s => [s.notes, 50], '遺落物'],
+  ['h_notes', '紙條偵探', '撿會議室遺落物 100 次', s => [s.notes, 100], '遺落物'],
+  ['h_notes300', '會議室監聽王', '撿會議室遺落物 300 次', s => [s.notes, 300], '遺落物'],
+  ['h_streak5', '這週沒缺席', '連續上線 5 個上班日', s => [s.best, 5], '出勤'],
+  ['h_streak10', '打卡模範生', '連續上線 10 個上班日', s => [s.best, 10], '出勤'],
+  ['h_streak', '全勤獎得主', '連續上線 30 個上班日', s => [s.best, 30], '出勤'],
+  ['h_streak60', '公司是我家', '連續上線 60 個上班日', s => [s.best, 60], '出勤'],
+  ['h_streak100', '請問你有回家嗎', '連續上線 100 個上班日', s => [s.best, 100], '出勤'],
+  ['h_dex25', '收集癖初期', '圖鑑收集 25%', s => [s.dex, Math.ceil(s.dexAll * 0.25)], '圖鑑'],
+  ['h_dex50', '半本百科全書', '圖鑑收集 50%', s => [s.dex, Math.ceil(s.dexAll * 0.5)], '圖鑑'],
+  ['h_dex75', '差一點會很難受', '圖鑑收集 75%', s => [s.dex, Math.ceil(s.dexAll * 0.75)], '圖鑑'],
+  ['h_dex', '圖鑑大滿貫', '圖鑑收集 100%', s => [s.dex, Math.ceil(s.dexAll * 1.0)], '圖鑑']];
 const titleName = id => { if (!id) return ''; if (id[0] === 'l') { const t = LV_TITLES.find(x => 'l' + x[0] === id); return t ? t[1] : ''; } const h = HIDDEN_TITLES.find(x => x[0] === id); return h ? h[1] : ''; };
 const myTitleStat = () => ({flush:stat.flush, found:stat.found, notes:stat.notes, best:Math.max(streak, (player && player.best) || 0), dex:dex.d.length + dex.n.length, dexAll:DROP_IDS.length + NOTE_IDS.length});
 const myLv = () => 1 + Math.floor((stat.found + stat.notes + stat.flush) / 5);
