@@ -12,23 +12,31 @@ html.embed #gMenuBtn,html.embed #gMenu,html.embed #gMask,html.embed #gWipe{displ
 /* ── 舊的彩色按鈕列、右下說明鈕：隱藏（功能仍在，由新選單轉呼叫） ── */
 #hud .hp-top,#hud .hp-br{display:none!important}
 
-/* ── 左上玩家卡 ── */
-#hud .hp-card{left:14px;top:14px;min-width:208px;padding:9px 18px 9px 9px;gap:11px;border:0!important;border-radius:0!important;clip-path:var(--cut);
-  background:var(--stripe),linear-gradient(180deg,var(--g2),var(--g1))!important;box-shadow:inset 0 0 0 2px var(--gl),inset 0 2px 0 rgba(255,255,255,.08)!important;backdrop-filter:none!important}
-#hud .hp-card::after,#hud .hp-clock::after{display:none!important}
-#hud .hp-card::before{content:'';position:absolute;left:0;top:10px;bottom:10px;width:4px;background:linear-gradient(var(--gold),#e0a92c);clip-path:polygon(0 0,100% 4px,100% calc(100% - 4px),0 100%)}
-#hud .hp-av{width:58px;height:58px;border-radius:10px;padding:3px;background:linear-gradient(135deg,var(--ga),var(--gl));box-shadow:0 0 0 2px var(--g0)}
-#hud .hp-av img{border-radius:8px;background:var(--g3)}
-#hud .hp-name{font-size:17px;letter-spacing:.04em;color:var(--tx);text-shadow:0 2px 0 rgba(0,0,0,.45)}
-#hud .hp-st{border-radius:0;clip-path:var(--cut-s);background:rgba(95,224,138,.16);color:var(--ga);padding:1px 11px;font-size:12px;letter-spacing:.06em}
-#hud .hp-exp{height:9px;border-radius:0;border:0;background:rgba(0,0,0,.5);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);position:relative}
-#hud .hp-exp i{background:linear-gradient(var(--ga),#2eb866);border-radius:0}
-#hud .hp-exp::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 9px,rgba(4,16,10,.75) 9px 11px);pointer-events:none}
-#hud .hp-lv{color:var(--gold);letter-spacing:.08em;font-size:11px}
+/* ── 左上玩家卡：比照角色頁面的頁首（圓角漸層＋斜紋、圓形頭像＋等級膠囊、黃色狀態膠囊、平滑經驗條） ── */
+#hud .hp-card{left:14px;top:14px;min-width:250px;padding:12px 20px 14px 12px;gap:14px;border:0!important;border-radius:24px!important;
+  background:repeating-linear-gradient(135deg,rgba(255,255,255,.07) 0 14px,transparent 14px 28px),linear-gradient(135deg,#439657,#37846a 58%,#2a6b5b)!important;
+  box-shadow:inset 0 0 0 3px rgba(178,232,190,.42),0 6px 16px rgba(0,0,0,.28)!important;backdrop-filter:none!important}
+#hud .hp-card::before,#hud .hp-card::after,#hud .hp-clock::after{display:none!important}
+#hud .hp-avwrap{position:relative;flex:none;margin-bottom:4px}
+#hud .hp-av{width:68px;height:68px;border-radius:50%;padding:4px}
+#hud .hp-av img{border-radius:50%;background:#1b6b3a}
+#hud .hp-badge{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);background:#143a26;border:2px solid #fff;border-radius:999px;padding:0 9px;font:700 11px/16px 'Fredoka','Noto Sans TC',sans-serif;color:#fff;white-space:nowrap}
+#hud .hp-badge[hidden]{display:none}
+#hud .hp-info{gap:6px;flex:1}
+#hud .hp-top-row{display:flex;align-items:center;gap:8px;min-width:0}
+#hud .hp-name{font-size:23px;line-height:1.1;color:#fff;text-shadow:0 3px 0 rgba(4,36,18,.4);min-width:0;padding-bottom:3px;margin-bottom:-3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hud .hp-st{display:flex;align-items:center;gap:3px;flex:none;border-radius:999px;background:#f8cf5c!important;color:#143a26;padding:2px 11px 2px 8px;font-size:12px;font-weight:700;white-space:nowrap;text-shadow:none}
+#hud .hp-st:empty{display:none}
+#hud .hp-exp{height:10px;border:0;border-radius:999px;background:rgba(6,34,22,.42)!important;box-shadow:inset 0 1px 2px rgba(0,0,0,.35);overflow:hidden}
+#hud .hp-exp i{background:linear-gradient(90deg,#ffe58a,#f6bd3e);border-radius:999px;box-shadow:inset 0 2px 0 rgba(255,255,255,.45)}
+#hud .hp-lv{color:#eafff2;font-size:11px;line-height:1.55;text-shadow:0 1px 0 rgba(4,36,18,.45)}
 
 /* ── 上中時鐘 ── */
 #hud .hp-clock{top:14px;border:0!important;border-radius:0!important;clip-path:var(--cut-s);padding:7px 20px;font-size:14px;letter-spacing:.08em;color:var(--tx);
   background:var(--stripe),linear-gradient(180deg,var(--g2),var(--g1))!important;box-shadow:inset 0 0 0 2px var(--gl)!important;backdrop-filter:none!important}
+
+@media (min-width:641px) and (max-width:860px){#hud .hp-clock{top:132px!important;left:14px!important;transform:none!important}
+  html.g-in #hud .hp-clock{animation:none}}
 
 /* ── 右上：單一「選單」入口 ── */
 #gMenuBtn{position:fixed;right:14px;top:14px;z-index:11;height:48px;padding:0 20px 0 14px;display:flex;align-items:center;gap:10px;cursor:pointer;border:0;color:var(--g0);font:700 16px/1 'Fredoka','Noto Sans TC',system-ui,sans-serif;letter-spacing:.1em;
@@ -109,7 +117,12 @@ html.embed #gMenuBtn,html.embed #gMenu,html.embed #gMask,html.embed #gWipe{displ
   #gMenu.on .gm-row:nth-of-type(2){animation-delay:.04s}#gMenu.on .gm-row:nth-of-type(3){animation-delay:.08s}#gMenu.on .gm-row:nth-of-type(4){animation-delay:.12s}#gMenu.on .gm-row:nth-of-type(5){animation-delay:.16s}#gMenu.on .gm-set{animation-delay:.2s}
 }
 @media (max-width:640px){
-  #hud .hp-card{min-width:0;padding-right:14px}
+  #hud .hp-card{min-width:0;padding:7px 12px 10px 7px!important;gap:9px!important;border-radius:20px!important}
+  #hud .hp-av{width:42px!important;height:42px!important;padding:3px!important}
+  #hud .hp-badge{font-size:9px;line-height:12px;padding:0 5px;border-width:1.5px;bottom:-6px}
+  #hud .hp-top-row{flex-direction:column;align-items:flex-start;gap:3px}
+  #hud .hp-name{max-width:100%;font-size:15px!important}
+  #hud .hp-st{font-size:11px;padding:0 8px 0 5px;max-width:100%;box-sizing:border-box;overflow:hidden}
   #hud .hp-clock{top:84px!important;left:14px!important;transform:none!important;padding:5px 14px!important;font-size:13px!important}
   @keyframes gSlideT{from{opacity:0;transform:translateY(-40px)}to{opacity:1;transform:none}}
   #gMenuBtn{height:44px;padding:0 14px 0 10px}#gMenuBtn kbd{display:none}
