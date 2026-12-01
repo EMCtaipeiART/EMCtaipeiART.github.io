@@ -3319,8 +3319,8 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         if(ms===20000&&!nas.backing)toast('還在等待 NAS 資料夾選擇結果...如果新分頁顯示連不上網站，請關閉分頁改用「電腦上傳」',true);
       },1000);
     }
-    function nasOpen({id='',round=0,mode='',folders=null,purpose='case',afterReply=false,skip=false}={}){
-      nasClearWatch();Object.assign(nas,{nonce:uuid(),id,round,purpose,afterReply,skip:Boolean(afterReply&&skip)});
+    function nasOpen({id='',round=0,mode='',folders=null,purpose='case',afterReply=false,skip=false,supp=false}={}){
+      nasClearWatch();Object.assign(nas,{nonce:uuid(),id,round,purpose,supp:Boolean(supp),afterReply,skip:Boolean(afterReply&&skip)});
       const p={caseId:id,nonce:nas.nonce,mode};
       if(mode==='reuse'&&folders&&folders.length){p.path=folders[0].path;p.keyword=folders[0].keyword||'';p.folders=JSON.stringify(folders)}
       const win=nasPopup(nasUrl(p),mode==='reuse');
@@ -3536,6 +3536,16 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     }
     /* 修改中用一般回覆寄出：把最新一輪尚未確認的修改標記為已修改（同設計師回覆的做法） */
     async function markLatestRoundDone(id){try{const list=state.mods.get(id)||[],last=list.reduce((m,x)=>Math.max(m,+x['修改次數']||0),0);if(last<=0)return;const rec=list.find(x=>(+x['修改次數']||0)===last);if(rec&&!String(rec['確認修正日']||'').trim())await setConfirm(id,last,true,{quiet:true})}catch(err){toast(`自動標記修改完成失敗：${err.message}`,true)}}
+    /* 補圖（不回信）：最新一輪的圖已備份進修改紀錄＝已交稿，比照設計師回覆信寄出——狀態改「過稿中」、修改輪次標記完成。
+     * 補舊輪次、沒有任何圖片、或案件已完成／暫停中時不動。 */
+    async function afterSuppBackup(id,round){
+      const list=state.mods.get(id)||[],last=list.reduce((n,x)=>Math.max(n,+x['修改次數']||0),0);if(round<last)return;
+      const rec=list.find(x=>(+x['修改次數']||0)===round);if(!rec||!imageList(rec).length)return;
+      const row=allRows().find(r=>idKey(r)===id),st=String(row&&row['狀態']||'').trim();if(!row||['已完成','暫停中'].includes(st))return;
+      if(st!=='過稿中')applyMove(id,'過稿中');
+      if(round>0&&!String(rec['確認修正日']||'').trim())await setConfirm(id,round,true,{quiet:true}).catch(err=>toast(`自動標記修改完成失敗：${err.message}`,true));
+      refreshView();
+    }
     async function afterDesignerSend(d,imgs){
       const round=d.dr?d.dr.round:null;
       { /* 狀態先改（不等圖片備份與確認標記，那些比較慢），案件馬上變「過稿中」 */
@@ -3590,7 +3600,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         if(!up.nonce||data.closeNonce!==up.nonce)return;
         const id=String(data.caseId||up.id),count=Number(data.count)||0,failed=Number(data.failedCount)||0,round=up.round,skip=up.skip;
         const wasSupp=up.supp;closeUp();toast(failed?`已上傳 ${count} 張，${failed} 張失敗，請檢查後重新上傳`:`已上傳 ${count} 張設計圖`,Boolean(failed));
-        if(wasSupp){refreshMods(id).then(()=>{const ml=$('mmList');if(ml&&state.modId===id)ml.innerHTML=modListHtml(id);refreshView()}).catch(()=>{});return}
+        if(wasSupp){refreshMods(id).then(async()=>{if(count)await afterSuppBackup(id,round);const ml=$('mmList');if(ml&&state.modId===id)ml.innerHTML=modListHtml(id);refreshView()}).catch(()=>{});return}
         openDrEditor(id,{folders:[],round,skip});
         drFinish(id,round,{skip}).then(()=>{if(count&&round>0){const rec=(state.mods.get(id)||[]).find(x=>(+x['修改次數']||0)===round);if(rec&&!String(rec['確認修正日']||'').trim())setConfirm(id,round,true,{quiet:true}).then(refreshView).catch(()=>{})}}).catch(err=>toast(`圖片已上傳成功，但自動帶入信件失敗：${err.message}`,true));
         return;
@@ -3608,7 +3618,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       }
       if(data.type==='machi-nas-folder-selected'){
         if(!nas.nonce||data.nonce!==nas.nonce)return;
-        const {purpose,id,afterReply,skip,round,range}=nas;nas.nonce='';nasClearWatch();hideBadge('nasBadge');nas.purpose='case';nas.afterReply=false;nas.skip=false;nas.range=null;
+        const {purpose,id,afterReply,skip,round,range,supp}=nas;nas.nonce='';nasClearWatch();hideBadge('nasBadge');nas.purpose='case';nas.afterReply=false;nas.skip=false;nas.range=null;
         if(purpose==='insert'){const p=String(data.path||'').trim();if(!p){toast('未選擇任何資料夾',true);return}insertNasPath(p,range);toast('已插入 NAS 路徑');return}
         const folders=Array.isArray(data.folders)?data.folders:(data.path?[{path:data.path,keyword:data.keyword||''}]:[]);
         if(!folders.length){toast('未選擇任何資料夾',true);return}
@@ -3626,7 +3636,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         const ff={};for(const f of ok){const p=String(f.path||'').trim();if(!p)continue;for(const n of (Array.isArray(f.backup&&f.backup.uploadedFiles)?f.backup.uploadedFiles:[])){const nm=String(n||'').trim();if(nm&&!ff[nm])ff[nm]=p}}
         toast(String(data.summary||'').trim()||(failed?`已設定 ${ok.length} 個 NAS 來源資料夾（${failed} 個備份失敗，已略過）`:'已設定 NAS 來源資料夾'));
         if(afterReply&&id)drFinish(id,round,{folders:ok.map(f=>f.path||'').filter(Boolean),fileFolders:ff,skip}).catch(err=>toast(`NAS 備份已完成，但自動帶入回信編輯器失敗：${err.message}`,true));
-        else if(id)refreshMods(id).then(()=>{const ml=$('mmList');if(ml&&state.modId===id)ml.innerHTML=modListHtml(id);refreshView()});
+        else if(id)refreshMods(id).then(async()=>{if(supp)await afterSuppBackup(id,round);const ml=$('mmList');if(ml&&state.modId===id)ml.innerHTML=modListHtml(id);refreshView()});
         return;
       }
     });
@@ -3637,8 +3647,8 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         if(src==='later'){drLaterForm();return}
         const {id,round,reuse}=state.drChoice,skip=Boolean($('drSkip')&&$('drSkip').checked);state.drChoice0=state.drChoice;$('drModal').hidden=true;state.drChoice=null;
         const supp=Boolean(state.drChoice0&&state.drChoice0.supp);
-        if(src==='nas')nasOpen({id,round,afterReply:!supp,skip});
-        else if(src==='same')nasOpen({id,round,mode:'reuse',folders:reuse,afterReply:!supp,skip});
+        if(src==='nas')nasOpen({id,round,afterReply:!supp,skip,supp});
+        else if(src==='same')nasOpen({id,round,mode:'reuse',folders:reuse,afterReply:!supp,skip,supp});
         else openDrUpload(id,round,skip,supp);
         return;
       }
