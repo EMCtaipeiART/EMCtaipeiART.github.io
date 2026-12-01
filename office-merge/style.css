@@ -284,10 +284,10 @@ dialog#home::backdrop{background:#0d3a22}
 .stop-name.locked{background:#8c9aa6}
 .stop-name.now{background:#d9480f}
 .crowd{position:absolute;z-index:3;display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:4px 2px;width:256px;transform:translateX(-50%);pointer-events:none}
-.lobby{padding:8px 8px 14px;background:#d9e2ea;border-top:6px solid #a8b8c6}
+.lobby{flex:none;max-height:34dvh;overflow-y:auto;overscroll-behavior:contain;padding:6px 6px 8px;text-align:center;background:#d9e2ea;border-top:6px solid #a8b8c6;z-index:2}
 .lobby header{display:inline-flex;align-items:center;gap:6px;padding:2px 12px 2px 3px;border-radius:99px;background:var(--brown);border:2px solid #fff;color:#fff;font-size:13px}
 .lobby header b{padding:0 6px;border-radius:99px;background:linear-gradient(#ffd75e,#ff9d2e);color:#6d3200}
-.lobby .row{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 4px;padding-top:10px}
+.lobby .row{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 3px;padding-top:8px}
 @keyframes pulse{50%{transform:scale(1.12)}}
 .climber{position:relative;margin:0;width:64px;display:grid;justify-items:center}
 .climber img{width:56px;height:56px;object-fit:contain;filter:drop-shadow(0 4px 2px rgba(60,30,10,.35))}
@@ -297,8 +297,9 @@ dialog#home::backdrop{background:#0d3a22}
 .climber.top1 i{background:#ffb300}.climber.top2 i{background:#8fa3b8}.climber.top3 i{background:#c9773a}
 .climber.me img{animation:hop 1.1s ease-in-out infinite}
 .climber.me figcaption{background:#fff3a8;border-color:#ff8f1f}
-.lobby .climber{width:52px}
-.lobby .climber img{width:48px;height:48px}
+.lobby .climber{width:48px}
+.lobby .climber img{width:42px;height:42px}
+.lobby .climber figcaption{padding:0 4px;font-size:10px;line-height:13px}
 @keyframes hop{50%{transform:translateY(-6px)}}
 #home footer{display:grid;gap:6px;padding:8px 12px calc(10px + env(safe-area-inset-bottom));background:var(--cream);border-top:4px solid #fff;text-align:center;box-shadow:0 -4px 8px rgba(0,0,0,.2);z-index:2}
 #home footer small{font-size:11px}
