@@ -1,6 +1,6 @@
 // 怪物的立體造型（黑線框），照遠征隊原畫的角色做：名稱與 data.js 的 files 一致。
 // 座標：腳底在原點、高約 1、正面朝 +Z。身體、左腳、右腳各一個網格，臉和文字是一張貼紙。
-import { G, Part, Decals, toonMaterial, face, label, oval, poly, INK } from './kit.js?v=5';
+import { G, Part, Decals, toonMaterial, face, label, oval, poly, INK } from './kit.js?v=6';
 const T = window.THREE;
 const H = Math.PI / 2, PI = Math.PI;
 const BLACK = 0x2b2633, WHITE = 0xfffdf6, GOLD = 0xffc933, METAL = 0xc3cddd, STEEL = 0x8d99b3, PURPLE = 0xa23be0, LILAC = 0xc9a2ff, RED = 0xe8323f, SKIN = 0xffcfa6;

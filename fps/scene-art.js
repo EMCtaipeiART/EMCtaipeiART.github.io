@@ -1,5 +1,5 @@
 // 純顯示層：乾淨色塊、反殼與靜態合批。不建立或修改碰撞。
-import { artURL, loadArt } from './art.js?v=5';
+import { artURL, loadArt } from './art.js?v=6';
 import { OBSTACLES, DOORS } from './data.js';
 const T = window.THREE;
 
@@ -129,28 +129,19 @@ export function buildOffice(scene, art, glowTex, shadowTex) {
       put(sphere,k%12?M.red:M.gold,x,1.06,z,rim,.3,.26,.3);
     }
   }
+  // 地板刻意保持低對比、單一綠色系：紅色只留給怪物攻擊的警示。
   function paintFloor(dark) {
     const g = fc.getContext('2d'), s = 256;
-    g.fillStyle = dark ? '#bfeed4' : '#fff6e2'; g.fillRect(0,0,2048,2048);
+    g.fillStyle = dark ? '#a6d9c0' : '#e4f4ea'; g.fillRect(0,0,2048,2048);
     for(let z=0;z<8;z++) for(let x=0;x<8;x++) {
-      g.fillStyle = (x+z)%2 ? (dark?'#c9f2da':'#fffaf0') : (dark?'#8fddb8':'#d9f3e4');
-      g.fillRect(x*s,z*s,s,s); g.strokeStyle = dark?'#e8c66a':'#e9cf86'; g.lineWidth=4; g.strokeRect(x*s,z*s,s,s);
-      // 寬而柔的石面光澤，不用雜訊／密集紋理。
-      const sh=g.createLinearGradient(x*s,z*s,x*s+s,z*s+s); sh.addColorStop(0,'#ffffff70'); sh.addColorStop(.5,'#ffffff00'); sh.addColorStop(1,'#ffffff30');
-      g.fillStyle=sh; g.fillRect(x*s+4,z*s+4,s-8,s-8);
+      if ((x+z)%2) { g.fillStyle = dark ? '#9fd3ba' : '#ddf0e5'; g.fillRect(x*s,z*s,s,s); }
+      g.strokeStyle = dark ? '#8cc4a9' : '#cde6d8'; g.lineWidth=3; g.strokeRect(x*s,z*s,s,s);
     }
-    // 十字紅毯與金邊
-    const carpet = dark?'#e0446a':'#f0587c', edge = '#ffcf4a';
-    for (const [x,y,w,h] of [[914,0,220,2048],[0,914,2048,220]]) { g.fillStyle=carpet; g.fillRect(x,y,w,h); }
-    g.fillStyle=edge;
-    for (const k of [914,1112]) { for (const [x,y,w,h] of [[k,0,22,914],[k,1134,22,914],[0,k,914,22],[1134,k,914,22]]) g.fillRect(x,y,w,h); }
-    g.strokeStyle='#1d3a2c'; g.lineWidth=5; g.strokeRect(58,58,1932,1932); g.strokeStyle='#ffcf4a'; g.lineWidth=18; g.strokeRect(76,76,1896,1896);
+    g.strokeStyle=dark?'#4f9a74':'#86bfa0'; g.lineWidth=8; g.strokeRect(60,60,1928,1928);
     g.save();g.translate(1024,1024);
-    const disc=(r,fill,line=0,col='#1d3a2c')=>{g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.fillStyle=fill;g.fill();if(line){g.lineWidth=line;g.strokeStyle=col;g.stroke();}};
-    disc(310,'#ffd45c',6); disc(278,carpet,5); disc(236,dark?'#a8ecc8':'#fff4d6',5);
-    g.beginPath();for(let i=0;i<16;i++){const a=i*Math.PI/8-Math.PI/2,r=i%2?86:216;g.lineTo(Math.cos(a)*r,Math.sin(a)*r);}g.closePath();g.fillStyle='#ffd45c';g.fill();g.strokeStyle='#8a5a08';g.lineWidth=5;g.stroke();
-    disc(74,'#1fa866',6);
-    g.fillStyle='#fff8d8';g.font='900 46px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('EMC',0,3);g.restore();floorTex.needsUpdate=true;
+    g.strokeStyle=dark?'#7fbb9e':'#bfdecd'; g.lineWidth=12;
+    for (const r of [292,250]) { g.beginPath(); g.arc(0,0,r,0,Math.PI*2); g.stroke(); }
+    g.fillStyle=dark?'#7fbb9e':'#bfdecd';g.font='900 92px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('EMC',0,6);g.restore();floorTex.needsUpdate=true;
   }
   // 拱窗內是程式天空／城市；每扇窗共用一張高解析 canvas。
   const skyCanvas=document.createElement('canvas'); skyCanvas.width=skyCanvas.height=1024;
@@ -275,8 +266,6 @@ export function buildOffice(scene, art, glowTex, shadowTex) {
     flat(rune,M.gold,x,.035,z,1.14,1.14,portalGroup);
     for(let i=0;i<8;i++){const a=i*Math.PI/4;const o=flat(plane,M.ink,x+Math.cos(a)*1.3,.04,z+Math.sin(a)*1.3,.15,.15,portalGroup);o.rotation.z=a;}
   }
-  const reflectionMat=new T.MeshBasicMaterial({map:glowTex,color:0xfff2c1,transparent:true,opacity:.2,depthWrite:false});
-  for(const x of [-18,0,18])for(const z of [-18,0,18])flat(plane,reflectionMat,x,.008,z,5,8);
   const positions=new Float32Array(48*3), particlesGeo=new T.BufferGeometry();particlesGeo.setAttribute('position',new T.BufferAttribute(positions,3));
   const particles=new T.Points(particlesGeo,new T.PointsMaterial({color:0xffd166,size:.09,transparent:true,opacity:.85,depthWrite:false}));particles.frustumCulled=false;scene.add(particles);
   for(const group of [solid,walls,pillars,ceiling,portalGroup,rim])batch(group);

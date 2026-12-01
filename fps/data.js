@@ -20,6 +20,7 @@ export const OBSTACLES = mirror([
 export const DOORS = [[0, -22.6], [0, 22.6], [-22.6, 0], [22.6, 0], [-22, -12], [22, 12], [12, -22], [-12, 22]];
 
 export const PLAYER = { hp: 200, speed: 6, radius: .45, regen: 10, regenDelay: 4, downTime: 12, reviveRange: 2.5, reviveTime: 2 };
+export const WINDUP = .45;       // 近戰出手前的蓄力秒數（腳下亮紅圈，來得及跑開）
 export const MAX_ALIVE = 36;   // 場上同時最多幾隻（連線快照要塞得進一則訊息）
 
 export const MAX_LV = 10;

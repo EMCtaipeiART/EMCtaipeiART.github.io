@@ -1,7 +1,7 @@
 // 戰場邏輯（不碰畫面）。
 // Horde：怪物、波數與技能對怪物的效果，單人時在自己這台跑，連線時只有房主跑。
 // fireWeapon／explode：開槍的人在自己這台算打到誰，再把傷害交給 Horde。
-import { ARENA, OBSTACLES, DOORS, MON, MONSTERS, ELITE, waveInfo, coinFor, clearBonus } from './data.js';
+import { ARENA, OBSTACLES, DOORS, MON, MONSTERS, ELITE, WINDUP, waveInfo, coinFor, clearBonus } from './data.js';
 
 const dist = (ax, az, bx, bz) => Math.hypot(bx - ax, bz - az);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -353,7 +353,15 @@ export class Horde {
       const damp = Math.exp(-dt * 6); m.kx *= damp; m.kz *= damp;
       if (Math.abs(m.kx) + Math.abs(m.kz) < .05) m.kx = m.kz = 0;
     }
-    if (m.stun > 0) { m.stun -= dt; return; }
+    if (m.stun > 0) { m.stun -= dt; m.wind = 0; return; }
+    if (m.wind > 0) {   // 蓄力中：站定，時間到時目標還在範圍內才打得到
+      if ((m.wind -= dt) <= 0) {
+        m.wind = 0; m.cd = Math.max(.3, d.cd - WINDUP);
+        const p = alive.find(q => q.id === m.aim);
+        if (p && dist(m.x, m.z, p.x, p.z) <= m.r + 1.25) this.emit({ t: 'atk', to: p.id, id: m.id, d: Math.round(d.dmg * info.dmgMul * (m.elite ? 1.5 : 1)) });
+      }
+      return;
+    }
     let t = null, best = 1e9;
     for (const p of alive) { const v = dist(m.x, m.z, p.x, p.z); if (v < best) { best = v; t = p; } }
     for (const o of decoys) { const v = dist(m.x, m.z, o.x, o.z) * .35; if (v < best && m.kind !== 'boss') { best = v; t = o; } }
@@ -373,7 +381,7 @@ export class Horde {
       return;
     }
     if (gap <= reach) {
-      if (m.cd <= 0 && isPlayer) { m.cd = d.cd; this.emit({ t: 'atk', to: t.id, id: m.id, d: Math.round(d.dmg * info.dmgMul * (m.elite ? 1.5 : 1)) }); }
+      if (m.cd <= 0 && isPlayer) { m.wind = WINDUP; m.aim = t.id; }
       return;
     }
     const dir = canWalk(m.x, m.z, t.x, t.z, m.r * .5) ? [(t.x - m.x) / gap, (t.z - m.z) / gap] : this.fieldDir(m) || [(t.x - m.x) / gap, (t.z - m.z) / gap];
@@ -384,7 +392,7 @@ export class Horde {
   // 連線快照：[編號, 種類, 圖樣, x×10, z×10, 血量‰, 狀態旗標, 最大血量]
   snapshot() {
     return { w: this.wave, left: this.left, brk: Math.ceil(this.breakT || 0),
-      ms: this.mobs.map(m => [m.id, MON[m.kind].i, m.v, Math.round(m.x * 10), Math.round(m.z * 10), Math.max(1, Math.ceil(m.hp / m.max * 1000)), (m.elite ? 1 : 0) | (m.stun > 0 ? 2 : 0) | (m.slow > 0 ? 4 : 0) | (m.mark > 0 ? 8 : 0), m.max]),
+      ms: this.mobs.map(m => [m.id, MON[m.kind].i, m.v, Math.round(m.x * 10), Math.round(m.z * 10), Math.max(1, Math.ceil(m.hp / m.max * 1000)), (m.elite ? 1 : 0) | (m.stun > 0 ? 2 : 0) | (m.slow > 0 ? 4 : 0) | (m.mark > 0 ? 8 : 0) | (m.wind > 0 ? 16 : 0), m.max]),
       zs: this.zones.map(o => [o.type, Math.round(o.x * 10), Math.round(o.z * 10), o.r]) };
   }
 }
@@ -394,7 +402,7 @@ export function applySnapshot(list, ms) {
   return ms.map(([id, ki, v, x, z, hp, f, max]) => {
     const def = MONSTERS[ki] || MONSTERS[0], elite = !!(f & 1);
     const m = old.get(id) || { id, kind: def.id, x: x / 10, z: z / 10 };
-    Object.assign(m, { v, elite, r: def.r * (elite ? 1.2 : 1), tx: x / 10, tz: z / 10, max, hp: hp / 1000 * max, stun: f & 2 ? .2 : 0, slow: f & 4 ? .2 : 0, mark: f & 8 ? .2 : 0 });
+    Object.assign(m, { v, elite, r: def.r * (elite ? 1.2 : 1), tx: x / 10, tz: z / 10, max, hp: hp / 1000 * max, stun: f & 2 ? .2 : 0, slow: f & 4 ? .2 : 0, mark: f & 8 ? .2 : 0, wind: f & 16 ? .2 : 0 });
     return m;
   });
 }

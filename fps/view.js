@@ -1,13 +1,13 @@
 // 畫面：three.js 場景。手機用俯視角（top），電腦用第一人稱（fps），同一份場景兩種鏡頭。
 import { MON, WEAPONS, PACKS, PLAYER } from './data.js';
 import { dirOf, wrapAngle } from './sim.js';
-import { artURL, loadArt } from './art.js?v=5';
+import { artURL, loadArt } from './art.js?v=6';
 
-import { createArtLibrary, buildOffice } from './scene-art.js?v=5';
-import { createViewmodel } from './viewmodel.js?v=5';
-import { createMob } from './mobs3d.js?v=5';
-import { createGun } from './guns.js?v=5';
-import { outlineImage } from './outline.js?v=5';
+import { createArtLibrary, buildOffice } from './scene-art.js?v=6';
+import { createViewmodel } from './viewmodel.js?v=6';
+import { createMob } from './mobs3d.js?v=6';
+import { createGun } from './guns.js?v=6';
+import { outlineImage } from './outline.js?v=6';
 
 const THREE = window.THREE;
 const ANGLES = 12, CHAR_SCALE = { Leona: 1.1, 廖秦葦: 1.18 };
@@ -92,6 +92,11 @@ export function createView(canvas) {
   // ───────── 怪物（立體造型在 mobs3d.js） ─────────
   const shadowGeo = new THREE.PlaneGeometry(1, 1), shadowMat = basic({ map: shadowTex, transparent: true, depthWrite: false });
   const ringGeo = new THREE.RingGeometry(.8, 1, 32);
+  const discGeo = new THREE.CircleGeometry(1, 40);
+  const alertTex = canvasTex(128, 128, g => {
+    g.beginPath(); g.moveTo(64, 8); g.lineTo(122, 112); g.lineTo(6, 112); g.closePath(); g.lineJoin = 'round'; g.lineWidth = 14; g.strokeStyle = '#08140e'; g.stroke(); g.fillStyle = '#ff1f3d'; g.fill();
+    g.fillStyle = '#fff6c9'; g.fillRect(57, 40, 14, 40); g.fillRect(57, 88, 14, 14);
+  });
   const flat = (geo, mat) => { const m = mesh(geo, mat); m.rotation.x = -Math.PI / 2; return m; };
   const bar = (color, order) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ color, depthTest: false, fog: false })); s.renderOrder = order; return s; };
   const mobs = new Map();
@@ -126,7 +131,26 @@ export function createView(canvas) {
       const step = Math.sin(o.ph), sq = 1 + Math.sin(o.ph * 2) * .035;
       const lift = q.float ? (.1 + Math.sin(now * 3 + m.id) * .05) * size : Math.abs(step) * .08 * size;
       q.root.position.set(m.x, lift, m.z); q.root.scale.set(size * o.born / sq, size * o.born * sq, size * o.born / sq);
-      q.lean.rotation.x = mode === 'top' ? -.5 : 0;
+      const winding = m.wind > 0;
+      if (winding && !o.warn) {
+        o.warn = new THREE.Group();
+        const disc = flat(discGeo, basic({ color: 0xff1f3d, transparent: true, opacity: .42, depthWrite: false }));
+        const edge = flat(ringGeo, basic({ color: 0xff1f3d, transparent: true, depthWrite: false, side: THREE.DoubleSide })); edge.position.y = .006;
+        const rim = flat(ringGeo, basic({ color: 0x08140e, transparent: true, depthWrite: false, side: THREE.DoubleSide })); rim.scale.setScalar(1.13); rim.position.y = .003;
+        const mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: alertTex, transparent: true, depthTest: false, fog: false })); mark.renderOrder = 14;
+        o.warn.add(disc, rim, edge); o.mark = mark; scene.add(o.warn, mark);
+      }
+      if (o.warn) {
+        o.warn.visible = o.mark.visible = winding;
+        if (winding) {
+          const reach = m.r + 1.25;
+          o.warn.position.set(m.x, .06, m.z); o.warn.scale.set(reach, 1, reach);
+          const pop = .75 + Math.abs(Math.sin(now * 14)) * .25;
+          o.mark.position.set(m.x, size * 1.45 + .35, m.z); o.mark.scale.setScalar((mode === 'top' ? 1.5 : 1) * pop);
+          q.root.scale.multiplyScalar(1.12); q.mats[0].emissive.setHex(0x9a0014);
+        }
+      }
+      q.lean.rotation.x = mode === 'top' ? -.5 : winding ? -.22 : 0;
       q.body.rotation.set(moving && q.float ? .14 : 0, o.yaw, moving ? step * .07 : 0);
       q.limbs.forEach((leg, i) => { if (leg) leg.rotation.x = moving ? step * (i ? -.75 : .75) : 0; });
       const tint = o.flash > 0 ? 0xffb0a8 : stunned ? 0x9fd8ff : m.slow > 0 ? 0xbfe4ff : m.mark > 0 ? 0xff9ad2 : m.elite ? 0xfff0c0 : 0xffffff;
@@ -148,6 +172,7 @@ export function createView(canvas) {
   function removeMob(id, o) {
     scene.remove(o.q.root, o.sh, o.bg, o.fg); for (const mat of o.q.mats) mat.dispose(); o.bg.material.dispose(); o.fg.material.dispose();
     if (o.aura) { scene.remove(o.aura); o.aura.material.dispose(); }
+    if (o.warn) { scene.remove(o.warn, o.mark); for (const c of o.warn.children) c.material.dispose(); o.mark.material.dispose(); }
     mobs.delete(id);
   }
 
@@ -278,14 +303,16 @@ export function createView(canvas) {
     const m = flat(ringGeo, basic({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.NormalBlending, map: runeTex })); m.position.set(x, .09, z);
     add(m, dur, k => { m.scale.setScalar(Math.max(.05, r * Math.min(1, .15 + k * 1.2))); m.material.opacity = 1 - k; });
   }
-  const discGeo = new THREE.CircleGeometry(1, 40);
   /** 魔王重擊的預警紅圈 */
   function warn(x, z, r, dur) {
     const outer = flat(ringGeo, basic({ color: 0xff3b2e, transparent: true, depthWrite: false, side: THREE.DoubleSide })); outer.position.set(x, .11, z); outer.scale.setScalar(r);
-    outer.material.map = runeTex; outer.material.blending = THREE.NormalBlending; outer.material.needsUpdate = true;
+    const base = flat(discGeo, basic({ color: 0xff1f3d, transparent: true, opacity: .26, depthWrite: false })); base.position.set(x, .095, z); base.scale.setScalar(r);
+    add(base, dur, () => {});
     add(outer, dur, k => { outer.rotation.z = k * .6; outer.material.opacity = .65 + Math.sin(k * 45) * .3; });
-    const fill = flat(discGeo, basic({ color: 0xff3b2e, transparent: true, opacity: .35, depthWrite: false })); fill.position.set(x, .1, z);
+    const fill = flat(discGeo, basic({ color: 0xff1f3d, transparent: true, opacity: .5, depthWrite: false })); fill.position.set(x, .1, z);
     add(fill, dur, k => { fill.scale.setScalar(Math.max(.05, r * k)); });
+    const rim = flat(ringGeo, basic({ color: 0x08140e, transparent: true, depthWrite: false, side: THREE.DoubleSide })); rim.position.set(x, .105, z); rim.scale.setScalar(r * 1.1);
+    add(rim, dur, () => {});
   }
   function text(x, y, z, str, color, size = 1, dur = .9, art) {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(str, color, art ? 384 : 256, art ? 96 : 64, art ? 46 : 40, art), transparent: true, depthTest: false, fog: false }));
@@ -295,8 +322,17 @@ export function createView(canvas) {
   // 飛行中的東西（榴彈、怪物丟的紙團）
   const ballGeo = new THREE.SphereGeometry(1, 10, 8);
   const ballEdgeGeo = new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(1.06, 0));
-  function ball(color, r, origin = null, anchor = null) {
+  function ball(color, r, origin = null, anchor = null, danger = false) {
     const m = mesh(ballGeo, basic({ color })); m.scale.setScalar(r);
+    // 怪物丟的東西：黑色厚外框，地上跟著一個紅色落影，遠遠就看得到
+    let mark = null;
+    if (danger) {
+      const shell = mesh(ballGeo, basic({ color: 0x08140e, side: THREE.BackSide })); shell.scale.setScalar(1.35); m.add(shell);
+      mark = new THREE.Group();
+      const disc = flat(discGeo, basic({ color: 0xff1f3d, transparent: true, opacity: .55, depthWrite: false }));
+      const edge = flat(ringGeo, basic({ color: 0x08140e, transparent: true, depthWrite: false, side: THREE.DoubleSide })); edge.scale.setScalar(1.2); edge.position.y = .004;
+      mark.add(disc, edge); mark.scale.set(r * 2.2, 1, r * 2.2); scene.add(mark);
+    }
     m.add(new THREE.LineSegments(ballEdgeGeo, edgeMat));
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map:starTex, color, transparent:true, opacity:.6, depthWrite:false, blending:THREE.NormalBlending }));
     halo.scale.setScalar(4); m.add(halo); scene.add(m);
@@ -307,8 +343,9 @@ export function createView(canvas) {
         // 只調整最初 3m 的視覺起點；碰撞與爆炸仍使用原本模擬座標。
         const k = offset ? Math.max(0,1-Math.hypot(x-anchor[0],z-anchor[2])/3) : 0;
         m.position.set(x+(offset?.[0] || 0)*k,y+(offset?.[1] || 0)*k,z+(offset?.[2] || 0)*k);
+        if (mark) { mark.position.set(x, .08, z); m.scale.setScalar(r * (1 + Math.sin(performance.now() / 60) * .14)); }
       },
-      remove() { scene.remove(m); m.material.dispose(); halo.material.dispose(); },
+      remove() { scene.remove(m); m.material.dispose(); halo.material.dispose(); if (mark) { scene.remove(mark); for (const c of mark.children) c.material.dispose(); m.children[0].material.dispose(); } },
     };
   }
   // 技能留在場上的東西
