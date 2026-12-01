@@ -76,7 +76,7 @@
 - `art/cover.webp`（1200×1200）與 `art/scene/logo.webp`（900×283）是用遊戲裡的立體模型在瀏覽器算出來的主視覺與標題，不花生圖點數。選單在不同版面用 `object-position` 裁切。
 - `art.js` 集中產生圖片路徑、預載與解碼；開局先載入目前裝備，其餘背景預載，最多等 6 秒。
 - 介面深淺色由網站 `data-theme` 控制；手機直式技能直排，橫式主選單三欄。手機規則放在樣式最後。
-- 改任何模組或樣式後，`index.html` 與各 `import` 的版本查詢參數要一起加一（目前 `v=8`）。
+- 改任何模組或樣式後，`index.html` 與各 `import` 的版本查詢參數要一起加一（目前 `v=9`）。
 
 ## 驗證與限制（2026-12-01 章節制）
 - `node fps/test.mjs` 與 `cd worker && node node_modules/vitest/vitest.mjs run fps-save` 通過。

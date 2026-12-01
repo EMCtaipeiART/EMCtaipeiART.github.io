@@ -200,15 +200,15 @@ export function waveInfo(ch, w, players = 1) {
   const c = ch - 1, g = c * WAVES + w, extra = Math.max(0, players - 1);
   return {
     ch, wave: w,
-    count: Math.round((14 + 6 * w + Math.min(8, c)) * (1 + .6 * extra)),
+    count: Math.round(((w >= WAVES ? 44 : 28 + 3 * w) + Math.min(8, c)) * (1 + .6 * extra)),   // 前四波也很多隻（34～40），第 5 波最多且魔王登場
     hpMul: chapterHp(ch) * (1 + .14 * (w - 1)),
-    dmgMul: (1 + .08 * c) * (1 + .05 * (w - 1)),
+    dmgMul: (1 + .08 * c) * (1 + .05 * (w - 1)) * (c === 0 ? .75 : 1),   // 第 1 章怪多，新手武器 1 級也要打得過
     speedMul: Math.min(1.35, 1 + .02 * c + .01 * (w - 1)),
     coinMul: chapterCoin(ch) * (1 + .1 * (w - 1)),
     eliteChance: g < 5 ? 0 : Math.min(.18, .03 + .008 * (g - 5)),
     boss: w >= WAVES,
     gap: Math.max(.3, 1.25 - .06 * w - .03 * Math.min(c, 8)) / (1 + .45 * extra),
-    alive: Math.min(MAX_ALIVE, 9 + 2 * w + Math.min(c, 8) + 4 * extra),
+    alive: Math.min(MAX_ALIVE, 10 + 2 * w + Math.min(c, 8) + 4 * extra),
   };
 }
 /** 打倒一隻怪拿幾枚金幣（第 1 章第 1 波的小怪＝10） */

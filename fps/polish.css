@@ -174,6 +174,48 @@ html:not(.touch)[data-view=fps] #skills{left:calc(18px + env(safe-area-inset-lef
   html:not(.touch)[data-view=fps] #toast{bottom:240px}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* ───── 顏色層次（2026-12-02）：底層最暗、內嵌區塊安靜、可點的東西浮起來；金色只給錢與最重要的按鈕 ───── */
+:root{--c-weapon:#ffb43b;--c-pack:#4fc8ff;--c-talent:#b58cff;--gem:#d7bcff}
+:root[data-theme=light]{--gem:#6b3fb0;--c-weapon:#c27800;--c-pack:#0b7fb8;--c-talent:#7a45d0}
+:root:not([data-theme=light]) .card{--panel:#0f2a1e;--panel2:#18402e;--dim:#9fcdb5;--line:#2c5f46}
+:root:not([data-theme=light]) .card :is(.hall,.daily,.chapter,.me,.loadout-box,.stats div,.combo-box,.detail-sec,.bonus){--panel:#0a1d15;--panel2:#0a1d15;--line:#24503a}
+:root:not([data-theme=light]) .card :is(.slot,.item,.pc,.gear,.btn,.pill,.tabs button,.skin button,.x){--panel:#1f5a40;--panel2:#2f7a57}
+:root[data-theme=light] .card{--panel:#d6ebdf;--panel2:#e6f4ec}
+:root[data-theme=light] .card :is(.hall,.daily,.chapter,.me,.loadout-box,.stats div,.combo-box,.detail-sec,.bonus){--panel:#c3dfce;--panel2:#c3dfce}
+:root[data-theme=light] .card :is(.slot,.item,.pc,.gear,.btn,.pill,.tabs button,.skin button,.x){--panel:#f1faf5;--panel2:#ffffff}
+.card :is(.hall,.daily,.chapter,.me,.loadout-box,.stats div,.combo-box,.bonus){box-shadow:inset 0 2px 6px #00000026;border-color:var(--outline)}
+.hall,.daily,.chapter{border-width:1px}
+/* 可點的卡片：亮邊＋上緣高光，hover 浮起；選中的才亮綠框 */
+.card :is(.slot,.item,.pc,.gear){box-shadow:inset 0 1px #ffffff55,0 3px 0 #08140e66}
+.card :is(.slot,.pc,.pc-main):hover{filter:brightness(1.08)}
+.pc.mine,.item.using{box-shadow:inset 0 0 0 2px var(--acc),0 0 14px #5fe08a55,0 3px 0 #08140e66}
+.pc.hosting{box-shadow:inset 0 0 0 2px var(--gold),0 0 14px #ffd16655}
+.item.locked{opacity:.86}.item.locked .ih .big{filter:saturate(.8)}
+.item{overflow:hidden}
+.item::before{content:'';position:absolute;left:0;right:0;top:0;height:5px;background:var(--c-weapon)}
+.item.kind-pack::before{background:var(--c-pack)}.item.kind-talent::before{background:var(--c-talent)}
+.item.tiered::before{background:var(--tier,var(--c-weapon))}
+/* 按鈕三層：主要（金、發光）→ 次要（浮起的綠）→ 輕量（只有框） */
+.btn.main{box-shadow:inset 0 2px #fff8d7,0 0 0 2px var(--outline),0 7px 20px #ffb42f66;font-size:20px}
+.btn.ghost,.pill{box-shadow:none;background:transparent;border-color:var(--line2)}
+:root:not([data-theme=light]) .btn.ghost,:root:not([data-theme=light]) .pill{color:var(--ink)}
+.row.fill>.btn{background:linear-gradient(180deg,var(--panel2),var(--panel))}
+.tabs button:not(.on){background:transparent;box-shadow:none;border-color:var(--line2);color:var(--dim)}
+/* 數字與標題的輕重：錢金色、結晶紫色、區塊標題金色、說明文字退後 */
+.gem,.gem span{color:var(--gem)}
+.coin{color:var(--gold)}
+.sub,.how,.item p,.slot span,.mission small,.who-text small,.combo-box small{color:var(--dim)}
+.item .dps{color:var(--gold)}
+.stats b{color:var(--gold);font-size:24px}
+.item-state{border-color:var(--line2);color:var(--dim)}
+.using .item-state{background:var(--acc);color:var(--on-acc)}
+/* 戰鬥血條：綠→黃→紅 */
+#hpBox.mid #hpFill{background:linear-gradient(180deg,#fff2b0,#ffd166 45%,#f0a21c)}
+#hpBox.low #hpFill{background:linear-gradient(180deg,#ffb4a8,#ff6b5e 45%,#d63a2c)}
+#waveBox{background:linear-gradient(90deg,#08140e,var(--hud))}
+:root[data-theme=light] #waveBox{background:var(--hud)}
+#waveBox b{color:var(--gold);font-size:21px}
+
 /* 手機 media query 維持在最後，直式與橫式皆可捲動面板。 */
 @media (max-width:700px),(max-height:520px){
   .btn,.btn.main,.acts .btn,.tabs button,.pill,.slot,.skin button,.x,.hero-actions .btn{font-size:12px;border-width:2px}

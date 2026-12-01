@@ -1,16 +1,16 @@
 // 主程式：輸入、玩家、技能、畫面介面、商店、連線合作。
 // 怪物與波數由「房主」計算（單人時自己就是房主），每個人各自控制自己的角色、血量與開槍。
-import * as D from './data.js?v=8';
-import { newHero, mods, hurt, heal, tick, dashStep, selfSkill, allySkill, stepHeals, ultFromHit, ULT_PASSIVE } from './hero.js?v=8';
-import { artImage, preloadLoadout, preloadAllArt } from './art.js?v=8';
-import { Horde, fireWeapon, procHits, explode, nearestMob, assistTarget, angleTo, dirOf, wrapAngle, moveCircle, blocked, rayLength, applySnapshot } from './sim.js?v=8';
-import { createView, skinList, cloudReady, loadAtlas } from './view.js?v=8';
-import { createShop } from './shop.js?v=8';
-import { createLobby } from './lobby.js?v=8';
-import { el, setArtLabel, coinLabel, gemLabel, weaponLabel, skillIcons } from './ui.js?v=8';
-import { sfx, say, music, unlock, opts, setOpt } from './audio.js?v=8';
-import * as store from './store.js?v=8';
-import * as net from './net.js?v=8';
+import * as D from './data.js?v=9';
+import { newHero, mods, hurt, heal, tick, dashStep, selfSkill, allySkill, stepHeals, ultFromHit, ULT_PASSIVE } from './hero.js?v=9';
+import { artImage, preloadLoadout, preloadAllArt } from './art.js?v=9';
+import { Horde, fireWeapon, procHits, explode, nearestMob, assistTarget, angleTo, dirOf, wrapAngle, moveCircle, blocked, rayLength, applySnapshot } from './sim.js?v=9';
+import { createView, skinList, cloudReady, loadAtlas } from './view.js?v=9';
+import { createShop } from './shop.js?v=9';
+import { createLobby } from './lobby.js?v=9';
+import { el, setArtLabel, coinLabel, gemLabel, weaponLabel, skillIcons } from './ui.js?v=9';
+import { sfx, say, music, unlock, opts, setOpt } from './audio.js?v=9';
+import * as store from './store.js?v=9';
+import * as net from './net.js?v=9';
 
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search);
 const { WEAPONS, PLAYER, MON, MAX_LV, WAVES, SKILL_KEYS, fmt } = D;
@@ -560,7 +560,7 @@ function updateHud(dt) {
   $('coinN').textContent = fmt(D.coins(save)); $('gemN').textContent = fmt(D.gemsLeft(save));
   const f = clamp(me.hp / myMax(), 0, 1);
   $('hpFill').style.width = f * 100 + '%'; $('hpN').textContent = Math.ceil(me.hp) + (me.shield > 0 ? ` ＋${Math.ceil(me.shield)}` : '');
-  $('hpBox').classList.toggle('low', f < .3);
+  $('hpBox').classList.toggle('low', f < .3); $('hpBox').classList.toggle('mid', f >= .3 && f < .6);
   $('lowhp').style.opacity = me.dead ? .8 : f < .4 ? (1 - f / .4) * .7 : 0;
   $('shFill').style.width = clamp(me.shield / myMax(), 0, 1) * 100 + '%';
   const key = save.w + save.lv[save.w] + [m.rate, m.dmg].join();

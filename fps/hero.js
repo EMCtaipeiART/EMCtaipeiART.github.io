@@ -1,6 +1,6 @@
 // 玩家自己的戰鬥狀態：血量、護盾、增益、招式對自己與隊友的效果。純邏輯，遊戲與平衡模擬共用。
-import { PLAYER, SHIELD, ARENA, skillBoost } from './data.js?v=8';
-import { moveCircle, blocked, dirOf } from './sim.js?v=8';
+import { PLAYER, SHIELD, ARENA, skillBoost } from './data.js?v=9';
+import { moveCircle, blocked, dirOf } from './sim.js?v=9';
 
 const dist = (ax, az, bx, bz) => Math.hypot(bx - ax, bz - az);
 
