@@ -6,19 +6,19 @@ export function artURL(kind, id, key = 'q') {
   if (kind === 'weapon') file = `w_${WEAPONS[id] ? id : 'stapler'}`;
   else if (kind === 'skill' || kind === 'pack') file = `${PACKS[id] ? id : 'noise'}_${kind === 'pack' ? 'q' : SKILL_KEYS.includes(key) ? key : 'q'}`;
   else if (kind === 'scene') {
-    if (!/^(floor|wall_dark|wall_light|ceiling|desk_top|desk_side|cabinet|sofa|pillar|portal|p_(plant|cooler|chair|printer|boxes)|vm_(stapler|mouse|shotgun|ruler|phone|laser)|logo|ui_frame|ui_btn)$/.test(id)) throw new Error('未知場景素材');
+    if (!/^logo$/.test(id)) throw new Error('未知場景素材');
     file = `scene/${id}`;
   }
   else if (kind === 'coin' || kind === 'cover') file = kind;
   else throw new Error('未知美術類別');
-  return new URL(`./art/${file}.webp`, import.meta.url).href;
+  return new URL(`./art/${file}.webp?v=5`, import.meta.url).href;
 }
 
 export function artImage(kind, id, key, alt = '', cls = '') {
   const im = document.createElement('img');
   im.className = `art ${cls}`.trim(); im.alt = alt || (kind === 'coin' ? '金幣' : ''); im.draggable = false;
   im.width = im.height = kind === 'coin' ? 96 : 192;
-  if (kind === 'cover') { im.width = 1280; im.height = 724; im.fetchPriority = 'high'; }
+  if (kind === 'cover') { im.width = 1200; im.height = 1200; im.fetchPriority = 'high'; }
   if (kind === 'scene' && id === 'logo') { im.width = 900; im.height = 283; im.fetchPriority = 'high'; }
   im.decoding = 'async'; im.src = artURL(kind, id, key);
   // 網路失敗時保留旁邊的文字；不要顯示瀏覽器的破圖符號。

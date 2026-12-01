@@ -1,9 +1,9 @@
 // 主程式：輸入、玩家、技能、畫面介面、商店、連線合作。
 // 怪物與波數由「房主」計算（單人時自己就是房主），每個人各自控制自己的角色、血量與開槍。
 import * as D from './data.js';
-import { artImage, preloadLoadout, preloadAllArt } from './art.js?v=4';
+import { artImage, preloadLoadout, preloadAllArt } from './art.js?v=5';
 import { Horde, fireWeapon, explode, nearestMob, assistTarget, angleTo, dirOf, wrapAngle, moveCircle, blocked, rayLength, applySnapshot } from './sim.js';
-import { createView, skinList, cloudReady, loadAtlas } from './view.js?v=4';
+import { createView, skinList, cloudReady, loadAtlas } from './view.js?v=5';
 import { sfx, say, music, unlock, opts, setOpt } from './audio.js';
 import * as store from './store.js';
 import * as net from './net.js';
@@ -579,7 +579,8 @@ function updateHud(dt) {
 function drawRadar() {
   const c = $('radar'), g = c.getContext('2d'), w = c.width, r = w / 2, range = 24;
   g.clearRect(0, 0, w, w); g.save(); g.translate(r, r);
-  g.fillStyle = 'rgba(6,20,13,.72)'; g.beginPath(); g.arc(0, 0, r - 2, 0, 7); g.fill(); g.strokeStyle = '#5fe08a'; g.lineWidth = 3; g.stroke(); g.clip();
+  const light = document.documentElement.dataset.theme === 'light';
+  g.fillStyle = light ? '#d0e8da' : '#2f6b4f'; g.beginPath(); g.arc(0, 0, r - 2, 0, 7); g.fill(); g.strokeStyle = '#08140e'; g.lineWidth = 4; g.stroke(); g.clip();
   g.rotate(me.yaw);
   const dot = (x, z, color, size) => { let dx = (x - me.x) / range * r, dz = (z - me.z) / range * r; const l = Math.hypot(dx, dz); if (l > r - 7) { dx *= (r - 7) / l; dz *= (r - 7) / l; } g.fillStyle = color; g.beginPath(); g.arc(dx, dz, size, 0, 7); g.fill(); };
   for (const m of mobs()) dot(m.x, m.z, m.kind === 'boss' ? '#ff9a2e' : m.elite ? '#ffd166' : '#ff5a4a', m.kind === 'boss' ? 9 : 4.5);

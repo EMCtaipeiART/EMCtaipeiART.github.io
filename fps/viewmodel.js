@@ -1,69 +1,82 @@
-// 第一人稱美術層：像素座標構圖；HUD 保留區與槍口座標共用同一份 transform。
+// 第一人稱手上的立體武器：獨立的前景場景疊在畫面上。位置用螢幕像素配置，避開準心與操作鈕。
+import { createGun } from './guns.js?v=5';
 const T = window.THREE;
-const MUZZLES = {
-  stapler: [[.14,.24]], mouse: [[.39,.22],[.61,.22]], shotgun: [[.17,.16]],
-  ruler: [[.09,.14]], phone: [[.12,.22]], laser: [[.12,.15]],
-};
-export function createViewmodel(art, glowTex) {
-  const scene = new T.Scene(), camera = new T.OrthographicCamera(0,1,1,0,.1,10);
-  camera.position.z = 2;
-  const gun = new T.Mesh(new T.PlaneGeometry(1,1), new T.MeshBasicMaterial({ transparent:true, opacity:0 }));
-  scene.add(gun);
-  const flashes = [0,1].map(() => {
-    const s = new T.Sprite(new T.SpriteMaterial({ map:glowTex, color:0xffe5a1, transparent:true, blending:T.AdditiveBlending, depthTest:false, depthWrite:false }));
-    s.position.z = .2; scene.add(s); return s;
+const FOV = 34, DEPTH = 3.2;
+// 每把槍在畫面上的相對大小
+const SCALE = { stapler: 1, mouse: .95, shotgun: .95, ruler: .86, phone: .92, laser: 1.08 };
+
+export function createViewmodel(glowTex) {
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(FOV, 16 / 9, .1, 12);
+  const key = new T.DirectionalLight(0xfff1d6, .45); key.position.set(-2, 4, 3);
+  scene.add(new T.HemisphereLight(0xffffff, 0x9fcdb2, .36), new T.AmbientLight(0xffffff, .34), key);
+  const holder = new T.Group(); scene.add(holder);
+  const flashes = [0, 1].map(() => {
+    const s = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: 0xffe5a1, transparent: true, depthTest: false, depthWrite: false }));
+    scene.add(s); return s;
   });
-  let id = '', kick = 0, flashT = 0, bob = 0, swap = 0, width = 1, height = 1, active = false, shot = 0;
-  let rect = { x:0,y:0,size:1 };
-  function resize(w,h) { width=w; height=h; camera.right=w; camera.top=h; camera.updateProjectionMatrix(); }
+  let id = '', layout = '', gun = null, kick = 0, flashT = 0, bob = 0, swap = 0, width = 1, height = 1, active = false, shot = 0;
+  function resize(w, h) { width = w; height = h; camera.aspect = w / h; camera.updateProjectionMatrix(); layout = ''; }
   function setGun(next) {
     if (id === next) return;
-    id = next; swap = 1;
-    const color = { mouse:0x7fe3ff, phone:0x6ff0c0, laser:0xff4fd8 }[id] || 0xffe5a1;
+    id = next; swap = 1; layout = '';
+    const color = { mouse: 0x7fe3ff, phone: 0x9dffe6, laser: 0xff7ae6 }[id] || 0xffe5a1;
     for (const s of flashes) s.material.color.set(color);
-    gun.material = art.material('vm_' + id, 0xffffff, { unlit:true, transparent:true, depthTest:false, depthWrite:false });
+  }
+  /** 螢幕像素（左下原點）→ 前景場景座標 */
+  function at(px, py, depth = DEPTH) {
+    const halfH = Math.tan(FOV * Math.PI / 360) * depth;
+    return new T.Vector3((px / width * 2 - 1) * halfH * camera.aspect, (py / height * 2 - 1) * halfH, -depth);
+  }
+  function frame() {
+    const portrait = width <= 700 && height > width, small = height <= 520 || matchMedia('(pointer:coarse)').matches;
+    // size：槍身（長度 1）大約佔的像素
+    if (portrait) { const size = Math.min(width * .46, height * .24); return { size, x: width * .6, y: size * .62 }; }
+    if (small) { const size = Math.min(height * .46, width * .24, 300); return { size, x: width - Math.max(250, size * 1.15), y: size * .46 }; }
+    const size = Math.min(height * .42, width * .27, 400); return { size, x: width - size * .82, y: size * .42 };
   }
   function update(cam, mode, dt, now) {
-    active = mode === 'fps' && !cam.dead && !cam.hideGun;
+    active = mode === 'fps' && !cam.dead && !cam.hideGun && !!id;
     scene.visible = active;
-    kick = Math.max(0,kick - dt * 8); swap = Math.max(0,swap - dt * 5); flashT -= dt;
-    if (cam.moving) bob += dt * 10;
-    const portrait = width <= 700 && height > width, short = height <= 520;
-    // 手臂貼齊下緣。桌機技能移到左下；手機保留右側操作，槍縮進控制鈕之間。
-    let size, x;
-    if (portrait) {
-      size = Math.max(64, Math.min(width - 272, height * .26));
-      x = id === 'mouse' ? (width - size) / 2 : width - 112 - size;
-    } else if (short || matchMedia('(pointer:coarse)').matches) {
-      size = Math.min(height * (id === 'mouse' ? .33 : .47), width * .25, 300);
-      x = id === 'mouse' ? (width - size) / 2 : Math.max(180, width - 280 - size);
-    } else {
-      size = Math.min(height * (id === 'mouse' ? .42 : .47), width * .32, 440);
-      x = id === 'mouse' ? (width - size) / 2 : width - size - 20;
+    if (!id) return;
+    const f = frame(), unit = f.size / height * 2 * Math.tan(FOV * Math.PI / 360) * DEPTH * (SCALE[id] || 1);
+    // 雙槍分在準心兩側
+    const spread = id === 'mouse' ? Math.min(width * .2, f.size * 1.05) / f.size : .14;
+    const nextLayout = `${id}/${spread.toFixed(2)}`;
+    if (layout !== nextLayout) {
+      layout = nextLayout; if (gun) holder.remove(gun);
+      gun = createGun(id, { hands: true, spread: id === 'mouse' ? +spread.toFixed(2) : .14 }); holder.add(gun);
     }
-    const y = 0;
-    const swayX = Math.sin(bob * .5) * (cam.moving ? 2 : .4), swayY = Math.abs(Math.sin(bob)) * (cam.moving ? 3 : .5);
-    rect = { x:x+swayX, y:y-swayY-kick*size*.035-swap*size*.2, size };
-    gun.position.set(rect.x+size/2,rect.y+size/2,0); gun.scale.set(size,size,1);
-    const coords = MUZZLES[id] || MUZZLES.stapler;
-    coords.forEach(([u,v],i) => {
-      flashes[i].position.set(rect.x+u*size,rect.y+(1-v)*size,.2);
-      flashes[i].scale.setScalar(size * (.12+kick*.09)); flashes[i].material.rotation = now * 28;
+    kick = Math.max(0, kick - dt * 8); swap = Math.max(0, swap - dt * 5); flashT -= dt;
+    if (cam.moving) bob += dt * 10;
+    const swayX = Math.sin(bob * .5) * (cam.moving ? 4 : .6), swayY = Math.abs(Math.sin(bob)) * (cam.moving ? 6 : 1);
+    const px = (id === 'mouse' ? width / 2 : f.x) + swayX, py = f.y - swayY - swap * f.size * .5;
+    holder.position.copy(at(px, py)); holder.position.z += kick * unit * .12;
+    holder.scale.setScalar(unit);
+    if (id === 'mouse') holder.rotation.set(.16 + kick * .12, 0, 0);
+    else holder.rotation.set(.12 + kick * .16 - swap * .5, .38, .04);
+    holder.updateMatrixWorld(true);
+    const muzzles = gun.userData.muzzles;
+    flashes.forEach((s, i) => {
+      s.visible = active && flashT > 0 && i === shot % muzzles.length;
+      if (muzzles[i]) s.position.fromArray(muzzles[i]).applyMatrix4(holder.matrixWorld);
+      s.scale.setScalar(unit * (.34 + kick * .24)); s.material.rotation = now * 28;
     });
-    flashes.forEach((s,i) => { s.visible = active && gun.material.userData.loaded === true && flashT > 0 && i === shot % coords.length; });
-
   }
   return {
     resize, setGun, update,
-    kick() { kick=Math.min(1,kick+.55); flashT=.06; shot++; },
+    kick() { kick = Math.min(1, kick + .55); flashT = .06; shot++; },
+    /** 目前這一發的槍口，換算到世界鏡頭前 1.2m 的平面（曳光彈起點） */
     muzzle(worldCamera) {
-      // 與實際繪製的像素槍口一致，投射到距鏡頭 1.2m 的平面。
-      const coords = MUZZLES[id] || MUZZLES.stapler, [u,vv] = coords[shot % coords.length];
-      const muzzle = { x:rect.x+u*rect.size, y:rect.y+(1-vv)*rect.size };
-      const v = new T.Vector3(muzzle.x / width * 2 - 1, muzzle.y / height * 2 - 1, .5).unproject(worldCamera);
+      const v = new T.Vector3(.4, -.4, .5);
+      if (gun) {
+        const list = gun.userData.muzzles;
+        camera.updateMatrixWorld(true); holder.updateMatrixWorld(true);
+        v.fromArray(list[shot % list.length]).applyMatrix4(holder.matrixWorld).project(camera); v.z = .5;
+      }
+      v.unproject(worldCamera);
       const ray = v.sub(worldCamera.position).normalize(), forward = new T.Vector3(); worldCamera.getWorldDirection(forward);
-      return ray.multiplyScalar(1.2 / Math.max(.1,ray.dot(forward))).add(worldCamera.position);
+      return ray.multiplyScalar(1.2 / Math.max(.1, ray.dot(forward))).add(worldCamera.position);
     },
-    render(renderer) { if (active) { renderer.autoClear=false; renderer.clearDepth(); renderer.render(scene,camera); } },
+    render(renderer) { if (active) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(scene, camera); } },
   };
 }
