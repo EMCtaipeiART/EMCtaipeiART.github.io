@@ -2167,8 +2167,8 @@ async function pollOnce(){
 // ---- 位置同步：自己走動時回報位置，其他人（含訪客）依後端的位置顯示，大家看到的畫面一致 ----
 // 沿用後端現有欄位（patch: floor/fx/fy/fdir → 存成 floor4At、f4x、f4y、f4dir）：fx < 3000 是五樓（fx=x px、fy=z px）；fx ≥ 3000 是四樓（fx=3000+局部 x+100、fy=z+100）。
 // floor4At 是最後回報時間，超過 3 分鐘沒更新就當作人不在線上，改回依狀態擺放。
-const REMOTE_DELAY_MS = 380, REMOTE_DELAY_WS_MS = 180;
-const POS_WS_MS = 90, POS_HTTP_WS_MS = 2500, wsPos = {ok:false, send:null};   // 即時通道通了：位置走 WebSocket（約 90ms 一次）；HTTP 只每 2.5 秒存一次檔
+const REMOTE_DELAY_MS = 380, REMOTE_DELAY_WS_MS = 130;
+const POS_WS_MS = 70, POS_HTTP_WS_MS = 2500, wsPos = {ok:false, send:null};   // 即時通道通了：位置走 WebSocket（約 70ms 一次）；HTTP 只每 2.5 秒存一次檔
 const POS_PUSH_MS = 220, POS_BEAT_MS = 45000, REMOTE_STALE_MS = 180000, REMOTE_PARK_MS = 86400000;   // STALE：超過這麼久沒回報就當作人已離線（但人物停在原地）；PARK：離線後位置保留多久（一天），之後才回座位
 const remoteParked = c => Boolean(c.remote) && Date.now() - c.remote.at >= REMOTE_STALE_MS;
 const posSent = {x:-99, z:-99, t:0};
@@ -2180,7 +2180,7 @@ function pushPosition(){
   const now = performance.now(), p = c.holder.position, moved = Math.hypot(p.x - posSent.x, p.z - posSent.z) > .12;
   const settle = !moved && Math.hypot(p.x - posSent.x, p.z - posSent.z) > .02 && now - posSent.t > POS_PUSH_MS;   // 停下來後把最後位置補送出去，對方才不會差一小段再瞬間補上
   const x = p.x / U, z = p.z / U, f4 = floorOf(c) === 4;
-  if (wsPos.ok && wsPos.send) {   // 即時通道：直接送位置（約 90ms 一次）；HTTP 存檔降頻：走動中 2.5 秒一次，停下來立刻補存，心跳照舊
+  if (wsPos.ok && wsPos.send) {   // 即時通道：直接送位置（約 70ms 一次）；HTTP 存檔降頻：走動中 2.5 秒一次，停下來立刻補存，心跳照舊
     const wm = Math.hypot(p.x - (posSent.wx ?? -99), p.z - (posSent.wz ?? -99)) > .05;
     if (wm && now - (posSent.wt || 0) > POS_WS_MS) { posSent.wt = now; posSent.wx = p.x; posSent.wz = p.z; wsPos.send({t:'p', fx:Math.round(f4 ? 3000 + x - FX4 + 100 : x), fy:Math.round(f4 ? z + 100 : z), d:faceDir(c.face)}); }
     if (!((moved && (!wm || now - posSent.t >= POS_HTTP_WS_MS)) || now - posSent.t > POS_BEAT_MS)) return;
@@ -2257,8 +2257,8 @@ function remoteStep(c, dt){
 let hotUntil = 0, pushOpen = false, pollBusy = false, pollAgain = false;
 let pollRun = null;
 function pollNow(){ if (pollBusy) { pollAgain = true; return pollRun; } pollBusy = true; pollRun = (async () => { try { do { pollAgain = false; await pollOnce(); } while (pollAgain); } finally { pollBusy = false; } })(); return pollRun; }   // 正在讀取時回傳同一個 Promise，呼叫的人才等得到讀完
-function wsHello(ws){   // 登入確認：帶站內登入 token，後端確認「這個帳號就是這位同仁」才開放即時位置；失敗就一直走 HTTP，不影響使用
-  const tryHello = n => { if (ws.readyState !== 1 || wsPos.ok) return; const name = meName(), tk = adminToken(); if (name && tk) { try { ws.send(JSON.stringify({t:'hello', name, token:tk})); } catch (e) {} } else if (n < 15) setTimeout(() => tryHello(n + 1), 2000); };
+function wsHello(ws){   // 登入確認：帶站內登入 token，後端確認「這個帳號就是這位同仁」才開放即時位置；失敗先隔幾秒再試幾次，仍不行就走 HTTP，不影響使用
+  const tryHello = n => { if (ws.readyState !== 1 || wsPos.ok) return; const name = meName(), tk = activeToken(); if (name && tk) { try { ws.send(JSON.stringify({t:'hello', name, token:tk})); } catch (e) {} if (n < 4) setTimeout(() => tryHello(n + 1), 8000); } else if (n < 15) setTimeout(() => tryHello(n + 1), 2000); };
   tryHello(0);
 }
 function remoteWsPos(m){   // 別人經 WebSocket 傳來的位置：直接併進同一份內插樣本
@@ -2271,16 +2271,23 @@ function remoteWsPos(m){   // 別人經 WebSocket 傳來的位置：直接併進
 }
 (function pushConnect(){
   if (!('WebSocket' in window)) return;
-  let ws = null, ping = 0, retry = 0; const url = API.replace(/^http/i, 'ws').replace(/\/api\/?$/, '') + '/ws';
-  const connect = () => {
-    if (ws && ws.readyState <= 1) return;
-    try { ws = new WebSocket(url); } catch (e) { return; }
-    ws.onopen = () => { retry = 0; pushOpen = true; wsHello(ws); clearInterval(ping); ping = setInterval(() => { try { if (ws.readyState === 1) ws.send('ping'); } catch (e) {} }, 25000); };
-    ws.onmessage = ev => { let m = null; try { m = JSON.parse(ev.data); } catch (e) { return; } if (!m) return; if (m.type === 'pixel') pollNow(); else if (m.t === 'p') remoteWsPos(m); else if (m.t === 'dance') remoteDance(m); else if (m.t === 'lv') { const c = chars[m.n]; if (c && c !== player) levelUpFx(c); } else if (m.t === 'hi') { wsPos.ok = Boolean(m.ok); wsPos.send = m.ok ? o => { try { if (ws.readyState === 1) ws.send(JSON.stringify(o)); } catch (e) {} } : null; } };
-    ws.onclose = () => { pushOpen = false; wsPos.ok = false; wsPos.send = null; clearInterval(ping); setTimeout(connect, Math.min(30000, 1000 * Math.pow(2, retry++))); };
-    ws.onerror = () => { try { ws.close(); } catch (e) {} };
+  // 兩條連線：/ws 只收「有新版本，重新讀取」的通知；/relay 是即時轉送站（位置、跳舞、升級特效），放在離連線入口近的地方，延遲低很多
+  const base = API.replace(/^http/i, 'ws').replace(/\/api\/?$/, '');
+  const link = (path, onOpen, onData, onClose) => {
+    let ws = null, ping = 0, retry = 0;
+    const connect = () => {
+      if (ws && ws.readyState <= 1) return;
+      try { ws = new WebSocket(base + path); } catch (e) { return; }
+      const mine = ws;
+      mine.onopen = () => { retry = 0; onOpen(mine); clearInterval(ping); ping = setInterval(() => { try { if (mine.readyState === 1) mine.send('ping'); } catch (e) {} }, 25000); };
+      mine.onmessage = ev => { let m = null; try { m = JSON.parse(ev.data); } catch (e) { return; } if (m) onData(m, mine); };
+      mine.onclose = () => { onClose(); clearInterval(ping); setTimeout(connect, Math.min(30000, 1000 * Math.pow(2, retry++))); };
+      mine.onerror = () => { try { mine.close(); } catch (e) {} };
+    };
+    connect(); document.addEventListener('visibilitychange', () => { if (!document.hidden && (!ws || ws.readyState > 1)) connect(); });
   };
-  connect(); document.addEventListener('visibilitychange', () => { if (!document.hidden && (!ws || ws.readyState > 1)) connect(); });
+  link('/ws', () => { pushOpen = true; }, m => { if (m.type === 'pixel') pollNow(); }, () => { pushOpen = false; });
+  link('/relay', wsHello, (m, ws) => { if (m.t === 'p') remoteWsPos(m); else if (m.t === 'dance') remoteDance(m); else if (m.t === 'lv') { const c = chars[m.n]; if (c && c !== player) levelUpFx(c); } else if (m.t === 'hi') { wsPos.ok = Boolean(m.ok); wsPos.send = m.ok ? o => { try { if (ws.readyState === 1) ws.send(JSON.stringify(o)); } catch (e) {} } : null; } }, () => { wsPos.ok = false; wsPos.send = null; });
   window.__pushWS = {pos:remoteWsPos, wsPos, chars, levelUpFx, get open(){ return pushOpen; }, trigger:() => pollNow()};
 })();
 function settleChars(){   // loading 頁收尾：把大家的狀態與位置一次定位（遠端人物直接站到回報位置、該坐的坐下），進站後不再有人走動、回朔

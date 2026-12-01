@@ -52,6 +52,10 @@
       {
         "name": "MINIGAME_BOARD",
         "class_name": "MinigameBoard"
+      },
+      {
+        "name": "PIXEL_RELAY",
+        "class_name": "PixelRelay"
       }
     ]
   },
@@ -71,6 +75,10 @@
     {
       "tag": "v4",
       "new_sqlite_classes": ["MinigameBoard"]
+    },
+    {
+      "tag": "v5",
+      "new_sqlite_classes": ["PixelRelay"]
     }
   ],
   "triggers": {

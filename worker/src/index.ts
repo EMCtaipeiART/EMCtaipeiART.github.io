@@ -1,11 +1,12 @@
 import type { ApiPayload, ApiResult, RequestContext } from './types';
 import { DatabaseCoordinator, isQuietHours } from './database-coordinator';
 import { DuelRoom } from './duel-room';
+import { PIXEL_RELAY_NAME, PixelRelay } from './pixel-relay';
 import { HideSeekRoom } from './hide-room';
 import { MinigameBoard } from './minigame-board';
 import { text } from './model';
 
-export { DatabaseCoordinator, DuelRoom, HideSeekRoom, MinigameBoard };
+export { DatabaseCoordinator, DuelRoom, HideSeekRoom, MinigameBoard, PixelRelay };
 
 // 前端 Gmail 編輯器允許最多 18 MiB 原始圖片；轉成 Base64 放進 JSON 後會膨脹到約 24 MiB。
 // 舊的 2 MiB 上限會讓一張普通的貼上截圖還沒進入 sendCaseMail 就被拒絕。
@@ -276,6 +277,9 @@ export default {
     if (request.headers.get('Upgrade')?.toLowerCase() === 'websocket' && new URL(request.url).pathname === '/ws') {
       const stub = env.DATABASE_COORDINATOR.getByName('primary', { locationHint: 'apac' }) as DurableObjectStub<DatabaseCoordinator>;
       return stub.fetch(request);
+    }
+    if (request.headers.get('Upgrade')?.toLowerCase() === 'websocket' && new URL(request.url).pathname === '/relay') {
+      return env.PIXEL_RELAY.getByName(PIXEL_RELAY_NAME, { locationHint: 'wnam' }).fetch(request);
     }
     if (request.headers.get('Upgrade')?.toLowerCase() === 'websocket' && new URL(request.url).pathname === '/duel') {
       const room = text(new URL(request.url).searchParams.get('room')).toUpperCase();

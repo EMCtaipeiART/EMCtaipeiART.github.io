@@ -1,5 +1,5 @@
 import { codeGithubSource } from './code-github-source';
-import { PIXEL_DANCE_MIN_GAP_MS, PIXEL_MOVE_MIN_GAP_MS, parseDance, parseMove, sessionMatchesName } from './pixel-ws';
+import { pixelFrame, sessionMatchesName, type PixelGate } from './pixel-ws';
 import { DurableObject } from 'cloudflare:workers';
 import { getNewsTicker } from './assistant-news';
 import { getChangeLog } from './assistant-changes';
@@ -5881,55 +5881,30 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
 
-  private pixelWsLast = new WeakMap<WebSocket, number>();
-  private pixelLvLast = new WeakMap<WebSocket, number>();
-  private pixelDanceLast = new WeakMap<WebSocket, number>();
-  /** 前台送來的即時訊息：hello（登入確認，之後這條連線只能代表這位同仁）、p（位置，直接轉發給其他人，不寫資料庫）。ping 由 setWebSocketAutoResponse 處理。 */
+  private pixelGates = new WeakMap<WebSocket, PixelGate>();
+  /** 即時連線的身分確認：這個登入 token 是不是這位同仁（帳號、姓名、顯示名或座位帳號任一對得上，和其他本人操作同一套）。 */
+  async pixelRelayIdentify(name: string, token: string): Promise<boolean> {
+    if (!this.pixelOfficeKnownName(name)) return false;
+    try { return Boolean((await this.pixelActor({ token } as ApiPayload))?.owns(name)); } catch { return false; }
+  }
+
+  /** 舊版畫面仍連在這裡送即時訊息（新版走 PixelRelay）：hello 確認身分，之後轉發位置、跳舞、升級特效，不寫資料庫。ping 由 setWebSocketAutoResponse 處理。 */
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
     if (typeof message !== 'string' || message.length > 400) return;
     let m: Record<string, unknown>;
     try { m = asRow(JSON.parse(message)); } catch { return; }
     if (m.t === 'hello') {
-      const name = text(m.name);
-      let ok = false;
-      if (this.pixelOfficeKnownName(name)) { try { ok = sessionMatchesName(await this.sessionFor({ token: text(m.token) } as ApiPayload), name); } catch { ok = false; } }
+      const name = text(m.name), ok = await this.pixelRelayIdentify(name, text(m.token));
       try { ws.serializeAttachment(ok ? { name } : {}); ws.send(JSON.stringify({ t: 'hi', ok })); } catch { /* 連線已斷 */ }
       return;
     }
-    if (m.t === 'lv') {   // 升級特效：廣播給所有連線（每條連線 0.4 秒最多一次），只能代表自己
-      let who = '';
-      try { who = text((ws.deserializeAttachment() as { name?: string } | null)?.name); } catch { who = ''; }
-      if (!who) return;
-      const now = Date.now();
-      if (now - (this.pixelLvLast.get(ws) || 0) < 400) return;
-      this.pixelLvLast.set(ws, now);
-      const lv = Math.max(1, Math.min(999, Math.floor(Number(m.lv)) || 1));
-      const out = JSON.stringify({ t: 'lv', n: who, lv });
-      for (const socket of this.ctx.getWebSockets()) { if (socket === ws) continue; try { socket.send(out); } catch { /* 已失效 */ } }
-      return;
-    }
-    if (m.t === 'dance') {   // 跳舞：轉發給其他連線，只能代表自己；停止訊息不限速，才不會漏掉
-      const dance = parseDance(m);
-      let who = '';
-      try { who = text((ws.deserializeAttachment() as { name?: string } | null)?.name); } catch { who = ''; }
-      if (!dance || !who) return;
-      const now = Date.now();
-      if (dance.on && now - (this.pixelDanceLast.get(ws) || 0) < PIXEL_DANCE_MIN_GAP_MS) return;
-      this.pixelDanceLast.set(ws, now);
-      const out = JSON.stringify({ t: 'dance', n: who, on: dance.on, beat: dance.beat });
-      for (const socket of this.ctx.getWebSockets()) { if (socket === ws) continue; try { socket.send(out); } catch { /* 已失效 */ } }
-      return;
-    }
-    const move = parseMove(m);
-    if (!move) return;
     let who = '';
     try { who = text((ws.deserializeAttachment() as { name?: string } | null)?.name); } catch { who = ''; }
     if (!who) return;
-    const now = Date.now();
-    if (now - (this.pixelWsLast.get(ws) || 0) < PIXEL_MOVE_MIN_GAP_MS) return;
-    this.pixelWsLast.set(ws, now);
-    const out = JSON.stringify({ t: 'p', n: who, fx: move.fx, fy: move.fy, d: move.d, ts: now });
-    for (const socket of this.ctx.getWebSockets()) { if (socket === ws) continue; try { socket.send(out); } catch { /* 已失效 */ } }
+    let gate = this.pixelGates.get(ws);
+    if (!gate) this.pixelGates.set(ws, gate = {});
+    const out = pixelFrame(m, who, Date.now(), gate);
+    if (out) for (const socket of this.ctx.getWebSockets()) { if (socket === ws) continue; try { socket.send(out); } catch { /* 已失效 */ } }
   }
 
   webSocketClose(ws: WebSocket, code: number): void { try { ws.close(code >= 1000 && code < 5000 && code !== 1005 && code !== 1006 ? code : 1000); } catch { /* 已關閉 */ } }
