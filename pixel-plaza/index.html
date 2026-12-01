@@ -2139,6 +2139,7 @@ async function pollOnce(){
   try {
     const pre = earlyState; earlyState = null; let d = pre && live.version === 0 ? await pre : null;   // 開場預先送出的那份（只在還沒讀過狀態時用）
     if (!d || !d.ok) { const tq = Date.now(); const r = await fetch(API, {method:'POST', headers:{'Content-Type':'text/plain;charset=UTF-8'}, body:JSON.stringify({action:'pixelOfficeState', since:live.version}), cache:'no-store'}); d = await r.json(); if (d && d.serverNow) { const off = d.serverNow + (Date.now() - tq) / 2 - Date.now(); clockOff = clockSet ? clockOff + (off - clockOff) * .3 : off; clockSet = true; } } if (!d || !d.ok) throw new Error('bad response');
+    if (d.streakCal) streakCal = d.streakCal;
     live.ok = true; live.at = Date.now(); if (typeof d.workday === 'boolean' && d.workday !== srvWorkday) { srvWorkday = d.workday; for (const c of Object.values(chars)) c.appliedStatus = null; }
     CATS.forEach(c => c.applyState(d));   // 各隻貓的歸屬感、貓碗與互動事件
     xmasSync(d.xmas);
@@ -3531,11 +3532,18 @@ const fmtTime = new Intl.DateTimeFormat('zh-TW', {timeZone:'Asia/Taipei', hour:'
 const LV_TITLES = [[1, '新來的撿東西員'], [3, '茶水間常客'], [5, '資深撿東西員'], [8, '失物招領主任'], [12, '辦公室尋寶達人'], [18, '傳說級掃地僧'], [25, '本棟活化石']];
 const lvTitle = lv => { let t = LV_TITLES[0][1]; for (const [n, name] of LV_TITLES) if (lv >= n) t = name; return t; };
 const lvFrame = lv => lv >= 18 ? 4 : lv >= 12 ? 3 : lv >= 8 ? 2 : lv >= 5 ? 1 : 0;   // 頭像外框等級：對應 .hp-av.fr1～fr4
-let streak = 0;   // 連續上線天數（只存本機，依帳號分開）
+let streak = 0, streakCal = null;   // 連續上線天數（只存本機，依帳號分開）。只算上班日：週末與國定假日不累加、沒上線也不中斷
 function streakTouch(){
   const day = new Date(syncNow() + 8 * 3600000).toISOString().slice(0, 10), key = 'pixelStreak' + progScope; let o = null;
+  let cal = streakCal && streakCal.today === day ? streakCal : null;
+  if (!cal) {   // 後端沒給日曆時：只排除週六日
+    const off = t => [0, 6].includes(new Date(t).getUTCDay()); let back = Date.parse(day) - 86400000; while (off(back)) back -= 86400000;
+    cal = {workday:!off(Date.parse(day)), prev:new Date(back).toISOString().slice(0, 10)};
+  }
   try { o = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) {}
-  if (!o || !o.last) o = {last:day, n:1}; else if (o.last !== day) { const gap = Math.round((Date.parse(day) - Date.parse(o.last)) / 86400000); o = {last:day, n:gap === 1 ? (o.n || 0) + 1 : 1}; }
+  const alive = Boolean(o && o.last && o.last >= cal.prev);   // 上一個上班日（或之後）有上線，紀錄就還沒斷
+  if (!cal.workday) { streak = alive ? o.n || 0 : 0; return; }
+  if (!o || o.last !== day) o = {last:day, n:alive ? (o.n || 0) + 1 : 1};
   try { localStorage.setItem(key, JSON.stringify(o)); } catch (e) {} streak = o.n;
 }
 const lvInfo = c => {   // 名牌用：自己從本機算，同事用後端同步來的 lv／streak
@@ -3555,7 +3563,7 @@ function updateHud(){
   if ($('pName').textContent !== c.name) { $('pName').textContent = c.name; if (c.avatar) $('pAv').innerHTML = '<img alt="" src="' + c.avatar + '">'; }
   $('pSt').innerHTML = iconImg(symOf[c.status] || 'person', 18) + ' ' + statusLabel(c) + (c.mood ? '　' + iconImg(moodSym[c.mood], 16) : '');
   if (progCloud !== null) { if (lvSeen == null) lvSeen = lv; else if (lv > lvSeen) { lvSeen = lv; levelUpFx(c); lvBroadcast(lv); } }
-  $('pExp').style.width = ((total % 5) / 5 * 100) + '%'; if (progCloud !== null && !streakDone) { streakDone = true; streakTouch(); }
+  $('pExp').style.width = ((total % 5) / 5 * 100) + '%'; if (progCloud !== null && live.ok && !streakDone) { streakDone = true; streakTouch(); }
   lvSync(lv);
   const ttl = (streak >= 10 ? '全勤・' : '') + lvTitle(lv), av = $('pAv'); av.className = 'hp-av fr' + lvFrame(lv) + (streak >= 5 ? ' hot' : '');
   $('pLv').innerHTML = 'Lv.' + lv + '・' + ttl + '<br>圖鑑 ' + (dex.d.length + dex.n.length) + '/' + (DROP_IDS.length + NOTE_IDS.length) + (streak >= 2 ? '・連續上線 ' + streak + ' 天' : '');

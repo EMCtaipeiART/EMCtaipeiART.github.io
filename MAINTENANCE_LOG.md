@@ -4563,3 +4563,7 @@ Added MAINTENANCE_MODE to freeze primary GitHub data writes and defer audit, bac
 - 大廳闖關地圖、頭像載入都是看 `PEOPLE` 跑的（`home.js`／`chars.js`），不用額外改畫面，補完名單兩人就會自動出現在大廳、能抓到頭像。
 - 驗證：`node office-merge/test.mjs` 通過；Worker `tsc --noEmit` 乾淨、`vitest run` 334 過 3 敗（敗的 3 項是既有、跟 NAS watcher／session 逾時有關，跟這次改的名單無關，不是我這次造成的）；本機用 mock 後端開大廳截圖，確認「陳雅筠」「謝榕」出現在尚未上榜列、頭像正常顯示。
 - Worker 有改（`database-coordinator.ts`），需要有登入 Cloudflare 的電腦 `cd worker && wrangler deploy` 才會真的生效；這台 Mac 沒登入，部署麻煩你在 Windows 那台跑。
+
+## 2026-12-01 元宇宙：連續上線天數不算假日
+
+同仁反映假日不該算進連續上線。現在只算上班日：週末與國定假日沒上線不會中斷，上線也不累加。國定假日名單由後端提供（pixelOfficeState 的 streakCal），Worker 一併更新。先前已因假日歸零的天數沒有歷史紀錄，無法回補。
