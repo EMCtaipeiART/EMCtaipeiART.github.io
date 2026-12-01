@@ -493,7 +493,7 @@ button,summary,select,label[for],input[type=file],.cui-story,.mplay,.cp-story .t
   .hp-info{min-width:0;overflow:hidden}
   .hp-name,.hp-st{max-width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
-</style><link rel="stylesheet" href="gameui.css?v=20261128b"></head><body>
+</style><link rel="stylesheet" href="gameui.css?v=20261201"></head><body>
 <script>if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed')</script>
 <div id="title">
   <div class="t-inner">
@@ -515,7 +515,7 @@ button,summary,select,label[for],input[type=file],.cui-story,.mplay,.cp-story .t
   </div>
 </div>
 <div id="hud">
-  <div class="hp-card"><div class="hp-av" id="pAv"></div><div class="hp-info"><div class="hp-name" id="pName">—</div><div class="hp-st" id="pSt"></div><div class="hp-exp"><i id="pExp"></i></div><div class="hp-lv" id="pLv"></div></div></div>
+  <div class="hp-card"><div class="hp-avwrap"><div class="hp-av" id="pAv"></div><b class="hp-badge" id="pBadge" hidden></b></div><div class="hp-info"><div class="hp-top-row"><div class="hp-name" id="pName">—</div><div class="hp-st" id="pSt"></div></div><div class="hp-exp"><i id="pExp"></i></div><div class="hp-lv" id="pLv"></div></div></div>
   <div class="hp-clock" id="pClock">🕒 …</div>
   <div class="hp-top"><button id="bPeople" type="button" class="pk-teal" hidden title="切換人物"><i data-px="people"></i><span>切換人物</span></button><button id="bWheel" type="button" class="pk-orange" title="角色"><i data-px="role"></i><span>角色</span></button><button id="bDance" type="button" class="pk-purple" title="跳舞" hidden></button><button id="bDex" type="button" class="pk-green" title="圖鑑"><i data-px="dex"></i><span>圖鑑</span></button><button id="bGames" type="button" class="pk-teal" title="小遊戲"><i></i><span>小遊戲</span></button><button id="bClose" type="button" class="pk-red" title="關閉"><i data-px="close"></i><span>關閉</span></button></div>
   <div class="hp-br"><button id="bHelp" type="button" class="pk-purple" title="說明"><i data-px="help"></i><span>說明</span></button></div>
@@ -3558,7 +3558,7 @@ function lvSync(lv){   // 等級或連續天數變了就同步到後端，讓同
 let streakDone = false, lvSeen = null;   // 上一次看到的等級；登入後第一次讀到雲端進度時只記錄，不觸發特效
 function updateHud(){
   const c = player;
-  if (!c) { $('pName').textContent = '訪客'; $('pSt').textContent = '👀 參觀中（登入後才能操作人物）'; $('pAv').innerHTML = ''; $('pExp').style.width = '0%'; $('pLv').textContent = ''; $('pClock').textContent = '🕒 ' + fmtTime.format(new Date()).replace(/^(\S+)\s+(\S+)$/, '$2 $1') + '（台北）'; updateTitleNet(); return; }
+  if (!c) { $('pName').textContent = '訪客'; $('pSt').textContent = '👀 參觀中（登入後才能操作人物）'; $('pAv').innerHTML = ''; $('pExp').style.width = '0%'; $('pLv').textContent = ''; $('pBadge').hidden = true; $('pClock').textContent = '🕒 ' + fmtTime.format(new Date()).replace(/^(\S+)\s+(\S+)$/, '$2 $1') + '（台北）'; updateTitleNet(); return; }
   const st = STATUS[c.status] || STATUS.present, total = stat.found + stat.notes + stat.flush, lv = 1 + Math.floor(total / 5);
   if ($('pName').textContent !== c.name) { $('pName').textContent = c.name; if (c.avatar) $('pAv').innerHTML = '<img alt="" src="' + c.avatar + '">'; }
   $('pSt').innerHTML = iconImg(symOf[c.status] || 'person', 18) + ' ' + statusLabel(c) + (c.mood ? '　' + iconImg(moodSym[c.mood], 16) : '');
@@ -3566,7 +3566,8 @@ function updateHud(){
   $('pExp').style.width = ((total % 5) / 5 * 100) + '%'; if (progCloud !== null && live.ok && !streakDone) { streakDone = true; streakTouch(); }
   lvSync(lv);
   const ttl = (streak >= 10 ? '全勤・' : '') + lvTitle(lv), av = $('pAv'); av.className = 'hp-av fr' + lvFrame(lv) + (streak >= 5 ? ' hot' : '');
-  $('pLv').innerHTML = 'Lv.' + lv + '・' + ttl + '<br>圖鑑 ' + (dex.d.length + dex.n.length) + '/' + (DROP_IDS.length + NOTE_IDS.length) + (streak >= 2 ? '・連續上線 ' + streak + ' 天' : '');
+  $('pBadge').hidden = false; if ($('pBadge').textContent !== 'Lv.' + lv) $('pBadge').textContent = 'Lv.' + lv;
+  $('pLv').innerHTML = ttl + '<br>圖鑑 ' + (dex.d.length + dex.n.length) + '/' + (DROP_IDS.length + NOTE_IDS.length) + (streak >= 2 ? '・連續上線 ' + streak + ' 天' : '');
   $('pClock').textContent = '🕒 ' + fmtTime.format(new Date()).replace(/^(\S+)\s+(\S+)$/, '$2 $1') + '（台北）' + (player ? '・' + floorOf(player) + 'F' : ''); updateTitleNet();
 }
 setInterval(updateHud, 500);
