@@ -252,7 +252,7 @@ async function handleMinigames(request: Request, env: Env): Promise<Response> {
         const coord = env.DATABASE_COORDINATOR.getByName('primary', { locationHint: 'apac' }) as DurableObjectStub<DatabaseCoordinator>;
         account = await coord.minigameViewer(body.token);
       }
-      return send(await (env.MINIGAME_BOARD.getByName('fps', { locationHint: 'apac' }) as DurableObjectStub<MinigameBoard>).fpsSaveSync({ account, save: body.save }));
+      return send(await (env.MINIGAME_BOARD.getByName('fps', { locationHint: 'apac' }) as DurableObjectStub<MinigameBoard>).fpsSaveSync({ account, save: body.save, room: body.room, bye: body.bye, lobby: body.lobby }));
     }
     if (path === '/minigames/exp') {
       // 帶登入 token 就由主站驗證出帳號；驗不到（沒登入／過期）一律記為「未登入」

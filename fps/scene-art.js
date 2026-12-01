@@ -1,6 +1,6 @@
 // 純顯示層：乾淨色塊、反殼與靜態合批。不建立或修改碰撞。
-import { artURL, loadArt } from './art.js?v=7';
-import { OBSTACLES, DOORS } from './data.js?v=7';
+import { artURL, loadArt } from './art.js?v=8';
+import { OBSTACLES, DOORS } from './data.js?v=8';
 const T = window.THREE;
 
 export function createArtLibrary(renderer) {

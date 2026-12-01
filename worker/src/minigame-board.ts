@@ -26,8 +26,12 @@ export const cleanNick = (v: unknown) => String(v ?? '').replace(/[\u0000-\u001f
 export type FpsSave = {
   v: 2; earned: number; gems: number; lv: Record<string, number>; packs: string[]; w: string; p: string;
   sl?: { e: string; s: string; q: string }; sk: Record<string, number>; tal: Record<string, number>;
-  ch: number; t: number; best: number; kills: number; d?: { day: string; k: number; c: number; b: number; got: number }; at: number;
+  ch: number; t: number; best: number; kills: number; d?: { day: string; k: number; c: number; b: number; got: number }; at: number; face?: string;
 };
+/** 大廳：幾分鐘內回報過算在線上；名單最多幾個人 */
+export const FPS_LOBBY = { onlineMs: 150_000, size: 50 };
+const FPS_ROOM = /^(?!MQ)[A-Z0-9]{6}$/;
+const cleanFace = (v: unknown) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f<>&"]/g, '').trim().slice(0, 24) : '';
 const FPS_ID = /^[a-z]{2,12}$/;
 const FPS_SKILL = /^[a-z]{2,12}\.[esq]$/;
 const whole = (v: unknown, max: number) => Number.isFinite(Number(v)) ? Math.max(0, Math.min(max, Math.floor(Number(v)))) : 0;
@@ -50,6 +54,8 @@ export function cleanFpsSave(raw: unknown): FpsSave {
   if ([sl.e, sl.s, sl.q].every(ref => typeof ref === 'string' && FPS_SKILL.test(ref))) save.sl = { e: sl.e, s: sl.s, q: sl.q };
   const d = bag(r.d);
   if (typeof d.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.day)) save.d = { day: d.day, k: whole(d.k, 1e9), c: whole(d.c, 1e6), b: whole(d.b, 1e6), got: whole(d.got, 255) };
+  const face = cleanFace(r.face);
+  if (face) save.face = face;
   return save;
 }
 /** 兩台裝置的紀錄合併：數字取大、買過的都算、裝備以較新的為準（和 fps/data.js 的 mergeSave 相同） */
@@ -60,11 +66,12 @@ export function mergeFpsSave(a: FpsSave, b: FpsSave): FpsSave {
     ? (a.d.day === b.d.day ? { day: a.d.day, k: Math.max(a.d.k, b.d.k), c: Math.max(a.d.c, b.d.c), b: Math.max(a.d.b, b.d.b), got: a.d.got | b.d.got } : a.d.day > b.d.day ? a.d : b.d)
     : a.d || b.d;
   const sl = newer.sl || older.sl;   // 舊版遊戲存的紀錄沒有技能搭配，保留另一份
+  const face = newer.face || older.face;
   return {
     ...newer, earned: Math.max(a.earned, b.earned), gems: Math.max(a.gems, b.gems), best: Math.max(a.best, b.best), kills: Math.max(a.kills, b.kills),
     lv: top(a.lv, b.lv), packs: [...new Set([...a.packs, ...b.packs])], sk: top(a.sk, b.sk), tal: top(a.tal, b.tal),
     ch: Math.max(a.ch, b.ch), t: a.ch === b.ch ? Math.min(a.t || b.t, b.t || a.t) : a.ch > b.ch ? a.t : b.t,
-    ...(sl ? { sl } : {}), ...(d ? { d } : {}),
+    ...(sl ? { sl } : {}), ...(d ? { d } : {}), ...(face ? { face } : {}),
   };
 }
 
@@ -87,6 +94,7 @@ export class MinigameBoard extends DurableObject<Env> {
       sql.exec(`CREATE TABLE IF NOT EXISTS fps_scores (id INTEGER PRIMARY KEY AUTOINCREMENT, nick TEXT NOT NULL, win INTEGER NOT NULL, dmg INTEGER NOT NULL, kills INTEGER NOT NULL, hero TEXT NOT NULL, mode INTEGER NOT NULL, secs INTEGER NOT NULL, ip_hash TEXT NOT NULL, at INTEGER NOT NULL)`);
       sql.exec(`CREATE INDEX IF NOT EXISTS idx_fps_scores ON fps_scores(nick, at)`);
       sql.exec(`CREATE TABLE IF NOT EXISTS fps_save (account TEXT PRIMARY KEY, data TEXT NOT NULL, best INTEGER NOT NULL, kills INTEGER NOT NULL, at INTEGER NOT NULL)`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS fps_seen (account TEXT PRIMARY KEY, at INTEGER NOT NULL, room TEXT NOT NULL)`);
       sql.exec(`CREATE TABLE IF NOT EXISTS fridge_stock (slot TEXT PRIMARY KEY, qty INTEGER NOT NULL)`);
       sql.exec(`CREATE TABLE IF NOT EXISTS fridge_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)`);
       sql.exec(`CREATE TABLE IF NOT EXISTS fridge_events (id INTEGER PRIMARY KEY AUTOINCREMENT, floor INTEGER NOT NULL, nick TEXT NOT NULL, kind TEXT NOT NULL, slot TEXT NOT NULL DEFAULT '', flag TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL)`);
@@ -150,21 +158,40 @@ export class MinigameBoard extends DurableObject<Env> {
   }
 
   // ───────── 辦公室槍戰（打怪版）：登入帳號的金幣、武器、技能包紀錄，跨裝置共用 ─────────
-  fpsSaveSync(req: { account?: unknown; save?: unknown }): Reply {
+  fpsSaveSync(req: { account?: unknown; save?: unknown; room?: unknown; bye?: unknown; lobby?: unknown }): Reply {
     const nick = cleanNick(req.account);
     if (!nick || nick === '未登入') return reply(200, { ok: true, login: false });
     const old = this.one<{ data: string }>('SELECT data FROM fps_save WHERE account = ?', nick);
     let save = cleanFpsSave(req.save);
     if (old) { try { save = mergeFpsSave(cleanFpsSave(JSON.parse(old.data)), save); } catch { /* 舊資料壞掉就用新的 */ } }
     this.sql().exec('INSERT OR REPLACE INTO fps_save (account, data, best, kills, at) VALUES (?, ?, ?, ?, ?)', nick, JSON.stringify(save), save.best, save.kills, this.clock());
-    return reply(200, { ok: true, login: true, nick, save });
+    // 大廳在線狀態：真的離開就移除；否則記下時間和開著的房間碼
+    if (req.bye === true) this.sql().exec('DELETE FROM fps_seen WHERE account = ?', nick);
+    else {
+      const room = typeof req.room === 'string' && FPS_ROOM.test(req.room) ? req.room : '';
+      this.sql().exec('INSERT OR REPLACE INTO fps_seen (account, at, room) VALUES (?, ?, ?)', nick, this.clock(), room);
+    }
+    return reply(200, { ok: true, login: true, nick, save, ...(req.lobby === true ? { lobby: this.fpsPlayers(true) } : {}) });
   }
-  /** 章節排行：通過的章節高的在前，同章節比通關秒數，再比累計擊倒（舊版只有波數紀錄的不列入） */
-  fpsSaveTop(): Reply {
+  /**
+   * 大廳名單：玩過的人照通過章節、通關秒數、累計擊倒排，附身上的裝備與養成進度。
+   * withPresence 只給驗證過登入的人：誰在線上、開著哪個房間；公開網址看不到這些。
+   */
+  private fpsPlayers(withPresence: boolean) {
     const rows = this.all<{ account: string; data: string }>('SELECT account, data FROM fps_save ORDER BY at ASC');
-    const list = rows.flatMap(r => { try { const s = cleanFpsSave(JSON.parse(r.data)); return s.ch > 0 ? [{ nick: r.account, s }] : []; } catch { return []; } });
+    const list = rows.flatMap(r => { try { const s = cleanFpsSave(JSON.parse(r.data)); return s.ch > 0 || s.kills > 0 || s.earned > 0 ? [{ nick: r.account, s }] : []; } catch { return []; } });
     list.sort((a, b) => b.s.ch - a.s.ch || (a.s.t || Infinity) - (b.s.t || Infinity) || b.s.kills - a.s.kills);
-    return reply(200, { ok: true, top: list.slice(0, LIMITS.boardSize).map(({ nick, s }, i) => ({ rank: i + 1, nick, ch: s.ch, t: s.t, kills: s.kills, w: s.w, lv: s.lv[s.w] || 1, sl: s.sl ? [s.sl.e, s.sl.s, s.sl.q] : [`${s.p}.e`, `${s.p}.s`, `${s.p}.q`] })) });
+    const seen = new Map(withPresence ? this.all<{ account: string; room: string }>('SELECT account, room FROM fps_seen WHERE at > ?', this.clock() - FPS_LOBBY.onlineMs).map(r => [r.account, r.room] as const) : []);
+    const ranked = list.map(({ nick, s }, i) => ({
+      rank: i + 1, nick, ch: s.ch, t: s.t, kills: s.kills, w: s.w, lv: s.lv[s.w] || 1, sl: s.sl ? [s.sl.e, s.sl.s, s.sl.q] : [`${s.p}.e`, `${s.p}.s`, `${s.p}.q`],
+      face: s.face || '', arms: s.lv, sk: s.sk, tal: s.tal,
+      ...(seen.has(nick) ? { online: true, room: seen.get(nick) || '' } : {}),
+    }));
+    // 超過名額時，在線上的人優先留下
+    return [...ranked].sort((a, b) => Number(seen.has(b.nick)) - Number(seen.has(a.nick))).slice(0, FPS_LOBBY.size).sort((a, b) => a.rank - b.rank);
+  }
+  fpsSaveTop(): Reply {
+    return reply(200, { ok: true, top: this.fpsPlayers(false) });
   }
 
   // ───────── 開局：發票 ─────────

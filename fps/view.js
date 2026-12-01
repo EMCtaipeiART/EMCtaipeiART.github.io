@@ -1,13 +1,13 @@
 // 畫面：three.js 場景。手機用俯視角（top），電腦用第一人稱（fps），同一份場景兩種鏡頭。
-import { MON, WEAPONS, PLAYER, tierOf } from './data.js?v=7';
-import { dirOf, wrapAngle } from './sim.js?v=7';
-import { artURL, loadArt } from './art.js?v=7';
+import { MON, WEAPONS, PLAYER, tierOf } from './data.js?v=8';
+import { dirOf, wrapAngle } from './sim.js?v=8';
+import { artURL, loadArt } from './art.js?v=8';
 
-import { createArtLibrary, buildOffice } from './scene-art.js?v=7';
-import { createViewmodel } from './viewmodel.js?v=7';
-import { createMob } from './mobs3d.js?v=7';
-import { createGun } from './guns.js?v=7';
-import { outlineImage } from './outline.js?v=7';
+import { createArtLibrary, buildOffice } from './scene-art.js?v=8';
+import { createViewmodel } from './viewmodel.js?v=8';
+import { createMob } from './mobs3d.js?v=8';
+import { createGun } from './guns.js?v=8';
+import { outlineImage } from './outline.js?v=8';
 
 const THREE = window.THREE;
 const ANGLES = 12, CHAR_SCALE = { Leona: 1.1, 廖秦葦: 1.18 };
@@ -153,7 +153,7 @@ export function createView(canvas) {
       q.lean.rotation.x = mode === 'top' ? -.5 : winding ? -.22 : 0;
       q.body.rotation.set(moving && q.float ? .14 : 0, o.yaw, moving ? step * .07 : 0);
       q.limbs.forEach((leg, i) => { if (leg) leg.rotation.x = moving ? step * (i ? -.75 : .75) : 0; });
-      const tint = o.flash > 0 ? 0xffb0a8 : stunned ? 0x9fd8ff : m.slow > 0 ? 0xbfe4ff : m.mark > 0 ? 0xff9ad2 : m.elite ? 0xfff0c0 : 0xffffff;
+      const tint = o.flash > 0 ? 0xffb0a8 : stunned ? 0xffd45c : m.slow > 0 ? 0x8fd6ff : m.mark > 0 ? 0xff9ad2 : m.elite ? 0xfff0c0 : 0xffffff;
       for (const mat of q.mats) mat.color.setHex(tint);
       q.mats[0].emissive.setHex(o.flash > 0 ? 0x8a1a10 : m.elite ? 0x3a2600 : 0);
       o.sh.position.set(m.x, .025, m.z);
