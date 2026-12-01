@@ -107,7 +107,7 @@ kbd{background:rgba(255,255,255,.14);border:1px solid var(--line);border-radius:
 :root{--c1:#8ae99b;--c2:#2fbf57;--c3:#0b6a2b;--ink:#0b3d1e;--glass:rgba(7,50,28,.84);--line:rgba(255,255,255,.16);--yellow:#ffc733;--cta1:#43d86c;--cta2:#1aa844}
 body{font-family:'Fredoka','Noto Sans TC',system-ui,sans-serif}
 button{font-family:inherit}
-#hud,#dock,#drawer,#dexPanel,#helpPanel,#title,#quote,#net{font-family:'Fredoka','Noto Sans TC',system-ui,sans-serif}
+#hud,#dock,#drawer,#profPanel,#rankPanel,#dexPanel,#helpPanel,#title,#quote,#net{font-family:'Fredoka','Noto Sans TC',system-ui,sans-serif}
 /* 標題／載入／選角 */
 #title{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:linear-gradient(135deg,var(--c1) 0%,var(--c2) 46%,var(--c3) 100%);overflow:auto;transition:opacity .4s}
 #title::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(135deg,rgba(255,255,255,.08) 0 16px,transparent 16px 32px);pointer-events:none}
@@ -173,8 +173,8 @@ button{font-family:inherit}
 #proj canvas{border-radius:8px}
 #proj span{font-family:inherit}
 /* 角色抽屜、圖鑑、說明 */
-#drawer,#dexPanel,#helpPanel,#gamesPanel{position:fixed;z-index:12;background:var(--glass);border:2px solid var(--line);border-radius:22px;box-shadow:0 24px 50px rgba(4,36,18,.5);color:#fff;backdrop-filter:blur(10px)}
-#drawer[hidden],#dexPanel[hidden],#helpPanel[hidden],#gamesPanel[hidden]{display:none}
+#drawer,#dexPanel,#rankPanel,#profPanel,#helpPanel,#gamesPanel{position:fixed;z-index:12;background:var(--glass);border:2px solid var(--line);border-radius:22px;box-shadow:0 24px 50px rgba(4,36,18,.5);color:#fff;backdrop-filter:blur(10px)}
+#drawer[hidden],#profPanel[hidden],#rankPanel[hidden],#dexPanel[hidden],#helpPanel[hidden],#gamesPanel[hidden]{display:none}
 #drawer{left:50%;bottom:70px;transform:translateX(-50%);width:min(560px,94vw);padding:12px}
 .dr-head,.px-head{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:17px;padding:2px 6px 10px}
 #roster{position:static;display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;padding:0;background:none;overflow:visible}
@@ -182,7 +182,7 @@ button{font-family:inherit}
 #roster button:hover{background:rgba(255,255,255,.16)}
 #roster button.on{background:rgba(255,199,51,.22);border-color:var(--yellow);color:#fff}
 .dr-av{width:34px;height:34px;flex:none}
-#dexPanel,#helpPanel,#gamesPanel{left:50%;top:50%;transform:translate(-50%,-50%);width:min(640px,94vw);max-height:84vh;overflow:auto;padding:14px 16px}
+#dexPanel,#rankPanel,#profPanel,#helpPanel,#gamesPanel{left:50%;top:50%;transform:translate(-50%,-50%);width:min(640px,94vw);max-height:84vh;overflow:auto;padding:14px 16px}
 .px-x{border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:999px;width:34px;height:34px;font-size:16px;cursor:pointer}
 .px-x:hover{background:rgba(255,255,255,.26)}
 .cp-x.px-x{position:absolute;right:12px;top:12px;z-index:2}
@@ -493,7 +493,7 @@ button,summary,select,label[for],input[type=file],.cui-story,.mplay,.cp-story .t
   .hp-info{min-width:0;overflow:hidden}
   .hp-name,.hp-st{max-width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
-</style><link rel="stylesheet" href="gameui.css?v=20261201"></head><body>
+</style><link rel="stylesheet" href="gameui.css?v=20261201b"></head><body>
 <script>if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed')</script>
 <div id="title">
   <div class="t-inner">
@@ -517,7 +517,7 @@ button,summary,select,label[for],input[type=file],.cui-story,.mplay,.cp-story .t
 <div id="hud">
   <div class="hp-card"><div class="hp-avwrap"><div class="hp-av" id="pAv"></div><b class="hp-badge" id="pBadge" hidden></b></div><div class="hp-info"><div class="hp-top-row"><div class="hp-name" id="pName">—</div><div class="hp-st" id="pSt"></div></div><div class="hp-exp"><i id="pExp"></i></div><div class="hp-lv" id="pLv"></div></div></div>
   <div class="hp-clock" id="pClock">🕒 …</div>
-  <div class="hp-top"><button id="bPeople" type="button" class="pk-teal" hidden title="切換人物"><i data-px="people"></i><span>切換人物</span></button><button id="bWheel" type="button" class="pk-orange" title="角色"><i data-px="role"></i><span>角色</span></button><button id="bDance" type="button" class="pk-purple" title="跳舞" hidden></button><button id="bDex" type="button" class="pk-green" title="圖鑑"><i data-px="dex"></i><span>圖鑑</span></button><button id="bGames" type="button" class="pk-teal" title="小遊戲"><i></i><span>小遊戲</span></button><button id="bClose" type="button" class="pk-red" title="關閉"><i data-px="close"></i><span>關閉</span></button></div>
+  <div class="hp-top"><button id="bPeople" type="button" class="pk-teal" hidden title="切換人物"><i data-px="people"></i><span>切換人物</span></button><button id="bWheel" type="button" class="pk-orange" title="角色"><i data-px="role"></i><span>角色</span></button><button id="bDance" type="button" class="pk-purple" title="跳舞" hidden></button><button id="bDex" type="button" class="pk-green" title="圖鑑"><i data-px="dex"></i><span>圖鑑</span></button><button id="bRank" type="button" class="pk-orange" title="排行榜・稱號"></button><button id="bGames" type="button" class="pk-teal" title="小遊戲"><i></i><span>小遊戲</span></button><button id="bClose" type="button" class="pk-red" title="關閉"><i data-px="close"></i><span>關閉</span></button></div>
   <div class="hp-br"><button id="bHelp" type="button" class="pk-purple" title="說明"><i data-px="help"></i><span>說明</span></button></div>
 </div>
 <div id="stick"><i></i></div>
@@ -531,6 +531,8 @@ button,summary,select,label[for],input[type=file],.cui-story,.mplay,.cp-story .t
 <div id="drawer" hidden><div class="dr-head"><span>選擇角色</span><button class="px-x" type="button" title="關閉">✕</button></div><div id="roster"></div></div>
 <div id="gamesPanel" hidden><div class="px-head"><span>小遊戲</span><button class="px-x" type="button">✕</button></div><div id="gamesBody"></div></div>
 <div id="dexPanel" hidden><div class="px-head"><span>📖 辦公室圖鑑</span><button class="px-x" type="button">✕</button></div><div id="dexBody"></div></div>
+<div id="profPanel" hidden></div>
+<div id="rankPanel" hidden><div class="px-head"><span>排行榜・稱號</span><button class="px-x" type="button">✕</button></div><div class="rk-tabs" id="rankTabs"></div><div id="rankBody"></div></div>
 <div id="helpPanel" hidden><div class="px-head"><span>❓ 操作說明</span><button class="px-x" type="button">✕</button></div>
   <div class="help-list"><div>🕹️ WASD／方向鍵移動，按住 Shift 加速跑步，按 F 跳舞（部分人物），點椅子／馬桶等物件會走過去（手機可點地面走過去，或用左下搖桿）</div><div>🎥 在空地按住滑鼠左鍵或右鍵拖曳（或 Q／E）旋轉視角，R 回正</div><div>🪑 點椅子或馬桶，人物會走過去坐下；要起身直接走動</div><div>🎮 點自己的人物或按「角色頁面」：狀態、心情、想說的話、音樂、限時動態（管理者另有全員上下班與班長工具）</div><div>✨ 撿地上的道具、沖馬桶、點投影機，圖鑑會記錄你的發現，每 5 個升一級</div><div>📡 角色依「凱曜設計部」的即時出勤狀態行動（在座／加班／用餐／廁所／會議／下班…）</div></div></div>
 <script type="module">
@@ -2193,6 +2195,7 @@ function pushPosition(){
 addEventListener('pagehide', () => { try { if (player && live.ok) { const l = lastPos();   // 離開時不清掉位置：人物就停在原地，下次進站接著走
     if (l && meName()) { try { localStorage.setItem('pixelLast' + progScope, JSON.stringify(l)); } catch (e) {} if (activeToken()) navigator.sendBeacon(API, JSON.stringify({action:'pixelOfficeProgress', name:meName(), op:'save', progress:{dex, stat, last:l}, editorToken:activeToken()})); } } } catch (e) {} });
 function remoteFromState(c, e){
+  c.best = Number.isFinite(e.bestStreak) ? e.bestStreak : 0; if (!(c.titleAt && Date.now() - c.titleAt < 20000)) c.title = typeof e.title === 'string' ? e.title : '';
   if (c === player) return;
   c.lv = Number.isFinite(e.lv) ? e.lv : 0; c.streak = Number.isFinite(e.streak) ? e.streak : 0;   // 同事的等級與連續上線天數（名牌顯示用）
   const stale = e.floor4At && Date.now() - e.floor4At >= REMOTE_STALE_MS, away = ['toilet', 'meeting'].includes(c.status) || ['toilet', 'meeting'].includes(e.status);   // 人已離線（久沒回報）但狀態是廁所／會議：不要再用舊位置把人放回座位，交給狀態安排
@@ -2323,14 +2326,16 @@ addEventListener('pointerdown', e => {
   if (!fridgePanel.hidden && !fridgePanel.contains(t)) fridgeClose();
   if (!$('dexPanel').hidden && !$('dexPanel').contains(t) && !t.closest('#bDex')) $('dexPanel').hidden = true;
   if (!$('gamesPanel').hidden && !$('gamesPanel').contains(t) && !t.closest('#bGames')) $('gamesPanel').hidden = true;
+  if (!$('profPanel').hidden && !$('profPanel').contains(t)) profClose();
+  if (!$('rankPanel').hidden && t.isConnected && !$('rankPanel').contains(t) && !t.closest('#bRank')) $('rankPanel').hidden = true;
   if (!$('helpPanel').hidden && !$('helpPanel').contains(t) && !t.closest('#bHelp')) $('helpPanel').hidden = true;
 }, true);
 setInterval(() => {
-  if (document.pointerLockElement && (!wheel.hidden || ['fridgeP', 'catP', 'dexPanel', 'helpPanel', 'cpage', 'drawer', 'sv'].some(id => { const el = document.getElementById(id); return el && !el.hidden; }))) document.exitPointerLock();   // 打開面板就解除鎖定，游標才點得到
-  const open = !fridgePanel.hidden || !$('dexPanel').hidden || !$('helpPanel').hidden;
+  if (document.pointerLockElement && (!wheel.hidden || ['fridgeP', 'catP', 'dexPanel', 'rankPanel', 'profPanel', 'helpPanel', 'cpage', 'drawer', 'sv'].some(id => { const el = document.getElementById(id); return el && !el.hidden; }))) document.exitPointerLock();   // 打開面板就解除鎖定，游標才點得到
+  const open = !fridgePanel.hidden || !$('dexPanel').hidden || !$('rankPanel').hidden || !$('profPanel').hidden || !$('helpPanel').hidden;
   if (!open || !player) { if (!open) panelAnchor = null; return; }
   const p = player.holder.position; if (!panelAnchor) panelAnchor = {x:p.x, z:p.z};
-  if (Math.hypot(p.x - panelAnchor.x, p.z - panelAnchor.z) > .5) { fridgeClose(); $('dexPanel').hidden = true; $('helpPanel').hidden = true; panelAnchor = null; }
+  if (Math.hypot(p.x - panelAnchor.x, p.z - panelAnchor.z) > .5) { fridgeClose(); $('dexPanel').hidden = true; $('rankPanel').hidden = true; profClose(); $('helpPanel').hidden = true; panelAnchor = null; }
 }, 200);
 function fridgeClose(){ fridgeOpenAt = 0; fridgePanel.hidden = true; fridgeWant = false; }
 function renderFridge(){
@@ -2818,7 +2823,7 @@ renderer.domElement.addEventListener('wheel', e => { if (player) { e.preventDefa
 const CLICK_RANGE = 3 * 2.2;
 function pickInRange(h, pk){
   if (!player || !h.point || (pk && (pk.kind === 'portal' || pk.kind === 'arcade' || pk.kind === 'hoopsbin' || pk.kind === 'duelrack' || pk.kind === 'soccerball' || pk.kind === 'kartchair' || pk.kind === 'fpstarget'))) return true;
-  if (pk && pk.kind === 'char' && (pk.c === player || adminHome)) return true;
+  if (pk && pk.kind === 'char') return true;   // 點人物看介紹不受距離限制（操控仍只限自己與管理者）
   return Math.hypot(h.point.x - player.holder.position.x, h.point.z - player.holder.position.z) <= CLICK_RANGE;
 }
 function onPick(e){
@@ -2829,7 +2834,7 @@ function onPick(e){
     const far = ray.intersectObjects(pickables, true).find(h => { const r = h.object.userData.pickRoot || h.object, pk = r.userData.pick; return r.visible !== false && pk && (pk.kind === 'drop' || pk.kind === 'note') && !pickInRange(h, pk); });
     if (far) { showQuote('', rnd(['離太遠啦～走過去一點才撿得到，別偷懶！', '手伸不了那麼長，走近一點再撿吧 🚶', '想撿就親自走過去，隔空撿不到喔！', '這件寶貝有點遠，邁開腳步靠近它吧～'])); return; }
   }
-  if (hit) { const root = hit.object.userData.pickRoot || hit.object, pk = (root.userData.pick); if (pk) { if (pk.kind === 'drop') collectDrop(pk.d); else if (pk.kind === 'note') collectNote(pk.n); else if (pk.kind === 'proj') toggleProjector(pk.p); else if (pk.kind === 'char') { clickChar = pk.c; clickUntil = performance.now() + 3000; if (pk.c !== player && player && adminHome) select(pk.c.name); if (pk.c === player) wheelOpen(pk.c); else wheelClose(); if (false) { const c = pk.c, st = STATUS[c.status] || STATUS.present; showQuote(c.name + '・' + st[1] + ' ' + st[0], [c.mood ? '心情：' + (MOOD[c.mood] || c.mood) : '', c.message ? '留言：' + c.message : ''].filter(Boolean).join('　') || (live.ok ? '（即時資料）' : '（模擬資料）')); } } else if (pk.kind === 'poop') flushPoop(pk.p); else if (pk.kind === 'fridge') fridgeInteract(); else if (pk.kind === 'cat') CATS.find(c => c.id === pk.id).click(); else if (pk.kind === 'catbowl') CATS.find(c => c.id === pk.id).bowlClick(); else if (pk.kind === 'portal') expEnter(); else if (pk.kind === 'arcade') expEnter('deadline'); else if (pk.kind === 'hoopsbin') expEnter('hoops'); else if (pk.kind === 'duelrack') expEnter('duel'); else if (pk.kind === 'soccerball') expEnter('soccer'); else if (pk.kind === 'kartchair') expEnter('kart'); else if (pk.kind === 'fpstarget') expEnter('fps'); else if (pk.kind === 'elev') elevInteract(); else if (pk.kind === 'seat') { const st = pk.seat || chairSeats.filter(q => q.kind === 'toilet').sort((a, b) => Math.hypot(a.x - pk.at.x, a.z - pk.at.z) - Math.hypot(b.x - pk.at.x, b.z - pk.at.z))[0]; if (st && player && !st.by && !st.hidden) { wantSeat = st; target = new THREE.Vector3(st.x, 0, st.z); } } return; } }
+  if (hit) { const root = hit.object.userData.pickRoot || hit.object, pk = (root.userData.pick); if (pk) { if (pk.kind === 'drop') collectDrop(pk.d); else if (pk.kind === 'note') collectNote(pk.n); else if (pk.kind === 'proj') toggleProjector(pk.p); else if (pk.kind === 'char') { clickChar = pk.c; clickUntil = performance.now() + 3000; if (pk.c === player) { profClose(); wheelOpen(pk.c); } else { wheelClose(); profOpen(pk.c); } if (false) { const c = pk.c, st = STATUS[c.status] || STATUS.present; showQuote(c.name + '・' + st[1] + ' ' + st[0], [c.mood ? '心情：' + (MOOD[c.mood] || c.mood) : '', c.message ? '留言：' + c.message : ''].filter(Boolean).join('　') || (live.ok ? '（即時資料）' : '（模擬資料）')); } } else if (pk.kind === 'poop') flushPoop(pk.p); else if (pk.kind === 'fridge') fridgeInteract(); else if (pk.kind === 'cat') CATS.find(c => c.id === pk.id).click(); else if (pk.kind === 'catbowl') CATS.find(c => c.id === pk.id).bowlClick(); else if (pk.kind === 'portal') expEnter(); else if (pk.kind === 'arcade') expEnter('deadline'); else if (pk.kind === 'hoopsbin') expEnter('hoops'); else if (pk.kind === 'duelrack') expEnter('duel'); else if (pk.kind === 'soccerball') expEnter('soccer'); else if (pk.kind === 'kartchair') expEnter('kart'); else if (pk.kind === 'fpstarget') expEnter('fps'); else if (pk.kind === 'elev') elevInteract(); else if (pk.kind === 'seat') { const st = pk.seat || chairSeats.filter(q => q.kind === 'toilet').sort((a, b) => Math.hypot(a.x - pk.at.x, a.z - pk.at.z) - Math.hypot(b.x - pk.at.x, b.z - pk.at.z))[0]; if (st && player && !st.by && !st.hidden) { wantSeat = st; target = new THREE.Vector3(st.x, 0, st.z); } } return; } }
   radialClose(); wantSeat = null; fridgeWant = false; wantElev = false; wheelClose();
   const p = new THREE.Vector3();
   if (e.pointerType === 'mouse') return;   // 桌面版：點地面不再自動走過去（用 WASD／方向鍵），只有點可點物件（椅子、馬桶、電梯…）才會走；手機（觸控）維持點地面走過去
@@ -3215,7 +3220,7 @@ function renderCharPage(force){
   const mine = storiesOf(c.name), m = c.music;
   radial.innerHTML = `<div class="cp-wrap"><button type="button" class="px-x cp-x" id="cpX" title="關閉">✕</button>
     <div class="cp-head">
-      <div class="cp-av"><img alt="" src="${c.avatar || ''}"><b class="cp-lv">Lv.${lv}</b></div>
+      <div class="cp-av fr${lvFrame(lv)}"><img alt="" src="${c.avatar || ''}"><b class="cp-lv">Lv.${lv}</b></div>
       <div class="cp-main">
         <div class="cp-tag"><span class="cp-pill">${live.ok ? '即時' : '模擬'}</span><span>凱曜設計部 · ${floorOf(c)}F · ${esc(roomOf(c))}</span>${c !== player ? '<span class="cp-pill">管理者代操作</span>' : ''}</div>
         <div class="cp-name">${esc(c.name)} <span class="cp-type">${iconImg(symOf[c.status] || 'person', 20)} ${statusLabel(c)}</span></div>
@@ -3421,6 +3426,7 @@ $('tGo').onclick = startGame; $('tGuest').onclick = startGame;
 let dex = {d:[], n:[]}; try { const x = JSON.parse(localStorage.getItem('pixelDex') || 'null'); if (x && x.d && x.n) dex = x; } catch (e) {}
 function dexAdd(kind, k){ if (dex[kind].includes(k)) return false; dex[kind].push(k); try { localStorage.setItem('pixelDex' + progScope, JSON.stringify(dex)); } catch (e) {} progDirty(); return true; }
 function progDirty(){ clearTimeout(progTimer); progTimer = setTimeout(progSave, 2500); }
+function coinToast(r){ if (r && r.levelCoins) setTimeout(() => showQuote('', '🪙 等級里程碑獎勵：+' + r.levelCoins + ' 平台幣'), 600); }
 function progApply(p, atLogin){   // 與雲端合併：圖鑑取聯集、次數取較大值；「上次位置」只在登入讀取時採用（之後每次存檔回傳的位置是舊的，採用會把人物拉回去）
   if (!p) return; if (atLogin && p.last && Number.isFinite(p.last.x) && Date.now() - Number(p.last.at) < LAST_TTL && (!pendingRestore || p.last.at > pendingRestore.at)) pendingRestore = p.last; for (const kind of ['d', 'n']) for (const id of ((p.dex || {})[kind] || [])) if (!dex[kind].includes(id)) dex[kind].push(id);
   for (const k of ['flush', 'found', 'notes']) stat[k] = Math.max(stat[k] || 0, Number((p.stat || {})[k]) || 0);
@@ -3433,7 +3439,7 @@ const dexFresh = {d:[], n:[]}, dexSeen = {d:[], n:[]};
 function dexBadge(){ $('bDex').classList.toggle('has-new', dexFresh.d.length + dexFresh.n.length > 0); }
 async function progRefresh(){   // 重新讀雲端（玩完小遊戲、切回分頁、打開圖鑑時）
   const name = meName(); if (!name || !activeToken() || !progCloud) return;
-  try { const r = await post({action:'pixelOfficeProgress', name, op:'get'}); progApply(r.progress); if (!$('dexPanel').hidden) renderDex(); } catch (e) {}
+  try { const r = await post({action:'pixelOfficeProgress', name, op:'get'}); progApply(r.progress); coinToast(r); if (!$('dexPanel').hidden) renderDex(); } catch (e) {}
 }
 addEventListener('visibilitychange', () => { if (!document.hidden) progRefresh(); });
 new MutationObserver(() => {
@@ -3459,7 +3465,7 @@ function restoreLast(){
 }
 async function progSave(){
   const name = meName(); if (!name || !activeToken() || !live.ok || progCloud === false) return;
-  try { const r = await post({action:'pixelOfficeProgress', name, op:'save', progress:{dex, stat, last:lastPos(), seen:dexSeen}}); progApply(r.progress); progCloud = true; }
+  try { const r = await post({action:'pixelOfficeProgress', name, op:'save', progress:{dex, stat, last:lastPos(), seen:dexSeen}}); progApply(r.progress); coinToast(r); progCloud = true; }
   catch (e) { if (progCloud === null) showQuote('', '雲端存檔尚未啟用，圖鑑與等級先暫存在這台電腦'); progCloud = false; }
 }
 async function progLoad(){
@@ -3469,7 +3475,7 @@ async function progLoad(){
   try { Object.assign(stat, JSON.parse(localStorage.getItem('pixelFun' + progScope) || '{}')); } catch (e) {}
   try { const l = JSON.parse(localStorage.getItem('pixelLast' + progScope) || 'null'); if (l && Number.isFinite(l.x) && Date.now() - Number(l.at) < LAST_TTL) pendingRestore = l; } catch (e) {}
   if (!activeToken()) return;
-  try { const r = await post({action:'pixelOfficeProgress', name, op:'get'}); progApply(r.progress, true); progCloud = true; progDirty(); } catch (e) { progCloud = false; }
+  try { const r = await post({action:'pixelOfficeProgress', name, op:'get'}); progApply(r.progress, true); coinToast(r); progCloud = true; progDirty(); } catch (e) { progCloud = false; }
 }
 function renderDex(){
   const body = $('dexBody'); body.innerHTML = '';
@@ -3484,12 +3490,80 @@ function renderDex(){
   sec('地上的驚喜', DROP_IDS, ITEMS.map(x => x[1]), ITEMS.map(x => x[2]), 'd');
   sec('會議室遺落物', NOTE_IDS, NOTES.map(x => x[0]), NOTES.map(x => x[1]), 'n');
 }
-$('bDex').onclick = () => { renderDex(); $('dexPanel').hidden = false; $('helpPanel').hidden = true; $('gamesPanel').hidden = true; panelAnchor = null; progRefresh(); };
-$('bGames').onclick = () => { $('gamesPanel').hidden = false; $('dexPanel').hidden = true; $('helpPanel').hidden = true; panelAnchor = null; };
+$('bDex').onclick = () => { profClose(); $('rankPanel').hidden = true; renderDex(); $('dexPanel').hidden = false; $('helpPanel').hidden = true; $('gamesPanel').hidden = true; panelAnchor = null; progRefresh(); };
+$('bGames').onclick = () => { profClose(); $('rankPanel').hidden = true; $('gamesPanel').hidden = false; $('dexPanel').hidden = true; $('helpPanel').hidden = true; panelAnchor = null; };
 $('gamesBody').innerHTML = Object.entries(EXP_GAMES).map(([k, g]) => '<button type="button" data-game="' + k + '"' + (k === 'merge' ? ' class="new"' : '') + '>' + g.title + '<small>' + (g.note || '倉庫小遊戲') + '</small></button>').join('');
 $('gamesBody').onclick = e => { const b = e.target.closest('[data-game]'); if (!b) return; $('gamesPanel').hidden = true; expEnter(b.dataset.game); };
-$('bHelp').onclick = () => { $('helpPanel').hidden = false; $('dexPanel').hidden = true; $('gamesPanel').hidden = true; panelAnchor = null; };
-document.querySelectorAll('.px-x').forEach(b => b.onclick = () => { $('gamesPanel').hidden = true; $('dexPanel').hidden = true; $('helpPanel').hidden = true; $('drawer').hidden = true; });
+$('bHelp').onclick = () => { profClose(); $('rankPanel').hidden = true; $('helpPanel').hidden = false; $('dexPanel').hidden = true; $('gamesPanel').hidden = true; panelAnchor = null; };
+document.querySelectorAll('.px-x').forEach(b => b.onclick = () => { $('gamesPanel').hidden = true; $('dexPanel').hidden = true; $('helpPanel').hidden = true; $('drawer').hidden = true; $('rankPanel').hidden = true; profClose(); });
+// 排行榜・稱號
+const RANK_TABS = [['lv', '等級'], ['week', '本週'], ['streak', '連續上線'], ['dex', '圖鑑'], ['title', '我的稱號']];
+let rankTab = 'lv', rankData = null, rankErr = '';
+async function rankLoad(){
+  try { const r = await post({action:'pixelOfficeLeaderboard'}); if (!r || !r.rows) throw new Error('no rows'); rankData = r; rankErr = ''; }
+  catch (e) { rankErr = '排行榜暫時讀不到，請稍後再試'; }
+  if (!$('rankPanel').hidden) renderRank();
+  renderProf();
+}
+function setTitle(id){
+  const c = player; if (!ownPlayer(c) || !activeToken()) { showQuote('', '請先登入'); return; }
+  const before = c.title || ''; c.title = id; c.titleAt = Date.now(); renderRank(); updateHud();
+  post({action:'pixelOfficeUpdate', name:c.name, patch:{title:id}}).catch(() => { c.title = before; c.titleAt = 0; renderRank(); showQuote('', '稱號沒有存成功，請再試一次'); });
+}
+function renderRank(){
+  $('rankTabs').innerHTML = RANK_TABS.map(t => '<button type="button" data-tab="' + t[0] + '"' + (t[0] === rankTab ? ' class="on"' : '') + '>' + t[1] + '</button>').join('');
+  const body = $('rankBody');
+  if (rankTab === 'title') {
+    if (!ownPlayer(player)) { body.innerHTML = '<p class="rk-note">登入後才能收藏與更換稱號</p>'; return; }
+    const lv = myLv(), s = myTitleStat(), cur = player.title || '';
+    const chip = (id, name, cond, got) => '<button type="button" class="tt' + (got ? '' : ' lock') + (cur === id ? ' on' : '') + '"' + (got ? ' data-title="' + id + '"' : ' disabled') + '><b>' + name + '</b><small>' + cond + '</small></button>';
+    body.innerHTML = '<p class="rk-note">目前掛在名牌上：<b>' + esc(myTitle()) + '</b></p><div class="tt-grid">' + chip('', '跟著等級', '升級自動換新稱號', true) + '</div>'
+      + '<div class="dex-sec">等級稱號</div><div class="tt-grid">' + LV_TITLES.map(t => chip('l' + t[0], t[1], 'Lv.' + t[0], lv >= t[0])).join('') + '</div>'
+      + '<div class="dex-sec">隱藏稱號</div><div class="tt-grid">' + HIDDEN_TITLES.map(h => { const p = h[3](s), got = p[0] >= p[1]; return chip(h[0], got ? h[1] : '？？？', h[2] + (got ? '' : '（' + p[0] + '/' + p[1] + '）'), got); }).join('') + '</div>';
+    return;
+  }
+  if (!rankData) { body.innerHTML = '<p class="rk-note">' + (rankErr || '讀取中…') + '</p>'; return; }
+  const total = DROP_IDS.length + NOTE_IDS.length, key = rankTab;
+  const unit = {lv:r => 'Lv.' + r.lv, week:r => r.week + ' 次', streak:r => r.streak + ' 天', dex:r => r.dex + '/' + total}[key];
+  const list = rankData.rows.filter(r => r[key] > 0).sort((a, b) => b[key] - a[key] || b.total - a.total);
+  const top = rankData.rows.slice().sort((a, b) => b.week - a.week)[0];
+  body.innerHTML = '<div class="rk-board">' + (top && top.week ? '本週撿最多：<b>' + esc(top.name) + '</b>　' + top.week + ' 次' : '本週還沒有人撿到東西，搶頭香！') + '</div>'
+    + (list.length ? '<ol class="rk-list">' + list.map((r, i) => { const ch = chars[r.name], rank = list.findIndex(x => x[key] === r[key]) + 1;
+        return '<li class="' + (player && player.name === r.name ? 'me ' : '') + 'p' + rank + '"><i>' + rank + '</i><span class="rk-av fr' + lvFrame(r.lv) + '">' + (ch && ch.avatar ? '<img alt="" src="' + ch.avatar + '">' : '') + '</span><span class="rk-who"><b>' + esc(r.name) + '</b><small>' + esc(titleName(r.title) || lvTitle(r.lv)) + '</small></span><em>' + unit(r) + '</em></li>'; }).join('') + '</ol>'
+      : '<p class="rk-note">目前還沒有資料</p>')
+    + (key === 'week' ? '<p class="rk-note">每週一重新計算</p>' : '');
+}
+$('rankTabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; rankTab = b.dataset.tab; renderRank(); };
+$('rankBody').onclick = e => { const b = e.target.closest('[data-title]'); if (b) setTitle(b.dataset.title); };
+$('bRank').onclick = () => { profClose(); $('dexPanel').hidden = true; $('helpPanel').hidden = true; $('gamesPanel').hidden = true; $('rankPanel').hidden = false; panelAnchor = null; renderRank(); rankLoad(); };
+// 同事的角色介紹：點人物打開（唯讀）。管理者要代操作，按卡片裡的「切換操控」
+let profName = '', profSig = '';
+function profOpen(c){
+  profName = c.name; profSig = ''; $('dexPanel').hidden = true; $('rankPanel').hidden = true; $('helpPanel').hidden = true; $('gamesPanel').hidden = true;
+  $('profPanel').hidden = false; panelAnchor = null; renderProf(); rankLoad();
+}
+function profClose(){ profName = ''; $('profPanel').hidden = true; }
+function renderProf(){
+  const c = chars[profName]; if ($('profPanel').hidden || !c) return;
+  const row = ((rankData && rankData.rows) || []).find(r => r.name === c.name), lv = c.lv || (row && row.lv) || 1, streakN = row ? row.streak : (c.streak || 0), mine = storiesOf(c.name), m = c.music, playing = musicPlaying.name === c.name && !musicPlaying.paused;
+  const title = titleName(c.title) || (streakN >= 10 ? '全勤・' : '') + lvTitle(lv);
+  const sig = JSON.stringify([c.name, statusLabel(c), c.mood, c.message, m && m.url, playing, c.avatar, lv, title, streakN, row && row.dex, row && row.total, mine.length, floorOf(c), roomOf(c), adminHome]); if (sig === profSig) return; profSig = sig;
+  const tile = (n, label) => '<div><b>' + n + '</b><small>' + label + '</small></div>';
+  $('profPanel').innerHTML = '<button type="button" class="px-x pf-x" title="關閉">✕</button>'
+    + '<div class="pf-head"><div class="cp-av fr' + lvFrame(lv) + '"><img alt="" src="' + (c.avatar || '') + '"><b class="cp-lv">Lv.' + lv + '</b></div><div class="pf-main"><div class="pf-where">' + floorOf(c) + 'F · ' + esc(roomOf(c)) + '</div><div class="pf-name">' + esc(c.name) + ' <span class="cp-type">' + iconImg(symOf[c.status] || 'person', 18) + ' ' + statusLabel(c) + '</span></div><div class="pf-title">' + esc(title) + '</div></div></div>'
+    + '<div class="pf-tiles">' + tile(row ? row.total : '–', '撿拾次數') + tile(row ? row.dex + '/' + (DROP_IDS.length + NOTE_IDS.length) : '–', '圖鑑') + tile(streakN + ' 天', '連續上線') + '</div>'
+    + (c.mood ? '<div class="pf-row">' + iconImg(moodSym[c.mood], 22) + '<span>心情：' + ({happy:'喜', angry:'怒', sad:'哀', joy:'樂'})[c.mood] + '</span></div>' : '')
+    + (c.message ? '<div class="pf-row pf-say">「' + esc(c.message) + '」</div>' : '')
+    + (m ? '<div class="pf-row"><span class="pf-grow">🎧 ' + esc(m.title || '音樂') + '</span><button type="button" id="pfPlay">' + (playing ? '暫停' : '播放') + '</button></div>' : '')
+    + (mine.length ? '<div class="pf-row"><span class="pf-grow">限時動態 ' + mine.length + ' 則</span><button type="button" id="pfStory">觀看</button></div>' : '')
+    + (adminHome ? '<div class="pf-row pf-admin"><button type="button" id="pfCtl">切換操控</button></div>' : '');
+  const q = sel => $('profPanel').querySelector(sel);
+  q('.pf-x').onclick = profClose;
+  if (q('#pfPlay')) q('#pfPlay').onclick = () => { toggleMusic(c); setTimeout(renderProf, 100); };
+  if (q('#pfStory')) q('#pfStory').onclick = () => { profClose(); openStory(c.name); };
+  if (q('#pfCtl')) q('#pfCtl').onclick = () => { profClose(); select(c.name); };
+}
+setInterval(renderProf, 1000);
 // 跳舞：選單的「跳舞」或按 F；走動、坐下、離開座位狀態就停。
 // 同步：跳舞中每 1.5 秒經 WebSocket 送一次 {t:'dance'}，後端轉發給其他人；超過 5 秒沒收到就當作停了（晚進來的人也會在 1.5 秒內看到）
 const danceSent = {on:false, t:0};
@@ -3529,9 +3603,18 @@ function floatAt(x, y, z, text){
 }
 // HUD 更新
 const fmtTime = new Intl.DateTimeFormat('zh-TW', {timeZone:'Asia/Taipei', hour:'2-digit', minute:'2-digit', hour12:false, weekday:'short'});
-const LV_TITLES = [[1, '新來的撿東西員'], [3, '茶水間常客'], [5, '資深撿東西員'], [8, '失物招領主任'], [12, '辦公室尋寶達人'], [18, '傳說級掃地僧'], [25, '本棟活化石']];
+const LV_TITLES = [[1, '新來的撿東西員'], [3, '茶水間常客'], [5, '資深撿東西員'], [8, '失物招領主任'], [12, '辦公室尋寶達人'], [18, '傳說級掃地僧'], [25, '本棟活化石'], [50, '地毯式搜索官'], [100, '撿到成精'], [200, '辦公室土地公'], [300, '時空拾荒者'], [500, '多元宇宙之神']];
 const lvTitle = lv => { let t = LV_TITLES[0][1]; for (const [n, name] of LV_TITLES) if (lv >= n) t = name; return t; };
-const lvFrame = lv => lv >= 18 ? 4 : lv >= 12 ? 3 : lv >= 8 ? 2 : lv >= 5 ? 1 : 0;   // 頭像外框等級：對應 .hp-av.fr1～fr4
+const lvFrame = lv => lv >= 500 ? 9 : lv >= 300 ? 8 : lv >= 200 ? 7 : lv >= 100 ? 6 : lv >= 50 ? 5 : lv >= 18 ? 4 : lv >= 12 ? 3 : lv >= 8 ? 2 : lv >= 5 ? 1 : 0;   // 頭像外框等級：.fr1～.fr9（5 級以上的流光／粒子／皇冠樣式在 gameui.css）
+// 稱號收藏：等級稱號到了就永久擁有；隱藏稱號靠累積次數解鎖。自己挑一個掛名牌，沒挑就跟著目前等級
+const HIDDEN_TITLES = [
+  ['h_flush', '衛生股長', '沖馬桶 100 次', s => [s.flush, 100]], ['h_flush2', '通樂代言人', '沖馬桶 500 次', s => [s.flush, 500]],
+  ['h_found', '失物招領之王', '撿地上驚喜 500 次', s => [s.found, 500]], ['h_notes', '紙條偵探', '撿會議室遺落物 100 次', s => [s.notes, 100]],
+  ['h_streak', '全勤獎得主', '連續上線 30 個上班日', s => [s.best, 30]], ['h_dex', '圖鑑大滿貫', '圖鑑全部收齊', s => [s.dex, s.dexAll]]];
+const titleName = id => { if (!id) return ''; if (id[0] === 'l') { const t = LV_TITLES.find(x => 'l' + x[0] === id); return t ? t[1] : ''; } const h = HIDDEN_TITLES.find(x => x[0] === id); return h ? h[1] : ''; };
+const myTitleStat = () => ({flush:stat.flush, found:stat.found, notes:stat.notes, best:Math.max(streak, (player && player.best) || 0), dex:dex.d.length + dex.n.length, dexAll:DROP_IDS.length + NOTE_IDS.length});
+const myLv = () => 1 + Math.floor((stat.found + stat.notes + stat.flush) / 5);
+const myTitle = () => (player && titleName(player.title)) || (streak >= 10 ? '全勤・' : '') + lvTitle(myLv());
 let streak = 0, streakCal = null;   // 連續上線天數（只存本機，依帳號分開）。只算上班日：週末與國定假日不累加、沒上線也不中斷
 function streakTouch(){
   const day = new Date(syncNow() + 8 * 3600000).toISOString().slice(0, 10), key = 'pixelStreak' + progScope; let o = null;
@@ -3547,8 +3630,8 @@ function streakTouch(){
   try { localStorage.setItem(key, JSON.stringify(o)); } catch (e) {} streak = o.n;
 }
 const lvInfo = c => {   // 名牌用：自己從本機算，同事用後端同步來的 lv／streak
-  const lv = c === player ? 1 + Math.floor((stat.found + stat.notes + stat.flush) / 5) : c.lv, st = c === player ? streak : (c.streak || 0); if (!lv) return null;
-  return {lv, streak:st, frame:lvFrame(lv), title:(st >= 10 ? '全勤・' : '') + lvTitle(lv)};
+  const lv = c === player ? myLv() : c.lv, st = c === player ? streak : (c.streak || 0); if (!lv) return null;
+  return {lv, streak:st, frame:lvFrame(lv), title:c === player ? myTitle() : titleName(c.title) || (st >= 10 ? '全勤・' : '') + lvTitle(lv)};
 };
 let lvSent = '', lvSentAt = 0;
 function lvSync(lv){   // 等級或連續天數變了就同步到後端，讓同事看得到；失敗 1 分鐘後再試
@@ -3565,7 +3648,7 @@ function updateHud(){
   if (progCloud !== null) { if (lvSeen == null) lvSeen = lv; else if (lv > lvSeen) { lvSeen = lv; levelUpFx(c); lvBroadcast(lv); } }
   $('pExp').style.width = ((total % 5) / 5 * 100) + '%'; if (progCloud !== null && live.ok && !streakDone) { streakDone = true; streakTouch(); }
   lvSync(lv);
-  const ttl = (streak >= 10 ? '全勤・' : '') + lvTitle(lv), av = $('pAv'); av.className = 'hp-av fr' + lvFrame(lv) + (streak >= 5 ? ' hot' : '');
+  const ttl = myTitle(), av = $('pAv'); av.className = 'hp-av fr' + lvFrame(lv) + (streak >= 5 ? ' hot' : ''); av.parentNode.className = 'hp-avwrap fr' + lvFrame(lv);
   $('pBadge').hidden = false; if ($('pBadge').textContent !== 'Lv.' + lv) $('pBadge').textContent = 'Lv.' + lv;
   $('pLv').innerHTML = ttl + '<br>圖鑑 ' + (dex.d.length + dex.n.length) + '/' + (DROP_IDS.length + NOTE_IDS.length) + (streak >= 2 ? '・連續上線 ' + streak + ' 天' : '');
   $('pClock').textContent = '🕒 ' + fmtTime.format(new Date()).replace(/^(\S+)\s+(\S+)$/, '$2 $1') + '（台北）' + (player ? '・' + floorOf(player) + 'F' : ''); updateTitleNet();
@@ -4155,4 +4238,4 @@ function tick(){
   requestAnimationFrame(tick);
 }
 tick();
-</script><script src="gameui.js?v=20261128b"></script></body></html>
+</script><script src="gameui.js?v=20261201b"></script></body></html>
