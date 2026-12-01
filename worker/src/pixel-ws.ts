@@ -30,3 +30,26 @@ export function parseDance(raw: unknown): { on: boolean; beat: number } | null {
   const beat = Number(m.beat);
   return { on: m.on, beat: Number.isFinite(beat) && beat > 0 ? Math.min(100000, Math.round(beat * 100) / 100) : 0 };
 }
+
+/** 每條連線各自的限速紀錄（太密的丟掉）。 */
+export interface PixelGate { p?: number; lv?: number; dance?: number }
+
+/** 已確認身分的連線送來的即時訊息 → 要轉給其他人的內容；格式不對或太密回傳空字串。 */
+export function pixelFrame(m: Record<string, unknown>, who: string, now: number, gate: PixelGate): string {
+  if (m.t === 'lv') {   // 升級特效：每條連線 0.4 秒最多一次
+    if (now - (gate.lv || 0) < 400) return '';
+    gate.lv = now;
+    return JSON.stringify({ t: 'lv', n: who, lv: Math.max(1, Math.min(999, Math.floor(Number(m.lv)) || 1)) });
+  }
+  if (m.t === 'dance') {   // 跳舞：停止訊息不限速，才不會漏掉
+    const dance = parseDance(m);
+    if (!dance || (dance.on && now - (gate.dance || 0) < PIXEL_DANCE_MIN_GAP_MS)) return '';
+    gate.dance = now;
+    return JSON.stringify({ t: 'dance', n: who, on: dance.on, beat: dance.beat });
+  }
+  const move = parseMove(m);
+  if (!move || now - (gate.p || 0) < PIXEL_MOVE_MIN_GAP_MS) return '';
+  gate.p = now;
+  return JSON.stringify({ t: 'p', n: who, fx: move.fx, fy: move.fy, d: move.d, ts: now });
+}
+

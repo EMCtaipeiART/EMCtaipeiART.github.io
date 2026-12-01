@@ -227,3 +227,10 @@
 ### 元宇宙後端驗證
 
 `pixelOfficeUpdate`、`pixelOfficeStaffBack`、限時動態新增與刪除、`pixelOfficeProgress`（含讀取）、寵物互動與取名寫入，以及小遊戲排行榜儲存都需要有效的 `editorToken`；原則上只能操作自己的名字，管理者可操作其他人，但排行榜儲存仍只能操作自己。`pixelOfficeFun` 共用道具任何登入者可寫，等級稱號更新僅管理者可寫。狀態、排行榜列表及寵物讀取仍可匿名觀看。憑證失效回傳 `TOKEN_EXPIRED`，前端停止自動同步並保留本機進度。
+
+## 即時同步的兩條連線（2026-12-01）
+
+- `/ws`（主資料物件，亞洲）：只用來通知「有新版本」，收到就重讀 `pixelOfficeState`。
+- `/relay`（`worker/src/pixel-relay.ts`，Durable Object `pixel-wnam`）：位置、跳舞、升級特效，只轉發不寫資料。放在美西是因為台灣連線入口常在聖荷西（`/cdn-cgi/trace` 的 `colo=SJC`），放亞洲要多跑兩趟太平洋。若公司網路改成從亞洲入口進來（colo=TPE／HKG 等），要把轉送站改回亞洲（換一個物件名稱＋`locationHint:'apac'`）。
+- 身分：hello 帶登入 token，由 `pixelRelayIdentify` 確認（帳號、姓名、顯示名、座位帳號任一相符）。沒通過就退回 HTTP（延遲約 1 秒以上）。
+
