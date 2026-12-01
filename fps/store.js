@@ -1,5 +1,5 @@
 // 玩家身分與紀錄：先存這台裝置，有登入網站就同步到雲端帳號（跨裝置）。
-import { newSave, cleanSave, mergeSave } from './data.js';
+import { newSave, cleanSave, mergeSave } from './data.js?v=7';
 
 const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const Q = new URLSearchParams(location.search);
@@ -20,12 +20,14 @@ function identity() {
 }
 export const me = identity();
 
-const GUEST = 'emcFpsSaveV3:_guest', KEY = me.name ? 'emcFpsSaveV3:' + me.name : GUEST;
+// V4 鍵存新格式；還沒有就讀舊版（V3）的紀錄轉過來。舊的鍵不刪（登入併入訪客紀錄時除外）。
+const WHO = me.name || '_guest', KEY = 'emcFpsSaveV4:' + WHO;
 const readSave = k => { try { const v = localStorage.getItem(k); return v ? cleanSave(JSON.parse(v)) : null; } catch (e) { return null; } };
-let save = readSave(KEY);
+const load = who => readSave('emcFpsSaveV4:' + who) || readSave('emcFpsSaveV3:' + who);
+let save = load(WHO);
 if (me.name) {   // 登入前在這台玩的訪客紀錄併進帳號（只併一次）
-  const guest = readSave(GUEST);
-  if (guest) { save = save ? mergeSave(guest, save) : guest; try { localStorage.removeItem(GUEST); localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
+  const guest = load('_guest');
+  if (guest) { save = save ? mergeSave(guest, save) : guest; try { localStorage.removeItem('emcFpsSaveV4:_guest'); localStorage.removeItem('emcFpsSaveV3:_guest'); localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
 }
 save = save || newSave();
 

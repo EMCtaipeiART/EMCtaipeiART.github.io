@@ -1,6 +1,7 @@
 // 六把武器的立體造型（黑線框）。第一人稱帶雙手，隊友手上的版本不帶手。
 // 座標：槍管朝 -Z、上方 +Y、握把在原點附近，全長約 1。
-import { G, Part, Decals, toonMaterial, label, oval } from './kit.js?v=6';
+import { G, Part, Decals, toonMaterial, label, oval } from './kit.js?v=7';
+import { tierLook } from './data.js?v=7';
 const T = window.THREE;
 const H = Math.PI / 2;
 const SKIN = 0xffc79c, SLEEVE = 0x1fae72, CUFF = 0xffc938, METAL = 0xcfd8e6, DARK = 0x39425a, GOLD = 0xffd166;
@@ -103,11 +104,26 @@ const BUILD = {
   },
 };
 
+/** 突破外型：槍口套上階級顏色的光環，槍身上方浮著幾顆結晶（一階一顆，最多五顆） */
+function breakthrough(P, info, tier) {
+  const { color } = tierLook(tier);
+  for (const [x, y, z] of info.muzzles) {
+    P.add(G.torus(.125, .024), color, { p: [x, y, z + .08], edge: .012 });
+    if (tier >= 2) P.add(G.torus(.095, .018), 0xfff6df, { p: [x, y, z + .2], edge: .01 });
+    if (tier >= 3) for (const a of [0, 2.09, 4.19]) P.add(G.ball(.026, .026, .07), color, { p: [x + Math.sin(a) * .165, y + Math.cos(a) * .165, z + .1], edge: .01 });
+  }
+  const top = id => id === 'ruler' ? .42 : id === 'phone' ? .43 : .3;
+  const n = Math.min(5, tier), base = top(info.id);
+  for (const [x] of info.id === 'mouse' ? info.muzzles : [[0]]) for (let i = 0; i < n; i++)
+    P.add(G.ball(.034, .056, .034), color, { p: [x, base + (i % 2) * .035, -.08 - (i - (n - 1) / 2) * .105], edge: .011 });
+}
+
 const cache = new Map();
-function template(id, hands, spread) {
-  const key = `${id}/${hands}/${spread}`;
+function template(id, hands, spread, tier) {
+  const key = `${id}/${hands}/${spread}/${tier}`;
   if (!cache.has(key)) {
     const P = new Part(.014), D = new Decals(512), info = (BUILD[id] || BUILD.stapler)(P, D, spread);
+    if (tier > 0) breakthrough(P, { ...info, id }, tier);
     if (hands) for (const [x, y, z, s] of info.hands) hand(P, x, y, z, s);
     cache.set(key, { geometry: P.geometry(), decals: D.empty ? null : D.build(), muzzles: info.muzzles });
   }
@@ -115,8 +131,8 @@ function template(id, hands, spread) {
 }
 let shared = null;
 /** 回傳一把槍（幾何共用）；userData.muzzles 是槍口在槍身座標的位置 */
-export function createGun(id, { hands = false, spread = .14 } = {}) {
-  const t = template(id, hands, spread);
+export function createGun(id, { hands = false, spread = .14, tier = 0 } = {}) {
+  const t = template(id, hands, spread, Math.min(12, tier | 0));
   shared ||= toonMaterial();
   const g = new T.Group();
   g.add(new T.Mesh(t.geometry, shared));
