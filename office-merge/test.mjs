@@ -114,6 +114,7 @@ const gen = s => s.cells.findIndex(c => c?.gen);
   s.cells[i].used = G.GEN_CAP[0]; s.cells[i].readyAt = G.GEN_COOL_MS[0];   // 剛好 30 分鐘
   assert.equal(G.useTicket(s, at, 0), 'cleared');
 }
+{ assert.deepEqual(G.multsFor(24), [1]); assert.deepEqual(G.multsFor(25), [1, 2]); assert.deepEqual(G.multsFor(50), [1, 2, 4]); }
 { // 倍數點擊：×2 花 2 能量、算 2 次、高一階；剩餘次數或能量不夠就不動
   const s = G.newGame(Math.random, 0), i = s.cells.findIndex(c => c?.gen);
   s.energy = 10; s.cells = s.cells.map(c => c && !c.gen && !c.box ? null : c);

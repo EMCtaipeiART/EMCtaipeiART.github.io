@@ -47,6 +47,8 @@ export const GEN_COOL_MS = [30, 30, 30].map(min => min * 60000);
 export const genPerk = lv => ({ cap: GEN_CAP[lv - 1], high: Math.round((1 - DROPS[lv - 1][0]) * 100) });
 // 倍數點擊：×2 花 2 點能量、算 2 次連點，直接出高一階的物品；×4 花 4 點、高兩階（等於幫你合好，數值平衡不變）
 export const MULTS = [1, 2, 4];
+export const MULT_UNLOCK = { 2: 25, 4: 50 };   // 第幾關解鎖
+export const multsFor = stageNo => MULTS.filter(m => stageNo >= (MULT_UNLOCK[m] || 0));
 // 這台產生器現在剩幾次、還要冷卻多久
 export function genStatus(g, now = Date.now()) {
   const cap = GEN_CAP[g.lv - 1], full = GEN_COOL_MS[g.lv - 1];

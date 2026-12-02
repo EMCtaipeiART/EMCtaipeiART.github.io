@@ -534,7 +534,9 @@ function tap(p) {
   if (born !== null) { popOut(p.i, born); navigator.vibrate?.(8); tutorialEvent('spawn'); }
 }
 $('bMulti').addEventListener('click', () => {
-  mult = G.MULTS[(G.MULTS.indexOf(mult) + 1) % G.MULTS.length];
+  const open = G.multsFor(G.stageInfo(state).no);
+  if (open.length === 1) { audio.play('no'); toast(`第 ${G.MULT_UNLOCK[2]} 關解鎖 ×2，第 ${G.MULT_UNLOCK[4]} 關解鎖 ×4`); return; }
+  mult = open[(open.indexOf(mult) + 1) % open.length] || 1;
   const b = $('bMulti');
   b.textContent = `×${mult}`; b.classList.toggle('on', mult > 1);
   toast(mult > 1 ? `×${mult}：花 ${mult} 點能量，直接出高 ${Math.log2(mult)} 階的物品` : '恢復一般點擊');
