@@ -4795,3 +4795,7 @@ Added MAINTENANCE_MODE to freeze primary GitHub data writes and defer audit, bac
 - 取消回信後保留的「尚未發信」圖片，14 天內沒寄出就會自動從修改紀錄清掉（一般圖片不受影響）。滑鼠停在圖片上會提示。
 - 做法：標記時記下時間（`unsentAt`）；Worker 排程每 6 小時最多掃一次（`purgeStaleUnsentImages`）。舊的標記沒有時間，從第一次掃描當天起算 14 天寬限。
 - 補 Worker 測試：13 天不清、6 小時內不重複掃、超過 14 天只清尚未發信的那張。需要 `wrangler deploy` 才生效。
+
+## 2026-12-02 CLAUDE.md 補上雲端與本機分工
+
+Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節說明：日常以雲端（手機）為主、本機為備援，哪些事雲端能做、哪些仍要本機或公司 iMac，以及避免兩邊互相蓋掉的習慣。只動文件，沒有改程式。
