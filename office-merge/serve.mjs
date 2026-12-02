@@ -14,7 +14,7 @@ const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 /* 假後端（重開就清空） */
 const ranks = { Anna: { done: 60, xp: 1700, level: 14, progress: 1 }, 余采馨: { done: 8, xp: 200, level: 4, progress: 0 } };
 const wallet = { pending: 3, balance: 40, claims: {}, bought: new Set() };
-const ticketBox = { count: 2, sent: '', used: new Set() };
+const ticketBox = { count: 2, sent: [], used: new Set() };
 const cloudSave = { rev: 0, state: null };
 const metaDex = { d: [], n: [] };
 function mock(p) {
@@ -36,14 +36,14 @@ function mock(p) {
   if (p.action === 'officeMergeTicket') {
     const day = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
     if (p.op === 'send') {
-      if (ticketBox.sent === day) return { ok: false, error: '今天已經送過了，明天再送吧' };
-      ticketBox.sent = day;
+      if (ticketBox.sent.includes(p.to)) return { ok: false, error: `今天已經送過 ${p.to} 了，明天再送吧` };
+      ticketBox.sent.push(p.to);
     }
     if (p.op === 'use' && !ticketBox.used.has(p.useId)) {
       if (!ticketBox.count) return { ok: false, error: '沒有可用的冷卻券' };
       ticketBox.count--; ticketBox.used.add(p.useId);
     }
-    return { ok: true, name: 'Machi', used: p.op === 'use', count: ticketBox.count, next: Date.now() + 6 * 86400000, sentToday: ticketBox.sent === day, minutes: 30 };
+    return { ok: true, name: 'Machi', used: p.op === 'use', count: ticketBox.count, next: Date.now() + 6 * 86400000, sentTo: ticketBox.sent, minutes: 30 };
   }
   if (p.action === 'officeMergeEnergy') {
     let claimed = 0;

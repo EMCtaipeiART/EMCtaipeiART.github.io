@@ -353,5 +353,6 @@ dialog.scene::backdrop{background:linear-gradient(rgba(20,12,30,.55),rgba(20,12,
 .tickets small{display:block;font-size:10px;opacity:.7}
 .lobby .seat{display:grid;justify-items:center;gap:2px}
 .lobby .gift{min-width:44px;padding:0 8px;height:20px;border-radius:99px;border:2px solid #fff;background:linear-gradient(#5cc7ff,#2f9bf0);color:#fff;font-size:11px;line-height:16px;cursor:pointer}
+.lobby .gift.sent{min-width:56px}
 .lobby .gift:disabled{background:#c8d2db;color:#7b8794;cursor:default}
 @media (max-width:700px){.lobby .gift{height:18px;font-size:10px;line-height:14px}}
