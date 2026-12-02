@@ -170,6 +170,7 @@ let asked = false;
 cloud.onTicket(() => { if (shown && $('home').open) draw(false); });
 const toastHome = text => { $('myRank').textContent = text; };
 $('lobby')?.addEventListener('click', async e => {
+  if (e.target.closest('.climber') && !$('bStart').disabled) { $('home').close(); return; }
   const b = e.target.closest('[data-gift]');
   if (!b || b.disabled) return;
   const to = b.dataset.gift;
@@ -181,6 +182,7 @@ let first = true;
 onRanks(() => { if (shown && $('home').open) { draw(first); first = false; } });
 $('home').addEventListener('cancel', e => e.preventDefault());
 $('tower').addEventListener('click', e => {
+  if (e.target.closest('.climber') && $('bStart') && !$('bStart').disabled) { $('home').close(); return; }   // 點地圖上的人物就進關卡
   const stop = e.target.closest('[data-level]');
   if (stop) $('myRank').textContent = describe(Number(stop.dataset.level));
 });

@@ -252,8 +252,10 @@ export function spawn(state, i, rnd = Math.random, now = Date.now(), mult = 1) {
     if (wait) { g.readyAt = now + wait; return { cooling: wait }; }   // 時鐘被往回調也最多等一輪
     delete g.readyAt; delete g.used;
   }
+  // 剩餘次數不夠 ×N：自動降到剩餘次數內最大的倍數（剩 1 次就出 ×1）
+  const left = GEN_CAP[g.lv - 1] - (g.used || 0);
+  while (mult > 1 && mult > left) mult /= 2;
   if (state.energy < mult) return { tired: true };
-  if (mult > 1 && GEN_CAP[g.lv - 1] - (g.used || 0) < mult) return { short: GEN_CAP[g.lv - 1] - (g.used || 0) };   // 剩餘次數不夠 ×N
   const x = i % COLS, y = Math.floor(i / COLS);
   const dist = j => Math.abs(j % COLS - x) + Math.abs(Math.floor(j / COLS) - y);
   const empty = state.cells.map((c, j) => c ? -1 : j).filter(j => j >= 0).sort((p, q) => dist(p) - dist(q));
@@ -269,7 +271,7 @@ export function spawn(state, i, rnd = Math.random, now = Date.now(), mult = 1) {
   state.energy -= mult;
   g.used = (g.used || 0) + mult;
   if (g.used >= GEN_CAP[g.lv - 1]) g.readyAt = now + GEN_COOL_MS[g.lv - 1];
-  return { at: empty[0], item };
+  return { at: empty[0], item, mult };
 }
 
 // 領到雲端發的能量（撿道具、平台幣兌換）。同一個領取編號只加一次

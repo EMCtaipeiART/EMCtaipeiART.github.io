@@ -526,7 +526,6 @@ function tap(p) {
     const res = G.spawn(state, p.i, Math.random, Date.now(), mult);
     if (res.cooling) { audio.play('no'); toast(`${G.LINES[o.line].gen}冷卻中，${clock(res.cooling)} 後可以再點`); }
     else if (res.tired) { audio.play('no'); toast(mult > 1 ? `×${mult} 要 ${mult} 點能量` : `能量用完了！${clock(G.nextEnergyIn(state))} 後回 1 點`); if (mult === 1) energyPanel(); }
-    else if (res.short !== undefined) { audio.play('no'); toast(`這台只剩 ${res.short} 次，不夠 ×${mult}，改用 ×1 或 ×2`); }
     else if (res.full) { audio.play('no'); toast('棋盤滿了！合成或賣掉一些物品'); }
     else { born = res.at; audio.play('pop'); save(); }
   }

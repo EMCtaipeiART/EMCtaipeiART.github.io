@@ -121,7 +121,8 @@ const gen = s => s.cells.findIndex(c => c?.gen);
   const r = G.spawn(s, i, () => .99, 0, 2); assert.equal(s.energy, 8); assert.equal(s.cells[i].used, 2); assert.equal(r.item.lv, 2);
   assert.equal(G.spawn(s, i, () => .99, 0, 4).item.lv, 3); assert.equal(s.energy, 4);
   s.energy = 3; assert.equal(G.spawn(s, i, Math.random, 0, 4).tired, true); assert.equal(s.energy, 3);
-  s.energy = 50; s.cells[i].used = G.GEN_CAP[0] - 3; assert.equal(G.spawn(s, i, Math.random, 0, 4).short, 3); assert.equal(s.energy, 50);
+  s.energy = 50; s.cells[i].used = G.GEN_CAP[0] - 3; { const r = G.spawn(s, i, Math.random, 0, 4); assert.equal(r.mult, 2); assert.equal(s.energy, 48); }   // 剩 3 次 ×4 → 降成 ×2
+  s.cells[i].used = G.GEN_CAP[0] - 1; { const r = G.spawn(s, i, Math.random, 0, 4); assert.equal(r.mult, 1); assert.equal(s.energy, 47); }   // 剩 1 次 → ×1
 }
 { // 產生器冷卻
   const s = G.newGame(Math.random, 0), i = s.cells.findIndex(c => c?.gen);
