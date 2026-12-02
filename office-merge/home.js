@@ -42,14 +42,14 @@ const day = t => new Date(t).toLocaleDateString('zh-TW', { month: 'numeric', day
 // 每位同事旁邊的「送券」：每天只能送 1 張（後端也會擋）
 function gift(p) {
   if (!cloud.canUseEnergy() || p.name === me) return '';
-  const t = cloud.ticket, sent = t?.sentToday;
-  return `<button type="button" class="gift" data-gift="${p.name}" ${!t || sent ? 'disabled' : ''} title="${sent ? '今天已經送過了，明天再送' : `送 ${p.name} 一張 30 分鐘消除冷卻券`}">送券</button>`;
+  const t = cloud.ticket, sent = t?.sentTo?.includes(p.name);
+  return `<button type="button" class="gift${sent ? ' sent' : ''}" data-gift="${p.name}" ${!t || sent ? 'disabled' : ''} title="${sent ? '今天已經送過了，明天再送' : `送 ${p.name} 一張 30 分鐘消除冷卻券`}">${sent ? '今天已送' : '送券'}</button>`;
 }
 function ticketLine() {
   if (!cloud.canUseEnergy()) return '';
   const t = cloud.ticket;
   if (!t) return '<div class="tickets">冷卻券讀取中…</div>';
-  return `<div class="tickets"><b>我的冷卻券 ${t.count} 張</b>${t.count ? `・最近 ${day(t.next)} 到期` : ''}<small>${t.sentToday ? '今天已送出 1 張，明天再送' : '每天可以送同事 1 張，每張保留 7 天'}</small></div>`;
+  return `<div class="tickets"><b>我的冷卻券 ${t.count} 張</b>${t.count ? `・最近 ${day(t.next)} 到期` : ''}<small>每天可以送每位同事 1 張，每張保留 7 天</small></div>`;
 }
 const lobby = ranked => `<header><b>大廳</b>目前排名</header>${ticketLine()}<div class="row">${ranked.map(p => `<div class="seat">${person({ ...p, note: `第 ${p.stage.no} 關` })}${gift(p)}</div>`).join('')}</div>`;
 

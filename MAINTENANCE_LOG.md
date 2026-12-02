@@ -4715,3 +4715,6 @@ Added MAINTENANCE_MODE to freeze primary GitHub data writes and defer audit, bac
 - 大廳每位同事旁多了「送券」鈕：每人每天最多送 1 張（台北時間換日），收到的券可累積，每張保留 7 天，過期作廢。大廳上方顯示自己持有幾張與最近到期日；今天送過就停用並說明。
 - 使用：點正在冷卻的產生器 → 「解除冷卻」面板最上面「用 1 張券消除 30 分鐘冷卻」（目前冷卻剛好 30 分鐘，等於直接解除）。
 - 後端 `officeMergeTicket`（`worker/src/database-coordinator.ts`）在伺服器驗證登入、每日 1 張、7 天效期與重複使用；資料在 Durable Object，不寫 GitHub。Worker 測試與 `office-merge/test.mjs` 已補。細節見 `office-merge/README.md`。
+
+## 2026-12-02 翻身記冷卻券：改成每天可送每位同事各 1 張
+- 規則調整：不再限制每天總共送 1 張，改成「每天對同一位同事最多 1 張」，可同時送給不同同事。大廳只停用今天已送過的那位，按鈕改顯示「今天已送」。其他規則不變（收到累積、每張保留 7 天、不能送自己）。後端驗證以 送出者＋收券者＋台北日期 判斷。

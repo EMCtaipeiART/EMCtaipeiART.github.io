@@ -87,7 +87,7 @@ export async function syncDex(seen, keepalive = false) {
 }
 
 // 冷卻券：送同事、查持有、使用。後端驗證每天 1 張與 7 天效期（action: officeMergeTicket）
-export let ticket = null;   // 最近一次的狀態：{ count, next, sentToday, minutes }
+export let ticket = null;   // 最近一次的狀態：{ count, next, sentTo（今天送過的人）, minutes }
 const ticketListeners = new Set();
 export const onTicket = fn => ticketListeners.add(fn);
 export async function tickets(op, extra = {}) {
