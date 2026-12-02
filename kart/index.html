@@ -12,6 +12,7 @@
 .gh .tt{display:flex;align-items:center;gap:8px;font:900 italic 24px/1 inherit;color:var(--yel);letter-spacing:.06em;margin-right:auto;text-shadow:0 2px 0 #2a0f4a}
 .chip{display:flex;align-items:center;gap:6px;background:#15082b;border:2px solid #5a2f93;border-radius:99px;padding:5px 12px 5px 8px;font-weight:900;font-size:15px;color:#fff}.chip.c{color:var(--yel)}.chip.p{color:#ff9a4d}
 .tabs{display:flex;gap:6px;padding:10px 12px 0;overflow-x:auto;background:#1c0d38}
+.menuBtns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:30px;padding-top:20px;border-top:3px dashed var(--line)}.menuBtns .pill{display:inline-flex;align-items:center;gap:8px;min-width:150px;justify-content:center;padding:12px 18px}.menuBtns .pill[hidden]{display:none}
 .showw{display:flex;gap:12px;align-items:stretch;flex-wrap:wrap;margin-top:12px;background:linear-gradient(#3b1d70,#241046);border:3px solid #5a2f93;border-radius:16px;padding:10px;text-align:left}
 .showw .cv{flex:1 1 300px;position:relative;border-radius:12px;overflow:hidden;background:radial-gradient(ellipse at 50% 85%,rgba(255,138,42,.5),rgba(36,16,70,0) 65%),linear-gradient(#2a1450,#150a2b);border:3px solid #2a0f4a}
 .showw canvas{display:block;width:100%;height:auto;aspect-ratio:360/250}
@@ -116,6 +117,7 @@ canvas#c3{position:absolute;inset:0;width:100%;height:100%;display:block;touch-a
   #stick{display:block}.tbtn{display:flex}
   #drift{right:calc(104px + env(safe-area-inset-right,0px));bottom:calc(30px + env(safe-area-inset-bottom,0px));width:78px;height:78px}
   #brake{right:calc(20px + env(safe-area-inset-right,0px));bottom:calc(30px + env(safe-area-inset-bottom,0px))}
+  #jump{right:calc(196px + env(safe-area-inset-right,0px));bottom:calc(30px + env(safe-area-inset-bottom,0px))}
   #itembox{right:calc(20px + env(safe-area-inset-right,0px));bottom:calc(112px + env(safe-area-inset-bottom,0px));width:76px;height:76px}
   #itembox .ic{font-size:36px}#itembox kbd{display:none}
   #ramb{right:calc(104px + env(safe-area-inset-right,0px));bottom:calc(118px + env(safe-area-inset-bottom,0px));width:70px;height:70px;border-radius:50%}#ramb kbd,#ramb .nm{display:none}#ramb .ic{font-size:30px}#hitb{top:80px;font-size:12px}#hitb b{font-size:16px}
@@ -165,6 +167,7 @@ table.rk tr.me td{background:var(--yel);color:#2a0f00}
   <div class="sys" id="sys" hidden><button class="pb" id="setB" type="button">設定</button><button class="pb" id="pauseB" type="button">暫停</button><button class="pb" id="exitB2" type="button" hidden>離開</button></div>
   <div id="stick" hidden><i></i></div>
   <button class="tbtn" id="drift" type="button" hidden><b class="ic" data-i="acc"></b><span>漂移</span></button>
+  <button class="tbtn" id="jump" type="button" hidden><b class="ic" data-i="jump"></b><span>跳</span></button>
   <button class="tbtn" id="brake" type="button" hidden><b class="ic" data-i="stop"></b><span>煞車</span></button>
 
   <div class="fxv" id="fxv"></div>
@@ -172,18 +175,17 @@ table.rk tr.me td{background:var(--yel);color:#2a0f00}
     <div class="card">
       <div class="logo"><small>OFFICE  CHAIR  CRASH</small>辦公椅大亂鬥</div>
       <div class="showw"><div class="cv"><canvas id="showC" width="360" height="250"></canvas><button class="nv l" id="shPrev" type="button">◀</button><button class="nv r" id="shNext" type="button">▶</button></div><div class="info" id="shInfo"></div></div>
-      <div class="row"><span class="lab">我的角色</span><div class="pick"><button class="arr" id="prev" type="button">◀</button><canvas id="pv" width="120" height="120"></canvas><b id="pvN"></b><button class="arr" id="next" type="button">▶</button></div></div>
+      <div class="row" style="display:none"><span class="lab">我的角色</span><div class="pick"><button class="arr" id="prev" type="button">◀</button><canvas id="pv" width="120" height="120"></canvas><b id="pvN"></b><button class="arr" id="next" type="button">▶</button></div></div>
       <div class="row"><span class="lab">難度</span><span id="gDiff"></span></div>
       <div class="row"><span class="lab">圈數</span><span id="gLaps"></span></div>
-      <div id="careerL" style="font-weight:800;font-size:13px;color:var(--dim);margin-top:12px"></div>
       <button class="go" id="startB" type="button">出發！</button>
-      <div class="row"><button class="pill" id="garageB" type="button" style="display:inline-flex;align-items:center;gap:7px"><i data-i="wrench" data-s="20"></i>車庫／商店　<span class="coin" id="coinN">0</span></button></div>
-      <div class="row"><button class="pill" id="exitB" type="button" hidden>離開遊戲</button></div>
+      <div class="menuBtns"><button class="pill" id="garageB" type="button"><i data-i="wrench" data-s="20"></i>車庫／商店<span class="coin" id="coinN">0</span></button><button class="pill" id="recB" type="button"><i data-i="trophy" data-s="20"></i>戰績與排名</button><button class="pill" id="exitB" type="button" hidden>離開遊戲</button></div>
       <div class="help"><b>電腦：</b>W／↑ 油門　S／↓ 煞車倒車　A D／←→ 轉向　<b>空白鍵</b>漂移　<b>Shift／E</b> 用道具　<b>Q／F</b> 衝撞<br>
       <b>手機：</b>自動油門，左下搖桿轉向，右下 漂移／煞車，方塊鈕用道具，圓形衝撞鈕衝撞。<br>
       <b>玩法：</b>不只是跑到終點！<b>撞飛別人</b>每次 +2 分，4 秒內連撞再加分，最後拿「名次分＋撞飛分」比高下。高速側撞、衝撞、跳台落地壓扁、道具都能把人撞飛。<br>
       <b>衝撞（Q）：</b>短衝刺，這段時間碰到的車一律撞飛，冷卻 4.5 秒。<b>可撞的東西：</b>紙箱堆會被撞得亂飛（飛得夠快還會砸飛別人）、餐車／滾椅／影印機轉臂很重，高速撞上去自己會飛。<b>跳台</b>衝過去飛起來，落在別人頭上壓扁他。<b>咖啡漬</b>會打滑。<b>紙箱雨</b>：看到紅圈快閃開。<br>
       <b>道具：</b><i data-i="coffee"></i>咖啡加速　<i data-i="shred"></i>碎紙屑　<i data-i="stapler"></i>訂書機彈　<i data-i="clip"></i>迴紋針追蹤　<i data-i="bomb"></i>碎紙機炸彈（範圍炸飛）　<i data-i="bubble"></i>氣泡膠膜（擋一次）　<i data-i="bowl"></i>保齡球（會彈牆、撞飛一排）　<i data-i="boss"></i>老闆點名（落後才抽得到，直接叫走第一名）　<i data-i="mega"></i>加班模式（超落後才有，6 秒巨大化撞飛一切）。<br>
+      <b>跳躍：</b>電腦按 <b>J</b>（或 V），手機按「跳」鈕：小跳一下越過紙箱、推車和別的車，冷卻 0.9 秒。<br>
       <b>起跑：</b>倒數 GO 前一瞬間按油門有起跑加速，太早會打滑。</div>
     </div>
   </div>
@@ -498,7 +500,9 @@ const nameTexOf = (txt, col) => canvasTex(256, 64, (g, w, h) => { g.font = '900 
 const sparkTex = canvasTex(32, 32, g => { const r = g.createRadialGradient(16, 16, 1, 16, 16, 15); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.4, 'rgba(255,255,255,.6)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); });
 const SEATS = [0xe8307a, 0x19b36b, 0x5b6cff, 0xffd23f, 0x9a6bff, 0xff7a1a, 0x2fd0d0, 0xf2f2f2];
 let karts = [];
-function makeKart(name, color, isMe) {
+const TIERS = [[0, '基本款'], [3, '改良款'], [8, '競速款'], [14, '火箭款'], [21, '傳說款']];
+const tierOf = sum => { let t = 0; for (let i = 0; i < TIERS.length; i++) if (sum >= TIERS[i][0]) t = i; return t; };
+function makeKart(name, color, isMe, tier = 0) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const dk = lam(0x2b2d3a), sm = lam(color);
   const base = mk(new THREE.CylinderGeometry(.22, .22, .5, 10), dk); base.position.y = .55; body.add(base);
@@ -508,13 +512,17 @@ function makeKart(name, color, isMe) {
   const seat = mk(new THREE.BoxGeometry(1.5, .32, 1.4), sm); seat.position.y = .98; body.add(seat);
   const back = mk(new THREE.BoxGeometry(1.4, .8, .3), sm); back.position.set(0, 1.45, -.62); back.rotation.x = -.1; body.add(back);
   for (const s of [-1, 1]) { const arm = mk(new THREE.BoxGeometry(.18, .12, .9), dk); arm.position.set(s * .8, 1.45, .0); body.add(arm); const ap = mk(new THREE.BoxGeometry(.12, .5, .12), dk); ap.position.set(s * .8, 1.2, -.1); body.add(ap); }
+  if (tier >= 1) { const hr = mk(new THREE.BoxGeometry(.8, .38, .26), lam(0xffd23f)); hr.position.set(0, 2.02, -.74); hr.rotation.x = -.1; body.add(hr); for (const sd of [-1, 1]) { const pad = mk(new THREE.BoxGeometry(.26, .1, .95), lam(0xffd23f)); pad.position.set(sd * .8, 1.53, 0); body.add(pad); } }
+  if (tier >= 2) { const wing = mk(new THREE.BoxGeometry(1.9, .12, .55), lam(0xff4d94)); wing.position.set(0, 2.5, -1.0); body.add(wing); for (const sd of [-1, 1]) { const post = mk(new THREE.BoxGeometry(.1, .6, .1), dk); post.position.set(sd * .6, 2.2, -.9); body.add(post); const bar = mk(new THREE.BoxGeometry(.14, .26, 1.5), lam(0xff4d94)); bar.position.set(sd * .92, .72, 0); body.add(bar); } }
+  if (tier >= 3) { for (const sd of [-1, 1]) { const fl = mk(new THREE.ConeGeometry(.22, .9, 8), bas(0xff8a2a)); fl.rotation.x = -Math.PI / 2; fl.position.set(sd * .38, .85, -1.45); body.add(fl); const cr = mk(new THREE.ConeGeometry(.12, .55, 8), bas(0xffe27a)); cr.rotation.x = -Math.PI / 2; cr.position.set(sd * .38, .85, -1.3); body.add(cr); } const gl = mk(new THREE.TorusGeometry(1.15, .07, 6, 24), bas(0x7fe3ff)); gl.rotation.x = Math.PI / 2; gl.position.y = .22; body.add(gl); }
+  if (tier >= 4) { const cw = mk(new THREE.ConeGeometry(.3, .5, 4), bas(0xffe27a)); cw.position.set(0, 2.45, -.74); body.add(cw); for (const sd of [-1, 1]) { const star = mk(new THREE.OctahedronGeometry(.2), bas(0xffe27a)); star.position.set(sd * 1.0, 2.7, -1.0); body.add(star); } const gl2 = mk(new THREE.TorusGeometry(1.4, .06, 6, 28), bas(0xffd23f)); gl2.rotation.x = Math.PI / 2; gl2.position.y = .35; body.add(gl2); }
   const ks = CHAR_SCALE[name] || 1, spr = mk(new THREE.PlaneGeometry(2.2 * ks, 1.63 * ks), new THREE.MeshBasicMaterial({ map: loadTex(name), transparent: true, alphaTest: .5, side: THREE.DoubleSide }));
   spr.geometry.translate(0, .81 * ks, 0); spr.position.y = 1.25; spr.rotation.order = 'YXZ'; spr.material.map = spr.material.map; g.add(spr);
   const shadow = mk(new THREE.PlaneGeometry(3.4, 3.4), bas(0xffffff, { map: shadowTex, transparent: true, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = .04; scene.add(shadow);
   const nm = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTexOf(name, isMe ? '#ffd23f' : '#fff'), transparent: true, depthTest: false })); nm.scale.set(3.2, .8, 1); nm.position.y = 4.6; g.add(nm);
   const bub = mk(new THREE.SphereGeometry(2.1, 16, 12), new THREE.MeshBasicMaterial({ color: 0x7fe3ff, transparent: true, opacity: .26, depthWrite: false })); bub.position.y = 1.2; bub.visible = false; g.add(bub);
   scene.add(g);
-  return { name, isMe, g, body, spr, wheels, shadow, nm, ks, color, x: 0, z: 0, h: 0, sp: 0, vx: 0, vz: 0, steer: 0, boost: 0, spin: 0, drift: 0, driftT: 0, driftLv: 0, item: null, roll: 0, idx: 0, lap: 0, s: 0, prog: 0, fin: false, tFin: 0, rank: 1, inv: 0, ai: null, stuck: 0, lastS: 0, shield: 0, cam: 0, bub, scl: 1, y: 0, wy: 0, pgT: 0, pr: 0, slF: 0, pitch: 0, vy: 0, air: false, jumped: false, pg: 0, tm: 0, kx: 0, kz: 0, ram: 0, ramCd: 0, mega: 0, slick: 0, fV: 1, fA: 1, fT: 1, fR: 1, fS: 1, hits: 0, hitBy: 0, combo: 0, comboT: -99, cmb: 0, lastBy: null };
+  return { name, isMe, g, body, spr, wheels, shadow, nm, ks, color, x: 0, z: 0, h: 0, sp: 0, vx: 0, vz: 0, steer: 0, boost: 0, spin: 0, drift: 0, driftT: 0, driftLv: 0, item: null, roll: 0, idx: 0, lap: 0, s: 0, prog: 0, fin: false, tFin: 0, rank: 1, inv: 0, ai: null, stuck: 0, lastS: 0, shield: 0, cam: 0, bub, scl: 1, y: 0, wy: 0, pgT: 0, pr: 0, slF: 0, pitch: 0, vy: 0, air: false, jumped: false, pg: 0, tm: 0, kx: 0, kz: 0, ram: 0, ramCd: 0, mega: 0, slick: 0, jCd: 0, fV: 1, fA: 1, fT: 1, fR: 1, fS: 1, hits: 0, hitBy: 0, combo: 0, comboT: -99, cmb: 0, lastBy: null };
 }
 const PROJ = [], DROP = [], FX = [];
 function clearRace() { for (const k of karts) { scene.remove(k.g, k.shadow); } karts = []; for (const p of PROJ) scene.remove(p.m); for (const d of DROP) scene.remove(d.m); for (const f of FX) scene.remove(f.s); PROJ.length = DROP.length = FX.length = 0; }
@@ -522,7 +530,7 @@ function clearRace() { for (const k of karts) { scene.remove(k.g, k.shadow); } k
 // ───────── 狀態與輸入 ─────────
 let state = 'menu', stT = 0, raceT = 0, paused = false, me = null, finT = 0, startBoostOK = false, gasEarly = 0;
 const keys = {}, joy = { x: 0, y: 0 }, hold = { drift: false, brake: false, item: false };
-addEventListener('keydown', e => { if (e.repeat) return; keys[e.code] = true; unlock(); if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyE') useItem(me); if (e.code === 'KeyQ' || e.code === 'KeyF') doRam(me); if (e.code === 'KeyP' || e.code === 'Escape') togglePause(); if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') { if (state === 'countdown') gasEarly = stT; } });
+addEventListener('keydown', e => { if (e.repeat) return; keys[e.code] = true; unlock(); if (e.code === 'KeyJ' || e.code === 'KeyV') doJump(me); if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyE') useItem(me); if (e.code === 'KeyQ' || e.code === 'KeyF') doRam(me); if (e.code === 'KeyP' || e.code === 'Escape') togglePause(); if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') { if (state === 'countdown') gasEarly = stT; } });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 const stick = $('stick'), knob = stick.firstElementChild;
@@ -535,6 +543,7 @@ bindBtn('drift', () => { hold.drift = true; if (state === 'countdown') gasEarly 
 bindBtn('brake', () => { hold.brake = true; }, () => { hold.brake = false; });
 bindBtn('itembox', () => { useItem(me); }, null);
 bindBtn('ramb', () => { doRam(me); }, null);
+bindBtn('jump', () => { doJump(me); }, null);
 function readMe() {
   // 內部 st>0 ＝ 航向角增加 ＝ 畫面向左轉（鏡頭朝 +z 時 +x 在畫面左邊），所以「按右」要給負值
   let st = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0); if (Math.abs(joy.x) > .08) st -= joy.x * 1.15; st = clamp(st, -1, 1);
@@ -554,7 +563,7 @@ function wordTex(txt, col) { const key = txt + col; return wordCache[key] || (wo
 function popText(txt, x, y, z, col = 0xffffff) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: wordTex(txt, col), transparent: true, depthTest: false })); s.position.set(x, y + hAt(x, z), z); s.scale.set(4.4, 1.65, 1); s.renderOrder = 10; scene.add(s); FX.push({ s, t: 0, d: .95, vx: 0, vy: 3, vz: 0, pop: true }); }
 function stepKart(k, inp, dt) {
   const D = k.ai ? k.ai.vmul : 1;
-  k.boost = Math.max(0, k.boost - dt); k.inv = Math.max(0, k.inv - dt); k.shield = Math.max(0, k.shield - dt); k.ram = Math.max(0, k.ram - dt); k.ramCd = Math.max(0, k.ramCd - dt); k.mega = Math.max(0, k.mega - dt); k.slick = Math.max(0, k.slick - dt);
+  k.boost = Math.max(0, k.boost - dt); k.inv = Math.max(0, k.inv - dt); k.shield = Math.max(0, k.shield - dt); k.ram = Math.max(0, k.ram - dt); k.jCd = Math.max(0, k.jCd - dt); k.ramCd = Math.max(0, k.ramCd - dt); k.mega = Math.max(0, k.mega - dt); k.slick = Math.max(0, k.slick - dt);
   const loc = locate(k.x, k.z, k.idx); k.idx = loc.i; const off = Math.abs(loc.d) > HW + 1.4;   // 出了路緣（在護欄與路緣間的碎地）
   // 圈數
   const prevS = k.lastS; k.lastS = loc.s; if (prevS > TR.L * .75 && loc.s < TR.L * .25) { k.lap++; if (k === me && state === 'race') { const L = k.lap + 1; if (L >= 2 && L <= CFG.laps) say(L === CFG.laps ? '最後一圈' : '第' + ['', '一', '二', '三', '四', '五'][L] + '圈'); } } else if (prevS < TR.L * .25 && loc.s > TR.L * .75) k.lap--; k.s = loc.s; k.prog = k.lap * TR.L + loc.s;
@@ -605,6 +614,12 @@ function stepKart(k, inp, dt) {
   if (k.roll > 0) { k.roll -= dt; if (k.roll <= 0) { k.item = rollItem(k); k.itemT = 0; if (k === me && state === 'race') sayLow('獲得道具'); } }
   // 碎紙屑
   if (!k.air) for (const d of DROP) if (d.alive && (d.owner !== k.name || d.age > 1.2) && Math.hypot(k.x - d.x, k.z - d.z) < 1.6 && k.inv <= 0 && k.spin <= 0) hitKart(k, { drop: d, by: d.ownerK, pw: .4 });
+}
+/** 跳躍：小跳一下，空中不會被紙箱、推車、別的車擋住（落地才碰撞）；冷卻 0.9 秒 */
+function doJump(k) {
+  if (!k || state !== 'race' || k.air || k.spin > 0 || k.fin || k.jCd > 0) return;
+  k.air = true; k.jumped = false; k.vy = 12.5; k.wy = Math.max(k.wy, k.pg) + .02; k.jCd = .9; k.drift = 0; k.driftLv = 0;
+  if (k === me) { tone(520, .1, 'square', .05, 900); burst(k.x, .3, k.z, 0xffffff, 6, 3); }
 }
 function landKart(k, hard) {
   const stomp = k.jumped; k.air = false; k.jumped = false; k.tm = 0;
@@ -729,6 +744,7 @@ const ICONS = {
   grip: '<circle cx="12" cy="12" r="9.5" fill="#3a3a4a"/><circle cx="12" cy="12" r="3.6" fill="#d5dbe8"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5" fill="none" stroke="#d5dbe8" stroke-width="2"/>',
   ram: '<path d="M12 1l2.6 6.4L21 5l-3.4 5.8L23 14l-6.5.6L18 21l-6-3.6L6 21l1.5-6.4L1 14l5.4-3.2L3 5l6.4 2.4z" fill="#ff4d94"/>',
   arm: '<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z" fill="#35d58a"/><path d="M12 6v11M8 10h8" fill="none" stroke="#fff" stroke-width="2"/>',
+  jump: '<path d="M12 3l8 9h-5v9H9v-9H4z" fill="#7fe3ff"/>',
   stop: '<path d="M8 2h8l6 6v8l-6 6H8l-6-6V8z" fill="#e8307a"/><path d="M7 12h10" fill="none" stroke="#fff" stroke-width="3"/>',
   wrench: '<path d="M14.5 2a5.5 5.5 0 0 0-4.8 7.8L2.5 17a2.4 2.4 0 0 0 3.4 3.4l7.2-7.2A5.5 5.5 0 0 0 21 8.5l-3.2 3.2-3.5-.8-.8-3.5L16.7 4A5.5 5.5 0 0 0 14.5 2z" fill="#ffd23f"/>',
   trophy: '<path d="M7 3h10v6a5 5 0 0 1-10 0z" fill="#ffd23f"/><path d="M7 5H3c0 4 1.500 5 4 5.500M17 5h4c0 4-1.500 5-4 5.500" fill="none"/><path d="M10 14h4v4h-4zM7 21h10v-3H7z" fill="#e8a317"/>',
@@ -815,7 +831,7 @@ const GRID = 8;
 function pickNames(n) { return LOCAL_NAMES.filter(x => x !== CFG.who).sort(() => Math.random() - .5).slice(0, n); }
 function setupRace() {
   clearRace(); const others = pickNames(GRID - 1); const order = [...Array(GRID).keys()]; const meSlot = 5;
-  let oi = 0; for (let i = 0; i < GRID; i++) { const isMe = i === meSlot, nm = isMe ? CFG.who : others[oi], col = isMe && skinColor() != null ? skinColor() : SEATS[i % SEATS.length]; const k = makeKart(nm, col, isMe); if (!isMe) { k.ai = Object.assign({ ph: rand(0, 6), stuck: 0, itemT: 0, vmul: 1 }, AIS[oi % AIS.length]); oi++; } else me = k; void order;
+  let oi = 0; for (let i = 0; i < GRID; i++) { const isMe = i === meSlot, nm = isMe ? CFG.who : others[oi], col = isMe && skinColor() != null ? skinColor() : SEATS[i % SEATS.length]; const k = makeKart(nm, col, isMe, isMe ? tierOf(UPDEF.reduce((a, u) => a + lvOf(u.id), 0)) : 0); if (!isMe) { k.ai = Object.assign({ ph: rand(0, 6), stuck: 0, itemT: 0, vmul: 1 }, AIS[oi % AIS.length]); oi++; } else me = k; void order;
     const row = Math.floor(i / 2), side = i % 2 ? 1 : -1, back = 6 + row * 6, N = TR.N, idx = ((N - Math.round(back / DS)) % N + N) % N;
     k.x = TR.px[idx] + TR.nx[idx] * side * 3.4; k.z = TR.pz[idx] + TR.nz[idx] * side * 3.4; k.h = Math.atan2(TR.tx[idx], TR.tz[idx]); k.idx = idx; k.lap = -1; k.lastS = idx * DS; k.s = idx * DS; k.prog = -back; k.wy = k.pg = k.pgT = groundAt(k.x, k.z, null); karts.push(k); }
   for (const b of BOXES) { b.t = 0; b.m.visible = true; }
@@ -825,7 +841,7 @@ function setupRace() {
 let rankPrev = 0, rankSayT = 0;
 function updRanks() { const s = [...karts].sort((a, b) => (b.fin ? 1e9 - b.tFin : b.prog) - (a.fin ? 1e9 - a.tFin : a.prog)); s.forEach((k, i) => k.rank = i + 1);
   if (me && state === 'race') { const now = performance.now(); if (rankPrev && me.rank !== rankPrev && now - rankSayT > 4000) { if (me.rank === 1) { sayLow('領先'); rankSayT = now; } else if (rankPrev === 1) { sayLow('被超車了'); rankSayT = now; } } rankPrev = me.rank; } else rankPrev = 0; }
-function startRace() { if (!cloudDone) { cloudReady.then(startRace); return; } unlock(); $('menu').hidden = true; $('endO').hidden = true; setupRace(); document.documentElement.classList.add('playing'); resize(); for (const id of ['pos', 'lapb', 'mini', 'spd', 'itembox', 'sys', 'hitb', 'ramb']) $(id).hidden = false; $('stick').hidden = !touch; $('drift').hidden = $('brake').hidden = !touch; state = 'countdown'; stT = 3.9; gasEarly = 99; paused = false; updRanks(); say('三'); }
+function startRace() { if (!cloudDone) { cloudReady.then(startRace); return; } unlock(); $('menu').hidden = true; $('endO').hidden = true; setupRace(); document.documentElement.classList.add('playing'); resize(); for (const id of ['pos', 'lapb', 'mini', 'spd', 'itembox', 'sys', 'hitb', 'ramb']) $(id).hidden = false; $('stick').hidden = !touch; $('drift').hidden = $('brake').hidden = $('jump').hidden = !touch; state = 'countdown'; stT = 3.9; gasEarly = 99; paused = false; updRanks(); say('三'); }
 function finishKart(k) { if (k.fin) return; k.fin = true; k.tFin = raceT; if (k === me) { SFX.fin(); banner('FINISH!', '第 ' + k.rank + ' 名', 2400); say('完賽，第' + ['零', '一', '二', '三', '四', '五', '六', '七', '八'][Math.min(8, k.rank)] + '名'); finT = 3.5; state = 'finishing'; } }
 function fmt(t) { const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + s.toFixed(2).padStart(5, '0'); }
 const RANK_PTS = [10, 7, 5, 4, 3, 2, 1, 0];
@@ -834,6 +850,7 @@ const KLOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), KAPI = ((KL
 const kget = k => { try { return localStorage.getItem(k) || sessionStorage.getItem(k) || ''; } catch (e) { return ''; } };
 const KME = (() => { const cl = s => String(s || '').replace(/[<>&"]/g, '').trim().slice(0, 12); try { if (localStorage.getItem('designRequestEditorLoggedOut') === '1') return { name: '', token: '' }; const h = JSON.parse(localStorage.getItem('pixelViewerHandoff') || 'null'); if (h && h.name && Date.now() - Number(h.at) < 86400000) return { name: cl(h.name), token: h.token || kget('designRequestEditorToken') }; } catch (e) {} const token = kget('designRequestEditorToken'); if (token) return { name: cl(kget('designRequestEditorDisplayName') || kget('designRequestEditorUser')), token }; if (KLOCAL && Q.get('as')) return { name: cl(Q.get('as')), token: Q.get('token') || '' }; return { name: '', token: '' }; })();
 const SAVE_KEY = 'kartSaveV1' + (KME.name ? ':' + KME.name : '');
+{ const fixed = LOCAL_NAMES.includes(KME.name) ? KME.name : '透明人'; if (!(Q.get('me') && KLOCAL)) CFG.who = fixed; }
 const UPDEF = [{ k: 'fV', id: 'spd', n: '引擎', d: '極速 +1.5%／級', per: .015, sg: 1 }, { k: 'fA', id: 'acc', n: '加速器', d: '加速 +8%／級', per: .08, sg: 1 }, { k: 'fT', id: 'grip', n: '輪組', d: '轉向 +5%／級', per: .05, sg: 1 }, { k: 'fR', id: 'ram', n: '衝撞模組', d: '衝撞冷卻 −8%／級', per: .08, sg: -1 }, { k: 'fS', id: 'arm', n: '防撞護甲', d: '被撞暈的時間 −7%／級', per: .07, sg: -1 }];
 const UPCOST = [100, 180, 300, 480, 750], MAXLV = 5;
 const START_ITEMS = { coffee: 30, stapler: 40, bubble: 50, clip: 50, bomb: 70, bowl: 70, mega: 200 };
@@ -861,7 +878,7 @@ const skinColor = () => { const k = SKINS.find(x => x.id === SAVE.skin); return 
 function applyBuild(k) { for (const u of UPDEF) k[u.k] = 1 + u.sg * u.per * lvOf(u.id); }
 const titleOf = e => { let t = TITLES[0], nx = null; for (let i = 0; i < TITLES.length; i++) if (e >= TITLES[i][0]) { t = TITLES[i]; nx = TITLES[i + 1] || null; } return { n: t[1], nx }; };
 const powerOf = () => { const up = UPDEF.reduce((a, u) => a + lvOf(u.id), 0); return 100 + up * 60 + SAVE.st.wins * 8 + Math.floor(SAVE.st.hits / 5) + Math.max(0, SAVE.skins.length - 1) * 10; };
-function refreshMenu() { $('coinN').textContent = '$' + SAVE.coins; const t = titleOf(SAVE.st.earned); $('careerL').innerHTML = '職稱：<b style="color:var(--org)">' + t.n + '</b>　累計賺 $' + SAVE.st.earned + (t.nx ? '（再 $' + (t.nx[0] - SAVE.st.earned) + ' 升' + t.nx[1] + '）' : '（已是最高職稱）') + '　出賽 ' + SAVE.st.races + ' 場・冠軍 ' + SAVE.st.wins + ' 次<br>個人戰力 <b style="color:var(--org);font-size:16px">' + powerOf() + '</b>　<a href="#" id="recL" style="color:var(--org)">看戰績與排行</a>'; $('recL').onclick = e => { e.preventDefault(); openGarage('', 'rec'); }; }
+function refreshMenu() { $('coinN').textContent = '$' + SAVE.coins; return; const t = titleOf(SAVE.st.earned); $('careerL').innerHTML = '職稱：<b style="color:var(--org)">' + t.n + '</b>　累計賺 $' + SAVE.st.earned + (t.nx ? '（再 $' + (t.nx[0] - SAVE.st.earned) + ' 升' + t.nx[1] + '）' : '（已是最高職稱）') + '　出賽 ' + SAVE.st.races + ' 場・冠軍 ' + SAVE.st.wins + ' 次<br>個人戰力 <b style="color:var(--org);font-size:16px">' + powerOf() + '</b>　<a href="#" id="recL" style="color:var(--org)">看戰績與排行</a>'; $('recL').onclick = e => { e.preventDefault(); openGarage('', 'rec'); }; }
 let GT = 'up';
 const ITDESC = { coffee: '加速 2 秒多', stapler: '向前射訂書針', bubble: '擋一次撞擊', clip: '追蹤前方的車', bomb: '範圍炸飛一圈', bowl: '彈牆撞飛一排', mega: '6 秒巨大化撞飛一切' };
 const UPICON = { spd: 'spd', acc: 'acc', grip: 'grip', ram: 'ram', arm: 'arm' }, UPTILE = { spd: '', acc: '', grip: 'b', ram: 'm', arm: 'g' };
@@ -871,7 +888,8 @@ function renderGarage(msg) {
   const TABS = [['up', '改裝', 'wrench'], ['item', '道具', 'bomb'], ['skin', '塗裝', 'chair'], ['mis', '任務', 'chk'], ['rec', '戰績', 'trophy'], ['top', '排行', 'crown']];
   let b = '';
   if (GT === 'up') {
-    b = '<div class="grid">' + UPDEF.map(u => { const lv = lvOf(u.id), cost = UPCOST[lv], cur = Math.round(u.per * lv * 1000) / 10; return '<div class="cd' + (lv >= MAXLV ? ' max' : '') + '"><div class="tile ' + UPTILE[u.id] + '">' + svgI(UPICON[u.id], 36) + '</div><div class="nm">' + u.n + ' <span style="color:var(--yel)">Lv.' + lv + '</span><small>' + u.d + '（目前 ' + (u.sg > 0 ? '+' : '−') + cur + '%）</small><div class="seg">' + [0, 1, 2, 3, 4].map(i => '<i class="' + (i < lv ? 'f' : '') + '"></i>').join('') + '</div></div>' + (lv >= MAXLV ? '<button class="gb" disabled>MAX</button>' : '<button class="gb" data-a="up" data-v="' + u.id + '"' + (SAVE.coins < cost ? ' disabled' : '') + '>' + svgI('coin', 16) + cost + '</button>') + '</div>'; }).join('') + '</div>';
+    const sum = UPDEF.reduce((a, u) => a + lvOf(u.id), 0), ti = tierOf(sum), nx = TIERS[ti + 1];
+    b = '<div class="big" style="margin-bottom:10px">' + svgI('chair', 44, '#ffd23f') + '<div><div style="font-weight:900;color:#d9c4ff">椅子外型</div><div style="font:900 italic 26px/1.1 inherit;color:var(--yel)">' + TIERS[ti][1] + '</div></div><div style="margin-left:auto;text-align:right;font-weight:800;font-size:12px;color:#d9c4ff">' + (nx ? '改裝總等級 ' + sum + '，再升 ' + (nx[0] - sum) + ' 級變成「' + nx[1] + '」' : '已進化到最終型態') + '</div></div><div class="grid">' + UPDEF.map(u => { const lv = lvOf(u.id), cost = UPCOST[lv], cur = Math.round(u.per * lv * 1000) / 10; return '<div class="cd' + (lv >= MAXLV ? ' max' : '') + '"><div class="tile ' + UPTILE[u.id] + '">' + svgI(UPICON[u.id], 36) + '</div><div class="nm">' + u.n + ' <span style="color:var(--yel)">Lv.' + lv + '</span><small>' + u.d + '（目前 ' + (u.sg > 0 ? '+' : '−') + cur + '%）</small><div class="seg">' + [0, 1, 2, 3, 4].map(i => '<i class="' + (i < lv ? 'f' : '') + '"></i>').join('') + '</div></div>' + (lv >= MAXLV ? '<button class="gb" disabled>MAX</button>' : '<button class="gb" data-a="up" data-v="' + u.id + '"' + (SAVE.coins < cost ? ' disabled' : '') + '>' + svgI('coin', 16) + cost + '</button>') + '</div>'; }).join('') + '</div>';
   } else if (GT === 'item') {
     b = '<div class="hd">開局自動帶「選用」的道具，用掉才扣</div><div class="grid">' + Object.entries(START_ITEMS).map(([id, p]) => { return '<div class="cd' + (SAVE.start === id ? ' on' : '') + '"><div class="tile ' + (id === 'bubble' ? 'b' : id === 'bowl' ? 'm' : id === 'mega' ? 'g' : '') + '">' + svgI(id, 36) + '</div><div class="nm">' + ITEMS[id].n + '<small>' + ITDESC[id] + '・持有 ' + (SAVE.stock[id] || 0) + '</small></div><div class="col"><button class="gb" data-a="buy" data-v="' + id + '"' + (SAVE.coins < p ? ' disabled' : '') + '>' + svgI('coin', 16) + p + '</button><button class="gb ' + (SAVE.start === id ? 'on' : 'gh2') + '" data-a="eq" data-v="' + id + '">' + (SAVE.start === id ? '選用中' : '選用') + '</button></div></div>'; }).join('') + '</div>';
   } else if (GT === 'skin') {
@@ -892,7 +910,7 @@ function renderGarage(msg) {
     '<div class="gfoot"><div class="st">' + cloudMsg + '</div><button class="go" id="garX" type="button" style="margin:0;font-size:17px;padding:10px 28px;box-shadow:0 4px 0 #2a0f4a">返回</button></div>';
 }
 function openGarage(msg, tab) { if (tab) GT = tab; refreshMenu(); renderGarage(msg); $('garO').hidden = false; }
-$('garageB').onclick = () => openGarage();
+$('garageB').onclick = () => openGarage('', 'up'); $('recB').onclick = () => openGarage('', 'rec');
 $('garO').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; if (b.id === 'garX') { $('garO').hidden = true; refreshMenu(); return; }
   if (b.dataset.tab) { GT = b.dataset.tab; renderGarage(); return; }
@@ -924,7 +942,7 @@ function showInit() {
 function showBuild(e) {
   if (SH.k) { SH.sc.remove(SH.k.g); SH.k = null; }
   const sk = SKINS.find(x => x.id === e.skin), col = sk && sk.c != null ? sk.c : SEATS[5 % SEATS.length];
-  const nm = LOCAL_NAMES.includes(e.who) ? e.who : (LOCAL_NAMES.includes(e.nick) ? e.nick : '透明人'), k = makeKart(nm, col, false);
+  const nm = LOCAL_NAMES.includes(e.who) ? e.who : (LOCAL_NAMES.includes(e.nick) ? e.nick : '透明人'), k = makeKart(nm, col, false, tierOf((e.up || []).reduce((a, v) => a + v, 0)));
   scene.remove(k.g); scene.remove(k.shadow); k.nm.visible = false; k.g.scale.setScalar(1.35); SH.sc.add(k.g); SH.k = k;
 }
 function showInfo(e) {
@@ -932,7 +950,7 @@ function showInfo(e) {
   $('shInfo').innerHTML = '<div class="sn">' + e.nick + (e.mine ? '（你）' : '') + '</div><div class="ss">' + t.n + '・第 ' + (SH.idx + 1) + ' / ' + SH.list.length + ' 位' + (e.mine ? '' : '・按 ◀ ▶ 切換') + '</div>' +
     '<div class="chip p" style="align-self:flex-start">' + svgI('spd', 20) + '戰力 ' + e.power + '</div>' +
     '<div class="eq">' + UPDEF.map((u, i) => { const lv = e.up[i] || 0; return svgI(UPICON[u.id], 18) + '<span class="seg">' + [0, 1, 2, 3, 4].map(j => '<i class="' + (j < lv ? 'f' : '') + '"></i>').join('') + '</span><span>' + u.n + ' Lv.' + lv + '</span>'; }).join('') + '</div>' +
-    '<div class="ss">塗裝：' + (sk ? sk.n : '預設') + '　起跑道具：' + (e.start && ITEMS[e.start] ? ITEMS[e.start].n : '無') + '</div>' +
+    '<div class="ss">外型：' + TIERS[tierOf((e.up || []).reduce((a, v) => a + v, 0))][1] + '　塗裝：' + (sk ? sk.n : '預設') + '　起跑道具：' + (e.start && ITEMS[e.start] ? ITEMS[e.start].n : '無') + '</div>' +
     '<div class="stats" style="margin-top:2px;grid-template-columns:repeat(3,1fr)"><div>' + e.races + '<small>出賽</small></div><div>' + e.wins + '<small>冠軍</small></div><div>' + e.hits + '<small>撞飛</small></div></div>' +
     (e.last ? '<div class="ss">最近一場：積分第 ' + e.last.rank + ' 名・撞飛 ' + e.last.hits + ' 人</div>' : '');
 }
@@ -967,7 +985,7 @@ function endRace() {
     '<div style="font-weight:800;font-size:14px;color:var(--dim);margin-top:4px">你撞飛 ' + me.hits + ' 人（連撞加分 ' + me.cmb + '）・被撞飛 ' + me.hitBy + ' 次・衝線第 ' + myRow.arr + ' 名</div>' +
     '<table class="rk"><tr><td></td><td></td><td>撞飛</td><td>衝線</td><td>積分</td></tr>' + board.map((r, i) => '<tr class="' + (r.k === me ? 'me' : '') + '"><td>' + (i + 1) + '</td><td>' + r.k.name + (r.k === king ? ' ' + svgI('crown', 16) : '') + '</td><td>' + r.k.hits + '</td><td>' + (r.est ? '≈ ' : '') + fmt(r.t) + '</td><td>' + r.pts + '</td></tr>').join('') + '</table>' + przH +
     '<div class="row"><button class="go" id="againB" type="button">再來一場</button><button class="pill" id="garB2" type="button">車庫</button><button class="pill" id="menuB" type="button">回選單</button></div>';
-  $('endO').hidden = false; for (const id of ['pos', 'lapb', 'mini', 'spd', 'itembox', 'sys', 'stick', 'drift', 'brake', 'hitb', 'ramb']) $(id).hidden = true;
+  $('endO').hidden = false; for (const id of ['pos', 'lapb', 'mini', 'spd', 'itembox', 'sys', 'stick', 'drift', 'brake', 'hitb', 'ramb', 'jump']) $(id).hidden = true;
   $('garB2').onclick = () => { $('endO').hidden = true; $('menu').hidden = false; state = 'menu'; openGarage(); }; $('againB').onclick = () => startRace(); $('menuB').onclick = () => { $('endO').hidden = true; $('menu').hidden = false; state = 'menu'; };
 }
 const MOTE_N = 150, motePos = new Float32Array(MOTE_N * 3), moteY = new Float32Array(MOTE_N), moteGeo = new THREE.BufferGeometry();
@@ -1076,7 +1094,7 @@ const stepWho = d => { const i = LOCAL_NAMES.indexOf(CFG.who); CFG.who = LOCAL_N
 $('prev').onclick = () => stepWho(-1); $('next').onclick = () => stepWho(1); $('startB').onclick = startRace; drawHead(); cloudReady.then(drawHead);
 if (embed) { $('exitB').hidden = false; $('exitB2').hidden = false; $('exitB').onclick = $('exitB2').onclick = leave; }
 resize(); requestAnimationFrame(frame);
-if (Q.get('debug') === '1') window.KART = { sim, TR, locate, get karts() { return karts; }, get me() { return me; }, get state() { return state; }, set state(v) { state = v; }, CFG, startRace, get raceT() { return raceT; }, useItem, readMe, doRam, groundAt, hAt, hitKart, explode, PROPS, MOVERS, RAMPS, PUDDLES, EVENTS, get evT() { return evT; }, set evT(v) { evT = v; } };
+if (Q.get('debug') === '1') window.KART = { sim, TR, locate, get karts() { return karts; }, get me() { return me; }, get state() { return state; }, set state(v) { state = v; }, CFG, startRace, get raceT() { return raceT; }, useItem, readMe, doRam, doJump, groundAt, hAt, hitKart, explode, PROPS, MOVERS, RAMPS, PUDDLES, EVENTS, get evT() { return evT; }, set evT(v) { evT = v; } };
 })();
 </script>
 </body>
