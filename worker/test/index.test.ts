@@ -5484,10 +5484,17 @@ describe('平台幣', () => {
     await sql(q => { q.exec("UPDATE pixel_office_settings SET value = ? WHERE key = 'merge-ticket-day:Leona'", JSON.stringify({ day: '2000-01-01', to: ['余采馨'] })); });
     expect(await send('余采馨')).toMatchObject({ ok: true });
     expect(await api({ action: 'officeMergeTicket', op: 'status' }, taker)).toMatchObject({ count: 2 });
+    // 新券提醒：收到幾張新的（小幫手紅圈），標記看過後歸零，之後收到的才再算
+    expect(await api({ action: 'officeMergeTicket', op: 'status' }, taker)).toMatchObject({ fresh: 2, freshFrom: ['Leona'] });
+    expect(await api({ action: 'officeMergeTicket', op: 'seen' }, taker)).toMatchObject({ ok: true, fresh: 0, count: 2 });
+    expect(await send('余采馨', await seedDesigner('ticketn@emctaipei.test', 'Amber'))).toMatchObject({ ok: true });
+    expect(await api({ action: 'officeMergeTicket', op: 'status' }, taker)).toMatchObject({ fresh: 1, freshFrom: ['Amber'], count: 3 });
+    expect(await api({ action: 'officeMergeTicket', op: 'seen' }, taker)).toMatchObject({ fresh: 0 });
     // 使用：同一個編號重送不會多扣；沒有券就不能用
     const id = uuid();
-    expect(await use(id)).toMatchObject({ ok: true, used: true, count: 1 });
-    expect(await use(id)).toMatchObject({ ok: true, used: true, count: 1 });
+    expect(await use(id)).toMatchObject({ ok: true, used: true, count: 2 });
+    expect(await use(id)).toMatchObject({ ok: true, used: true, count: 2 });
+    expect(await use(uuid())).toMatchObject({ ok: true, count: 1 });
     expect(await use(uuid())).toMatchObject({ ok: true, count: 0 });
     expect(await use(uuid())).toMatchObject({ ok: false });
     expect(await use('bad')).toMatchObject({ ok: false });

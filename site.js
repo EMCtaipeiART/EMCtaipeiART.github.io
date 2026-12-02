@@ -5221,7 +5221,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
        對話只留在頁面記憶體；問答紀錄與額度由後端存在 Durable Object，不寫進 JSON 快照。
        造型之後要換，只要改 .as-avatar 的背景圖（CSS 變數 --as-avatar-img），元件不用動。 */
     const asHelper=(()=>{
-      const S={hasNew:false,fabShown:false,enter:false,canUsage:false,acct:'',open:false,min:false,msgs:[],busy:false,tired:false,ann:null,today:null,day:'',farewell:false,loadedFor:''};
+      const S={hasNew:false,fabShown:false,enter:false,canUsage:false,acct:'',open:false,min:false,msgs:[],busy:false,tired:false,ann:null,today:null,day:'',farewell:false,loadedFor:'',tix:null,tixNote:null};
       const tpDay=()=>{const p=taipeiParts();return `${p.year}-${p.month}-${p.day}`};
       const kAlert=()=>'assistantAlertV1:'+S.acct;
       const kGreet=()=>'assistantGreetedV1:'+S.acct,kClose=()=>'assistantClosedV1:'+S.acct;
@@ -5291,19 +5291,20 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       function render(){
         if(!loggedIn()||!assistantOn()){const el=document.getElementById('asHelper');if(el)el.remove();const h=document.getElementById('asHello');if(h)h.remove();S.fabShown=false;return}
         applyPick();
-        const el=root(),unread=Boolean(S.ann);
+        const el=root(),unread=Boolean(S.ann)&&!(S.tix&&S.tix.n);
         if(!S.open){
           const drop=S.fabShown?'':' as-drop';S.fabShown=true;
-          el.innerHTML=`<button type="button" class="as-fab${drop}" data-as="open" aria-label="開啟${ASSISTANT_CHARACTER.name}" title="${ASSISTANT_CHARACTER.name}"><span class="as-avatar">${faceHtml()}</span>${unread?'<i class="as-dot" aria-label="有新公告"></i>':''}${S.hasNew&&!S.tired?'<i class="as-new" aria-label="有新內容">NEW</i>':''}</button>`;
+          el.innerHTML=`<button type="button" class="as-fab${drop}" data-as="open" aria-label="開啟${ASSISTANT_CHARACTER.name}" title="${ASSISTANT_CHARACTER.name}"><span class="as-avatar">${faceHtml()}</span>${S.tix&&S.tix.n?`<i class="as-count" aria-label="收到 ${S.tix.n} 張新冷卻券">${S.tix.n>9?'9+':S.tix.n}</i>`:''}${unread?'<i class="as-dot" aria-label="有新公告"></i>':''}${S.hasNew&&!S.tired?'<i class="as-new" aria-label="有新內容">NEW</i>':''}</button>`;
           return;
         }
         S.fabShown=false;const enter=S.enter?' as-enter':'';S.enter=false;
         const chips=!S.tired&&!S.farewell&&!S.msgs.some(m=>m.role==='user')?`<div class="as-chips">${['這個月接了幾案','今天要做哪些事','多元宇宙是什麼'].map(t=>`<button type="button" class="as-chip" data-as-chip="${esc(t)}">${esc(t)}</button>`).join('')}</div>`:'';
         const annHtml=S.ann?`<div class="as-ann"><b>新功能公告</b><span>${esc(S.ann.title||S.ann.version)}</span><div class="as-ann-acts"><button type="button" class="as-btn primary" data-as="ann-go">帶我去看</button><button type="button" class="as-btn" data-as="ann-ok">知道了</button></div></div>`:'';
+        const tixHtml=S.tixNote?`<div class="as-ann as-tix"><b>收到新冷卻券</b><span>${esc((S.tixNote.from.length?S.tixNote.from.join('、')+' ':'')+'送了你 '+S.tixNote.n+' 張「30 分鐘消除冷卻券」。每張保留 7 天，到辦公室翻身記點正在冷卻的產生器就能使用。')}</span><div class="as-ann-acts"><a class="as-btn primary" href="${esc(mergeUrl())}" target="_blank" rel="noopener">去用券</a><button type="button" class="as-btn" data-as="tix-ok">知道了</button></div></div>`:'';
         const body=S.farewell?`<div class="as-msg as-bot"><div class="as-bubble">好喔，那我晚點再回來～</div></div>`:S.msgs.map(msgHtml).join('')+(S.busy?'<div class="as-msg as-bot"><div class="as-bubble as-think">思考中<i></i><i></i><i></i></div></div>':'');
         const oldB=document.getElementById('asBody'),keepTop=oldB?oldB.scrollTop:0,sig=S.msgs.length+'|'+S.busy+'|'+S.farewell,sameSig=oldB&&S._sig===sig;S._sig=sig;
         el.innerHTML=`<section class="as-panel${enter}" role="dialog" aria-label="${ASSISTANT_CHARACTER.name}，${ASSISTANT_CHARACTER.sub}"><header class="as-head"><span class="as-avatar sm">${faceHtml()}</span><div class="as-title"><b>${esc(ASSISTANT_CHARACTER.name)}</b><small>${esc(S.tired?'充電中…明天見':ASSISTANT_CHARACTER.sub)}</small></div>${S.canUsage?'<button type="button" class="as-usage" data-as="usage">用量</button>':''}<button type="button" class="as-x" data-as="close" aria-label="關閉小幫手">${SVG_X}</button></header>
-          <div class="as-body" id="asBody">${annHtml}${body}${chips}</div>
+          <div class="as-body" id="asBody">${tixHtml}${annHtml}${body}${chips}</div>
           <a class="as-merge" href="${esc(mergeUrl())}" target="_blank" rel="noopener">辦公室翻身記</a>
           <form class="as-form"><input id="asInput" type="text" maxlength="500" autocomplete="off" placeholder="${S.tired?'明天再來找我':'問我案量、找案件…'}" ${S.tired||S.busy||S.farewell?'disabled':''}><button type="submit" class="as-send" aria-label="送出" ${S.tired||S.busy||S.farewell?'disabled':''}>${SVG_SEND}</button></form></section>`;
         S.msgs.forEach(m=>{m.fresh=false});
@@ -5313,7 +5314,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       let talkT=0;
       function talk(ms){const el=document.getElementById('asHelper');if(!el)return;el.classList.add('talk');clearTimeout(talkT);talkT=setTimeout(()=>el.classList.remove('talk'),Math.max(600,ms||1200))}
       (function life(){const blink=()=>{const el=document.getElementById('asHelper');if(el){el.classList.add('blink');setTimeout(()=>el.classList.remove('blink'),160)}setTimeout(blink,2200+Math.random()*3800)};setTimeout(blink,1500)})();
-      function openPanel(focus){S.open=true;S.enter=true;hideHello(0);markMet();render();if(focus)setTimeout(()=>document.getElementById('asInput')?.focus(),30)}
+      function openPanel(focus){S.open=true;S.enter=true;hideHello(0);markMet();if(S.tix&&S.tix.n){S.tixNote=S.tix;S.tix=null;api('officeMergeTicket',{op:'seen'},{quiet:true}).catch(()=>{})}render();if(focus)setTimeout(()=>document.getElementById('asInput')?.focus(),30)}
       function closePanel(){
         if(S.farewell)return;
         S.farewell=true;render();
@@ -5323,7 +5324,8 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         S.loadedFor=S.acct;
         try{
           const r=await api('assistantToday');
-          S.canUsage=Boolean(isAdminUser()||isMachiUser());S.today=r.today||null;S.ann=r.announcement||null;S.tired=Boolean(r.quota&&r.quota.tired);S.day=r.day||tpDay();
+          S.canUsage=Boolean(isAdminUser()||isMachiUser());
+          api('officeMergeTicket',{op:'status'},{quiet:true}).then(t=>{if(t.fresh>0&&!S.open){S.tix={n:t.fresh,from:t.freshFrom||[]};render()}}).catch(()=>{});S.today=r.today||null;S.ann=r.announcement||null;S.tired=Boolean(r.quota&&r.quota.tired);S.day=r.day||tpDay();
         }catch(err){render();return}/* 後端還沒部署或暫時連不上：不招呼、不顯示 */
         const day=tpDay();
         /* 今日截稿／急件：每天、每組案件只主動提醒一次，直接跳出對話框（就算今天已經關過） */
@@ -5377,6 +5379,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
           const k=a.dataset.as;
           if(k==='open'){openPanel(true);return}
           if(k==='close'){closePanel();return}
+          if(k==='tix-ok'){S.tixNote=null;render();return}
           if(k==='usage'){showUsage();return}
           if(k==='ann-go'||k==='ann-ok'){
             const ann=S.ann;S.ann=null;

@@ -1656,6 +1656,8 @@ html[data-theme="dark"] .dr-cls-thumb{background:#26302c;border-color:#2c3431}
     .as-drop{animation:asDrop .95s var(--as-ease) both}
     @keyframes asDrop{from{transform:translateY(-70vh) scale(.8);opacity:0}55%{opacity:1}to{transform:none;opacity:1}}
     .as-fab:focus-visible,.as-x:focus-visible,.as-send:focus-visible,.as-btn:focus-visible,.as-chip:focus-visible,.as-usage:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+    .as-count{position:absolute;top:-5px;right:-6px;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:999px;background:#ef2d56;border:2.5px solid #fff;color:#fff;font:900 11px/15px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-style:normal;text-align:center;box-shadow:0 2px 6px rgba(239,45,86,.5);pointer-events:none}
+    html[data-theme="dark"] .as-count{border-color:#2a322f}
     .as-dot{position:absolute;top:-1px;right:-1px;width:15px;height:15px;border-radius:50%;background:#ef2d56;border:2.5px solid #fff;box-shadow:0 2px 6px rgba(239,45,86,.5)}
     .as-panel{position:relative;display:flex;flex-direction:column;width:min(372px,calc(100vw - 24px));height:min(540px,calc(100vh - 128px));border-radius:26px;background:color-mix(in srgb,var(--panel) 86%,transparent);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);border:1px solid color-mix(in srgb,var(--line) 70%,transparent);box-shadow:0 30px 70px rgba(10,40,22,.28),0 6px 18px rgba(10,40,22,.12),inset 0 1px 0 rgba(255,255,255,.55);overflow:hidden;transform-origin:100% 100%}
     .as-enter{animation:asPanelIn .55s var(--as-ease) both}
