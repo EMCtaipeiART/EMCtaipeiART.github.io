@@ -114,7 +114,14 @@ const gen = s => s.cells.findIndex(c => c?.gen);
   s.cells[i].used = G.GEN_CAP[0]; s.cells[i].readyAt = G.GEN_COOL_MS[0];   // 剛好 30 分鐘
   assert.equal(G.useTicket(s, at, 0), 'cleared');
 }
-{ assert.deepEqual(G.multiTaps(1), []); assert.deepEqual(G.multiTaps(2), [2]); assert.deepEqual(G.multiTaps(3), [2, 4]); }
+{ // 倍數點擊：×2 花 2 能量、算 2 次、高一階；剩餘次數或能量不夠就不動
+  const s = G.newGame(Math.random, 0), i = s.cells.findIndex(c => c?.gen);
+  s.energy = 10; s.cells = s.cells.map(c => c && !c.gen && !c.box ? null : c);
+  const r = G.spawn(s, i, () => .99, 0, 2); assert.equal(s.energy, 8); assert.equal(s.cells[i].used, 2); assert.equal(r.item.lv, 2);
+  assert.equal(G.spawn(s, i, () => .99, 0, 4).item.lv, 3); assert.equal(s.energy, 4);
+  s.energy = 3; assert.equal(G.spawn(s, i, Math.random, 0, 4).tired, true); assert.equal(s.energy, 3);
+  s.energy = 50; s.cells[i].used = G.GEN_CAP[0] - 3; assert.equal(G.spawn(s, i, Math.random, 0, 4).short, 3); assert.equal(s.energy, 50);
+}
 { // 產生器冷卻
   const s = G.newGame(Math.random, 0), i = s.cells.findIndex(c => c?.gen);
   s.energy = 100;

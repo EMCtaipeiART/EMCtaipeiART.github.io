@@ -45,8 +45,8 @@ export const BONUS_GENS = [[8, 'i'], [12, 'm'], [16, 'd'], [20, 'w'], [30, 's'],
 export const GEN_COOL_MS = [30, 30, 30].map(min => min * 60000);
 // 這一級產生器的能力：冷卻前可點幾次、掉出第 2 階以上的機率（%）
 export const genPerk = lv => ({ cap: GEN_CAP[lv - 1], high: Math.round((1 - DROPS[lv - 1][0]) * 100) });
-// 高階機台的連點：機台 2 級可 ×2、3 級可 ×2 與 ×4（每個物品照樣花 1 點能量、算 1 次，只是少點幾下）
-export const multiTaps = lv => lv >= 3 ? [2, 4] : lv >= 2 ? [2] : [];
+// 倍數點擊：×2 花 2 點能量、算 2 次連點，直接出高一階的物品；×4 花 4 點、高兩階（等於幫你合好，數值平衡不變）
+export const MULTS = [1, 2, 4];
 // 這台產生器現在剩幾次、還要冷卻多久
 export function genStatus(g, now = Date.now()) {
   const cap = GEN_CAP[g.lv - 1], full = GEN_COOL_MS[g.lv - 1];
@@ -241,7 +241,7 @@ export function move(state, from, to) {
 }
 
 // 點產生器：花 1 點能量，把物品放到最近的空格。點滿上限的產生器要冷卻
-export function spawn(state, i, rnd = Math.random, now = Date.now()) {
+export function spawn(state, i, rnd = Math.random, now = Date.now(), mult = 1) {
   const g = state.cells[i];
   if (!g || !g.gen) return null;
   refill(state, now);
@@ -250,7 +250,8 @@ export function spawn(state, i, rnd = Math.random, now = Date.now()) {
     if (wait) { g.readyAt = now + wait; return { cooling: wait }; }   // 時鐘被往回調也最多等一輪
     delete g.readyAt; delete g.used;
   }
-  if (state.energy <= 0) return { tired: true };
+  if (state.energy < mult) return { tired: true };
+  if (mult > 1 && GEN_CAP[g.lv - 1] - (g.used || 0) < mult) return { short: GEN_CAP[g.lv - 1] - (g.used || 0) };   // 剩餘次數不夠 ×N
   const x = i % COLS, y = Math.floor(i / COLS);
   const dist = j => Math.abs(j % COLS - x) + Math.abs(Math.floor(j / COLS) - y);
   const empty = state.cells.map((c, j) => c ? -1 : j).filter(j => j >= 0).sort((p, q) => dist(p) - dist(q));
@@ -260,10 +261,11 @@ export function spawn(state, i, rnd = Math.random, now = Date.now()) {
   for (let k = 0; k < odds.length; k++) { if (r < odds[k]) { lv = k + 1; break; } r -= odds[k]; }
   const rank = rankOf(state, g.line);
   if (rank > 1 && rnd() < RANK_BONUS.lucky * (rank - 1)) lv = Math.min(MAX_LV, lv + 1);
+  lv = Math.min(MAX_LV, lv + Math.log2(mult));
   const item = { line: g.line, lv };
   state.cells[empty[0]] = item; see(state, item);
-  state.energy--;
-  g.used = (g.used || 0) + 1;
+  state.energy -= mult;
+  g.used = (g.used || 0) + mult;
   if (g.used >= GEN_CAP[g.lv - 1]) g.readyAt = now + GEN_COOL_MS[g.lv - 1];
   return { at: empty[0], item };
 }

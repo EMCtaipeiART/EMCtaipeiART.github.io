@@ -357,6 +357,6 @@ dialog.scene::backdrop{background:linear-gradient(rgba(20,12,30,.55),rgba(20,12,
 .lobby .gift:disabled{background:#c8d2db;color:#7b8794;cursor:default}
 @media (max-width:700px){.lobby .gift{height:18px;font-size:10px;line-height:14px}}
 
-/* 高階機台連點 ×2 ×4 */
-.multi{flex:none;min-width:38px;padding:4px 6px;border-radius:12px;border:2px solid #fff;background:linear-gradient(#5cc7ff,#2f9bf0);box-shadow:0 3px 0 #1b6fb3;color:#fff;font-size:14px;line-height:1.2;text-shadow:0 1px 0 #1b6fb3;cursor:pointer}
-.multi+.multi{margin-left:4px}
+/* 倍數點擊鈕（能量旁） */
+.mult{flex:none;min-width:34px;height:30px;margin-left:6px;padding:0 6px;border-radius:99px;border:2px solid #fff;background:linear-gradient(#e9eef3,#c3ced9);box-shadow:0 3px 0 rgba(60,70,90,.4);color:#4a5a6a;font-size:15px;cursor:pointer}
+.mult.on{background:linear-gradient(#ffd75e,#ff9d2e);box-shadow:0 3px 0 #b35c00;color:#6d3200}
