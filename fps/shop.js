@@ -1,7 +1,7 @@
 // 商店：武器升級與突破、技能搭配與升級、用結晶解鎖能力。規則都在 data.js 的 shop()。
-import * as D from './data.js?v=9';
-import { artImage } from './art.js?v=9';
-import { el, coinLabel, gemLabel, lvText, statusTag } from './ui.js?v=9';
+import * as D from './data.js?v=10';
+import { artImage } from './art.js?v=10';
+import { el, coinLabel, gemLabel, lvText, statusTag } from './ui.js?v=10';
 
 const { WEAPONS, PACKS, TALENTS, STATUS, SKILL_KEYS, TIER_LV, SKILL_MAX, fmt } = D;
 const RANKS = ['單體', '群體', '射程'];

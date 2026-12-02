@@ -1,5 +1,5 @@
 // 玩家身分與紀錄：先存這台裝置，有登入網站就同步到雲端帳號（跨裝置）。
-import { newSave, cleanSave, mergeSave } from './data.js?v=9';
+import { newSave, cleanSave, mergeSave } from './data.js?v=10';
 
 const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const Q = new URLSearchParams(location.search);

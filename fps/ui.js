@@ -1,6 +1,6 @@
 // 畫面小零件：主程式與商店共用。
-import { WEAPONS, STATUS, skillOf, tierOf, fmt } from './data.js?v=9';
-import { artImage } from './art.js?v=9';
+import { WEAPONS, STATUS, skillOf, tierOf, fmt } from './data.js?v=10';
+import { artImage } from './art.js?v=10';
 
 export const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 // 圖示旁已有名稱時使用空 alt，避免螢幕閱讀器重複朗讀。

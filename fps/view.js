@@ -1,13 +1,13 @@
 // 畫面：three.js 場景。手機用俯視角（top），電腦用第一人稱（fps），同一份場景兩種鏡頭。
-import { MON, WEAPONS, PLAYER, tierOf } from './data.js?v=9';
-import { dirOf, wrapAngle } from './sim.js?v=9';
-import { artURL, loadArt } from './art.js?v=9';
+import { MON, WEAPONS, PLAYER, tierOf } from './data.js?v=10';
+import { dirOf, wrapAngle } from './sim.js?v=10';
+import { artURL, loadArt } from './art.js?v=10';
 
-import { createArtLibrary, buildOffice } from './scene-art.js?v=9';
-import { createViewmodel } from './viewmodel.js?v=9';
-import { createMob } from './mobs3d.js?v=9';
-import { createGun } from './guns.js?v=9';
-import { outlineImage } from './outline.js?v=9';
+import { createArtLibrary, buildOffice } from './scene-art.js?v=10';
+import { createViewmodel } from './viewmodel.js?v=10';
+import { createMob } from './mobs3d.js?v=10';
+import { createGun } from './guns.js?v=10';
+import { outlineImage } from './outline.js?v=10';
 
 const THREE = window.THREE;
 const ANGLES = 12, CHAR_SCALE = { Leona: 1.1, 廖秦葦: 1.18 };
@@ -16,7 +16,7 @@ let cloud = {}, cloudWalks = {};
 export const cloudReady = (async () => {
   try { const r = await fetch(CHAR_API, { signal: AbortSignal.timeout(5000) }); if (r.ok) { const j = await r.json(); cloud = j.characters || {}; cloudWalks = j.walks || {}; } } catch (e) {}
 })();
-const SKIN_BASE = ['透明人', 'Machi', 'Anna', 'Leona', 'Amber', 'Noise', '余采馨', '吳冠賢', '廖秦葦', '李明庭', '王藍庭', '鄭筱舢', '黎子瑄'];
+const SKIN_BASE = ['透明人', 'Machi', 'Anna', 'Leona', 'Amber', 'Noise', '余采馨', '吳冠賢', '廖秦葦', '李明庭', '王藍庭', '鄭筱舢', '黎子瑄', '陳雅筠', '謝榕', '傅思凱', '古晟如', '周鈴真', '朱祖翎', '王穗紜', '邱品豪'];
 export const skinList = () => { const o = SKIN_BASE.slice(); for (const k of Object.keys(cloud)) if (k !== '設計測試組' && !o.includes(k)) o.push(k); return o; };
 export function loadAtlas(name, walk, done) {
   cloudReady.then(() => {

@@ -1,8 +1,8 @@
 // 大廳：看得到每個人的進度與身上的裝備；有人開著房間可以直接加入。
-import * as D from './data.js?v=9';
-import { artImage } from './art.js?v=9';
-import { el, weaponLabel, skillIcons, lvText } from './ui.js?v=9';
-import { skinList, loadAtlas } from './view.js?v=9';
+import * as D from './data.js?v=10';
+import { artImage } from './art.js?v=10';
+import { el, weaponLabel, skillIcons, lvText } from './ui.js?v=10';
+import { skinList, loadAtlas } from './view.js?v=10';
 
 const { WEAPONS, TALENTS, fmt } = D;
 const $ = id => document.getElementById(id);

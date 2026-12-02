@@ -41,7 +41,7 @@ const NAS_DATABASE_FIELDS: Record<string, readonly string[]> = {
 import { COIN_KIND_LABEL, COIN_SPEND_PER_GENERATION, COIN_SPEND_PER_REGENERATION, COIN_START_DATE, coinHash, coinsToTenths, endedOnOrAfterStart, safeEqual, COIN_TENTHS, tenthsToCoins, verifyCoinChain, type CoinEntry, type CoinKind } from './coins';
 const PIXEL_OFFICE_NAMES = ['Leona', 'Amber', 'Noise', 'Anna', 'Machi'];
 /** 合成遊戲「辦公室翻身記」闖關榜可上榜的人物（與 office-merge/logic.js 的 PEOPLE 一致）。 */
-const OFFICE_MERGE_NAMES = ['Amber', 'Anna', 'Leona', 'Machi', 'Noise', '余采馨', '吳冠賢', '廖秦葦', '李明庭', '鄭筱舢', '黎子瑄', '王藍庭', '陳雅筠', '謝榕'];
+const OFFICE_MERGE_NAMES = ['Amber', 'Anna', 'Leona', 'Machi', 'Noise', '余采馨', '吳冠賢', '廖秦葦', '李明庭', '鄭筱舢', '黎子瑄', '王藍庭', '陳雅筠', '謝榕', '傅思凱', '古晟如', '周鈴真', '朱祖翎', '王穗紜', '邱品豪'];
 const OFFICE_MERGE_ENERGY_PRICE = 15;        // 平台幣
 const OFFICE_MERGE_ENERGY_AMOUNT = 100;      // 換到的能量
 const OFFICE_MERGE_COOL_PRICE = 5;           // 平台幣：解除一台產生器的冷卻

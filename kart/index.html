@@ -197,11 +197,11 @@ table.rk tr.me td{background:var(--yel);color:#2a0f00}
 (() => {
 'use strict';
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search);
-const ANGLES = 12, LOCAL_NAMES = ['Machi', 'Anna', 'Leona', 'Amber', 'Noise', '余采馨', '吳冠賢', '廖秦葦', '李明庭', '王藍庭', '鄭筱舢', '黎子瑄', '透明人'];
+const ANGLES = 12, LOCAL_NAMES = ['Machi', 'Anna', 'Leona', 'Amber', 'Noise', '余采馨', '吳冠賢', '廖秦葦', '李明庭', '王藍庭', '鄭筱舢', '黎子瑄', '陳雅筠', '謝榕', '傅思凱', '古晟如', '周鈴真', '朱祖翎', '王穗紜', '邱品豪', '透明人'];
 const CHAR_SCALE = { Leona: 1.1, 廖秦葦: 1.18 };
 const CHAR_API = 'https://emc-ai-stage-classifier.machi-chen.workers.dev/api/public/characters';   // 與元宇宙／辦公室對決同一份「最新角色」
 let cloud = {}, cloudWalks = {}, cloudDone = false;
-const cloudReady = (async () => { try { const r = await fetch(CHAR_API, { signal: AbortSignal.timeout(5000) }); if (r.ok) { const j = await r.json(); cloud = j.characters || {}; cloudWalks = j.walks || {}; } } catch (e) {} cloudDone = true; })();
+const cloudReady = (async () => { try { const r = await fetch(CHAR_API, { signal: AbortSignal.timeout(5000) }); if (r.ok) { const j = await r.json(); cloud = j.characters || {}; cloudWalks = j.walks || {}; } } catch (e) {} for (const k of Object.keys(cloud)) if (k !== '設計測試組' && !LOCAL_NAMES.includes(k)) LOCAL_NAMES.splice(LOCAL_NAMES.length - 1, 0, k); cloudDone = true; })();
 const atlasSrc = (n, walk) => { const v = walk ? cloudWalks[n] : cloud[n]; return v ? CHAR_API + '/' + encodeURIComponent(n) + '/' + (walk ? 'walk-hd.png' : 'atlas-hd.png') + '?v=' + v : null; };
 const localSrc = (n, walk) => '../pixel-plaza/' + (walk ? 'sprites-walk-hd/' : 'sprites-hd/') + n + '.webp';
 function loadImg(n, walk, cb, fail) { if (!cloudDone) { cloudReady.then(() => loadImg(n, walk, cb, fail)); return; }   // 先等雲端最新清單，避免先閃出本機舊人物

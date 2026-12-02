@@ -1,7 +1,7 @@
 // 戰場邏輯（不碰畫面）。
 // Horde：怪物、波數與技能對怪物的效果，單人時在自己這台跑，連線時只有房主跑。
 // fireWeapon／explode：開槍的人在自己這台算打到誰，再把傷害交給 Horde。
-import { ARENA, OBSTACLES, DOORS, MON, MONSTERS, ELITE, WINDUP, WAVES, BREAK, waveInfo, skillBoost, TUNE } from './data.js?v=9';
+import { ARENA, OBSTACLES, DOORS, MON, MONSTERS, ELITE, WINDUP, WAVES, BREAK, waveInfo, skillBoost, TUNE } from './data.js?v=10';
 
 const dist = (ax, az, bx, bz) => Math.hypot(bx - ax, bz - az);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
