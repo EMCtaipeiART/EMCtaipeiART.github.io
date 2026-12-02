@@ -294,6 +294,7 @@ function coinBox() {
 
 /* ---------- 解除冷卻：金幣或平台幣 ---------- */
 const COOL_KEY = `officeMergeCool:${me}`;
+const TICKET_KEY = `officeMergeTicketUse:${me}`;
 let cooling = null;      // { pos, line }：面板正在處理哪一台
 function coolTarget() {
   if (!cooling) return null;
@@ -309,7 +310,8 @@ function coolPanel(pos) {
   cooling = { pos: { a: pos.a, i: pos.i }, line: at(pos).line };
   const o = coolTarget();
   if (!o) return;
-  openPanel('解除冷卻', `<p class="hint">${G.nameOf(o)}還要 <b id="coolLeft">${clock(G.genStatus(o).wait)}</b>。解除後馬上可以再點 ${G.genStatus(o).cap} 次。</p><div id="coolCoin" class="shop"></div><div id="coolPay" class="shop"></div>`);
+  openPanel('解除冷卻', `<p class="hint">${G.nameOf(o)}還要 <b id="coolLeft">${clock(G.genStatus(o).wait)}</b>。解除後馬上可以再點 ${G.genStatus(o).cap} 次。</p><div id="coolTicket" class="shop"></div><div id="coolCoin" class="shop"></div><div id="coolPay" class="shop"></div>`);
+  coolTicket($('coolTicket'));
   const box = $('coolCoin'), enough = state.coins >= G.COOL_PRICE;
   box.innerHTML = `<div>目前金幣 <b>${state.coins}</b></div><button type="button" class="buy" ${enough ? '' : 'disabled'}>用 ${G.COOL_PRICE} 金幣解除</button>${enough ? '' : '<div>金幣不足</div>'}`;
   const button = box.querySelector('button');
@@ -319,6 +321,37 @@ function coolPanel(pos) {
     if (G.buyCooldown(state, cooling.pos)) cooled();
   });
   coolWallet($('coolPay'));
+}
+// 同事送的冷卻券：用掉一張縮短 30 分鐘。先在後端扣券（同一個編號重送不會多扣），成功才套用到這台
+async function coolTicket(box) {
+  if (!cloud.canUseEnergy()) { box.textContent = '登入網站後，同事送的冷卻券才能使用。'; return; }
+  box.textContent = '冷卻券讀取中…';
+  let info;
+  try { info = await cloud.tickets('status'); } catch (e) { box.textContent = `暫時無法讀取冷卻券：${e.message}`; return; }
+  if (!box.isConnected) return;
+  const pending = store(TICKET_KEY), enough = info.count > 0 || pending;
+  const day = new Date(info.next).toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric', timeZone: 'Asia/Taipei' });
+  box.innerHTML = `<div>同事送的冷卻券 <b>${info.count}</b> 張${info.count ? `（最近 ${day} 到期）` : ''}</div><button type="button" class="buy" ${enough ? '' : 'disabled'}>${pending ? '用券（上次已扣的那張，不重複扣）' : `用 1 張券消除 ${info.minutes} 分鐘冷卻`}</button>${enough ? '' : '<div>沒有券。到首頁大廳，同事也可以送你。</div>'}`;
+  const button = box.querySelector('button');
+  button.addEventListener('click', async () => {
+    if (!coolTarget()) return;
+    button.disabled = true; button.textContent = '處理中…';
+    const useId = store(TICKET_KEY) || crypto.randomUUID();
+    store(TICKET_KEY, useId);
+    try {
+      await cloud.tickets('use', { useId });
+      const target = cooling.pos;
+      if (!coolTarget()) { toast('這台已經冷卻好了，這張券留到下次使用'); return; }
+      const result = G.useTicket(state, target);
+      store(TICKET_KEY, '');
+      if (result === 'cleared') cooled();
+      else { save(); render(); cloudSave.flush(); audio.play('coin'); toast(`冷卻縮短 ${info.minutes} 分鐘`); coolPanel(target); }
+    } catch (e) {
+      if (e.refused) store(TICKET_KEY, '');
+      toast(e.refused ? e.message : '連線中斷，請再按一次（不會重複扣券）');
+      if (box.isConnected) coolTicket(box);
+    }
+  });
 }
 async function coolWallet(box) {
   if (!cloud.canUseEnergy()) { box.textContent = '登入網站後，也可以用平台幣解除。'; return; }

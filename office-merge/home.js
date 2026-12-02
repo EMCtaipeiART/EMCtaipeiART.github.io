@@ -38,7 +38,20 @@ const person = p => {
 };
 
 // 大廳：固定在地圖下方的目前排名，打開首頁不用滑地圖就看得到（沒玩過的人不列）
-const lobby = ranked => `<header><b>大廳</b>目前排名</header><div class="row">${ranked.map(p => person({ ...p, note: `第 ${p.stage.no} 關` })).join('')}</div>`;
+const day = t => new Date(t).toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric', timeZone: 'Asia/Taipei' });
+// 每位同事旁邊的「送券」：每天只能送 1 張（後端也會擋）
+function gift(p) {
+  if (!cloud.canUseEnergy() || p.name === me) return '';
+  const t = cloud.ticket, sent = t?.sentToday;
+  return `<button type="button" class="gift" data-gift="${p.name}" ${!t || sent ? 'disabled' : ''} title="${sent ? '今天已經送過了，明天再送' : `送 ${p.name} 一張 30 分鐘消除冷卻券`}">送券</button>`;
+}
+function ticketLine() {
+  if (!cloud.canUseEnergy()) return '';
+  const t = cloud.ticket;
+  if (!t) return '<div class="tickets">冷卻券讀取中…</div>';
+  return `<div class="tickets"><b>我的冷卻券 ${t.count} 張</b>${t.count ? `・最近 ${day(t.next)} 到期` : ''}<small>${t.sentToday ? '今天已送出 1 張，明天再送' : '每天可以送同事 1 張，每張保留 7 天'}</small></div>`;
+}
+const lobby = ranked => `<header><b>大廳</b>目前排名</header>${ticketLine()}<div class="row">${ranked.map(p => `<div class="seat">${person({ ...p, note: `第 ${p.stage.no} 關` })}${gift(p)}</div>`).join('')}</div>`;
 
 // 版面：高度單位 px，左右用百分比。蛇行幅度不固定，看起來比較自然
 const xOf = n => Math.round(50 + 26 * Math.sin(n * 1.15) + 5 * Math.sin(n * .47));
@@ -124,6 +137,7 @@ function draw(scroll) {
   const mine = ranked.find(p => p.name === me);
   const hall = $('lobby');   // 先畫大廳：它的高度會影響地圖要捲到哪裡
   if (hall) { hall.hidden = !ranked.length; hall.innerHTML = lobby(ranked); }
+  if (!cloud.ticket && cloud.canUseEnergy() && !asked) { asked = true; cloud.tickets('status').catch(() => { asked = false; }); }
   $('myRank').textContent = note(mine);
   $('whoami').innerHTML = `<img src="${face(me || GHOST)}" alt="">${me ? `我是 ${me}` : '訪客'}`;
   if (!scroll) { $('tower').scrollTop = keep; return; }
@@ -152,6 +166,17 @@ export function openHome(state) {
   sync(state);
   $('bStart').focus();
 }
+let asked = false;
+cloud.onTicket(() => { if (shown && $('home').open) draw(false); });
+const toastHome = text => { $('myRank').textContent = text; };
+$('lobby')?.addEventListener('click', async e => {
+  const b = e.target.closest('[data-gift]');
+  if (!b || b.disabled) return;
+  const to = b.dataset.gift;
+  b.disabled = true; b.textContent = '送出中…';
+  try { await cloud.tickets('send', { to }); toastHome(`已送 ${to} 一張 30 分鐘消除冷卻券`); }
+  catch (err) { await cloud.tickets('status').catch(() => {}); toastHome(err.message || '送不出去，請稍後再試'); }
+});
 let first = true;
 onRanks(() => { if (shown && $('home').open) { draw(first); first = false; } });
 $('home').addEventListener('cancel', e => e.preventDefault());

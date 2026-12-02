@@ -106,6 +106,14 @@ const gen = s => s.cells.findIndex(c => c?.gen);
   assert(G.buyCooldown(s, at, 0)); assert.equal(s.coins, 600 - G.COOL_PRICE); assert.equal(G.genStatus(s.cells[i], 0).left, G.GEN_CAP[0]);
   s.cells[i].readyAt = 60000; assert.equal(G.buyCooldown(s, at, 0), false); assert.equal(s.coins, 100);   // 金幣不夠
 }
+{ // 冷卻券：縮短 30 分鐘，不到 30 分鐘就解除；沒在冷卻不作用
+  const s = G.newGame(Math.random, 0), i = s.cells.findIndex(c => c?.gen), at = { a: 'cell', i };
+  assert.equal(G.useTicket(s, at, 0), false);
+  s.cells[i].used = G.GEN_CAP[0]; s.cells[i].readyAt = 10 * 60000;
+  assert.equal(G.useTicket(s, at, 0), 'cleared'); assert.equal(s.cells[i].readyAt, undefined); assert.equal(G.genStatus(s.cells[i], 0).left, G.GEN_CAP[0]);
+  s.cells[i].used = G.GEN_CAP[0]; s.cells[i].readyAt = G.GEN_COOL_MS[0];   // 剛好 30 分鐘
+  assert.equal(G.useTicket(s, at, 0), 'cleared');
+}
 { // 產生器冷卻
   const s = G.newGame(Math.random, 0), i = s.cells.findIndex(c => c?.gen);
   s.energy = 100;

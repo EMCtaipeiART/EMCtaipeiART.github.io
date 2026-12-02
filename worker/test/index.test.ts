@@ -5463,6 +5463,39 @@ describe('平台幣', () => {
     expect(await api({ action: 'officeMergeSave', op: 'load' }, who)).toMatchObject({ rev: 3, state: { ver: 2, done: 4 } });
   });
 
+  it('翻身記冷卻券：每天只能送 1 張、保存 7 天、用掉不重複扣', async () => {
+    const giver = await seedDesigner('ticketg@emctaipei.test', 'Leona');
+    const taker = await seedDesigner('tickett@emctaipei.test', '余采馨');
+    const send = (to: string, token = giver) => api({ action: 'officeMergeTicket', op: 'send', to }, token);
+    const use = (id: string) => api({ action: 'officeMergeTicket', op: 'use', useId: id }, taker);
+    expect(await api({ action: 'officeMergeTicket', op: 'status' })).toMatchObject({ ok: false });
+    expect(await send('Leona')).toMatchObject({ ok: false });   // 不能送自己
+    expect(await send('不存在的人')).toMatchObject({ ok: false });
+    expect(await send('余采馨')).toMatchObject({ ok: true, sentToday: true });
+    expect(await send('Anna')).toMatchObject({ ok: false });     // 同一天第二張
+    expect(await api({ action: 'officeMergeTicket', op: 'status' }, giver)).toMatchObject({ sentToday: true, count: 0 });
+    const status = await api({ action: 'officeMergeTicket', op: 'status' }, taker) as unknown as { count: number; next: number; minutes: number };
+    expect(status).toMatchObject({ count: 1, minutes: 30 });
+    expect(status.next).toBeGreaterThan(Date.now() + 6.9 * 86_400_000);
+    // 隔天（把「最後送出日」改成昨天）可以再送，收到的券累積
+    const stub = env.DATABASE_COORDINATOR.getByName('primary') as DurableObjectStub<DatabaseCoordinator>;
+    const sql = (fn: (sql: SqlStorage) => void) => runInDurableObject(stub, async (_instance, state) => { fn(state.storage.sql); });
+    await sql(q => { q.exec("UPDATE pixel_office_settings SET value = ? WHERE key = 'merge-ticket-day:Leona'", JSON.stringify({ day: '2000-01-01' })); });
+    expect(await send('余采馨')).toMatchObject({ ok: true });
+    expect(await api({ action: 'officeMergeTicket', op: 'status' }, taker)).toMatchObject({ count: 2 });
+    // 使用：同一個編號重送不會多扣；沒有券就不能用
+    const id = uuid();
+    expect(await use(id)).toMatchObject({ ok: true, used: true, count: 1 });
+    expect(await use(id)).toMatchObject({ ok: true, used: true, count: 1 });
+    expect(await use(uuid())).toMatchObject({ ok: true, count: 0 });
+    expect(await use(uuid())).toMatchObject({ ok: false });
+    expect(await use('bad')).toMatchObject({ ok: false });
+    // 過期作廢：把收到的券的到期時間改成過去
+    expect(await send('Anna', await seedDesigner('tickete@emctaipei.test', 'Noise'))).toMatchObject({ ok: true });
+    await sql(q => { q.exec("UPDATE pixel_office_settings SET value = ? WHERE key = 'merge-ticket:Anna'", JSON.stringify({ list: [{ id: 'x', from: 'Noise', exp: Date.now() - 1 }] })); });
+    expect(await api({ action: 'officeMergeTicket', op: 'status' }, await seedDesigner('ticketa@emctaipei.test', 'Anna'))).toMatchObject({ count: 0 });
+  });
+
   it('翻身記能量：撿地上道具 +1、領取不重複、平台幣 15 點換 100 能量', async () => {
     const who = await seedDesigner('mergee@emctaipei.test', 'Amber');
     const admin = await login();
