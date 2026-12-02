@@ -146,3 +146,11 @@
 6. 回報完成與未完成的項目。公開儲存庫的 Git 歷史清理不在「對齊」範圍，另外討論。
 
 部署 Worker 需要已登入 Cloudflare 的電腦（目前是 Windows 那台）；在沒有登入的電腦上做不了第 5 步的部署就明說。
+
+## 雲端與本機分工（2026-12-02 使用者定的）
+- 以**雲端（claude.ai/code，手機即可）為主、本機為備援**。雲端工作階段不需要使用者的電腦開著。
+- 網站與 Worker 都是「推到 `main` 就自動上線」：Pages 由 `site-pages.yml` 部署，Worker 由 `.github/workflows/deploy-worker.yml`（`worker/` 有變動就型別檢查後 `wrangler deploy`，也可在 Actions 頁手動觸發）。需要 GitHub Secrets `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`（已設定、手動部署成功）。**不要把這兩個值寫進任何檔案或對話。**
+- 雲端可做：前台、元宇宙、小遊戲、Worker 程式、文件、一般測試、記 `MAINTENANCE_LOG.md`。改 Worker 先跑 `cd worker && node node_modules/vitest/vitest.mjs run` 與 `tsc --noEmit` 再推，因為自動部署沒有人工確認步驟。
+- 仍要在本機／公司 iMac 做：NAS 監看程式發布（`node scripts/publish_nas_update.mjs`）、真機觸控與縮放實測、Higgsfield／Codex 畫圖、`wrangler secret put`（雲端沒有 Cloudflare 登入）、私有資料庫 `emc-design-data`（雲端環境要先加入該 repo 才能碰）。
+- 避免兩邊互蓋：開工前先 `git pull`（或 fetch 後從 `origin/main` 工作），收工前一定 push；本機主目錄停在 `codex/character-studio-backup` 時不要直接在那裡改 `main` 的東西。有大改動時回本機 `git pull` 一次確認沒有衝突。
+- 雲端工作階段的容器閒置會被回收，改完要 commit＋push 才不會遺失。雲端的開發分支（`claude/...`）只是暫存，上線要推 `main`；使用者已授權照「commit 後直接 push」處理，仍不 force push。
