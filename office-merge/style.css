@@ -347,3 +347,11 @@ dialog.scene::backdrop{background:linear-gradient(rgba(20,12,30,.55),rgba(20,12,
 .tip-card small{margin-right:auto;font-size:11px;opacity:.6}
 .tip-card .skip{border:0;background:none;padding:4px;color:#8a6a45;font-size:12px;text-decoration:underline}
 .tip-card .next{padding:5px 18px;border-radius:99px;border:2px solid #fff;background:linear-gradient(#7eea6b,#2fae3b);box-shadow:0 3px 0 #1d7a27;color:#fff;font-size:14px}
+
+/* 大廳：冷卻券 */
+.tickets{margin:6px auto 0;padding:3px 10px;max-width:330px;border-radius:12px;background:#fff;border:2px solid #d9a560;font-size:12px;line-height:17px;color:var(--brown)}
+.tickets small{display:block;font-size:10px;opacity:.7}
+.lobby .seat{display:grid;justify-items:center;gap:2px}
+.lobby .gift{min-width:44px;padding:0 8px;height:20px;border-radius:99px;border:2px solid #fff;background:linear-gradient(#5cc7ff,#2f9bf0);color:#fff;font-size:11px;line-height:16px;cursor:pointer}
+.lobby .gift:disabled{background:#c8d2db;color:#7b8794;cursor:default}
+@media (max-width:700px){.lobby .gift{height:18px;font-size:10px;line-height:14px}}

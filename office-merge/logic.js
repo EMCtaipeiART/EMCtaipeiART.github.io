@@ -295,6 +295,16 @@ export function skipCooldown(state, from, now = Date.now()) {
   delete g.readyAt; delete g.used;
   return true;
 }
+// 冷卻券（同事送的，後端管每日 1 張與 7 天效期）：縮短 30 分鐘的冷卻，剩不到就直接解除。回傳 'cleared'／'reduced'／false
+export const TICKET_MS = 30 * 60000;
+export function useTicket(state, from, now = Date.now()) {
+  const g = area(state, from.a)[from.i];
+  const wait = g?.gen ? genStatus(g, now).wait : 0;
+  if (!wait) return false;
+  if (wait <= TICKET_MS) { delete g.readyAt; delete g.used; return 'cleared'; }
+  g.readyAt = now + wait - TICKET_MS;
+  return 'reduced';
+}
 export function buyCooldown(state, from, now = Date.now()) {
   if (state.coins < COOL_PRICE || !skipCooldown(state, from, now)) return false;
   state.coins -= COOL_PRICE;

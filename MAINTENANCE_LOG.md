@@ -4710,3 +4710,8 @@ Added MAINTENANCE_MODE to freeze primary GitHub data writes and defer audit, bac
 ## 2026-12-02 元宇宙：在座不顯示狀態
 
 狀態是「在座」時，名牌、左上角、角色卡都不再顯示狀態文字；用餐、下班、會議等其他狀態照常顯示。
+
+## 2026-12-02 辦公室翻身記：同事互送「30 分鐘消除冷卻券」
+- 大廳每位同事旁多了「送券」鈕：每人每天最多送 1 張（台北時間換日），收到的券可累積，每張保留 7 天，過期作廢。大廳上方顯示自己持有幾張與最近到期日；今天送過就停用並說明。
+- 使用：點正在冷卻的產生器 → 「解除冷卻」面板最上面「用 1 張券消除 30 分鐘冷卻」（目前冷卻剛好 30 分鐘，等於直接解除）。
+- 後端 `officeMergeTicket`（`worker/src/database-coordinator.ts`）在伺服器驗證登入、每日 1 張、7 天效期與重複使用；資料在 Durable Object，不寫 GitHub。Worker 測試與 `office-merge/test.mjs` 已補。細節見 `office-merge/README.md`。

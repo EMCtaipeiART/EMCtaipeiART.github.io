@@ -86,6 +86,18 @@ export async function syncDex(seen, keepalive = false) {
   } catch (e) { return 0; } finally { dexBusy = false; }
 }
 
+// 冷卻券：送同事、查持有、使用。後端驗證每天 1 張與 7 天效期（action: officeMergeTicket）
+export let ticket = null;   // 最近一次的狀態：{ count, next, sentToday, minutes }
+const ticketListeners = new Set();
+export const onTicket = fn => ticketListeners.add(fn);
+export async function tickets(op, extra = {}) {
+  const d = await post({ action: 'officeMergeTicket', op, ...extra });
+  if (d.name !== me) throw Object.assign(new Error(`目前登入的是 ${d.name}，和遊戲人物 ${me} 不同`), { refused: true });
+  ticket = d;
+  ticketListeners.forEach(fn => fn());
+  return d;
+}
+
 let ranks = {};
 export let status = API ? 'loading' : 'off';   // loading | ok | error | off
 const listeners = new Set();

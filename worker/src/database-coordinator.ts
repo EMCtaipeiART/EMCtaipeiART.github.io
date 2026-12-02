@@ -45,6 +45,9 @@ const OFFICE_MERGE_NAMES = ['Amber', 'Anna', 'Leona', 'Machi', 'Noise', '余采�
 const OFFICE_MERGE_ENERGY_PRICE = 15;        // 平台幣
 const OFFICE_MERGE_ENERGY_AMOUNT = 100;      // 換到的能量
 const OFFICE_MERGE_COOL_PRICE = 5;           // 平台幣：解除一台產生器的冷卻
+const OFFICE_MERGE_TICKET_MS = 7 * 86_400_000;   // 冷卻券保存 7 天
+const OFFICE_MERGE_TICKET_MINUTES = 30;          // 一張券消除的冷卻時間
+const OFFICE_MERGE_TICKET_CAP = 200;             // 一個人最多同時持有幾張（防塞爆儲存）
 const OFFICE_MERGE_SAVE_LIMIT = 40_000;         // 一份存檔最多幾個字（正常約 4,000）
 const OFFICE_MERGE_FUN_ENERGY: Record<string, number> = { 'd:': 1, 'p:': 2 };   // 元宇宙：撿地上道具、清大便回饋的能量
 const OFFICE_MERGE_PICKUPS_PER_DAY = 300;    // 撿道具＋清大便回饋能量的每日上限（防灌點）
@@ -3112,6 +3115,54 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     return { ok: true, action: 'officeMergeEnergy', name, claimed, pending: this.officeMergeEnergyRead(name).pending, wallet: Boolean(holder), balance: holder ? tenthsToCoins(this.coinBalance(holder)) : 0, price: OFFICE_MERGE_ENERGY_PRICE, amount: OFFICE_MERGE_ENERGY_AMOUNT, coolPrice: OFFICE_MERGE_COOL_PRICE } as ApiResult;
   }
 
+  /** 「辦公室翻身記」30 分鐘消除冷卻券：同事之間互送。要登入。每人每天（台北換日）最多送 1 張；收到的券每張保存 7 天，過期作廢。
+   *  op:'status' 查持有；op:'send'（to）送給別人；op:'use'（useId）用掉一張（先用快到期的），同一個 useId 重送不會再扣。
+   *  存 pixel_office_settings 的 merge-ticket:<名字>（持有）與 merge-ticket-day:<名字>（最後送出日），讀寫之間沒有 await，不會重複送。 */
+  private officeMergeTicket(payload: ApiPayload, database: DatabaseSnapshot, session: SessionRecord | null): ApiResult {
+    const current = this.requireSession(session);
+    const name = this.officeMergeName(database, current);
+    if (!name) throw new Error('這個帳號沒有對應的遊戲人物');
+    const sql = this.ctx.storage.sql, now = Date.now();
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date(now));
+    const read = (key: string): Row => {
+      const row = sql.exec<{ value: string }>('SELECT value FROM pixel_office_settings WHERE key = ?', key).toArray()[0];
+      try { return asRow(JSON.parse(row?.value || '{}')); } catch { return {}; }
+    };
+    const write = (key: string, value: object) => sql.exec('INSERT INTO pixel_office_settings(key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', key, JSON.stringify(value), now);
+    type Ticket = { id: string; from: string; exp: number };
+    const held = (who: string): { list: Ticket[]; used: string[] } => {
+      const v = read('merge-ticket:' + who);
+      const list = (Array.isArray(v.list) ? v.list as Ticket[] : []).filter(t => t && Number(t.exp) > now).sort((a, b) => a.exp - b.exp);
+      return { list, used: Array.isArray(v.used) ? v.used.map(String) : [] };
+    };
+    const op = text(payload.op);
+    let used = false;
+    if (op === 'send') {
+      const to = text(payload.to);
+      if (!OFFICE_MERGE_NAMES.includes(to)) throw new Error('找不到這位同仁');
+      if (to === name) throw new Error('不能送給自己');
+      if (text(read('merge-ticket-day:' + name).day) === day) throw new Error('今天已經送過了，明天再送吧');
+      const target = held(to);
+      if (target.list.length >= OFFICE_MERGE_TICKET_CAP) throw new Error('對方持有的券太多了');
+      target.list.push({ id: crypto.randomUUID(), from: name, exp: now + OFFICE_MERGE_TICKET_MS });
+      write('merge-ticket:' + to, target);
+      write('merge-ticket-day:' + name, { day });
+    } else if (op === 'use') {
+      const id = text(payload.useId);
+      if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error('缺少使用編號');
+      const mine = held(name);
+      if (!mine.used.includes(id)) {
+        if (!mine.list.length) throw new Error('沒有可用的冷卻券');
+        mine.list.shift();
+        mine.used = [...mine.used, id].slice(-20);
+        write('merge-ticket:' + name, mine);
+      }
+      used = true;
+    } else if (op !== 'status') throw new Error('不支援的操作');
+    const mine = held(name);
+    return { ok: true, action: 'officeMergeTicket', name, used, count: mine.list.length, next: mine.list[0]?.exp ?? 0, sentToday: text(read('merge-ticket-day:' + name).day) === day, minutes: OFFICE_MERGE_TICKET_MINUTES } as ApiResult;
+  }
+
   /** 「辦公室翻身記」雲端存檔：整份遊戲進度，換裝置接著玩。要登入，只能讀寫自己的。存 pixel_office_settings 的 merge-save:<名字>，不寫 GitHub。
    *  op:'load' 讀取；op:'save' 帶 baseRev（上次同步到的版本）。版本對不上代表別台裝置存過了：不覆蓋，回傳雲端那份讓遊戲決定。 */
   private officeMergeSave(payload: ApiPayload, database: DatabaseSnapshot, session: SessionRecord | null): ApiResult {
@@ -6149,6 +6200,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       if (action === 'personaAvatarSnapshot') return this.personaAvatarSnapshot(payload, database, session);
       if (action === 'officeMergeSave') return this.officeMergeSave(payload, database, session);
       if (action === 'officeMergeEnergy') return await this.officeMergeEnergy(payload, database, session);
+      if (action === 'officeMergeTicket') return this.officeMergeTicket(payload, database, session);
       if (action === 'pixelOfficePunish') return await this.pixelOfficePunish(payload, database, session);
       if (action === 'coinTransfer') return await this.coinTransfer(payload, database, session);
       if (action === 'coinReserve') return await this.coinReserve(payload, database, session);
