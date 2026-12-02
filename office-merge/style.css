@@ -356,3 +356,7 @@ dialog.scene::backdrop{background:linear-gradient(rgba(20,12,30,.55),rgba(20,12,
 .lobby .gift.sent{min-width:56px}
 .lobby .gift:disabled{background:#c8d2db;color:#7b8794;cursor:default}
 @media (max-width:700px){.lobby .gift{height:18px;font-size:10px;line-height:14px}}
+
+/* 高階機台連點 ×2 ×4 */
+.multi{flex:none;min-width:38px;padding:4px 6px;border-radius:12px;border:2px solid #fff;background:linear-gradient(#5cc7ff,#2f9bf0);box-shadow:0 3px 0 #1b6fb3;color:#fff;font-size:14px;line-height:1.2;text-shadow:0 1px 0 #1b6fb3;cursor:pointer}
+.multi+.multi{margin-left:4px}

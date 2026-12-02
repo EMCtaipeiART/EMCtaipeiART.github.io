@@ -45,6 +45,8 @@ export const BONUS_GENS = [[8, 'i'], [12, 'm'], [16, 'd'], [20, 'w'], [30, 's'],
 export const GEN_COOL_MS = [30, 30, 30].map(min => min * 60000);
 // 這一級產生器的能力：冷卻前可點幾次、掉出第 2 階以上的機率（%）
 export const genPerk = lv => ({ cap: GEN_CAP[lv - 1], high: Math.round((1 - DROPS[lv - 1][0]) * 100) });
+// 高階機台的連點：機台 2 級可 ×2、3 級可 ×2 與 ×4（每個物品照樣花 1 點能量、算 1 次，只是少點幾下）
+export const multiTaps = lv => lv >= 3 ? [2, 4] : lv >= 2 ? [2] : [];
 // 這台產生器現在剩幾次、還要冷卻多久
 export function genStatus(g, now = Date.now()) {
   const cap = GEN_CAP[g.lv - 1], full = GEN_COOL_MS[g.lv - 1];

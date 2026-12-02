@@ -114,6 +114,7 @@ const gen = s => s.cells.findIndex(c => c?.gen);
   s.cells[i].used = G.GEN_CAP[0]; s.cells[i].readyAt = G.GEN_COOL_MS[0];   // 剛好 30 分鐘
   assert.equal(G.useTicket(s, at, 0), 'cleared');
 }
+{ assert.deepEqual(G.multiTaps(1), []); assert.deepEqual(G.multiTaps(2), [2]); assert.deepEqual(G.multiTaps(3), [2, 4]); }
 { // 產生器冷卻
   const s = G.newGame(Math.random, 0), i = s.cells.findIndex(c => c?.gen);
   s.energy = 100;

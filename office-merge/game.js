@@ -180,7 +180,7 @@ function renderInfo() {
   // 物品：一顆按鈕告訴你是哪個產生器（哪條圖鑑）生出來的
   const tip = o.gen ? `<span class="tip">${genTip(o)}</span>` : `<button type="button" class="from" id="bFrom" title="看這條圖鑑"><img src="${art(o.line)}" alt=""><span>${G.LINES[o.line].gen}</span>›</button>`;
   $('info').innerHTML = `${o.gen ? `<img src="${img(o)}" alt="">` : ''}<div class="txt"><b>${o.gen ? `${G.LINES[o.line].gen} 圖鑑Lv.${G.rankOf(state, o.line)}` : G.nameOf(o)}</b>${tip}</div>` +
-    (o.gen ? G.genStatus(o).wait ? '<button type="button" class="unfreeze" id="bCool">解除<br>冷卻</button>' : '' : `<button type="button" class="sell" id="bSell">出售<span>${coin()}${G.value(o.lv)}</span></button>`);
+    (o.gen ? G.genStatus(o).wait ? '<button type="button" class="unfreeze" id="bCool">解除<br>冷卻</button>' : G.multiTaps(o.lv).map(n => `<button type="button" class="multi" data-multi="${n}">×${n}</button>`).join('') : `<button type="button" class="sell" id="bSell">出售<span>${coin()}${G.value(o.lv)}</span></button>`);
 }
 
 let toastTimer;
@@ -517,19 +517,24 @@ function onUp(e) {
   render();
 }
 
-function tap(p) {
+function tap(p, times = 1) {
   const o = at(p);
   sel = { a: p.a, i: p.i };
-  let born = null;
+  const born = [];
   if (o.gen && p.a === 'cell') {
-    const res = G.spawn(state, p.i);
-    if (res.cooling) { audio.play('no'); toast(`${G.LINES[o.line].gen}冷卻中，${clock(res.cooling)} 後可以再點`); }
-    else if (res.tired) { audio.play('no'); toast(`能量用完了！${clock(G.nextEnergyIn(state))} 後回 1 點`); energyPanel(); }
-    else if (res.full) { audio.play('no'); toast('棋盤滿了！合成或賣掉一些物品'); }
-    else { born = res.at; audio.play('pop'); save(); }
+    for (let n = 0; n < times; n++) {
+      const res = G.spawn(state, p.i);
+      if (res.at !== undefined) { born.push(res.at); continue; }
+      if (res.cooling) { if (!born.length) { audio.play('no'); toast(`${G.LINES[o.line].gen}冷卻中，${clock(res.cooling)} 後可以再點`); } }
+      else if (res.tired) { audio.play('no'); toast(`能量用完了！${clock(G.nextEnergyIn(state))} 後回 1 點`); if (!born.length) energyPanel(); }
+      else if (res.full) { audio.play('no'); toast('棋盤滿了！合成或賣掉一些物品'); }
+      break;
+    }
+    if (born.length) { audio.play('pop'); save(); }
   }
   render();
-  if (born !== null) { popOut(p.i, born); navigator.vibrate?.(8); tutorialEvent('spawn'); }
+  born.forEach((to, k) => setTimeout(() => popOut(p.i, to), k * 110));
+  if (born.length) { navigator.vibrate?.(8); tutorialEvent('spawn'); }
 }
 
 for (const id of ['board', 'slots']) $(id).addEventListener('pointerdown', onDown);
@@ -539,6 +544,8 @@ addEventListener('pointercancel', onUp);
 
 $('info').addEventListener('click', e => {
   if (sel && e.target.closest('#bCool')) { coolPanel(sel); return; }
+  const multi = e.target.closest('[data-multi]');
+  if (sel && multi) { const o = at(sel); if (o?.gen && sel.a === 'cell') tap({ ...sel }, Number(multi.dataset.multi)); return; }
   if (sel && e.target.closest('#bFrom')) { const item = at(sel); chainPanel(item.line, item.lv, true); return; }
   if (!e.target.closest('#bSell') || !sel) return;
   const o = at(sel);
