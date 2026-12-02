@@ -4799,3 +4799,6 @@ Added MAINTENANCE_MODE to freeze primary GitHub data writes and defer audit, bac
 ## 2026-12-02 CLAUDE.md 補上雲端與本機分工
 
 Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節說明：日常以雲端（手機）為主、本機為備援，哪些事雲端能做、哪些仍要本機或公司 iMac，以及避免兩邊互相蓋掉的習慣。只動文件，沒有改程式。
+
+## 2026-12-02 管理者後台切換分頁加速（json_database_admin.html）
+- 操作紀錄、權限總覽、狀態與心跳診斷、小幫手四個分頁改為「有上次載入資料就直接秒開畫面，同時在背景靜默更新最新資料」，避免每次切換分頁都要清空重等約 1 秒；背景請求回來時若已切換到其他分頁也不會蓋掉目前畫面。

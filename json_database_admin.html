@@ -1679,9 +1679,11 @@
       leaveCoin();auditMode=true;renderTabs();
       $('tableTitle').textContent='操作紀錄';$('tableSubtitle').textContent='案件狀態與欄位變更、權限變更、登入、寄信的稽核紀錄';
       $('currentTable').textContent='操作紀錄';$('add').hidden=true;$('pageSizeWrap').hidden=true;$('footer').hidden=true;$('databaseFilters').hidden=true;toolChrome();
-      $('view').innerHTML='<div class="notice">正在讀取操作紀錄...</div>';
-      try{const data=await request('',{method:'POST',body:JSON.stringify({action:'listAuditLog',limit:2000})});auditRows=Array.isArray(data.rows)?data.rows:[];note('已讀取操作紀錄');renderAudit()}
-      catch(error){$('view').innerHTML='';note(`讀取操作紀錄失敗：${error.message||error}`,'error')}
+      const hasCached=Array.isArray(auditRows)&&auditRows.length>0;
+      if(hasCached){renderAudit();note('已顯示上次紀錄，背景更新中...')}
+      else{$('view').innerHTML='<div class="notice">正在讀取操作紀錄...</div>'}
+      try{const data=await request('',{method:'POST',body:JSON.stringify({action:'listAuditLog',limit:2000})});auditRows=Array.isArray(data.rows)?data.rows:[];if(auditMode&&auditView==='audit'){note('已讀取操作紀錄');renderAudit()}}
+      catch(error){if(auditMode&&auditView==='audit'){if(!hasCached)$('view').innerHTML='';note(`讀取操作紀錄失敗：${error.message||error}`,'error')}}
     }
     const PERM_PAGE_LABEL={request:'需求單',dashboard:'設計師看板',archive:'封存頁',database_admin:'資料庫後台',media_admin:'媒體後台',avatar_upload:'頭像上傳'};
     const PERM_CAP_LABEL={'request.create':'新增需求','request.edit':'編輯案件','request.status':'改狀態','request.delete':'刪除案件','request.export':'匯出','request.mail':'發信','modification.create':'提修改','modification.confirm':'確認修改','project.create':'建專案','designer.settings':'設計師設定','profile.edit':'個人資料','media.manage':'媒體管理','reel.interact':'互動','issue.report':'回報問題','issue.manage':'處理問題','archive.edit':'編輯封存','database.manage':'資料庫管理'};
@@ -1732,9 +1734,11 @@
       rememberAdminTool('diag');leaveCoin();auditMode=true;auditView='diag';renderTabs();
       $('tableTitle').textContent='狀態與心跳診斷';$('tableSubtitle').textContent='頭像上的人物狀態是誰、依據什麼設定的，以及每位設計師電腦的心跳（每 30 秒自動更新）';
       $('currentTable').textContent='狀態來源診斷';$('add').hidden=true;$('pageSizeWrap').hidden=true;$('footer').hidden=true;$('databaseFilters').hidden=true;toolChrome();
-      $('view').innerHTML='<div class="notice">正在讀取狀態來源...</div>';
-      try{diagData=await request('',{method:'POST',body:JSON.stringify({action:'pixelOfficeDiagnose'})});note('已讀取狀態來源');renderDiag();clearInterval(window.__diagTimer);window.__diagTimer=setInterval(()=>{if(auditMode&&auditView==='diag'&&!document.hidden)request('',{method:'POST',body:JSON.stringify({action:'pixelOfficeDiagnose'})}).then(d=>{if(auditMode&&auditView==='diag'){diagData=d;renderDiag()}}).catch(()=>{})},30000)}
-      catch(error){$('view').innerHTML='';note('讀取狀態來源失敗：'+(error.message||error),'error')}
+      const hasCached=Boolean(diagData);
+      if(hasCached){renderDiag();note('已顯示上次狀態，背景更新中...')}
+      else{$('view').innerHTML='<div class="notice">正在讀取狀態來源...</div>'}
+      try{diagData=await request('',{method:'POST',body:JSON.stringify({action:'pixelOfficeDiagnose'})});if(auditMode&&auditView==='diag'){note('已讀取狀態來源');renderDiag()}clearInterval(window.__diagTimer);window.__diagTimer=setInterval(()=>{if(auditMode&&auditView==='diag'&&!document.hidden)request('',{method:'POST',body:JSON.stringify({action:'pixelOfficeDiagnose'})}).then(d=>{if(auditMode&&auditView==='diag'){diagData=d;renderDiag()}}).catch(()=>{})},30000)}
+      catch(error){if(auditMode&&auditView==='diag'){if(!hasCached)$('view').innerHTML='';note('讀取狀態來源失敗：'+(error.message||error),'error')}}
     }
     /* 小幫手（機器人）：用量、問答紀錄、使用者回饋（資料在 Worker 的 Durable Object，不在案件資料庫） */
     var asData={usage:null,logs:null,gaps:null,notes:null,form:null,trial:null,trialQ:'',days:7,filter:'',gapFilter:'open',loading:false};
@@ -1750,21 +1754,27 @@
       if(auditView==='diag')return showDiag();
     }
     async function showAssistant(days){
+      const sameDays=!days||days===asData.days;
       rememberAdminTool('assistant');leaveCoin();auditMode=true;auditView='assistant';if(days)asData.days=days;renderTabs();
       $('tableTitle').textContent='小幫手（機器人）';$('tableSubtitle').textContent='用量、使用者問了什麼、回答得好不好；資料存在後端，保留 180 天';
       $('currentTable').textContent='小幫手（機器人）';$('add').hidden=true;$('pageSizeWrap').hidden=true;$('footer').hidden=true;$('databaseFilters').hidden=true;toolChrome();
-      $('view').innerHTML='<div class="notice">正在讀取小幫手的紀錄...</div>';
+      const hasCached=Boolean(sameDays&&asData.usage);
+      if(hasCached){renderAssistant();note('已顯示上次紀錄，背景更新中...')}
+      else{$('view').innerHTML='<div class="notice">正在讀取小幫手的紀錄...</div>'}
       try{
+        const reqDays=asData.days;
         const [usage,logs,gaps,notes]=await Promise.all([
-          request('',{method:'POST',body:JSON.stringify({action:'assistantUsage',days:asData.days})}),
-          request('',{method:'POST',body:JSON.stringify({action:'assistantLogs',days:asData.days,limit:500})}),
+          request('',{method:'POST',body:JSON.stringify({action:'assistantUsage',days:reqDays})}),
+          request('',{method:'POST',body:JSON.stringify({action:'assistantLogs',days:reqDays,limit:500})}),
           request('',{method:'POST',body:JSON.stringify({action:'assistantGaps'})}),
           request('',{method:'POST',body:JSON.stringify({action:'assistantNotes'})})
         ]);
-        asData.usage=usage;asData.logs=logs;asData.gaps=gaps;asData.notes=notes;note('已讀取小幫手的紀錄');renderAssistant();
+        if(reqDays!==asData.days)return;
+        asData.usage=usage;asData.logs=logs;asData.gaps=gaps;asData.notes=notes;
+        if(auditMode&&auditView==='assistant'){note('已讀取小幫手的紀錄');renderAssistant()}
       }catch(error){
         const unknown=/Unknown action/i.test(String(error.message||error));
-        $('view').innerHTML='';note(unknown?'後端還沒部署小幫手的紀錄功能（需要 wrangler deploy）':`讀取小幫手紀錄失敗：${error.message||error}`,'error');
+        if(auditMode&&auditView==='assistant'){if(!hasCached)$('view').innerHTML='';note(unknown?'後端還沒部署小幫手的紀錄功能（需要 wrangler deploy）':`讀取小幫手紀錄失敗：${error.message||error}`,'error')}
       }
     }
     function asMatches(e,filter){
@@ -1920,9 +1930,11 @@
       rememberAdminTool('perm');leaveCoin();auditMode=true;auditView='perm';renderTabs();
       $('tableTitle').textContent='權限總覽';$('tableSubtitle').textContent='每個帳號實際生效的頁面與功能權限';
       $('currentTable').textContent='權限總覽';$('add').hidden=true;$('pageSizeWrap').hidden=true;$('footer').hidden=true;$('databaseFilters').hidden=true;toolChrome();
-      $('view').innerHTML='<div class="notice">正在讀取權限總覽...</div>';
-      try{permData=await request('',{method:'POST',body:JSON.stringify({action:'listPermissionOverview'})});note('已讀取權限總覽');renderPerm()}
-      catch(error){$('view').innerHTML='';note('讀取權限總覽失敗：'+(error.message||error),'error')}
+      const hasCached=Boolean(permData);
+      if(hasCached){renderPerm();note('已顯示上次權限，背景更新中...')}
+      else{$('view').innerHTML='<div class="notice">正在讀取權限總覽...</div>'}
+      try{permData=await request('',{method:'POST',body:JSON.stringify({action:'listPermissionOverview'})});if(auditMode&&auditView==='perm'){note('已讀取權限總覽');renderPerm()}}
+      catch(error){if(auditMode&&auditView==='perm'){if(!hasCached)$('view').innerHTML='';note('讀取權限總覽失敗：'+(error.message||error),'error')}}
     }
     $('tabs').addEventListener('click',event=>{if(event.target.closest('[data-audit]'))showAudit();else if(event.target.closest('[data-assistant]'))showAssistant();else if(event.target.closest('[data-perm]'))showPerm();else if(event.target.closest('[data-backup]'))showBackup();else if(event.target.closest('[data-diag]'))showDiag();});
     $('view').addEventListener('change',event=>{if(auditMode&&event.target.id==='auditKind'){auditKind=event.target.value;renderAudit()}});
