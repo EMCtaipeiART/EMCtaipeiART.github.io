@@ -52,6 +52,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .p1 header,.cp-admin header{background:repeating-linear-gradient(135deg,#1fa84a 0 14px,#2dbf5a 14px 28px)}
 .p2 header{background:repeating-linear-gradient(135deg,#d99a1a 0 14px,#f2b52c 14px 28px)}
 .p3 header{background:repeating-linear-gradient(135deg,#12917f 0 14px,#1db39c 14px 28px)}
+.pa1 header{background:repeating-linear-gradient(135deg,#c0392b 0 14px,#dd4b3b 14px 28px)}.pa2 header{background:repeating-linear-gradient(135deg,#d99a1a 0 14px,#f2b52c 14px 28px)}.pa3 header{background:repeating-linear-gradient(135deg,#7a4fd6 0 14px,#9166ea 14px 28px)}.pa4 header{background:repeating-linear-gradient(135deg,#12917f 0 14px,#1db39c 14px 28px)}
+.cp-adm-grid .cp-panel>:not(header){margin:8px 12px 0!important}.cp-adm-grid .cp-panel>:last-child{margin-bottom:10px!important}
 .cp-panel>:not(header){margin:12px 14px 0}.cp-panel>:last-child{margin-bottom:14px}
 .cp-panel h4,.cp-card h4{margin:6px 0 0;font-size:12px;color:var(--yellow);font-weight:700}
 .cp-cur{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.14)}
@@ -285,7 +287,7 @@ button{font-family:inherit}
 .cp-prev span{font-size:13px!important;padding:5px 11px!important}
 .cp-fold{border-radius:12px;border:2px solid var(--line);background:rgba(4,32,18,.84)}
 .cp-fold summary{padding:7px 12px;font-weight:700;font-size:14px;cursor:pointer}
-.cp-fold .cp-admin{border:0;background:none}.cp-fold .cp-admin>:not(header){margin:0 10px 10px!important}
+.cp-fold .cp-admin{border:0;background:none}.cp-fold .cp-admin>:not(header){margin:0 10px 10px!important}.cp-fold .cp-adm-grid{gap:8px}
 .cp-adm-grid{grid-template-columns:1fr!important}
 .cp-btns{gap:8px!important}.cp-btns button{padding:7px 14px!important;font-size:13px!important}
 .cp-btns .cp-go{padding:8px 28px!important;font-size:15px!important;border-bottom-width:4px!important}
@@ -3325,7 +3327,7 @@ function renderCharPage(force){
     <div class="cp-cols${c === player ? ' solo' : ''}">
       ${c === player ? '' : '<section class="cp-panel p1"><header><h3>心情</h3></header><div class="cp-grid mood" id="cpMood"></div></section>'}
       <div class="cp-stack">
-        ${adminHome ? '<button type="button" id="cpLv" class="qc-s" style="margin:0 0 6px">升級特效（測試）</button>' : ''}${c === player ? '<p class="cp-note" style="margin:0 0 4px">狀態、心情、想說的話：直接點自己的人物就能改。</p>' : `<section class="cp-panel p2"><header><h3>想說的話</h3></header>
+        ${c === player ? '<p class="cp-note" style="margin:0 0 4px">狀態、心情、想說的話：直接點自己的人物就能改。</p>' : `<section class="cp-panel p2"><header><h3>想說的話</h3></header>
           <div class="cp-chat"><form class="cp-chat-in" id="cpForm"><img alt="" src="${c.avatar || ''}"><input id="cpMsg" type="text" maxlength="60" placeholder="說點什麼…" autocomplete="off"><button type="submit" class="send" title="送出">➤</button></form>
             <div class="cp-chips"><button type="button" id="cpClr">清除對話</button></div></div>
         </section>`}
@@ -3345,7 +3347,6 @@ function renderCharPage(force){
   </div>`;
   const mm = radial.querySelector('#cpMood'); if (mm) for (const id of Object.keys(MOOD)) { const b = document.createElement('button'); b.type = 'button'; b.className = c.mood === id ? 'on' : ''; b.innerHTML = '<i>' + iconImg(moodSym[id], 44) + '</i>' + ({happy:'喜', angry:'怒', sad:'哀', joy:'樂'})[id]; b.onclick = () => setOwnMood(id); mm.appendChild(b); }
   if (mm) { const x = document.createElement('button'); x.type = 'button'; x.className = 'clr'; x.innerHTML = '清除心情'; x.onclick = () => setOwnMood(''); mm.appendChild(x); }
-  { const lv = radial.querySelector('#cpLv'); if (lv) lv.onclick = () => { levelUpFx(c); if (c === player) lvBroadcast(1 + Math.floor((stat.found + stat.notes + stat.flush) / 5), true); }; }
   const ta = radial.querySelector('#cpMsg'); if (ta) { ta.value = keepMsg != null ? keepMsg : (c.message || ''); radial.querySelector('#cpForm').onsubmit = e => { e.preventDefault(); setOwnMessage(ta.value.trim()); }; radial.querySelector('#cpClr').onclick = () => { ta.value = ''; setOwnMessage(''); }; }
   radial.querySelector('#cpMusic').value = keepMusic; radial.querySelector('#cpMForm').onsubmit = e => { e.preventDefault(); setOwnMusic(radial.querySelector('#cpMusic').value); };
   const mp = radial.querySelector('#cpMPlay'); if (mp) mp.onclick = () => toggleMusic(c); const mo = radial.querySelector('#cpMOff'); if (mo) mo.onclick = () => stopMusic(); const ms = radial.querySelector('#cpMStop'); if (ms) ms.onclick = clearOwnMusic;
@@ -3358,12 +3359,14 @@ function renderAdmin(){   // 班長工具：上下班（切換＋時段設定合
   const box = radial.querySelector('#cpAdmin'); if (!box) return; const restoreFocus = keepFocus(box);
   const rows = [['dayStart', '上班開始'], ['lunchStart', '午休開始'], ['lunchEnd', '午休結束'], ['workEnd', '下班'], ['overtimeStart', '加班開始']], cfg = hoursCfg || {};
   box.innerHTML = '<div class="cp-adm-grid">' +
-    '<div class="cp-card"><h4>聖誕節場景</h4><div class="cp-adm-now"><span>目前：<b>' + (XMAS_ON ? '開啟中' : '已關閉') + '</b></span><button type="button" class="primary" id="adXmas">' + (XMAS_ON ? '一鍵關閉' : '一鍵開啟') + '</button></div></div>' +
-    '<div class="cp-card"><h4>上下班</h4><div class="cp-adm-now"><span>目前：<b>' + (hoursForce === 'work' ? '全員上班' : hoursForce === 'off' ? '全員下班' : '依時段自動') + '</b></span><button type="button" class="primary" id="adWork">' + (hoursForce === 'work' ? '切換成全員下班' : '切換成全員上班') + '</button></div>' +
+    '<section class="cp-panel pa1"><header><h3>聖誕節場景</h3></header><div class="cp-adm-now"><span>目前：<b>' + (XMAS_ON ? '開啟中' : '已關閉') + '</b></span><button type="button" class="primary" id="adXmas">' + (XMAS_ON ? '一鍵關閉' : '一鍵開啟') + '</button></div></section>' +
+    '<section class="cp-panel pa2"><header><h3>上下班</h3></header><div class="cp-adm-now"><span>目前：<b>' + (hoursForce === 'work' ? '全員上班' : hoursForce === 'off' ? '全員下班' : '依時段自動') + '</b></span><button type="button" class="primary" id="adWork">' + (hoursForce === 'work' ? '切換成全員下班' : '切換成全員上班') + '</button></div>' +
       '<div class="cp-adm-chk"><label class="cp-f"><input type="checkbox" id="fhOn"' + (cfg.enabled !== false ? ' checked' : '') + '> 套用上下班時段規則</label><label class="cp-f"><input type="checkbox" id="fhRooms"' + (cfg.meetingRooms !== false ? ' checked' : '') + '> 行事曆有會議時依會議室入座</label></div>' +
-      '<div class="cp-hrs">' + rows.map(r => '<label class="cp-f"><span>' + r[1] + '</span><input type="number" min="0" max="23" id="fh_' + r[0] + '" value="' + (cfg[r[0]] ?? '') + '"></label>').join('') + '</div><div class="cp-chips"><button type="button" class="primary" id="fhSave">儲存時段</button></div></div>' +
-    '<div class="cp-card"><h4>班長：處罰</h4><label class="cp-f col"><span>對象</span><select id="pnWho">' + [...NAMES, ...extraNames.filter(n => n !== '設計測試組')].map(n => '<option>' + n + '</option>').join('') + '</select></label><label class="cp-f col"><span>原因（最多 30 字）</span><input type="text" id="pnWhy" maxlength="30" placeholder="例如：上班時間遲到"></label>' +
-      '<label class="cp-f col"><span>天數</span><select id="pnDays">' + [1, 2, 3, 5, 7, 14, 30].map(n => '<option value="' + n + '">' + n + ' 天</option>').join('') + '</select></label><div class="cp-chips"><button type="button" class="primary" id="pnGo">處罰</button><button type="button" id="pnOff">解除處罰</button></div></div></div>';
+      '<div class="cp-hrs">' + rows.map(r => '<label class="cp-f"><span>' + r[1] + '</span><input type="number" min="0" max="23" id="fh_' + r[0] + '" value="' + (cfg[r[0]] ?? '') + '"></label>').join('') + '</div><div class="cp-chips"><button type="button" class="primary" id="fhSave">儲存時段</button></div></section>' +
+    '<section class="cp-panel pa3"><header><h3>班長：處罰</h3></header><label class="cp-f col"><span>對象</span><select id="pnWho">' + [...NAMES, ...extraNames.filter(n => n !== '設計測試組')].map(n => '<option>' + n + '</option>').join('') + '</select></label><label class="cp-f col"><span>原因（最多 30 字）</span><input type="text" id="pnWhy" maxlength="30" placeholder="例如：上班時間遲到"></label>' +
+      '<label class="cp-f col"><span>天數</span><select id="pnDays">' + [1, 2, 3, 5, 7, 14, 30].map(n => '<option value="' + n + '">' + n + ' 天</option>').join('') + '</select></label><div class="cp-chips"><button type="button" class="primary" id="pnGo">處罰</button><button type="button" id="pnOff">解除處罰</button></div></section>' +
+    '<section class="cp-panel pa4"><header><h3>升級特效（測試）</h3></header><div class="cp-chips"><button type="button" class="primary" id="adLv">播放升級特效</button></div></section></div>';
+  box.querySelector('#adLv').onclick = () => { const c = pageChar || player; if (!c) return; levelUpFx(c); if (c === player) lvBroadcast(1 + Math.floor((stat.found + stat.notes + stat.flush) / 5), true); };
   box.querySelector('#adXmas').onclick = async () => { const on = !XMAS_ON; try { await adminCall('pixelOfficeXmas', {on}); radialClose(); xmasSync(on); } catch (e) { showQuote('', '切換失敗：' + e.message); } };
   box.querySelector('#adWork').onclick = async () => { const mode = hoursForce === 'work' ? 'off' : 'work'; try { await adminCall('pixelOfficeAllWork', {mode}); hoursForce = mode; applyForce(); live.version = 0; showQuote('', mode === 'work' ? '已切換：全員上班' : '已切換：全員下班'); radialClose(); } catch (e) { showQuote('', '切換失敗：' + e.message); } };
   box.querySelector('#fhSave').onclick = async () => { const body = {enabled:box.querySelector('#fhOn').checked, meetingRooms:box.querySelector('#fhRooms').checked}; rows.forEach(r => { body[r[0]] = Number(box.querySelector('#fh_' + r[0]).value); }); try { await adminCall('savePixelHours', body); hoursCfg = {...cfg, ...body}; showQuote('', '已儲存上下班時段'); radialClose(); } catch (e) { showQuote('', '儲存失敗：' + e.message); } };
