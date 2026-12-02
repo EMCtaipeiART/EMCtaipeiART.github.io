@@ -285,7 +285,6 @@ dialog#home::backdrop{background:#0d3a22}
 .stop-name.now{background:#d9480f}
 .crowd{position:absolute;z-index:3;display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:4px 2px;width:256px;transform:translateX(-50%);pointer-events:none}
 .crowd .climber{pointer-events:auto;cursor:pointer}
-.lobby .climber,#lobby .climber{cursor:pointer}
 .lobby{flex:none;max-height:34dvh;overflow-y:auto;overscroll-behavior:contain;padding:6px 6px 8px;text-align:center;background:#d9e2ea;border-top:6px solid #a8b8c6;z-index:2}
 .lobby header{display:inline-flex;align-items:center;gap:6px;padding:2px 12px 2px 3px;border-radius:99px;background:var(--brown);border:2px solid #fff;color:#fff;font-size:13px}
 .lobby header b{padding:0 6px;border-radius:99px;background:linear-gradient(#ffd75e,#ff9d2e);color:#6d3200}

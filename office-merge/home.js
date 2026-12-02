@@ -170,7 +170,6 @@ let asked = false;
 cloud.onTicket(() => { if (shown && $('home').open) draw(false); });
 const toastHome = text => { $('myRank').textContent = text; };
 $('lobby')?.addEventListener('click', async e => {
-  if (e.target.closest('.climber') && !$('bStart').disabled) { $('home').close(); return; }
   const b = e.target.closest('[data-gift]');
   if (!b || b.disabled) return;
   const to = b.dataset.gift;
