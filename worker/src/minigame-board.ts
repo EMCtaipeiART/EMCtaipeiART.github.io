@@ -203,7 +203,7 @@ export class MinigameBoard extends DurableObject<Env> {
     return reply(200, { ok: true, login: true, nick, save, top: this.kartTop() });
   }
   private kartTop() {
-    return this.all<{ account: string; data: string }>('SELECT account, data FROM kart_save ORDER BY power DESC, at ASC LIMIT 30').flatMap((r, i) => { try { const s = cleanKartSave(JSON.parse(r.data)); return s.st.races > 0 || kartPower(s) > 100 ? [{ rank: i + 1, nick: r.account, power: kartPower(s), races: s.st.races, wins: s.st.wins, hits: s.st.hits, earned: s.st.earned, last: s.hist[0] || null }] : []; } catch { return []; } });
+    return this.all<{ account: string; data: string }>('SELECT account, data FROM kart_save ORDER BY power DESC, at ASC LIMIT 30').flatMap((r, i) => { try { const s = cleanKartSave(JSON.parse(r.data)); return s.st.races > 0 || kartPower(s) > 100 ? [{ rank: i + 1, nick: r.account, power: kartPower(s), races: s.st.races, wins: s.st.wins, hits: s.st.hits, earned: s.st.earned, last: s.hist[0] || null, who: s.who, skin: s.skin, start: s.start, up: [s.up.spd, s.up.acc, s.up.grip, s.up.ram, s.up.arm] }] : []; } catch { return []; } });
   }
   kartSaveTop(): Reply { return reply(200, { ok: true, top: this.kartTop() }); }
   fpsSaveTop(): Reply {

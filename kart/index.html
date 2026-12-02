@@ -12,6 +12,12 @@
 .gh .tt{display:flex;align-items:center;gap:8px;font:900 italic 24px/1 inherit;color:var(--yel);letter-spacing:.06em;margin-right:auto;text-shadow:0 2px 0 #2a0f4a}
 .chip{display:flex;align-items:center;gap:6px;background:#15082b;border:2px solid #5a2f93;border-radius:99px;padding:5px 12px 5px 8px;font-weight:900;font-size:15px;color:#fff}.chip.c{color:var(--yel)}.chip.p{color:#ff9a4d}
 .tabs{display:flex;gap:6px;padding:10px 12px 0;overflow-x:auto;background:#1c0d38}
+.showw{display:flex;gap:12px;align-items:stretch;flex-wrap:wrap;margin-top:12px;background:linear-gradient(#3b1d70,#241046);border:3px solid #5a2f93;border-radius:16px;padding:10px;text-align:left}
+.showw .cv{flex:1 1 300px;position:relative;border-radius:12px;overflow:hidden;background:radial-gradient(ellipse at 50% 85%,rgba(255,138,42,.5),rgba(36,16,70,0) 65%),linear-gradient(#2a1450,#150a2b);border:3px solid #2a0f4a}
+.showw canvas{display:block;width:100%;height:auto;aspect-ratio:360/250}
+.showw .nv{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;border:3px solid #2a0f4a;background:var(--yel);color:#2a0f00;font:900 16px/1 inherit;cursor:pointer}.showw .nv.l{left:6px}.showw .nv.r{right:6px}
+.showw .info{flex:1 1 230px;min-width:0;color:#fff;display:flex;flex-direction:column;gap:6px}.showw .sn{font:900 italic 24px/1.1 inherit;color:var(--yel)}.showw .ss{font-weight:800;font-size:12px;color:#b9a2e6}
+.showw .eq{display:grid;grid-template-columns:auto 1fr auto;gap:4px 8px;align-items:center;font-weight:800;font-size:12px}.showw .eq .seg{margin:0}
 .tab{flex:1 0 auto;font:900 14px/1 inherit;color:#c9a9ff;background:#2a1450;border:3px solid #4a2790;border-bottom:none;border-radius:12px 12px 0 0;padding:11px 14px;cursor:pointer;display:flex;gap:6px;align-items:center;justify-content:center;white-space:nowrap}
 .tab.on{background:var(--org);border-color:#2a0f4a;color:#2a0f00;transform:translateY(0)}
 .gbody{flex:1;overflow:auto;padding:14px;border-top:4px solid var(--org);background:#241046}
@@ -165,6 +171,7 @@ table.rk tr.me td{background:var(--yel);color:#2a0f00}
   <div class="ov" id="menu">
     <div class="card">
       <div class="logo"><small>OFFICE  CHAIR  CRASH</small>辦公椅大亂鬥</div>
+      <div class="showw"><div class="cv"><canvas id="showC" width="360" height="250"></canvas><button class="nv l" id="shPrev" type="button">◀</button><button class="nv r" id="shNext" type="button">▶</button></div><div class="info" id="shInfo"></div></div>
       <div class="row"><span class="lab">我的角色</span><div class="pick"><button class="arr" id="prev" type="button">◀</button><canvas id="pv" width="120" height="120"></canvas><b id="pvN"></b><button class="arr" id="next" type="button">▶</button></div></div>
       <div class="row"><span class="lab">難度</span><span id="gDiff"></span></div>
       <div class="row"><span class="lab">圈數</span><span id="gLaps"></span></div>
@@ -265,7 +272,7 @@ const CFG = { diff: 1, laps: 3, who: 'Machi' };
 try { Object.assign(CFG, JSON.parse(localStorage.getItem('kartCfgV1') || '{}')); } catch (e) {}
 const LOGGED_IN = (() => { try { if (localStorage.getItem('designRequestEditorLoggedOut') === '1') return false; const h = JSON.parse(localStorage.getItem('pixelViewerHandoff') || 'null'); if (h && (h.token || h.name) && Date.now() - Number(h.at) < 86400000) return true; return !!(localStorage.getItem('designRequestEditorToken') || sessionStorage.getItem('designRequestEditorToken')); } catch (e) { return false; } })();   // 沒登入的預設角色是「透明人」
 { let saved = null; try { saved = (JSON.parse(localStorage.getItem('kartCfgV1') || '{}') || {}).who; } catch (e) {} if (!LOCAL_NAMES.includes(CFG.who)) CFG.who = 'Machi'; if (!LOGGED_IN && !saved) CFG.who = '透明人'; }
-const saveCfg = () => { try { localStorage.setItem('kartCfgV1', JSON.stringify(CFG)); } catch (e) {} };
+const saveCfg = () => { try { localStorage.setItem('kartCfgV1', JSON.stringify(CFG)); } catch (e) {} try { if (typeof persist === 'function' && SAVE && SAVE.who !== CFG.who) persist(); } catch (e) {} };
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 const touch = matchMedia('(pointer:coarse)').matches, embed = /[?&]embed=1/.test(location.search);
 try { const mm = Q.get('me'); if (mm && LOCAL_NAMES.includes(mm)) CFG.who = mm; } catch (e) {}
@@ -833,11 +840,11 @@ const START_ITEMS = { coffee: 30, stapler: 40, bubble: 50, clip: 50, bomb: 70, b
 const SKINS = [{ id: 'def', n: '預設', c: null, p: 0 }, { id: 'mint', n: '薄荷綠', c: 0x3de0b0, p: 250 }, { id: 'sakura', n: '櫻花粉', c: 0xff9ccf, p: 250 }, { id: 'violet', n: '夢幻紫', c: 0xb06bff, p: 300 }, { id: 'ink', n: '黑曜', c: 0x1b1b24, p: 300 }, { id: 'flame', n: '火焰橘', c: 0xff4a1a, p: 350 }, { id: 'gold', n: '黃金', c: 0xffc400, p: 600 }];
 const TITLES = [[0, '實習生'], [500, '助理'], [1500, '專員'], [3500, '組長'], [7000, '經理'], [14000, '總監'], [30000, '老闆']];
 const MPOOL = [{ id: 'hit10', n: '累計撞飛 10 人', t: 10, r: 150, f: 'hits' }, { id: 'race3', n: '完賽 3 場', t: 3, r: 120, f: 'races' }, { id: 'pod2', n: '拿下 2 次前三名', t: 2, r: 150, f: 'pods' }, { id: 'item8', n: '使用 8 次道具', t: 8, r: 100, f: 'items' }, { id: 'jump4', n: '跳台起飛 4 次', t: 4, r: 100, f: 'jumps' }, { id: 'win1', n: '拿下 1 次冠軍', t: 1, r: 200, f: 'wins' }];
-let SAVE = { coins: 0, up: {}, stock: {}, start: '', skins: ['def'], skin: 'def', st: { races: 0, wins: 0, hits: 0, earned: 0 }, m: { d: '', p: {}, done: {} }, dw: '', hist: [], v: 0 }, RS = { items: 0, jumps: 0 };
+let SAVE = { coins: 0, up: {}, stock: {}, start: '', skins: ['def'], skin: 'def', st: { races: 0, wins: 0, hits: 0, earned: 0 }, m: { d: '', p: {}, done: {} }, dw: '', hist: [], v: 0, who: '' }, RS = { items: 0, jumps: 0 };
 try { const j = JSON.parse(localStorage.getItem(SAVE_KEY) || localStorage.getItem('kartSaveV1') || 'null'); if (j && typeof j === 'object') SAVE = Object.assign(SAVE, j); } catch (e) {}
 let TOP = null, cloudMsg = KME.token ? '雲端同步中…' : '沒有登入：紀錄只存在這台裝置', syncT = 0;
 const writeLocal = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) {} };
-const persist = () => { SAVE.v = (SAVE.v || 0) + 1; writeLocal(); clearTimeout(syncT); syncT = setTimeout(() => cloudSync(), 1500); };
+const persist = () => { SAVE.v = (SAVE.v || 0) + 1; SAVE.who = CFG.who; writeLocal(); clearTimeout(syncT); syncT = setTimeout(() => cloudSync(), 1500); };
 async function cloudSync() {
   clearTimeout(syncT);
   try {
@@ -898,6 +905,51 @@ $('garO').addEventListener('click', e => {
   persist(); refreshMenu(); const bd = $('gbody'), y = bd ? bd.scrollTop : 0; renderGarage(msg); if ($('gbody')) $('gbody').scrollTop = y;
 });
 refreshMenu(); fillIcons(); cloudSync();
+// ───────── 大廳展示台：旋轉展示每個人的椅子裝備與戰績 ─────────
+const SH = { r: null, sc: null, cam: null, k: null, key: '', idx: 0, ang: 0, list: [] };
+function showList() {
+  const me0 = { nick: KME.name || '我', mine: true, who: CFG.who, skin: SAVE.skin, start: SAVE.start, up: UPDEF.map(u => lvOf(u.id)), races: SAVE.st.races, wins: SAVE.st.wins, hits: SAVE.st.hits, earned: SAVE.st.earned, power: powerOf(), last: (SAVE.hist || [])[0] || null };
+  return [me0].concat((TOP || []).filter(r => r.nick !== KME.name).map(r => Object.assign({ mine: false }, r)));
+}
+function showInit() {
+  if (SH.r) return true;
+  try { SH.r = new THREE.WebGLRenderer({ canvas: $('showC'), antialias: true, alpha: true }); } catch (e) { return false; }
+  SH.r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); SH.r.setSize(360, 250, false);
+  SH.sc = new THREE.Scene(); SH.cam = new THREE.PerspectiveCamera(36, 360 / 250, .5, 60); SH.cam.position.set(0, 3.6, 9.6); SH.cam.lookAt(0, 1.0, 0);
+  SH.sc.add(new THREE.HemisphereLight(0xfff6e6, 0x6a5aa0, 1.05)); const dl = new THREE.DirectionalLight(0xffe2b0, .9); dl.position.set(4, 8, 6); SH.sc.add(dl);
+  const base = mk(new THREE.CylinderGeometry(2.9, 3.1, .3, 28), lam(0x3b1d70)); base.position.y = -.15; SH.sc.add(base);
+  const ring = mk(new THREE.TorusGeometry(2.8, .09, 8, 40), bas(0xff8a2a)); ring.rotation.x = Math.PI / 2; ring.position.y = .02; SH.sc.add(ring);
+  return true;
+}
+function showBuild(e) {
+  if (SH.k) { SH.sc.remove(SH.k.g); SH.k = null; }
+  const sk = SKINS.find(x => x.id === e.skin), col = sk && sk.c != null ? sk.c : SEATS[5 % SEATS.length];
+  const nm = LOCAL_NAMES.includes(e.who) ? e.who : (LOCAL_NAMES.includes(e.nick) ? e.nick : '透明人'), k = makeKart(nm, col, false);
+  scene.remove(k.g); scene.remove(k.shadow); k.nm.visible = false; k.g.scale.setScalar(1.35); SH.sc.add(k.g); SH.k = k;
+}
+function showInfo(e) {
+  const t = titleOf(e.earned || 0), sk = SKINS.find(x => x.id === e.skin);
+  $('shInfo').innerHTML = '<div class="sn">' + e.nick + (e.mine ? '（你）' : '') + '</div><div class="ss">' + t.n + '・第 ' + (SH.idx + 1) + ' / ' + SH.list.length + ' 位' + (e.mine ? '' : '・按 ◀ ▶ 切換') + '</div>' +
+    '<div class="chip p" style="align-self:flex-start">' + svgI('spd', 20) + '戰力 ' + e.power + '</div>' +
+    '<div class="eq">' + UPDEF.map((u, i) => { const lv = e.up[i] || 0; return svgI(UPICON[u.id], 18) + '<span class="seg">' + [0, 1, 2, 3, 4].map(j => '<i class="' + (j < lv ? 'f' : '') + '"></i>').join('') + '</span><span>' + u.n + ' Lv.' + lv + '</span>'; }).join('') + '</div>' +
+    '<div class="ss">塗裝：' + (sk ? sk.n : '預設') + '　起跑道具：' + (e.start && ITEMS[e.start] ? ITEMS[e.start].n : '無') + '</div>' +
+    '<div class="stats" style="margin-top:2px;grid-template-columns:repeat(3,1fr)"><div>' + e.races + '<small>出賽</small></div><div>' + e.wins + '<small>冠軍</small></div><div>' + e.hits + '<small>撞飛</small></div></div>' +
+    (e.last ? '<div class="ss">最近一場：積分第 ' + e.last.rank + ' 名・撞飛 ' + e.last.hits + ' 人</div>' : '');
+}
+function showLoop(t) {
+  requestAnimationFrame(showLoop);
+  if ($('menu').hidden || !$('garO').hidden || !showInit()) return;
+  SH.list = showList(); if (SH.idx >= SH.list.length) SH.idx = 0;
+  const e = SH.list[SH.idx], key = [e.nick, e.who, e.skin, e.start, e.up.join(), e.power, e.races, SH.list.length, SH.idx].join('|');
+  if (key !== SH.key) { SH.key = key; showBuild(e); showInfo(e); }
+  const k = SH.k; if (!k) return;
+  SH.ang += .012; k.body.rotation.y = SH.ang; const toCam = Math.atan2(SH.cam.position.x, SH.cam.position.z), rel = wrapA(SH.ang - toCam), col = ((Math.round(rel / (Math.PI * 2) * ANGLES) + ANGLES) % ANGLES) / ANGLES;
+  k.spr.material.map.offset.x = col; k.spr.rotation.set(0, toCam, 0); for (const w of k.wheels) w.rotation.x = 0;
+  SH.r.render(SH.sc, SH.cam);
+}
+$('shPrev').onclick = () => { SH.idx = (SH.idx + SH.list.length - 1) % SH.list.length; };
+$('shNext').onclick = () => { SH.idx = (SH.idx + 1) % SH.list.length; };
+requestAnimationFrame(showLoop);
 function endRace() {
   state = 'over'; document.documentElement.classList.remove('playing'); engine(false, 0);
   // 未完賽者以剩餘距離估算到達時間；最後以「名次分＋撞飛分＋連撞分」排名
