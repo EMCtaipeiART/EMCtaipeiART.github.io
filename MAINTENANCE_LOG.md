@@ -4861,3 +4861,9 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 ## 2026-12-02 翻身記：倍數點擊剩餘次數不足自動降級、大廳地圖點人物進關
 - 倍數點擊（×2／×4）時，若產生器剩餘次數不夠，不再跳「無法點選」，改成自動降到剩餘次數內最大的倍數（剩 1 次就出 ×1、剩 2～3 次出 ×2）；能量也只扣實際使用的倍數。`logic.js` `spawn` 回傳多了實際倍數 `mult`，測試已更新。
 - 大廳（首頁）的地圖與排名上，點任何一位人物就直接關閉首頁、進入關卡（與「開始遊戲」相同；讀取進度中時不動作）。送券按鈕不受影響。
+
+## 2026-12-02 公開庫歷史清理（移除資料類檔案）
+- 用 `git filter-branch` 把公開庫歷史中的 `backend/data/db.json`、`data/database_archive.json`、`backend/data/audit-log.json`、`backend/data/do-backup.enc.json`、`backups/`、`EMC-ART-Pixel-Office/source-history.bundle` 全部移出（`upload/` 不動）。commit 數 23837 → 5741，倉庫約 604 MB → 271 MB；最新版內容只少了 `backups/` 兩個檔案。
+- 已強制更新 `main` 與 tag `pixel-office-2d-final`，其他分支沒動。舊歷史的完整備份在這台 iMac 的 `~/Documents/repo-backup-2026-12-02/`（`old-history.bundle` 與 `backups/`）。
+- 其他電腦（Windows、NAS 監看程式主機）必須重新 clone，或 `git fetch origin && git reset --hard origin/main`，否則下次推送會把舊歷史推回去。另需向 GitHub 客服申請清除舊 commit 的快取。
+- 過程教訓：filter-branch 還在背景跑時不可對同一副本執行 gc（第一次因此失敗）；完成通知可能早於實際完成，要看紀錄檔的 EXIT。
