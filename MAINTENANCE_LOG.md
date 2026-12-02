@@ -4771,3 +4771,9 @@ Added MAINTENANCE_MODE to freeze primary GitHub data writes and defer audit, bac
 - 首頁：移除「我的角色」選擇列與職稱／戰力文字（展示台已有）；角色綁定個人，登入者用自己的角色、沒登入是透明人。底部按鈕與「出發」之間加大距離並加虛線分隔，新增「戰績與排名」入口（和「車庫／商店」並排）。
 - 小幫手知識庫 `game_kart` 補上跳躍、外型進化、角色綁定（部署 Worker 後生效）。
 - 驗證：headless 模擬連續跳躍無 NaN、截圖傳說款外型與車庫頁。手機實機未測。
+
+## 2026-12-02 設計師回覆信取消改註記「尚未發信」，下次發信自動帶入圖片（site.js、worker/）
+- 設計師選擇 NAS 路徑回信後，若在信件編輯器按「略過，回案件列表」取消，這次背景備份進雲端的圖片不再刪除，而是改為呼叫 Worker `markCaseDesignImagesUnsent` 在修改紀錄圖片項目上註記 `unsent: true`（尚未發信）。
+- 下次重新開啟設計師回覆信時，選單最上方會直接出現「帶入上次未發信的圖片（N 張）」，點選即可直接帶入雲端已備份的圖片進編輯器、不必重新上傳；若改選同上次路徑或 NAS 資料夾，也會一併帶入該輪圖片。
+- 實際寄出回覆信後，`afterDesignerSend` 會自動清除該輪圖片的 `unsent` 註記。
+- 驗證：`node --check site.js`、`node tools/stamp.cjs`、`backend/test/v5-reply-flow.test.mjs` 9/9 通過、Worker `tsc --noEmit` 通過。
