@@ -4787,3 +4787,6 @@ Added MAINTENANCE_MODE to freeze primary GitHub data writes and defer audit, bac
 - 現在 `unsent` 的圖片只對設計部／管理者顯示，並加上虛線外框與「尚未發信」標示；其他人（專案負責人等）不會看到。`shownImages()` 統一過濾，詳情頁與修改紀錄彈窗都套用。
 - 補 Worker 測試：沒有 media.manage 被擋、缺網址不能標記、標記與重複標記、寄出後清除只動註記不動圖片。
 - 更正上一筆紀錄的說明：只有「帶入上次未發信的圖片」會帶入，同上次路徑／NAS 資料夾不會。
+
+## 2026-12-02 新增後端雲端自動發布流程（.github/workflows/deploy-worker.yml）
+- 新增雲端自動發布設定檔：當後端資料夾有更新推送到主分支時，雲端會自動執行型別檢查並發布後端伺服器，也支援在網頁上手動觸發；電腦關機時也能透過雲端完成前後端更新。
