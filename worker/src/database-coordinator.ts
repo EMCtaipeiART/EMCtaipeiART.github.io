@@ -17,7 +17,7 @@ import {
   designerRowsForGroup, isDesignerSettingsRow, isManager, matchesCustomerEditRule,
   rowYear, settingsResponse, settingsRow, splitNames, syncSupplementLinks, tableNames,
   text, toApiRow, toSheetRow, unique, updateSettingsRow, weightRules,
-  normalizeSignaturePresetsValue, normalizeSignaturePresetDefaultValue, normalizeDepartmentName, normalizeSettingsDepartments, normalizeCaseStatuses,
+  normalizeSignaturePresetsValue, normalizeSignaturePresetDefaultValue, normalizeNicknameMapValue, normalizeDepartmentName, normalizeSettingsDepartments, normalizeCaseStatuses,
   isAllowedLoginAccount,
 } from './model';
 import { commitGitHubDatabase, loadGitHubDatabase, loadGitHubDatabaseAtCommit, loadGitHubDataFile, appendAuditFile, loadAuditFile, loadBackupFile, saveBackupFile } from './github-store';
@@ -8081,6 +8081,14 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         const templates = normalizedReplyTemplates(profile.replyTemplates);
         row['回信範本設定'] = JSON.stringify(templates);
         row['預設回信範本'] = normalizedReplyTemplateDefault(profile.replyTemplateDefault, templates);
+      }
+      if ('nicknameMap' in profile) {
+        row['稱呼對照'] = JSON.stringify(normalizeNicknameMapValue(profile.nicknameMap));
+      }
+      if ('signaturePresets' in profile) {
+        const presets = normalizeSignaturePresetsValue(profile.signaturePresets);
+        row['簽名檔清單'] = JSON.stringify(presets);
+        row['預設簽名檔'] = normalizeSignaturePresetDefaultValue(profile.signaturePresetDefault, presets);
       }
       row['新專案輪值'] = String(Math.max(1, Math.floor(Number(profile.rotation) || 99)));
       designerRowsForGroup(draft, group).forEach((item, index) => { item['新專案輪值'] = String(index + 1); });
