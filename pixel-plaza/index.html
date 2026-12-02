@@ -494,7 +494,7 @@ button,summary,select,label[for],input[type=file],.cui-story,.mplay,.cp-story .t
   .hp-info{min-width:0;overflow:hidden}
   .hp-name,.hp-st{max-width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
-</style><link rel="stylesheet" href="gameui.css?v=20261201g"></head><body>
+</style><link rel="stylesheet" href="gameui.css?v=20261202a"></head><body>
 <script>if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed')</script>
 <div id="title">
   <div class="t-inner">
@@ -2926,7 +2926,7 @@ function onPick(e){
     const far = ray.intersectObjects(pickables, true).find(h => { const r = h.object.userData.pickRoot || h.object, pk = r.userData.pick; return r.visible !== false && pk && (pk.kind === 'drop' || pk.kind === 'note') && !pickInRange(h, pk); });
     if (far) { showQuote('', rnd(['離太遠啦～走過去一點才撿得到，別偷懶！', '手伸不了那麼長，走近一點再撿吧 🚶', '想撿就親自走過去，隔空撿不到喔！', '這件寶貝有點遠，邁開腳步靠近它吧～'])); return; }
   }
-  if (hit) { const root = hit.object.userData.pickRoot || hit.object, pk = (root.userData.pick); if (pk) { if (pk.kind === 'drop') collectDrop(pk.d); else if (pk.kind === 'note') collectNote(pk.n); else if (pk.kind === 'proj') toggleProjector(pk.p); else if (pk.kind === 'char') { clickChar = pk.c; clickUntil = performance.now() + 3000; if (pk.c === player) { profClose(); wheelOpen(pk.c); } else { wheelClose(); profOpen(pk.c); } if (false) { const c = pk.c, st = STATUS[c.status] || STATUS.present; showQuote(c.name + '・' + st[1] + ' ' + st[0], [c.mood ? '心情：' + (MOOD[c.mood] || c.mood) : '', c.message ? '留言：' + c.message : ''].filter(Boolean).join('　') || (live.ok ? '（即時資料）' : '（模擬資料）')); } } else if (pk.kind === 'poop') flushPoop(pk.p); else if (pk.kind === 'fridge') fridgeInteract(); else if (pk.kind === 'cat') CATS.find(c => c.id === pk.id).click(); else if (pk.kind === 'catbowl') CATS.find(c => c.id === pk.id).bowlClick(); else if (pk.kind === 'portal') expEnter(); else if (pk.kind === 'arcade') expEnter('deadline'); else if (pk.kind === 'hoopsbin') expEnter('hoops'); else if (pk.kind === 'duelrack') expEnter('duel'); else if (pk.kind === 'soccerball') expEnter('soccer'); else if (pk.kind === 'kartchair') expEnter('kart'); else if (pk.kind === 'fpstarget') expEnter('fps'); else if (pk.kind === 'elev') elevInteract(); else if (pk.kind === 'seat') { const st = pk.seat || chairSeats.filter(q => q.kind === 'toilet').sort((a, b) => Math.hypot(a.x - pk.at.x, a.z - pk.at.z) - Math.hypot(b.x - pk.at.x, b.z - pk.at.z))[0]; if (st && player && !st.by && !st.hidden) { wantSeat = st; target = new THREE.Vector3(st.x, 0, st.z); } } return; } }
+  if (hit) { const root = hit.object.userData.pickRoot || hit.object, pk = (root.userData.pick); if (pk) { if (pk.kind === 'drop') collectDrop(pk.d); else if (pk.kind === 'note') collectNote(pk.n); else if (pk.kind === 'proj') toggleProjector(pk.p); else if (pk.kind === 'char') { clickChar = pk.c; clickUntil = performance.now() + 3000; wheelClose(); profOpen(pk.c); if (false) { const c = pk.c, st = STATUS[c.status] || STATUS.present; showQuote(c.name + '・' + st[1] + ' ' + st[0], [c.mood ? '心情：' + (MOOD[c.mood] || c.mood) : '', c.message ? '留言：' + c.message : ''].filter(Boolean).join('　') || (live.ok ? '（即時資料）' : '（模擬資料）')); } } else if (pk.kind === 'poop') flushPoop(pk.p); else if (pk.kind === 'fridge') fridgeInteract(); else if (pk.kind === 'cat') CATS.find(c => c.id === pk.id).click(); else if (pk.kind === 'catbowl') CATS.find(c => c.id === pk.id).bowlClick(); else if (pk.kind === 'portal') expEnter(); else if (pk.kind === 'arcade') expEnter('deadline'); else if (pk.kind === 'hoopsbin') expEnter('hoops'); else if (pk.kind === 'duelrack') expEnter('duel'); else if (pk.kind === 'soccerball') expEnter('soccer'); else if (pk.kind === 'kartchair') expEnter('kart'); else if (pk.kind === 'fpstarget') expEnter('fps'); else if (pk.kind === 'elev') elevInteract(); else if (pk.kind === 'seat') { const st = pk.seat || chairSeats.filter(q => q.kind === 'toilet').sort((a, b) => Math.hypot(a.x - pk.at.x, a.z - pk.at.z) - Math.hypot(b.x - pk.at.x, b.z - pk.at.z))[0]; if (st && player && !st.by && !st.hidden) { wantSeat = st; target = new THREE.Vector3(st.x, 0, st.z); } } return; } }
   radialClose(); wantSeat = null; fridgeWant = false; wantElev = false; wheelClose();
   const p = new THREE.Vector3();
   if (e.pointerType === 'mouse') return;   // 桌面版：點地面不再自動走過去（用 WASD／方向鍵），只有點可點物件（椅子、馬桶、電梯…）才會走；手機（觸控）維持點地面走過去
@@ -3639,31 +3639,45 @@ $('rankTabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b)
 $('rankBody').onchange = e => { if (e.target.id === 'ttSel') setTitle(e.target.value); };
 $('bRank').onclick = () => { profClose(); $('dexPanel').hidden = true; $('helpPanel').hidden = true; $('gamesPanel').hidden = true; $('rankPanel').hidden = false; panelAnchor = null; renderRank(); rankLoad(); };
 // 同事的角色介紹：點人物打開（唯讀）。管理者要代操作，按卡片裡的「切換操控」
-let profName = '', profSig = '';
+let profName = '', profSig = '', pfDraft = null;   // pfDraft：自己卡片裡正在打的留言（卡片重畫時保留）
 function profOpen(c){
-  profName = c.name; profSig = ''; $('dexPanel').hidden = true; $('rankPanel').hidden = true; $('helpPanel').hidden = true; $('gamesPanel').hidden = true;
+  if (profName !== c.name) pfDraft = null; profName = c.name; profSig = ''; $('dexPanel').hidden = true; $('rankPanel').hidden = true; $('helpPanel').hidden = true; $('gamesPanel').hidden = true;
   $('profPanel').hidden = false; panelAnchor = null; renderProf(); rankLoad();
 }
-function profClose(){ profName = ''; $('profPanel').hidden = true; }
+function profClose(){ profName = ''; pfDraft = null; $('profPanel').hidden = true; }
 function renderProf(){
   const c = chars[profName]; if ($('profPanel').hidden || !c) return;
   const row = ((rankData && rankData.rows) || []).find(r => r.name === c.name), lv = c.lv || (row && row.lv) || 1, streakN = row ? row.streak : (c.streak || 0), mine = storiesOf(c.name), m = c.music, playing = musicPlaying.name === c.name && !musicPlaying.paused;
   const title = titleName(c.title) || (streakN >= 10 ? '全勤・' : '') + lvTitle(lv);
-  const sig = JSON.stringify([c.name, statusLabel(c), c.mood, c.message, m && m.url, playing, c.avatar, lv, title, streakN, row && row.dex, row && row.total, mine.length, floorOf(c), roomOf(c), adminHome]); if (sig === profSig) return; profSig = sig;
+  const sig = JSON.stringify([c.name, statusLabel(c), c.mood, c.message, m && m.url, playing, c.avatar, lv, title, streakN, row && row.dex, row && row.total, mine.length, floorOf(c), roomOf(c), adminHome, c === player, c.status]); if (sig === profSig) return; profSig = sig;
   const tile = (n, label) => '<div><b>' + n + '</b><small>' + label + '</small></div>';
+  const me = c === player, old = $('profPanel').querySelector('#pfMsg'), focused = Boolean(old && document.activeElement === old);
+  if (old && pfDraft !== null) pfDraft = old.value;
+  const stIds = [...QC_MAIN, ...Object.keys(STATUS).filter(id => !QC_MAIN.includes(id))];
+  const ctl = me ? '<div class="pf-ctl"><label><span>狀態</span><select id="pfSt">' + stIds.map(id => '<option value="' + id + '"' + (c.status === id ? ' selected' : '') + '>' + (id === 'present' ? '在座' : STATUS[id][0]) + '</option>').join('') + '</select></label>'
+      + '<label><span>心情</span><select id="pfMood"><option value="">無</option>' + Object.keys(MOOD).map(id => '<option value="' + id + '"' + (c.mood === id ? ' selected' : '') + '>' + MOOD_TXT[id] + '</option>').join('') + '</select></label></div>'
+      + '<form class="pf-sayf" id="pfForm"><input id="pfMsg" type="text" maxlength="60" placeholder="說點什麼…" autocomplete="off"><button type="submit" title="送出">➤</button></form>'
+      + (adminHome ? '<div class="pf-row pf-admin"><button type="button" id="pfLv" title="測試：播放升級特效（全樓層同步）">升級特效（測試）</button></div>' : '') : '';
   $('profPanel').innerHTML = '<button type="button" class="px-x pf-x" title="關閉">✕</button>'
     + '<div class="pf-head"><div class="cp-av fr' + lvFrame(lv) + '"><img alt="" src="' + (c.avatar || '') + '">' + FR_FX + '<b class="cp-lv">Lv.' + lv + '</b></div><div class="pf-main"><div class="pf-where">' + floorOf(c) + 'F · ' + esc(roomOf(c)) + '</div><div class="pf-name">' + esc(c.name) + ' <span class="cp-type">' + iconImg(symOf[c.status] || 'person', 18) + ' ' + statusLabel(c) + '</span></div><div class="pf-title">' + esc(title) + '</div></div></div>'
     + '<div class="pf-tiles">' + tile(row ? row.total : '–', '撿拾次數') + tile(row ? row.dex + '/' + (DROP_IDS.length + NOTE_IDS.length) : '–', '圖鑑') + tile(streakN + ' 天', '連續上線') + '</div>'
-    + (c.mood ? '<div class="pf-row">' + iconImg(moodSym[c.mood], 22) + '<span>心情：' + ({happy:'喜', angry:'怒', sad:'哀', joy:'樂'})[c.mood] + '</span></div>' : '')
-    + (c.message ? '<div class="pf-row pf-say">「' + esc(c.message) + '」</div>' : '')
+    + (me ? ctl : (c.mood ? '<div class="pf-row">' + iconImg(moodSym[c.mood], 22) + '<span>心情：' + MOOD_TXT[c.mood] + '</span></div>' : '')
+    + (c.message ? '<div class="pf-row pf-say">「' + esc(c.message) + '」</div>' : ''))
     + (m ? '<div class="pf-row"><span class="pf-grow">🎧 ' + esc(m.title || '音樂') + '</span><button type="button" id="pfPlay">' + (playing ? '暫停' : '播放') + '</button></div>' : '')
     + (mine.length ? '<div class="pf-row"><span class="pf-grow">限時動態 ' + mine.length + ' 則</span><button type="button" id="pfStory">觀看</button></div>' : '')
-    + (adminHome ? '<div class="pf-row pf-admin"><button type="button" id="pfCtl">切換操控</button></div>' : '');
+    + (adminHome && !me ? '<div class="pf-row pf-admin"><button type="button" id="pfCtl">切換操控</button></div>' : '');
   const q = sel => $('profPanel').querySelector(sel);
   q('.pf-x').onclick = profClose;
   if (q('#pfPlay')) q('#pfPlay').onclick = () => { toggleMusic(c); setTimeout(renderProf, 100); };
   if (q('#pfStory')) q('#pfStory').onclick = () => { profClose(); openStory(c.name); };
   if (q('#pfCtl')) q('#pfCtl').onclick = () => { profClose(); select(c.name); };
+  if (me) {
+    const inp = q('#pfMsg'); inp.value = pfDraft !== null ? pfDraft : (c.message || ''); inp.oninput = () => { pfDraft = inp.value; }; if (focused) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    q('#pfSt').onchange = e => { const id = e.target.value; (id === 'present' ? setOwnAuto() : setOwnStatus(id)).finally(() => { profSig = ''; setTimeout(renderProf, 150); }); };
+    q('#pfMood').onchange = e => { setOwnMood(e.target.value).finally(() => { profSig = ''; setTimeout(renderProf, 150); }); };
+    q('#pfForm').onsubmit = e => { e.preventDefault(); const t = inp.value.trim(); pfDraft = null; setOwnMessage(t).finally(() => { profSig = ''; setTimeout(renderProf, 150); }); };
+    if (q('#pfLv')) q('#pfLv').onclick = () => { levelUpFx(c); lvBroadcast(1 + Math.floor((stat.found + stat.notes + stat.flush) / 5), true); };
+  }
 }
 setInterval(renderProf, 1000);
 // 跳舞：選單的「跳舞」或按 F；走動、坐下、離開座位狀態就停。

@@ -298,3 +298,12 @@ html.embed #gMenuBtn,html.embed #gMenu,html.embed #gMask,html.embed #gWipe{displ
 .pf-grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pf-row button{border:0;border-radius:999px;padding:4px 14px;background:var(--gold);color:var(--g0);font:700 12px/1.5 inherit;font-family:inherit;cursor:pointer}
 .pf-admin{background:none;justify-content:flex-end;padding:0}
+.pf-ctl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.pf-ctl label{display:grid;gap:4px;font-size:11px;font-weight:600;color:var(--tx2)}
+.pf-ctl select{width:100%;box-sizing:border-box;padding:8px 10px;border:2px solid rgba(255,255,255,.22);border-radius:12px;background:rgba(255,255,255,.1);color:var(--tx);font:700 14px/1.2 inherit;font-family:inherit;cursor:pointer;outline:none}
+.pf-ctl select:focus{border-color:var(--gold)}
+.pf-ctl option{color:#102418;background:#fff}
+.pf-sayf{display:flex;gap:8px;margin-top:8px}
+.pf-sayf input{flex:1;min-width:0;box-sizing:border-box;padding:9px 12px;border:2px solid rgba(255,255,255,.22);border-radius:999px;background:rgba(255,255,255,.1);color:var(--tx);font:600 14px/1.2 inherit;font-family:inherit;outline:none}
+.pf-sayf input::placeholder{color:var(--tx2)}.pf-sayf input:focus{border-color:var(--gold)}
+.pf-sayf button{flex:none;width:40px;border:0;border-radius:50%;background:var(--gold);color:var(--g0);font-size:15px;cursor:pointer}
