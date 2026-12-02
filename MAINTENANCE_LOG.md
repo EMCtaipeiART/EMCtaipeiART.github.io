@@ -4706,3 +4706,7 @@ Added MAINTENANCE_MODE to freeze primary GitHub data writes and defer audit, bac
 ## 2026-12-02 元宇宙：不再顯示「離座」
 
 離開座位在辦公室走動是一般狀態：名牌只顯示名字，其他地方照常顯示「在座」。
+
+## 2026-12-02 元宇宙：在座不顯示狀態
+
+狀態是「在座」時，名牌、左上角、角色卡都不再顯示狀態文字；用餐、下班、會議等其他狀態照常顯示。
