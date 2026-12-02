@@ -1691,7 +1691,7 @@ html[data-theme="dark"] .dr-cls-thumb{background:#26302c;border-color:#2c3431}
     .as-ann{display:grid;gap:6px;padding:12px 14px;border-radius:18px;background:linear-gradient(135deg,color-mix(in srgb,var(--brand-soft) 90%,transparent),color-mix(in srgb,var(--panel) 80%,transparent));border:1px solid color-mix(in srgb,var(--brand) 28%,var(--line));font-size:13px}
     .as-ann b{font-size:11.5px;letter-spacing:.06em;color:var(--brand-deep);text-transform:uppercase}
     .as-ann-acts{display:flex;gap:8px;margin-top:4px}
-    .as-btn{height:32px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;transition:transform .2s var(--as-ease)}
+    .as-btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;text-decoration:none;white-space:nowrap;height:32px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;transition:transform .2s var(--as-ease)}
     .as-btn:hover{transform:translateY(-1px)}
     .as-btn.primary{background:linear-gradient(135deg,#1fb540,#0f8a2a);border-color:transparent;color:#fff;box-shadow:0 6px 14px rgba(15,138,42,.3)}
     .as-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
