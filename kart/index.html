@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>辦公室賽車</title>
+<title>辦公椅大亂鬥</title>
 <style>html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}button,a,[role=button]{touch-action:manipulation}</style>
 <script>/* 手機防誤放大 */
 (function(){var p=function(e){e.preventDefault()};['gesturestart','gesturechange','gestureend'].forEach(function(n){document.addEventListener(n,p,{passive:false})});
@@ -58,6 +58,16 @@ canvas#c3{position:absolute;inset:0;width:100%;height:100%;display:block;touch-a
 .sys{position:absolute;right:10px;top:150px;display:flex;gap:6px;z-index:7}
 .pb{font:900 13px/1 inherit;color:var(--ink);background:var(--panel);border:3px solid var(--line);border-radius:10px;padding:7px 11px;box-shadow:0 3px 0 rgba(0,0,0,.25);cursor:pointer}
 .pb:active{transform:translateY(2px)}
+/* 大亂鬥：撞飛數、衝撞鈕 */
+#hitb{left:50%;top:88px;transform:translateX(-50%);display:flex;gap:12px;font-weight:900;font-size:13px;background:rgba(26,9,51,.82);border:3px solid var(--mag);border-radius:99px;padding:3px 14px;white-space:nowrap;box-shadow:0 4px 0 rgba(0,0,0,.35)}
+#hitb b{font-size:19px;color:var(--yel);font-style:italic;margin-left:3px}
+#ramb{right:122px;bottom:16px;width:84px;height:92px;border-radius:20px;background:linear-gradient(#5a1a4b,#2a0933);border:4px solid var(--mag);display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;cursor:pointer;overflow:hidden}
+#ramb .ic{font-size:38px;line-height:1;text-shadow:none;position:relative}
+#ramb .nm{font-size:12px;font-weight:900;position:relative;text-shadow:none}
+#ramb kbd{position:absolute;top:3px;left:5px;font:900 11px/1 system-ui;background:var(--org);color:#2a0f00;border-radius:6px;padding:3px 6px;text-shadow:none}
+#ramb i{position:absolute;left:0;right:0;top:0;height:100%;background:rgba(10,4,22,.62);transition:height .1s;pointer-events:none}
+#ramb.rdy{border-color:var(--ok);animation:pulse .5s infinite alternate}
+#ramb:active{filter:brightness(1.25)}
 /* 手機控制 */
 #stick{position:absolute;left:calc(18px + env(safe-area-inset-left,0px));bottom:calc(30px + env(safe-area-inset-bottom,0px));width:120px;height:120px;border-radius:50%;background:radial-gradient(circle at 50% 40%,rgba(255,255,255,.3),rgba(255,255,255,.1));box-shadow:inset 0 4px 10px rgba(0,0,0,.3),0 3px 0 rgba(255,255,255,.3);display:none;z-index:6;touch-action:none}
 #stick i{position:absolute;left:38px;top:38px;width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 32% 26%,#fff 0 10%,transparent 34%),linear-gradient(180deg,#ffb25a,#ff7a1a);box-shadow:inset 0 -4px 0 rgba(0,0,0,.18),0 4px 0 #a64a00,0 7px 8px rgba(0,0,0,.3);pointer-events:none}
@@ -71,6 +81,7 @@ canvas#c3{position:absolute;inset:0;width:100%;height:100%;display:block;touch-a
   #brake{right:calc(20px + env(safe-area-inset-right,0px));bottom:calc(30px + env(safe-area-inset-bottom,0px))}
   #itembox{right:calc(20px + env(safe-area-inset-right,0px));bottom:calc(112px + env(safe-area-inset-bottom,0px));width:76px;height:76px}
   #itembox .ic{font-size:36px}#itembox kbd{display:none}
+  #ramb{right:calc(104px + env(safe-area-inset-right,0px));bottom:calc(118px + env(safe-area-inset-bottom,0px));width:70px;height:70px;border-radius:50%}#ramb kbd,#ramb .nm{display:none}#ramb .ic{font-size:30px}#hitb{top:80px;font-size:12px}#hitb b{font-size:16px}
   #spd{bottom:auto;top:84px;left:16px}#spd .dr{display:none}
   #mini{width:96px;height:96px}.sys{top:112px}
 }
@@ -110,6 +121,8 @@ table.rk tr.me td{background:var(--yel);color:#2a0f00}
   <div class="hud" id="mini" hidden><canvas id="miniC" width="260" height="260"></canvas></div>
   <div class="hud" id="spd" hidden><b class="num" id="spdN">0</b><small>km/h</small><div class="bar"><i id="spdB"></i></div><div class="dr"><i id="drB"></i></div></div>
   <div class="hud" id="itembox" hidden><kbd>Shift</kbd><b class="ic" id="itemIc"></b><span class="nm" id="itemNm"></span></div>
+  <div class="hud" id="hitb" hidden><span>💥 撞飛<b id="hitN">0</b></span><span>積分<b id="scoreN">0</b></span></div>
+  <div class="hud" id="ramb" hidden><kbd>Q</kbd><b class="ic">💥</b><span class="nm">衝撞</span><i id="rambF"></i></div>
   <div id="toast"></div>
   <div id="banner"><b id="bnT"></b><small id="bnS"></small></div>
   <div class="sys" id="sys" hidden><button class="pb" id="setB" type="button">設定</button><button class="pb" id="pauseB" type="button">暫停</button><button class="pb" id="exitB2" type="button" hidden>離開</button></div>
@@ -119,15 +132,17 @@ table.rk tr.me td{background:var(--yel);color:#2a0f00}
 
   <div class="ov" id="menu">
     <div class="card">
-      <div class="logo"><small>OFFICE  KART  GRAND  PRIX</small>辦公室賽車</div>
+      <div class="logo"><small>OFFICE  CHAIR  CRASH</small>辦公椅大亂鬥</div>
       <div class="row"><span class="lab">我的角色</span><div class="pick"><button class="arr" id="prev" type="button">◀</button><canvas id="pv" width="120" height="120"></canvas><b id="pvN"></b><button class="arr" id="next" type="button">▶</button></div></div>
       <div class="row"><span class="lab">難度</span><span id="gDiff"></span></div>
       <div class="row"><span class="lab">圈數</span><span id="gLaps"></span></div>
       <button class="go" id="startB" type="button">出發！</button>
       <div class="row"><button class="pill" id="exitB" type="button" hidden>離開遊戲</button></div>
-      <div class="help"><b>電腦：</b>W／↑ 油門　S／↓ 煞車倒車　A D／←→ 轉向　<b>空白鍵</b>漂移（過彎時按住，放開有加速）　<b>Shift／E</b> 使用道具<br>
-      <b>手機：</b>自動油門，左下搖桿轉向，右下 漂移／煞車，上方方塊鈕用道具。<br>
-      <b>道具：</b>☕咖啡（加速）　🧻碎紙屑（丟在身後，後車踩到打轉）　📌訂書機彈（直射）　📎迴紋針（追蹤前車）。踩橘色箭頭板也能加速。<br>
+      <div class="help"><b>電腦：</b>W／↑ 油門　S／↓ 煞車倒車　A D／←→ 轉向　<b>空白鍵</b>漂移　<b>Shift／E</b> 用道具　<b>Q／F</b> 衝撞<br>
+      <b>手機：</b>自動油門，左下搖桿轉向，右下 漂移／煞車，方塊鈕用道具，💥 鈕衝撞。<br>
+      <b>玩法：</b>不只是跑到終點！<b>撞飛別人</b>每次 +2 分，4 秒內連撞再加分，最後拿「名次分＋撞飛分」比高下。高速側撞、衝撞、跳台落地壓扁、道具都能把人撞飛。<br>
+      <b>衝撞（Q）：</b>短衝刺，這段時間碰到的車一律撞飛，冷卻 4.5 秒。<b>可撞的東西：</b>紙箱堆會被撞得亂飛（飛得夠快還會砸飛別人）、餐車／滾椅／影印機轉臂很重，高速撞上去自己會飛。<b>跳台</b>衝過去飛起來，落在別人頭上壓扁他。<b>咖啡漬</b>會打滑。<b>紙箱雨</b>：看到紅圈快閃開。<br>
+      <b>道具：</b>☕咖啡加速　🧻碎紙屑　📌訂書機彈　📎迴紋針追蹤　💣碎紙機炸彈（範圍炸飛）　🛡️氣泡膠膜（擋一次）　🎳保齡球（會彈牆、撞飛一排）　📢老闆點名（落後才抽得到，直接叫走第一名）　🏢加班模式（超落後才有，6 秒巨大化撞飛一切）。<br>
       <b>起跑：</b>倒數 GO 前一瞬間按油門有起跑加速，太早會打滑。</div>
     </div>
   </div>
@@ -225,7 +240,7 @@ const leave = () => { try { parent.postMessage({ type: 'expeditionExit' }, locat
 let AC = null, eng = null;
 const unlock = () => { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) {} };
 function tone(f, d, type = 'sine', vol = .12, f2 = 0, delay = 0) { if (!AC) return; const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d + .02); }
-const SFX = { beep: () => tone(660, .12, 'square', .08), go: () => tone(990, .4, 'square', .1), item: () => { tone(600, .1, 'triangle', .12, 900); tone(900, .12, 'triangle', .1, 1300, .08); }, boost: () => tone(300, .5, 'sawtooth', .08, 900), hit: () => tone(180, .3, 'square', .14, 60), bump: () => tone(110, .12, 'square', .08, 60), use: () => tone(500, .15, 'triangle', .1, 250), fin: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .3, 'square', .08, 0, i * .12)) };
+const SFX = { beep: () => tone(660, .12, 'square', .08), go: () => tone(990, .4, 'square', .1), item: () => { tone(600, .1, 'triangle', .12, 900); tone(900, .12, 'triangle', .1, 1300, .08); }, boost: () => tone(300, .5, 'sawtooth', .08, 900), hit: () => tone(180, .3, 'square', .14, 60), ram: () => tone(160, .35, 'sawtooth', .1, 420), boom: () => { tone(90, .5, 'square', .16, 30); tone(220, .3, 'sawtooth', .1, 50); }, thud: () => tone(130, .14, 'square', .08, 60), bump: () => tone(110, .12, 'square', .08, 60), use: () => tone(500, .15, 'triangle', .1, 250), fin: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .3, 'square', .08, 0, i * .12)) };
 function engine(on, sp) {
   if (!AC) return;
   if (on && !eng) { const o = AC.createOscillator(), g = AC.createGain(), f = AC.createBiquadFilter(); o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 420; g.gain.value = 0; o.connect(f); f.connect(g); g.connect(AC.destination); o.start(); eng = { o, g }; }
@@ -376,6 +391,53 @@ const BUILD = {
     for (const sd of [-1, 1]) box(g, .4, 8, .4, lam(0x4a4f63), sd * (HW + 3.4), 4, 0);
     const ban = mk(new THREE.PlaneGeometry(HW * 2 + 6.5, 2.3), new THREE.MeshBasicMaterial({ map: bt, side: THREE.DoubleSide })); ban.position.set(0, 8.2, 0); ban.rotation.y = Math.PI; g.add(ban); }); }
 
+// ───────── 大亂鬥場景：可撞飛的紙箱、移動障礙（餐車／滾椅／影印機轉臂）、跳台、咖啡漬、紙箱雨 ─────────
+const PROPS = [], MOVERS = [], RAMPS = [], PUDDLES = [], EVENTS = [];
+let mvT = 0, evT = 14;
+const fi = f => Math.round(f * TR.N) % TR.N;
+const pt = (i, lat, al) => ({ x: TR.px[i] + TR.nx[i] * lat + TR.tx[i] * (al || 0), z: TR.pz[i] + TR.nz[i] * lat + TR.tz[i] * (al || 0), ang: Math.atan2(TR.tx[i], TR.tz[i]) });
+const cardTex = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#c99a62'; g.fillRect(0, 0, w, h); g.fillStyle = '#b5844a'; g.fillRect(0, 0, w, 9); g.fillRect(0, h - 9, w, 9); g.fillStyle = '#e8d3a8'; g.fillRect(w / 2 - 9, 0, 18, h); g.fillStyle = '#7a4f24'; g.font = '900 22px "Noto Sans TC",sans-serif'; g.textAlign = 'center'; g.fillText('易碎', w / 2, 44); g.fillStyle = '#e8307a'; g.fillRect(14, 86, 34, 10); g.strokeStyle = 'rgba(80,50,20,.55)'; g.lineWidth = 3; g.strokeRect(2, 2, w - 4, h - 4); });
+const crateGeo = new THREE.BoxGeometry(1.7, 1.7, 1.7), crateMat = new THREE.MeshLambertMaterial({ map: cardTex });
+const steelM = lam(0xaab3c2), darkM = lam(0x2b2d3a), whiteM = lam(0xf2f2f2);
+const hazTex = canvasTex(64, 64, g => { g.fillStyle = '#ffd23f'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#222'; for (let k = -1; k < 4; k++) { g.beginPath(); g.moveTo(k * 24, 0); g.lineTo(k * 24 + 12, 0); g.lineTo(k * 24 + 76, 64); g.lineTo(k * 24 + 64, 64); g.closePath(); g.fill(); } }); hazTex.wrapS = hazTex.wrapT = THREE.RepeatWrapping; hazTex.repeat.set(5, 1);
+const hazM = new THREE.MeshLambertMaterial({ map: hazTex });
+function addCrate(x, z, home) { const m = mk(crateGeo, crateMat); m.position.set(x, .85, z); scene.add(m); const p = { m, x, z, vx: 0, vz: 0, y: 0, vy: 0, rx: 0, rz: 0, wx: 0, wz: 0, idx: -1, owner: null, ownT: -9, restT: 0, hx: x, hz: z, home }; PROPS.push(p); return p; }
+// 紙箱堆：貼著賽道一側，十字排列，另一側留路可繞
+[.05, .15, .29, .41, .52, .63, .74, .88, .95].forEach((f, n) => { const i = fi(f), side = n % 2 ? 1 : -1; for (const [al, lat] of [[0, 0], [2, 0], [-2, 0], [0, 1.9], [0, -1.9]]) { const p = pt(i, side * 3.3 + lat, al); addCrate(p.x, p.z, true); } });
+// 空辦公椅（滑過賽道的障礙）
+function emptyChair(c) { const g = new THREE.Group(), sm = lam(c); const base = mk(new THREE.CylinderGeometry(.22, .22, .5, 8), darkM); base.position.y = .55; g.add(base); for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, leg = mk(new THREE.BoxGeometry(.18, .12, 1.0), darkM); leg.position.set(Math.sin(a) * .5, .32, Math.cos(a) * .5); leg.rotation.y = a; g.add(leg); const w = mk(new THREE.SphereGeometry(.2, 6, 5), lam(0x14141c)); w.position.set(Math.sin(a) * .95, .2, Math.cos(a) * .95); g.add(w); } const seat = mk(new THREE.BoxGeometry(1.5, .32, 1.4), sm); seat.position.y = .98; g.add(seat); const back = mk(new THREE.BoxGeometry(1.4, .9, .3), sm); back.position.set(0, 1.55, -.62); g.add(back); return g; }
+function addGlider(f, ph) { const i = fi(f), g = new THREE.Group(); scene.add(g); const chairs = [emptyChair(0xe8307a), emptyChair(0x5b6cff)]; chairs.forEach(c => g.add(c));
+  const o = { cs: [{ x: 0, z: 0, vx: 0, vz: 0, r: 1.2 }, { x: 0, z: 0, vx: 0, vz: 0, r: 1.2 }], step(t) { const w = .95, amp = HW - 2.4, lat = Math.sin(t * w + ph) * amp, vl = Math.cos(t * w + ph) * amp * w; [-1.6, 1.6].forEach((al, n) => { const p = pt(i, lat, al), c = o.cs[n]; chairs[n].position.set(p.x, 0, p.z); chairs[n].rotation.y = t * (n ? 2.2 : -1.8); c.x = p.x; c.z = p.z; c.vx = TR.nx[i] * vl; c.vz = TR.nz[i] * vl; }); } }; MOVERS.push(o); return o; }
+function cartMesh() { const g = new THREE.Group(); const base = mk(new THREE.BoxGeometry(3.4, .22, 1.5), steelM); base.position.y = .55; g.add(base); const top = mk(new THREE.BoxGeometry(3.4, .12, 1.5), steelM); top.position.y = 1.4; g.add(top);
+  for (const sx of [-1.6, 1.6]) for (const sz of [-.65, .65]) { const post = mk(new THREE.BoxGeometry(.12, .9, .12), darkM); post.position.set(sx, .98, sz); g.add(post); const w = mk(new THREE.CylinderGeometry(.22, .22, .16, 8), darkM); w.rotation.x = Math.PI / 2; w.position.set(sx, .22, sz); g.add(w); }
+  for (const sz of [-.78, .78]) { const bp = mk(new THREE.BoxGeometry(3.5, .26, .08), hazM); bp.position.set(0, .55, sz); g.add(bp); }
+  const b1 = mk(new THREE.BoxGeometry(1.0, .7, .9), crateMat); b1.position.set(-.8, 1.8, 0); g.add(b1); const b2 = mk(new THREE.BoxGeometry(.8, .5, .8), crateMat); b2.position.set(.5, 1.7, .1); b2.rotation.y = .4; g.add(b2); const pap = mk(new THREE.BoxGeometry(.9, .25, .7), whiteM); pap.position.set(1.1, 1.58, -.1); g.add(pap);
+  const hd = mk(new THREE.BoxGeometry(.1, .9, 1.2), darkM); hd.position.set(-1.8, 1.5, 0); g.add(hd); return g; }
+function addCart(f, ph) { const i = fi(f), g = cartMesh(); scene.add(g);
+  const o = { cs: [{ x: 0, z: 0, vx: 0, vz: 0, r: 1.2 }, { x: 0, z: 0, vx: 0, vz: 0, r: 1.2 }], step(t) { const w = .62, amp = HW - 2.7, lat = Math.sin(t * w + ph) * amp, vl = Math.cos(t * w + ph) * amp * w, p = pt(i, lat, 0); g.position.set(p.x, 0, p.z); g.rotation.y = p.ang; [-1.1, 1.1].forEach((d, n) => { const c = o.cs[n]; c.x = p.x + TR.nx[i] * d; c.z = p.z + TR.nz[i] * d; c.vx = TR.nx[i] * vl; c.vz = TR.nz[i] * vl; }); } }; MOVERS.push(o); return o; }
+function addMill(f, ph, dir) { const i = fi(f), root = new THREE.Group(), arm = new THREE.Group(); scene.add(root); const c0 = pt(i, 0, 0); root.position.set(c0.x, 0, c0.z);
+  const body = mk(new THREE.BoxGeometry(2.4, 2.2, 2.4), whiteM); body.position.y = 1.1; root.add(body); const cap = mk(new THREE.BoxGeometry(2.0, .4, 2.0), darkM); cap.position.y = 2.4; root.add(cap); const lamp = mk(new THREE.CylinderGeometry(.35, .35, .5, 8), bas(0xff3a3a)); lamp.position.y = 2.85; root.add(lamp);
+  const bar = mk(new THREE.BoxGeometry(12.2, .55, .9), hazM); bar.position.y = 1.2; arm.add(bar); for (const s of [-1, 1]) { const roll = mk(new THREE.CylinderGeometry(.95, .95, 1.4, 12), whiteM); roll.position.set(s * 5.9, 1.2, 0); arm.add(roll); const core = mk(new THREE.CylinderGeometry(.35, .35, 1.6, 8), darkM); core.position.set(s * 5.9, 1.2, 0); arm.add(core); } root.add(arm);
+  const ds = [-5.7, -3.8, -1.9, 1.9, 3.8, 5.7], w = 1.2 * dir;
+  const o = { cs: [{ x: c0.x, z: c0.z, vx: 0, vz: 0, r: 1.7 }].concat(ds.map(() => ({ x: 0, z: 0, vx: 0, vz: 0, r: 1.1 }))), step(t) { const th = ph + t * w; arm.rotation.y = -th; ds.forEach((d, n) => { const c = o.cs[n + 1]; c.x = c0.x + Math.cos(th) * d; c.z = c0.z + Math.sin(th) * d; c.vx = -Math.sin(th) * d * w; c.vz = Math.cos(th) * d * w; }); } }; MOVERS.push(o); return o; }
+// 跳台：衝過去會飛起來，落地會壓扁正下方的人
+function addRamp(f, lat) { const i = fi(f), p = pt(i, lat, 0), g = new THREE.Group(); g.position.set(p.x, 0, p.z); g.rotation.y = p.ang; scene.add(g);
+  const geo = new THREE.BoxGeometry(5.4, 1.3, 6.4), pos = geo.attributes.position; for (let k = 0; k < pos.count; k++) { if (pos.getY(k) > 0 && pos.getZ(k) < 0) pos.setY(k, -.65); } geo.translate(0, .65, 0); geo.computeVertexNormals();
+  const m = mk(geo, lam(0xffb02a)); g.add(m); for (const s of [-1, 1]) { const rail = mk(new THREE.BoxGeometry(.25, .3, 6.4), hazM); rail.position.set(s * 2.6, .1, 0); g.add(rail); }
+  const ar = mk(new THREE.PlaneGeometry(2.4, 3), new THREE.MeshBasicMaterial({ map: padTex, transparent: true, opacity: .9 })); ar.rotation.x = -Math.PI / 2 + .2; ar.position.set(0, .72, .3); g.add(ar);
+  RAMPS.push({ x: p.x, z: p.z, tx: TR.tx[i], tz: TR.tz[i], nx: TR.nx[i], nz: TR.nz[i] }); }
+// 咖啡漬：踩到會打滑
+const puddleTex = canvasTex(128, 128, (g, w, h) => { const r = g.createRadialGradient(64, 64, 6, 64, 64, 62); r.addColorStop(0, 'rgba(70,38,16,.9)'); r.addColorStop(.7, 'rgba(95,55,24,.85)'); r.addColorStop(1, 'rgba(95,55,24,0)'); g.fillStyle = r; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.ellipse(46, 48, 14, 7, -.5, 0, 7); g.fill(); });
+function addPuddle(f, lat) { const i = fi(f), p = pt(i, lat, 0), m = mk(new THREE.PlaneGeometry(7.6, 7.6), new THREE.MeshBasicMaterial({ map: puddleTex, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(p.x, .045, p.z); scene.add(m); PUDDLES.push({ x: p.x, z: p.z, r: 3.3 }); }
+addGlider(.11, 0); addMill(.24, 1, 1); addCart(.33, 2); addGlider(.43, 3.1); addMill(.55, 0, -1); addCart(.66, 1); addGlider(.70, 5); addMill(.84, 2, 1); addCart(.90, 4);
+addRamp(.18, -3.2); addRamp(.46, 3.2); addRamp(.78, 0);
+for (const [f, lat] of [[.30, 2.5], [.51, -2.5], [.60, 2], [.82, -2.5], [.97, 2]]) addPuddle(f, lat);
+for (const m of MOVERS) m.step(0);
+function resetWorld() {
+  for (let i = PROPS.length - 1; i >= 0; i--) { const p = PROPS[i]; if (!p.home) { scene.remove(p.m); PROPS.splice(i, 1); continue; } p.x = p.hx; p.z = p.hz; p.vx = p.vz = p.vy = p.y = p.rx = p.rz = p.wx = p.wz = 0; p.owner = null; p.restT = 0; p.m.position.set(p.x, .85, p.z); p.m.rotation.set(0, 0, 0); }
+  for (const e of EVENTS) scene.remove(e.ring, e.m); EVENTS.length = 0; mvT = 0; evT = 14; for (const m of MOVERS) m.step(0);
+}
+
 // ───────── 車（辦公椅）＋角色半身像 ─────────
 const texCache = {};
 function loadTex(name) { if (texCache[name]) return texCache[name]; const t = texFromAtlas(name, false, 1 / ANGLES, .74); t.offset.y = .26; return texCache[name] = t; }
@@ -398,8 +460,9 @@ function makeKart(name, color, isMe) {
   spr.geometry.translate(0, .81 * ks, 0); spr.position.y = 1.25; spr.rotation.order = 'YXZ'; spr.material.map = spr.material.map; g.add(spr);
   const shadow = mk(new THREE.PlaneGeometry(3.4, 3.4), bas(0xffffff, { map: shadowTex, transparent: true, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = .04; scene.add(shadow);
   const nm = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTexOf(name, isMe ? '#ffd23f' : '#fff'), transparent: true, depthTest: false })); nm.scale.set(3.2, .8, 1); nm.position.y = 4.6; g.add(nm);
+  const bub = mk(new THREE.SphereGeometry(2.1, 16, 12), new THREE.MeshBasicMaterial({ color: 0x7fe3ff, transparent: true, opacity: .26, depthWrite: false })); bub.position.y = 1.2; bub.visible = false; g.add(bub);
   scene.add(g);
-  return { name, isMe, g, body, spr, wheels, shadow, nm, ks, color, x: 0, z: 0, h: 0, sp: 0, vx: 0, vz: 0, steer: 0, boost: 0, spin: 0, drift: 0, driftT: 0, driftLv: 0, item: null, roll: 0, idx: 0, lap: 0, s: 0, prog: 0, fin: false, tFin: 0, rank: 1, inv: 0, ai: null, stuck: 0, lastS: 0, shield: 0, cam: 0 };
+  return { name, isMe, g, body, spr, wheels, shadow, nm, ks, color, x: 0, z: 0, h: 0, sp: 0, vx: 0, vz: 0, steer: 0, boost: 0, spin: 0, drift: 0, driftT: 0, driftLv: 0, item: null, roll: 0, idx: 0, lap: 0, s: 0, prog: 0, fin: false, tFin: 0, rank: 1, inv: 0, ai: null, stuck: 0, lastS: 0, shield: 0, cam: 0, bub, scl: 1, y: 0, vy: 0, air: false, jumped: false, pg: 0, tm: 0, kx: 0, kz: 0, ram: 0, ramCd: 0, mega: 0, slick: 0, hits: 0, hitBy: 0, combo: 0, comboT: -99, cmb: 0, lastBy: null };
 }
 const PROJ = [], DROP = [], FX = [];
 function clearRace() { for (const k of karts) { scene.remove(k.g, k.shadow); } karts = []; for (const p of PROJ) scene.remove(p.m); for (const d of DROP) scene.remove(d.m); for (const f of FX) scene.remove(f.s); PROJ.length = DROP.length = FX.length = 0; }
@@ -407,7 +470,7 @@ function clearRace() { for (const k of karts) { scene.remove(k.g, k.shadow); } k
 // ───────── 狀態與輸入 ─────────
 let state = 'menu', stT = 0, raceT = 0, paused = false, me = null, finT = 0, startBoostOK = false, gasEarly = 0;
 const keys = {}, joy = { x: 0, y: 0 }, hold = { drift: false, brake: false, item: false };
-addEventListener('keydown', e => { if (e.repeat) return; keys[e.code] = true; unlock(); if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyE') useItem(me); if (e.code === 'KeyP' || e.code === 'Escape') togglePause(); if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') { if (state === 'countdown') gasEarly = stT; } });
+addEventListener('keydown', e => { if (e.repeat) return; keys[e.code] = true; unlock(); if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyE') useItem(me); if (e.code === 'KeyQ' || e.code === 'KeyF') doRam(me); if (e.code === 'KeyP' || e.code === 'Escape') togglePause(); if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') { if (state === 'countdown') gasEarly = stT; } });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 const stick = $('stick'), knob = stick.firstElementChild;
@@ -419,6 +482,7 @@ function bindBtn(id, down, up) { const el = $(id); el.addEventListener('pointerd
 bindBtn('drift', () => { hold.drift = true; if (state === 'countdown') gasEarly = stT; }, () => { hold.drift = false; });
 bindBtn('brake', () => { hold.brake = true; }, () => { hold.brake = false; });
 bindBtn('itembox', () => { useItem(me); }, null);
+bindBtn('ramb', () => { doRam(me); }, null);
 function readMe() {
   // 內部 st>0 ＝ 航向角增加 ＝ 畫面向左轉（鏡頭朝 +z 時 +x 在畫面左邊），所以「按右」要給負值
   let st = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0); if (Math.abs(joy.x) > .08) st -= joy.x * 1.15; st = clamp(st, -1, 1);
@@ -427,22 +491,32 @@ function readMe() {
 }
 
 // ───────── 物理 ─────────
-const VMAX = 31, ACC = 17, BRK = 34;
+const VMAX = 31, ACC = 17, BRK = 34, RAM_CD = 4.5;
+const KR = k => k.mega > 0 ? 1.9 : 1.15;                       // 碰撞半徑（加班模式變巨大）
+let hitStop = 0;
+const groundH = (x, z) => { for (const r of RAMPS) { const dx = x - r.x, dz = z - r.z; if (Math.abs(dx) > 7 || Math.abs(dz) > 7) continue; const lx = dx * r.nx + dz * r.nz, lz = dx * r.tx + dz * r.tz; if (Math.abs(lx) < 2.7 && lz > -3.2 && lz < 3.2) return (lz + 3.2) / 6.4 * 1.3; } return 0; };
+// 特效：碰撞火花與飄字
+function burst(x, y, z, col, n, sp) { for (let i = 0; i < n; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTex, color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.position.set(x, y, z); s.scale.set(.9, .9, 1); scene.add(s); FX.push({ s, t: 0, d: rand(.35, .7), vx: rand(-sp, sp), vy: rand(0, sp * .8), vz: rand(-sp, sp) }); } }
+const wordCache = {};
+function wordTex(txt, col) { const key = txt + col; return wordCache[key] || (wordCache[key] = canvasTex(256, 96, (g, w, h) => { g.font = '900 italic 58px "Noto Sans TC",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 12; g.strokeStyle = '#2a0f4a'; g.strokeText(txt, w / 2, h / 2 + 3); g.fillStyle = '#' + col.toString(16).padStart(6, '0'); g.fillText(txt, w / 2, h / 2 + 3); })); }
+function popText(txt, x, y, z, col = 0xffffff) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: wordTex(txt, col), transparent: true, depthTest: false })); s.position.set(x, y, z); s.scale.set(4.4, 1.65, 1); s.renderOrder = 10; scene.add(s); FX.push({ s, t: 0, d: .95, vx: 0, vy: 3, vz: 0, pop: true }); }
 function stepKart(k, inp, dt) {
   const D = k.ai ? k.ai.vmul : 1;
-  k.boost = Math.max(0, k.boost - dt); k.inv = Math.max(0, k.inv - dt); k.shield = Math.max(0, k.shield - dt);
+  k.boost = Math.max(0, k.boost - dt); k.inv = Math.max(0, k.inv - dt); k.shield = Math.max(0, k.shield - dt); k.ram = Math.max(0, k.ram - dt); k.ramCd = Math.max(0, k.ramCd - dt); k.mega = Math.max(0, k.mega - dt); k.slick = Math.max(0, k.slick - dt);
   const loc = locate(k.x, k.z, k.idx); k.idx = loc.i; const off = Math.abs(loc.d) > HW + 1.4;   // 出了路緣（在護欄與路緣間的碎地）
   // 圈數
   const prevS = k.lastS; k.lastS = loc.s; if (prevS > TR.L * .75 && loc.s < TR.L * .25) { k.lap++; if (k === me && state === 'race') { const L = k.lap + 1; if (L >= 2 && L <= CFG.laps) say(L === CFG.laps ? '最後一圈' : '第' + ['', '一', '二', '三', '四', '五'][L] + '圈'); } } else if (prevS < TR.L * .25 && loc.s > TR.L * .75) k.lap--; k.s = loc.s; k.prog = k.lap * TR.L + loc.s;
   if (k.spin > 0) { k.spin -= dt; k.h += dt * 11; k.sp *= Math.exp(-2.2 * dt); inp = { st: 0, gas: false, brake: false, drift: false }; }
-  const vmax = (VMAX * D) * (off ? .55 : 1) + (k.boost > 0 ? 11 : 0);
+  else if (k.air) inp = { st: inp.st * .3, gas: false, brake: false, drift: false };
+  const hot = k.boost > 0 || k.ram > 0 || k.mega > 0;
+  const vmax = (VMAX * D) * (off ? .55 : 1) + (k.boost > 0 ? 11 : 0) + (k.mega > 0 ? 9 : 0) + (k.ram > 0 ? 6 : 0);
   // 加減速
-  if (inp.gas && !inp.brake) k.sp += (k.sp < vmax ? ACC * (k.boost > 0 ? 2.4 : 1) : 0) * dt; else if (inp.brake) k.sp -= (k.sp > 0 ? BRK : 10) * dt; else k.sp -= (k.sp > 0 ? 7 : -7) * dt * .8;
+  if (inp.gas && !inp.brake) k.sp += (k.sp < vmax ? ACC * (hot ? 2.4 : 1) : 0) * dt; else if (inp.brake) k.sp -= (k.sp > 0 ? BRK : 10) * dt; else k.sp -= (k.sp > 0 ? 7 : -7) * dt * .8;
   if (k.sp > vmax) k.sp -= (k.sp - vmax) * Math.min(1, 3 * dt);
   k.sp = clamp(k.sp, -9, vmax + 2);
   // 漂移
   const spf = k.sp / VMAX;
-  if (inp.drift && k.drift === 0 && k.sp > 14 && Math.abs(inp.st) > .35 && k.spin <= 0) { k.drift = Math.sign(inp.st); k.driftT = 0; k.driftLv = 0; tone(420, .12, 'sawtooth', .05, 700); }
+  if (inp.drift && k.drift === 0 && k.sp > 14 && Math.abs(inp.st) > .35 && k.spin <= 0 && !k.air) { k.drift = Math.sign(inp.st); k.driftT = 0; k.driftLv = 0; tone(420, .12, 'sawtooth', .05, 700); }
   if (k.drift !== 0) {
     if (!inp.drift || k.sp < 9 || k.spin > 0) { if (k.driftLv > 0 && k.spin <= 0) { k.boost = Math.max(k.boost, k.driftLv === 2 ? 1.5 : .8); if (k === me) { SFX.boost(); toast(k.driftLv === 2 ? 'SUPER TURBO!' : 'TURBO!'); } } k.drift = 0; k.driftT = 0; k.driftLv = 0; }
     else { k.driftT += dt; k.driftLv = k.driftT > 1.7 ? 2 : k.driftT > .85 ? 1 : 0; }
@@ -451,52 +525,178 @@ function stepKart(k, inp, dt) {
   const base = 2.0 * clamp(k.sp / 7, -1, 1) * (1 - .3 * spf);
   let turn;
   if (k.drift !== 0) turn = (k.drift * 1.05 + inp.st * .75 * k.drift * .6 + inp.st * .45) * 1.45 * clamp(k.sp / 14, 0, 1);
-  else turn = inp.st * base * (k.sp < 0 ? -1 : 1);
+  else turn = inp.st * base * (k.sp < 0 ? -1 : 1) * (k.slick > 0 ? 1.3 : 1);
   k.steer += (inp.st - k.steer) * Math.min(1, dt * 10);
   if (k.spin <= 0) k.h += turn * dt;
-  // 速度向量（抓地力）
-  const fx = Math.sin(k.h), fz = Math.cos(k.h), grip = k.drift !== 0 ? 1.7 : (off ? 4 : 7.5), tvx = fx * k.sp, tvz = fz * k.sp, a = 1 - Math.exp(-grip * dt);
+  // 速度向量（抓地力）：咖啡漬與空中抓地力很低，會滑出去
+  const fx = Math.sin(k.h), fz = Math.cos(k.h), grip = k.drift !== 0 ? 1.7 : k.air ? .6 : k.slick > 0 ? 1.2 : (off ? 4 : 7.5), tvx = fx * k.sp, tvz = fz * k.sp, a = 1 - Math.exp(-grip * dt);
   k.vx += (tvx - k.vx) * a; k.vz += (tvz - k.vz) * a;
-  k.x += k.vx * dt; k.z += k.vz * dt;
+  k.x += (k.vx + k.kx) * dt; k.z += (k.vz + k.kz) * dt; const kd = Math.exp(-2.6 * dt); k.kx *= kd; k.kz *= kd;
   // 護欄碰撞
   const l2 = locate(k.x, k.z, k.idx), lim = HW + 1.4 + WALL * .5 - .9;
-  if (Math.abs(l2.d) > lim) { const sg = Math.sign(l2.d), nx = TR.nx[l2.i] * sg, nz = TR.nz[l2.i] * sg, over = Math.abs(l2.d) - lim; k.x -= nx * over; k.z -= nz * over; const vn = k.vx * nx + k.vz * nz; if (vn > 0) { k.vx -= nx * vn * 1.4; k.vz -= nz * vn * 1.4; k.sp *= .86; if (k === me && vn > 6) { SFX.bump(); camShake = Math.max(camShake, .4); } } }
-  // 加速板
-  for (const p of PADS) if (Math.hypot(k.x - p.x, k.z - p.z) < p.r && k.boost < .9) { k.boost = 1.1; if (k === me) { SFX.boost(); toast('BOOST!'); } }
+  if (Math.abs(l2.d) > lim) { const sg = Math.sign(l2.d), nx = TR.nx[l2.i] * sg, nz = TR.nz[l2.i] * sg, over = Math.abs(l2.d) - lim; k.x -= nx * over; k.z -= nz * over; const vn = k.vx * nx + k.vz * nz, vk = k.kx * nx + k.kz * nz; if (vk > 0) { k.kx -= nx * vk * 1.5; k.kz -= nz * vk * 1.5; } if (vn > 0) { k.vx -= nx * vn * 1.4; k.vz -= nz * vn * 1.4; k.sp *= k.mega > 0 ? .95 : .86; if (k === me && vn > 6) { SFX.bump(); camShake = Math.max(camShake, .4); } } }
+  // 跳台與高度：衝過跳台高處邊緣會飛起來
+  const gH = groundH(k.x, k.z);
+  if (!k.air) { if (k.pg > .35 && gH < k.pg - .03 && k.sp > 8) { k.air = true; k.jumped = true; k.vy = k.sp * .36 + 2; k.y = k.pg; k.tm = 0; if (k === me) { SFX.boost(); toast('JUMP！落地會壓扁人'); } } else { k.y = gH; k.vy = 0; } }
+  if (k.air) { k.vy -= 26 * dt; k.y += k.vy * dt; if (k.y <= gH && k.vy < 0) { const hard = k.vy < -7; k.y = gH; k.vy = 0; landKart(k, hard); } }
+  k.pg = gH;
+  if (!k.air) {
+    // 加速板
+    for (const p of PADS) if (Math.hypot(k.x - p.x, k.z - p.z) < p.r && k.boost < .9) { k.boost = 1.1; if (k === me) { SFX.boost(); toast('BOOST!'); } }
+    // 咖啡漬
+    for (const p of PUDDLES) if (Math.hypot(k.x - p.x, k.z - p.z) < p.r) { if (k.slick <= 0 && k === me) toast('咖啡漬！打滑'); k.slick = .45; }
+  }
   // 道具箱
-  if (!k.item && k.roll <= 0) for (const b of BOXES) if (b.t <= 0 && Math.hypot(k.x - b.x, k.z - b.z) < 2.2) { b.t = 5; b.m.visible = false; k.roll = 1.0; k.itemPick = null; if (k === me) SFX.item(); }
+  if (!k.item && k.roll <= 0) for (const b of BOXES) if (b.t <= 0 && Math.hypot(k.x - b.x, k.z - b.z) < 2.2 && k.y < 1.6) { b.t = 5; b.m.visible = false; k.roll = 1.0; k.itemPick = null; if (k === me) SFX.item(); }
   if (k.roll > 0) { k.roll -= dt; if (k.roll <= 0) { k.item = rollItem(k); k.itemT = 0; if (k === me && state === 'race') sayLow('獲得道具'); } }
-  // 碎紙屑／彈
-  for (const d of DROP) if (d.alive && (d.owner !== k.name || d.age > 1.2) && Math.hypot(k.x - d.x, k.z - d.z) < 1.6 && k.inv <= 0 && k.spin <= 0) hitKart(k, d);
+  // 碎紙屑
+  if (!k.air) for (const d of DROP) if (d.alive && (d.owner !== k.name || d.age > 1.2) && Math.hypot(k.x - d.x, k.z - d.z) < 1.6 && k.inv <= 0 && k.spin <= 0) hitKart(k, { drop: d, by: d.ownerK, pw: .4 });
 }
-function hitKart(k, src) {
-  if (k.shield > 0) { k.shield = 0; return; }
-  if (src) { src.alive = false; scene.remove(src.m); }
-  k.spin = 1.25; k.inv = 2.2; k.boost = 0; k.drift = 0; k.driftLv = 0; if (k === me) { SFX.hit(); toast('打轉了！'); camShake = .8; } else tone(200, .15, 'square', .04, 80);
+function landKart(k, hard) {
+  const stomp = k.jumped; k.air = false; k.jumped = false; k.tm = 0;
+  if (hard) { burst(k.x, .3, k.z, 0xffffff, 8, 4); if (k === me) { SFX.bump(); camShake = Math.max(camShake, .5); } }
+  if (stomp) { burst(k.x, .3, k.z, 0xffd23f, 10, 6); for (const o of karts) { if (o === k || o.air || o.fin) continue; const dx = o.x - k.x, dz = o.z - k.z, d = Math.hypot(dx, dz) || 1; if (d < KR(k) + KR(o) + .5) hitKart(o, { by: k, pw: .85, nx: dx / d, nz: dz / d, word: '壓扁！' }); } }
+}
+/** 被撞：pw>=0.55 會直接飛起來翻滾，比較小就只是打轉。回傳有沒有真的打中（護盾擋掉、無敵中、巨大化都算沒中） */
+function hitKart(k, o = {}) {
+  const by = o.by && o.by !== k ? o.by : null, pw = o.pw == null ? .5 : o.pw;
+  if (k.fin || k.mega > 0 || (k.inv > 0 && !o.force)) { if (o.drop) { o.drop.alive = false; scene.remove(o.drop.m); } return false; }
+  if (o.drop) { o.drop.alive = false; scene.remove(o.drop.m); }
+  if (k.shield > 0) { k.shield = 0; popText('擋住！', k.x, 3, k.z, 0x7fe3ff); burst(k.x, 1.2, k.z, 0x7fe3ff, 12, 5); if (k === me || by === me) SFX.use(); return false; }
+  const fly = pw >= .55;
+  k.inv = fly ? 1.9 : 2.2; k.boost = 0; k.drift = 0; k.driftLv = 0; k.ram = 0;
+  k.spin = Math.max(k.spin, fly ? .85 + pw * .4 : 1.25);
+  if (fly) { k.air = true; k.jumped = false; k.vy = 5 + pw * 6; k.tm = .01; k.y = Math.max(k.y, .02); k.kx += (o.nx || 0) * pw * 17; k.kz += (o.nz || 0) * pw * 17; k.sp *= .35; }
+  k.hitBy++; k.lastBy = by;
+  burst(k.x, 1, k.z, 0xffb02a, fly ? 14 : 7, fly ? 8 : 5);
+  if (k === me) { SFX.hit(); camShake = Math.max(camShake, fly ? 1 : .8); toast(fly ? '被撞飛了！' : '打轉了！'); hitStop = Math.max(hitStop, .05); }
+  else if (me && Math.hypot(k.x - me.x, k.z - me.z) < 30) tone(fly ? 150 : 200, .15, 'square', .05, 70);
+  if (by) creditHit(by, k, pw, o.word);
+  return true;
+}
+function creditHit(by, v, pw, word) {
+  by.hits++; by.combo = raceT - by.comboT < 4 ? by.combo + 1 : 1; by.comboT = raceT; if (by.combo > 1) by.cmb += by.combo - 1;
+  popText(word || (pw >= .55 ? ['撞飛！', '碰！！', 'BAM！'][Math.floor(Math.random() * 3)] : '命中！'), v.x, 3.2, v.z, by.isMe ? 0xffd23f : 0xffffff);
+  if (by === me) { toast(by.combo > 1 ? '連撞 ×' + by.combo + '！' : '撞飛 ' + v.name + '！'); if (by.combo >= 2) say(['', '', '雙殺', '三殺', '四殺', '五殺'][Math.min(5, by.combo)]); hitStop = Math.max(hitStop, .08); camShake = Math.max(camShake, .6); }
+}
+/** 衝撞：短衝刺，這段時間撞到的人一律撞飛 */
+function doRam(k) {
+  if (!k || state !== 'race' || k.ramCd > 0 || k.spin > 0 || k.air || k.fin) return;
+  k.ram = .6; k.ramCd = RAM_CD; k.sp = Math.min(VMAX + 14, Math.max(k.sp, 12) + 9); k.boost = Math.max(k.boost, .5);
+  burst(k.x, .8, k.z, 0xff7a1a, 8, 5);
+  if (k === me) { SFX.ram(); toast('衝撞！'); camShake = Math.max(camShake, .3); } else if (me && Math.hypot(k.x - me.x, k.z - me.z) < 25) tone(240, .12, 'sawtooth', .04, 120);
+}
+/** 爆炸：範圍內的車與紙箱都被炸飛，越近越強 */
+function explode(x, z, r, by, pw0 = 1.1) {
+  burst(x, 1, z, 0xff7a1a, 26, 11); burst(x, 1, z, 0xffe14d, 14, 7); popText('轟！', x, 3.4, z, 0xff7a1a);
+  for (const k of karts) { if (k.y > 2.5) continue; const dx = k.x - x, dz = k.z - z, d = Math.hypot(dx, dz), R = r + KR(k); if (d < R) hitKart(k, { by, pw: .5 + pw0 * (1 - d / R), nx: dx / (d || 1), nz: dz / (d || 1) }); }
+  for (const p of PROPS) { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d < r + 1) { const f = 1 - d / (r + 1), a = 12 + 18 * f; p.vx += dx / (d || 1) * a; p.vz += dz / (d || 1) * a; p.vy = 6 + 6 * f; p.wx = rand(-9, 9); p.wz = rand(-9, 9); p.owner = by; p.ownT = raceT; p.restT = 0; } }
+  if (me) camShake = Math.max(camShake, clamp(1.4 - Math.hypot(me.x - x, me.z - z) / 25, 0, 1.4));
+  SFX.boom(); hitStop = Math.max(hitStop, .06);
+}
+/** 車與車：重量＋彈性碰撞，高速側撞、衝撞、加班模式都會直接撞飛對方 */
+function kartBumps() {
+  for (let i = 0; i < karts.length; i++) for (let j = i + 1; j < karts.length; j++) {
+    const a = karts[i], b = karts[j]; if (a.air && a.y > 1.4 || b.air && b.y > 1.4) continue;
+    const R = KR(a) + KR(b), dx = b.x - a.x, dz = b.z - a.z; if (Math.abs(dx) > R || Math.abs(dz) > R) continue; const d = Math.hypot(dx, dz); if (d >= R || d < 1e-3) continue;
+    const nx = dx / d, nz = dz / d, ma = a.mega > 0 ? 4 : a.ram > 0 ? 1.7 : 1, mb = b.mega > 0 ? 4 : b.ram > 0 ? 1.7 : 1, ov = R - d;
+    a.x -= nx * ov * mb / (ma + mb); a.z -= nz * ov * mb / (ma + mb); b.x += nx * ov * ma / (ma + mb); b.z += nz * ov * ma / (ma + mb);
+    const rv = (b.vx + b.kx - a.vx - a.kx) * nx + (b.vz + b.kz - a.vz - a.kz) * nz, cs = -rv; if (cs <= 0) continue;
+    const jn = 1.9 * cs / (1 / ma + 1 / mb) * .8;
+    a.kx -= jn / ma * nx; a.kz -= jn / ma * nz; b.kx += jn / mb * nx; b.kz += jn / mb * nz;
+    const sa = a.vx * nx + a.vz * nz, sb = -(b.vx * nx + b.vz * nz), aIsAtt = sa >= sb, att = aIsAtt ? a : b, vic = aIsAtt ? b : a, ax = aIsAtt ? nx : -nx, az = aIsAtt ? nz : -nz, aggr = Math.max(sa, sb);
+    let pw = 0;
+    if (att.mega > 0) pw = 1.2; else if (att.ram > 0 && vic.ram <= 0) pw = 1; else if (cs > 21 && aggr > 17) pw = .6;
+    if (pw) { const ok = hitKart(vic, { by: att, pw, nx: ax, nz: az }); if (ok && att.ram > 0) { att.boost = Math.max(att.boost, .6); att.ram = .2; } }
+    else { a.sp *= .94; b.sp *= .94; if (att.ram > 0 && vic.ram > 0) { hitKart(a, { by: b, pw: .3, force: true }); hitKart(b, { by: a, pw: .3, force: true }); popText('對撞！', (a.x + b.x) / 2, 3, (a.z + b.z) / 2, 0xff7a1a); } }
+    if ((a === me || b === me) && cs > 6) { SFX.bump(); camShake = Math.max(camShake, clamp(cs / 28, .25, .8)); burst((a.x + b.x) / 2, 1, (a.z + b.z) / 2, 0xffffff, 5, 4); }
+  }
+}
+/** 紙箱：被撞會飛、會連鎖碰撞，飛得夠快還會撞飛別的車 */
+function stepProps(dt) {
+  for (let i = PROPS.length - 1; i >= 0; i--) {
+    const p = PROPS[i], sp2 = p.vx * p.vx + p.vz * p.vz, moving = sp2 > .04 || p.y > .02 || p.vy !== 0;
+    if (!p.home && p.restT > 8) { scene.remove(p.m); PROPS.splice(i, 1); continue; }
+    if (moving) {
+      p.x += p.vx * dt; p.z += p.vz * dt; p.vy -= 26 * dt; p.y += p.vy * dt;
+      if (p.y <= 0) { p.y = 0; p.vy = p.vy < -4 ? -p.vy * .32 : 0; }
+      const f = Math.exp(-(p.y > .05 ? .25 : 2.4) * dt); p.vx *= f; p.vz *= f; p.wx *= f; p.wz *= f; p.rx += p.wx * dt; p.rz += p.wz * dt;
+      const l = locate(p.x, p.z, p.idx); p.idx = l.i; const lim = HW + 1.7;
+      if (Math.abs(l.d) > lim) { const sg = Math.sign(l.d), nx = TR.nx[l.i] * sg, nz = TR.nz[l.i] * sg, ov = Math.abs(l.d) - lim; p.x -= nx * ov; p.z -= nz * ov; const vn = p.vx * nx + p.vz * nz; if (vn > 0) { p.vx -= nx * vn * 1.6; p.vz -= nz * vn * 1.6; } }
+      if (p.vx * p.vx + p.vz * p.vz < .04 && p.y <= .02 && p.vy === 0) { p.vx = p.vz = 0; const q = Math.PI / 2; p.rx = Math.round(p.rx / q) * q; p.rz = Math.round(p.rz / q) * q; }
+      p.m.position.set(p.x, .85 + p.y, p.z); p.m.rotation.set(p.rx, 0, p.rz); p.restT = 0;
+      if (sp2 > 4) for (let j = 0; j < PROPS.length; j++) { if (j === i) continue; const q2 = PROPS[j]; if (Math.abs(q2.y - p.y) > 1.5) continue; const dx = q2.x - p.x, dz = q2.z - p.z, d2 = dx * dx + dz * dz; if (d2 < 2.89 && d2 > 1e-4) { const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, rv = (p.vx - q2.vx) * nx + (p.vz - q2.vz) * nz; if (rv > 0) { q2.vx += nx * rv * .9; q2.vz += nz * rv * .9; p.vx -= nx * rv * .6; p.vz -= nz * rv * .6; q2.vy = Math.max(q2.vy, 2.5); q2.owner = p.owner; q2.ownT = p.ownT; q2.restT = 0; q2.wx += rand(-6, 6); q2.wz += rand(-6, 6); } q2.x += nx * (1.7 - d) * .5; q2.z += nz * (1.7 - d) * .5; } }
+    } else { p.restT += dt; if (p.home && p.restT > 6 && Math.hypot(p.x - p.hx, p.z - p.hz) > 1.2 && !karts.some(k => Math.hypot(k.x - p.hx, k.z - p.hz) < 26 || Math.hypot(k.x - p.x, k.z - p.z) < 26)) { p.x = p.hx; p.z = p.hz; p.rx = p.rz = 0; p.m.position.set(p.x, .85, p.z); p.m.rotation.set(0, 0, 0); p.restT = 0; } }
+  }
+  // 車 × 紙箱
+  for (const k of karts) { if (k.y > 1.5) continue; const R = KR(k) + .85;
+    for (const p of PROPS) { if (p.y > 1.4) continue; const dx = p.x - k.x, dz = p.z - k.z; if (Math.abs(dx) > R || Math.abs(dz) > R) continue; const d = Math.hypot(dx, dz); if (d >= R || d < 1e-3) continue;
+      const nx = dx / d, nz = dz / d, ps = Math.hypot(p.vx, p.vz), pn = p.vx * nx + p.vz * nz, kvx = k.vx + k.kx, kvz = k.vz + k.kz, cs = (kvx - p.vx) * nx + (kvz - p.vz) * nz;
+      if (ps >= 13 && pn < -4) { if (!(k === p.owner && raceT - p.ownT < .8) && hitKart(k, { by: p.owner, pw: .55 + Math.min(.5, ps / 70), nx: p.vx / ps, nz: p.vz / ps })) { p.vx *= .5; p.vz *= .5; burst(p.x, 1, p.z, 0xd9b98a, 8, 6); } continue; }
+      if (cs > 0) { const m = k.mega > 0 ? 1.6 : k.ram > 0 ? 1.3 : 1, v = Math.min(46, Math.hypot(kvx, kvz) * .9 * m), kl = Math.hypot(kvx, kvz) || 1; p.vx = kvx / kl * v + nx * (cs * .5 + 3); p.vz = kvz / kl * v + nz * (cs * .5 + 3); p.vy = 3 + cs * .2; p.wx = rand(-8, 8); p.wz = rand(-8, 8); p.owner = k; p.ownT = raceT; p.restT = 0; if (k.mega <= 0) k.sp *= k.ram > 0 ? .985 : .965; if (cs > 7) { burst(p.x, .8, p.z, 0xd9b98a, 6, 5); if (k === me) { SFX.thud(); camShake = Math.max(camShake, .22); } } }
+      const ov = R - d; p.x += nx * ov * .6; p.z += nz * ov * .6; k.x -= nx * ov * .4; k.z -= nz * ov * .4; }
+  }
+}
+/** 會動的障礙（餐車、滾椅、影印機轉臂）：很重，撞上去會彈開，速度夠快還會被撞飛 */
+function stepMovers(dt) {
+  mvT += dt; for (const m of MOVERS) m.step(mvT);
+  for (const k of karts) { if (k.mega > 0 || (k.air && k.y > 1.6)) continue; const kr = KR(k);
+    for (const m of MOVERS) for (const c of m.cs) { const dx = k.x - c.x, dz = k.z - c.z, rr = kr + c.r; if (Math.abs(dx) > rr || Math.abs(dz) > rr) continue; const d = Math.hypot(dx, dz); if (d >= rr) continue;
+      const nx = d > 1e-3 ? dx / d : 1, nz = d > 1e-3 ? dz / d : 0; k.x += nx * (rr - d); k.z += nz * (rr - d);
+      const cs = -((k.vx + k.kx - c.vx) * nx + (k.vz + k.kz - c.vz) * nz);
+      if (cs > 0) { k.kx += nx * (cs * .9 + 3); k.kz += nz * (cs * .9 + 3); k.sp *= .72; if (cs > 17) hitKart(k, { pw: .8, nx, nz }); else if (cs > 8 && k.spin <= 0 && k.inv <= 0) { k.spin = .6; k.inv = .8; } if (k === me && cs > 6) { SFX.bump(); camShake = Math.max(camShake, clamp(cs / 22, .3, 1)); burst(c.x, 1, c.z, 0xffffff, 5, 4); } } }
+  }
+}
+/** 隨機事件：紙箱雨，地上先出現紅圈，1.7 秒後砸下 */
+function stepEvents(dt) {
+  if (state === 'race') { evT -= dt;
+    if (evT <= 0) { evT = rand(20, 30); const lead = karts.reduce((a, b) => (!b.fin && b.prog > a.prog) ? b : a, karts[0]), base = lead.idx;
+      for (let n = 0; n < 6; n++) { const i = (base + Math.round((26 + rand(0, 60)) / DS)) % TR.N, lat = rand(-HW + 1.6, HW - 1.6), x = TR.px[i] + TR.nx[i] * lat, z = TR.pz[i] + TR.nz[i] * lat;
+        const ring = mk(new THREE.RingGeometry(1.5, 2.5, 20), new THREE.MeshBasicMaterial({ color: 0xff3a3a, transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.set(x, .08, z); scene.add(ring);
+        const m = mk(crateGeo, crateMat); m.position.set(x, 30, z); scene.add(m); EVENTS.push({ x, z, ring, m, t: -n * .1 }); }
+      banner('⚠ 紙箱雨！', '前方有東西掉下來，避開紅圈', 1500); tone(880, .15, 'square', .06); tone(660, .15, 'square', .06, 0, .2); } }
+  for (let i = EVENTS.length - 1; i >= 0; i--) { const e = EVENTS[i]; e.t += dt; if (e.t < 0) { e.m.visible = false; e.ring.visible = false; continue; } e.m.visible = e.ring.visible = true;
+    const fall = clamp((e.t - .9) / .8, 0, 1); e.m.position.y = 30 * (1 - fall * fall) + .85; e.m.rotation.y += dt * 3; e.ring.material.opacity = .45 + .4 * Math.sin(e.t * 16); e.ring.scale.setScalar(1 + .08 * Math.sin(e.t * 16));
+    if (e.t >= 1.7) { scene.remove(e.ring, e.m); EVENTS.splice(i, 1); explode(e.x, e.z, 3.4, null, .9); const p = addCrate(e.x, e.z, false); p.vy = 5; p.wx = rand(-8, 8); p.wz = rand(-8, 8); } }
 }
 // ───────── 道具 ─────────
-const ITEMS = { coffee: { ic: '☕', n: '咖啡' }, shred: { ic: '🧻', n: '碎紙屑' }, stapler: { ic: '📌', n: '訂書機' }, clip: { ic: '📎', n: '迴紋針' } };
+const ITEMS = { coffee: { ic: '☕', n: '咖啡' }, shred: { ic: '🧻', n: '碎紙屑' }, stapler: { ic: '📌', n: '訂書機' }, clip: { ic: '📎', n: '迴紋針' }, bomb: { ic: '💣', n: '碎紙機炸彈' }, bubble: { ic: '🛡️', n: '氣泡膠膜' }, bowl: { ic: '🎳', n: '保齡球' }, boss: { ic: '📢', n: '老闆點名' }, mega: { ic: '🏢', n: '加班模式' } };
+const ITEM_ICS = Object.values(ITEMS).map(i => i.ic);
 function rankOf(k) { return k.rank; }
 function rollItem(k) {
-  const r = (rankOf(k) - 1) / Math.max(1, karts.length - 1), w = { coffee: 25 + r * 25, shred: 38 - r * 20, stapler: 25, clip: 8 + r * 38 }; let t = 0; for (const v of Object.values(w)) t += v; let x = Math.random() * t; for (const [n, v] of Object.entries(w)) { x -= v; if (x <= 0) return n; } return 'coffee';
+  const r = (rankOf(k) - 1) / Math.max(1, karts.length - 1), w = { coffee: 18 + r * 10, shred: 20 - r * 12, stapler: 16, clip: 5 + r * 20, bomb: 14, bubble: 12 - r * 5, bowl: 12, boss: rankOf(k) >= 3 ? 3 + r * 20 : 0, mega: rankOf(k) >= 5 ? 3 + r * 16 : 0 };
+  let t = 0; for (const v of Object.values(w)) t += v; let x = Math.random() * t; for (const [n, v] of Object.entries(w)) { x -= v; if (x <= 0) return n; } return 'coffee';
 }
 function useItem(k) {
   if (!k || state !== 'race' || !k.item || k.spin > 0) return; const it = k.item; k.item = null; SFX.use();
   const fx = Math.sin(k.h), fz = Math.cos(k.h);
   if (it === 'coffee') { k.boost = Math.max(k.boost, 2.2); if (k === me) { SFX.boost(); toast('咖啡因加速！'); } }
-  else if (it === 'shred') { const m = mk(new THREE.IcosahedronGeometry(.75, 0), lam(0xffffff, { flatShading: true })); const x = k.x - fx * 3, z = k.z - fz * 3; m.position.set(x, .75, z); scene.add(m); DROP.push({ m, x, z, alive: true, owner: k.name, age: 0 }); }
-  else if (it === 'stapler') { const m = mk(new THREE.BoxGeometry(.5, .5, 1.4), lam(0xe8307a)); m.position.set(k.x + fx * 2.5, .9, k.z + fz * 2.5); m.rotation.y = k.h; scene.add(m); PROJ.push({ m, x: k.x + fx * 2.5, z: k.z + fz * 2.5, vx: fx * (k.sp + 40), vz: fz * (k.sp + 40), life: 2.6, owner: k, homing: false }); }
-  else if (it === 'clip') { const m = mk(new THREE.TorusGeometry(.6, .12, 6, 12), lam(0x9ab0c8)); m.position.set(k.x + fx * 2.5, 1, k.z + fz * 2.5); scene.add(m); const tgt = nearestAhead(k); PROJ.push({ m, x: k.x + fx * 2.5, z: k.z + fz * 2.5, vx: fx * (k.sp + 32), vz: fz * (k.sp + 32), life: 5, owner: k, homing: true, tgt }); }
+  else if (it === 'shred') { const m = mk(new THREE.IcosahedronGeometry(.75, 0), lam(0xffffff, { flatShading: true })); const x = k.x - fx * 3, z = k.z - fz * 3; m.position.set(x, .75, z); scene.add(m); DROP.push({ m, x, z, alive: true, owner: k.name, ownerK: k, age: 0 }); }
+  else if (it === 'stapler') { const m = mk(new THREE.BoxGeometry(.5, .5, 1.4), lam(0xe8307a)); m.position.set(k.x + fx * 2.5, .9, k.z + fz * 2.5); m.rotation.y = k.h; scene.add(m); PROJ.push({ kind: 'stapler', m, x: k.x + fx * 2.5, z: k.z + fz * 2.5, vx: fx * (k.sp + 40), vz: fz * (k.sp + 40), life: 2.6, owner: k, age: 0 }); }
+  else if (it === 'clip') { const m = mk(new THREE.TorusGeometry(.6, .12, 6, 12), lam(0x9ab0c8)); m.position.set(k.x + fx * 2.5, 1, k.z + fz * 2.5); scene.add(m); const tgt = nearestAhead(k); PROJ.push({ kind: 'clip', m, x: k.x + fx * 2.5, z: k.z + fz * 2.5, vx: fx * (k.sp + 32), vz: fz * (k.sp + 32), life: 5, owner: k, tgt, age: 0 }); }
+  else if (it === 'bomb') { const m = new THREE.Group(); const b = mk(new THREE.SphereGeometry(.7, 12, 10), lam(0x1a1a24)); m.add(b); const fz2 = mk(new THREE.SphereGeometry(.2, 6, 5), bas(0xff7a1a)); fz2.position.set(0, .8, 0); m.add(fz2); m.position.set(k.x + fx * 2.6, 1.2, k.z + fz * 2.6); scene.add(m); const sp = Math.max(k.sp, 8) + 24; PROJ.push({ kind: 'bomb', m, x: k.x + fx * 2.6, z: k.z + fz * 2.6, y: 1.2, vy: 7, vx: fx * sp, vz: fz * sp, life: 1.7, owner: k, age: 0, b: 0 }); if (k === me) toast('碎紙機炸彈！'); }
+  else if (it === 'bowl') { const m = mk(new THREE.SphereGeometry(.95, 14, 12), lam(0x2b3a8a)); for (const [a, b2] of [[.3, .5], [-.2, .6], [.1, .3]]) { const h = mk(new THREE.SphereGeometry(.14, 6, 5), bas(0x0a0a12)); h.position.set(Math.sin(a) * .9, .45 + b2 * .4, Math.cos(a) * .55); m.add(h); } m.position.set(k.x + fx * 2.8, .95, k.z + fz * 2.8); scene.add(m); PROJ.push({ kind: 'bowl', m, x: k.x + fx * 2.8, z: k.z + fz * 2.8, vx: fx * (Math.max(k.sp, 10) + 30), vz: fz * (Math.max(k.sp, 10) + 30), life: 6, owner: k, age: 0, bounces: 0 }); if (k === me) toast('保齡球！會彈牆'); }
+  else if (it === 'bubble') { k.shield = 7; if (k === me) { SFX.boost(); toast('氣泡膠膜：擋一次撞擊'); } }
+  else if (it === 'boss') { const t = karts.find(o => o !== k && o.rank === 1 && !o.fin) || karts.find(o => o !== k && !o.fin); if (t) { popText('老闆點名！', t.x, 4.2, t.z, 0xffd23f); banner('📢 老闆點名！', t.name + ' 被叫去開會', 1400); hitKart(t, { by: k, pw: 1.1, nx: Math.sin(k.h), nz: Math.cos(k.h), force: true, word: '被點名！' }); } }
+  else if (it === 'mega') { k.mega = 6.5; k.boost = Math.max(k.boost, 1); k.shield = 0; if (k === me) { SFX.boost(); toast('加班模式！撞飛一切'); banner('🏢 加班模式', '6 秒內沒有東西撞得倒你', 1300); } }
 }
 function nearestAhead(k) { let best = null, bd = 1e9; for (const o of karts) { if (o === k) continue; const d = o.prog - k.prog; if (d > 0 && d < bd) { bd = d; best = o; } } return best || karts.find(o => o !== k && o.rank === k.rank - 1) || null; }
 function stepProj(dt) {
   for (let i = PROJ.length - 1; i >= 0; i--) {
-    const p = PROJ[i]; p.life -= dt;
-    if (p.homing && p.tgt) { const dx = p.tgt.x - p.x, dz = p.tgt.z - p.z, d = Math.hypot(dx, dz) || 1, sp = 42, ax = dx / d * sp, az = dz / d * sp; p.vx += (ax - p.vx) * Math.min(1, dt * 3.5); p.vz += (az - p.vz) * Math.min(1, dt * 3.5); }
-    p.x += p.vx * dt; p.z += p.vz * dt; p.m.position.set(p.x, p.homing ? 1 : .9, p.z); p.m.rotation.y += dt * 8;
-    let hit = false; for (const k of karts) { if (k === p.owner) continue; if (Math.hypot(k.x - p.x, k.z - p.z) < 1.9) { hitKart(k, null); hit = true; break; } }
-    const l = locate(p.x, p.z, -1); if (Math.abs(l.d) > HW + 3) hit = true;
-    if (hit || p.life <= 0) { scene.remove(p.m); PROJ.splice(i, 1); }
+    const p = PROJ[i]; p.life -= dt; p.age += dt; let done = false, boom = false;
+    if (p.kind === 'clip' && p.tgt) { const dx = p.tgt.x - p.x, dz = p.tgt.z - p.z, d = Math.hypot(dx, dz) || 1, sp = 42, ax = dx / d * sp, az = dz / d * sp; p.vx += (ax - p.vx) * Math.min(1, dt * 3.5); p.vz += (az - p.vz) * Math.min(1, dt * 3.5); }
+    if (p.kind === 'bomb') { p.vy -= 26 * dt; p.y += p.vy * dt; if (p.y <= .7) { p.y = .7; p.vy = Math.abs(p.vy) * .4; p.vx *= .8; p.vz *= .8; p.b++; if (p.b >= 2) boom = true; } }
+    p.x += p.vx * dt; p.z += p.vz * dt; p.m.position.set(p.x, p.kind === 'bomb' ? p.y : p.kind === 'clip' ? 1 : p.kind === 'bowl' ? .95 : .9, p.z); if (p.kind === 'bowl') p.m.rotation.x += dt * 14; else p.m.rotation.y += dt * 8;
+    const l = locate(p.x, p.z, -1);
+    if (p.kind === 'bowl') { if (Math.abs(l.d) > HW + .5) { const sg = Math.sign(l.d), nx = TR.nx[l.i] * sg, nz = TR.nz[l.i] * sg, vn = p.vx * nx + p.vz * nz; if (vn > 0) { p.vx -= nx * vn * 2; p.vz -= nz * vn * 2; p.bounces++; burst(p.x, 1, p.z, 0xffffff, 4, 4); } if (p.bounces > 3) done = true; } }
+    else if (Math.abs(l.d) > HW + 3) done = true;
+    for (const k of karts) { if (k === p.owner && (p.kind !== 'bowl' || p.age < .8)) continue; if (k.y > 1.8) continue; const R = (p.kind === 'bowl' ? 1.1 : .8) + KR(k) * .8; if (Math.hypot(k.x - p.x, k.z - p.z) > R) continue;
+      if (p.kind === 'bomb') { boom = true; break; }
+      if (p.kind === 'bowl') { if (k !== p.owner) { const sp = Math.hypot(p.vx, p.vz) || 1; if (hitKart(k, { by: p.owner, pw: 1, nx: p.vx / sp, nz: p.vz / sp })) { p.vx *= .92; p.vz *= .92; } } continue; }
+      hitKart(k, { by: p.owner, pw: .4 }); done = true; break; }
+    if (p.kind === 'bowl') for (const q of PROPS) { if (q.y > 1.4) continue; const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d < 1.95 && d > 1e-3) { const sp = Math.hypot(p.vx, p.vz); q.vx = p.vx * .9 + dx / d * 6; q.vz = p.vz * .9 + dz / d * 6; q.vy = 4; q.wx = rand(-9, 9); q.wz = rand(-9, 9); q.owner = p.owner; q.ownT = raceT; q.restT = 0; void sp; } }
+    if (boom || p.life <= 0) { if (p.kind === 'bomb') explode(p.x, p.z, 7.5, p.owner); done = true; }
+    if (done) { scene.remove(p.m); PROJ.splice(i, 1); }
   }
   for (const d of DROP) { d.age += dt; d.m.rotation.y += dt; }
 }
@@ -510,15 +710,25 @@ function aiInput(k, dt) {
   A.vmul = A.vm * D * rb;
   const look = 12 + k.sp * .55, tgtI = (k.idx + Math.round(look / DS)) % N, lane = A.lane * (.6 + .4 * Math.sin(k.prog * .01 + A.ph));
   const tx = TR.px[tgtI] + TR.nx[tgtI] * lane, tz = TR.pz[tgtI] + TR.nz[tgtI] * lane;
-  const err = wrapA(Math.atan2(tx - k.x, tz - k.z) - k.h), st = clamp(err * 2.4, -1, 1);
+  const err = wrapA(Math.atan2(tx - k.x, tz - k.z) - k.h); let st = clamp(err * 2.4, -1, 1);
+  // 閃躲會動的障礙與紙箱（紙箱躲得比較不認真，偶爾還是會撞飛）
+  { const fxh = Math.sin(k.h), fzh = Math.cos(k.h), reach = 16 + k.sp * .25; let av = 0;
+    const avoid = (cx, cz, w) => { const rx = cx - k.x, rz = cz - k.z, fw = rx * fxh + rz * fzh; if (fw < 0 || fw > reach) return; const lt = rx * fzh - rz * fxh; if (Math.abs(lt) < 3) av -= (lt >= 0 ? 1 : -1) * w * (1 - fw / reach); };
+    for (const m of MOVERS) for (const c of m.cs) avoid(c.x, c.z, 1.3);
+    for (const p of PROPS) if (p.y < .5) avoid(p.x, p.z, .4);
+    st = clamp(st + av, -1, 1); }
   // 彎度 → 目標速度
   const a0 = Math.atan2(TR.tx[k.idx], TR.tz[k.idx]), a1 = Math.atan2(TR.tx[(k.idx + 14) % N], TR.tz[(k.idx + 14) % N]), curv = Math.abs(wrapA(a1 - a0));
   const tgtSp = VMAX * A.vmul * clamp(1 - curv * 1.25, .55, 1), brake = k.sp > tgtSp + 4;
   // 卡住處理
-  if (Math.abs(k.sp) < 2.5 && state === 'race') { A.stuck += dt; if (A.stuck > 2) { const i = (k.idx + 4) % N; k.x = TR.px[i]; k.z = TR.pz[i]; k.h = Math.atan2(TR.tx[i], TR.tz[i]); k.vx = k.vz = 0; k.sp = 0; A.stuck = 0; } } else A.stuck = 0;
+  if (Math.abs(k.sp) < 2.5 && state === 'race') { A.stuck += dt; if (A.stuck > 2) { const i = (k.idx + 4) % N; k.x = TR.px[i]; k.z = TR.pz[i]; k.h = Math.atan2(TR.tx[i], TR.tz[i]); k.vx = k.vz = k.kx = k.kz = 0; k.sp = 0; A.stuck = 0; } } else A.stuck = 0;
+  // 衝撞：旁邊有人就撞過去
+  if (k !== me && state === 'race' && k.ramCd <= 0 && !k.air && k.spin <= 0) { A.ramT = (A.ramT || 0) + dt; if (A.ramT > .45) { A.ramT = 0; for (const o of karts) { if (o === k || o.fin || o.air || o.mega > 0 || o.shield > 0) continue; const dx = o.x - k.x, dz = o.z - k.z, d = Math.hypot(dx, dz); if (d < 5.5 && d > 1.4 && Math.abs(wrapA(Math.atan2(dx, dz) - k.h)) < .55 && Math.random() < [.22, .38, .55][CFG.diff]) { doRam(k); break; } } } }
   // 道具
   if (k.item) { A.itemT = (A.itemT || 0) + dt; const ahead = nearestAhead(k); const behind = karts.find(o => o !== k && o.prog < k.prog && k.prog - o.prog < 70);
-    if (A.itemT > 1.2) { const it = k.item; let use = false; if (it === 'coffee') use = curv < .15; else if (it === 'shred') use = !!behind && Math.random() < .02; else if (it === 'stapler') use = !!ahead && ahead.prog - k.prog < 60 && Math.abs(wrapA(Math.atan2(ahead.x - k.x, ahead.z - k.z) - k.h)) < .35; else if (it === 'clip') use = !!ahead && ahead.prog - k.prog < 120; if (use || A.itemT > 9) { useItem(k); A.itemT = 0; } } } else A.itemT = 0;
+    if (A.itemT > 1.2) { const it = k.item, aim = !!ahead && Math.abs(wrapA(Math.atan2(ahead.x - k.x, ahead.z - k.z) - k.h)) < .35, gap = ahead ? ahead.prog - k.prog : 999; let use = false;
+      if (it === 'coffee') use = curv < .15; else if (it === 'shred') use = !!behind && Math.random() < .02; else if (it === 'stapler') use = gap < 60 && aim; else if (it === 'clip') use = gap < 120; else if (it === 'bomb') use = gap < 50 && aim; else if (it === 'bowl') use = gap < 70 && aim; else if (it === 'bubble') use = A.itemT > 3 && Math.random() < .02; else use = true;
+      if (use || A.itemT > 9) { useItem(k); A.itemT = 0; } } } else A.itemT = 0;
   return { st, gas: !brake, brake: brake && k.sp > tgtSp + 10, drift: false };
 }
 
@@ -531,23 +741,26 @@ function setupRace() {
     const row = Math.floor(i / 2), side = i % 2 ? 1 : -1, back = 6 + row * 6, N = TR.N, idx = ((N - Math.round(back / DS)) % N + N) % N;
     k.x = TR.px[idx] + TR.nx[idx] * side * 3.4; k.z = TR.pz[idx] + TR.nz[idx] * side * 3.4; k.h = Math.atan2(TR.tx[idx], TR.tz[idx]); k.idx = idx; k.lap = -1; k.lastS = idx * DS; k.s = idx * DS; k.prog = -back; karts.push(k); }
   for (const b of BOXES) { b.t = 0; b.m.visible = true; }
-  raceT = 0; finT = 0; camShake = 0; camH = me.h; $('banner').classList.remove('on');
+  resetWorld(); hitStop = 0; raceT = 0; finT = 0; camShake = 0; camH = me.h; $('banner').classList.remove('on');
 }
 let rankPrev = 0, rankSayT = 0;
 function updRanks() { const s = [...karts].sort((a, b) => (b.fin ? 1e9 - b.tFin : b.prog) - (a.fin ? 1e9 - a.tFin : a.prog)); s.forEach((k, i) => k.rank = i + 1);
   if (me && state === 'race') { const now = performance.now(); if (rankPrev && me.rank !== rankPrev && now - rankSayT > 4000) { if (me.rank === 1) { sayLow('領先'); rankSayT = now; } else if (rankPrev === 1) { sayLow('被超車了'); rankSayT = now; } } rankPrev = me.rank; } else rankPrev = 0; }
-function startRace() { if (!cloudDone) { cloudReady.then(startRace); return; } unlock(); $('menu').hidden = true; $('endO').hidden = true; setupRace(); document.documentElement.classList.add('playing'); resize(); for (const id of ['pos', 'lapb', 'mini', 'spd', 'itembox', 'sys']) $(id).hidden = false; $('stick').hidden = !touch; $('drift').hidden = $('brake').hidden = !touch; state = 'countdown'; stT = 3.9; gasEarly = 99; paused = false; updRanks(); say('三'); }
+function startRace() { if (!cloudDone) { cloudReady.then(startRace); return; } unlock(); $('menu').hidden = true; $('endO').hidden = true; setupRace(); document.documentElement.classList.add('playing'); resize(); for (const id of ['pos', 'lapb', 'mini', 'spd', 'itembox', 'sys', 'hitb', 'ramb']) $(id).hidden = false; $('stick').hidden = !touch; $('drift').hidden = $('brake').hidden = !touch; state = 'countdown'; stT = 3.9; gasEarly = 99; paused = false; updRanks(); say('三'); }
 function finishKart(k) { if (k.fin) return; k.fin = true; k.tFin = raceT; if (k === me) { SFX.fin(); banner('FINISH!', '第 ' + k.rank + ' 名', 2400); say('完賽，第' + ['零', '一', '二', '三', '四', '五', '六', '七', '八'][Math.min(8, k.rank)] + '名'); finT = 3.5; state = 'finishing'; } }
 function fmt(t) { const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + s.toFixed(2).padStart(5, '0'); }
+const RANK_PTS = [10, 7, 5, 4, 3, 2, 1, 0];
 function endRace() {
   state = 'over'; document.documentElement.classList.remove('playing'); engine(false, 0);
-  // 未完賽者以剩餘距離估算
+  // 未完賽者以剩餘距離估算到達時間；最後以「名次分＋撞飛分＋連撞分」排名
   const rows = karts.map(k => { let t = k.fin ? k.tFin : raceT + Math.max(0, CFG.laps * TR.L - k.prog) / Math.max(12, VMAX * .78); return { k, t, est: !k.fin }; }).sort((a, b) => a.t - b.t);
-  const mine = rows.findIndex(r => r.k === me) + 1;
-  $('endC').innerHTML = '<div class="logo" style="font-size:44px">' + (mine === 1 ? '冠軍！' : mine <= 3 ? '登上頒獎台！' : '完賽') + '</div><div class="num" style="font-size:48px;margin-top:6px;color:var(--org)">第 ' + mine + ' 名</div>' +
-    '<table class="rk">' + rows.map((r, i) => '<tr class="' + (r.k === me ? 'me' : '') + '"><td>' + (i + 1) + '</td><td>' + r.k.name + '</td><td>' + (r.est ? '≈ ' : '') + fmt(r.t) + '</td></tr>').join('') + '</table>' +
-    '<div class="row"><button class="go" id="againB" type="button">再跑一次</button><button class="pill" id="menuB" type="button">回選單</button></div>';
-  $('endO').hidden = false; for (const id of ['pos', 'lapb', 'mini', 'spd', 'itembox', 'sys', 'stick', 'drift', 'brake']) $(id).hidden = true;
+  rows.forEach((r, i) => { r.arr = i + 1; r.pts = RANK_PTS[i] + r.k.hits * 2 + r.k.cmb; });
+  const board = [...rows].sort((a, b) => b.pts - a.pts || a.t - b.t), mine = board.findIndex(r => r.k === me) + 1, topHit = Math.max(0, ...karts.map(k => k.hits)), king = topHit > 0 ? karts.find(k => k.hits === topHit) : null, myRow = rows.find(r => r.k === me);
+  $('endC').innerHTML = '<div class="logo" style="font-size:44px">' + (mine === 1 ? '冠軍！' : mine <= 3 ? '登上頒獎台！' : '完賽') + '</div><div class="num" style="font-size:48px;margin-top:6px;color:var(--org)">積分第 ' + mine + ' 名</div>' +
+    '<div style="font-weight:800;font-size:14px;color:var(--dim);margin-top:4px">你撞飛 ' + me.hits + ' 人（連撞加分 ' + me.cmb + '）・被撞飛 ' + me.hitBy + ' 次・衝線第 ' + myRow.arr + ' 名</div>' +
+    '<table class="rk"><tr><td></td><td></td><td>撞飛</td><td>衝線</td><td>積分</td></tr>' + board.map((r, i) => '<tr class="' + (r.k === me ? 'me' : '') + '"><td>' + (i + 1) + '</td><td>' + r.k.name + (r.k === king ? ' 👑' : '') + '</td><td>' + r.k.hits + '</td><td>' + (r.est ? '≈ ' : '') + fmt(r.t) + '</td><td>' + r.pts + '</td></tr>').join('') + '</table>' +
+    '<div class="row"><button class="go" id="againB" type="button">再來一場</button><button class="pill" id="menuB" type="button">回選單</button></div>';
+  $('endO').hidden = false; for (const id of ['pos', 'lapb', 'mini', 'spd', 'itembox', 'sys', 'stick', 'drift', 'brake', 'hitb', 'ramb']) $(id).hidden = true;
   $('againB').onclick = () => startRace(); $('menuB').onclick = () => { $('endO').hidden = true; $('menu').hidden = false; state = 'menu'; };
 }
 let bnTimer = 0, toastTimer = 0, camShake = 0, camH = 0, camSp = 0;
@@ -573,13 +786,13 @@ function sim(dt) {
     raceT += dt;
     updRanks();
     for (const k of karts) {
-      const inp = k === me && !k.fin ? readMe() : (k.fin ? { st: 0, gas: false, brake: false, drift: false } : aiInput(k, dt));
+      const inp = k === me && !k.fin && !k.ai ? readMe() : (k.fin ? { st: 0, gas: false, brake: false, drift: false } : aiInput(k, dt));
       if (k === me && k.fin) { const a = aiInput(Object.assign(k, { ai: k.ai || { vm: .9, lane: 0, ph: 0, stuck: 0, itemT: 0, vmul: 1 } }), dt); inp.st = a.st; inp.gas = a.gas; inp.brake = a.brake; k.ai = null; }
       stepKart(k, inp, dt); if (!k.fin && k.prog >= CFG.laps * TR.L) finishKart(k);
     }
-    // 車與車碰撞
-    for (let i = 0; i < karts.length; i++) for (let j = i + 1; j < karts.length; j++) { const a = karts[i], b = karts[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < 2.3 && d > 1e-3) { const nx = dx / d, nz = dz / d, ov = (2.3 - d) / 2; a.x -= nx * ov; a.z -= nz * ov; b.x += nx * ov; b.z += nz * ov; const rv = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz; if (rv < 0) { const j2 = -(1.4) * rv / 2; a.vx -= j2 * nx; a.vz -= j2 * nz; b.vx += j2 * nx; b.vz += j2 * nz; a.sp *= .96; b.sp *= .96; if ((a === me || b === me) && -rv > 6) { SFX.bump(); camShake = Math.max(camShake, .25); } } } }
-    stepProj(dt);
+    // 車與車碰撞、會動的障礙、紙箱、道具、隨機事件
+    kartBumps(); stepMovers(dt); stepProps(dt);
+    stepProj(dt); stepEvents(dt);
     for (const b of BOXES) { if (b.t > 0) { b.t -= dt; if (b.t <= 0) b.m.visible = true; } b.m.rotation.y += dt * 2; b.m.rotation.x = .3; }
     if (state === 'finishing') { finT -= dt; if (finT <= 0) endRace(); }
     // 全員完賽也結束
@@ -594,6 +807,7 @@ const mm = (x, z) => [mb.ox + (x - mb.x0) * mb.sc, mb.oz + (z - mb.z0) * mb.sc];
 function drawMini() {
   mctx.clearRect(0, 0, 260, 260); mctx.lineJoin = 'round'; mctx.lineCap = 'round';
   mctx.beginPath(); for (let i = 0; i <= TR.N; i += 2) { const [x, y] = mm(TR.px[i % TR.N], TR.pz[i % TR.N]); i ? mctx.lineTo(x, y) : mctx.moveTo(x, y); } mctx.closePath(); mctx.strokeStyle = '#ffffff'; mctx.lineWidth = 12; mctx.stroke(); mctx.strokeStyle = '#4a3a6a'; mctx.lineWidth = 8; mctx.stroke();
+  for (const m of MOVERS) for (const c of m.cs) { const [x, y] = mm(c.x, c.z); mctx.fillStyle = '#ff3a3a'; mctx.fillRect(x - 2.5, y - 2.5, 5, 5); }
   for (const k of karts) { const [x, y] = mm(k.x, k.z); mctx.beginPath(); mctx.arc(x, y, k.isMe ? 9 : 6, 0, 7); mctx.fillStyle = k.isMe ? '#ffd23f' : '#' + k.color.toString(16).padStart(6, '0'); mctx.fill(); mctx.lineWidth = 3; mctx.strokeStyle = '#2a0f4a'; mctx.stroke(); }
 }
 function spawnSpark(x, y, z, col, vy = 1.5) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTex, color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.position.set(x, y, z); s.scale.set(.7, .7, 1); scene.add(s); FX.push({ s, t: 0, d: .45, vx: rand(-2, 2), vy: rand(.5, vy + 1), vz: rand(-2, 2) }); }
@@ -602,25 +816,28 @@ function render(dt) {
   if (!me) { camera.position.set(0, 50, 0); camera.lookAt(0, 0, 60); renderer.render(scene, camera); return; }
   // 車
   for (const k of karts) {
-    k.g.position.set(k.x, 0, k.z); k.body.rotation.y = k.h; k.g.rotation.y = 0;
+    k.g.position.set(k.x, k.y, k.z); k.body.rotation.y = k.h; k.g.rotation.y = 0; k.scl += ((k.mega > 0 ? 1.8 : 1) - k.scl) * Math.min(1, dt * 8); k.g.scale.setScalar(k.scl);
     const toCam = Math.atan2(camera.position.x - k.x, camera.position.z - k.z), rel = wrapA(k.h - toCam), col = ((Math.round(rel / (Math.PI * 2) * ANGLES) + ANGLES) % ANGLES) / ANGLES;
     k.spr.material.map.offset.x = col; k.spr.rotation.set(0, toCam, 0);
-    const slide = k.drift !== 0 ? k.drift * -.18 : k.steer * -.07; k.body.rotation.z = slide; k.spr.rotation.z = slide * .6;
-    k.body.position.y = k.spin > 0 ? Math.abs(Math.sin(k.spin * 9)) * .5 : 0; k.spr.position.y = 1.25 + k.body.position.y;
+    const slide = k.drift !== 0 ? k.drift * -.18 : k.steer * -.07; if (k.air && k.tm) k.tm += dt * 9; const fl = k.air && k.tm ? k.tm : 0; k.body.rotation.z = slide + fl; k.spr.rotation.z = slide * .6 + fl * .5;
+    k.body.position.y = k.spin > 0 && !k.air ? Math.abs(Math.sin(k.spin * 9)) * .5 : 0; k.spr.position.y = 1.25 + k.body.position.y;
     for (const w of k.wheels) w.rotation.x += k.sp * dt * 2.5;
-    k.shadow.position.set(k.x, .04, k.z);
+    k.shadow.position.set(k.x, .04, k.z); k.shadow.scale.setScalar(k.scl / (1 + k.y * .18));
     k.nm.visible = !k.isMe && Math.hypot(k.x - camera.position.x, k.z - camera.position.z) < 30;
     // 漂移火花／加速火焰
     if (k.drift !== 0 && Math.random() < .7) spawnSpark(k.x - Math.sin(k.h) * 1.3 + Math.cos(k.h) * k.drift * -.9, .3, k.z - Math.cos(k.h) * 1.3 - Math.sin(k.h) * k.drift * -.9, k.driftLv === 2 ? 0xff7a1a : k.driftLv === 1 ? 0x7fe3ff : 0xffffff);
     if (k.boost > 0 && Math.random() < .8) spawnSpark(k.x - Math.sin(k.h) * 1.6, .8, k.z - Math.cos(k.h) * 1.6, 0xffb02a, .6);
+    k.bub.visible = k.shield > 0; if (k.bub.visible) { k.bub.rotation.y += dt; k.bub.material.opacity = .22 + .08 * Math.sin(performance.now() / 120); }
+    if (k.ram > 0 && Math.random() < .9) spawnSpark(k.x + Math.sin(k.h) * 1.4, .8, k.z + Math.cos(k.h) * 1.4, 0xff5a1a, 1);
+    if (k.mega > 0 && Math.random() < .5) spawnSpark(k.x + rand(-1.6, 1.6), .3, k.z + rand(-1.6, 1.6), 0xffd23f, 2);
     k.spr.material.color.setHex(k.spin > 0 ? 0xffb0b0 : k.inv > 0 && Math.floor(performance.now() / 90) % 2 ? 0xddddff : 0xffffff);
   }
-  for (let i = FX.length - 1; i >= 0; i--) { const f = FX[i]; f.t += dt; f.s.position.x += f.vx * dt; f.s.position.y += f.vy * dt; f.s.position.z += f.vz * dt; f.s.material.opacity = 1 - f.t / f.d; if (f.t >= f.d) { scene.remove(f.s); FX.splice(i, 1); } }
+  for (let i = FX.length - 1; i >= 0; i--) { const f = FX[i]; f.t += dt; f.s.position.x += f.vx * dt; f.s.position.y += f.vy * dt; f.s.position.z += f.vz * dt; f.s.material.opacity = f.pop ? 1 - clamp((f.t / f.d - .55) / .45, 0, 1) : 1 - f.t / f.d; if (f.t >= f.d) { scene.remove(f.s); f.s.material.dispose(); FX.splice(i, 1); } }
   // 鏡頭
   const dh = wrapA(me.h - camH); camH += dh * Math.min(1, dt * (me.drift !== 0 ? 2.4 : 5.5)); camSp += (me.sp - camSp) * Math.min(1, dt * 4);
-  const back = 8.4 + camSp * .06, up = 4.2 + camSp * .02, bx = me.x - Math.sin(camH) * back, bz = me.z - Math.cos(camH) * back; camShake = Math.max(0, camShake - dt * 1.6);
+  const back = 8.4 + camSp * .06 + (me.mega > 0 ? 3.5 : 0), up = 4.2 + camSp * .02 + me.y * .55 + (me.mega > 0 ? 1.6 : 0), bx = me.x - Math.sin(camH) * back, bz = me.z - Math.cos(camH) * back; camShake = Math.max(0, camShake - dt * 1.6);
   camera.position.set(bx + rand(-1, 1) * camShake * .3, up + rand(-1, 1) * camShake * .3, bz + rand(-1, 1) * camShake * .3);
-  camera.lookAt(me.x + Math.sin(camH) * 6, 1.4, me.z + Math.cos(camH) * 6);
+  camera.lookAt(me.x + Math.sin(camH) * 6, 1.4 + me.y * .6, me.z + Math.cos(camH) * 6);
   camera.fov += ((58 + camSp * .45 + (me.boost > 0 ? 12 : 0)) - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix();
   // HUD
   if (state === 'race' || state === 'finishing' || state === 'countdown') {
@@ -629,13 +846,14 @@ function render(dt) {
     $('lapN').textContent = lapShow + '/' + CFG.laps; $('timeT').textContent = fmt(total);
     const kmh = Math.round(Math.abs(me.sp) * 3.6); $('spdN').textContent = kmh; $('spdB').style.width = clamp(Math.abs(me.sp) / (VMAX + 11) * 100, 0, 100) + '%';
     $('drB').style.width = me.drift !== 0 ? clamp(me.driftT / 1.7, 0, 1) * 100 + '%' : '0%'; $('drB').style.background = me.driftLv === 2 ? '#ff7a1a' : me.driftLv === 1 ? '#ffd23f' : '#7fe3ff'; $('drB').parentNode.style.opacity = me.drift !== 0 ? 1 : .35;
-    const rolling = me.roll > 0; $('itemIc').textContent = rolling ? ['☕', '🧻', '📌', '📎'][Math.floor(performance.now() / 70) % 4] : (me.item ? ITEMS[me.item].ic : ''); $('itemNm').textContent = me.item ? ITEMS[me.item].n : ''; $('itembox').classList.toggle('has', !!me.item);
+    const rolling = me.roll > 0; $('itemIc').textContent = rolling ? ITEM_ICS[Math.floor(performance.now() / 70) % ITEM_ICS.length] : (me.item ? ITEMS[me.item].ic : ''); $('itemNm').textContent = me.item ? ITEMS[me.item].n : ''; $('itembox').classList.toggle('has', !!me.item);
+    $('hitN').textContent = me.hits; $('scoreN').textContent = RANK_PTS[me.rank - 1] + me.hits * 2 + me.cmb; $('rambF').style.height = clamp(me.ramCd / RAM_CD, 0, 1) * 100 + '%'; $('ramb').classList.toggle('rdy', me.ramCd <= 0);
     drawMini(); engine(true, me.sp);
   }
   renderer.render(scene, camera);
 }
 let last = performance.now();
-function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; if (!paused) { sim(dt); } render(paused ? 0 : dt); }
+function frame(now) { requestAnimationFrame(frame); const real = Math.min(.05, (now - last) / 1000); let dt = real; last = now; if (hitStop > 0) { hitStop -= real; dt = real * .2; } if (!paused) { sim(dt); } render(paused ? 0 : dt); }
 
 // ───────── 選單 ─────────
 function pills(id, opts, get, set) { const box = $(id); box.innerHTML = ''; opts.forEach(([label, val]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pill' + (get() === val ? ' on' : ''); b.textContent = label; b.onclick = () => { set(val); saveCfg(); pills(id, opts, get, set); }; box.appendChild(b); }); }
@@ -646,7 +864,7 @@ const stepWho = d => { const i = LOCAL_NAMES.indexOf(CFG.who); CFG.who = LOCAL_N
 $('prev').onclick = () => stepWho(-1); $('next').onclick = () => stepWho(1); $('startB').onclick = startRace; drawHead(); cloudReady.then(drawHead);
 if (embed) { $('exitB').hidden = false; $('exitB2').hidden = false; $('exitB').onclick = $('exitB2').onclick = leave; }
 resize(); requestAnimationFrame(frame);
-if (Q.get('debug') === '1') window.KART = { sim, TR, locate, get karts() { return karts; }, get me() { return me; }, get state() { return state; }, set state(v) { state = v; }, CFG, startRace, get raceT() { return raceT; }, useItem, readMe };
+if (Q.get('debug') === '1') window.KART = { sim, TR, locate, get karts() { return karts; }, get me() { return me; }, get state() { return state; }, set state(v) { state = v; }, CFG, startRace, get raceT() { return raceT; }, useItem, readMe, doRam, hitKart, explode, PROPS, MOVERS, RAMPS, PUDDLES, EVENTS, get evT() { return evT; }, set evT(v) { evT = v; } };
 })();
 </script>
 </body>
