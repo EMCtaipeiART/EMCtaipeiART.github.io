@@ -775,16 +775,30 @@ function finishKart(k) { if (k.fin) return; k.fin = true; k.tFin = raceT; if (k 
 function fmt(t) { const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + s.toFixed(2).padStart(5, '0'); }
 const RANK_PTS = [10, 7, 5, 4, 3, 2, 1, 0];
 // ───────── 存檔、獎金、車庫（localStorage，每個瀏覽器各自一份）─────────
-const SAVE_KEY = 'kartSaveV1';
+const KLOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), KAPI = ((KLOCAL && Q.get('api')) || 'https://machi-design-api.machi-chen.workers.dev') + '/minigames/kartsave';
+const kget = k => { try { return localStorage.getItem(k) || sessionStorage.getItem(k) || ''; } catch (e) { return ''; } };
+const KME = (() => { const cl = s => String(s || '').replace(/[<>&"]/g, '').trim().slice(0, 12); try { if (localStorage.getItem('designRequestEditorLoggedOut') === '1') return { name: '', token: '' }; const h = JSON.parse(localStorage.getItem('pixelViewerHandoff') || 'null'); if (h && h.name && Date.now() - Number(h.at) < 86400000) return { name: cl(h.name), token: h.token || kget('designRequestEditorToken') }; } catch (e) {} const token = kget('designRequestEditorToken'); if (token) return { name: cl(kget('designRequestEditorDisplayName') || kget('designRequestEditorUser')), token }; if (KLOCAL && Q.get('as')) return { name: cl(Q.get('as')), token: Q.get('token') || '' }; return { name: '', token: '' }; })();
+const SAVE_KEY = 'kartSaveV1' + (KME.name ? ':' + KME.name : '');
 const UPDEF = [{ k: 'fV', id: 'spd', n: '引擎', d: '極速 +1.5%／級', per: .015, sg: 1 }, { k: 'fA', id: 'acc', n: '加速器', d: '加速 +8%／級', per: .08, sg: 1 }, { k: 'fT', id: 'grip', n: '輪組', d: '轉向 +5%／級', per: .05, sg: 1 }, { k: 'fR', id: 'ram', n: '衝撞模組', d: '衝撞冷卻 −8%／級', per: .08, sg: -1 }, { k: 'fS', id: 'arm', n: '防撞護甲', d: '被撞暈的時間 −7%／級', per: .07, sg: -1 }];
 const UPCOST = [100, 180, 300, 480, 750], MAXLV = 5;
 const START_ITEMS = { coffee: 30, stapler: 40, bubble: 50, clip: 50, bomb: 70, bowl: 70, mega: 200 };
 const SKINS = [{ id: 'def', n: '預設', c: null, p: 0 }, { id: 'mint', n: '薄荷綠', c: 0x3de0b0, p: 250 }, { id: 'sakura', n: '櫻花粉', c: 0xff9ccf, p: 250 }, { id: 'violet', n: '夢幻紫', c: 0xb06bff, p: 300 }, { id: 'ink', n: '黑曜', c: 0x1b1b24, p: 300 }, { id: 'flame', n: '火焰橘', c: 0xff4a1a, p: 350 }, { id: 'gold', n: '黃金', c: 0xffc400, p: 600 }];
 const TITLES = [[0, '實習生'], [500, '助理'], [1500, '專員'], [3500, '組長'], [7000, '經理'], [14000, '總監'], [30000, '老闆']];
 const MPOOL = [{ id: 'hit10', n: '累計撞飛 10 人', t: 10, r: 150, f: 'hits' }, { id: 'race3', n: '完賽 3 場', t: 3, r: 120, f: 'races' }, { id: 'pod2', n: '拿下 2 次前三名', t: 2, r: 150, f: 'pods' }, { id: 'item8', n: '使用 8 次道具', t: 8, r: 100, f: 'items' }, { id: 'jump4', n: '跳台起飛 4 次', t: 4, r: 100, f: 'jumps' }, { id: 'win1', n: '拿下 1 次冠軍', t: 1, r: 200, f: 'wins' }];
-let SAVE = { coins: 0, up: {}, stock: {}, start: '', skins: ['def'], skin: 'def', st: { races: 0, wins: 0, hits: 0, earned: 0 }, m: { d: '', p: {}, done: {} }, dw: '', hist: [] }, RS = { items: 0, jumps: 0 };
-try { const j = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (j && typeof j === 'object') SAVE = Object.assign(SAVE, j); } catch (e) {}
-const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) {} };
+let SAVE = { coins: 0, up: {}, stock: {}, start: '', skins: ['def'], skin: 'def', st: { races: 0, wins: 0, hits: 0, earned: 0 }, m: { d: '', p: {}, done: {} }, dw: '', hist: [], v: 0 }, RS = { items: 0, jumps: 0 };
+try { const j = JSON.parse(localStorage.getItem(SAVE_KEY) || localStorage.getItem('kartSaveV1') || 'null'); if (j && typeof j === 'object') SAVE = Object.assign(SAVE, j); } catch (e) {}
+let TOP = null, cloudMsg = KME.token ? '雲端同步中…' : '沒有登入：紀錄只存在這台裝置', syncT = 0;
+const writeLocal = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) {} };
+const persist = () => { SAVE.v = (SAVE.v || 0) + 1; writeLocal(); clearTimeout(syncT); syncT = setTimeout(() => cloudSync(), 1500); };
+async function cloudSync() {
+  clearTimeout(syncT);
+  try {
+    if (!KME.token) { const j = await (await fetch(KAPI, { signal: AbortSignal.timeout(9000) })).json(); if (j.ok) TOP = j.top; }
+    else { const j = await (await fetch(KAPI, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: KME.token, save: SAVE }), signal: AbortSignal.timeout(9000) })).json();
+      if (!j.ok) throw new Error('x'); if (!j.login) cloudMsg = '登入已過期：回網站重新登入，紀錄才會存到帳號'; else { TOP = j.top; if (j.save && j.save.v > SAVE.v) { SAVE = Object.assign(SAVE, j.save); writeLocal(); } cloudMsg = '紀錄已存到帳號「' + j.nick + '」（跨裝置共用）'; } }
+  } catch (e) { cloudMsg = '雲端暫時連不上：紀錄先存在這台裝置'; }
+  refreshMenu(); if (!$('garO').hidden) renderGarage();
+}
 const todayKey = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
 function dailyMissions() { const key = todayKey(); if (SAVE.m.d !== key) SAVE.m = { d: key, p: {}, done: {} }; let h = 7; for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0; const pool = [...MPOOL], out = []; for (let i = 0; i < 3; i++) { h = (h * 1103515245 + 12345) >>> 0; out.push(pool.splice(h % pool.length, 1)[0]); } return out; }
 const lvOf = id => Math.min(MAXLV, SAVE.up[id] || 0);
@@ -798,7 +812,7 @@ function renderGarage(msg) {
   let h = '<div class="garTop"><div class="logo" style="font-size:30px;margin:0">車庫／商店</div><div><span class="coin" style="font-size:20px">$' + SAVE.coins + '</span>　' + t.n + '</div></div>' + (msg ? '<div style="margin-top:6px;font-weight:900;color:var(--mag)">' + msg + '</div>' : '');
   const H = (SAVE.hist || []).slice(0, 10);
   h += '<h3 id="recA">個人戰力與比賽紀錄</h3><div class="gr"><div class="nm">⚔ 個人戰力 <b class="coin">' + powerOf() + '</b><small>基礎 100 ＋ 改裝每級 60 ＋ 冠軍每次 8 ＋ 撞飛每 5 人 1 ＋ 塗裝每款 10</small></div><div style="text-align:right">出賽 ' + SAVE.st.races + '・冠軍 ' + SAVE.st.wins + '<small>累計撞飛 ' + SAVE.st.hits + ' 人</small></div></div>' + (H.length ? H.map(r => { const d = new Date(r.t); return '<div class="gr"><div class="nm">' + (r.rank === 1 ? '🏆 ' : '') + '積分第 ' + r.rank + ' 名・' + r.pts + ' 分<small>' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + '・' + ['簡單', '普通', '困難'][r.diff] + '・' + r.laps + ' 圈・撞飛 ' + r.hits + ' 人</small></div><span class="coin">+$' + r.prize + '</span></div>'; }).join('') : '<div class="gr"><div class="nm"><small>還沒有紀錄，去跑一場吧</small></div></div>');
-  h += '<h3>椅子改裝（最高 5 級）</h3>' + UPDEF.map(u => { const lv = lvOf(u.id), cost = UPCOST[lv]; return '<div class="gr"><div class="nm">' + u.n + '<small>' + u.d + '</small></div><span class="dots">' + '●'.repeat(lv) + '○'.repeat(MAXLV - lv) + '</span>' + (lv >= MAXLV ? '<button class="gb" disabled>MAX</button>' : '<button class="gb" data-a="up" data-v="' + u.id + '"' + (SAVE.coins < cost ? ' disabled' : '') + '>升級 $' + cost + '</button>') + '</div>'; }).join('');
+  h += '<div class="gr"><div class="nm"><small>' + cloudMsg + '</small></div></div><h3>同事戰力排行</h3>' + (TOP && TOP.length ? TOP.slice(0, 10).map(r => '<div class="gr"><div class="nm">' + r.rank + '. ' + r.nick + (r.nick === KME.name ? '（你）' : '') + '<small>' + titleOf(r.earned).n + '・出賽 ' + r.races + '・冠軍 ' + r.wins + '・撞飛 ' + r.hits + ' 人</small></div><span class="coin">⚔ ' + r.power + '</span></div>').join('') : '<div class="gr"><div class="nm"><small>' + (TOP ? '還沒有人上榜' : '排行讀取中…') + '</small></div></div>') + '<h3>椅子改裝（最高 5 級）</h3>' + UPDEF.map(u => { const lv = lvOf(u.id), cost = UPCOST[lv]; return '<div class="gr"><div class="nm">' + u.n + '<small>' + u.d + '</small></div><span class="dots">' + '●'.repeat(lv) + '○'.repeat(MAXLV - lv) + '</span>' + (lv >= MAXLV ? '<button class="gb" disabled>MAX</button>' : '<button class="gb" data-a="up" data-v="' + u.id + '"' + (SAVE.coins < cost ? ' disabled' : '') + '>升級 $' + cost + '</button>') + '</div>'; }).join('');
   h += '<h3>起跑道具（每場開局自動帶一個，用掉才扣）</h3>' + Object.entries(START_ITEMS).map(([id, p]) => '<div class="gr"><div class="nm">' + ITEMS[id].ic + ' ' + ITEMS[id].n + '<small>持有 ' + (SAVE.stock[id] || 0) + ' 個</small></div><button class="gb" data-a="buy" data-v="' + id + '"' + (SAVE.coins < p ? ' disabled' : '') + '>買 $' + p + '</button><button class="gb' + (SAVE.start === id ? ' on' : '') + '" data-a="eq" data-v="' + id + '">' + (SAVE.start === id ? '已選用' : '選用') + '</button></div>').join('');
   h += '<h3>椅子塗裝</h3><div style="display:flex;gap:6px;flex-wrap:wrap">' + SKINS.map(k => { const own = SAVE.skins.includes(k.id), on = SAVE.skin === k.id; return '<button class="gb' + (on ? ' on' : '') + '" data-a="' + (own ? 'wear' : 'skin') + '" data-v="' + k.id + '"' + (!own && SAVE.coins < k.p ? ' disabled' : '') + ' style="' + (k.c != null ? 'border-left:12px solid #' + k.c.toString(16).padStart(6, '0') : '') + '">' + k.n + (own ? (on ? '（穿著）' : '') : ' $' + k.p) + '</button>'; }).join('') + '</div>';
   h += '<h3>今日任務（每天換一批）</h3>' + ms.map(m => { const p = Math.min(m.t, SAVE.m.p[m.id] || 0), d = SAVE.m.done[m.id]; return '<div class="gr"><div class="nm">' + m.n + '<small>進度 ' + p + ' / ' + m.t + '</small></div><span class="coin">' + (d ? '✔ 已領' : '$' + m.r) + '</span></div>'; }).join('');
@@ -817,7 +831,7 @@ $('garO').addEventListener('click', e => {
   else if (a === 'wear') SAVE.skin = v;
   persist(); refreshMenu(); renderGarage(msg);
 });
-refreshMenu();
+refreshMenu(); cloudSync();
 function endRace() {
   state = 'over'; document.documentElement.classList.remove('playing'); engine(false, 0);
   // 未完賽者以剩餘距離估算到達時間；最後以「名次分＋撞飛分＋連撞分」排名

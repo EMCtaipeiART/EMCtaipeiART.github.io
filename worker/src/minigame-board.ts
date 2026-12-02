@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { dayKey } from './minigames/core/rng.js';
+import { cleanKartSave, kartPower } from './kart-save';
 import { COUNTDOWN_SECS, GAMES, verifyRun, type GameId } from './minigame-verify';
 
 /**
@@ -94,6 +95,7 @@ export class MinigameBoard extends DurableObject<Env> {
       sql.exec(`CREATE TABLE IF NOT EXISTS fps_scores (id INTEGER PRIMARY KEY AUTOINCREMENT, nick TEXT NOT NULL, win INTEGER NOT NULL, dmg INTEGER NOT NULL, kills INTEGER NOT NULL, hero TEXT NOT NULL, mode INTEGER NOT NULL, secs INTEGER NOT NULL, ip_hash TEXT NOT NULL, at INTEGER NOT NULL)`);
       sql.exec(`CREATE INDEX IF NOT EXISTS idx_fps_scores ON fps_scores(nick, at)`);
       sql.exec(`CREATE TABLE IF NOT EXISTS fps_save (account TEXT PRIMARY KEY, data TEXT NOT NULL, best INTEGER NOT NULL, kills INTEGER NOT NULL, at INTEGER NOT NULL)`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS kart_save (account TEXT PRIMARY KEY, data TEXT NOT NULL, power INTEGER NOT NULL, at INTEGER NOT NULL)`);
       sql.exec(`CREATE TABLE IF NOT EXISTS fps_seen (account TEXT PRIMARY KEY, at INTEGER NOT NULL, room TEXT NOT NULL)`);
       sql.exec(`CREATE TABLE IF NOT EXISTS fridge_stock (slot TEXT PRIMARY KEY, qty INTEGER NOT NULL)`);
       sql.exec(`CREATE TABLE IF NOT EXISTS fridge_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)`);
@@ -190,6 +192,20 @@ export class MinigameBoard extends DurableObject<Env> {
     // 超過名額時，在線上的人優先留下
     return [...ranked].sort((a, b) => Number(seen.has(b.nick)) - Number(seen.has(a.nick))).slice(0, FPS_LOBBY.size).sort((a, b) => a.rank - b.rank);
   }
+  // ───────── 辦公椅大亂鬥：帳號存檔與戰力排行 ─────────
+  kartSaveSync(req: { account?: unknown; save?: unknown }): Reply {
+    const nick = cleanNick(req.account);
+    if (!nick || nick === '未登入') return reply(200, { ok: true, login: false });
+    const old = this.one<{ data: string }>('SELECT data FROM kart_save WHERE account = ?', nick);
+    let save = cleanKartSave(req.save);
+    if (old) { try { const o = cleanKartSave(JSON.parse(old.data)); if (o.v > save.v) save = o; } catch { /* 舊資料壞掉就用新的 */ } }
+    this.sql().exec('INSERT OR REPLACE INTO kart_save (account, data, power, at) VALUES (?, ?, ?, ?)', nick, JSON.stringify(save), kartPower(save), this.clock());
+    return reply(200, { ok: true, login: true, nick, save, top: this.kartTop() });
+  }
+  private kartTop() {
+    return this.all<{ account: string; data: string }>('SELECT account, data FROM kart_save ORDER BY power DESC, at ASC LIMIT 30').flatMap((r, i) => { try { const s = cleanKartSave(JSON.parse(r.data)); return s.st.races > 0 || kartPower(s) > 100 ? [{ rank: i + 1, nick: r.account, power: kartPower(s), races: s.st.races, wins: s.st.wins, hits: s.st.hits, earned: s.st.earned, last: s.hist[0] || null }] : []; } catch { return []; } });
+  }
+  kartSaveTop(): Reply { return reply(200, { ok: true, top: this.kartTop() }); }
   fpsSaveTop(): Reply {
     return reply(200, { ok: true, top: this.fpsPlayers(false) });
   }

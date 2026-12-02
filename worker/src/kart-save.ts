@@ -1,0 +1,37 @@
+// 辦公椅大亂鬥：登入帳號的存檔（金幣、改裝、塗裝、戰績），跨裝置共用。
+// 衝突規則：版本號 v 大的那份為準（每次存檔 +1）；數值一律夾在合理範圍內，避免亂填。
+export const KART_UP = ['spd', 'acc', 'grip', 'ram', 'arm'] as const;
+export const KART_ITEMS = ['coffee', 'stapler', 'bubble', 'clip', 'bomb', 'bowl', 'mega'] as const;
+export const KART_SKINS = ['def', 'mint', 'sakura', 'violet', 'ink', 'flame', 'gold'] as const;
+const int = (v: unknown, lo: number, hi: number) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : lo; };
+
+export interface KartSave {
+  v: number; coins: number; up: Record<string, number>; stock: Record<string, number>; start: string; skins: string[]; skin: string;
+  st: { races: number; wins: number; hits: number; earned: number }; m: { d: string; p: Record<string, number>; done: Record<string, number> }; dw: string;
+  hist: { t: number; rank: number; pts: number; hits: number; prize: number; diff: number; laps: number }[];
+}
+
+export function cleanKartSave(raw: unknown): KartSave {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, any>;
+  const up: Record<string, number> = {}, stock: Record<string, number> = {};
+  for (const k of KART_UP) up[k] = int(r.up?.[k], 0, 5);
+  for (const k of KART_ITEMS) stock[k] = int(r.stock?.[k], 0, 99);
+  const skins = Array.isArray(r.skins) ? [...new Set<string>(r.skins.filter((s: unknown) => (KART_SKINS as readonly string[]).includes(String(s))).map(String))] : [];
+  if (!skins.includes('def')) skins.unshift('def');
+  const day = (s: unknown) => (/^\d{4}-\d{1,2}-\d{1,2}$/.test(String(s)) ? String(s) : '');
+  const prog: Record<string, number> = {}, done: Record<string, number> = {};
+  for (const k of ['hit10', 'race3', 'pod2', 'item8', 'jump4', 'win1']) { prog[k] = int(r.m?.p?.[k], 0, 999); if (r.m?.done?.[k]) done[k] = 1; }
+  const hist = (Array.isArray(r.hist) ? r.hist : []).slice(0, 30).map((h: any) => ({ t: int(h?.t, 0, 4e12), rank: int(h?.rank, 1, 8), pts: int(h?.pts, 0, 999), hits: int(h?.hits, 0, 99), prize: int(h?.prize, 0, 5000), diff: int(h?.diff, 0, 2), laps: int(h?.laps, 1, 9) }));
+  return {
+    v: int(r.v, 0, 1e9), coins: int(r.coins, 0, 2e6), up, stock, start: (KART_ITEMS as readonly string[]).includes(String(r.start)) ? String(r.start) : '',
+    skins, skin: skins.includes(String(r.skin)) ? String(r.skin) : 'def',
+    st: { races: int(r.st?.races, 0, 1e6), wins: int(r.st?.wins, 0, 1e6), hits: int(r.st?.hits, 0, 1e7), earned: int(r.st?.earned, 0, 1e8) },
+    m: { d: day(r.m?.d), p: prog, done }, dw: day(r.dw), hist,
+  };
+}
+
+/** 與前端 powerOf 同一條公式 */
+export function kartPower(s: KartSave): number {
+  const up = KART_UP.reduce((a, k) => a + s.up[k], 0);
+  return 100 + up * 60 + s.st.wins * 8 + Math.floor(s.st.hits / 5) + Math.max(0, s.skins.length - 1) * 10;
+}
