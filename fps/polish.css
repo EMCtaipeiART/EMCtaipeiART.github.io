@@ -216,6 +216,90 @@ html:not(.touch)[data-view=fps] #skills{left:calc(18px + env(safe-area-inset-lef
 :root[data-theme=light] #waveBox{background:var(--hud)}
 #waveBox b{color:var(--gold);font-size:21px}
 
+/* ═════ 卡通遊戲風（2026-12-02 參考圖）：深藍紫底＋奶油羊皮卡片＋彩色緞帶＋綠色大按鈕＋深色膠囊數值 ═════
+   層次：底（深藍紫）→ 內嵌區（更深）→ 可點卡片（奶油、黑粗框）→ 按鈕（綠＝前進、金＝花錢、藍＝一般） */
+:root{--blk:#120f24;--paper:#fcf2d4;--paper2:#f3e0b0;--paper-line:#d3b374;--brown:#3b2a14;--brown-dim:#8a6a3c}
+:root:not([data-theme=light]){--bg:#15122e;--panel:#2a2552;--panel2:#363070;--inset:#18143b;--field:#0e0b24;--line:#4b4590;--line2:#7a72cc;--ink:#f6f2ff;--dim:#bdb6e6;--gold:#ffd24f;--gem:#dcb0ff;--hud:rgba(24,20,52,.94);--veil:rgba(21,18,46,.4);--acc:#62e05a;--ring:#6d66c4}
+:root[data-theme=light]{--bg:#e9ecff;--panel:#dfe4fb;--panel2:#f2f4ff;--inset:#c9d0f2;--field:#ffffff;--line:#a2abe4;--line2:#7782d2;--ink:#1d1a40;--dim:#575694;--gold:#a85600;--gem:#6b3fb0;--hud:rgba(240,242,255,.94);--veil:rgba(233,236,255,.4);--acc:#1f9a3a;--ring:#8f99e8}
+/* 視窗：黑粗框＋彩色外圈 */
+.card{border:3px solid var(--blk);background:linear-gradient(170deg,var(--panel2),var(--panel) 70%);box-shadow:0 0 0 3px var(--ring),0 0 0 6px var(--blk),inset 0 3px #ffffff30,0 18px 40px 6px #08051c66}
+:root:not([data-theme=light]) .card{--panel:#2a2552;--panel2:#363070;--dim:#bdb6e6;--line:#4b4590}
+:root[data-theme=light] .card{--panel:#dfe4fb;--panel2:#f2f4ff}
+.card>.head{background:var(--panel);border-bottom:0;padding:0 0 10px}
+/* 標題做成金橘緞帶 */
+.head h2,.head h1{flex:1;text-align:center;color:#fff;background:linear-gradient(180deg,#ffe36e,#ffb02a 55%,#f08a14);border:3px solid var(--blk);border-radius:12px;padding:5px 18px;letter-spacing:.14em;text-shadow:0 2px 0 #8a4300,2px 0 0 #8a4300,-2px 0 0 #8a4300,0 -2px 0 #8a4300;box-shadow:inset 0 2px #fff8b8,0 3px 0 var(--blk)}
+#over.win .head h2{color:#fff}
+#over:not(.win) .head h2{background:linear-gradient(180deg,#ff9d8c,#ea4a3b 55%,#c9302a);text-shadow:0 2px 0 #6e0f0a,2px 0 0 #6e0f0a,-2px 0 0 #6e0f0a,0 -2px 0 #6e0f0a;box-shadow:inset 0 2px #ffd0c7,0 3px 0 var(--blk)}
+/* 內嵌區：比底更深，字用亮色 */
+:root:root:root body .card :is(.hall,.daily,.chapter,.me,.loadout-box,.stats div,.combo-box,.detail-sec,.bonus){--panel:var(--inset);--panel2:var(--inset);--line:var(--line2);background:var(--inset);border:2px solid var(--blk);box-shadow:inset 0 3px 8px #0000004d}
+:root:root:root body .card :is(.hall,.daily,.chapter,.me,.loadout-box,.stats div,.bonus){border-width:3px;border-radius:14px}
+/* 可點的卡片：奶油羊皮紙＋棕字＋黑粗框 */
+:root:root:root body .card :is(.slot,.item,.pc,.gear){--panel:var(--paper2);--panel2:var(--paper);--inset:#ecd8a0;--ink:var(--brown);--dim:var(--brown-dim);--gold:#b0530a;--gem:#7a3fc0;--line:var(--paper-line);--line2:var(--paper-line);color:var(--brown);background:linear-gradient(180deg,var(--paper),var(--paper2));border:3px solid var(--blk);border-radius:16px;box-shadow:inset 0 2px #fffbe8,0 4px 0 var(--blk)}
+.card :is(.slot,.pc,.pc-main):hover{filter:brightness(1.04)}
+:root:root:root body .card .gear{border-width:2px;border-radius:12px;box-shadow:inset 0 2px #fffbe8,0 3px 0 var(--blk)}
+:root:root:root body .card .pc{border-radius:14px}
+:root:root:root body .card :is(.item,.pc,.slot,.gear) :is(.combo-box){background:var(--inset);border:2px dashed #b99a5c;box-shadow:none}
+.item .ratings u i{background:#3b2a1426;border:1px solid #8a6a3c}.item .ratings u i.on{background:#f08a1c;border-color:#8a4300}
+.item .meter i{background:#3b2a1426}
+.item .dps,.item li .skill-info span.now{color:#b0530a}
+/* 緞帶：商店卡片頂端依類型上色 */
+.item::before{height:9px;background:linear-gradient(90deg,#ff5a4e,#ff9a2e);border-bottom:2px solid var(--blk)}
+.item.kind-pack::before{background:linear-gradient(90deg,#27b4f2,#5a8cff)}
+.item.kind-talent::before{background:linear-gradient(90deg,#a566ff,#e56cff)}
+.item.tiered::before{background:var(--tier,#ff9a2e)}
+.item{padding-top:20px}
+.pc.mine,.item.using{box-shadow:inset 0 0 0 3px var(--acc),0 0 14px #62e05a66,0 4px 0 var(--blk)}
+.pc.hosting{box-shadow:inset 0 0 0 3px #ff9a1f,0 0 14px #ffb02a66,0 4px 0 var(--blk)}
+.item-state{border-color:var(--paper-line);color:var(--brown-dim)}
+.using .item-state{background:var(--acc);border-color:var(--blk);color:#062014}
+.who-text b em{background:#62e05a;color:#062014;border:2px solid var(--blk)}
+.face-box{border-width:3px}
+/* 按鈕：綠（前進）／金（花錢）／藍（一般）／灰（不能按） */
+:root body :is(.btn,.pill,.tabs button,.skin button,.x){border:3px solid var(--blk);border-radius:12px;color:#fff;font-weight:900;text-shadow:0 2px 0 #0b3a66;background:linear-gradient(180deg,#78dcff,#2c9fe6 52%,#1b7cc6);box-shadow:inset 0 2px #ffffffb3,0 3px 0 var(--blk)}
+:root body .btn:hover:not(:disabled){filter:brightness(1.08);border-color:var(--blk)}
+:root body .btn:active:not(:disabled){transform:translateY(2px);box-shadow:inset 0 2px #ffffffb3,0 1px 0 var(--blk)}
+:root body .btn.main{background:linear-gradient(180deg,#a3f56e,#3fc43f 52%,#26a233);font-size:22px;letter-spacing:.12em;text-shadow:0 3px 0 #145a1e,2px 0 0 #145a1e,-2px 0 0 #145a1e,0 -2px 0 #145a1e;margin:6px;border-radius:16px;min-height:52px;box-shadow:inset 0 3px #d9ffb8,0 0 0 3px #fff,0 0 0 6px var(--blk),0 9px 0 6px #08051c55}
+:root body :is(.btn.gold,.acts .btn.gold){background:linear-gradient(180deg,#fff08a,#ffbe33 55%,#f59a12);color:#3b2406;text-shadow:0 1px 0 #fff7c8;box-shadow:inset 0 2px #fffbd0,0 3px 0 var(--blk)}
+:root body .acts .btn.gold :is(.coin,.coin span){color:#3b2406}
+:root body .acts .btn.gold :is(.gem,.gem span){color:#6a2fb8}
+:root body .btn.join,:root body .skill-acts .btn.on:disabled,:root body .tabs button.on,:root body .pill.on{background:linear-gradient(180deg,#a3f56e,#3fc43f 52%,#26a233);color:#fff;text-shadow:0 2px 0 #145a1e;opacity:1}
+:root body .btn:disabled:not(.ghost):not(.on){background:linear-gradient(180deg,#cfcbe6,#9b97bd);color:#5a5680;text-shadow:none;box-shadow:inset 0 2px #ffffff90,0 3px 0 var(--blk);opacity:1}
+:root body .btn:disabled:not(.ghost):not(.on) :is(.coin,.gem,span){color:#5a5680}
+:root body .row.fill>.btn:not(.gold):not(.main):not(:disabled){background:linear-gradient(180deg,#78dcff,#2c9fe6 52%,#1b7cc6);color:#fff;text-shadow:0 2px 0 #0b3a66;border:3px solid var(--blk);box-shadow:inset 0 2px #ffffffb3,0 3px 0 var(--blk)}
+:root body .btn.ghost{background:transparent;color:var(--ink);text-shadow:none;border:2px solid var(--line2);box-shadow:none;opacity:1}
+:root body .btn.ghost:disabled{opacity:.65;color:var(--dim)}
+:root body .card :is(.item,.pc,.slot,.gear) .btn.ghost{color:var(--brown);border-color:#b99a5c}
+:root body .tabs button:not(.on){background:var(--inset);color:var(--dim);text-shadow:none;box-shadow:none;border-color:var(--blk)}
+:root body .pill{background:var(--inset);color:var(--ink);text-shadow:none;border:2px solid var(--blk);box-shadow:none}
+:root body .x{background:#f4f1ff;color:#2a2552;text-shadow:none;border-radius:50%;box-shadow:inset 0 -3px #c9c4ec,0 3px 0 var(--blk)}
+:root body .hero-actions .btn,:root body .hero-actions .x{background:#1a1638e6;color:#fff;border:3px solid var(--blk);text-shadow:none}
+:root body .hero-actions .x{background:#f4f1ff;color:#2a2552}
+:root body #topR .btn{background:#1a1638;color:#f6f2ff;text-shadow:none;box-shadow:inset 0 2px #ffffff22}
+:root body .chapter button{background:linear-gradient(180deg,#78dcff,#1b7cc6);color:#fff;border:3px solid var(--blk);text-shadow:0 2px 0 #0b3a66;box-shadow:inset 0 2px #ffffffb3,0 3px 0 var(--blk)}
+:root body .chapter button:disabled{background:#6f6a9a;opacity:.5;box-shadow:none}
+.me input,#joinIn{background:var(--field);border:2px solid var(--blk);color:var(--ink)}
+.skin canvas{background:radial-gradient(ellipse at 50% 75%,#7a72cc88,transparent 68%)}
+/* 數值：深色膠囊，錢金、結晶紫 */
+#coinBox,#gemBox,.wallet .coin,.wallet .gem{background:#1a1638;border:3px solid var(--blk);border-radius:999px;padding:1px 14px 1px 6px;box-shadow:inset 0 2px #ffffff1f}
+#coinBox,.wallet .coin,#coinBox span{color:#ffd24f}
+#gemBox,.wallet .gem,#gemBox span,.wallet .gem span{color:#dcb0ff}
+.wallet{gap:10px}
+.money small{color:var(--dim)}
+/* 戰鬥畫面的資訊：一律深色，浮在場景上看得清楚 */
+:root body :is(.chip,.tm,#weaponTag,#toast,#hpBox){background:#1a1638eb;border:3px solid var(--blk);box-shadow:inset 0 2px #ffffff22;color:#f6f2ff}
+:root body #hpBox{background:#120f24;padding:2px}
+:root body #waveBox{background:#1a1638eb;color:#f6f2ff;border-left:3px solid var(--blk)}
+#waveBox b{color:#ffd24f}#waveBox>span,#waveBox .wv{color:#cfc8f5}
+.tm span{color:#ffd24f}.tm span.pk{color:#bdb6e6}.tm b{color:#f6f2ff}
+#banner.on #bnT{background:linear-gradient(180deg,#ffe36e,#ffa61f);color:#fff;border:3px solid var(--blk);border-radius:14px;padding:8px 38px;text-shadow:0 2px 0 #8a4300,2px 0 0 #8a4300,-2px 0 0 #8a4300,0 -2px 0 #8a4300;box-shadow:inset 0 2px #fff8b8,0 5px 0 var(--blk)}
+.menu-hero{border:3px solid var(--blk)}#menu .menu-hero{border:3px solid var(--blk);box-shadow:inset 0 3px 8px #0006}
+#menu{background:linear-gradient(120deg,#8c7dff14,var(--veil))}
+/* 內嵌區的標題與小字 */
+.hall-head b,.chapter b,.box-title,.daily>b{color:var(--gold)}
+.hall-head small,.chapter small{color:var(--dim)}
+.stats b{color:var(--gold)}
+.gem,.gem span{color:var(--gem)}
+
 /* 手機 media query 維持在最後，直式與橫式皆可捲動面板。 */
 @media (max-width:700px),(max-height:520px){
   .btn,.btn.main,.acts .btn,.tabs button,.pill,.slot,.skin button,.x,.hero-actions .btn{font-size:12px;border-width:2px}
@@ -292,3 +376,20 @@ html:not(.touch)[data-view=fps] #skills{left:calc(18px + env(safe-area-inset-lef
 @media (max-width:700px) and (orientation:portrait){
   #hallList .pc>.btn.join{position:static;margin-top:auto}#hallList .pc.hosting:has(>.join) .who{padding-right:0}
 }
+
+/* 卡通風的手機尺寸：按鈕縮小、外圈變細（放在整個檔案最後） */
+@media (max-width:700px),(max-height:520px){
+  .card{border-width:3px;box-shadow:0 0 0 2px var(--ring),0 0 0 4px var(--blk),0 12px 24px #08051c66}
+  .head h2,.head h1{font-size:17px;padding:3px 12px;border-width:2px;letter-spacing:.1em}
+  :root body :is(.btn,.pill,.tabs button,.skin button,.x){border-width:2px;font-size:12px;box-shadow:inset 0 2px #ffffffb3,0 2px 0 var(--blk)}
+  :root body .btn.main{font-size:17px;min-height:44px;margin:4px;border-width:2px;box-shadow:inset 0 2px #d9ffb8,0 0 0 2px #fff,0 0 0 4px var(--blk),0 6px 0 4px #08051c55}
+  :root body .acts .btn.gold{border-width:2px}
+  :root:root:root body .card :is(.slot,.item,.pc){border-width:2px;border-radius:13px;box-shadow:inset 0 2px #fffbe8,0 3px 0 var(--blk)}
+  :root:root:root body .card :is(.hall,.daily,.chapter,.me,.loadout-box,.stats div,.bonus){border-width:2px}
+  .item{padding-top:17px}.item::before{height:7px}
+  #coinBox,#gemBox,.wallet .coin,.wallet .gem{border-width:2px;padding:0 9px 0 4px}
+  :root body :is(.chip,.tm,#weaponTag,#toast,#hpBox){border-width:2px}
+  #banner.on #bnT{padding:6px 22px;border-width:2px}
+}
+:root[data-theme] body #waveBox{background:#1a1638eb;color:#f6f2ff}
+.money{flex-wrap:wrap}.money small{flex:1 1 140px;max-width:none}
