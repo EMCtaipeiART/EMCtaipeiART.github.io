@@ -4777,3 +4777,7 @@ Added MAINTENANCE_MODE to freeze primary GitHub data writes and defer audit, bac
 - 下次重新開啟設計師回覆信時，選單最上方會直接出現「帶入上次未發信的圖片（N 張）」，點選即可直接帶入雲端已備份的圖片進編輯器、不必重新上傳；若改選同上次路徑或 NAS 資料夾，也會一併帶入該輪圖片。
 - 實際寄出回覆信後，`afterDesignerSend` 會自動清除該輪圖片的 `unsent` 註記。
 - 驗證：`node --check site.js`、`node tools/stamp.cjs`、`backend/test/v5-reply-flow.test.mjs` 9/9 通過、Worker `tsc --noEmit` 通過。
+
+## 2026-12-02 小幫手冷卻券提示的「去用券」按鈕跑版修正
+
+- 「去用券」是連結而非按鈕，被當成一般文字連結（有底線、比旁邊按鈕矮）；統一按鈕樣式讓兩顆按鈕等高對齊。
