@@ -694,13 +694,15 @@ function parseCommentList(value: unknown): Row[] {
   return parseComments(value).map(item => ({ ...item }));
 }
 
-function parseCaseDesignImages_(row: Row): { fileName: string; url: string }[] {
+type CaseDesignImage = { fileName: string; url: string; unsent?: true };
+
+function parseCaseDesignImages_(row: Row): CaseDesignImage[] {
   try {
     const parsed = JSON.parse(text(row['圖片連結']) || '[]');
     if (!Array.isArray(parsed)) return [];
     return parsed
       .map(item => (item && typeof item === 'object' && !Array.isArray(item))
-        ? { fileName: text((item as Row).fileName), url: text((item as Row).url) }
+        ? { fileName: text((item as Row).fileName), url: text((item as Row).url), ...((item as Row).unsent ? { unsent: true as const } : {}) }
         : { fileName: '', url: text(item) })
       .filter(item => isHttpUrl(item.url));
   } catch { return []; }
@@ -7280,7 +7282,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         const existing = parseCaseDesignImages_(row);
         const seenUrls = new Set<string>();
         const seenNasFileNames = new Set(existing.map(item => text(item.fileName).toLocaleLowerCase()).filter(Boolean));
-        const merged: { fileName: string; url: string }[] = [];
+        const merged: CaseDesignImage[] = [];
         for (const item of existing) {
           if (seenUrls.has(item.url)) continue;
           seenUrls.add(item.url);
@@ -7463,6 +7465,37 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         row['圖片連結'] = JSON.stringify(filtered);
         row['圖片更新時間'] = nowTaipei();
         return { result: { ok: true, action, caseId, round: roundNumber, images: filtered, record: row }, changedTables: ['修改統計表'] };
+      });
+    }
+    if (action === 'markCaseDesignImagesUnsent') {
+      const current = this.requireAccess(database, session, 'media.manage');
+      const caseId = text(payload.caseId || payload.id || payload['案件編號']);
+      const roundNumber = Math.trunc(Number(payload.round ?? payload['修改次數']));
+      const unsent = Boolean(payload.unsent);
+      const rawUrls = Array.isArray(payload.urls) ? payload.urls.map(text).filter(Boolean) : [];
+      const urlSet = rawUrls.length ? new Set(rawUrls) : null;
+      if (!caseId) throw new Error('缺少案件編號');
+      if (!Number.isFinite(roundNumber) || roundNumber < 0) throw new Error('缺少修改輪次（0=初稿）');
+      if (unsent && !urlSet) throw new Error('缺少要註記的圖片網址');
+      return this.mutate(action, current, draft => {
+        const row = draft.tables['修改統計表'].rows.find(item => text(item['案件編號']) === caseId && Number(item['修改次數']) === roundNumber);
+        if (!row) return { result: { ok: true, action, caseId, round: roundNumber, updated: 0, images: [] }, changedTables: [], changed: false };
+        const existing = parseCaseDesignImages_(row);
+        let updated = 0;
+        const next: CaseDesignImage[] = existing.map(item => {
+          const match = !urlSet || urlSet.has(item.url);
+          if (!match) return item;
+          if (unsent) {
+            if (!item.unsent) { updated += 1; return { fileName: item.fileName, url: item.url, unsent: true }; }
+            return item;
+          }
+          if (item.unsent) { updated += 1; return { fileName: item.fileName, url: item.url }; }
+          return item;
+        });
+        if (!updated) return { result: { ok: true, action, caseId, round: roundNumber, updated: 0, images: existing }, changedTables: [], changed: false };
+        row['圖片連結'] = JSON.stringify(next);
+        row['圖片更新時間'] = nowTaipei();
+        return { result: { ok: true, action, caseId, round: roundNumber, updated, images: next, record: row }, changedTables: ['修改統計表'] };
       });
     }
     if (action === 'ownerConfirmCases') {

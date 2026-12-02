@@ -2625,7 +2625,8 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       if(blockIfSending(id))return;
       if(mode==='designer'&&!opts){openDrChooser(id);return}
       if(!st2.loaded&&loggedIn()){try{await loadUserSettings()}catch(err){}for(let i=0;i<30&&st2.loading;i++)await new Promise(r=>setTimeout(r,100))}
-      const dr=mode==='designer'?{round:opts.round,skip:Boolean(opts.skip),folders:opts.folders||[],fileFolders:{},later:Boolean(opts.later),pending:!opts.later,baseUrls:new Set(((state.mods.get(id)||[]).find(x=>(+x['修改次數']||0)===opts.round)?imageList((state.mods.get(id)||[]).find(x=>(+x['修改次數']||0)===opts.round)):[]).map(i=>i.url))}:null;
+      const unsentImgs=Array.isArray(opts&&opts.unsentImgs)?opts.unsentImgs:[];
+      const dr=mode==='designer'?{round:opts.round,skip:Boolean(opts.skip),folders:opts.folders||[],fileFolders:{},later:Boolean(opts.later),unsentImgs,pending:!opts.later&&!unsentImgs.length,baseUrls:new Set(((state.mods.get(id)||[]).find(x=>(+x['修改次數']||0)===opts.round)?imageList((state.mods.get(id)||[]).find(x=>(+x['修改次數']||0)===opts.round)):[]).map(i=>i.url))}:null;
       const tplT=st2.templates[st2.tplDefault],tplBody=nm=>tplT?tplT.html.replace(/\{收件人名\}/g,esc(nm)).replace(/\{項目細節\}/g,esc(String(row['項目細節']||'').split(/\s*[,，、]\s*/).filter(x=>x&&x!=='急件'&&x!=='急急件').join('、'))):'',body=mode==='modification'?(tplBody(greetingName(row['設計負責人']))||'Hi '+esc(greetingName(row['設計負責人']))+',<br><br>'):mode==='designer'?designerReplyBody(row,dr):(tplBody(greetingName(row['專案負責人']))||'<br>');
       const d={id,row,to:'',cc:'',subject:'Re: 【'+id+'】'+row['客戶別']+'_'+row['專案名稱'],body,sent:false,reply:true,mode,existing:true,dr};
       state.mail={drafts:[d],index:0,sending:false,sentCount:0,gmailChecked:false};state.form=null;if(dr)drLive.set(`${id}|${dr.round}`,d);show('mail');loadGmailContext();loadThread(id,true);
@@ -3390,18 +3391,22 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       for(const nm of drFileNames(d)){const k=assign[nm]||d.id;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(nm)}
       return [...groups].map(([k,list])=>{const r=sib.find(x=>idKey(x)===k);return `${k} ${r&&r['專案名稱']||''}：${list.length} 個`}).join('；');
     }
-    /* 按「略過」放棄這封回信：這次回信已經備份進系統的圖片（不在開始回信前的清單裡）一律從紀錄移除；備份還在跑就等它跑完再清。 */
+    /* 按「略過」放棄這封回信：這次回信已經備份進系統的圖片（不在開始回信前的清單裡）保留雲端備份、註記為「尚未發信」，
+     * 等下次設計師重新開啟回信時自動帶入；備份還在跑就等它跑完再註記。 */
     async function drDiscard(d){
       if(!d||!d.dr||d.sent||d.sending||d.dr.discarding)return;const dr=d.dr;dr.discarding=true;dr.cancelled=true;
       const id=d.id,round=dr.round;
       try{
-        if(dr.pending){toast('已略過；背景備份完成後會把這次回信備份的圖片移除');for(let i=0;i<360&&dr.pending;i++)await new Promise(r=>setTimeout(r,500))}
+        if(dr.pending){toast('已取消回信；背景備份完成後會將這次備份的圖片註記為「尚未發信」');for(let i=0;i<360&&dr.pending;i++)await new Promise(r=>setTimeout(r,500))}
         await refreshMods(id).catch(()=>{});
         const rec=(state.mods.get(id)||[]).find(x=>(+x['修改次數']||0)===round),base=dr.baseUrls||new Set();
         const fresh=rec?imageList(rec).filter(i=>!base.has(i.url)):[];
-        let n=0;for(const i of fresh){try{await inBackground(api('removeCaseDesignImage',{caseId:id,round,url:i.url},{quiet:true}));n++}catch(err){}}
-        if(n){await refreshMods(id).catch(()=>{});refreshView();toast(`已移除這次回信備份的 ${n} 張圖片`)}
-      }catch(err){toast(`移除已備份的圖片失敗：${err.message}`,true)}
+        if(fresh.length){
+          await inBackground(api('markCaseDesignImagesUnsent',{caseId:id,round,urls:fresh.map(i=>i.url),unsent:true},{quiet:true}));
+          await refreshMods(id).catch(()=>{});refreshView();
+          toast(`已將這次備份的 ${fresh.length} 張圖片註記為「尚未發信」，下次開啟回信時會自動帶入`);
+        }
+      }catch(err){toast(`註記尚未發信圖片失敗：${err.message}`,true)}
       drLive.delete(`${id}|${round}`);
     }
     /* 把分類寫進後台（各案件的 NAS 追蹤設定）：之後回信與爬蟲都照這份歸檔，不會再亂分配 */
@@ -3432,7 +3437,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     /* 設計師回覆信：先選圖片來源，再直接進信件編輯器 */
     const drLive=new Map();
     const drNasHtml=folders=>folders.length?`<br> NAS路徑${folders.length>1?`（共 ${folders.length} 個資料夾）`:''}`+folders.map(p=>`<br><b>${esc(p)}</b>`).join(''):'';
-    function drPlaceholders(dr){if(dr.later)return `<div id="v5DrImages"></div><div id="v5DrNas">${drNasHtml(dr.folders)}</div><div id="v5DrVideo"></div>`;return `<div id="v5DrImages"><span class="dr-up">　${dr.skip?'圖片備份中，這次不會放進信件...':'圖片上傳中...'}</span></div><div id="v5DrNas">${drNasHtml(dr.folders)}</div><div id="v5DrVideo"></div>`}
+    function drPlaceholders(dr){if(dr.later)return `<div id="v5DrImages"></div><div id="v5DrNas">${drNasHtml(dr.folders)}</div><div id="v5DrVideo"></div>`;if(dr.unsentImgs&&dr.unsentImgs.length){const imgHtml=dr.skip?'':dr.unsentImgs.map(i=>`<img src="${esc(i.url)}" alt="${esc(i.fileName||'設計圖')}" style="width:180px;max-width:100%"> `).join(''),vids=dr.unsentImgs.map(i=>String(i.fileName||'').trim()).filter(n=>/\.(mp4|mov|m4v)$/i.test(n)).map(n=>{const p=dr.folders&&dr.folders.length===1?dr.folders[0]:'';return p?`${p}/${n}`:''}).filter(Boolean),vidHtml=vids.length?`<br> 影片路徑${vids.length>1?`（共 ${vids.length} 支）`:''}`+vids.map(v=>`<br><b>${esc(v)}</b>`).join(''):'';return `<div id="v5DrImages">${imgHtml}</div><div id="v5DrNas">${drNasHtml(dr.folders)}</div><div id="v5DrVideo">${vidHtml}</div>`}return `<div id="v5DrImages"><span class="dr-up">　${dr.skip?'圖片備份中，這次不會放進信件...':'圖片上傳中...'}</span></div><div id="v5DrNas">${drNasHtml(dr.folders)}</div><div id="v5DrVideo"></div>`}
     /* 圖片備份狀態提示：只更新提示區，不重畫整個編輯頁（重畫會讓打字中的編輯框跳開）。備份期間也可以直接寄出。 */
     function drNoticeHtml(d){
       if(!d||!d.dr||!d.dr.pending)return '';
@@ -3452,9 +3457,11 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       const row=allRows().find(r=>idKey(r)===id);if(!row)return;
       if(!loggedIn()){toast('請先登入後再回信',true);startLogin();return}
       if(!acc('media.manage',false)){toast('此帳號沒有管理案件設計圖的權限',true);return}
-      const supp=suppRound!==undefined,round=supp?suppRound:roundOf(id),reuse=caseNasFolders(id,row);state.drChoice={id,round,reuse,supp};$('drTitle').textContent=supp?'補上設計圖':'設計圖上傳方式';
+      const supp=suppRound!==undefined,round=supp?suppRound:roundOf(id),reuse=caseNasFolders(id,row);
+      const rec0=(state.mods.get(id)||[]).find(x=>(+x['修改次數']||0)===round),unsentImgs=supp?[]:(rec0?imageList(rec0).filter(i=>i.unsent):[]);
+      state.drChoice={id,round,reuse,supp,unsentImgs};$('drTitle').textContent=supp?'補上設計圖':'設計圖上傳方式';
       $('drSub').textContent=`${id}｜${row['專案名稱']||''}｜${roundLabel(round)}`;
-      $('drBody').innerHTML=`${supp?'':'<label class="designer-reply-skip-images"><input type="checkbox" id="drSkip"><span><b>信件編輯不同步圖片</b><small>圖片照常備份到修改紀錄，信件裡只放 NAS 路徑，適合素材很多張、不想全部塞進信件時</small></span></label>'}<div class="option-list reply-list">${reuse.length?`<button type="button" class="option reply-opt" data-dr-src="same"><span>同上次路徑</span><small>沿用 ${esc(reuse.map(i=>i.path).join('、'))} 與原本的檔名關鍵字，立即抓取這一輪最新修改圖${supp?'，補進這一輪的修改紀錄':''}</small></button>`:''}<button type="button" class="option reply-opt" data-dr-src="nas"><span>選擇 NAS 資料夾</span><small>立即備份資料夾內目前的圖片／影片，之後同一資料夾有新圖也會自動追蹤上傳，直到案件離開過稿中；下一步會請你填寫檔名關鍵字</small></button>${supp?'':'<button type="button" class="option reply-opt" data-dr-src="later"><span>稍後備份（在家／沒連 NAS）</span><small>不用連線：只填 NAS 路徑與檔名關鍵字，信先寫、先寄出；之後公司電腦的背景程式會依這個路徑自動把圖備份進這一輪，並持續追蹤後續修改</small></button>'}<button type="button" class="option reply-opt" data-dr-src="upload"><span>電腦上傳</span><small>NAS 連線中斷、選擇器沒開時的備援：從電腦挑選圖片／影片上傳這一輪的設計圖。這種方式不會記錄 NAS 路徑，之後可隨時用「補上 NAS 路徑」補記，讓後續修改圖自動追蹤</small></button></div>`;
+      $('drBody').innerHTML=`${supp?'':'<label class="designer-reply-skip-images"><input type="checkbox" id="drSkip"><span><b>信件編輯不同步圖片</b><small>圖片照常備份到修改紀錄，信件裡只放 NAS 路徑，適合素材很多張、不想全部塞進信件時</small></span></label>'}<div class="option-list reply-list">${unsentImgs.length?`<button type="button" class="option reply-opt" data-dr-src="unsent"><span>帶入上次未發信的圖片（${unsentImgs.length} 張）</span><small>直接使用上次取消回信時已備份在雲端的 ${unsentImgs.length} 張圖片，立即開啟信件編輯器（不需重新上傳）</small></button>`:''}${reuse.length?`<button type="button" class="option reply-opt" data-dr-src="same"><span>同上次路徑</span><small>沿用 ${esc(reuse.map(i=>i.path).join('、'))} 與原本的檔名關鍵字，立即抓取這一輪最新修改圖${supp?'，補進這一輪的修改紀錄':''}</small></button>`:''}<button type="button" class="option reply-opt" data-dr-src="nas"><span>選擇 NAS 資料夾</span><small>立即備份資料夾內目前的圖片／影片，之後同一資料夾有新圖也會自動追蹤上傳，直到案件離開過稿中；下一步會請你填寫檔名關鍵字</small></button>${supp?'':'<button type="button" class="option reply-opt" data-dr-src="later"><span>稍後備份（在家／沒連 NAS）</span><small>不用連線：只填 NAS 路徑與檔名關鍵字，信先寫、先寄出；之後公司電腦的背景程式會依這個路徑自動把圖備份進這一輪，並持續追蹤後續修改</small></button>'}<button type="button" class="option reply-opt" data-dr-src="upload"><span>電腦上傳</span><small>NAS 連線中斷、選擇器沒開時的備援：從電腦挑選圖片／影片上傳這一輪的設計圖。這種方式不會記錄 NAS 路徑，之後可隨時用「補上 NAS 路徑」補記，讓後續修改圖自動追蹤</small></button></div>`;
       const chk=$('drSkip');if(chk){try{chk.checked=localStorage.getItem('drSkipPref')==='1'}catch(e){}chk.addEventListener('change',()=>{try{localStorage.setItem('drSkipPref',chk.checked?'1':'')}catch(e){}})}
       $('drModal').hidden=false;
       setTimeout(()=>{const first=document.querySelector('#drBody [data-dr-src]');if(first)first.focus()},0);
@@ -3556,6 +3563,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       try{const nasIds=(d.dr&&d.dr.nasIds)||new Set();imgs=imgs.filter(i=>!nasIds.has(i.contentId));if(imgs.length&&round!==null){await api('backupReplyInlineImages',{caseId:d.id,round,images:imgs.filter(i=>i.base64&&/^image\//.test(i.mimeType||'')).map(i=>({fileName:i.fileName||'照片',mimeType:i.mimeType,base64:i.base64}))});await refreshMods(d.id)}}catch(err){toast(`信已寄出，但信件照片備份至修改紀錄失敗：${err.message}`,true)}
       try{await drSaveClassification(d)}catch(err){toast(`分類寫入後台失敗：${err.message}`,true)}
       try{await drDistribute(d,round)}catch(err){toast(`歸類到各專案失敗：${err.message}`,true)}
+      if(round!==null&&round!==undefined){try{await inBackground(api('markCaseDesignImagesUnsent',{caseId:d.id,round,unsent:false},{quiet:true}));await refreshMods(d.id).catch(()=>{})}catch(err){}}
       if(round>0){try{const rec=(state.mods.get(d.id)||[]).find(x=>(+x['修改次數']||0)===round);if(rec&&!String(rec['確認修正日']||'').trim())await setConfirm(d.id,round,true,{quiet:true})}catch(err){toast(`自動標記${roundLabel(round)}設計完成確認失敗：${err.message}`,true)}}
       refreshView();
     }
@@ -3645,9 +3653,10 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       const src=t.closest?.('[data-dr-src]')?.dataset.drSrc;
       if(src&&state.drChoice){
         if(src==='later'){drLaterForm();return}
-        const {id,round,reuse}=state.drChoice,skip=Boolean($('drSkip')&&$('drSkip').checked);state.drChoice0=state.drChoice;$('drModal').hidden=true;state.drChoice=null;
+        const {id,round,reuse,unsentImgs}=state.drChoice,skip=Boolean($('drSkip')&&$('drSkip').checked);state.drChoice0=state.drChoice;$('drModal').hidden=true;state.drChoice=null;
         const supp=Boolean(state.drChoice0&&state.drChoice0.supp);
-        if(src==='nas')nasOpen({id,round,afterReply:!supp,skip,supp});
+        if(src==='unsent')startReply(id,'designer',{round,skip,folders:reuse.map(i=>i.path).filter(Boolean),unsentImgs});
+        else if(src==='nas')nasOpen({id,round,afterReply:!supp,skip,supp});
         else if(src==='same')nasOpen({id,round,mode:'reuse',folders:reuse,afterReply:!supp,skip,supp});
         else openDrUpload(id,round,skip,supp);
         return;
