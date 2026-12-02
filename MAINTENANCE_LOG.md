@@ -4699,3 +4699,6 @@ Added MAINTENANCE_MODE to freeze primary GitHub data writes and defer audit, bac
 
 狀態、心情的下拉改成卡片內展開的膠囊選項（帶圖示），選好或送出留言後卡片自動收起。
 
+## 2026-12-02 元宇宙：人物卡關閉鈕移到人物欄右上角
+
+卡片上方不再為關閉鈕留空，叉叉放在淺色人物欄右上角。

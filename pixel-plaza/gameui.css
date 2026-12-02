@@ -283,10 +283,10 @@ html.embed #gMenuBtn,html.embed #gMenu,html.embed #gMask,html.embed #gWipe{displ
 
 /* ── 同事角色介紹（點人物） ── */
 #profPanel{color:var(--tx);width:min(400px,94vw)!important}
-.pf-x.px-x{position:absolute;right:10px;top:12px;z-index:3}
-.pf-head{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;margin-top:36px;padding:16px 14px 16px 16px;border-radius:20px;background:repeating-linear-gradient(135deg,rgba(255,255,255,.07) 0 14px,transparent 14px 28px),linear-gradient(135deg,#439657,#37846a 58%,#2a6b5b);box-shadow:inset 0 0 0 3px rgba(178,232,190,.42)}
+.pf-x.px-x{position:absolute;right:8px;top:8px;z-index:3;width:30px!important;height:30px!important;font-size:14px!important}
+.pf-head{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;position:relative;margin-top:0;padding:16px 14px 16px 16px;border-radius:20px;background:repeating-linear-gradient(135deg,rgba(255,255,255,.07) 0 14px,transparent 14px 28px),linear-gradient(135deg,#439657,#37846a 58%,#2a6b5b);box-shadow:inset 0 0 0 3px rgba(178,232,190,.42)}
 .pf-head .cp-av{width:82px;height:82px;box-sizing:border-box;margin-bottom:4px}
-.pf-main{display:grid;gap:5px;min-width:0}
+.pf-main{display:grid;gap:5px;min-width:0;padding-right:22px}
 .pf-where{font-size:11px;font-weight:600;opacity:.9}
 .pf-name{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:24px;font-weight:700;line-height:1.15;color:#fff;text-shadow:0 3px 0 rgba(4,36,18,.4)}
 .pf-name .cp-type{font-size:12px;display:inline-flex;align-items:center;gap:3px}
