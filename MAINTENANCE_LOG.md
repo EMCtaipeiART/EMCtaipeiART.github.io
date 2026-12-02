@@ -4867,3 +4867,6 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 - 已強制更新 `main` 與 tag `pixel-office-2d-final`，其他分支沒動。舊歷史的完整備份在這台 iMac 的 `~/Documents/repo-backup-2026-12-02/`（`old-history.bundle` 與 `backups/`）。
 - 其他電腦（Windows、NAS 監看程式主機）必須重新 clone，或 `git fetch origin && git reset --hard origin/main`，否則下次推送會把舊歷史推回去。另需向 GitHub 客服申請清除舊 commit 的快取。
 - 過程教訓：filter-branch 還在背景跑時不可對同一副本執行 gc（第一次因此失敗）；完成通知可能早於實際完成，要看紀錄檔的 EXIT。
+
+## 2026-12-03 翻身記：地圖上點人物真的能進關
+- 上一次加的「點人物進關」在地圖上無效：地圖人物群 `.crowd` 設了 `pointer-events:none`，點擊穿透到下面。補上 `.crowd .climber{pointer-events:auto}`，並用本機預覽實測點地圖人物會關閉闖關榜進入遊戲。
