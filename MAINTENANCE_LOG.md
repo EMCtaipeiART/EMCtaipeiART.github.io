@@ -4695,3 +4695,7 @@ Added MAINTENANCE_MODE to freeze primary GitHub data writes and defer audit, bac
 
 點自己的人物不再跳出狀態小卡，改開角色介紹卡，狀態、心情用下拉選單，留言框在同一張卡裡。
 
+## 2026-12-02 元宇宙：角色卡的狀態、心情選單改成遊戲風，送出後自動收合
+
+狀態、心情的下拉改成卡片內展開的膠囊選項（帶圖示），選好或送出留言後卡片自動收起。
+

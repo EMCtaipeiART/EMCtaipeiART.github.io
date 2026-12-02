@@ -494,7 +494,7 @@ button,summary,select,label[for],input[type=file],.cui-story,.mplay,.cp-story .t
   .hp-info{min-width:0;overflow:hidden}
   .hp-name,.hp-st{max-width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
-</style><link rel="stylesheet" href="gameui.css?v=20261202a"></head><body>
+</style><link rel="stylesheet" href="gameui.css?v=20261202b"></head><body>
 <script>if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed')</script>
 <div id="title">
   <div class="t-inner">
@@ -3639,23 +3639,26 @@ $('rankTabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b)
 $('rankBody').onchange = e => { if (e.target.id === 'ttSel') setTitle(e.target.value); };
 $('bRank').onclick = () => { profClose(); $('dexPanel').hidden = true; $('helpPanel').hidden = true; $('gamesPanel').hidden = true; $('rankPanel').hidden = false; panelAnchor = null; renderRank(); rankLoad(); };
 // 同事的角色介紹：點人物打開（唯讀）。管理者要代操作，按卡片裡的「切換操控」
-let profName = '', profSig = '', pfDraft = null;   // pfDraft：自己卡片裡正在打的留言（卡片重畫時保留）
+let profName = '', profSig = '', pfDraft = null, pfOpen = '';   // pfDraft：自己卡片裡正在打的留言（卡片重畫時保留）
 function profOpen(c){
-  if (profName !== c.name) pfDraft = null; profName = c.name; profSig = ''; $('dexPanel').hidden = true; $('rankPanel').hidden = true; $('helpPanel').hidden = true; $('gamesPanel').hidden = true;
+  if (profName !== c.name) { pfDraft = null; pfOpen = ''; } profName = c.name; profSig = ''; $('dexPanel').hidden = true; $('rankPanel').hidden = true; $('helpPanel').hidden = true; $('gamesPanel').hidden = true;
   $('profPanel').hidden = false; panelAnchor = null; renderProf(); rankLoad();
 }
-function profClose(){ profName = ''; pfDraft = null; $('profPanel').hidden = true; }
+function profClose(){ profName = ''; pfDraft = null; pfOpen = ''; $('profPanel').hidden = true; }
 function renderProf(){
   const c = chars[profName]; if ($('profPanel').hidden || !c) return;
   const row = ((rankData && rankData.rows) || []).find(r => r.name === c.name), lv = c.lv || (row && row.lv) || 1, streakN = row ? row.streak : (c.streak || 0), mine = storiesOf(c.name), m = c.music, playing = musicPlaying.name === c.name && !musicPlaying.paused;
   const title = titleName(c.title) || (streakN >= 10 ? '全勤・' : '') + lvTitle(lv);
-  const sig = JSON.stringify([c.name, statusLabel(c), c.mood, c.message, m && m.url, playing, c.avatar, lv, title, streakN, row && row.dex, row && row.total, mine.length, floorOf(c), roomOf(c), adminHome, c === player, c.status]); if (sig === profSig) return; profSig = sig;
+  const sig = JSON.stringify([c.name, statusLabel(c), c.mood, c.message, m && m.url, playing, c.avatar, lv, title, streakN, row && row.dex, row && row.total, mine.length, floorOf(c), roomOf(c), adminHome, c === player, c.status, pfOpen]); if (sig === profSig) return; profSig = sig;
   const tile = (n, label) => '<div><b>' + n + '</b><small>' + label + '</small></div>';
   const me = c === player, old = $('profPanel').querySelector('#pfMsg'), focused = Boolean(old && document.activeElement === old);
   if (old && pfDraft !== null) pfDraft = old.value;
   const stIds = [...QC_MAIN, ...Object.keys(STATUS).filter(id => !QC_MAIN.includes(id))];
-  const ctl = me ? '<div class="pf-ctl"><label><span>狀態</span><select id="pfSt">' + stIds.map(id => '<option value="' + id + '"' + (c.status === id ? ' selected' : '') + '>' + (id === 'present' ? '在座' : STATUS[id][0]) + '</option>').join('') + '</select></label>'
-      + '<label><span>心情</span><select id="pfMood"><option value="">無</option>' + Object.keys(MOOD).map(id => '<option value="' + id + '"' + (c.mood === id ? ' selected' : '') + '>' + MOOD_TXT[id] + '</option>').join('') + '</select></label></div>'
+  const stLab = id => id === 'present' ? '在座' : STATUS[id][0], stIcon = id => iconImg(symOf[id] || 'person', 18), mdIcon = id => id ? iconImg(moodSym[id], 20) : '<span class="pf-none">—</span>';
+  const chips = (kind, ids, cur) => '<div class="pf-opts">' + ids.map(id => '<button type="button" class="pf-opt' + (cur === id ? ' on' : '') + '" data-k="' + kind + '" data-v="' + id + '">' + (kind === 'st' ? stIcon(id) + '<span>' + stLab(id) + '</span>' : mdIcon(id) + '<span>' + (id ? MOOD_TXT[id] : '無') + '</span>') + '</button>').join('') + '</div>';
+  const ctl = me ? '<div class="pf-ctl"><button type="button" class="pf-dd' + (pfOpen === 'st' ? ' open' : '') + '" data-open="st"><small>狀態</small><b>' + stIcon(c.status) + '<span>' + stLab(c.status) + '</span><i></i></b></button>'
+      + '<button type="button" class="pf-dd' + (pfOpen === 'mood' ? ' open' : '') + '" data-open="mood"><small>心情</small><b>' + mdIcon(c.mood || '') + '<span>' + (c.mood ? MOOD_TXT[c.mood] : '無') + '</span><i></i></b></button></div>'
+      + (pfOpen === 'st' ? chips('st', stIds, c.status) : pfOpen === 'mood' ? chips('mood', ['', ...Object.keys(MOOD)], c.mood || '') : '')
       + '<form class="pf-sayf" id="pfForm"><input id="pfMsg" type="text" maxlength="60" placeholder="說點什麼…" autocomplete="off"><button type="submit" title="送出">➤</button></form>'
       + (adminHome ? '<div class="pf-row pf-admin"><button type="button" id="pfLv" title="測試：播放升級特效（全樓層同步）">升級特效（測試）</button></div>' : '') : '';
   $('profPanel').innerHTML = '<button type="button" class="px-x pf-x" title="關閉">✕</button>'
@@ -3673,9 +3676,9 @@ function renderProf(){
   if (q('#pfCtl')) q('#pfCtl').onclick = () => { profClose(); select(c.name); };
   if (me) {
     const inp = q('#pfMsg'); inp.value = pfDraft !== null ? pfDraft : (c.message || ''); inp.oninput = () => { pfDraft = inp.value; }; if (focused) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
-    q('#pfSt').onchange = e => { const id = e.target.value; (id === 'present' ? setOwnAuto() : setOwnStatus(id)).finally(() => { profSig = ''; setTimeout(renderProf, 150); }); };
-    q('#pfMood').onchange = e => { setOwnMood(e.target.value).finally(() => { profSig = ''; setTimeout(renderProf, 150); }); };
-    q('#pfForm').onsubmit = e => { e.preventDefault(); const t = inp.value.trim(); pfDraft = null; setOwnMessage(t).finally(() => { profSig = ''; setTimeout(renderProf, 150); }); };
+    $('profPanel').querySelectorAll('.pf-dd').forEach(b => b.onclick = () => { pfOpen = pfOpen === b.dataset.open ? '' : b.dataset.open; profSig = ''; renderProf(); });
+    $('profPanel').querySelectorAll('.pf-opt').forEach(b => b.onclick = () => { const v = b.dataset.v; profClose(); if (b.dataset.k === 'st') { if (v === 'present') setOwnAuto(); else setOwnStatus(v); } else setOwnMood(v); });   // 選完就收合
+    q('#pfForm').onsubmit = e => { e.preventDefault(); const t = inp.value.trim(); profClose(); setOwnMessage(t); };   // 送出後收合
     if (q('#pfLv')) q('#pfLv').onclick = () => { levelUpFx(c); lvBroadcast(1 + Math.floor((stat.found + stat.notes + stat.flush) / 5), true); };
   }
 }
