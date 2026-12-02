@@ -494,7 +494,7 @@ button,summary,select,label[for],input[type=file],.cui-story,.mplay,.cp-story .t
   .hp-info{min-width:0;overflow:hidden}
   .hp-name,.hp-st{max-width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
-</style><link rel="stylesheet" href="gameui.css?v=20261202c"></head><body>
+</style><link rel="stylesheet" href="gameui.css?v=20261202d"></head><body>
 <script>if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed')</script>
 <div id="title">
   <div class="t-inner">
@@ -3413,14 +3413,14 @@ function updateWheel(){
 }
 let hoverChar = null, clickChar = null, clickUntil = 0;
 const plate = document.createElement('div'); plate.className = 'cui-tag'; plate.style.cssText = 'position:fixed;left:0;top:0;z-index:7;display:none;pointer-events:none'; document.body.appendChild(plate);
-// 名牌／狀態列顯示的文字：狀態是「在座」但人其實沒坐著（離開座位在辦公室裡走動）時顯示「離座」
-const statusLabel = c => (c.status === 'present' && c.holder.visible && !c.sitting) ? '離座' : (STATUS[c.status] || STATUS.present)[0];
+// 名牌／狀態列顯示的文字（離開座位在辦公室裡走動是一般狀態，名牌不加括號、其他地方照「在座」）
+const statusLabel = c => (STATUS[c.status] || STATUS.present)[0];
 function updatePlate(){
   const c = hoverChar || (performance.now() < clickUntil ? clickChar : null);
   if (!c || !(c.holder.visible || AWAY.has(c.status))) { plate.style.display = 'none'; return; }
   const p = c.holder.position.clone(); p.y = .05; p.project(camera);
   if (p.z >= 1) { plate.style.display = 'none'; return; }
-  const st = STATUS[c.status] || STATUS.present, lvi = lvInfo(c), html = esc(c.name + '（' + statusLabel(c) + '）') + (lvi ? '<span class="cui-lv">Lv.' + lvi.lv + '・' + esc(lvi.title) + (lvi.streak >= 2 ? '・連續' + lvi.streak + '天' : '') + '</span>' : '');
+  const st = STATUS[c.status] || STATUS.present, lvi = lvInfo(c), html = esc(c.status === 'present' && c.holder.visible && !c.sitting ? c.name : c.name + '（' + statusLabel(c) + '）') + (lvi ? '<span class="cui-lv">Lv.' + lvi.lv + '・' + esc(lvi.title) + (lvi.streak >= 2 ? '・連續' + lvi.streak + '天' : '') + '</span>' : '');
   plate.className = 'cui-tag' + (lvi ? ' fr' + lvi.frame + (lvi.streak >= 5 ? ' hot' : '') : '');
   if (plate.dataset.h !== html) { plate.innerHTML = html; plate.dataset.h = html; }
   plate.style.display = 'inline-flex'; plate.style.transform = 'translate(-50%,6px) translate(' + ((p.x * .5 + .5) * innerWidth) + 'px,' + ((-p.y * .5 + .5) * innerHeight) + 'px)';
