@@ -494,7 +494,7 @@ button,summary,select,label[for],input[type=file],.cui-story,.mplay,.cp-story .t
   .hp-info{min-width:0;overflow:hidden}
   .hp-name,.hp-st{max-width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
-</style><link rel="stylesheet" href="gameui.css?v=20261202b"></head><body>
+</style><link rel="stylesheet" href="gameui.css?v=20261202c"></head><body>
 <script>if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed')</script>
 <div id="title">
   <div class="t-inner">
@@ -3661,8 +3661,7 @@ function renderProf(){
       + (pfOpen === 'st' ? chips('st', stIds, c.status) : pfOpen === 'mood' ? chips('mood', ['', ...Object.keys(MOOD)], c.mood || '') : '')
       + '<form class="pf-sayf" id="pfForm"><input id="pfMsg" type="text" maxlength="60" placeholder="說點什麼…" autocomplete="off"><button type="submit" title="送出">➤</button></form>'
       + (adminHome ? '<div class="pf-row pf-admin"><button type="button" id="pfLv" title="測試：播放升級特效（全樓層同步）">升級特效（測試）</button></div>' : '') : '';
-  $('profPanel').innerHTML = '<button type="button" class="px-x pf-x" title="關閉">✕</button>'
-    + '<div class="pf-head"><div class="cp-av fr' + lvFrame(lv) + '"><img alt="" src="' + (c.avatar || '') + '">' + FR_FX + '<b class="cp-lv">Lv.' + lv + '</b></div><div class="pf-main"><div class="pf-where">' + floorOf(c) + 'F · ' + esc(roomOf(c)) + '</div><div class="pf-name">' + esc(c.name) + ' <span class="cp-type">' + iconImg(symOf[c.status] || 'person', 18) + ' ' + statusLabel(c) + '</span></div><div class="pf-title">' + esc(title) + '</div></div></div>'
+  $('profPanel').innerHTML = '<div class="pf-head"><button type="button" class="px-x pf-x" title="關閉">✕</button><div class="cp-av fr' + lvFrame(lv) + '"><img alt="" src="' + (c.avatar || '') + '">' + FR_FX + '<b class="cp-lv">Lv.' + lv + '</b></div><div class="pf-main"><div class="pf-where">' + floorOf(c) + 'F · ' + esc(roomOf(c)) + '</div><div class="pf-name">' + esc(c.name) + ' <span class="cp-type">' + iconImg(symOf[c.status] || 'person', 18) + ' ' + statusLabel(c) + '</span></div><div class="pf-title">' + esc(title) + '</div></div></div>'
     + '<div class="pf-tiles">' + tile(row ? row.total : '–', '撿拾次數') + tile(row ? row.dex + '/' + (DROP_IDS.length + NOTE_IDS.length) : '–', '圖鑑') + tile(streakN + ' 天', '連續上線') + '</div>'
     + (me ? ctl : (c.mood ? '<div class="pf-row">' + iconImg(moodSym[c.mood], 22) + '<span>心情：' + MOOD_TXT[c.mood] + '</span></div>' : '')
     + (c.message ? '<div class="pf-row pf-say">「' + esc(c.message) + '」</div>' : ''))
