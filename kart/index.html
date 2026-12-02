@@ -6,13 +6,36 @@
 <meta name="color-scheme" content="light dark">
 <title>辦公椅大亂鬥</title>
 <style>html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}button,a,[role=button]{touch-action:manipulation}.fxv{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 55%,rgba(0,0,0,0) 48%,rgba(20,8,40,.55) 100%),repeating-conic-gradient(from 0deg at 50% 55%,rgba(255,255,255,0) 0deg,rgba(255,255,255,.16) .6deg,rgba(255,255,255,0) 1.6deg 6deg);-webkit-mask-image:radial-gradient(ellipse at 50% 55%,transparent 38%,#000 85%);mask-image:radial-gradient(ellipse at 50% 55%,transparent 38%,#000 85%)}
-.gar{width:min(760px,100%);text-align:left}.gar h3{margin:14px 0 6px;font-size:15px;color:var(--org);letter-spacing:.08em}
-.gr{text-align:left;display:flex;align-items:center;gap:8px;padding:7px 10px;margin-top:5px;border:2px solid var(--line);border-radius:12px;background:var(--panel2);font-weight:800;font-size:13px}
-.gr .nm{flex:1;min-width:0}.gr small{display:block;color:var(--dim);font-weight:700;font-size:11px}.gr .dots{letter-spacing:2px;color:var(--org)}
-.gb{font:900 13px/1 inherit;color:#2a0f00;background:var(--yel);border:2px solid #2a0f4a;border-radius:10px;padding:7px 11px;cursor:pointer;white-space:nowrap}.gb[disabled]{opacity:.4;cursor:default}.gb.on{background:var(--ok);color:#fff}
-.coin{color:var(--yel);font-weight:900}.garTop{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.rk svg.sv{display:inline-block;vertical-align:-3px}svg.sv{stroke:#2a0f4a;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round;display:block}.rk svg.sv{display:inline-block;vertical-align:-3px}.ic svg{width:1em;height:1em;margin:auto}i[data-i]{display:inline-block;vertical-align:-4px;margin:0 1px}
+.gar{width:min(820px,100%);height:min(94vh,780px);margin:auto;display:flex;flex-direction:column;padding:0;overflow:hidden;text-align:left;background:linear-gradient(#2a1450,#1c0d38)}
+.gh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;background:linear-gradient(#3b1d70,#2a1450);border-bottom:4px solid var(--org)}
+.gh .tt{display:flex;align-items:center;gap:8px;font:900 italic 24px/1 inherit;color:var(--yel);letter-spacing:.06em;margin-right:auto;text-shadow:0 2px 0 #2a0f4a}
+.chip{display:flex;align-items:center;gap:6px;background:#15082b;border:2px solid #5a2f93;border-radius:99px;padding:5px 12px 5px 8px;font-weight:900;font-size:15px;color:#fff}.chip.c{color:var(--yel)}.chip.p{color:#ff9a4d}
+.tabs{display:flex;gap:6px;padding:10px 12px 0;overflow-x:auto;background:#1c0d38}
+.tab{flex:1 0 auto;font:900 14px/1 inherit;color:#c9a9ff;background:#2a1450;border:3px solid #4a2790;border-bottom:none;border-radius:12px 12px 0 0;padding:11px 14px;cursor:pointer;display:flex;gap:6px;align-items:center;justify-content:center;white-space:nowrap}
+.tab.on{background:var(--org);border-color:#2a0f4a;color:#2a0f00;transform:translateY(0)}
+.gbody{flex:1;overflow:auto;padding:14px;border-top:4px solid var(--org);background:#241046}
+.gfoot{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;background:#15082b;border-top:3px solid #4a2790}
+.gfoot .st{font-size:12px;font-weight:800;color:#9d85c9;flex:1;min-width:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:10px}
+.cd{display:flex;gap:10px;align-items:center;background:linear-gradient(#35196a,#2b1456);border:3px solid #5a2f93;border-radius:14px;padding:10px;color:#fff}
+.cd.on{border-color:var(--ok)}.cd.max{border-color:var(--yel)}
+.tile{flex:none;width:56px;height:56px;border-radius:12px;border:3px solid #2a0f4a;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 30%,#ffe9a8,#ff9a3a)}
+.tile svg{width:36px;height:36px}.tile.b{background:radial-gradient(circle at 35% 30%,#bfe7ff,#4a86ff)}.tile.g{background:radial-gradient(circle at 35% 30%,#bff5d6,#19b36b)}.tile.m{background:radial-gradient(circle at 35% 30%,#ffc0dc,#e8307a)}
+.cd .nm{flex:1;min-width:0;font-weight:900;font-size:15px}.cd small{display:block;color:#b9a2e6;font-weight:700;font-size:12px;margin-top:2px}
+.seg{display:flex;gap:3px;margin:6px 0 2px}.seg i{flex:1;height:9px;border-radius:3px;background:#150a2b;border:2px solid #4a2790}.seg i.f{background:linear-gradient(#ffe27a,#ff8a1a);border-color:#2a0f4a}
+.gb{font:900 14px/1 inherit;color:#2a0f00;background:linear-gradient(#ffe27a,#ffb12a);border:3px solid #2a0f4a;border-radius:10px;padding:9px 12px;cursor:pointer;white-space:nowrap;box-shadow:0 3px 0 #2a0f4a;display:inline-flex;gap:5px;align-items:center}.gb:active{transform:translateY(2px);box-shadow:0 1px 0 #2a0f4a}
+.gb[disabled]{opacity:.45;cursor:default;box-shadow:0 3px 0 #2a0f4a}.gb.on{background:linear-gradient(#5be39a,#19b36b);color:#fff}.gb.gh2{background:#3b1d70;color:#d9c4ff}
+.gb svg{width:16px;height:16px}.col{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.big{display:flex;gap:12px;align-items:center;background:linear-gradient(#4a2290,#2f1660);border:3px solid var(--org);border-radius:16px;padding:14px;color:#fff}
+.big .pn{font:900 italic 46px/1 inherit;color:var(--yel);text-shadow:0 3px 0 #2a0f4a}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}.stats div{background:#2f1660;border:2px solid #5a2f93;border-radius:10px;padding:8px;text-align:center;color:#fff;font:900 20px/1.1 inherit}.stats small{display:block;font-size:11px;color:#b9a2e6;margin-top:3px}
+.rowx{display:flex;align-items:center;gap:10px;background:#2f1660;border:2px solid #5a2f93;border-radius:12px;padding:8px 12px;margin-top:6px;color:#fff;font-weight:800;font-size:14px}.rowx .nm{flex:1;min-width:0}.rowx small{display:block;color:#b9a2e6;font-size:11px;font-weight:700}
+.rk0{flex:none;width:32px;height:32px;border-radius:50%;background:#150a2b;border:3px solid #5a2f93;display:flex;align-items:center;justify-content:center;font:900 15px/1 inherit;color:#d9c4ff}.rk0.r1{background:#ffd23f;color:#2a0f00;border-color:#2a0f4a}.rk0.r2{background:#d5dbe8;color:#2a0f00;border-color:#2a0f4a}.rk0.r3{background:#e8a46a;color:#2a0f00;border-color:#2a0f4a}
+.coin{color:var(--yel);font-weight:900}.me2{border-color:var(--yel)}
+.cd .nm,.rowx .nm,.gar .nm{text-align:left}.hd{text-align:left}.hd{margin:12px 0 6px;font:900 13px/1 inherit;color:#ff9a4d;letter-spacing:.14em}
 .prz{margin-top:10px;border:2px dashed var(--line);border-radius:12px;padding:8px 12px;text-align:left;font-weight:800;font-size:13px}.prz div{display:flex;justify-content:space-between}.prz .tot{border-top:2px solid var(--line);margin-top:4px;padding-top:4px;font-size:16px;color:var(--org)}
-@media (max-width:700px){.gb{font-size:12px;padding:6px 8px}.gr{font-size:12px}}
+@media (max-width:700px){.gb{font-size:12px;padding:7px 9px}.gar{height:100%}.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.tab{padding:10px 10px;font-size:13px}.gh .tt{font-size:20px}.big .pn{font-size:36px}}
 </style>
 <script>/* 手機防誤放大 */
 (function(){var p=function(e){e.preventDefault()};['gesturestart','gesturechange','gestureend'].forEach(function(n){document.addEventListener(n,p,{passive:false})});
@@ -94,10 +117,10 @@ canvas#c3{position:absolute;inset:0;width:100%;height:100%;display:block;touch-a
   #mini{width:96px;height:96px}.sys{top:112px}
 }
 /* 選單 */
-.ov{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto;background:radial-gradient(ellipse at 50% 20%,rgba(255,122,26,.35),rgba(21,10,38,.9) 75%),#150a26}
+.ov{position:absolute;inset:0;z-index:20;display:flex;align-items:flex-start;justify-content:center;padding:14px;overflow:auto;background:radial-gradient(ellipse at 50% 20%,rgba(255,122,26,.35),rgba(21,10,38,.9) 75%),#150a26}
 :root:not([data-theme=dark]) .ov{background:radial-gradient(ellipse at 50% 20%,rgba(255,122,26,.3),rgba(255,244,224,.95) 75%),#fff4e0}
 :root[data-theme=dark] .ov{background:radial-gradient(ellipse at 50% 20%,rgba(255,122,26,.35),rgba(21,10,38,.95) 75%),#150a26}
-.card{width:min(720px,100%);background:var(--panel);border:4px solid var(--org);border-radius:22px;box-shadow:0 10px 0 rgba(0,0,0,.35);padding:18px 18px 20px;text-align:center}
+.card{margin:auto;width:min(720px,100%);background:var(--panel);border:4px solid var(--org);border-radius:22px;box-shadow:0 10px 0 rgba(0,0,0,.35);padding:18px 18px 20px;text-align:center}
 .logo{font-size:clamp(34px,6.5vw,58px);font-weight:900;font-style:italic;line-height:1;color:var(--yel);-webkit-text-stroke:3px #2a0f4a;paint-order:stroke fill;text-shadow:0 5px 0 #2a0f4a;transform:skewX(-8deg)}
 .logo small{display:block;font-size:12px;letter-spacing:.5em;font-style:normal;color:var(--mag);-webkit-text-stroke:0;text-shadow:none;margin-bottom:6px}
 .row{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:14px;flex-wrap:wrap}
@@ -129,14 +152,14 @@ table.rk tr.me td{background:var(--yel);color:#2a0f00}
   <div class="hud" id="mini" hidden><canvas id="miniC" width="260" height="260"></canvas></div>
   <div class="hud" id="spd" hidden><b class="num" id="spdN">0</b><small>km/h</small><div class="bar"><i id="spdB"></i></div><div class="dr"><i id="drB"></i></div></div>
   <div class="hud" id="itembox" hidden><kbd>Shift</kbd><b class="ic" id="itemIc"></b><span class="nm" id="itemNm"></span></div>
-  <div class="hud" id="hitb" hidden><span>💥 撞飛<b id="hitN">0</b></span><span>積分<b id="scoreN">0</b></span></div>
-  <div class="hud" id="ramb" hidden><kbd>Q</kbd><b class="ic">💥</b><span class="nm">衝撞</span><i id="rambF"></i></div>
+  <div class="hud" id="hitb" hidden><span>撞飛<b id="hitN">0</b></span><span>積分<b id="scoreN">0</b></span></div>
+  <div class="hud" id="ramb" hidden><kbd>Q</kbd><b class="ic" data-i="ram"></b><span class="nm">衝撞</span><i id="rambF"></i></div>
   <div id="toast"></div>
   <div id="banner"><b id="bnT"></b><small id="bnS"></small></div>
   <div class="sys" id="sys" hidden><button class="pb" id="setB" type="button">設定</button><button class="pb" id="pauseB" type="button">暫停</button><button class="pb" id="exitB2" type="button" hidden>離開</button></div>
   <div id="stick" hidden><i></i></div>
-  <button class="tbtn" id="drift" type="button" hidden><b class="ic">🌀</b><span>漂移</span></button>
-  <button class="tbtn" id="brake" type="button" hidden><b class="ic">🛑</b><span>煞車</span></button>
+  <button class="tbtn" id="drift" type="button" hidden><b class="ic" data-i="acc"></b><span>漂移</span></button>
+  <button class="tbtn" id="brake" type="button" hidden><b class="ic" data-i="stop"></b><span>煞車</span></button>
 
   <div class="fxv" id="fxv"></div>
   <div class="ov" id="menu">
@@ -147,13 +170,13 @@ table.rk tr.me td{background:var(--yel);color:#2a0f00}
       <div class="row"><span class="lab">圈數</span><span id="gLaps"></span></div>
       <div id="careerL" style="font-weight:800;font-size:13px;color:var(--dim);margin-top:12px"></div>
       <button class="go" id="startB" type="button">出發！</button>
-      <div class="row"><button class="pill" id="garageB" type="button">🔧 車庫／商店　<span class="coin" id="coinN">0</span></button></div>
+      <div class="row"><button class="pill" id="garageB" type="button" style="display:inline-flex;align-items:center;gap:7px"><i data-i="wrench" data-s="20"></i>車庫／商店　<span class="coin" id="coinN">0</span></button></div>
       <div class="row"><button class="pill" id="exitB" type="button" hidden>離開遊戲</button></div>
       <div class="help"><b>電腦：</b>W／↑ 油門　S／↓ 煞車倒車　A D／←→ 轉向　<b>空白鍵</b>漂移　<b>Shift／E</b> 用道具　<b>Q／F</b> 衝撞<br>
-      <b>手機：</b>自動油門，左下搖桿轉向，右下 漂移／煞車，方塊鈕用道具，💥 鈕衝撞。<br>
+      <b>手機：</b>自動油門，左下搖桿轉向，右下 漂移／煞車，方塊鈕用道具，圓形衝撞鈕衝撞。<br>
       <b>玩法：</b>不只是跑到終點！<b>撞飛別人</b>每次 +2 分，4 秒內連撞再加分，最後拿「名次分＋撞飛分」比高下。高速側撞、衝撞、跳台落地壓扁、道具都能把人撞飛。<br>
       <b>衝撞（Q）：</b>短衝刺，這段時間碰到的車一律撞飛，冷卻 4.5 秒。<b>可撞的東西：</b>紙箱堆會被撞得亂飛（飛得夠快還會砸飛別人）、餐車／滾椅／影印機轉臂很重，高速撞上去自己會飛。<b>跳台</b>衝過去飛起來，落在別人頭上壓扁他。<b>咖啡漬</b>會打滑。<b>紙箱雨</b>：看到紅圈快閃開。<br>
-      <b>道具：</b>☕咖啡加速　🧻碎紙屑　📌訂書機彈　📎迴紋針追蹤　💣碎紙機炸彈（範圍炸飛）　🛡️氣泡膠膜（擋一次）　🎳保齡球（會彈牆、撞飛一排）　📢老闆點名（落後才抽得到，直接叫走第一名）　🏢加班模式（超落後才有，6 秒巨大化撞飛一切）。<br>
+      <b>道具：</b><i data-i="coffee"></i>咖啡加速　<i data-i="shred"></i>碎紙屑　<i data-i="stapler"></i>訂書機彈　<i data-i="clip"></i>迴紋針追蹤　<i data-i="bomb"></i>碎紙機炸彈（範圍炸飛）　<i data-i="bubble"></i>氣泡膠膜（擋一次）　<i data-i="bowl"></i>保齡球（會彈牆、撞飛一排）　<i data-i="boss"></i>老闆點名（落後才抽得到，直接叫走第一名）　<i data-i="mega"></i>加班模式（超落後才有，6 秒巨大化撞飛一切）。<br>
       <b>起跑：</b>倒數 GO 前一瞬間按油門有起跑加速，太早會打滑。</div>
     </div>
   </div>
@@ -678,14 +701,39 @@ function stepEvents(dt) {
       for (let n = 0; n < 6; n++) { const i = (base + Math.round((26 + rand(0, 60)) / DS)) % TR.N, lat = rand(-HW + 1.6, HW - 1.6), x = TR.px[i] + TR.nx[i] * lat, z = TR.pz[i] + TR.nz[i] * lat;
         const ring = mk(new THREE.RingGeometry(1.5, 2.5, 20), new THREE.MeshBasicMaterial({ color: 0xff3a3a, transparent: true, opacity: .8, side: THREE.DoubleSide, depthWrite: false })); const gy = hAt(x, z); ring.rotation.x = -Math.PI / 2; ring.position.set(x, .08 + gy, z); scene.add(ring);
         const m = mk(crateGeo, crateMat); m.position.set(x, 30 + gy, z); scene.add(m); EVENTS.push({ x, z, gy, ring, m, t: -n * .1 }); }
-      banner('⚠ 紙箱雨！', '前方有東西掉下來，避開紅圈', 1500); tone(880, .15, 'square', .06); tone(660, .15, 'square', .06, 0, .2); } }
+      banner('紙箱雨！', '前方有東西掉下來，避開紅圈', 1500); tone(880, .15, 'square', .06); tone(660, .15, 'square', .06, 0, .2); } }
   for (let i = EVENTS.length - 1; i >= 0; i--) { const e = EVENTS[i]; e.t += dt; if (e.t < 0) { e.m.visible = false; e.ring.visible = false; continue; } e.m.visible = e.ring.visible = true;
     const fall = clamp((e.t - .9) / .8, 0, 1); e.m.position.y = 30 * (1 - fall * fall) + .85 + e.gy; e.m.rotation.y += dt * 3; e.ring.material.opacity = .45 + .4 * Math.sin(e.t * 16); e.ring.scale.setScalar(1 + .08 * Math.sin(e.t * 16));
     if (e.t >= 1.7) { scene.remove(e.ring, e.m); EVENTS.splice(i, 1); explode(e.x, e.z, 3.4, null, .9); const p = addCrate(e.x, e.z, false); p.vy = 5; p.wx = rand(-8, 8); p.wz = rand(-8, 8); } }
 }
 // ───────── 道具 ─────────
-const ITEMS = { coffee: { ic: '☕', n: '咖啡' }, shred: { ic: '🧻', n: '碎紙屑' }, stapler: { ic: '📌', n: '訂書機' }, clip: { ic: '📎', n: '迴紋針' }, bomb: { ic: '💣', n: '碎紙機炸彈' }, bubble: { ic: '🛡️', n: '氣泡膠膜' }, bowl: { ic: '🎳', n: '保齡球' }, boss: { ic: '📢', n: '老闆點名' }, mega: { ic: '🏢', n: '加班模式' } };
-const ITEM_ICS = Object.values(ITEMS).map(i => i.ic);
+const ICONS = {
+  coffee: '<path d="M4 9h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z" fill="#fff"/><path d="M4 9h12v3H4z" fill="#8a4b1f"/><path d="M16 11h2a2.5 2.5 0 0 1 0 5h-2" fill="none"/><path d="M8 2c-1 1.5 1 2.5 0 4M12 2c-1 1.5 1 2.5 0 4" fill="none" stroke-width="1.3"/>',
+  shred: '<path d="M4 3h16v5H4z" fill="#fff"/><path d="M5 8h3v11H5zM9 8h3v13H9zM13 8h3v10h-3zM17 8h3v12h-3z" fill="#7fe3ff"/>',
+  stapler: '<path d="M3 15h18v4H3z" fill="#e8307a"/><path d="M4 15v-4l16-3v7z" fill="#ff7a1a"/><path d="M16 8l1-2" fill="none"/>',
+  clip: '<path d="M8 13V6a4 4 0 0 1 8 0v11a3 3 0 0 1-6 0V8" fill="none" stroke-width="4.2"/><path d="M8 13V6a4 4 0 0 1 8 0v11a3 3 0 0 1-6 0V8" fill="none" stroke="#c9d3ff" stroke-width="1.9"/>',
+  bomb: '<circle cx="11" cy="14" r="7.5" fill="#3a3a4a"/><path d="M7 11a5 5 0 0 1 3-2" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M15.5 8.5L18 5" fill="none"/><path d="M19 1l1 2.4 2.4 1-2.4 1L19 8l-1-2.6-2.4-1 2.4-1z" fill="#ffd23f"/>',
+  bubble: '<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z" fill="#7fe3ff"/><path d="M8 8c1.2-1.2 3-2 5-2" fill="none" stroke="#fff" stroke-width="1.8"/>',
+  bowl: '<circle cx="12" cy="12" r="9.5" fill="#6a3fc0"/><circle cx="9" cy="8.5" r="1.4" fill="#150a2b"/><circle cx="13.5" cy="8" r="1.4" fill="#150a2b"/><circle cx="11.5" cy="12" r="1.4" fill="#150a2b"/><path d="M6 6a8 8 0 0 1 4-2.4" fill="none" stroke="#fff" stroke-width="1.5"/>',
+  boss: '<path d="M3 10h4l9-5v14l-9-5H3z" fill="#ffd23f"/><path d="M7 15l1 5h3l-1-5" fill="#e8307a"/><path d="M19 9c1.6 1.6 1.6 4.4 0 6" fill="none" stroke-width="1.8"/>',
+  mega: '<path d="M5 3h14v19H5z" fill="#9aa8c8"/><path d="M8 6h3v3H8zM13 6h3v3h-3zM8 11h3v3H8zM13 11h3v3h-3z" fill="#ffd23f" stroke-width="1"/><path d="M10 17h4v5h-4z" fill="#5b3aa0"/>',
+  spd: '<path d="M13.5 1.5L5 13.5h6l-1.5 9 9.5-13h-6z" fill="#ffd23f"/>',
+  acc: '<path d="M3 5l8 7-8 7zM12 5l8 7-8 7z" fill="#ff7a1a"/>',
+  grip: '<circle cx="12" cy="12" r="9.5" fill="#3a3a4a"/><circle cx="12" cy="12" r="3.6" fill="#d5dbe8"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5" fill="none" stroke="#d5dbe8" stroke-width="2"/>',
+  ram: '<path d="M12 1l2.6 6.4L21 5l-3.4 5.8L23 14l-6.5.6L18 21l-6-3.6L6 21l1.5-6.4L1 14l5.4-3.2L3 5l6.4 2.4z" fill="#ff4d94"/>',
+  arm: '<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z" fill="#35d58a"/><path d="M12 6v11M8 10h8" fill="none" stroke="#fff" stroke-width="2"/>',
+  stop: '<path d="M8 2h8l6 6v8l-6 6H8l-6-6V8z" fill="#e8307a"/><path d="M7 12h10" fill="none" stroke="#fff" stroke-width="3"/>',
+  wrench: '<path d="M14.5 2a5.5 5.5 0 0 0-4.8 7.8L2.5 17a2.4 2.4 0 0 0 3.4 3.4l7.2-7.2A5.5 5.5 0 0 0 21 8.5l-3.2 3.2-3.5-.8-.8-3.5L16.7 4A5.5 5.5 0 0 0 14.5 2z" fill="#ffd23f"/>',
+  trophy: '<path d="M7 3h10v6a5 5 0 0 1-10 0z" fill="#ffd23f"/><path d="M7 5H3c0 4 1.500 5 4 5.500M17 5h4c0 4-1.500 5-4 5.500" fill="none"/><path d="M10 14h4v4h-4zM7 21h10v-3H7z" fill="#e8a317"/>',
+  crown: '<path d="M2 18L4 7l5 5 3-8 3 8 5-5 2 11z" fill="#ffd23f"/><path d="M2 18h20v3H2z" fill="#e8a317"/>',
+  coin: '<circle cx="12" cy="12" r="9.5" fill="#ffd23f"/><circle cx="12" cy="12" r="6" fill="none" stroke="#e8a317" stroke-width="1.5"/><path d="M12 7v10M14.500 9.500c-.5-1-4.500-1.200-4.500.8 0 2.300 5 1.300 5 3.700 0 2-4.200 1.800-5 .5" fill="none" stroke="#c98a00" stroke-width="1.5"/>',
+  chair: '<path d="M7 3h10v9H7z" fill="var(--c)"/><path d="M5 12h14v4H5z" fill="var(--c)"/><path d="M12 16v4M6 21h12" fill="none" stroke-width="2"/>',
+  chk: '<path d="M4 12l5 5 11-11" fill="none" stroke="#35d58a" stroke-width="3.5"/>'
+};
+const svgI = (n, z = 24, c) => '<svg class="sv" viewBox="0 0 24 24" width="' + z + '" height="' + z + '"' + (c != null ? ' style="--c:' + c + '"' : '') + '>' + (ICONS[n] || '') + '</svg>';
+const ITEMS = { coffee: { n: '咖啡' }, shred: { n: '碎紙屑' }, stapler: { n: '訂書機' }, clip: { n: '迴紋針' }, bomb: { n: '碎紙機炸彈' }, bubble: { n: '氣泡膠膜' }, bowl: { n: '保齡球' }, boss: { n: '老闆點名' }, mega: { n: '加班模式' } };
+const fillIcons = root => (root || document).querySelectorAll('[data-i]').forEach(e => { if (!e.firstChild) e.innerHTML = svgI(e.dataset.i, Number(e.dataset.s) || (e.tagName === 'I' ? 18 : 24)); });
+const ITEM_KEYS = Object.keys(ITEMS);
 function rankOf(k) { return k.rank; }
 function rollItem(k) {
   const r = (rankOf(k) - 1) / Math.max(1, karts.length - 1), w = { coffee: 18 + r * 10, shred: 20 - r * 12, stapler: 16, clip: 5 + r * 20, bomb: 14, bubble: 12 - r * 5, bowl: 12, boss: rankOf(k) >= 3 ? 3 + r * 20 : 0, mega: rankOf(k) >= 5 ? 3 + r * 16 : 0 };
@@ -806,32 +854,50 @@ const skinColor = () => { const k = SKINS.find(x => x.id === SAVE.skin); return 
 function applyBuild(k) { for (const u of UPDEF) k[u.k] = 1 + u.sg * u.per * lvOf(u.id); }
 const titleOf = e => { let t = TITLES[0], nx = null; for (let i = 0; i < TITLES.length; i++) if (e >= TITLES[i][0]) { t = TITLES[i]; nx = TITLES[i + 1] || null; } return { n: t[1], nx }; };
 const powerOf = () => { const up = UPDEF.reduce((a, u) => a + lvOf(u.id), 0); return 100 + up * 60 + SAVE.st.wins * 8 + Math.floor(SAVE.st.hits / 5) + Math.max(0, SAVE.skins.length - 1) * 10; };
-function refreshMenu() { $('coinN').textContent = '$' + SAVE.coins; const t = titleOf(SAVE.st.earned); $('careerL').innerHTML = '職稱：<b style="color:var(--org)">' + t.n + '</b>　累計賺 $' + SAVE.st.earned + (t.nx ? '（再 $' + (t.nx[0] - SAVE.st.earned) + ' 升' + t.nx[1] + '）' : '（已是最高職稱）') + '　出賽 ' + SAVE.st.races + ' 場・冠軍 ' + SAVE.st.wins + ' 次<br>⚔ 個人戰力 <b style="color:var(--org);font-size:16px">' + powerOf() + '</b>　<a href="#" id="recL" style="color:var(--org)">看比賽紀錄</a>'; $('recL').onclick = e => { e.preventDefault(); openGarage(); const a = document.getElementById('recA'); if (a) a.scrollIntoView(); }; }
+function refreshMenu() { $('coinN').textContent = '$' + SAVE.coins; const t = titleOf(SAVE.st.earned); $('careerL').innerHTML = '職稱：<b style="color:var(--org)">' + t.n + '</b>　累計賺 $' + SAVE.st.earned + (t.nx ? '（再 $' + (t.nx[0] - SAVE.st.earned) + ' 升' + t.nx[1] + '）' : '（已是最高職稱）') + '　出賽 ' + SAVE.st.races + ' 場・冠軍 ' + SAVE.st.wins + ' 次<br>個人戰力 <b style="color:var(--org);font-size:16px">' + powerOf() + '</b>　<a href="#" id="recL" style="color:var(--org)">看戰績與排行</a>'; $('recL').onclick = e => { e.preventDefault(); openGarage('', 'rec'); }; }
+let GT = 'up';
+const ITDESC = { coffee: '加速 2 秒多', stapler: '向前射訂書針', bubble: '擋一次撞擊', clip: '追蹤前方的車', bomb: '範圍炸飛一圈', bowl: '彈牆撞飛一排', mega: '6 秒巨大化撞飛一切' };
+const UPICON = { spd: 'spd', acc: 'acc', grip: 'grip', ram: 'ram', arm: 'arm' }, UPTILE = { spd: '', acc: '', grip: 'b', ram: 'm', arm: 'g' };
+const mdl = (r, i) => '<div class="rk0' + (r === 1 ? ' r1' : r === 2 ? ' r2' : r === 3 ? ' r3' : '') + '">' + (i == null ? r : i) + '</div>';
 function renderGarage(msg) {
-  const ms = dailyMissions(), t = titleOf(SAVE.st.earned);
-  let h = '<div class="garTop"><div class="logo" style="font-size:30px;margin:0">車庫／商店</div><div><span class="coin" style="font-size:20px">$' + SAVE.coins + '</span>　' + t.n + '</div></div>' + (msg ? '<div style="margin-top:6px;font-weight:900;color:var(--mag)">' + msg + '</div>' : '');
-  const H = (SAVE.hist || []).slice(0, 10);
-  h += '<h3 id="recA">個人戰力與比賽紀錄</h3><div class="gr"><div class="nm">⚔ 個人戰力 <b class="coin">' + powerOf() + '</b><small>基礎 100 ＋ 改裝每級 60 ＋ 冠軍每次 8 ＋ 撞飛每 5 人 1 ＋ 塗裝每款 10</small></div><div style="text-align:right">出賽 ' + SAVE.st.races + '・冠軍 ' + SAVE.st.wins + '<small>累計撞飛 ' + SAVE.st.hits + ' 人</small></div></div>' + (H.length ? H.map(r => { const d = new Date(r.t); return '<div class="gr"><div class="nm">' + (r.rank === 1 ? '🏆 ' : '') + '積分第 ' + r.rank + ' 名・' + r.pts + ' 分<small>' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + '・' + ['簡單', '普通', '困難'][r.diff] + '・' + r.laps + ' 圈・撞飛 ' + r.hits + ' 人</small></div><span class="coin">+$' + r.prize + '</span></div>'; }).join('') : '<div class="gr"><div class="nm"><small>還沒有紀錄，去跑一場吧</small></div></div>');
-  h += '<div class="gr"><div class="nm"><small>' + cloudMsg + '</small></div></div><h3>同事戰力排行</h3>' + (TOP && TOP.length ? TOP.slice(0, 10).map(r => '<div class="gr"><div class="nm">' + r.rank + '. ' + r.nick + (r.nick === KME.name ? '（你）' : '') + '<small>' + titleOf(r.earned).n + '・出賽 ' + r.races + '・冠軍 ' + r.wins + '・撞飛 ' + r.hits + ' 人</small></div><span class="coin">⚔ ' + r.power + '</span></div>').join('') : '<div class="gr"><div class="nm"><small>' + (TOP ? '還沒有人上榜' : '排行讀取中…') + '</small></div></div>') + '<h3>椅子改裝（最高 5 級）</h3>' + UPDEF.map(u => { const lv = lvOf(u.id), cost = UPCOST[lv]; return '<div class="gr"><div class="nm">' + u.n + '<small>' + u.d + '</small></div><span class="dots">' + '●'.repeat(lv) + '○'.repeat(MAXLV - lv) + '</span>' + (lv >= MAXLV ? '<button class="gb" disabled>MAX</button>' : '<button class="gb" data-a="up" data-v="' + u.id + '"' + (SAVE.coins < cost ? ' disabled' : '') + '>升級 $' + cost + '</button>') + '</div>'; }).join('');
-  h += '<h3>起跑道具（每場開局自動帶一個，用掉才扣）</h3>' + Object.entries(START_ITEMS).map(([id, p]) => '<div class="gr"><div class="nm">' + ITEMS[id].ic + ' ' + ITEMS[id].n + '<small>持有 ' + (SAVE.stock[id] || 0) + ' 個</small></div><button class="gb" data-a="buy" data-v="' + id + '"' + (SAVE.coins < p ? ' disabled' : '') + '>買 $' + p + '</button><button class="gb' + (SAVE.start === id ? ' on' : '') + '" data-a="eq" data-v="' + id + '">' + (SAVE.start === id ? '已選用' : '選用') + '</button></div>').join('');
-  h += '<h3>椅子塗裝</h3><div style="display:flex;gap:6px;flex-wrap:wrap">' + SKINS.map(k => { const own = SAVE.skins.includes(k.id), on = SAVE.skin === k.id; return '<button class="gb' + (on ? ' on' : '') + '" data-a="' + (own ? 'wear' : 'skin') + '" data-v="' + k.id + '"' + (!own && SAVE.coins < k.p ? ' disabled' : '') + ' style="' + (k.c != null ? 'border-left:12px solid #' + k.c.toString(16).padStart(6, '0') : '') + '">' + k.n + (own ? (on ? '（穿著）' : '') : ' $' + k.p) + '</button>'; }).join('') + '</div>';
-  h += '<h3>今日任務（每天換一批）</h3>' + ms.map(m => { const p = Math.min(m.t, SAVE.m.p[m.id] || 0), d = SAVE.m.done[m.id]; return '<div class="gr"><div class="nm">' + m.n + '<small>進度 ' + p + ' / ' + m.t + '</small></div><span class="coin">' + (d ? '✔ 已領' : '$' + m.r) + '</span></div>'; }).join('');
-  h += '<div class="row"><button class="go" id="garX" type="button" style="font-size:18px;padding:10px 30px">返回</button></div>';
-  $('garC').innerHTML = h;
+  const ms = dailyMissions(), t = titleOf(SAVE.st.earned), pw = powerOf();
+  const TABS = [['up', '改裝', 'wrench'], ['item', '道具', 'bomb'], ['skin', '塗裝', 'chair'], ['mis', '任務', 'chk'], ['rec', '戰績', 'trophy'], ['top', '排行', 'crown']];
+  let b = '';
+  if (GT === 'up') {
+    b = '<div class="grid">' + UPDEF.map(u => { const lv = lvOf(u.id), cost = UPCOST[lv], cur = Math.round(u.per * lv * 1000) / 10; return '<div class="cd' + (lv >= MAXLV ? ' max' : '') + '"><div class="tile ' + UPTILE[u.id] + '">' + svgI(UPICON[u.id], 36) + '</div><div class="nm">' + u.n + ' <span style="color:var(--yel)">Lv.' + lv + '</span><small>' + u.d + '（目前 ' + (u.sg > 0 ? '+' : '−') + cur + '%）</small><div class="seg">' + [0, 1, 2, 3, 4].map(i => '<i class="' + (i < lv ? 'f' : '') + '"></i>').join('') + '</div></div>' + (lv >= MAXLV ? '<button class="gb" disabled>MAX</button>' : '<button class="gb" data-a="up" data-v="' + u.id + '"' + (SAVE.coins < cost ? ' disabled' : '') + '>' + svgI('coin', 16) + cost + '</button>') + '</div>'; }).join('') + '</div>';
+  } else if (GT === 'item') {
+    b = '<div class="hd">開局自動帶「選用」的道具，用掉才扣</div><div class="grid">' + Object.entries(START_ITEMS).map(([id, p]) => { return '<div class="cd' + (SAVE.start === id ? ' on' : '') + '"><div class="tile ' + (id === 'bubble' ? 'b' : id === 'bowl' ? 'm' : id === 'mega' ? 'g' : '') + '">' + svgI(id, 36) + '</div><div class="nm">' + ITEMS[id].n + '<small>' + ITDESC[id] + '・持有 ' + (SAVE.stock[id] || 0) + '</small></div><div class="col"><button class="gb" data-a="buy" data-v="' + id + '"' + (SAVE.coins < p ? ' disabled' : '') + '>' + svgI('coin', 16) + p + '</button><button class="gb ' + (SAVE.start === id ? 'on' : 'gh2') + '" data-a="eq" data-v="' + id + '">' + (SAVE.start === id ? '選用中' : '選用') + '</button></div></div>'; }).join('') + '</div>';
+  } else if (GT === 'skin') {
+    b = '<div class="grid">' + SKINS.map(k => { const own = SAVE.skins.includes(k.id), on = SAVE.skin === k.id, col = k.c != null ? '#' + k.c.toString(16).padStart(6, '0') : '#e8307a'; return '<div class="cd' + (on ? ' on' : '') + '"><div class="tile" style="background:radial-gradient(circle at 35% 30%,#fff,#c9b6ee)">' + svgI('chair', 38, col) + '</div><div class="nm">' + k.n + '<small>' + (own ? '已擁有' : '尚未擁有') + '</small></div>' + (own ? '<button class="gb ' + (on ? 'on' : 'gh2') + '" data-a="wear" data-v="' + k.id + '">' + (on ? '穿著中' : '穿上') + '</button>' : '<button class="gb" data-a="skin" data-v="' + k.id + '"' + (SAVE.coins < k.p ? ' disabled' : '') + '>' + svgI('coin', 16) + k.p + '</button>') + '</div>'; }).join('') + '</div>';
+  } else if (GT === 'mis') {
+    b = '<div class="hd">每天換一批，賽後自動結算並發獎金；每日首勝另加 $200</div>' + ms.map(m => { const p = Math.min(m.t, SAVE.m.p[m.id] || 0), d = SAVE.m.done[m.id]; return '<div class="rowx' + (d ? ' me2' : '') + '"><div class="nm">' + m.n + '<small>進度 ' + p + ' / ' + m.t + '</small><div class="seg" style="margin-top:6px">' + Array.from({ length: Math.min(10, m.t) }, (_, i) => '<i class="' + (i < Math.round(p / m.t * Math.min(10, m.t)) ? 'f' : '') + '"></i>').join('') + '</div></div>' + (d ? svgI('chk', 28) : '<span class="coin" style="display:flex;gap:4px;align-items:center">' + svgI('coin', 18) + m.r + '</span>') + '</div>'; }).join('');
+  } else if (GT === 'rec') {
+    const H = (SAVE.hist || []).slice(0, 10);
+    b = '<div class="big">' + svgI('spd', 54) + '<div><div style="font-weight:900;color:#d9c4ff">個人戰力</div><div class="pn">' + pw + '</div></div><div style="margin-left:auto;text-align:right;font-weight:800;font-size:12px;color:#d9c4ff;line-height:1.7">基礎 100<br>改裝 +' + UPDEF.reduce((a, u) => a + lvOf(u.id), 0) * 60 + '<br>冠軍 +' + SAVE.st.wins * 8 + '　撞飛 +' + Math.floor(SAVE.st.hits / 5) + '<br>塗裝 +' + Math.max(0, SAVE.skins.length - 1) * 10 + '</div></div>' +
+      '<div class="stats"><div>' + SAVE.st.races + '<small>出賽</small></div><div>' + SAVE.st.wins + '<small>冠軍</small></div><div>' + SAVE.st.hits + '<small>累計撞飛</small></div><div>' + SAVE.st.earned + '<small>累計收入</small></div></div><div class="hd">最近 10 場</div>' +
+      (H.length ? H.map(r => { const d = new Date(r.t); return '<div class="rowx">' + mdl(r.rank) + '<div class="nm">積分第 ' + r.rank + ' 名・' + r.pts + ' 分<small>' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + '・' + ['簡單', '普通', '困難'][r.diff] + '・' + r.laps + ' 圈・撞飛 ' + r.hits + ' 人</small></div><span class="coin" style="display:flex;gap:4px;align-items:center">+' + r.prize + svgI('coin', 16) + '</span></div>'; }).join('') : '<div class="rowx"><div class="nm"><small>還沒有紀錄，去跑一場吧</small></div></div>');
+  } else {
+    b = '<div class="hd">同事戰力排行</div>' + (TOP && TOP.length ? TOP.slice(0, 10).map(r => '<div class="rowx' + (r.nick === KME.name ? ' me2' : '') + '">' + mdl(r.rank) + '<div class="nm">' + r.nick + (r.nick === KME.name ? '（你）' : '') + '<small>' + titleOf(r.earned).n + '・出賽 ' + r.races + '・冠軍 ' + r.wins + '・撞飛 ' + r.hits + ' 人</small></div><span class="coin" style="display:flex;gap:4px;align-items:center">' + svgI('spd', 18) + r.power + '</span></div>').join('') : '<div class="rowx"><div class="nm"><small>' + (TOP ? '還沒有人上榜' : '排行讀取中…') + '</small></div></div>');
+  }
+  $('garC').innerHTML = '<div class="gh"><div class="tt">' + svgI('wrench', 26) + '車庫</div><div class="chip c">' + svgI('coin', 20) + SAVE.coins + '</div><div class="chip p">' + svgI('spd', 20) + pw + '</div><div class="chip">' + t.n + '</div></div>' +
+    '<div class="tabs">' + TABS.map(x => '<button class="tab' + (GT === x[0] ? ' on' : '') + '" data-tab="' + x[0] + '" type="button">' + svgI(x[2], 18, '#fff') + x[1] + '</button>').join('') + '</div>' +
+    '<div class="gbody" id="gbody">' + (msg ? '<div class="hd" style="color:var(--yel);margin-top:0">' + msg + '</div>' : '') + b + '</div>' +
+    '<div class="gfoot"><div class="st">' + cloudMsg + '</div><button class="go" id="garX" type="button" style="margin:0;font-size:17px;padding:10px 28px;box-shadow:0 4px 0 #2a0f4a">返回</button></div>';
 }
-function openGarage(msg) { refreshMenu(); renderGarage(msg); $('garO').hidden = false; }
+function openGarage(msg, tab) { if (tab) GT = tab; refreshMenu(); renderGarage(msg); $('garO').hidden = false; }
 $('garageB').onclick = () => openGarage();
 $('garO').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; if (b.id === 'garX') { $('garO').hidden = true; refreshMenu(); return; }
+  if (b.dataset.tab) { GT = b.dataset.tab; renderGarage(); return; }
   const a = b.dataset.a, v = b.dataset.v; let msg = '';
   if (a === 'up') { const lv = lvOf(v), c = UPCOST[lv]; if (lv < MAXLV && SAVE.coins >= c) { SAVE.coins -= c; SAVE.up[v] = lv + 1; msg = '升級完成！'; } }
   else if (a === 'buy') { const p = START_ITEMS[v]; if (SAVE.coins >= p) { SAVE.coins -= p; SAVE.stock[v] = (SAVE.stock[v] || 0) + 1; if (!SAVE.start) SAVE.start = v; msg = '買了 ' + ITEMS[v].n; } }
   else if (a === 'eq') SAVE.start = SAVE.start === v ? '' : v;
   else if (a === 'skin') { const k = SKINS.find(x => x.id === v); if (k && SAVE.coins >= k.p) { SAVE.coins -= k.p; SAVE.skins.push(v); SAVE.skin = v; msg = '換上新塗裝！'; } }
   else if (a === 'wear') SAVE.skin = v;
-  persist(); refreshMenu(); renderGarage(msg);
+  persist(); refreshMenu(); const bd = $('gbody'), y = bd ? bd.scrollTop : 0; renderGarage(msg); if ($('gbody')) $('gbody').scrollTop = y;
 });
-refreshMenu(); cloudSync();
+refreshMenu(); fillIcons(); cloudSync();
 function endRace() {
   state = 'over'; document.documentElement.classList.remove('playing'); engine(false, 0);
   // 未完賽者以剩餘距離估算到達時間；最後以「名次分＋撞飛分＋連撞分」排名
@@ -847,8 +913,8 @@ function endRace() {
   const newT = titleOf(SAVE.st.earned).n, przH = '<div class="prz">' + pl.map(l => '<div><span>' + l[0] + '</span><span>$' + l[1] + '</span></div>').join('') + '<div class="tot"><span>本場獎金（可到車庫買道具、升級）</span><span>+$' + prize + '</span></div>' + (newT !== oldT ? '<div style="color:var(--mag)"><span>升職了！新職稱</span><span>' + newT + '</span></div>' : '') + '</div>';
   $('endC').innerHTML = '<div class="logo" style="font-size:44px">' + (mine === 1 ? '冠軍！' : mine <= 3 ? '登上頒獎台！' : '完賽') + '</div><div class="num" style="font-size:48px;margin-top:6px;color:var(--org)">積分第 ' + mine + ' 名</div>' +
     '<div style="font-weight:800;font-size:14px;color:var(--dim);margin-top:4px">你撞飛 ' + me.hits + ' 人（連撞加分 ' + me.cmb + '）・被撞飛 ' + me.hitBy + ' 次・衝線第 ' + myRow.arr + ' 名</div>' +
-    '<table class="rk"><tr><td></td><td></td><td>撞飛</td><td>衝線</td><td>積分</td></tr>' + board.map((r, i) => '<tr class="' + (r.k === me ? 'me' : '') + '"><td>' + (i + 1) + '</td><td>' + r.k.name + (r.k === king ? ' 👑' : '') + '</td><td>' + r.k.hits + '</td><td>' + (r.est ? '≈ ' : '') + fmt(r.t) + '</td><td>' + r.pts + '</td></tr>').join('') + '</table>' + przH +
-    '<div class="row"><button class="go" id="againB" type="button">再來一場</button><button class="pill" id="garB2" type="button">🔧 車庫</button><button class="pill" id="menuB" type="button">回選單</button></div>';
+    '<table class="rk"><tr><td></td><td></td><td>撞飛</td><td>衝線</td><td>積分</td></tr>' + board.map((r, i) => '<tr class="' + (r.k === me ? 'me' : '') + '"><td>' + (i + 1) + '</td><td>' + r.k.name + (r.k === king ? ' ' + svgI('crown', 16) : '') + '</td><td>' + r.k.hits + '</td><td>' + (r.est ? '≈ ' : '') + fmt(r.t) + '</td><td>' + r.pts + '</td></tr>').join('') + '</table>' + przH +
+    '<div class="row"><button class="go" id="againB" type="button">再來一場</button><button class="pill" id="garB2" type="button">車庫</button><button class="pill" id="menuB" type="button">回選單</button></div>';
   $('endO').hidden = false; for (const id of ['pos', 'lapb', 'mini', 'spd', 'itembox', 'sys', 'stick', 'drift', 'brake', 'hitb', 'ramb']) $(id).hidden = true;
   $('garB2').onclick = () => { $('endO').hidden = true; $('menu').hidden = false; state = 'menu'; openGarage(); }; $('againB').onclick = () => startRace(); $('menuB').onclick = () => { $('endO').hidden = true; $('menu').hidden = false; state = 'menu'; };
 }
@@ -940,7 +1006,7 @@ function render(dt) {
     $('lapN').textContent = lapShow + '/' + CFG.laps; $('timeT').textContent = fmt(total);
     const kmh = Math.round(Math.abs(me.sp) * 3.6); $('spdN').textContent = kmh; $('spdB').style.width = clamp(Math.abs(me.sp) / (VMAX + 11) * 100, 0, 100) + '%';
     $('drB').style.width = me.drift !== 0 ? clamp(me.driftT / 1.7, 0, 1) * 100 + '%' : '0%'; $('drB').style.background = me.driftLv === 2 ? '#ff7a1a' : me.driftLv === 1 ? '#ffd23f' : '#7fe3ff'; $('drB').parentNode.style.opacity = me.drift !== 0 ? 1 : .35;
-    const rolling = me.roll > 0; $('itemIc').textContent = rolling ? ITEM_ICS[Math.floor(performance.now() / 70) % ITEM_ICS.length] : (me.item ? ITEMS[me.item].ic : ''); $('itemNm').textContent = me.item ? ITEMS[me.item].n : ''; $('itembox').classList.toggle('has', !!me.item);
+    const rolling = me.roll > 0; { const key = rolling ? ITEM_KEYS[Math.floor(performance.now() / 70) % ITEM_KEYS.length] : (me.item || ''); if ($('itemIc').dataset.k !== key) { $('itemIc').dataset.k = key; $('itemIc').innerHTML = key ? svgI(key, 44) : ''; } } $('itemNm').textContent = me.item ? ITEMS[me.item].n : ''; $('itembox').classList.toggle('has', !!me.item);
     $('hitN').textContent = me.hits; $('scoreN').textContent = RANK_PTS[me.rank - 1] + me.hits * 2 + me.cmb; $('rambF').style.height = clamp(me.ramCd / (RAM_CD * me.fR), 0, 1) * 100 + '%'; $('ramb').classList.toggle('rdy', me.ramCd <= 0);
     drawMini(); engine(true, me.sp);
   }
