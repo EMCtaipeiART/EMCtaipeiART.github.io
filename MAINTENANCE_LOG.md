@@ -4790,3 +4790,8 @@ Added MAINTENANCE_MODE to freeze primary GitHub data writes and defer audit, bac
 
 ## 2026-12-02 新增後端雲端自動發布流程（.github/workflows/deploy-worker.yml）
 - 新增雲端自動發布設定檔：當後端資料夾有更新推送到主分支時，雲端會自動執行型別檢查並發布後端伺服器，也支援在網頁上手動觸發；電腦關機時也能透過雲端完成前後端更新。
+
+## 2026-12-02 尚未發信的圖片超過 14 天自動清除（worker/、site.js）
+- 取消回信後保留的「尚未發信」圖片，14 天內沒寄出就會自動從修改紀錄清掉（一般圖片不受影響）。滑鼠停在圖片上會提示。
+- 做法：標記時記下時間（`unsentAt`）；Worker 排程每 6 小時最多掃一次（`purgeStaleUnsentImages`）。舊的標記沒有時間，從第一次掃描當天起算 14 天寬限。
+- 補 Worker 測試：13 天不清、6 小時內不重複掃、超過 14 天只清尚未發信的那張。需要 `wrangler deploy` 才生效。

@@ -694,7 +694,8 @@ function parseCommentList(value: unknown): Row[] {
   return parseComments(value).map(item => ({ ...item }));
 }
 
-type CaseDesignImage = { fileName: string; url: string; unsent?: true };
+type CaseDesignImage = { fileName: string; url: string; unsent?: true; unsentAt?: string };
+const UNSENT_IMAGE_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
 function parseCaseDesignImages_(row: Row): CaseDesignImage[] {
   try {
@@ -702,7 +703,7 @@ function parseCaseDesignImages_(row: Row): CaseDesignImage[] {
     if (!Array.isArray(parsed)) return [];
     return parsed
       .map(item => (item && typeof item === 'object' && !Array.isArray(item))
-        ? { fileName: text((item as Row).fileName), url: text((item as Row).url), ...((item as Row).unsent ? { unsent: true as const } : {}) }
+        ? { fileName: text((item as Row).fileName), url: text((item as Row).url), ...((item as Row).unsent ? { unsent: true as const, ...(text((item as Row).unsentAt) ? { unsentAt: text((item as Row).unsentAt) } : {}) } : {}) }
         : { fileName: '', url: text(item) })
       .filter(item => isHttpUrl(item.url));
   } catch { return []; }
@@ -5786,9 +5787,41 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     });
     this.ctx.storage.sql.exec('INSERT OR IGNORE INTO _sql_schema_migrations(version, applied_at) VALUES (?, ?)', 100, new Date().toISOString());
   }
+  /** 設計師取消回信後保留的「尚未發信」圖片，超過 14 天沒發信就從修改紀錄清掉。
+   * 舊的註記（沒有 unsentAt）從第一次掃描當天起算 14 天寬限。每 6 小時最多掃一次。 */
+  async purgeStaleUnsentImages(nowMs: number = Date.now()): Promise<{ purged: number; stamped: number }> {
+    const last = Number(await this.ctx.storage.get<number>('unsentImagePurgeAt') || 0);
+    if (nowMs - last < 6 * 60 * 60 * 1000) return { purged: 0, stamped: 0 };
+    await this.ctx.storage.put('unsentImagePurgeAt', nowMs);
+    let purged = 0;
+    let stamped = 0;
+    await this.mutate('purgeStaleUnsentImages', null, draft => {
+      const touched = new Set<string>();
+      for (const row of draft.tables['修改統計表'].rows) {
+        const images = parseCaseDesignImages_(row);
+        if (!images.some(item => item.unsent)) continue;
+        let dirty = false;
+        const next: CaseDesignImage[] = [];
+        for (const item of images) {
+          if (!item.unsent) { next.push(item); continue; }
+          const at = Date.parse(item.unsentAt || '');
+          if (!Number.isFinite(at)) { next.push({ ...item, unsentAt: new Date(nowMs).toISOString() }); stamped += 1; dirty = true; continue; }
+          if (nowMs - at >= UNSENT_IMAGE_TTL_MS) { purged += 1; dirty = true; continue; }
+          next.push(item);
+        }
+        if (!dirty) continue;
+        row['圖片連結'] = JSON.stringify(next);
+        row['圖片更新時間'] = nowTaipei();
+        touched.add(text(row['案件編號']));
+      }
+      return { result: { ok: true, action: 'purgeStaleUnsentImages', purged, stamped }, changed: touched.size > 0, changedTables: touched.size ? ['修改統計表'] : [] };
+    });
+    return { purged, stamped };
+  }
   async runScheduledDispatch(): Promise<{ processed: number; sent: number; failed: number }> {
     if (this.env.MAINTENANCE_MODE === 'on') return { processed: 0, sent: 0, failed: 0 };
     try { await this.fixUrgentDetailsOnce(); } catch (error) { console.warn('fixUrgentDetails failed', error); }
+    try { await this.purgeStaleUnsentImages(); } catch (error) { console.warn('purgeStaleUnsentImages failed', error); }
     const staleBefore = new Date(Date.now() - 10 * 60 * 1000).toISOString();
     this.ctx.storage.sql.exec(
       `UPDATE scheduled_mail SET status = 'pending' WHERE status = 'sending' AND updated_at < ?`, staleBefore
@@ -7486,7 +7519,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
           const match = !urlSet || urlSet.has(item.url);
           if (!match) return item;
           if (unsent) {
-            if (!item.unsent) { updated += 1; return { fileName: item.fileName, url: item.url, unsent: true }; }
+            if (!item.unsent) { updated += 1; return { fileName: item.fileName, url: item.url, unsent: true, unsentAt: new Date().toISOString() }; }
             return item;
           }
           if (item.unsent) { updated += 1; return { fileName: item.fileName, url: item.url }; }
