@@ -984,6 +984,37 @@ describe('Machi Design API Worker', () => {
     expect(removeAgain).toMatchObject({ ok: false, error: '找不到該張圖片' });
   });
 
+  it('marks cancelled-reply design images as unsent and clears the mark, requiring media.manage', async () => {
+    const tester = { token: await seedSession('test.user@emctaipei.com', '測試使用者') };
+    const token = String(tester.token);
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ content: { sha: 'unsent-file-sha' }, commit: { sha: 'unsent-commit-sha' } }));
+    const a = { fileName: 'a.jpg', url: 'https://example.com/a.jpg' };
+    const b = { fileName: 'b.jpg', url: 'https://example.com/b.jpg' };
+
+    const blocked = await api({ action: 'markCaseDesignImagesUnsent', caseId: '26080001', round: 0, urls: [a.url], unsent: true }, token);
+    expect(blocked).toMatchObject({ ok: false, error: '此帳號沒有「media.manage」權限' });
+
+    await seedAccountPermission('test.user@emctaipei.com', '自訂', ['request.create', 'request.status', 'media.manage']);
+    await api({ action: 'addCaseDesignImages', caseId: '26080001', round: 0, images: [a, b] }, token);
+
+    // 缺少網址時不能標記（避免整輪圖片被誤標成尚未發信）
+    const noUrls = await api({ action: 'markCaseDesignImagesUnsent', caseId: '26080001', round: 0, unsent: true }, token);
+    expect(noUrls).toMatchObject({ ok: false, error: '缺少要註記的圖片網址' });
+
+    const marked = await api({ action: 'markCaseDesignImagesUnsent', caseId: '26080001', round: 0, urls: [a.url], unsent: true }, token);
+    expect(marked).toMatchObject({ ok: true, updated: 1 });
+    expect(marked.images).toEqual([{ ...a, unsent: true }, b]);
+
+    // 重複標記同一張不會再更動
+    const again = await api({ action: 'markCaseDesignImagesUnsent', caseId: '26080001', round: 0, urls: [a.url], unsent: true }, token);
+    expect(again).toMatchObject({ ok: true, updated: 0 });
+
+    // 寄出後清除：沒帶網址就清除該輪所有註記，其他圖片不受影響
+    const cleared = await api({ action: 'markCaseDesignImagesUnsent', caseId: '26080001', round: 0, unsent: false }, token);
+    expect(cleared).toMatchObject({ ok: true, updated: 1 });
+    expect(cleared.images).toEqual([a, b]);
+  });
+
   it('keeps a NAS file name immutable inside one revision while allowing the same file in the next revision', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
       expect(init?.method).toBe('PUT');

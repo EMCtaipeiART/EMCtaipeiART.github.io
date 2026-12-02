@@ -1912,3 +1912,7 @@ html[data-theme="dark"] .dr-cls-thumb{background:#26302c;border-color:#2c3431}
     .link-search{flex:1 1 220px;min-width:0}
     .link-search .input{width:100%;box-sizing:border-box}
     @media(max-width:640px){.link-search{flex-basis:100%}.link-search .input{font-size:16px}}
+
+/* 尚未發信的圖片（設計師取消回信後保留的雲端備份） */
+.design-image-preview-link.is-unsent{outline:2px dashed #d99a00;outline-offset:-2px;opacity:.78}
+.design-image-preview-link.is-unsent::after{content:'尚未發信';position:absolute;left:0;right:0;bottom:0;padding:2px 0;text-align:center;font-size:10px;font-weight:700;line-height:1.2;color:#5c3c00;background:rgba(255,214,102,.92);pointer-events:none}
