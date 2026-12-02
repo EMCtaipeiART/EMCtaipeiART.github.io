@@ -315,3 +315,4 @@ html.embed #gMenuBtn,html.embed #gMenu,html.embed #gMask,html.embed #gWipe{displ
 .pf-sayf input{flex:1;min-width:0;box-sizing:border-box;padding:9px 12px;border:2px solid rgba(255,255,255,.22);border-radius:999px;background:rgba(255,255,255,.1);color:var(--tx);font:600 14px/1.2 inherit;font-family:inherit;outline:none}
 .pf-sayf input::placeholder{color:var(--tx2)}.pf-sayf input:focus{border-color:var(--gold)}
 .pf-sayf button{flex:none;width:40px;border:0;border-radius:50%;background:var(--gold);color:var(--g0);font-size:15px;cursor:pointer}
+.pf-admin{gap:8px}
