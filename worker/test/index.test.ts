@@ -1003,7 +1003,7 @@ describe('Machi Design API Worker', () => {
 
     const marked = await api({ action: 'markCaseDesignImagesUnsent', caseId: '26080001', round: 0, urls: [a.url], unsent: true }, token);
     expect(marked).toMatchObject({ ok: true, updated: 1 });
-    expect(marked.images).toEqual([{ ...a, unsent: true }, b]);
+    expect(marked.images).toEqual([{ ...a, unsent: true, unsentAt: expect.any(String) }, b]);
 
     // 重複標記同一張不會再更動
     const again = await api({ action: 'markCaseDesignImagesUnsent', caseId: '26080001', round: 0, urls: [a.url], unsent: true }, token);
@@ -1013,6 +1013,31 @@ describe('Machi Design API Worker', () => {
     const cleared = await api({ action: 'markCaseDesignImagesUnsent', caseId: '26080001', round: 0, unsent: false }, token);
     expect(cleared).toMatchObject({ ok: true, updated: 1 });
     expect(cleared.images).toEqual([a, b]);
+  });
+
+  it('purges unsent design images after 14 days, stamping old marks first', async () => {
+    const tester = { token: await seedSession('test.user@emctaipei.com', '測試使用者') };
+    const token = String(tester.token);
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ content: { sha: 'purge-file-sha' }, commit: { sha: 'purge-commit-sha' } }));
+    await seedAccountPermission('test.user@emctaipei.com', '自訂', ['request.create', 'request.status', 'media.manage']);
+    const a = { fileName: 'a.jpg', url: 'https://example.com/a.jpg' };
+    const b = { fileName: 'b.jpg', url: 'https://example.com/b.jpg' };
+    await api({ action: 'addCaseDesignImages', caseId: '26080001', round: 0, images: [a, b] }, token);
+    const marked = await api({ action: 'markCaseDesignImagesUnsent', caseId: '26080001', round: 0, urls: [a.url], unsent: true }, token);
+    const markedImages = marked.images as { unsentAt?: string }[];
+    expect(markedImages[0]).toMatchObject({ ...a, unsent: true });
+    expect(typeof markedImages[0].unsentAt).toBe('string');
+
+    const stub = env.DATABASE_COORDINATOR.getByName('primary') as DurableObjectStub<DatabaseCoordinator>;
+    const now = Date.now();
+    // 13 天：還不能清
+    expect(await runInDurableObject(stub, async instance => await instance.purgeStaleUnsentImages(now + 13 * 86400000))).toMatchObject({ purged: 0 });
+    // 6 小時內不重複掃
+    expect(await runInDurableObject(stub, async instance => await instance.purgeStaleUnsentImages(now + 13 * 86400000 + 3600000))).toMatchObject({ purged: 0, stamped: 0 });
+    // 超過 14 天：只清掉尚未發信的那張，一般圖片不動
+    expect(await runInDurableObject(stub, async instance => await instance.purgeStaleUnsentImages(now + 15 * 86400000))).toMatchObject({ purged: 1 });
+    const after = await api({ action: 'markCaseDesignImagesUnsent', caseId: '26080001', round: 0, unsent: false }, token);
+    expect(after.images).toEqual([b]);
   });
 
   it('keeps a NAS file name immutable inside one revision while allowing the same file in the next revision', async () => {
