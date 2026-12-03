@@ -5426,9 +5426,15 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         el.addEventListener('click',e=>{const a=e.target.closest('[data-hello]');if(!a)return;const k=a.dataset.hello;if(k==='close'){hideHello(0)}else if(k==='chat'){hideHello(0);openPanel(true)}else if(k==='ann'){const row=annLatest();hideHello(0);if(row)annOpen(row)}})}return el};
       function hideHello(ms){clearTimeout(hello.hideT);hello.hideT=setTimeout(()=>{const el=document.getElementById('asHello');if(el)el.classList.remove('show')},ms)}
       function loadTicker(){if(!hello.tickerP)hello.tickerAt=Date.now(),hello.tickerP=api('assistantTicker').then(r=>({items:Array.isArray(r.items)?r.items:[],tips:Array.isArray(r.tips)&&r.tips.length?r.tips:HELLO_TIPS,updates:Array.isArray(r.updates)?r.updates:[]})).catch(()=>({items:[],tips:HELLO_TIPS,updates:[]}));return hello.tickerP}
+      /* 午餐探險隊推廣（2026-12-03）：滑過氣泡一直會出現，主動彈出每天最多一次，推到 2026-12-31 為止 */
+      function lunchPromo(){
+        if(tpDay()>'2026-12-31')return null;
+        return{id:'promo:lunch:'+tpDay(),tag:'午餐探險隊',text:'今天吃什麼？來午餐探險隊抽籤，評分、評論、回報問題各 +2 平台幣，上傳照片每張 +4！',src:'點這裡前往 map.emc-art.com',link:'https://map.emc-art.com/'};
+      }
       function buildDeck(t){
         const d=[],row=annLatest(),design=t.items.filter(i=>i.topic==='design'),tech=t.items.filter(i=>i.topic!=='design'),tips=[...t.tips].sort(()=>Math.random()-.5);
         if(row)d.push({tag:'最新公告',text:String(row['公告標題']||row['公告版本']||'').slice(0,60),act:'ann'});
+        {const pr=lunchPromo();if(pr)d.push({tag:pr.tag,text:pr.text,src:pr.src,link:pr.link})}
         (t.updates||[]).slice(0,2).forEach(u=>d.push({tag:'系統更新',text:String(u).slice(0,70),act:'chat'}));
         const n=Math.max(design.length,tech.length,tips.length);
         for(let i=0;i<n;i++){
@@ -5473,6 +5479,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       function topicCandidates(t){
         const row=annLatest(),cands=[],annBar=document.getElementById('annBar');
         if(row&&!annRead(row)&&(!annBar||annBar.hidden))cands.push({id:'ann:'+String(row['公告版本']||''),tag:'最新公告',text:String(row['公告標題']||row['公告版本']||'').slice(0,60),act:'ann'});
+        {const pr=lunchPromo();if(pr)cands.push({id:pr.id,tag:pr.tag,text:pr.text,src:pr.src,link:pr.link})}
         t.items.filter(i=>i.topic==='design').forEach(i=>cands.push({id:'n:'+(i.link||i.title),tag:'設計新聞',text:i.title,src:i.source,link:i.link}));
         (t.updates||[]).slice(0,2).forEach(u=>cands.push({id:'u:'+u,tag:'系統更新',text:String(u).slice(0,70),act:'chat'}));
         t.items.filter(i=>i.topic!=='design').forEach(i=>cands.push({id:'n:'+(i.link||i.title),tag:'科技新聞',text:i.title,src:i.source,link:i.link}));
