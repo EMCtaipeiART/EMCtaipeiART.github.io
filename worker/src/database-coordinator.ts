@@ -3954,18 +3954,14 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     return { ok: true, action: 'personaAvatarSnapshot', name, version: now, seat, changed: !before || before.look_key !== lookKey };
   }
 
-  /** 管理者在角色工坊代同事發佈角色後，直接幫他完成「入座」：企劃部／專案部／呈鈺顧問的同仁排進下一個空座位、狀態在座（不用本人再登入走完最後一步）。已有座位就不動。 */
-  private characterSeatFor(payload: ApiPayload, database: DatabaseSnapshot, session: SessionRecord | null): ApiResult {
-    const current = this.requireSession(session);
-    if (!hasCapability(database, current, 'database.manage')) throw new Error('只有管理者可以幫同事完成設定');
-    const name = text(payload.name);
-    if (!name || PIXEL_OFFICE_NAMES.includes(name)) return { ok: true, action: 'characterSeatFor', name, seat: -1, skipped: true };
+  /** 設定表裡的企劃／專案／呈鈺顧問同仁若還沒排進元宇宙座位，就排進下一個空座位、狀態在座。回傳座位；-1＝座位滿了；-2＝設定表沒有這位同仁或不是這幾個部門。 */
+  private seatStaffFromSettings(name: string, database: DatabaseSnapshot): number {
     const row = (database.tables['設定']?.rows || []).find(item => text(item['名字']) === name);
     const department = normalizeDepartmentName(row?.['部門']);
-    if (!row || !isStaffDepartment(department)) return { ok: true, action: 'characterSeatFor', name, seat: -1, skipped: true };
+    if (!row || !isStaffDepartment(department)) return -2;
     const sql = this.ctx.storage.sql;
     const seat = this.pixelOfficeAssignSeat(name, text(row['帳號']));
-    if (seat < 0) return { ok: true, action: 'characterSeatFor', name, seat: -1, full: true };
+    if (seat < 0) return -1;
     const existing = sql.exec<{ state: string }>('SELECT state FROM pixel_office_people WHERE name = ?', name).toArray()[0];
     let state: Row = {};
     try { state = existing ? JSON.parse(existing.state) as Row : {}; } catch { state = {}; }
@@ -3974,6 +3970,18 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     if (pos && state.x === undefined) { state.x = pos[0]; state.y = pos[1]; state.dir = 'down'; }
     const version = Math.max(Date.now(), this.pixelOfficeVersion() + 1);
     sql.exec('INSERT INTO pixel_office_people(name, state, photo, photo_version, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(name) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at', name, JSON.stringify(state), '', 0, version);
+    return seat;
+  }
+
+  /** 管理者在角色工坊代同事發佈角色後，直接幫他完成「入座」：企劃部／專案部／呈鈺顧問的同仁排進下一個空座位、狀態在座（不用本人再登入走完最後一步）。已有座位就不動。 */
+  private characterSeatFor(payload: ApiPayload, database: DatabaseSnapshot, session: SessionRecord | null): ApiResult {
+    const current = this.requireSession(session);
+    if (!hasCapability(database, current, 'database.manage')) throw new Error('只有管理者可以幫同事完成設定');
+    const name = text(payload.name);
+    if (!name || PIXEL_OFFICE_NAMES.includes(name)) return { ok: true, action: 'characterSeatFor', name, seat: -1, skipped: true };
+    const seat = this.seatStaffFromSettings(name, database);
+    if (seat === -2) return { ok: true, action: 'characterSeatFor', name, seat: -1, skipped: true };
+    if (seat === -1) return { ok: true, action: 'characterSeatFor', name, seat: -1, full: true };
     return { ok: true, action: 'characterSeatFor', name, seat };
   }
 
@@ -6165,6 +6173,8 @@ export class DatabaseCoordinator extends DurableObject<Env> {
           : action === 'officeMergeRank' ? !actor.owns(name)
           : (ownActions.includes(action) || action === 'pixelOfficeCat') && !actor.admin && !actor.owns(name);
         if (forbidden) return { ok: false, action, error: '只能操作自己的人物', reason: 'FORBIDDEN' };
+        // 企劃／專案同仁發佈角色後若還沒排進座位清單，本人（或管理者）第一次操作時自動入座，不必一個一個補登
+        if (name && !this.pixelOfficeKnownName(name)) { try { this.seatStaffFromSettings(name, (await this.snapshot()).database); } catch { /* 找不到就走原本的錯誤 */ } }
       }
       if (action === 'pixelOfficeUpdate') return this.pixelOfficeUpdate(payload);
       if (action === 'pixelOfficeStaffBack') return await this.pixelOfficeStaffBack(payload);
