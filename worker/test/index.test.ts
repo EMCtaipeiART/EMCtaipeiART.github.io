@@ -5777,10 +5777,16 @@ describe('平台幣', () => {
     expect(await api({ action: 'lunchReward', serviceKey: SERVICE, account: 'leona@emctaipei.test', visitId: visit2, rating: true, comment: true, photoIds: [uuid()] })).toMatchObject({ ok: true, awarded: 0, reason: 'cooldown', balance: 16 });
     // 回報問題 +2：同一人對同一家店同一類型只領一次（今天已達上限所以明天才有；這裡用另一位同仁驗證）
     await seedDesigner('amber@emctaipei.test', 'Amber');
-    const rep = { action: 'lunchReward', serviceKey: SERVICE, account: 'amber@emctaipei.test', report: true, reportKey: 'place1:closed' };
+    const rep = { action: 'lunchReward', serviceKey: SERVICE, account: 'amber@emctaipei.test', report: true, reportKey: 'place1:closed', storeKey: 'place1' };
+    // 同一家店不重複回饋（即使過了冷卻，這裡用不同 reportKey 驗證 storeKey 規則）
     expect(await api(rep)).toMatchObject({ ok: true, awarded: 2, balance: 2 });
     expect(await api(rep)).toMatchObject({ ok: true, awarded: 0, balance: 2 });
-    expect(await api({ ...rep, reportKey: 'place1:info' })).toMatchObject({ ok: true, awarded: 0, reason: 'cooldown', balance: 2 });
+    expect(await api({ ...rep, reportKey: 'place1:info' })).toMatchObject({ ok: true, awarded: 0, balance: 2 });
+    await seedDesigner('noise@emctaipei.test', 'Noise');
+    const v1 = uuid(), v2 = uuid(), store = { account: 'noise@emctaipei.test', serviceKey: SERVICE, action: 'lunchReward', storeKey: 'shopA' };
+    expect(await api({ ...store, visitId: v1, rating: true })).toMatchObject({ ok: true, awarded: 2 });
+    expect(await api({ ...store, visitId: v1, comment: true })).toMatchObject({ ok: true, awarded: 2, balance: 4 });
+    expect(await api({ ...store, visitId: v2, rating: true })).toMatchObject({ ok: true, awarded: 0, balance: 4 });
     // 沒有錢包的帳號略過
     expect(await api({ action: 'lunchReward', serviceKey: SERVICE, account: 'nobody@example.com', visitId: uuid(), rating: true })).toMatchObject({ ok: true, awarded: 0 });
   });
