@@ -241,5 +241,5 @@
 
 ### 柔和風：AI 手繪家具圖片（2026-12-03）
 - `?style=soft` 下，辦公桌改成 `assets/soft/*.webp` 的手繪圖（Higgsfield GPT Image 2.6 生成，透明背景、咖啡色線條、藍色桌）；地板也換成 `floor.webp`。鏡頭鎖定等角 45°（`updateBillboards` 內強制 `camYaw`），圖片直立朝向鏡頭（`softSprite()`、`softSprites[]`、`SOFT_STRETCH` 抵消俯視縮短），`alphaTest` 讓人物仍會被正確遮住。
-- 實作：`deskBlock3d` 在柔和風下、**只有深藍 `0x1d4ba0` 的桌組**把原方塊桌、螢幕、桌腳 `visible=false`（碰撞 `rects` 不變），每格放手繪桌面 `desk`（鏡射，因為圖的長邊是左下→右上、場景桌長邊在 x 軸）＋電腦：背對背桌，上排（螢幕朝北）放機背 `imac_back`／`laptop_back`，下排放 `*_off`，椅子上有人時 `syncSoftScreens()` 換成 `*_on`。設計部前面 3×2 那組是 iMac（`kind==='imac'`），其餘筆電。米色／木色桌（四樓、倉庫）先維持原 3D 方塊。`chair/plant/shelf/cabinet/fence` 圖已生成，尚未接進場景。顏色必須沿用 3D 配色：桌面 `#1d4ba0`、桌腳 `#8c98ad`、iMac `#f4f1ea`、筆電 `#2b2f36`／鍵盤 `#3b3f47`。
+- 實作：**桌子本身沿用 3D 方塊**（尺寸與背靠背對齊精準；手繪桌面圖的比例對不上場景尺寸、整組會歪，已放棄）。`deskBlock3d` 在柔和風下、**只有深藍 `0x1d4ba0` 的桌組**把桌上原本的 3D 螢幕、鍵盤、筆電移除（`softDevice()`），改放手繪電腦圖貼在桌面中心（y=.95）：上排（螢幕朝北）放機背 `imac_back`／`laptop_back`，下排放 `*_off`，椅子上有人時 `syncSoftScreens()` 換成 `*_on`；這些圖也加進 `cell.items`，所以離席／空桌會跟著收起。設計部前面 3×2 那組是 iMac（`kind==='imac'`），其餘筆電。米色／木色桌（四樓、倉庫）先維持原 3D。鏡頭仰角 30°（2:1 等角，`camOff`／`SOFT_STRETCH`）。地板 `floor.webp` 是灰階（`#c8cfd8`～`#e8ecf1`）。`chair/plant/shelf/cabinet/fence` 圖已生成，尚未接進場景。顏色必須沿用 3D 配色：桌面 `#1d4ba0`、桌腳 `#8c98ad`、iMac `#f4f1ea`、筆電 `#2b2f36`／鍵盤 `#3b3f47`。
 - 圖片是第一批試做（8 張，花約 14 點）；之後新增家具都用同樣風格提示詞（等角 2:1、柔和手繪、咖啡色 `#7a5333` 線條、透明背景）。
