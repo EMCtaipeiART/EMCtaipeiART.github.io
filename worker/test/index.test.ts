@@ -5761,7 +5761,7 @@ describe('平台幣', () => {
     expect(await api({ action: 'coinRefund', ref: generation, serviceKey: SERVICE })).toMatchObject({ ok: true, refunded: false });
   });
 
-  it('rewards lunch-map activity: rating +2, comment +2, photo +4 (max 3 per visit), 30/day cap, no double pay, service key only', async () => {
+  it('rewards lunch-map activity: rating +2, comment +2, photo +4 (max 3 per visit), report +2, 2-hour once per person, no double pay, service key only', async () => {
     await login();
     await seedDesigner('leona@emctaipei.test', 'Leona');
     const visit = uuid(), p1 = uuid(), p2 = uuid();
@@ -5772,16 +5772,15 @@ describe('平台幣', () => {
     // 重送同一則不會再給；後來補照片只給新的
     expect(await call({ rating: true, comment: true, photoIds: [p1, p2] })).toMatchObject({ ok: true, awarded: 0, balance: 12 });
     expect(await call({ photoIds: [uuid(), uuid(), uuid()] })).toMatchObject({ ok: true, awarded: 4, balance: 16 });
-    // 每人每天最多 30 點
+    // 防刷：同一人 2 小時內只算一次（另一則留言不給）
     const visit2 = uuid();
-    const second = await api({ action: 'lunchReward', serviceKey: SERVICE, account: 'leona@emctaipei.test', visitId: visit2, rating: true, comment: true, photoIds: [uuid(), uuid(), uuid()] });
-    expect(second).toMatchObject({ ok: true, awarded: 14, capped: true, balance: 30 });
+    expect(await api({ action: 'lunchReward', serviceKey: SERVICE, account: 'leona@emctaipei.test', visitId: visit2, rating: true, comment: true, photoIds: [uuid()] })).toMatchObject({ ok: true, awarded: 0, reason: 'cooldown', balance: 16 });
     // 回報問題 +2：同一人對同一家店同一類型只領一次（今天已達上限所以明天才有；這裡用另一位同仁驗證）
     await seedDesigner('amber@emctaipei.test', 'Amber');
     const rep = { action: 'lunchReward', serviceKey: SERVICE, account: 'amber@emctaipei.test', report: true, reportKey: 'place1:closed' };
     expect(await api(rep)).toMatchObject({ ok: true, awarded: 2, balance: 2 });
     expect(await api(rep)).toMatchObject({ ok: true, awarded: 0, balance: 2 });
-    expect(await api({ ...rep, reportKey: 'place1:info' })).toMatchObject({ ok: true, awarded: 2, balance: 4 });
+    expect(await api({ ...rep, reportKey: 'place1:info' })).toMatchObject({ ok: true, awarded: 0, reason: 'cooldown', balance: 2 });
     // 沒有錢包的帳號略過
     expect(await api({ action: 'lunchReward', serviceKey: SERVICE, account: 'nobody@example.com', visitId: uuid(), rating: true })).toMatchObject({ ok: true, awarded: 0 });
   });

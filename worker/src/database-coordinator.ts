@@ -4082,7 +4082,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
 
 
   /**
-   * 午餐探險隊（map.emc-art.com）的互動回饋（2026-12-03）：評分 +2、評論 +2、每張照片 +4（每則最多 3 張）、回報問題 +2（同人同店同類型只領一次），每人每天最多 30 點。
+   * 午餐探險隊（map.emc-art.com）的互動回饋（2026-12-03）：評分 +2、評論 +2、每張照片 +4（每則最多 3 張）、回報問題 +2（同人同店同類型只領一次），同一人 2 小時內只算一次，每人每天最多 30 點。
    * 只有午餐探險隊那個 Worker 能呼叫（要帶 COIN_SERVICE_KEY）；以登入帳號（email）對到設定表的持有人，沒有錢包就略過。
    * 每個項目一個 ref（lunch:<visitId>:rate／comment／photo:<照片id>），同一個項目不會重複給，刪除重寫也不會再領。
    */
@@ -4110,6 +4110,11 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       wants.push({ ref: `lunch:${visitId}:photo:${id}`, tenths: 4 * COIN_TENTHS, memo: '午餐探險隊：照片' });
       photosGiven += 1;
     }
+    // 防刷：同一人 2 小時內只算一次（同一則留言／同一項回報補上的照片、評論不受影響）
+    const group = (ref: string) => ref.startsWith('lunch:report:') ? ref : ref.split(':').slice(0, 2).join(':');
+    const myGroup = reportKey && !visitId ? `lunch:report:${holder}:${reportKey}` : `lunch:${visitId}`;
+    const recent = sql.exec<{ ref: string }>("SELECT ref FROM coin_ledger WHERE kind = 'earn' AND holder = ? AND ref LIKE 'lunch:%' AND at >= ?", holder, Date.now() - 2 * 3_600_000).toArray();
+    if (recent.some(row => group(row.ref) !== myGroup)) return { ok: true, action: 'lunchReward', awarded: 0, reason: 'cooldown', balance: tenthsToCoins(this.coinBalance(holder)) };
     const dayMs = 86_400_000, taipeiOffset = 8 * 3_600_000;
     const dayStart = Math.floor((Date.now() + taipeiOffset) / dayMs) * dayMs - taipeiOffset;
     const cap = 30 * COIN_TENTHS;
