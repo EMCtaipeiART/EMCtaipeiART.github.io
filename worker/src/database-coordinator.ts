@@ -199,7 +199,7 @@ export function pixelOfficeStreakCalendar(nowMs: number): { today: string; workd
 }
 
 const PIXEL_LEVEL_STEP = 10;         // 每升幾級算一個里程碑
-const PIXEL_LEVEL_COINS = 10;        // 每個里程碑發幾點平台幣
+const PIXEL_LEVEL_COINS = 5;         // 每個里程碑發幾點平台幣
 const PIXEL_LEVEL_DAILY_CAP = 100;   // 每天最多認列幾次撿拾（＝20 級）
 
 /** 台北時間本週一的日期（排行榜「本週」用）。 */
@@ -2958,7 +2958,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
   }
 
   /* ---------- 元宇宙等級里程碑與排行榜 ----------
-   *  每升 10 級發 10 點平台幣。次數是瀏覽器回報的，所以另記一份「認列次數」：第一次以伺服器原本存的次數認列（舊等級全部補發），
+   *  每升 10 級發 5 點平台幣。次數是瀏覽器回報的，所以另記一份「認列次數」：第一次以伺服器原本存的次數認列（舊等級全部補發），
    *  之後每天最多多認列 PIXEL_LEVEL_DAILY_CAP 次，超過的留到之後幾天；帳本以 lvpay:<名字>:<等級> 為 ref，同一個里程碑只發一次。 */
   private pixelLevelRecord(name: string): { credit: number; paid: number; day: string; today: number; week: string; weekN: number } | null {
     const row = this.ctx.storage.sql.exec<{ value: string }>('SELECT value FROM pixel_office_settings WHERE key = ?', 'levelpay:' + name).toArray()[0];

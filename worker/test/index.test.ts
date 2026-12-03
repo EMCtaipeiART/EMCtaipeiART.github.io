@@ -4397,10 +4397,10 @@ describe('Pixel Office shared state', () => {
     const paid = () => runInDurableObject(stub, async (_instance, state) => state.storage.sql.exec<{ ref: string; amount: number }>("SELECT ref, amount FROM coin_ledger WHERE ref LIKE 'lvpay:%' ORDER BY seq").toArray());
     const save = (found: number) => pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'save', progress: { stat: { found } } });
     const token = await seedSession('machi.chen@emctaipei.com', 'Machi');
-    expect((await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'get' }, token)).levelCoins).toBe(20);
+    expect((await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'get' }, token)).levelCoins).toBe(10);
     expect((await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'get' }, token)).levelCoins).toBeUndefined();
-    expect(await paid()).toEqual([{ ref: 'lvpay:Machi:10', amount: 100 }, { ref: 'lvpay:Machi:20', amount: 100 }]);
-    expect((await save(100000)).levelCoins).toBe(20);   // 一天最多再認列 100 次 → Lv.45
+    expect(await paid()).toEqual([{ ref: 'lvpay:Machi:10', amount: 50 }, { ref: 'lvpay:Machi:20', amount: 50 }]);
+    expect((await save(100000)).levelCoins).toBe(10);   // 一天最多再認列 100 次 → Lv.45
     expect((await save(100001)).levelCoins).toBeUndefined();
     expect((await paid()).map(row => row.ref)).toEqual(['lvpay:Machi:10', 'lvpay:Machi:20', 'lvpay:Machi:30', 'lvpay:Machi:40']);
     const board = await pixelApi({ action: 'pixelOfficeLeaderboard' });

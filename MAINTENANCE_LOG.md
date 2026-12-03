@@ -4946,3 +4946,6 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 
 ## 2026-12-03 午餐探險隊回饋改用專屬金鑰 LUNCH_SERVICE_KEY
 - `COIN_SERVICE_KEY` 設好後看不到內容，且服裝生成器也在用。`lunchReward` 另外接受 `LUNCH_SERVICE_KEY`（午餐探險隊專用、自行產生隨機字串），舊金鑰仍可用。未加入 `secrets.required`，沒設也不會讓部署失敗。
+
+## 2026-12-03 元宇宙等級里程碑獎勵 10 點改 5 點
+- 每升 10 級的平台幣回饋由 10 點降為 5 點（`PIXEL_LEVEL_COINS`）。已發出的獎勵不追回；補發舊等級時按新金額 5 點。小幫手知識庫同步更新。
