@@ -562,9 +562,8 @@ let clockOff = 0, clockSet = false;   // 本機時鐘與伺服器的差：貓的
 const syncNow = () => Date.now() + clockOff;
 // 開場就同時送出出勤狀態請求（不等場景和角色圖載完）；pollOnce 第一次直接用這份，之後照常輪詢
 let earlyState = fetch('https://machi-design-api.machi-chen.workers.dev/api', {method:'POST', headers:{'Content-Type':'text/plain;charset=UTF-8'}, body:JSON.stringify({action:'pixelOfficeState', since:0}), cache:'no-store'}).then(r => r.json()).catch(() => null);
-const SOFT = /[?&]style=soft/.test(location.search);   // ?style=soft：柔和手繪風預覽（咖啡色外框、暖色、等角鏡頭、AI 手繪家具圖），不影響預設畫風；預覽時不顯示聖誕佈置
 // 聖誕節場景開關：管理者在角色頁面一鍵切換（存後端、全員共用）。網址 ?xmas=0／1 只影響自己這一頁（測試用）
-const XMAS_Q = SOFT ? '0' : new URLSearchParams(location.search).get('xmas'), XMAS_FORCED = XMAS_Q === '0' || XMAS_Q === '1';
+const XMAS_Q = new URLSearchParams(location.search).get('xmas'), XMAS_FORCED = XMAS_Q === '0' || XMAS_Q === '1';
 let XMAS_ON = XMAS_FORCED ? XMAS_Q === '1' : (() => { try { return localStorage.getItem('pixelXmas') !== '0'; } catch (e) { return true; } })(), xmasReloading = false;
 const xmasRemember = on => { try { localStorage.setItem('pixelXmas', on ? '1' : '0'); } catch (e) {} };
 // 蓋場景前先等後端的開關值（最多 5 秒，等不到就用上次記的）
@@ -593,7 +592,7 @@ renderer.shadowMap.enabled = !FLAT; renderer.shadowMap.type = THREE.PCFSoftShado
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xdde5ee);
-const camera = new THREE.PerspectiveCamera(SOFT ? 24 : 45, 1, .1, 160);
+const camera = new THREE.PerspectiveCamera(45, 1, .1, 120);
 
 const hemiLight = new THREE.HemisphereLight(0xf2f6ff, 0xb9c2d2, FLAT ? 2 : .62); scene.add(hemiLight);   // 中性偏冷的環境補光（不偏黃）；對比留給主光與陰影
 // 主光（左上前方的暖白光）：投柔邊陰影，位置跟著畫面中心走，陰影貼圖只涵蓋可視範圍
@@ -693,7 +692,7 @@ const SEATS = {Leona:[0,2,0,'top'],Amber:[0,2,1,'top'],Noise:[0,2,2,'top'],Anna:
 const FLOOR_X0 = -3, FLOOR_X1 = 1201 * U + 3, FLOOR_Z0 = -100 * U, FLOOR_Z1 = 1560 * U + 3;
 // 地板：近白的拋光大方磚，磚縫很淡；材質帶反光（見下方 MeshStandardMaterial）
 function paintFloor(g, dark){
-  const a = dark ? '#464180' : SOFT ? '#f8ead0' : '#dfe4ea', b = dark ? '#3d3972' : SOFT ? '#f1dfbd' : '#d3d9e1', joint = dark ? 'rgba(10,8,30,.55)' : SOFT ? 'rgba(170,130,80,.2)' : 'rgba(110,125,150,.16)';
+  const a = dark ? '#464180' : '#dfe4ea', b = dark ? '#3d3972' : '#d3d9e1', joint = dark ? 'rgba(10,8,30,.55)' : 'rgba(110,125,150,.16)';
   for (let ty = 0; ty < 2; ty++) for (let tx = 0; tx < 2; tx++) { g.fillStyle = (tx + ty) % 2 ? b : a; g.fillRect(tx * 32, ty * 32, 32, 32); }
   g.fillStyle = joint; g.fillRect(0, 0, 64, 1); g.fillRect(0, 32, 64, 1); g.fillRect(0, 0, 1, 64); g.fillRect(32, 0, 1, 64);
 }
@@ -710,8 +709,8 @@ const gridGlow = (() => { const c = document.createElement('canvas'); c.width = 
   g.fillStyle = '#1fb8e0'; g.fillRect(0, 0, 64, 1); g.fillRect(0, 0, 1, 64); g.fillStyle = '#7a2a9c'; g.fillRect(0, 32, 64, 1); g.fillRect(32, 0, 1, 64); return c; })();
 for (const [FLOOR_X0, FLOOR_X1, FLOOR_Z0, FLOOR_Z1] of [[-3, 1201 * U + 3, -100 * U, 1560 * U + 3], [(FX4 + F4_X0) * U, (FX4 + F4_X1) * U, F4_Z0 * U, F4_Z1 * U]]) {
   const c = document.createElement('canvas'); c.width = c.height = 64; paintFloor(c.getContext('2d'), false);
-  const t = SOFT ? new THREE.TextureLoader().load('assets/soft/floor.webp') : new THREE.CanvasTexture(c); floorTiles.push({c, t}); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.colorSpace = THREE.SRGBColorSpace;
-  t.repeat.set((FLOOR_X1 - FLOOR_X0) / (SOFT ? 7 : 2), (FLOOR_Z1 - FLOOR_Z0) / (SOFT ? 7 : 2));
+  const t = new THREE.CanvasTexture(c); floorTiles.push({c, t}); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.colorSpace = THREE.SRGBColorSpace;
+  t.repeat.set((FLOOR_X1 - FLOOR_X0) / 2, (FLOOR_Z1 - FLOOR_Z0) / 2);
   const f = new THREE.Mesh(new THREE.PlaneGeometry(FLOOR_X1 - FLOOR_X0, FLOOR_Z1 - FLOOR_Z0), FLAT ? new THREE.MeshLambertMaterial({map:t}) : new THREE.MeshStandardMaterial({map:t, roughness:.34, metalness:0, envMapIntensity:.35}));
   f.rotation.x = -Math.PI / 2; f.position.set((FLOOR_X0 + FLOOR_X1) / 2, 0, (FLOOR_Z0 + FLOOR_Z1) / 2); scene.add(f); f.userData.noMask = true; f.receiveShadow = !FLAT;
   const glowMap = new THREE.CanvasTexture(gridGlow); glowMap.wrapS = glowMap.wrapT = THREE.RepeatWrapping; glowMap.colorSpace = THREE.SRGBColorSpace; glowMap.repeat.copy(t.repeat);
@@ -772,8 +771,8 @@ function applyTheme(t){
   for (const m of neonOnly) m.visible = dark;
   for (const hook of themeHooks) hook(dark);
   multiverse.theme(dark);
-  hemiLight.color.set(dark ? 0x9fdcff : SOFT ? 0xfff3df : 0xf2f6ff); hemiLight.groundColor.set(dark ? 0xc45ae0 : SOFT ? 0xe8cfa6 : 0xb9c2d2); hemiLight.intensity = (FLAT ? 2 : .62) * (dark ? 1.75 : 1);
-  sun.intensity = (FLAT ? 0 : 2.1) * (dark ? .95 : 1); sun.color.set(dark ? 0xffc4f2 : SOFT ? 0xfff0d6 : 0xffffff);
+  hemiLight.color.set(dark ? 0x9fdcff : 0xf2f6ff); hemiLight.groundColor.set(dark ? 0xc45ae0 : 0xb9c2d2); hemiLight.intensity = (FLAT ? 2 : .62) * (dark ? 1.75 : 1);
+  sun.intensity = (FLAT ? 0 : 2.1) * (dark ? .95 : 1); sun.color.set(dark ? 0xffc4f2 : 0xffffff);
   document.documentElement.dataset.plazaTheme = dark ? 'dark' : 'light';
 }
 try { themeNow = localStorage.getItem('designRequestThemeV1') === 'dark' ? 'dark' : 'light'; } catch (e) {}
@@ -1298,20 +1297,6 @@ function cabinet3d(x, z, w, d, h = 1.6){   // 炭灰工具櫃：抽屜在右側�
   officeDecal(g,'tool-label',.25,.12,I(w)/2+.048,h-.16,-I(d)/2+.3,0,Math.PI/2,(c,W,H)=>{c.fillStyle='#f4f1ea';c.fillRect(0,0,W,H);c.fillStyle='#2b2f36';c.fillRect(35,28,155,14);c.fillRect(35,60,100,12);c.fillStyle='#ffb000';c.fillRect(210,15,20,95);});
   rects.push([I(x), I(z), I(x + w), I(z + d)]);
 }
-// ---- 柔和風（?style=soft）：把家具換成 AI 手繪圖片（assets/soft/），鏡頭固定等角、圖片直立朝向鏡頭、有透明邊緣所以人物仍會被正確遮住 ----
-// 每張圖的實際世界尺寸（w、h，單位同場景）與「物件地面中心」在圖上的位置（ax 距左、ay 距底）；由場景鏡頭渲染的 3D 參考圖換算，所以貼上去角度、大小都會對準
-const SOFT_DEF = {"imac_off":{"w":0.826,"h":1.207,"ax":0.518,"ay":0.317},"imac_back":{"w":0.834,"h":1.005,"ax":0.323,"ay":0.115},"laptop_off":{"w":0.972,"h":1.147,"ax":0.435,"ay":0.267},"laptop_back":{"w":0.987,"h":0.683,"ax":0.562,"ay":0.227},"imac_on":{"w":0.828,"h":1.212,"ax":0.521,"ay":0.317},"laptop_on":{"w":0.957,"h":1.153,"ax":0.434,"ay":0.273},"office_front":{"w":0.915,"h":1.514,"ax":0.443,"ay":0.207},"office_back":{"w":0.943,"h":1.329,"ax":0.495,"ay":0.226},"meet_front":{"w":0.755,"h":1.178,"ax":0.371,"ay":0.181},"meet_back":{"w":0.77,"h":1.017,"ax":0.397,"ay":0.181}};
-const softSprites = [], softTexCache = new Map(), softScreens = [];
-function softTex(name){ if (!softTexCache.has(name)) { const t = new THREE.TextureLoader().load('assets/soft/' + name + '.webp'); t.colorSpace = THREE.SRGBColorSpace; softTexCache.set(name, t); } return softTexCache.get(name); }
-function softSprite(name, x, z, flip = false, y0 = 0, back = 0){   // (x,z,y0)＝物件的地面中心；圖片以 ax/ay 對準這一點；back＝整張圖往鏡頭方向挪多少（深度排序用）
-  const d = SOFT_DEF[name], sg = flip ? -1 : 1, X0 = sg * (-d.ax), X1 = sg * (d.w - d.ax), yb = -d.ay, yt = d.h - d.ay;
-  // 錨點以下的部分（椅腳、筆電前緣）若貼在直立面上會陷進地板／桌面被裁掉，所以沿視線方向把它拉到錨點的高度（螢幕上位置不變）
-  const zb = d.ay * SOFT_STRETCH / Math.tan(Math.PI / 6), pos = [X0,yb*0,zb, X1,yb*0,zb, X0,0,0, X1,0,0, X0,yt,0, X1,yt,0];
-  const u0 = flip ? 1 : 0, u1 = flip ? 0 : 1, uv = [u0,0, u1,0, u0,d.ay/d.h, u1,d.ay/d.h, u0,1, u1,1];
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex([0,1,3, 0,3,2, 2,3,5, 2,5,4]);
-  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({map:softTex(name), alphaTest:.45, side:THREE.DoubleSide}));
-  m.userData.noMask = true; m.position.set(x + Math.sin(Math.PI / 4) * back, y0, z + Math.cos(Math.PI / 4) * back); scene.add(m); softSprites.push(m); return m;
-}
 // 整塊辦公桌：cols 欄 × 2 排（上排人坐北側、螢幕朝北；下排人坐南側、螢幕朝南），桌腳在外緣與欄界
 const deskCells = [], screens = [];   // screens：每台筆電／螢幕的畫面（有人坐著才亮起工作畫面）
 let workTex = null;
@@ -1323,14 +1308,7 @@ function workScreenTex(){   // 像素風「工作中」畫面：炭灰標題列�
   g.fillStyle = '#8c98ad'; g.fillRect(46, 6, 14, 12); g.fillStyle = '#3b3f47'; g.fillRect(46, 21, 14, 8); g.fillStyle = '#159e31'; g.fillRect(46, 32, 6, 4);
   workTex = new THREE.CanvasTexture(c); workTex.magFilter = workTex.minFilter = THREE.NearestFilter; workTex.generateMipmaps = false; workTex.colorSpace = THREE.SRGBColorSpace; return workTex;
 }
-function syncSoftScreens(){   // 柔和風：椅子上有人，該格電腦換成「螢幕亮」的圖
-  for (const sc of softScreens) {
-    let on = false; for (const st of chairSeats) { if (!st.by || st.kind) continue; if (Math.abs(st.x - sc.x) < .9 && Math.hypot(st.x - sc.x, st.z - sc.z) < 2.4 && (st.z - sc.z) * sc.dir > 0) { on = true; break; } }
-    if (sc.on === on) continue; sc.on = on; sc.mesh.material.map = softTex(sc.dev + (on ? '_on' : '_off')); sc.mesh.material.needsUpdate = true;
-  }
-}
 function syncScreens(){   // 椅子上有人（離這台螢幕最近的座位）→ 亮起工作畫面；沒人就是黑屏
-  if (softScreens.length) syncSoftScreens();
   for (const sc of screens) {
     const sx = sc.mesh.position.x, sz = sc.mesh.position.z; let on = false; for (const st of chairSeats) { if (!st.by || st.kind) continue; if (Math.abs(st.x - sx) < .9 && Math.hypot(st.x - sx, st.z - sz) < 2.4 && (st.z - sz) * sc.dir > 0) { on = true; break; } }
     if (sc.on === on) continue; sc.on = on;
@@ -1347,16 +1325,12 @@ function deskBlock3d(x0, top, cols, color, kind, miniDesk){
     const cx = x0 + W * c + W / 2, cz = top + D * r + D / 2, n0 = scene.children.length;
     pbox(I(W), .12, I(D), color, I(cx), .83, I(cz));
     const dir = r === 0 ? -1 : 1; // 螢幕朝向：-1 朝北、1 朝南
-    const soft = SOFT && color === 0x1d4ba0, nDev = scene.children.length;   // 柔和風：深藍桌組保留 3D 桌面（尺寸、背靠背對齊精準），桌上電腦換成手繪圖；其他顏色的桌子先維持原樣
-    const softDevice = () => { for (const ch of scene.children.slice(nDev)) scene.remove(ch); const cell = deskCells[deskCells.length - 1], dev = kind === 'imac' ? 'imac' : 'laptop';
-      if (dir < 0) cell.items.push(softSprite(dev + '_back', I(cx), I(cz), false, .95, .15));   // 上排：螢幕朝北、背對鏡頭，只看得到機背
-      else { const sp = softSprite(dev + '_off', I(cx), I(cz), false, .95, .15); cell.items.push(sp); softScreens.push({mesh:sp, dev, x:I(cx), z:I(cz), dir, on:false}); } };   // 下排：螢幕朝南面對鏡頭，有人坐才亮
-    if (kind === 'laptop') { laptop3d(I(cx), I(cz), dir); deskCells.push(cellOf(n0, I(cx), I(cz))); if (soft) softDevice(); deskDetail(I(cx), I(cz), I(W), I(D), dir); continue; }
+    if (kind === 'laptop') { laptop3d(I(cx), I(cz), dir); deskCells.push(cellOf(n0, I(cx), I(cz))); deskDetail(I(cx), I(cz), I(W), I(D), dir); continue; }
     const mz = cz - dir * D * .12;           // 螢幕靠桌後緣
     if (miniDesk && r === 1 && c === 0) { monitor3d(I(cx + 8), I(mz), dir, 0x2b2f36); pbox(.3, .17, .3, 0xf4f1ea, I(cx - 32), .95, I(cz)); }
     else monitor3d(I(cx), I(mz), dir, kind === 'imac' ? 0xf4f1ea : 0x2b2f36);
     keyboard3d(I(cx), I(cz + dir * D * .22), kind === 'imac' ? 0xf4f1ea : 0x3b3f47);
-    deskCells.push(cellOf(n0, I(cx), I(cz))); if (soft) softDevice();
+    deskCells.push(cellOf(n0, I(cx), I(cz)));
     deskDetail(I(cx), I(cz), I(W), I(D), dir); // 收邊／理線孔固定，不隨離席電腦收起
   }
   const lx = k => x0 + W * k, zs = [top + 3, top + D * 2 - 3];
@@ -1388,20 +1362,19 @@ function keyboard3d(x, z, color){ pbox(.7, .03, .22, color, x, .95, z, false); k
 // 椅子（3D、方向固定）：face = 椅面朝向 'N' | 'S' | 'E' | 'W'。每張都登記成「座位」，人物靠近按 E 可坐下
 const FACE_ANGLE = {S:0, N:Math.PI, E:Math.PI / 2, W:-Math.PI / 2};
 const chairSeats = [], toilets = [];
-function chairBuilder(x, z, face, kind){
+function chairBuilder(x, z, face){
   const g = new THREE.Group(), parts=[];
   const add = (w,h,d,c,px,py,pz,edge=true,ry=0) => parts.push([w,h,d,c,px,py+h/2,pz,ry]);
   g.position.set(x, 0, z); g.rotation.y = FACE_ANGLE[face]; scene.add(g);
   { const seat = {x, z, face:FACE_ANGLE[face], by:null, group:g}; chairSeats.push(seat); g.userData.pick = {kind:'seat', seat}; pickables.push(g); }
-  add.finish=()=>{officeParts(g,parts);g.traverse(m=>{if(m.isMesh){m.userData.pickRoot=g;if(SOFT)m.visible=false;}});   // 柔和風：原 3D 椅子的網格藏起來（仍可點選、可入座），改貼手繪椅圖
-    if(SOFT){const seat=g.userData.pick.seat,back=face==='N'||face==='W',sp=softSprite(kind+(back?'_back':'_front'),x,z,face==='E'||face==='W',0,.2);seat.soft=sp;}};add.group=g;
+  add.finish=()=>{officeParts(g,parts);g.traverse(m=>{if(m.isMesh)m.userData.pickRoot=g;});};add.group=g;
   return add;
 }
 function chairFabric(g,w,h,y,z){officeDecal(g,'chair-fabric',w,h,0,y,z,0,0,(c,W,H)=>{
   c.fillStyle='#3b3f47';c.fillRect(0,0,W,H);c.strokeStyle='#8c98ad';c.lineWidth=2;c.setLineDash([3,5]);c.strokeRect(12,10,W-24,H-20);c.globalAlpha=.2;for(let y=20;y<H-15;y+=8)c.fillRect(18,y,W-36,1);
 });}
 function chair3d(x, z, face){   // 會議椅：炭灰軟墊、金屬框架，尺寸與座位不變
-  const add=chairBuilder(x,z,face,'meet'), W=OFFICE;
+  const add=chairBuilder(x,z,face), W=OFFICE;
   add(.52,.06,.5,W.slate,0,.44,0);add(.52,.42,.05,W.coal,0,.52,-.23);
   for(const sx of [-1,1])for(const sz of [-1,1])add(.05,.44,.05,W.metal,sx*.22,0,sz*.21);
   for(const sx of [-1,1]){
@@ -1412,7 +1385,7 @@ function chair3d(x, z, face){   // 會議椅：炭灰軟墊、金屬框架，尺
   chairFabric(add.group,.44,.3,.75,-.201);add.finish();
 }
 function officeChair3d(x, z, face){   // 五爪基座與橫軸腳輪；每張椅依顏色合併，腳輪 instancing
-  const add=chairBuilder(x,z,face,'office'), W=OFFICE,g=add.group;
+  const add=chairBuilder(x,z,face), W=OFFICE,g=add.group;
   add(.64,.1,.6,W.slate,0,.5,0);add(.62,.64,.1,W.coal,0,.6,-.3);
   add(.48,.1,.045,W.slate,0,.67,-.226);
   for(const sx of [-1,1]){add(.08,.06,.42,W.coal,sx*.36,.8,-.02);add(.06,.22,.06,W.metal,sx*.36,.6,0);}
@@ -1425,12 +1398,12 @@ function officeChair3d(x, z, face){   // 五爪基座與橫軸腳輪；每張椅
   g.add(wheels,edges);chairFabric(g,.5,.46,.98,-.246);add.finish();
 }
 // ---- 像素風 3D 物件 ----
-const OUT_T = .011, HULL_LAYER = 1, outlineMat = new THREE.MeshBasicMaterial({color:SOFT ? 0x4a2c14 : 0x232830, side:THREE.BackSide});   // 外框粗細（世界單位）；外框物件放在 layer 1
+const OUT_T = .011, HULL_LAYER = 1, outlineMat = new THREE.MeshBasicMaterial({color:0x232830, side:THREE.BackSide});   // 外框粗細（世界單位）；外框物件放在 layer 1
 function hull(parent, w, h, d, px, py, pz, t = OUT_T){ const m = new THREE.Mesh(new THREE.BoxGeometry(w + 2 * t, h + 2 * t, d + 2 * t), outlineMat); m.position.set(px, py, pz); m.layers.set(HULL_LAYER); parent.add(m); return m; }
 const rbCache = new Map();
 function roundedGeo(w, h, d){   // 倒圓角的方塊（桌板、櫃體邊角有一點弧度，比較有質感）；太薄的零件維持方塊
   const k = [w, h, d].map(v => v.toFixed(3)).join(); let g = rbCache.get(k);
-  if (!g) { const r = Math.min(SOFT ? .1 : .035, Math.min(w, h, d) / 2 - .002); g = !FLAT && r > .008 ? new RoundedBoxGeometry(w, h, d, SOFT ? 4 : 2, r) : new THREE.BoxGeometry(w, h, d); rbCache.set(k, g); }
+  if (!g) { const r = Math.min(.035, Math.min(w, h, d) / 2 - .002); g = !FLAT && r > .008 ? new RoundedBoxGeometry(w, h, d, 2, r) : new THREE.BoxGeometry(w, h, d); rbCache.set(k, g); }
   return g;
 }
 function pbox(w, h, d, color, x, y, z, edge = true){
@@ -2141,7 +2114,7 @@ function syncEmptyDesks(){   // 沒人坐的辦公桌：和大家一樣照上下
   for (const k of deskCells) {
     if (owned.has(k)) continue;
     let seat = null, bd = 3; for (const st of chairSeats) { if (st.kind || st.by) continue; const d = Math.hypot(st.x - k.x, st.z - k.z); if (d < bd) { bd = d; seat = st; } }
-    if (seat) { seat.hidden = off; seat.group.visible = !off; if (seat.soft) seat.soft.visible = !off; }
+    if (seat) { seat.hidden = off; seat.group.visible = !off; }
     k.items.forEach(m => { m.visible = !off; }); k.top.material.color.setHex(off ? 0x8d949b : k.color);
     if (off) iconSprite(k, 'power'); else if (k.icon) k.icon.visible = false;
   }
@@ -2721,7 +2694,7 @@ function stationFx(c, dt){
     const {seat, cell} = stn, ok = !away || !cell || iconSprite(cell, symOf[c.status] || 'person');
     if (away && cell && cell.icon) { cell.icon.userData.pick = {kind:'char', c, desk:true}; if (!cell.icon.userData.pickable) { cell.icon.userData.pickable = true; pickables.push(cell.icon); } }
     if (ok) {
-      c.stnKey = key; seat.hidden = away; seat.group.visible = !away; if (seat.soft) seat.soft.visible = !away;
+      c.stnKey = key; seat.hidden = away; seat.group.visible = !away;
       if (cell) { cell.items.forEach(m => { m.visible = !away; }); cell.top.material.color.setHex(away ? 0x8d949b : cell.color); if (!away && cell.icon) cell.icon.visible = false; }
     }
   }
@@ -2875,10 +2848,9 @@ Promise.all([buildOffice(), loadIcons(), bootChars])
  settleChars(); startLiveSync(); CATS.forEach(c => c.init()); if (xmas) petSites.forEach(([x, z]) => xmas.flatten(x, z, 1.3)); showTitleCard(); window.__plaza = {wheelOpen: c => wheelOpen(c), updateWheel: () => updateWheel(), get player() { return player; }, remoteFromState, catAt:CATS[0].at, wanderStep, findPath, guestAt, guestGoFloor, updateElev, elevGo, floorOf, elevInteract, fridges, fridgeInteract, get xmas() { return xmas; }, rects, stationOf, deskCells, ICON, chars, camera, seats:chairSeats, blocked, toilets, pickables, applyStatus, floorMeshes, projectors, dropsNow, notesNow, poopsNow, claims, toggleProjector, syncFun}; });
 
 const _cam = new THREE.Vector3(), _tilt = new THREE.Quaternion(), _z = new THREE.Vector3(0, 0, 1);
-const SOFT_STRETCH = 1 / Math.cos(Math.PI / 6);   // 柔和風鏡頭仰角 30°（2:1 等角，和手繪圖一致），直立圖片高度要拉長才不會被壓扁
 const TILT = 0, STRETCH = 1 / Math.cos(Math.atan(8.4 / 9.4)), _e = new THREE.Euler(0, 0, 0, 'YXZ');   // 垂直站立：不再後傾（避免穿進桌子、牆），高度拉長 STRETCH 倍抵消俯視縮短
    // 後傾約 22°：夠像站著的人，又不會讓上半身穿進後方物件
-function updateBillboards(){ if (SOFT) camYaw = Math.PI / 4; if (softSprites.length) { _e.set(0, camYaw, 0); for (const m of softSprites) { m.quaternion.setFromEuler(_e); m.scale.y = SOFT_STRETCH; } } _e.set(-TILT, camYaw, 0); for (const m of billboards) { m.quaternion.setFromEuler(_e); m.scale.y = STRETCH; } }   // 道具方向固定（永遠朝南），只有人物會轉向
+function updateBillboards(){ _e.set(-TILT, camYaw, 0); for (const m of billboards) { m.quaternion.setFromEuler(_e); m.scale.y = STRETCH; } }   // 道具方向固定（永遠朝南），只有人物會轉向
 function updateSprite(c, dt){
   if (c.m3d) c.m3d.update(dt);
   // 依角色朝向與鏡頭的相對角度，挑選 12 個面向中最接近的一格
@@ -2898,7 +2870,7 @@ function updateSprite(c, dt){
 
 // ---------- 輸入 ----------
 const keys = {};
-addEventListener('keydown', e => { if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return; if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) camYaw = SOFT ? Math.PI / 4 : 0; });
+addEventListener('keydown', e => { if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return; if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) camYaw = 0; });
 addEventListener('keydown', e => { if (e.target && e.target.tagName === 'INPUT') return; keys[e.code] = true; });   // 在輸入框打字（貓取名）不要讓角色跟著走
 addEventListener('keyup', e => keys[e.code] = false);
 const joy = {x:0, y:0};
@@ -2924,8 +2896,8 @@ renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
 renderer.domElement.addEventListener('pointerdown', e => { if (player && e.button === 2) { rotDrag = {x:e.clientX}; try { renderer.domElement.setPointerCapture(e.pointerId); } catch (err) {} renderer.domElement.style.cursor = 'grabbing'; return; } if (player) { if (e.pointerType === 'mouse' && e.button === 0 && !pickHitAt(e)) { rotDrag = {x:e.clientX}; try { renderer.domElement.setPointerCapture(e.pointerId); } catch (err) {} } onPick(e); return; } guestDrag = {x:e.clientX, y:e.clientY, moved:false}; try { renderer.domElement.setPointerCapture(e.pointerId); } catch (err) {} });
 renderer.domElement.addEventListener('pointermove', e => { if (rotDrag) { camYaw -= (e.movementX || 0) * .006; return; } if (player || !guestDrag || !(e.buttons & 1)) return; const dx = e.clientX - guestDrag.x, dy = e.clientY - guestDrag.y; if (!guestDrag.moved && Math.hypot(dx, dy) < 5) return; guestDrag.moved = true; guestAt.x -= (e.movementX || 0) * .045; guestAt.z -= (e.movementY || 0) * .07; guestClamp(); renderer.domElement.style.cursor = 'grabbing'; });
 renderer.domElement.addEventListener('pointerup', e => { if (rotDrag) { rotDrag = null; renderer.domElement.style.cursor = ''; return; } if (player || !guestDrag) return; const was = guestDrag; guestDrag = null; renderer.domElement.style.cursor = ''; if (!was.moved) onPick(e); });
-let camZoom = 1, camYaw = SOFT ? Math.PI / 4 : 0;   // camYaw：鏡頭繞人物旋轉的角度（右鍵拖曳／Q、E／手機兩指橫向滑動），0＝原本從南邊往北看
-const camOff = (h = 10.9, d = 12.2) => SOFT ? {x:Math.sin(camYaw) * d * 2.09, y:d * 1.2, z:Math.cos(camYaw) * d * 2.09} : {x:Math.sin(camYaw) * d, y:h, z:Math.cos(camYaw) * d};   // 柔和風：等角（斜 45°）、拉遠＋窄視角，接近參考圖的角度
+let camZoom = 1, camYaw = 0;   // camYaw：鏡頭繞人物旋轉的角度（右鍵拖曳／Q、E／手機兩指橫向滑動），0＝原本從南邊往北看
+const camOff = (h = 10.9, d = 12.2) => ({x:Math.sin(camYaw) * d, y:h, z:Math.cos(camYaw) * d});
 // 手機雙指縮放：兩指張開＝拉近、捏合＝拉遠（和滾輪同一個 camZoom）；第二根手指落下時取消第一指已設的走路目標
 const touches = new Map(); let pinch = null;
 const pinchCx = () => { const v = [...touches.values()]; return v.reduce((a, t) => a + t.x, 0) / (v.length || 1); };
