@@ -562,8 +562,9 @@ let clockOff = 0, clockSet = false;   // 本機時鐘與伺服器的差：貓的
 const syncNow = () => Date.now() + clockOff;
 // 開場就同時送出出勤狀態請求（不等場景和角色圖載完）；pollOnce 第一次直接用這份，之後照常輪詢
 let earlyState = fetch('https://machi-design-api.machi-chen.workers.dev/api', {method:'POST', headers:{'Content-Type':'text/plain;charset=UTF-8'}, body:JSON.stringify({action:'pixelOfficeState', since:0}), cache:'no-store'}).then(r => r.json()).catch(() => null);
+const SOFT = /[?&]style=soft/.test(location.search);   // ?style=soft：柔和手繪風預覽（咖啡色外框、暖色、等角鏡頭、AI 手繪家具圖），不影響預設畫風；預覽時不顯示聖誕佈置
 // 聖誕節場景開關：管理者在角色頁面一鍵切換（存後端、全員共用）。網址 ?xmas=0／1 只影響自己這一頁（測試用）
-const XMAS_Q = new URLSearchParams(location.search).get('xmas'), XMAS_FORCED = XMAS_Q === '0' || XMAS_Q === '1';
+const XMAS_Q = SOFT ? '0' : new URLSearchParams(location.search).get('xmas'), XMAS_FORCED = XMAS_Q === '0' || XMAS_Q === '1';
 let XMAS_ON = XMAS_FORCED ? XMAS_Q === '1' : (() => { try { return localStorage.getItem('pixelXmas') !== '0'; } catch (e) { return true; } })(), xmasReloading = false;
 const xmasRemember = on => { try { localStorage.setItem('pixelXmas', on ? '1' : '0'); } catch (e) {} };
 // 蓋場景前先等後端的開關值（最多 5 秒，等不到就用上次記的）
@@ -586,7 +587,6 @@ const url = n => cloudChars[n] ? CHAR_API + '/' + encodeURIComponent(n) + '/' + 
 
 
 if (PIXEL_MODE) document.documentElement.classList.add('px');
-const SOFT = /[?&]style=soft/.test(location.search);   // ?style=soft：柔和圓潤風預覽（無黑外框、暖色、大圓角），不影響預設畫風
 const FLAT = /[?&]flat=1/.test(location.search);   // ?flat=1：關掉材質與陰影（除錯、低階裝置用）
 const renderer = new THREE.WebGLRenderer({antialias:HD});
 renderer.shadowMap.enabled = !FLAT; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
