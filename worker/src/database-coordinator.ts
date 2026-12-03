@@ -4082,7 +4082,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
 
 
   /**
-   * 午餐探險隊（map.emc-art.com）的互動回饋（2026-12-03）：評分 +2、評論 +2、每張照片 +4（每則最多 3 張），每人每天最多 30 點。
+   * 午餐探險隊（map.emc-art.com）的互動回饋（2026-12-03）：評分 +2、評論 +2、每張照片 +4（每則最多 3 張）、回報問題 +2（同人同店同類型只領一次），每人每天最多 30 點。
    * 只有午餐探險隊那個 Worker 能呼叫（要帶 COIN_SERVICE_KEY）；以登入帳號（email）對到設定表的持有人，沒有錢包就略過。
    * 每個項目一個 ref（lunch:<visitId>:rate／comment／photo:<照片id>），同一個項目不會重複給，刪除重寫也不會再領。
    */
@@ -4090,18 +4090,21 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     this.coinServiceAuthorized(payload);
     const account = text(payload.account).toLowerCase();
     const visitId = text(payload.visitId);
-    if (!account || !/^[0-9a-f-]{36}$/.test(visitId)) throw new Error('缺少帳號或留言編號');
+    const reportKey = text(payload.reportKey);
+    if (!account || (!/^[0-9a-f-]{36}$/.test(visitId) && !/^[\w:.-]{1,200}$/.test(reportKey))) throw new Error('缺少帳號或留言編號');
     const row = settingsRow(database, account);
     const name = text(row?.['名字']);
     const holder = row && name && (PIXEL_OFFICE_NAMES.includes(name) || isStaffDepartment(row['部門'])) ? name : '';
     if (!holder) return { ok: true, action: 'lunchReward', awarded: 0, reason: 'no-wallet' };
     const photoIds = (Array.isArray(payload.photoIds) ? payload.photoIds : []).map(text).filter(id => /^[0-9a-f-]{36}$/.test(id));
     const wants: Array<{ ref: string; tenths: number; memo: string }> = [];
-    if (payload.rating === true) wants.push({ ref: `lunch:${visitId}:rate`, tenths: 2 * COIN_TENTHS, memo: '午餐探險隊：評分' });
-    if (payload.comment === true) wants.push({ ref: `lunch:${visitId}:comment`, tenths: 2 * COIN_TENTHS, memo: '午餐探險隊：評論' });
+    // 回報問題 +2：同一人對同一家店同一種回報只領一次（撤回再送也不重複）
+    if (payload.report === true && reportKey) wants.push({ ref: `lunch:report:${holder}:${reportKey}`, tenths: 2 * COIN_TENTHS, memo: '午餐探險隊：回報問題' });
+    if (payload.rating === true && visitId) wants.push({ ref: `lunch:${visitId}:rate`, tenths: 2 * COIN_TENTHS, memo: '午餐探險隊：評分' });
+    if (payload.comment === true && visitId) wants.push({ ref: `lunch:${visitId}:comment`, tenths: 2 * COIN_TENTHS, memo: '午餐探險隊：評論' });
     const sql = this.ctx.storage.sql;
     const have = (ref: string) => sql.exec('SELECT 1 FROM coin_ledger WHERE kind = ? AND ref = ?', 'earn', ref).toArray().length > 0;
-    let photosGiven = Number(sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM coin_ledger WHERE kind = 'earn' AND ref LIKE ?", `lunch:${visitId}:photo:%`).toArray()[0]?.n || 0);
+    let photosGiven = !visitId ? 3 : Number(sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM coin_ledger WHERE kind = 'earn' AND ref LIKE ?", `lunch:${visitId}:photo:%`).toArray()[0]?.n || 0);
     for (const id of photoIds) {
       if (photosGiven >= 3) break;
       wants.push({ ref: `lunch:${visitId}:photo:${id}`, tenths: 4 * COIN_TENTHS, memo: '午餐探險隊：照片' });

@@ -4924,3 +4924,6 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 - 新 action `lunchReward`（`worker/src/database-coordinator.ts`）：只有帶 `COIN_SERVICE_KEY` 的呼叫端（午餐探險隊的 Worker）能用；以登入帳號（email）對到設定表的持有人，沒有錢包的帳號略過；每個項目一個 ref（`lunch:<留言id>:rate／comment／photo:<照片id>`），同項目不會重複給，刪除重寫也不會再領。帳本 memo 為「午餐探險隊：評分／評論／照片」。
 - 測試：`worker/test/index.test.ts` 新增「rewards lunch-map activity…」。完整測試跑一次有 1 項（rejects anonymous…）因 5 秒逾時失敗，單獨重跑與基準版都通過（負載造成）。
 - 上線條件：午餐探險隊 Worker 需設定同一把 `COIN_SERVICE_KEY`（`wrangler secret put COIN_SERVICE_KEY`，或 Cloudflare 儀表板）；沒設定時只是不給回饋、留言照常。
+
+## 2026-12-03 午餐探險隊「回報問題」也給平台幣
+- `lunchReward` 新增 `report:true`＋`reportKey`（店家id:回報類型）：回報問題 +2，同一人對同一家店同一類型只領一次（撤回再送不重複），仍計入每日 30 點上限。測試已補。

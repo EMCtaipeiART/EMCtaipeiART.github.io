@@ -5776,6 +5776,12 @@ describe('平台幣', () => {
     const visit2 = uuid();
     const second = await api({ action: 'lunchReward', serviceKey: SERVICE, account: 'leona@emctaipei.test', visitId: visit2, rating: true, comment: true, photoIds: [uuid(), uuid(), uuid()] });
     expect(second).toMatchObject({ ok: true, awarded: 14, capped: true, balance: 30 });
+    // 回報問題 +2：同一人對同一家店同一類型只領一次（今天已達上限所以明天才有；這裡用另一位同仁驗證）
+    await seedDesigner('amber@emctaipei.test', 'Amber');
+    const rep = { action: 'lunchReward', serviceKey: SERVICE, account: 'amber@emctaipei.test', report: true, reportKey: 'place1:closed' };
+    expect(await api(rep)).toMatchObject({ ok: true, awarded: 2, balance: 2 });
+    expect(await api(rep)).toMatchObject({ ok: true, awarded: 0, balance: 2 });
+    expect(await api({ ...rep, reportKey: 'place1:info' })).toMatchObject({ ok: true, awarded: 2, balance: 4 });
     // 沒有錢包的帳號略過
     expect(await api({ action: 'lunchReward', serviceKey: SERVICE, account: 'nobody@example.com', visitId: uuid(), rating: true })).toMatchObject({ ok: true, awarded: 0 });
   });
