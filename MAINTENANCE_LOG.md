@@ -4918,3 +4918,9 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 ## 2026-12-03 元宇宙同仁自動入座（不必再一個一個補登）
 - 企劃部／專案部／呈鈺顧問同仁只要在設定表有名字，第一次在元宇宙操作（位置同步、進度等）時，若還沒排進座位清單，後端會自動排進下一個空座位、狀態在座，不再出現「同步失敗：找不到這位同仁」。座位滿了才會維持原本的錯誤。
 - 實作：`seatStaffFromSettings`（`characterSeatFor` 改用同一段）；先前針對朱祖翎的一次性補登保留，無害。
+
+## 2026-12-03 午餐探險隊互動回饋平台幣（Worker 新增 lunchReward）
+- 午餐探險隊（map.emc-art.com，另一個 repo `map-emc-art`）同仁送出評分／評論／照片，後端依規則入帳平台幣：評分 +2、評論 +2（心得至少 2 字）、每張照片 +4（每則留言最多 3 張），每人每天最多 30 點（台北時間換日）。
+- 新 action `lunchReward`（`worker/src/database-coordinator.ts`）：只有帶 `COIN_SERVICE_KEY` 的呼叫端（午餐探險隊的 Worker）能用；以登入帳號（email）對到設定表的持有人，沒有錢包的帳號略過；每個項目一個 ref（`lunch:<留言id>:rate／comment／photo:<照片id>`），同項目不會重複給，刪除重寫也不會再領。帳本 memo 為「午餐探險隊：評分／評論／照片」。
+- 測試：`worker/test/index.test.ts` 新增「rewards lunch-map activity…」。完整測試跑一次有 1 項（rejects anonymous…）因 5 秒逾時失敗，單獨重跑與基準版都通過（負載造成）。
+- 上線條件：午餐探險隊 Worker 需設定同一把 `COIN_SERVICE_KEY`（`wrangler secret put COIN_SERVICE_KEY`，或 Cloudflare 儀表板）；沒設定時只是不給回饋、留言照常。

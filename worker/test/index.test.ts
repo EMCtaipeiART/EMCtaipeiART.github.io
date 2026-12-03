@@ -5761,6 +5761,25 @@ describe('平台幣', () => {
     expect(await api({ action: 'coinRefund', ref: generation, serviceKey: SERVICE })).toMatchObject({ ok: true, refunded: false });
   });
 
+  it('rewards lunch-map activity: rating +2, comment +2, photo +4 (max 3 per visit), 30/day cap, no double pay, service key only', async () => {
+    await login();
+    await seedDesigner('leona@emctaipei.test', 'Leona');
+    const visit = uuid(), p1 = uuid(), p2 = uuid();
+    const call = (extra: Record<string, unknown>) => api({ action: 'lunchReward', serviceKey: SERVICE, account: 'leona@emctaipei.test', visitId: visit, ...extra });
+    expect(await api({ action: 'lunchReward', account: 'leona@emctaipei.test', visitId: visit, rating: true })).toMatchObject({ ok: false });
+    expect(await api({ action: 'lunchReward', serviceKey: 'wrong', account: 'leona@emctaipei.test', visitId: visit, rating: true })).toMatchObject({ ok: false });
+    expect(await call({ rating: true, comment: true, photoIds: [p1, p2] })).toMatchObject({ ok: true, awarded: 12, balance: 12 });
+    // 重送同一則不會再給；後來補照片只給新的
+    expect(await call({ rating: true, comment: true, photoIds: [p1, p2] })).toMatchObject({ ok: true, awarded: 0, balance: 12 });
+    expect(await call({ photoIds: [uuid(), uuid(), uuid()] })).toMatchObject({ ok: true, awarded: 4, balance: 16 });
+    // 每人每天最多 30 點
+    const visit2 = uuid();
+    const second = await api({ action: 'lunchReward', serviceKey: SERVICE, account: 'leona@emctaipei.test', visitId: visit2, rating: true, comment: true, photoIds: [uuid(), uuid(), uuid()] });
+    expect(second).toMatchObject({ ok: true, awarded: 14, capped: true, balance: 30 });
+    // 沒有錢包的帳號略過
+    expect(await api({ action: 'lunchReward', serviceKey: SERVICE, account: 'nobody@example.com', visitId: uuid(), rating: true })).toMatchObject({ ok: true, awarded: 0 });
+  });
+
   it('exempts 測試員 department accounts (no coin account) from the character-generation charge', async () => {
     const tester = await seedSession('tester@emctaipei.test', '設計測試組');
     const stub = env.DATABASE_COORDINATOR.getByName('primary') as DurableObjectStub<DatabaseCoordinator>;

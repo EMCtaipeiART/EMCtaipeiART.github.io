@@ -4080,6 +4080,50 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     return { ok: true, action: 'coinRefund', refunded: true, balance: tenthsToCoins(this.coinBalance(spend.holder)) };
   }
 
+
+  /**
+   * 午餐探險隊（map.emc-art.com）的互動回饋（2026-12-03）：評分 +2、評論 +2、每張照片 +4（每則最多 3 張），每人每天最多 30 點。
+   * 只有午餐探險隊那個 Worker 能呼叫（要帶 COIN_SERVICE_KEY）；以登入帳號（email）對到設定表的持有人，沒有錢包就略過。
+   * 每個項目一個 ref（lunch:<visitId>:rate／comment／photo:<照片id>），同一個項目不會重複給，刪除重寫也不會再領。
+   */
+  private async lunchReward(payload: ApiPayload, database: DatabaseSnapshot): Promise<ApiResult> {
+    this.coinServiceAuthorized(payload);
+    const account = text(payload.account).toLowerCase();
+    const visitId = text(payload.visitId);
+    if (!account || !/^[0-9a-f-]{36}$/.test(visitId)) throw new Error('缺少帳號或留言編號');
+    const row = settingsRow(database, account);
+    const name = text(row?.['名字']);
+    const holder = row && name && (PIXEL_OFFICE_NAMES.includes(name) || isStaffDepartment(row['部門'])) ? name : '';
+    if (!holder) return { ok: true, action: 'lunchReward', awarded: 0, reason: 'no-wallet' };
+    const photoIds = (Array.isArray(payload.photoIds) ? payload.photoIds : []).map(text).filter(id => /^[0-9a-f-]{36}$/.test(id));
+    const wants: Array<{ ref: string; tenths: number; memo: string }> = [];
+    if (payload.rating === true) wants.push({ ref: `lunch:${visitId}:rate`, tenths: 2 * COIN_TENTHS, memo: '午餐探險隊：評分' });
+    if (payload.comment === true) wants.push({ ref: `lunch:${visitId}:comment`, tenths: 2 * COIN_TENTHS, memo: '午餐探險隊：評論' });
+    const sql = this.ctx.storage.sql;
+    const have = (ref: string) => sql.exec('SELECT 1 FROM coin_ledger WHERE kind = ? AND ref = ?', 'earn', ref).toArray().length > 0;
+    let photosGiven = Number(sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM coin_ledger WHERE kind = 'earn' AND ref LIKE ?", `lunch:${visitId}:photo:%`).toArray()[0]?.n || 0);
+    for (const id of photoIds) {
+      if (photosGiven >= 3) break;
+      wants.push({ ref: `lunch:${visitId}:photo:${id}`, tenths: 4 * COIN_TENTHS, memo: '午餐探險隊：照片' });
+      photosGiven += 1;
+    }
+    const dayMs = 86_400_000, taipeiOffset = 8 * 3_600_000;
+    const dayStart = Math.floor((Date.now() + taipeiOffset) / dayMs) * dayMs - taipeiOffset;
+    const cap = 30 * COIN_TENTHS;
+    let used = Number(sql.exec<{ t: number }>("SELECT COALESCE(SUM(amount), 0) AS t FROM coin_ledger WHERE kind = 'earn' AND holder = ? AND ref LIKE 'lunch:%' AND at >= ?", holder, dayStart).toArray()[0]?.t || 0);
+    const inputs: Array<{ kind: CoinKind; holder: string; amount: number; ref: string; memo: string; actor: string }> = [];
+    for (const want of wants) {
+      if (have(want.ref)) continue;
+      const room = cap - used;
+      if (room <= 0) break;
+      const amount = Math.min(want.tenths, room);
+      inputs.push({ kind: 'earn', holder, amount, ref: want.ref, memo: want.memo, actor: 'system' });
+      used += amount;
+    }
+    if (inputs.length) await this.coinAppend(inputs);
+    return { ok: true, action: 'lunchReward', awarded: tenthsToCoins(inputs.reduce((sum, i) => sum + i.amount, 0)), capped: used >= cap, todayTotal: tenthsToCoins(used), balance: tenthsToCoins(this.coinBalance(holder)) };
+  }
+
   /** 後台：完整帳本、各設計師餘額、帳本串接是否完整。 */
   private async coinLedger(payload: ApiPayload, database: DatabaseSnapshot, session: SessionRecord | null): Promise<ApiResult> {
     requireCapability(database, session, 'database.manage');
@@ -6278,6 +6322,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       if (action === 'coinTransfer') return await this.coinTransfer(payload, database, session);
       if (action === 'coinReserve') return await this.coinReserve(payload, database, session);
       if (action === 'coinRefund') return await this.coinRefund(payload);
+      if (action === 'lunchReward') return await this.lunchReward(payload, database);
       if (action === 'coinLedger') return await this.coinLedger(payload, database, session);
       if (action === 'forceReload') {
         requireCapability(database, session, 'database.manage');
