@@ -5298,6 +5298,8 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         hideHello(0);applyCharacter(ASSISTANT_CHARACTERS.find(c=>c.id===id));
       }
       /* 固定的小遊戲入口：帶上登入者的名字，遊戲的闖關榜才認得 */
+      /* 午餐探險隊（map.emc-art.com）：帶登入資訊過去，和左側選單的「午餐地圖」同一種做法 */
+      function lunchUrl(){let h='';try{const s0=session();h='#ds='+btoa(unescape(encodeURIComponent(JSON.stringify({t:s0.token,u:s0.user||s0.name})))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}catch(err){}return 'https://map.emc-art.com/'+h}
       function mergeUrl(){let n='';try{n=String(viewerPayload().name||'')}catch(err){}return 'office-merge/'+(n?'?me='+encodeURIComponent(n):'')}
       function render(){
         if(!loggedIn()||!assistantOn()){const el=document.getElementById('asHelper');if(el)el.remove();const h=document.getElementById('asHello');if(h)h.remove();S.fabShown=false;return}
@@ -5316,7 +5318,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         const oldB=document.getElementById('asBody'),keepTop=oldB?oldB.scrollTop:0,sig=S.msgs.length+'|'+S.busy+'|'+S.farewell,sameSig=oldB&&S._sig===sig;S._sig=sig;
         el.innerHTML=`<section class="as-panel${enter}" role="dialog" aria-label="${ASSISTANT_CHARACTER.name}，${ASSISTANT_CHARACTER.sub}"><header class="as-head"><span class="as-avatar sm">${faceHtml()}</span><div class="as-title"><b>${esc(ASSISTANT_CHARACTER.name)}</b><small>${esc(S.tired?'充電中…明天見':ASSISTANT_CHARACTER.sub)}</small></div>${S.canUsage?'<button type="button" class="as-usage" data-as="usage">用量</button>':''}<button type="button" class="as-x" data-as="close" aria-label="關閉小幫手">${SVG_X}</button></header>
           <div class="as-body" id="asBody">${tixHtml}${annHtml}${body}${chips}</div>
-          <a class="as-merge" href="${esc(mergeUrl())}" target="_blank" rel="noopener">辦公室翻身記</a>
+          <div class="as-links"><a class="as-merge" href="${esc(mergeUrl())}" target="_blank" rel="noopener">辦公室翻身記</a><a class="as-lunch" href="${esc(lunchUrl())}" target="_blank" rel="noopener">午餐探險隊</a></div>
           <form class="as-form"><input id="asInput" type="text" maxlength="500" autocomplete="off" placeholder="${S.tired?'明天再來找我':'問我案量、找案件…'}" ${S.tired||S.busy||S.farewell?'disabled':''}><button type="submit" class="as-send" aria-label="送出" ${S.tired||S.busy||S.farewell?'disabled':''}>${SVG_SEND}</button></form></section>`;
         S.msgs.forEach(m=>{m.fresh=false});
         const b=document.getElementById('asBody');if(b){if(sameSig)b.scrollTop=keepTop;/* 只是重畫（沒有新訊息）：留在原本的位置，不要被卷回去 */else if(b.scrollTo)b.scrollTo({top:b.scrollHeight,behavior:'smooth'});else b.scrollTop=b.scrollHeight}

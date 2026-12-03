@@ -1752,6 +1752,12 @@ html[data-theme="dark"] .dr-cls-thumb{background:#26302c;border-color:#2c3431}
     .as-merge::before{content:"";width:20px;height:20px;background:url(office-merge/items/s7.png) center/contain no-repeat}
     .as-merge:hover{transform:translateY(-1px);filter:brightness(1.07)}
     .as-merge:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+    .as-links{display:flex;gap:8px;flex:none;margin:6px 12px 2px}
+    .as-links .as-merge{flex:1;margin:0;min-width:0}
+    .as-lunch{display:flex;align-items:center;justify-content:center;gap:6px;flex:1;min-width:0;height:34px;border-radius:999px;background:linear-gradient(135deg,#3cc98f,#1f9c6c);color:#fff;font-size:13px;font-weight:900;letter-spacing:.06em;text-decoration:none;transition:transform .2s,filter .2s}
+    .as-lunch::before{content:"";width:18px;height:18px;background:#fff;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z'/%3E%3Ccircle cx='12' cy='10' r='2.4'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z'/%3E%3Ccircle cx='12' cy='10' r='2.4'/%3E%3C/svg%3E") center/contain no-repeat}
+    .as-lunch:hover{transform:translateY(-1px);filter:brightness(1.07)}
+    .as-lunch:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
     .as-merge.in-hello{margin:8px 0 0;height:30px;font-size:12px}
     .as-hello-x{position:absolute;top:8px;right:8px;display:grid;place-items:center;width:22px;height:22px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;transition:background .2s,color .2s}
     .as-hello-x:hover{background:var(--brand-soft);color:var(--brand-deep)}
