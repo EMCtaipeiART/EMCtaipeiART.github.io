@@ -1299,13 +1299,15 @@ function cabinet3d(x, z, w, d, h = 1.6){   // 炭灰工具櫃：抽屜在右側�
   rects.push([I(x), I(z), I(x + w), I(z + d)]);
 }
 // ---- 柔和風（?style=soft）：把家具換成 AI 手繪圖片（assets/soft/），鏡頭固定等角、圖片直立朝向鏡頭、有透明邊緣所以人物仍會被正確遮住 ----
-const SOFT_ASPECT = {imac_off:1, imac_on:1, imac_back:1, laptop_off:1, laptop_on:.998, laptop_back:1.002, chair:508 / 512, plant:1, shelf:340 / 512, cabinet:512 / 340, fence:512 / 340};
+// 每張圖的實際世界尺寸（w、h，單位同場景）與「物件地面中心」在圖上的位置（ax 距左、ay 距底）；由場景鏡頭渲染的 3D 參考圖換算，所以貼上去角度、大小都會對準
+const SOFT_DEF = {"imac_off":{"w":0.826,"h":1.207,"ax":0.518,"ay":0.317},"imac_back":{"w":0.834,"h":1.005,"ax":0.323,"ay":0.115},"laptop_off":{"w":0.972,"h":1.147,"ax":0.435,"ay":0.267},"laptop_back":{"w":0.987,"h":0.683,"ax":0.562,"ay":0.227},"imac_on":{"w":0.828,"h":1.212,"ax":0.521,"ay":0.317},"laptop_on":{"w":0.957,"h":1.153,"ax":0.434,"ay":0.273},"office_front":{"w":0.915,"h":1.514,"ax":0.443,"ay":0.207},"office_back":{"w":0.943,"h":1.329,"ax":0.495,"ay":0.226},"meet_front":{"w":0.755,"h":1.178,"ax":0.371,"ay":0.181},"meet_back":{"w":0.77,"h":1.017,"ax":0.397,"ay":0.181}};
 const softSprites = [], softTexCache = new Map(), softScreens = [];
 function softTex(name){ if (!softTexCache.has(name)) { const t = new THREE.TextureLoader().load('assets/soft/' + name + '.webp'); t.colorSpace = THREE.SRGBColorSpace; softTexCache.set(name, t); } return softTexCache.get(name); }
-function softSprite(name, w, x, z, back = .5, flip = false, y0 = 0){   // w＝圖片在畫面上的寬（世界單位）；(x,z)＝地面中心；back＝往鏡頭方向挪多少（圖片底邊落在物件前緣）
-  const h = w / SOFT_ASPECT[name], m = new THREE.Mesh(new THREE.PlaneGeometry(flip ? -w : w, h), new THREE.MeshBasicMaterial({map:softTex(name), alphaTest:.45, side:THREE.DoubleSide}));
-  m.userData.softH = h; m.userData.softBase = new THREE.Vector3(x + Math.sin(Math.PI / 4) * back, y0, z + Math.cos(Math.PI / 4) * back); m.userData.noMask = true; m.castShadow = false;
-  m.position.set(m.userData.softBase.x, y0 + h * SOFT_STRETCH / 2, m.userData.softBase.z); scene.add(m); softSprites.push(m); return m;
+function softSprite(name, x, z, flip = false, y0 = 0, back = 0){   // (x,z,y0)＝物件的地面中心；圖片以 ax/ay 對準這一點；back＝整張圖往鏡頭方向挪多少（深度排序用）
+  const d = SOFT_DEF[name], geo = new THREE.PlaneGeometry(d.w, d.h); geo.translate((flip ? -1 : 1) * (d.w / 2 - d.ax), d.h / 2 - d.ay, 0);
+  if (flip) { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i)); }
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({map:softTex(name), alphaTest:.45, side:THREE.DoubleSide}));
+  m.userData.noMask = true; m.position.set(x + Math.sin(Math.PI / 4) * back, y0, z + Math.cos(Math.PI / 4) * back); scene.add(m); softSprites.push(m); return m;
 }
 // 整塊辦公桌：cols 欄 × 2 排（上排人坐北側、螢幕朝北；下排人坐南側、螢幕朝南），桌腳在外緣與欄界
 const deskCells = [], screens = [];   // screens：每台筆電／螢幕的畫面（有人坐著才亮起工作畫面）
@@ -1343,9 +1345,9 @@ function deskBlock3d(x0, top, cols, color, kind, miniDesk){
     pbox(I(W), .12, I(D), color, I(cx), .83, I(cz));
     const dir = r === 0 ? -1 : 1; // 螢幕朝向：-1 朝北、1 朝南
     const soft = SOFT && color === 0x1d4ba0, nDev = scene.children.length;   // 柔和風：深藍桌組保留 3D 桌面（尺寸、背靠背對齊精準），桌上電腦換成手繪圖；其他顏色的桌子先維持原樣
-    const softDevice = () => { for (const ch of scene.children.slice(nDev)) scene.remove(ch); const cell = deskCells[deskCells.length - 1], dev = kind === 'imac' ? 'imac' : 'laptop', w = kind === 'imac' ? 1.5 : 1.3;
-      if (dir < 0) cell.items.push(softSprite(dev + '_back', w, I(cx), I(cz), 0, false, .95));   // 上排：螢幕朝北、背對鏡頭，只看得到機背
-      else { const sp = softSprite(dev + '_off', w, I(cx), I(cz), 0, false, .95); cell.items.push(sp); softScreens.push({mesh:sp, dev, x:I(cx), z:I(cz), dir, on:false}); } };   // 下排：螢幕朝南面對鏡頭，有人坐才亮
+    const softDevice = () => { for (const ch of scene.children.slice(nDev)) scene.remove(ch); const cell = deskCells[deskCells.length - 1], dev = kind === 'imac' ? 'imac' : 'laptop';
+      if (dir < 0) cell.items.push(softSprite(dev + '_back', I(cx), I(cz), false, .95, .15));   // 上排：螢幕朝北、背對鏡頭，只看得到機背
+      else { const sp = softSprite(dev + '_off', I(cx), I(cz), false, .95, .15); cell.items.push(sp); softScreens.push({mesh:sp, dev, x:I(cx), z:I(cz), dir, on:false}); } };   // 下排：螢幕朝南面對鏡頭，有人坐才亮
     if (kind === 'laptop') { laptop3d(I(cx), I(cz), dir); deskCells.push(cellOf(n0, I(cx), I(cz))); if (soft) softDevice(); deskDetail(I(cx), I(cz), I(W), I(D), dir); continue; }
     const mz = cz - dir * D * .12;           // 螢幕靠桌後緣
     if (miniDesk && r === 1 && c === 0) { monitor3d(I(cx + 8), I(mz), dir, 0x2b2f36); pbox(.3, .17, .3, 0xf4f1ea, I(cx - 32), .95, I(cz)); }
@@ -1383,19 +1385,20 @@ function keyboard3d(x, z, color){ pbox(.7, .03, .22, color, x, .95, z, false); k
 // 椅子（3D、方向固定）：face = 椅面朝向 'N' | 'S' | 'E' | 'W'。每張都登記成「座位」，人物靠近按 E 可坐下
 const FACE_ANGLE = {S:0, N:Math.PI, E:Math.PI / 2, W:-Math.PI / 2};
 const chairSeats = [], toilets = [];
-function chairBuilder(x, z, face){
+function chairBuilder(x, z, face, kind){
   const g = new THREE.Group(), parts=[];
   const add = (w,h,d,c,px,py,pz,edge=true,ry=0) => parts.push([w,h,d,c,px,py+h/2,pz,ry]);
   g.position.set(x, 0, z); g.rotation.y = FACE_ANGLE[face]; scene.add(g);
   { const seat = {x, z, face:FACE_ANGLE[face], by:null, group:g}; chairSeats.push(seat); g.userData.pick = {kind:'seat', seat}; pickables.push(g); }
-  add.finish=()=>{officeParts(g,parts);g.traverse(m=>{if(m.isMesh)m.userData.pickRoot=g;});};add.group=g;
+  add.finish=()=>{officeParts(g,parts);g.traverse(m=>{if(m.isMesh){m.userData.pickRoot=g;if(SOFT)m.visible=false;}});   // 柔和風：原 3D 椅子的網格藏起來（仍可點選、可入座），改貼手繪椅圖
+    if(SOFT){const seat=g.userData.pick.seat,back=face==='N'||face==='W',sp=softSprite(kind+(back?'_back':'_front'),x,z,face==='E'||face==='W',0,.2);seat.soft=sp;}};add.group=g;
   return add;
 }
 function chairFabric(g,w,h,y,z){officeDecal(g,'chair-fabric',w,h,0,y,z,0,0,(c,W,H)=>{
   c.fillStyle='#3b3f47';c.fillRect(0,0,W,H);c.strokeStyle='#8c98ad';c.lineWidth=2;c.setLineDash([3,5]);c.strokeRect(12,10,W-24,H-20);c.globalAlpha=.2;for(let y=20;y<H-15;y+=8)c.fillRect(18,y,W-36,1);
 });}
 function chair3d(x, z, face){   // 會議椅：炭灰軟墊、金屬框架，尺寸與座位不變
-  const add=chairBuilder(x,z,face), W=OFFICE;
+  const add=chairBuilder(x,z,face,'meet'), W=OFFICE;
   add(.52,.06,.5,W.slate,0,.44,0);add(.52,.42,.05,W.coal,0,.52,-.23);
   for(const sx of [-1,1])for(const sz of [-1,1])add(.05,.44,.05,W.metal,sx*.22,0,sz*.21);
   for(const sx of [-1,1]){
@@ -1406,7 +1409,7 @@ function chair3d(x, z, face){   // 會議椅：炭灰軟墊、金屬框架，尺
   chairFabric(add.group,.44,.3,.75,-.201);add.finish();
 }
 function officeChair3d(x, z, face){   // 五爪基座與橫軸腳輪；每張椅依顏色合併，腳輪 instancing
-  const add=chairBuilder(x,z,face), W=OFFICE,g=add.group;
+  const add=chairBuilder(x,z,face,'office'), W=OFFICE,g=add.group;
   add(.64,.1,.6,W.slate,0,.5,0);add(.62,.64,.1,W.coal,0,.6,-.3);
   add(.48,.1,.045,W.slate,0,.67,-.226);
   for(const sx of [-1,1]){add(.08,.06,.42,W.coal,sx*.36,.8,-.02);add(.06,.22,.06,W.metal,sx*.36,.6,0);}
@@ -2135,7 +2138,7 @@ function syncEmptyDesks(){   // 沒人坐的辦公桌：和大家一樣照上下
   for (const k of deskCells) {
     if (owned.has(k)) continue;
     let seat = null, bd = 3; for (const st of chairSeats) { if (st.kind || st.by) continue; const d = Math.hypot(st.x - k.x, st.z - k.z); if (d < bd) { bd = d; seat = st; } }
-    if (seat) { seat.hidden = off; seat.group.visible = !off; }
+    if (seat) { seat.hidden = off; seat.group.visible = !off; if (seat.soft) seat.soft.visible = !off; }
     k.items.forEach(m => { m.visible = !off; }); k.top.material.color.setHex(off ? 0x8d949b : k.color);
     if (off) iconSprite(k, 'power'); else if (k.icon) k.icon.visible = false;
   }
@@ -2715,7 +2718,7 @@ function stationFx(c, dt){
     const {seat, cell} = stn, ok = !away || !cell || iconSprite(cell, symOf[c.status] || 'person');
     if (away && cell && cell.icon) { cell.icon.userData.pick = {kind:'char', c, desk:true}; if (!cell.icon.userData.pickable) { cell.icon.userData.pickable = true; pickables.push(cell.icon); } }
     if (ok) {
-      c.stnKey = key; seat.hidden = away; seat.group.visible = !away;
+      c.stnKey = key; seat.hidden = away; seat.group.visible = !away; if (seat.soft) seat.soft.visible = !away;
       if (cell) { cell.items.forEach(m => { m.visible = !away; }); cell.top.material.color.setHex(away ? 0x8d949b : cell.color); if (!away && cell.icon) cell.icon.visible = false; }
     }
   }
