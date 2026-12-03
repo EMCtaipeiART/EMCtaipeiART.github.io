@@ -5433,8 +5433,8 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       }
       function buildDeck(t){
         const d=[],row=annLatest(),design=t.items.filter(i=>i.topic==='design'),tech=t.items.filter(i=>i.topic!=='design'),tips=[...t.tips].sort(()=>Math.random()-.5);
-        if(row)d.push({tag:'最新公告',text:String(row['公告標題']||row['公告版本']||'').slice(0,60),act:'ann'});
         {const pr=lunchPromo();if(pr)d.push({tag:pr.tag,text:pr.text,src:pr.src,link:pr.link})}
+        if(row)d.push({tag:'最新公告',text:String(row['公告標題']||row['公告版本']||'').slice(0,60),act:'ann'});
         (t.updates||[]).slice(0,2).forEach(u=>d.push({tag:'系統更新',text:String(u).slice(0,70),act:'chat'}));
         const n=Math.max(design.length,tech.length,tips.length);
         for(let i=0;i<n;i++){
@@ -5478,8 +5478,8 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       /* 候選主題（依優先順序）：未讀公告（首頁提示條沒顯示時）→ 設計新聞 → 系統更新 → 科技新聞 */
       function topicCandidates(t){
         const row=annLatest(),cands=[],annBar=document.getElementById('annBar');
-        if(row&&!annRead(row)&&(!annBar||annBar.hidden))cands.push({id:'ann:'+String(row['公告版本']||''),tag:'最新公告',text:String(row['公告標題']||row['公告版本']||'').slice(0,60),act:'ann'});
         {const pr=lunchPromo();if(pr)cands.push({id:pr.id,tag:pr.tag,text:pr.text,src:pr.src,link:pr.link})}
+        if(row&&!annRead(row)&&(!annBar||annBar.hidden))cands.push({id:'ann:'+String(row['公告版本']||''),tag:'最新公告',text:String(row['公告標題']||row['公告版本']||'').slice(0,60),act:'ann'});
         t.items.filter(i=>i.topic==='design').forEach(i=>cands.push({id:'n:'+(i.link||i.title),tag:'設計新聞',text:i.title,src:i.source,link:i.link}));
         (t.updates||[]).slice(0,2).forEach(u=>cands.push({id:'u:'+u,tag:'系統更新',text:String(u).slice(0,70),act:'chat'}));
         t.items.filter(i=>i.topic!=='design').forEach(i=>cands.push({id:'n:'+(i.link||i.title),tag:'科技新聞',text:i.title,src:i.source,link:i.link}));
