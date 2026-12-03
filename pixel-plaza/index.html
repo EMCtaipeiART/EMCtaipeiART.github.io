@@ -593,7 +593,7 @@ renderer.shadowMap.enabled = !FLAT; renderer.shadowMap.type = THREE.PCFSoftShado
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xdde5ee);
-const camera = new THREE.PerspectiveCamera(45, 1, .1, 120);
+const camera = new THREE.PerspectiveCamera(SOFT ? 24 : 45, 1, .1, 160);
 
 const hemiLight = new THREE.HemisphereLight(0xf2f6ff, 0xb9c2d2, FLAT ? 2 : .62); scene.add(hemiLight);   // 中性偏冷的環境補光（不偏黃）；對比留給主光與陰影
 // 主光（左上前方的暖白光）：投柔邊陰影，位置跟著畫面中心走，陰影貼圖只涵蓋可視範圍
@@ -1399,7 +1399,7 @@ function officeChair3d(x, z, face){   // 五爪基座與橫軸腳輪；每張椅
   g.add(wheels,edges);chairFabric(g,.5,.46,.98,-.246);add.finish();
 }
 // ---- 像素風 3D 物件 ----
-const OUT_T = .011, HULL_LAYER = 1, outlineMat = new THREE.MeshBasicMaterial({color:0x232830, side:THREE.BackSide});   // 外框粗細（世界單位）；外框物件放在 layer 1
+const OUT_T = .011, HULL_LAYER = 1, outlineMat = new THREE.MeshBasicMaterial({color:SOFT ? 0x7a5333 : 0x232830, side:THREE.BackSide});   // 外框粗細（世界單位）；外框物件放在 layer 1
 function hull(parent, w, h, d, px, py, pz, t = OUT_T){ const m = new THREE.Mesh(new THREE.BoxGeometry(w + 2 * t, h + 2 * t, d + 2 * t), outlineMat); m.position.set(px, py, pz); m.layers.set(HULL_LAYER); parent.add(m); return m; }
 const rbCache = new Map();
 function roundedGeo(w, h, d){   // 倒圓角的方塊（桌板、櫃體邊角有一點弧度，比較有質感）；太薄的零件維持方塊
@@ -2871,7 +2871,7 @@ function updateSprite(c, dt){
 
 // ---------- 輸入 ----------
 const keys = {};
-addEventListener('keydown', e => { if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return; if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) camYaw = 0; });
+addEventListener('keydown', e => { if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return; if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) camYaw = SOFT ? Math.PI / 4 : 0; });
 addEventListener('keydown', e => { if (e.target && e.target.tagName === 'INPUT') return; keys[e.code] = true; });   // 在輸入框打字（貓取名）不要讓角色跟著走
 addEventListener('keyup', e => keys[e.code] = false);
 const joy = {x:0, y:0};
@@ -2897,8 +2897,8 @@ renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
 renderer.domElement.addEventListener('pointerdown', e => { if (player && e.button === 2) { rotDrag = {x:e.clientX}; try { renderer.domElement.setPointerCapture(e.pointerId); } catch (err) {} renderer.domElement.style.cursor = 'grabbing'; return; } if (player) { if (e.pointerType === 'mouse' && e.button === 0 && !pickHitAt(e)) { rotDrag = {x:e.clientX}; try { renderer.domElement.setPointerCapture(e.pointerId); } catch (err) {} } onPick(e); return; } guestDrag = {x:e.clientX, y:e.clientY, moved:false}; try { renderer.domElement.setPointerCapture(e.pointerId); } catch (err) {} });
 renderer.domElement.addEventListener('pointermove', e => { if (rotDrag) { camYaw -= (e.movementX || 0) * .006; return; } if (player || !guestDrag || !(e.buttons & 1)) return; const dx = e.clientX - guestDrag.x, dy = e.clientY - guestDrag.y; if (!guestDrag.moved && Math.hypot(dx, dy) < 5) return; guestDrag.moved = true; guestAt.x -= (e.movementX || 0) * .045; guestAt.z -= (e.movementY || 0) * .07; guestClamp(); renderer.domElement.style.cursor = 'grabbing'; });
 renderer.domElement.addEventListener('pointerup', e => { if (rotDrag) { rotDrag = null; renderer.domElement.style.cursor = ''; return; } if (player || !guestDrag) return; const was = guestDrag; guestDrag = null; renderer.domElement.style.cursor = ''; if (!was.moved) onPick(e); });
-let camZoom = 1, camYaw = 0;   // camYaw：鏡頭繞人物旋轉的角度（右鍵拖曳／Q、E／手機兩指橫向滑動），0＝原本從南邊往北看
-const camOff = (h = 10.9, d = 12.2) => ({x:Math.sin(camYaw) * d, y:h, z:Math.cos(camYaw) * d});
+let camZoom = 1, camYaw = SOFT ? Math.PI / 4 : 0;   // camYaw：鏡頭繞人物旋轉的角度（右鍵拖曳／Q、E／手機兩指橫向滑動），0＝原本從南邊往北看
+const camOff = (h = 10.9, d = 12.2) => SOFT ? {x:Math.sin(camYaw) * d * 1.9, y:d * 1.9 * .78, z:Math.cos(camYaw) * d * 1.9} : {x:Math.sin(camYaw) * d, y:h, z:Math.cos(camYaw) * d};   // 柔和風：等角（斜 45°）、拉遠＋窄視角，接近參考圖的角度
 // 手機雙指縮放：兩指張開＝拉近、捏合＝拉遠（和滾輪同一個 camZoom）；第二根手指落下時取消第一指已設的走路目標
 const touches = new Map(); let pinch = null;
 const pinchCx = () => { const v = [...touches.values()]; return v.reduce((a, t) => a + t.x, 0) / (v.length || 1); };
@@ -3011,7 +3011,7 @@ function moveChar(c, dir, speed, dt){
 // 以最近鄰放大後只把黑色格子疊回高清畫面——轉角就會是一格一格的像素色塊。復古模式（?px=1）直接畫外框。
 const BLOCK = 3;                          // 外框像素格大小（CSS 像素）
 const PIXEL_OUTLINE = HD && new URLSearchParams(location.search).get('outline') === 'px';   // 預設：平滑黑線直接畫在畫面上；?outline=px：像素色塊黑線
-if (!PIXEL_OUTLINE && !SOFT) camera.layers.enable(HULL_LAYER);
+if (!PIXEL_OUTLINE) camera.layers.enable(HULL_LAYER);
 const maskWhite = new THREE.MeshBasicMaterial({color:0xffffff});
 const compScene = new THREE.Scene(), compCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const compMat = new THREE.ShaderMaterial({uniforms:{t:{value:null}}, depthTest:false, depthWrite:false,
