@@ -238,3 +238,8 @@
 ## 柔和圓潤風預覽 `?style=soft`（2026-12-03）
 - 網址加 `?style=soft`（可與 `?as=名字` 併用）開啟：外框改咖啡色 `0x7a5333`（`outlineMat`）、地板換暖奶油色、燈光偏暖、方塊倒角放大（`roundedGeo`）、鏡頭改等角（`camYaw` 預設 45°、窄視角 24°、拉遠，見 `camOff`；按 R 回到 45°）。預設畫風完全不變。旗標常數 `SOFT`。
 - 目前只是第一步：藍色辦公桌（指定色）、人物／寵物自帶的描邊、聖誕積雪都還沒改。要正式改版再逐項處理並同步 `UI-SPEC.md`。
+
+### 柔和風：AI 手繪家具圖片（2026-12-03）
+- `?style=soft` 下，辦公桌改成 `assets/soft/*.webp` 的手繪圖（Higgsfield GPT Image 2.6 生成，透明背景、咖啡色線條、藍色桌）；地板也換成 `floor.webp`。鏡頭鎖定等角 45°（`updateBillboards` 內強制 `camYaw`），圖片直立朝向鏡頭（`softSprite()`、`softSprites[]`、`SOFT_STRETCH` 抵消俯視縮短），`alphaTest` 讓人物仍會被正確遮住。
+- 實作：`deskBlock3d` 在柔和風下把原方塊桌、螢幕、桌腳 `visible=false`（碰撞 `rects` 不變），每格改放一張圖（筆電桌 `desk1`、螢幕桌 `desk2`，下排鏡射）。椅子、盆栽、書櫃、矮櫃、柵欄圖（`chair/plant/shelf/cabinet/fence`）已生成放在資料夾，尚未接進場景。
+- 圖片是第一批試做（8 張，花約 14 點）；之後新增家具都用同樣風格提示詞（等角 2:1、柔和手繪、咖啡色 `#7a5333` 線條、透明背景）。
