@@ -586,6 +586,7 @@ const url = n => cloudChars[n] ? CHAR_API + '/' + encodeURIComponent(n) + '/' + 
 
 
 if (PIXEL_MODE) document.documentElement.classList.add('px');
+const SOFT = /[?&]style=soft/.test(location.search);   // ?style=soft：柔和圓潤風預覽（無黑外框、暖色、大圓角），不影響預設畫風
 const FLAT = /[?&]flat=1/.test(location.search);   // ?flat=1：關掉材質與陰影（除錯、低階裝置用）
 const renderer = new THREE.WebGLRenderer({antialias:HD});
 renderer.shadowMap.enabled = !FLAT; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -692,7 +693,7 @@ const SEATS = {Leona:[0,2,0,'top'],Amber:[0,2,1,'top'],Noise:[0,2,2,'top'],Anna:
 const FLOOR_X0 = -3, FLOOR_X1 = 1201 * U + 3, FLOOR_Z0 = -100 * U, FLOOR_Z1 = 1560 * U + 3;
 // 地板：近白的拋光大方磚，磚縫很淡；材質帶反光（見下方 MeshStandardMaterial）
 function paintFloor(g, dark){
-  const a = dark ? '#464180' : '#dfe4ea', b = dark ? '#3d3972' : '#d3d9e1', joint = dark ? 'rgba(10,8,30,.55)' : 'rgba(110,125,150,.16)';
+  const a = dark ? '#464180' : SOFT ? '#f8ead0' : '#dfe4ea', b = dark ? '#3d3972' : SOFT ? '#f1dfbd' : '#d3d9e1', joint = dark ? 'rgba(10,8,30,.55)' : SOFT ? 'rgba(170,130,80,.2)' : 'rgba(110,125,150,.16)';
   for (let ty = 0; ty < 2; ty++) for (let tx = 0; tx < 2; tx++) { g.fillStyle = (tx + ty) % 2 ? b : a; g.fillRect(tx * 32, ty * 32, 32, 32); }
   g.fillStyle = joint; g.fillRect(0, 0, 64, 1); g.fillRect(0, 32, 64, 1); g.fillRect(0, 0, 1, 64); g.fillRect(32, 0, 1, 64);
 }
@@ -771,8 +772,8 @@ function applyTheme(t){
   for (const m of neonOnly) m.visible = dark;
   for (const hook of themeHooks) hook(dark);
   multiverse.theme(dark);
-  hemiLight.color.set(dark ? 0x9fdcff : 0xf2f6ff); hemiLight.groundColor.set(dark ? 0xc45ae0 : 0xb9c2d2); hemiLight.intensity = (FLAT ? 2 : .62) * (dark ? 1.75 : 1);
-  sun.intensity = (FLAT ? 0 : 2.1) * (dark ? .95 : 1); sun.color.set(dark ? 0xffc4f2 : 0xffffff);
+  hemiLight.color.set(dark ? 0x9fdcff : SOFT ? 0xfff3df : 0xf2f6ff); hemiLight.groundColor.set(dark ? 0xc45ae0 : SOFT ? 0xe8cfa6 : 0xb9c2d2); hemiLight.intensity = (FLAT ? 2 : .62) * (dark ? 1.75 : 1);
+  sun.intensity = (FLAT ? 0 : 2.1) * (dark ? .95 : 1); sun.color.set(dark ? 0xffc4f2 : SOFT ? 0xfff0d6 : 0xffffff);
   document.documentElement.dataset.plazaTheme = dark ? 'dark' : 'light';
 }
 try { themeNow = localStorage.getItem('designRequestThemeV1') === 'dark' ? 'dark' : 'light'; } catch (e) {}
@@ -1403,7 +1404,7 @@ function hull(parent, w, h, d, px, py, pz, t = OUT_T){ const m = new THREE.Mesh(
 const rbCache = new Map();
 function roundedGeo(w, h, d){   // 倒圓角的方塊（桌板、櫃體邊角有一點弧度，比較有質感）；太薄的零件維持方塊
   const k = [w, h, d].map(v => v.toFixed(3)).join(); let g = rbCache.get(k);
-  if (!g) { const r = Math.min(.035, Math.min(w, h, d) / 2 - .002); g = !FLAT && r > .008 ? new RoundedBoxGeometry(w, h, d, 2, r) : new THREE.BoxGeometry(w, h, d); rbCache.set(k, g); }
+  if (!g) { const r = Math.min(SOFT ? .1 : .035, Math.min(w, h, d) / 2 - .002); g = !FLAT && r > .008 ? new RoundedBoxGeometry(w, h, d, SOFT ? 4 : 2, r) : new THREE.BoxGeometry(w, h, d); rbCache.set(k, g); }
   return g;
 }
 function pbox(w, h, d, color, x, y, z, edge = true){
@@ -3010,7 +3011,7 @@ function moveChar(c, dir, speed, dt){
 // 以最近鄰放大後只把黑色格子疊回高清畫面——轉角就會是一格一格的像素色塊。復古模式（?px=1）直接畫外框。
 const BLOCK = 3;                          // 外框像素格大小（CSS 像素）
 const PIXEL_OUTLINE = HD && new URLSearchParams(location.search).get('outline') === 'px';   // 預設：平滑黑線直接畫在畫面上；?outline=px：像素色塊黑線
-if (!PIXEL_OUTLINE) camera.layers.enable(HULL_LAYER);
+if (!PIXEL_OUTLINE && !SOFT) camera.layers.enable(HULL_LAYER);
 const maskWhite = new THREE.MeshBasicMaterial({color:0xffffff});
 const compScene = new THREE.Scene(), compCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const compMat = new THREE.ShaderMaterial({uniforms:{t:{value:null}}, depthTest:false, depthWrite:false,

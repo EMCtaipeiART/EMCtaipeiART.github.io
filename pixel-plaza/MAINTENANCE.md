@@ -234,3 +234,7 @@
 - `/relay`（`worker/src/pixel-relay.ts`，Durable Object `pixel-wnam`）：位置、跳舞、升級特效，只轉發不寫資料。放在美西是因為台灣連線入口常在聖荷西（`/cdn-cgi/trace` 的 `colo=SJC`），放亞洲要多跑兩趟太平洋。若公司網路改成從亞洲入口進來（colo=TPE／HKG 等），要把轉送站改回亞洲（換一個物件名稱＋`locationHint:'apac'`）。
 - 身分：hello 帶登入 token，由 `pixelRelayIdentify` 確認（帳號、姓名、顯示名、座位帳號任一相符）。沒通過就退回 HTTP（延遲約 1 秒以上）。
 
+
+## 柔和圓潤風預覽 `?style=soft`（2026-12-03）
+- 網址加 `?style=soft`（可與 `?as=名字` 併用）開啟：不畫黑外框（相機不啟用 `HULL_LAYER`）、地板換暖奶油色、燈光偏暖、方塊倒角放大（`roundedGeo`）。預設畫風完全不變。旗標常數 `SOFT`。
+- 目前只是第一步：藍色辦公桌（指定色）、人物／寵物自帶的描邊、聖誕積雪都還沒改。要正式改版再逐項處理並同步 `UI-SPEC.md`。
