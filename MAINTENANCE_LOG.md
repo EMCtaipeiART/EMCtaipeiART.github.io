@@ -4943,3 +4943,6 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 
 ## 2026-12-03 小幫手視窗：「辦公室翻身記」右側新增「午餐探險隊」按鈕
 - 寵物小幫手聊天視窗底部原本只有一顆橘色「辦公室翻身記」，現在改成並排兩顆，右邊是綠色「午餐探險隊」（帶登入資訊開 map.emc-art.com，做法同左側選單「午餐地圖」）。`site.js`（`lunchUrl()`、`.as-links`）、`site.css`。
+
+## 2026-12-03 午餐探險隊回饋改用專屬金鑰 LUNCH_SERVICE_KEY
+- `COIN_SERVICE_KEY` 設好後看不到內容，且服裝生成器也在用。`lunchReward` 另外接受 `LUNCH_SERVICE_KEY`（午餐探險隊專用、自行產生隨機字串），舊金鑰仍可用。未加入 `secrets.required`，沒設也不會讓部署失敗。

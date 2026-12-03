@@ -4087,7 +4087,9 @@ export class DatabaseCoordinator extends DurableObject<Env> {
    * 每個項目一個 ref（lunch:<visitId>:rate／comment／photo:<照片id>），同一個項目不會重複給，刪除重寫也不會再領。
    */
   private async lunchReward(payload: ApiPayload, database: DatabaseSnapshot): Promise<ApiResult> {
-    this.coinServiceAuthorized(payload);
+    // 午餐探險隊可用專屬的 LUNCH_SERVICE_KEY（與服裝生成器的 COIN_SERVICE_KEY 分開）；舊的 COIN_SERVICE_KEY 也接受
+    const lunchKey = text((this.env as unknown as { LUNCH_SERVICE_KEY?: string }).LUNCH_SERVICE_KEY);
+    if (!(lunchKey && safeEqual(text(payload.serviceKey), lunchKey))) this.coinServiceAuthorized(payload);
     const account = text(payload.account).toLowerCase();
     const visitId = text(payload.visitId);
     const reportKey = text(payload.reportKey);
