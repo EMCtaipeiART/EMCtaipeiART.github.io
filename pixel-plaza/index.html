@@ -1299,13 +1299,13 @@ function cabinet3d(x, z, w, d, h = 1.6){   // 炭灰工具櫃：抽屜在右側�
   rects.push([I(x), I(z), I(x + w), I(z + d)]);
 }
 // ---- 柔和風（?style=soft）：把家具換成 AI 手繪圖片（assets/soft/），鏡頭固定等角、圖片直立朝向鏡頭、有透明邊緣所以人物仍會被正確遮住 ----
-const SOFT_ASPECT = {desk1:1, desk2:512 / 340, chair:508 / 512, plant:1, shelf:340 / 512, cabinet:512 / 340, fence:512 / 340};
-const softSprites = [], softTexCache = new Map();
+const SOFT_ASPECT = {desk:1.497, imac_off:1, imac_on:1, imac_back:1, laptop_off:1, laptop_on:.998, laptop_back:1.002, chair:508 / 512, plant:1, shelf:340 / 512, cabinet:512 / 340, fence:512 / 340};
+const softSprites = [], softTexCache = new Map(), softScreens = [];
 function softTex(name){ if (!softTexCache.has(name)) { const t = new THREE.TextureLoader().load('assets/soft/' + name + '.webp'); t.colorSpace = THREE.SRGBColorSpace; softTexCache.set(name, t); } return softTexCache.get(name); }
-function softSprite(name, w, x, z, back = .5, flip = false){   // w＝圖片在畫面上的寬（世界單位）；(x,z)＝地面中心；back＝往鏡頭方向挪多少（圖片底邊落在物件前緣）
+function softSprite(name, w, x, z, back = .5, flip = false, y0 = 0){   // w＝圖片在畫面上的寬（世界單位）；(x,z)＝地面中心；back＝往鏡頭方向挪多少（圖片底邊落在物件前緣）
   const h = w / SOFT_ASPECT[name], m = new THREE.Mesh(new THREE.PlaneGeometry(flip ? -w : w, h), new THREE.MeshBasicMaterial({map:softTex(name), alphaTest:.45, side:THREE.DoubleSide}));
-  m.userData.softH = h; m.userData.softBase = new THREE.Vector3(x + Math.sin(Math.PI / 4) * back, 0, z + Math.cos(Math.PI / 4) * back); m.userData.noMask = true; m.castShadow = false;
-  m.position.set(m.userData.softBase.x, h * SOFT_STRETCH / 2, m.userData.softBase.z); scene.add(m); softSprites.push(m); return m;
+  m.userData.softH = h; m.userData.softBase = new THREE.Vector3(x + Math.sin(Math.PI / 4) * back, y0, z + Math.cos(Math.PI / 4) * back); m.userData.noMask = true; m.castShadow = false;
+  m.position.set(m.userData.softBase.x, y0 + h * SOFT_STRETCH / 2, m.userData.softBase.z); scene.add(m); softSprites.push(m); return m;
 }
 // 整塊辦公桌：cols 欄 × 2 排（上排人坐北側、螢幕朝北；下排人坐南側、螢幕朝南），桌腳在外緣與欄界
 const deskCells = [], screens = [];   // screens：每台筆電／螢幕的畫面（有人坐著才亮起工作畫面）
@@ -1318,7 +1318,14 @@ function workScreenTex(){   // 像素風「工作中」畫面：炭灰標題列�
   g.fillStyle = '#8c98ad'; g.fillRect(46, 6, 14, 12); g.fillStyle = '#3b3f47'; g.fillRect(46, 21, 14, 8); g.fillStyle = '#159e31'; g.fillRect(46, 32, 6, 4);
   workTex = new THREE.CanvasTexture(c); workTex.magFilter = workTex.minFilter = THREE.NearestFilter; workTex.generateMipmaps = false; workTex.colorSpace = THREE.SRGBColorSpace; return workTex;
 }
+function syncSoftScreens(){   // 柔和風：椅子上有人，該格電腦換成「螢幕亮」的圖
+  for (const sc of softScreens) {
+    let on = false; for (const st of chairSeats) { if (!st.by || st.kind) continue; if (Math.abs(st.x - sc.x) < .9 && Math.hypot(st.x - sc.x, st.z - sc.z) < 2.4 && (st.z - sc.z) * sc.dir > 0) { on = true; break; } }
+    if (sc.on === on) continue; sc.on = on; sc.mesh.material.map = softTex(sc.dev + (on ? '_on' : '_off')); sc.mesh.material.needsUpdate = true;
+  }
+}
 function syncScreens(){   // 椅子上有人（離這台螢幕最近的座位）→ 亮起工作畫面；沒人就是黑屏
+  if (softScreens.length) syncSoftScreens();
   for (const sc of screens) {
     const sx = sc.mesh.position.x, sz = sc.mesh.position.z; let on = false; for (const st of chairSeats) { if (!st.by || st.kind) continue; if (Math.abs(st.x - sx) < .9 && Math.hypot(st.x - sx, st.z - sz) < 2.4 && (st.z - sz) * sc.dir > 0) { on = true; break; } }
     if (sc.on === on) continue; sc.on = on;
@@ -1348,9 +1355,15 @@ function deskBlock3d(x0, top, cols, color, kind, miniDesk){
   for (let k = 0; k <= cols; k++) for (const z of zs) legs.push([.12,.83,.12,OFFICE.metal,I(lx(k)) + (k === 0 ? .1 : k === cols ? -.1 : 0) - frame.position.x,.415,I(z) - frame.position.z]);
   officeParts(frame, legs);
   rects.push([I(x0), I(top - 6), I(x0 + W * cols), I(top + D * 2)]);   // 北緣原本內縮 16px，人走到桌子北側會身體吃進桌面
-  if (SOFT) {   // 柔和風：藏起方塊桌、螢幕、桌腳，每格換成一張手繪桌圖
+  if (SOFT && color === 0x1d4ba0) {   // 柔和風：深藍桌組（沿用 3D 配色）藏起方塊桌、螢幕、桌腳，改放手繪桌面＋電腦；其他顏色的桌子先維持原樣
     for (const ch of scene.children.slice(nStart)) ch.visible = false;
-    for (let r = 0; r < 2; r++) for (let c = 0; c < cols; c++) softSprite(kind === 'laptop' ? 'desk1' : 'desk2', kind === 'laptop' ? 2.9 : 3.5, I(x0 + W * c + W / 2), I(top + D * r + D / 2), .3, r === 1);
+    for (let r = 0; r < 2; r++) for (let c = 0; c < cols; c++) {
+      const cx = I(x0 + W * c + W / 2), cz = I(top + D * r + D / 2), dir = r === 0 ? -1 : 1, mz = cz - dir * D * .12 * U;
+      softSprite('desk', 3.9, cx, cz, .2, true);   // 手繪圖的長邊是左下→右上，場景桌子長邊在 x 軸（左上→右下），所以鏡射
+      const dev = kind === 'imac' ? 'imac' : 'laptop';
+      if (dir < 0) softSprite(dev + '_back', 1.5, cx, mz, .55, false, .95);   // 上排：螢幕朝北、背對鏡頭，只看得到機背
+      else { const sp = softSprite(dev + '_off', 1.5, cx, mz, .55, false, .95); softScreens.push({mesh:sp, dev, x:cx, z:mz, dir, on:false}); }   // 下排：螢幕朝南面對鏡頭，有人坐才亮
+    }
   }
 }
 function laptop3d(x, z, dir){   // 黑色筆電：dir = 螢幕朝向（-1 朝北、1 朝南）；螢幕在遠離使用者的一側、微微後仰
