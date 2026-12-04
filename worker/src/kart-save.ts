@@ -28,7 +28,7 @@ export function cleanKartSave(raw: unknown): KartSave {
     skins, skin: skins.includes(String(r.skin)) ? String(r.skin) : 'def',
     st: { races: int(r.st?.races, 0, 1e6), wins: int(r.st?.wins, 0, 1e6), hits: int(r.st?.hits, 0, 1e7), earned: int(r.st?.earned, 0, 1e8), best: int(r.st?.best, 0, 9_999_999), drift: int(r.st?.drift, 0, 1e10) },
     m: { d: day(r.m?.d), p: prog, done }, dw: day(r.dw), hist,
-    ...(/^[a-z0-9]{6,24}$/.test(String(r.gold?.id)) ? { gold: { id: String(r.gold.id), earn: int(r.gold.earn, 0, 1e8), spend: int(r.gold.spend, 0, 1e8), shown: int(r.gold.shown, 0, 1e8), first: int(r.gold.first, 0, 1e8) } } : {}),
+    ...(typeof r.gold?.id === 'string' && /^[a-z0-9]{6,24}$/.test(r.gold.id) ? { gold: { id: String(r.gold.id), earn: int(r.gold.earn, 0, 1e8), spend: int(r.gold.spend, 0, 1e8), shown: int(r.gold.shown, 0, 1e8), first: int(r.gold.first, 0, 1e8) } } : {}),   // 沒有 gold 時不能用 String()："undefined" 也會通過格式檢查
   };
 }
 
