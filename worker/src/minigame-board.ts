@@ -258,7 +258,7 @@ export class MinigameBoard extends DurableObject<Env> {
       if (elapsed < COUNTDOWN_SECS + verdict.endT - 2) return reject(422, 'too-fast-real-time');
       this.sql().exec('INSERT INTO scores (run_id, game, day, device, score, at, account) VALUES (?, ?, ?, ?, ?, ?, ?)', runId, run.game, run.day, device, verdict.score, now, run.account);
       this.sql().exec('UPDATE runs SET used = 1, status = \'ok\', score = ? WHERE run_id = ?', verdict.score, runId);
-      return reply(200, { ok: true, score: verdict.score, detail: verdict.detail, ...this.standing(run.game, run.day, device, verdict.score, run.account) });
+      return reply(200, { ok: true, score: verdict.score, detail: verdict.detail, ...this.standing(run.game, run.day, device, verdict.score, run.account), ...(run.account ? { goldFor: { holder: run.account, game: run.game, ref: runId } } : {}) });
     });
   }
 

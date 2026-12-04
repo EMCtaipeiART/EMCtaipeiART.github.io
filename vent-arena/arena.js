@@ -129,7 +129,7 @@
  let lastSent={id:0,score:0};
  function submitScore(){
   if(!state.score||(lastSent.id===roundId&&lastSent.score===state.score))return;lastSent={id:roundId,score:state.score};
-  try{fetch(RANK_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action:'ventArenaScore',token:viewer.token,roundId:String(roundId),score:state.score,mode:state.mode,kos:state.kos}),cache:'no-store'}).catch(()=>{});}catch(error){}
+  try{fetch(RANK_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action:'ventArenaScore',token:viewer.token,roundId:String(roundId),score:state.score,mode:state.mode,kos:state.kos}),cache:'no-store'}).then(r=>r.json()).then(d=>{if(d&&d.gold&&window.GameGold)window.GameGold.show(d.gold);}).catch(()=>{});}catch(error){}
  }
  function recordRound(){if(!state.score)return;rankings=rankings.filter(r=>r.id!==roundId);rankings.push({id:roundId,score:state.score,mode:state.mode,kos:state.kos,name:who()});submitScore();rankings.sort((a,b)=>b.score-a.score);rankings=rankings.slice(0,10);try{localStorage.setItem('emcVentArenaRankV1',JSON.stringify(rankings));}catch{}}
  function paintBoard(items){const list=$('#leaderboard-list');list.replaceChildren();if(!items.length){const li=document.createElement('li');li.textContent='尚無紀錄，來打一局吧！';list.append(li);}items.forEach((r,i)=>{const li=document.createElement('li');const label=document.createElement('span'),score=document.createElement('strong');label.textContent=(i+1)+'. '+r.name+' · '+(r.mode==='timed'?'60秒':'自由');score.textContent=Number(r.score).toLocaleString();li.append(label,score);list.append(li);});}

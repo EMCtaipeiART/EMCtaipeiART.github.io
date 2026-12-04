@@ -94,6 +94,7 @@ h1{margin:0 0 4px;font-size:clamp(28px,7vw,44px);font-weight:900;color:var(--ok)
 </div>
 <div class="ov see" id="end" hidden><div class="card"><h1 id="endT"></h1><p id="endS"></p><p class="note" id="endR"></p><p class="note" id="endC"></p><button class="go" id="againB" type="button">再丟一場</button><div class="row"><button class="pill" id="backB" type="button">回選單</button><button class="pill" id="rankB2" type="button">戰績榜</button></div></div></div>
 <div class="ov" id="rank" hidden><div class="card"><h2>戰績榜</h2><div class="row" id="rtabs"></div><p class="note" id="rnote"></p><div id="rlist"></div><p class="note" id="rme"></p><div class="row"><button class="pill" id="rankX" type="button">關閉</button></div></div></div>
+<script src="../assets/game-gold.js?v=1"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 (() => {
@@ -432,9 +433,9 @@ function record(win) {
   try { localStorage.setItem(REC_KEY, JSON.stringify(r)); } catch (e) {}
   $('endR').textContent = `命中 ${m.hits}/${m.throws}（${pct(m.hits, m.throws)}）・閃掉 ${m.incoming - m.taken}/${m.incoming}・被老闆抓 ${m.caught} 次${faster ? '・刷新最快下班！' : ''}`;
   const say = text => { $('endC').textContent = text; };
-  if (!TOKEN()) { say('登入設計需求系統後，戰績才會上榜（這台裝置的紀錄照存）'); return; }
+  if (!TOKEN()) { say('登入設計需求系統後，戰績才會上榜、也能領遊戲幣（這台裝置的紀錄照存）'); return; }
   say('戰績送出中…');
-  sending = post(m).then(j => say(j.ok ? '已記入戰績榜' : '沒有記入戰績榜：' + (j.error || '請稍後再試'))).catch(() => say('戰績榜暫時連不上，這場只存在這台裝置'));
+  sending = post(m).then(j => { if (j.ok && window.GameGold) GameGold.show(j.gold); say(j.ok ? '已記入戰績榜' : '沒有記入戰績榜：' + (j.error || '請稍後再試')); }).catch(() => say('戰績榜暫時連不上，這場只存在這台裝置'));
 }
 const BOARDS = [
   ['勝場', r => r.games > 0, (a, b) => b.wins - a.wins || a.games - b.games, r => r.wins + ' 勝', r => `${r.games} 場・最長 ${r.bestStreak} 連勝`, ''],

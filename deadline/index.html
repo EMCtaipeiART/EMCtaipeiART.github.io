@@ -109,6 +109,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:720/540;cursor:pointer}
   </div>
   <div class="note">成績由伺服器用同一份題組重算；登入帳號會記在你的名字下，沒登入顯示「未登入」。</div>
 </div>
+<script src="../assets/game-gold.js?v=1"></script>
 <script type="module">
 import { createDeck, pointsForCorrect, WRONG_PENALTY, TYPES } from './engine.js';
 import { createRng, hashString } from './rng.js';
@@ -362,7 +363,7 @@ async function finish() {
   $('endO').hidden = false; $('againB').onclick = start;
   let me = null, rankInfo = null;
   if (runInfo) {
-    try { const r = await post('/submit', { game: GAME, runId: runInfo.runId, device: DEVICE, log: { answers: s.log } }); if (r.j && r.j.ok) { rankInfo = r.j; me = r.j.score; } else $('lb').innerHTML = '<h3><span>成績未通過驗證（' + esc((r.j && r.j.error) || r.status) + '）</span></h3>'; } catch (e) {}
+    try { const r = await post('/submit', { game: GAME, runId: runInfo.runId, device: DEVICE, log: { answers: s.log } }); if (r.j && r.j.ok) { rankInfo = r.j; me = r.j.score; window.GameGold && GameGold.show(r.j.gold); } else $('lb').innerHTML = '<h3><span>成績未通過驗證（' + esc((r.j && r.j.error) || r.status) + '）</span></h3>'; } catch (e) {}
   }
   showBoard('today', rankInfo);
 }

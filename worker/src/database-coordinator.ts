@@ -23,6 +23,7 @@ import {
 import { commitGitHubDatabase, loadGitHubDatabase, loadGitHubDatabaseAtCommit, loadGitHubDataFile, appendAuditFile, loadAuditFile, loadBackupFile, saveBackupFile } from './github-store';
 import { auditActor, diffAudit, maskRecipients, type AuditEntry } from './audit';
 import { DUTY_ATTENDEES, DUTY_ERIC_EMAIL, DUTY_ROOM_EMAIL, dutyEventBody, dutyMeetings, dutyMonthKey, dutyOf, isDutyName, type DutyMeeting, type DutyOverrides } from './duty';
+import { goldFor, goldResult, goldWalletKey, grantGold, readWallet, type GameGoldResult, type GameGoldWallet } from './game-gold';
 import { addMouseTossMatch, MOUSE_TOSS_KEY, mouseTossRows, type MouseTossBoard } from './mouse-toss';
 import { importBoxKey, isSealed, openText, sealText } from './secure-box';
 import { assignCsvUrl, seedAssignments, type Assignment } from './assignments';
@@ -3759,6 +3760,34 @@ export class DatabaseCoordinator extends DurableObject<Env> {
   }
 
   /** 小遊戲排行榜用：把登入 token 換成帳號本人的名字（沒登入或無效回空字串）。名字由伺服器決定，前端傳的暱稱不算。 */
+  /** 發遊戲幣：holder 是 minigameViewer 驗證出的帳號名；target 是這個場次應得的總額，重送不會重複發。 */
+  async gameGoldGrant(holder: string, game: string, target: number, ref: string): Promise<GameGoldResult> {
+    const now = Date.now(), key = goldWalletKey(holder);
+    const wallet = readWallet(await this.ctx.storage.get<GameGoldWallet>(key), now);
+    const awarded = grantGold(wallet, game, target, ref, now);
+    if (awarded > 0) await this.ctx.storage.put(key, wallet);
+    return goldResult(wallet, awarded);
+  }
+
+  /** op:'status' 查自己的遊戲幣；op:'claim' 給沒有伺服器成績的遊戲（對決、足球）回報輸贏。 */
+  private async gameGold(payload: ApiPayload): Promise<ApiResult> {
+    const action = 'gameGold';
+    const holder = await this.minigameViewer(sessionToken(payload));
+    if (!holder) return { ok: false, action, error: '請先登入後才能領遊戲幣', reason: 'TOKEN_EXPIRED' };
+    const now = Date.now(), key = goldWalletKey(holder);
+    const wallet = readWallet(await this.ctx.storage.get<GameGoldWallet>(key), now);
+    if (text(payload.op) !== 'claim') return { ok: true, action, ...goldResult(wallet, 0), log: wallet.log.slice(-20) };
+    const game = text(payload.game), matchId = text(payload.matchId).slice(0, 40);
+    if (!['duel', 'soccer'].includes(game) || !matchId) return { ok: false, action, error: '遊戲資料不正確' };
+    const ref = `${game}:${matchId}`;
+    if (wallet.refs.some(item => item[0] === ref)) return { ok: true, action, ...goldResult(wallet, 0) };
+    if (now - (wallet.lastAt[game] || 0) < 45_000) return { ok: false, action, error: '領得太快了，請稍後再試' };
+    const awarded = grantGold(wallet, game, goldFor(game, { win: payload.win === true }), ref, now);
+    wallet.lastAt[game] = now;
+    await this.ctx.storage.put(key, wallet);
+    return { ok: true, action, ...goldResult(wallet, awarded) };
+  }
+
   async minigameViewer(token: string): Promise<string> {
     if (!token) return '';
     try {
@@ -6226,22 +6255,28 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         if (idx >= 0) { if (score > list[idx].score) list[idx] = entry; else list[idx] = { ...list[idx], name }; } else list.push(entry);
         list.sort((a, b) => b.score - a.score);
         await this.ctx.storage.put('ventArenaRank', list.slice(0, 50));
-        return { ok: true, action, items: await this.ventArenaTop() };
+        // 同一局會分數越打越高、重複送出：遊戲幣只補差額
+        const holder = session && roundId ? await this.minigameViewer(sessionToken(payload)) : '';
+        const gold = holder ? await this.gameGoldGrant(holder, 'vent', goldFor('vent', { score }), 'vent:' + roundId) : undefined;
+        return { ok: true, action, items: await this.ventArenaTop(), ...(gold ? { gold } : {}) };
       }
+      if (action === 'gameGold') return await this.gameGold(payload);
       /* 辦公室丟鼠大賽戰績榜：所有人讀得到；只有登入帳號送得出戰績，名字取自登入身分。 */
       if (action === 'mouseTossRank') {
         const session = await this.sessionFor(payload);
         const user = session ? auditActor(session) : '';
         const board = { ...((await this.ctx.storage.get<MouseTossBoard>(MOUSE_TOSS_KEY)) || {}) };
+        let gold: GameGoldResult | undefined;
         if (text(payload.op) === 'save') {
           if (!user) return { ok: false, action, error: '請先登入後才會記入戰績榜', reason: 'TOKEN_EXPIRED' };
           const error = addMouseTossMatch(board, user, payload, Date.now());
           if (error) return { ok: false, action, error };
           await this.ctx.storage.put(MOUSE_TOSS_KEY, board);
+          gold = await this.gameGoldGrant(await this.minigameViewer(sessionToken(payload)), 'toss', goldFor('toss', { win: payload.win === true, diff: Number(payload.diff) }), 'toss:' + text(payload.matchId).slice(0, 40));
         }
         let hidden: string[] = [];
         try { hidden = hiddenPeopleNames((await this.snapshot()).database); } catch { /* 讀不到就不隱藏 */ }
-        return { ok: true, action, me: user, rows: mouseTossRows(board, hidden) };
+        return { ok: true, action, me: user, rows: mouseTossRows(board, hidden), ...(gold ? { gold } : {}) };
       }
       if (action === 'getPixelHours') return { ok: true, action, config: { ...cleanPixelHours(await this.ctx.storage.get<PixelHours>('pixelHours')) }, defaults: PIXEL_HOURS_DEFAULT, force: pixelForceNow(Date.now()) };
       if (action === 'getHeroConfig') return { ok: true, action, config: (await this.ctx.storage.get<HeroConfig>('heroConfig')) || null };

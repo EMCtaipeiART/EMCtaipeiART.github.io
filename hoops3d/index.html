@@ -114,6 +114,7 @@ header h1 small{display:block;font-size:12px;font-weight:600;color:var(--dim)}
   </div>
   <div class="note">成績由伺服器逐球重放物理重算；登入帳號會記在你的名字下，沒登入顯示「未登入」。</div>
 </div>
+<script src="../assets/game-gold.js?v=1"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script type="module">
 import { GEO, launchVelocity, pointsFor, createBall, stepBall, previewPath, binXAt, makeWindSchedule, windAt, PHASES } from './sim.js';
@@ -348,7 +349,7 @@ async function finish() {
     '<div class="lb" id="lb"><h3><span>今日排行（驗證中…）</span></h3></div><div><button class="pk big" id="againB" type="button">再丟一次</button></div>';
   $('endO').hidden = false; $('againB').onclick = start;
   let info = null;
-  if (runInfo) { try { const r = await post('/submit', { game: GAME, runId: runInfo.runId, device: DEVICE, log: { shots: s.log } }); if (r.j && r.j.ok) info = r.j; else $('lb').innerHTML = '<h3><span>成績未通過驗證（' + esc((r.j && r.j.error) || r.status) + '）</span></h3>'; } catch (e) {} }
+  if (runInfo) { try { const r = await post('/submit', { game: GAME, runId: runInfo.runId, device: DEVICE, log: { shots: s.log } }); if (r.j && r.j.ok) { info = r.j; window.GameGold && GameGold.show(r.j.gold); } else $('lb').innerHTML = '<h3><span>成績未通過驗證（' + esc((r.j && r.j.error) || r.status) + '）</span></h3>'; } catch (e) {} }
   showBoard('today', info);
 }
 const esc = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

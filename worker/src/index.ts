@@ -4,6 +4,7 @@ import { DuelRoom } from './duel-room';
 import { PIXEL_RELAY_NAME, PixelRelay } from './pixel-relay';
 import { HideSeekRoom } from './hide-room';
 import { MinigameBoard } from './minigame-board';
+import { goldFor } from './game-gold';
 import { text } from './model';
 
 export { DatabaseCoordinator, DuelRoom, HideSeekRoom, MinigameBoard, PixelRelay };
@@ -205,6 +206,18 @@ async function handleSiteHost(request: Request, env: Env): Promise<Response> {
   return fetch(request);
 }
 
+type BoardReply = { status: number; body: Record<string, unknown> };
+/** 成績收下之後發遊戲幣；發幣失敗不影響成績本身。 */
+async function withGameGold(env: Env, body: Record<string, unknown>, holder: string, game: string, score: number, ref: string): Promise<Record<string, unknown>> {
+  try {
+    const coord = env.DATABASE_COORDINATOR.getByName('primary', { locationHint: 'apac' }) as DurableObjectStub<DatabaseCoordinator>;
+    return { ...body, gold: await coord.gameGoldGrant(holder, game, goldFor(game, { score }), `${game}:${ref}`) };
+  } catch (error) {
+    console.error(JSON.stringify({ event: 'game-gold-error', message: error instanceof Error ? error.message : String(error) }));
+    return body;
+  }
+}
+
 // 小遊戲排行榜：開票／提交／查榜。內容很小，限制 16 KB；所有判斷都在 MinigameBoard 裡。
 const MINIGAME_MAX_BODY = 16 * 1024;
 async function handleMinigames(request: Request, env: Env): Promise<Response> {
@@ -270,7 +283,10 @@ async function handleMinigames(request: Request, env: Env): Promise<Response> {
         const coord = env.DATABASE_COORDINATOR.getByName('primary', { locationHint: 'apac' }) as DurableObjectStub<DatabaseCoordinator>;
         account = await coord.minigameViewer(body.token);
       }
-      return send(await (env.MINIGAME_BOARD.getByName('expedition', { locationHint: 'apac' }) as DurableObjectStub<MinigameBoard>).expSubmit({ nick: account || '未登入', score: body.score, secs: body.secs, ip: request.headers.get('CF-Connecting-IP') || 'unknown' }));
+      const result = await (env.MINIGAME_BOARD.getByName('expedition', { locationHint: 'apac' }) as DurableObjectStub<MinigameBoard>).expSubmit({ nick: account || '未登入', score: body.score, secs: body.secs, ip: request.headers.get('CF-Connecting-IP') || 'unknown' }) as unknown as BoardReply;
+      if (!account || result.status !== 200) return send(result);
+      // 遠征隊沒有場次編號：同一組分數與時間一天內只發一次
+      return send({ status: 200, body: await withGameGold(env, result.body, account, 'exp', Math.floor(Number(body.score)), `${new Date().toISOString().slice(0, 10)}:${Math.floor(Number(body.score))}:${Math.floor(Number(body.secs))}`) });
     }
     if (path === '/minigames/run') {
       // 有帶登入 token：由主站資料庫驗證出帳號本人的名字，排行榜以帳號為準（跨裝置同一人）
@@ -281,7 +297,9 @@ async function handleMinigames(request: Request, env: Env): Promise<Response> {
       }
       return send(await stubOf(body.game).startRun({ game: body.game, device: body.device, nick: body.nick, account, ip: request.headers.get('CF-Connecting-IP') || 'unknown' }));
     }
-    return send(await stubOf(body.game).submit({ runId: body.runId, device: body.device, log: body.log }));
+    const result = await stubOf(body.game).submit({ runId: body.runId, device: body.device, log: body.log }) as unknown as BoardReply;
+    const { goldFor: owed, ...reply } = result.body as Record<string, unknown> & { goldFor?: { holder: string; game: string; ref: string } };
+    return send({ status: result.status, body: owed ? await withGameGold(env, reply, owed.holder, owed.game, Number(reply.score), owed.ref) : reply });
   } catch (error) {
     console.error(JSON.stringify({ event: 'minigames-error', message: error instanceof Error ? error.message : String(error) }));
     return jsonResponse(request, env, { ok: false, error: 'server-error' }, 500);

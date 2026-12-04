@@ -346,6 +346,7 @@ header{position:fixed;right:8px;bottom:8px;z-index:6;width:auto;gap:6px;flex-wra
   </div>
   <div class="note">對電腦（1 對 1）或連線最多 4 人亂鬥：連線時每個人用自己選的角色，每局最後站著的人得分，先贏 2 局獲勝。</div>
 </div>
+<script src="../assets/game-gold.js?v=1"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 (function () {
@@ -1012,6 +1013,7 @@ function matchEnd() {
   $('menuB').onclick = () => { $('endO').hidden = true; if (net) netLeave(); toMenu(); };
   if (net) $('menuB').textContent = '離開對戰';
   if (won) SFX.win(); else SFX.lose();
+  window.GameGold && GameGold.claim('duel', { win: won });
 }
 function toMenu() { if (net) netLeave(); state = 'menu'; $('startO').hidden = false; $('dhud').hidden = true; $('mpbar').hidden = true; $('cds').hidden = true; $('tctl').hidden = true; setPlaying(false); setBanner('', 0); $('pauseO').hidden = true; paused = false; }
 function showLo() { $('loL').textContent = loText(ME); $('loR').textContent = loText(OP); $('cdA').textContent = '攻擊 左鍵・' + wOf(ME).n; $('cdU').textContent = '大招 R・' + (ULTS[ME.ulk] || ULTS.quake).n; }

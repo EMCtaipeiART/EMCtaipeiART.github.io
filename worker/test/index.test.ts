@@ -1,3 +1,4 @@
+import { goldFor, grantGold, readWallet } from '../src/game-gold';
 import { env } from 'cloudflare:workers';
 import { reset, runInDurableObject, SELF } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6195,6 +6196,40 @@ describe('辦公室丟鼠大賽戰績榜', () => {
     expect(again.rows[0]).toMatchObject({ name: again.me, games: 1, wins: 1, hits: 9, fastest: 42, bestStreak: 1 });
     expect(again.rows[0]).not.toHaveProperty('lastMatch');
     expect(await api({ ...match, matchId: 'm2', token })).toMatchObject({ ok: false });
+  });
+});
+
+describe('遊戲幣', () => {
+  it('needs a login, pays duel/soccer once per match, and shares one wallet with 丟鼠大賽 and 出氣擂台', async () => {
+    expect(await api({ action: 'gameGold' })).toMatchObject({ ok: false, reason: 'TOKEN_EXPIRED' });
+    const token = await login();
+    expect(await api({ action: 'gameGold', token })).toMatchObject({ ok: true, balance: 0, today: 0, cap: 5000 });
+    const claim = { action: 'gameGold', op: 'claim', game: 'duel', matchId: 'd1', win: true, token };
+    expect(await api(claim)).toMatchObject({ ok: true, awarded: 300, balance: 300 });
+    expect(await api(claim)).toMatchObject({ ok: true, awarded: 0, balance: 300 });
+    expect(await api({ ...claim, matchId: 'd2' })).toMatchObject({ ok: false });
+    expect(await api({ ...claim, game: 'soccer', win: false })).toMatchObject({ ok: true, awarded: 80, balance: 380 });
+    expect(await api({ ...claim, game: 'toss', matchId: 'x' })).toMatchObject({ ok: false });
+    expect(await api({ action: 'mouseTossRank', op: 'save', matchId: 'g1', win: true, diff: 2, seconds: 40, throws: 20, hits: 9, incoming: 15, taken: 4, caught: 0, token })).toMatchObject({ ok: true, gold: { awarded: 450, balance: 830 } });
+    expect(await api({ action: 'ventArenaScore', score: 2000, mode: 'free', kos: 1, roundId: 'v1', token })).toMatchObject({ gold: { awarded: 100, balance: 930 } });
+    expect(await api({ action: 'ventArenaScore', score: 4000, mode: 'free', kos: 2, roundId: 'v1', token })).toMatchObject({ gold: { awarded: 100, balance: 1030 } });
+  });
+
+  it('pays a signed-in expedition clear through the minigame route, and nothing for anonymous runs', async () => {
+    const token = await login();
+    const clear = async (body: Record<string, unknown>) => await (await SELF.fetch('https://worker.test/minigames/exp', { method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'text/plain' }, body: JSON.stringify(body) })).json() as Record<string, unknown>;
+    expect(await clear({ score: 9000, secs: 90 })).not.toHaveProperty('gold');
+    expect(await clear({ score: 9000, secs: 90, token })).toMatchObject({ ok: true, gold: { awarded: 500, balance: 500 } });
+    expect(await clear({ score: 9000, secs: 90, token })).toMatchObject({ gold: { awarded: 0, balance: 500 } });
+  });
+
+  it('stops at the daily cap', () => {
+    const now = Date.now(), wallet = readWallet(undefined, now);
+    for (let i = 0; i < 20; i += 1) grantGold(wallet, 'duel', 300, 'r' + i, now);
+    expect(wallet).toMatchObject({ balance: 5000, today: 5000 });
+    expect(goldFor('hoops', { score: 99 })).toBe(0);
+    expect(goldFor('hoops', { score: 9000 })).toBe(400);
+    expect(readWallet(wallet, now + 86_400_000).today).toBe(0);
   });
 });
 

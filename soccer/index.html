@@ -130,6 +130,7 @@ canvas#c3{position:absolute;inset:0;width:100%;height:100%;display:block;touch-a
   </div>
   <div class="ov" id="endO" hidden><div class="card" id="endC"></div></div>
 </div>
+<script src="../assets/game-gold.js?v=1"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 (() => {
@@ -501,7 +502,7 @@ function goal(team) {
 }
 function endMatch() {
   state = 'over'; $('banner').classList.remove('on'); document.documentElement.classList.remove('playing'); SFX.whistle();
-  const w = score[0] > score[1] ? 0 : score[1] > score[0] ? 1 : -1; say(w === -1 ? '比賽結束，平手' : (me && w === me.team) ? '比賽結束，我方獲勝' : '比賽結束，對方獲勝');
+  const w = score[0] > score[1] ? 0 : score[1] > score[0] ? 1 : -1; window.GameGold && GameGold.claim('soccer', { win: !!me && w === me.team }); say(w === -1 ? '比賽結束，平手' : (me && w === me.team) ? '比賽結束，我方獲勝' : '比賽結束，對方獲勝');
   $('endC').innerHTML = '<div class="logo" style="font-size:' + (w < 0 ? 40 : 46) + 'px">' + (w === 0 ? '你們贏了！' : w === 1 ? '輸了…再戰！' : '平手！') + '</div><div class="num" style="font-size:54px;margin-top:10px">' + score[0] + ' : ' + score[1] + '</div>' +
     '<div class="kv"><div><span>我的進球</span><b>' + me.stats.goals + '</b></div><div><span>撲救</span><b>' + stats.saves + '</b></div><div><span>大力推</span><b>' + stats.pushes + '</b></div><div><span>撞飛對手</span><b>' + stats.bumps + '</b></div><div><span>模式</span><b>' + CFG.mode + 'v' + CFG.mode + '</b></div><div><span>難度</span><b>' + ['簡單', '普通', '困難'][CFG.diff] + '</b></div></div>' +
     '<div class="row"><button class="go" id="againB" type="button">再來一場</button><button class="pill" id="menuB" type="button">回選單</button></div>';
