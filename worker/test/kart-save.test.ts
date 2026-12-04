@@ -14,3 +14,13 @@ describe('kart save', () => {
     expect(cleanKartSave({ gold: { id: 'abc123def', earn: 5, spend: 1, shown: 9, first: 0 } }).gold).toEqual({ id: 'abc123def', earn: 5, spend: 1, shown: 9, first: 0 });
   });
 });
+
+describe('kart chairs', () => {
+  it('keeps bought chairs and rejects unknown ones', () => {
+    const s = cleanKartSave({ chairs: ['throne', 'hack', 'throne'], chair: 'throne' });
+    expect(s.chairs).toEqual(['mesh', 'race', 'shell', 'throne']);
+    expect(s.chair).toBe('throne');
+    expect(kartPower(s)).toBe(120);
+    expect(cleanKartSave({ chair: 'rocket' }).chair).toBe('mesh');
+  });
+});

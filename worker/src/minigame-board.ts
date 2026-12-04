@@ -198,13 +198,13 @@ export class MinigameBoard extends DurableObject<Env> {
     if (!nick || nick === '未登入') return reply(200, { ok: true, login: false });
     const old = this.one<{ data: string }>('SELECT data FROM kart_save WHERE account = ?', nick);
     let save = cleanKartSave(req.save);
-    if (old) { try { const o = cleanKartSave(JSON.parse(old.data)); if (o.v > save.v) save = o; } catch { /* 舊資料壞掉就用新的 */ } }
+    if (old) { try { const o = cleanKartSave(JSON.parse(old.data)), mine = save; if (o.v > save.v) save = o; save.chairs = [...new Set([...o.chairs, ...mine.chairs])]; } catch { /* 舊資料壞掉就用新的 */ } }   // 買過的椅子只會增加：舊版頁面存檔不會把它洗掉
     this.sql().exec('INSERT OR REPLACE INTO kart_save (account, data, power, at) VALUES (?, ?, ?, ?)', nick, JSON.stringify(save), kartPower(save), this.clock());
     return reply(200, { ok: true, login: true, nick, save, top: this.kartTop() });
   }
   private kartTop() {
     // 先讀全部存檔再依單場最高甩尾排序（同事人數不多）；舊存檔沒有甩尾紀錄時以戰力排在後面
-    return this.all<{ account: string; data: string }>('SELECT account, data FROM kart_save ORDER BY power DESC, at ASC LIMIT 200').flatMap(r => { try { const s = cleanKartSave(JSON.parse(r.data)); return s.st.races > 0 || kartPower(s) > 100 ? [{ nick: r.account, best: s.st.best, power: kartPower(s), races: s.st.races, wins: s.st.wins, earned: s.st.earned, last: s.hist[0] || null, who: s.who, skin: s.skin, up: [s.up.spd, s.up.acc, s.up.grip, s.up.ram, s.up.arm] }] : []; } catch { return []; } })
+    return this.all<{ account: string; data: string }>('SELECT account, data FROM kart_save ORDER BY power DESC, at ASC LIMIT 200').flatMap(r => { try { const s = cleanKartSave(JSON.parse(r.data)); return s.st.races > 0 || kartPower(s) > 100 ? [{ nick: r.account, best: s.st.best, power: kartPower(s), races: s.st.races, wins: s.st.wins, earned: s.st.earned, last: s.hist[0] || null, who: s.who, skin: s.skin, chair: s.chair, up: [s.up.spd, s.up.acc, s.up.grip, s.up.ram, s.up.arm] }] : []; } catch { return []; } })
       .sort((a, b) => b.best - a.best || b.power - a.power).slice(0, 30).map((r, i) => ({ rank: i + 1, ...r }));
   }
   kartSaveTop(): Reply { return reply(200, { ok: true, top: this.kartTop() }); }
