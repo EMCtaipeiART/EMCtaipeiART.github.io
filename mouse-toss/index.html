@@ -109,7 +109,7 @@ const TAUNTS = ['就這？', '你沒吃飯喔～', '加班加到手軟了嗎？'
 const WINLINE = '還有誰～～～';
 let AC = null; const raw = {}, buf = {};
 const VOL = { throw: .35, hit: .8, box: .6, item: .55, boss: .7, caught: .65, bell: .65, win: .55, who: 1 };
-for (const n of ['throw', 'hit', 'box', 'item', 'boss', 'caught', 'bell', 'win', 't1', 't2', 't3', 't4', 't5', 't6', 't7', 't8', 'who', 'f_t1', 'f_t2', 'f_t3', 'f_t4', 'f_t5', 'f_t6', 'f_t7', 'f_t8', 'f_who']) raw[n] = fetch('audio/' + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null);
+for (const n of ['throw', 'hit', 'box', 'item', 'boss', 'caught', 'bell', 'win', 't1', 't2', 't3', 't4', 't5', 't6', 't7', 't8', 'who', 'f_t1', 'f_t2', 'f_t3', 'f_t4', 'f_t5', 'f_t6', 'f_t7', 'f_t8', 'f_who']) raw[n] = fetch('audio/' + n + '.mp3?v=2').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null);
 function decodeAll() { for (const n in raw) raw[n].then(a => a && AC.decodeAudioData(a.slice(0), b => { const d = b.getChannelData(0); let k = 0; while (k < d.length && Math.abs(d[k]) < .012) k++; buf[n] = { b, from: k < d.length ? Math.max(0, k / b.sampleRate - .02) : 0 }; })); }   // 跳過開頭靜音，打中瞬間就出聲
 function play(n, vol) { if (!AC || CFG.mute || !buf[n]) return null; const src = AC.createBufferSource(), g = AC.createGain(); src.buffer = buf[n].b; g.gain.value = vol !== undefined ? vol : VOL[n] !== undefined ? VOL[n] : 1; src.connect(g); g.connect(AC.destination); src.start(0, buf[n].from); return src; }
 const SFX = {}; for (const n of ['throw', 'hit', 'box', 'item', 'boss', 'caught', 'bell', 'win']) SFX[n] = () => play(n);
