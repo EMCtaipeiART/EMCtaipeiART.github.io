@@ -563,7 +563,8 @@ function resize() { const w = Math.max(320, rotW()), h = Math.max(240, rotH()); 
 addEventListener('resize', resize); try { matchMedia('(orientation:portrait)').addEventListener('change', () => setTimeout(resize, 60)); } catch (e) {}
 const dark = () => { const t = document.documentElement.getAttribute('data-theme'); return t === 'dark' || (!t && matchMedia('(prefers-color-scheme:dark)').matches); };
 const hemi = new THREE.HemisphereLight(0xfff4e2, 0x9a7c5e, .95), sun = new THREE.DirectionalLight(0xffe0ae, .8); sun.position.set(40, 80, 30); scene.add(hemi, sun);
-function applyTheme() { const d = dark(), c = d ? 0x4a3a30 : 0xf1e5d0; scene.background = new THREE.Color(c); scene.fog = new THREE.Fog(c, 110, 330); hemi.intensity = d ? .68 : .84; sun.intensity = d ? .5 : .62; }
+let fogHook = null;
+function applyTheme() { const d = dark(), c = d ? 0x4a3a30 : 0xf1e5d0; scene.background = new THREE.Color(c); scene.fog = new THREE.Fog(c, 110, 330); if (fogHook) fogHook(); hemi.intensity = d ? .68 : .84; sun.intensity = d ? .5 : .62; }
 function syncTheme(t) { if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme'); applyTheme(); }
 applyTheme();
 addEventListener('storage', e => { if (e.key === 'designRequestThemeV1' || e.key === null) { let t = null; try { t = localStorage.getItem('designRequestThemeV1'); } catch (err) {} syncTheme(t); } });
@@ -732,6 +733,7 @@ function deskSet(kind, chairC, panelC) {
   else { desk(.35, -.3, 1); chair(.9, 1.35, 1); bx(1.6, 1.35, .1, 0xfbfbf8, -1.7, 1.75, .35, 1.1); bx(.9, .05, .02, 0xe8307a, -1.66, 2.0, .42, 1.1); bx(.1, 1.1, .1, 0x4a4f63, -1.7, .55, .35); bx(.8, .5, .6, 0xc99a62, -.95, .25, 1.25, .3); bx(.7, .45, .55, 0xb98a54, -.98, .72, 1.2, -.2); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return g;
 }
+const DESKS = [];
 { let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const panels = [0x7f98ad, 0xc9b597, 0x6f9a97], VAR = []; for (let v = 0; v < 8; v++) VAR.push(deskSet(v % 4, PAL[(v * 3 + 1) % PAL.length], panels[v % 3]));
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), placed = new Map(), cell = 4.3, key = (x, z) => Math.floor(x / cell) + ',' + Math.floor(z / cell), list = [];
@@ -748,7 +750,7 @@ function deskSet(kind, chairC, panelC) {
   const o = new THREE.Object3D();
   for (const items of zones.values()) { const base = VAR[items[0][3]], g = new THREE.BufferGeometry(); for (const a of ['position', 'normal', 'color']) g.setAttribute(a, base.attributes[a]);
     let cx = 0, cz = 0; for (const it of items) { cx += it[0] / items.length; cz += it[1] / items.length; } let r = 0; for (const it of items) r = Math.max(r, Math.hypot(it[0] - cx, it[1] - cz)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, hAt(cx, cz) + 1, cz), r + 14);
-    const m = new THREE.InstancedMesh(g, mat, items.length); items.forEach((it, i) => { o.position.set(it[0], hAt(it[0], it[1]), it[1]); o.rotation.set(0, it[2], 0); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); scene.add(m); }
+    const m = new THREE.InstancedMesh(g, mat, items.length); DESKS.push(m); items.forEach((it, i) => { o.position.set(it[0], hAt(it[0], it[1]), it[1]); o.rotation.set(0, it[2], 0); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); scene.add(m); }
   // 賽道上方的橫幅
   const SIGNS = ['KPI 衝刺', '準時下班', '會議室滿了', '今天要交稿', '咖啡補給站'];
   SIGNS.forEach((txt, n) => { const i = Math.round(TR.N * (.12 + n * .18)) % TR.N, g = new THREE.Group(); g.position.set(TR.px[i], TR.hy[i], TR.pz[i]); g.rotation.y = Math.atan2(TR.tx[i], TR.tz[i]); scene.add(g);
@@ -864,6 +866,25 @@ const comboStat = (who, chairId) => { const t = traitOf(who), c = chairOf(chairI
 const STAT_BARS = [['極速', 'fV', .08], ['加速', 'fA', .3], ['轉向', 'fT', .16], ['集氣', 'fQ', .36], ['抗干擾', 'fH', .5]];
 const statBars = (who, chairId) => { const r = comboStat(who, chairId); return '<div class="sbars">' + STAT_BARS.map(([n, k, m]) => { const base = k === 'fH' ? 1 : 3, v = Math.max(1, Math.min(5, Math.round(base + (r[k] || 0) / m * (k === 'fH' ? 4 : 2)))); return '<span>' + n + '</span><b>' + [1, 2, 3, 4, 5].map(i => '<i class="' + (i <= v ? 'f' : '') + '"></i>').join('') + '</b>'; }).join('') + '</div>'; };
 
+/* 一張椅子有九十多個小零件，逐一繪製很吃手機：把同材質的併成一塊。keep 裡的（會轉的輪子）保留原樣。 */
+function bakeStatic(root, keep) {
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), skip = new Set(keep), by = new Map(), gone = [], made = [];
+  const walk = o => { if (skip.has(o)) return; if (o.isMesh && !Array.isArray(o.material)) { if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(o); gone.push(o); } o.children.forEach(walk); };
+  walk(root);
+  for (const [mat, list] of by) {
+    const parts = list.map(o => { const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); return g; });
+    const out = new THREE.BufferGeometry();
+    for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]]) {
+      const arr = new Float32Array(parts.reduce((a, g) => a + g.attributes.position.count * size, 0)); let at = 0;
+      for (const g of parts) { if (g.attributes[name]) arr.set(g.attributes[name].array, at); at += g.attributes.position.count * size; }
+      out.setAttribute(name, new THREE.BufferAttribute(arr, size));
+    }
+    parts.forEach(g => g.dispose()); made.push([out, mat]);
+  }
+  for (const o of gone) if (o.parent) o.parent.remove(o);
+  return made.map(([g, m]) => { root.add(mk(g, m)); return g; });
+}
 function makeKart(name, color, isMe, tier = 0, style) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const dk = blackM;
@@ -872,15 +893,16 @@ function makeKart(name, color, isMe, tier = 0, style) {
   if (tier >= 2) { const wing = mk(new THREE.BoxGeometry(1.9, .12, .55), lam(0xff4d94)); wing.position.set(0, 2.5, -1.0); body.add(wing); for (const sd of [-1, 1]) { const post = mk(new THREE.BoxGeometry(.1, .6, .1), dk); post.position.set(sd * .6, 2.2, -.9); body.add(post); const bar = mk(new THREE.BoxGeometry(.14, .26, 1.5), lam(0xff4d94)); bar.position.set(sd * .92, .72, 0); body.add(bar); } }
   if (tier >= 3) { for (const sd of [-1, 1]) { const fl = mk(new THREE.ConeGeometry(.22, .9, 8), bas(0xff8a2a)); fl.rotation.x = -Math.PI / 2; fl.position.set(sd * .38, .85, -1.45); body.add(fl); const cr = mk(new THREE.ConeGeometry(.12, .55, 8), bas(0xffe27a)); cr.rotation.x = -Math.PI / 2; cr.position.set(sd * .38, .85, -1.3); body.add(cr); } const gl = mk(new THREE.TorusGeometry(1.15, .07, 6, 24), bas(0x7fe3ff)); gl.rotation.x = Math.PI / 2; gl.position.y = .22; body.add(gl); }
   if (tier >= 4) { const cw = mk(new THREE.ConeGeometry(.3, .5, 4), bas(0xffe27a)); cw.position.set(0, 2.45, -.74); body.add(cw); for (const sd of [-1, 1]) { const star = mk(new THREE.OctahedronGeometry(.2), bas(0xffe27a)); star.position.set(sd * 1.0, 2.7, -1.0); body.add(star); } const gl2 = mk(new THREE.TorusGeometry(1.4, .06, 6, 28), bas(0xffd23f)); gl2.rotation.x = Math.PI / 2; gl2.position.y = .35; body.add(gl2); }
+  const own = bakeStatic(body, isMe ? wheels : []); if (!isMe) wheels.length = 0;
   const ks = CHAR_SCALE[name] || 1, spr = mk(new THREE.PlaneGeometry(2.2 * ks, 1.63 * ks), new THREE.MeshBasicMaterial({ map: loadTex(name), transparent: true, alphaTest: .5, side: THREE.DoubleSide }));
   spr.geometry.translate(0, .81 * ks, 0); spr.position.y = 1.42; spr.rotation.order = 'YXZ'; spr.material.map = spr.material.map; g.add(spr);
   const shadow = mk(new THREE.PlaneGeometry(3.4, 3.4), bas(0xffffff, { map: shadowTex, transparent: true, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = .04; scene.add(shadow);
   const nm = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTexOf(name, isMe ? '#ffd23f' : '#fff'), transparent: true, depthTest: false })); nm.scale.set(3.2, .8, 1); nm.position.y = 4.6; g.add(nm);
   scene.add(g);
-  return { name, isMe, g, body, spr, wheels, shadow, nm, ks, color, shownItem: 0, remote: false, nrg: 0, slow: 0, hold: 0, fQ: 1, fH: 0, got: 0, sc: null, score: 0, pend: 0, chain: 0, link: 0, mult: 1, maxMult: 1, slip: 0, wallS: 0, wallT: 0, x5: 0, place: 0, skid: null, x: 0, z: 0, h: 0, sp: 0, vx: 0, vz: 0, steer: 0, boost: 0, spin: 0, drift: 0, driftT: 0, driftLv: 0, item: null, roll: 0, idx: 0, lap: 0, s: 0, prog: 0, fin: false, tFin: 0, rank: 1, inv: 0, ai: null, stuck: 0, lastS: 0, shield: 0, cam: 0, scl: 1, y: 0, wy: 0, pgT: 0, pr: 0, slF: 0, pitch: 0, vy: 0, air: false, jumped: false, pg: 0, tm: 0, kx: 0, kz: 0, ram: 0, ramCd: 0, mega: 0, slick: 0, jCd: 0, fV: 1, fA: 1, fT: 1, fR: 1, fS: 1, hits: 0, hitBy: 0, combo: 0, comboT: -99, cmb: 0, lastBy: null };
+  return { name, isMe, own, g, body, spr, wheels, shadow, nm, ks, color, shownItem: 0, remote: false, nrg: 0, slow: 0, hold: 0, fQ: 1, fH: 0, got: 0, sc: null, score: 0, pend: 0, chain: 0, link: 0, mult: 1, maxMult: 1, slip: 0, wallS: 0, wallT: 0, x5: 0, place: 0, skid: null, x: 0, z: 0, h: 0, sp: 0, vx: 0, vz: 0, steer: 0, boost: 0, spin: 0, drift: 0, driftT: 0, driftLv: 0, item: null, roll: 0, idx: 0, lap: 0, s: 0, prog: 0, fin: false, tFin: 0, rank: 1, inv: 0, ai: null, stuck: 0, lastS: 0, shield: 0, cam: 0, scl: 1, y: 0, wy: 0, pgT: 0, pr: 0, slF: 0, pitch: 0, vy: 0, air: false, jumped: false, pg: 0, tm: 0, kx: 0, kz: 0, ram: 0, ramCd: 0, mega: 0, slick: 0, jCd: 0, fV: 1, fA: 1, fT: 1, fR: 1, fS: 1, hits: 0, hitBy: 0, combo: 0, comboT: -99, cmb: 0, lastBy: null };
 }
 const FX = [];
-function clearRace() { for (const k of karts) { scene.remove(k.g, k.shadow); } karts = []; for (const f of FX) scene.remove(f.s); FX.length = 0; clearSkid(); }
+function clearRace() { for (const k of karts) { scene.remove(k.g, k.shadow); for (const g of k.own || []) g.dispose(); k.spr.geometry.dispose(); k.shadow.geometry.dispose(); } karts = []; for (const f of FX) scene.remove(f.s); FX.length = 0; clearSkid(); }
 /* 甩尾胎痕：固定數量的深色短片循環使用 */
 const SKID_N = 900, skidM = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x24140a, transparent: true, opacity: .34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), SKID_N), skidO = new THREE.Object3D();
 skidM.frustumCulled = false; scene.add(skidM); let skidI = 0;
@@ -1482,11 +1504,15 @@ function driftFx(k) {
   if (Math.random() < (k.isMe ? .45 : .2)) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dustTex, color: 0xe9dcc6, transparent: true, opacity: .6, depthWrite: false })); s.position.set(x - fx * .5, k.wy + .45, z - fz * .5); s.scale.set(.8, .8, 1); scene.add(s); FX.push({ s, t: 0, d: .6, vx: rx * rand(.5, 2) + k.sp * fx * .35, vy: rand(.3, 1.1), vz: rz * rand(.5, 2) + k.sp * fz * .35, grow: 3.2, a: .6 }); }
 }
 const ORD = ['st', 'nd', 'rd', 'th', 'th', 'th', 'th', 'th'];
+const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
+let fxClock = 0;
 function render(dt) {
   if (!me) { camera.position.set(0, 50, 0); camera.lookAt(0, 0, 60); renderer.render(scene, camera); return; }
+  fxClock = Math.min(fxClock + dt, STEP * 2); const emit = fxClock >= STEP - 1e-4; if (emit) fxClock -= STEP;
   // 車
   for (const k of karts) {
-    k.g.position.set(k.x, k.wy, k.z); k.body.rotation.order = 'YXZ'; k.body.rotation.y = k.h + k.slip; k.pitch += (Math.atan(k.slF) - k.pitch) * Math.min(1, dt * 9); k.body.rotation.x = -k.pitch; k.g.rotation.y = 0;
+    const fxOn = emit && (k.isMe || Math.random() < QUAL[qual.lv].fx);
+    k.g.position.set(k.x, k.wy, k.z); k.body.rotation.order = 'YXZ'; k.body.rotation.y = k.h + k.slip; k.pitch += (Math.atan(k.slF) - k.pitch) * ease(9, dt); k.body.rotation.x = -k.pitch; k.g.rotation.y = 0;
     const toCam = Math.atan2(camera.position.x - k.x, camera.position.z - k.z), rel = wrapA(k.h + k.slip - toCam), col = ((Math.round(rel / (Math.PI * 2) * ANGLES) + ANGLES) % ANGLES) / ANGLES;
     k.spr.material.map.offset.x = col; k.spr.rotation.set(0, toCam, 0);
     const slide = k.drift !== 0 ? k.drift * -.2 : k.steer * -.07; k.body.rotation.z = slide; k.spr.rotation.z = slide * .75;
@@ -1495,23 +1521,24 @@ function render(dt) {
     k.shadow.position.set(k.x, k.pg + .08, k.z); k.shadow.rotation.order = 'YXZ'; k.shadow.rotation.set(-Math.PI / 2 - Math.atan(k.slF), k.h + k.slip, 0);
     { const d = Math.hypot(k.x - camera.position.x, k.z - camera.position.z); k.nm.visible = !k.isMe && d < 30 && d > 6.5; }
     // 漂移火花／加速火焰
-    if (k.drift !== 0 && dt > 0) driftFx(k);
+    if (k.drift !== 0 && fxOn) driftFx(k);
     if (dt > 0) skidMarks(k);
-    if (k.boost > 0 && Math.random() < .8) spawnSpark(k.x - Math.sin(k.h) * 1.6, .8, k.z - Math.cos(k.h) * 1.6, 0xffb02a, .6);
+    if (k.boost > 0 && fxOn && Math.random() < .8) spawnSpark(k.x - Math.sin(k.h) * 1.6, .8, k.z - Math.cos(k.h) * 1.6, 0xffb02a, .6);
     k.spr.material.color.setHex(k.spin > 0 || k.slow > 0 ? 0xffb0b0 : 0xffffff);
-    if (k.slow > 0 && dt > 0 && Math.random() < .3) spawnSpark(k.x, 3.2, k.z, 0xffd23f, 1);
+    if (k.slow > 0 && fxOn && Math.random() < .3) spawnSpark(k.x, 3.2, k.z, 0xffd23f, 1);
   }
   for (let i = FX.length - 1; i >= 0; i--) { const f = FX[i]; f.t += dt; f.s.position.x += f.vx * dt; f.s.position.y += f.vy * dt; f.s.position.z += f.vz * dt; f.s.material.opacity = (f.a || 1) * (f.pop ? 1 - clamp((f.t / f.d - .55) / .45, 0, 1) : 1 - f.t / f.d); if (f.g) f.vy -= f.g * dt; if (f.grow) f.s.scale.addScalar(f.grow * dt); if (f.t >= f.d) { scene.remove(f.s); f.s.material.dispose(); FX.splice(i, 1); } }
   // 鏡頭
-  const dh = wrapA(me.h - camH); camH += dh * Math.min(1, dt * (me.drift !== 0 ? 2.9 : 5.5)); camSp += (me.sp - camSp) * Math.min(1, dt * 4);
-  camRoll += ((me.drift !== 0 ? me.drift * .065 : 0) - camRoll) * Math.min(1, dt * 4);
+  const dh = wrapA(me.h - camH); camH += dh * ease(me.drift !== 0 ? 2.9 : 5.5, dt); camSp += (me.sp - camSp) * ease(4, dt);
+  camRoll += ((me.drift !== 0 ? me.drift * .065 : 0) - camRoll) * ease(4, dt);
   const back = 8.4 + camSp * .05 + Math.abs(camRoll) * 14, up = 4.3 + camSp * .02; let cbx = me.x - Math.sin(camH) * back, cbz = me.z - Math.cos(camH) * back;
-  { const c = locate(cbx, cbz, me.idx), over = Math.abs(c.d) - (HW - 1.3); if (over > 0) { const q = nearShort(cbx, cbz); if (q && Math.abs(q.d) < SW - .8 && q.u > 0 && q.u < q.sc.L) {} else if (me.sc && q) { const o2 = Math.abs(q.d) - (SW - .8), sg = Math.sign(q.d); if (o2 > 0) { cbx -= q.sc.nx[q.k] * sg * o2; cbz -= q.sc.nz[q.k] * sg * o2; } } else { const sg = Math.sign(c.d); cbx -= TR.nx[c.i] * sg * over; cbz -= TR.nz[c.i] * sg * over; } } }   // 鏡頭留在走道內 camShake = Math.max(0, camShake - dt * 1.6);
+  { const c = locate(cbx, cbz, me.idx), over = Math.abs(c.d) - (HW - 1.3); if (over > 0) { const q = nearShort(cbx, cbz); if (q && Math.abs(q.d) < SW - .8 && q.u > 0 && q.u < q.sc.L) {} else if (me.sc && q) { const o2 = Math.abs(q.d) - (SW - .8), sg = Math.sign(q.d); if (o2 > 0) { cbx -= q.sc.nx[q.k] * sg * o2; cbz -= q.sc.nz[q.k] * sg * o2; } } else { const sg = Math.sign(c.d); cbx -= TR.nx[c.i] * sg * over; cbz -= TR.nz[c.i] * sg * over; } } }   // 鏡頭留在走道內
+  camShake = Math.max(0, camShake - dt * 1.6);
   const jit = camShake * .3 + (me.drift !== 0 ? .035 : 0) + (me.boost > 0 ? .05 : 0);
-  camWY += (me.wy - camWY) * Math.min(1, dt * 7); camera.position.set(cbx + rand(-1, 1) * jit, Math.max(up + camWY, hAt(cbx, cbz) + 2.4) + rand(-1, 1) * jit, cbz + rand(-1, 1) * jit);
+  camWY += (me.wy - camWY) * ease(7, dt); camera.position.set(cbx + rand(-1, 1) * jit, Math.max(up + camWY, hAt(cbx, cbz) + 2.4) + rand(-1, 1) * jit, cbz + rand(-1, 1) * jit);
   camera.lookAt(me.x + Math.sin(camH) * 6, camWY + 1.4, me.z + Math.cos(camH) * 6); camera.rotateZ(camRoll);
   for (const k of karts) { const near = k !== me && Math.hypot(k.x - camera.position.x, k.z - camera.position.z) < 6; k.g.visible = !near; k.shadow.visible = !near; }   // 貼著鏡頭的對手先不畫，免得擋住視線
-  { const f = clamp(Math.abs(me.sp) / (VMAX + 13), 0, 1); camera.fov += ((58 + camSp * .45 + (me.boost > 0 ? 13 : 0) + Math.abs(camRoll) * 70) - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix(); $('fxv').style.opacity = clamp((f - .6) * 2.6, 0, 1) * .8 + (me.boost > 0 ? .3 : 0); }
+  { const f = clamp(Math.abs(me.sp) / (VMAX + 13), 0, 1); camera.fov += ((58 + camSp * .45 + (me.boost > 0 ? 13 : 0) + Math.abs(camRoll) * 70) - camera.fov) * ease(6, dt); camera.updateProjectionMatrix(); $('fxv').style.opacity = clamp((f - .6) * 2.6, 0, 1) * .8 + (me.boost > 0 ? .3 : 0); }
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) $('combo').className = 'hud'; }
   // HUD
   if (state === 'race' || state === 'finishing' || state === 'countdown') {
@@ -1527,8 +1554,74 @@ function render(dt) {
   }
   renderer.render(scene, camera);
 }
+/* ───────── 固定步長 ─────────
+   物理一律以 1/60 秒推進，跟螢幕更新率、掉幀無關；畫面在前後兩步之間內插，高更新率螢幕也順。 */
+const STEP = 1 / 60, MAX_STEPS = 15;   // 低到 4 fps 以下才會變慢動作
+let acc = 0;
+const running = () => state === 'countdown' || state === 'race' || state === 'finishing';
+const POSE = ['x', 'z', 'h', 'slip', 'wy', 'pg'];
+function snapshot() { for (const k of karts) { const p = k.pv || (k.pv = {}); for (const n of POSE) p[n] = k[n]; } }
+function drawBetween(alpha, dt) {
+  const keep = [];
+  if (running()) for (const k of karts) {
+    const p = k.pv; if (!p || Math.hypot(k.x - p.x, k.z - p.z) > 6) continue;   // 瞬間移位（重新排位、網路校正）不內插
+    const now = {}; for (const n of POSE) { now[n] = k[n]; const d = n === 'h' || n === 'slip' ? wrapA(k[n] - p[n]) : k[n] - p[n]; if (Number.isFinite(d)) k[n] = p[n] + d * alpha; }
+    keep.push([k, now]);
+  }
+  render(dt);
+  for (const [k, now] of keep) Object.assign(k, now);
+}
+function advance(real) {
+  let dt = real; if (hitStop > 0) { hitStop -= real; dt = real * .2; }
+  if (!paused) {
+    if (running()) {
+      acc += dt; let n = 0;
+      while (acc >= STEP - 1e-6 && n < MAX_STEPS && running()) { snapshot(); sim(STEP); acc -= STEP; n++; }
+      if (n >= MAX_STEPS) acc = 0;
+    } else acc = 0;
+  }
+  drawBetween(clamp(acc / STEP, 0, 1), paused ? 0 : Math.min(.1, dt));
+}
+
+/* ───────── 自動畫質 ─────────
+   比賽中每 2 秒看一次實際幀率：太低就降一級（解析度 → 遠處桌椅 → 特效），穩定順暢一陣子再升回來。 */
+const QUAL = [{ pr: 2, far: 0, fog: [110, 330], fx: 1 }, { pr: 1.5, far: 0, fog: [110, 330], fx: .8 }, { pr: 1.2, far: 210, fog: [90, 215], fx: .5 }, { pr: 1, far: 150, fog: [65, 155], fx: .25 }];
+const QKEY = 'kartQualV1';
+const qual = { lv: 0, floor: 0, t: 0, n: 0, skip: 1, good: 0, base: 0, tries: 0, raised: 0, locked: false };
+try { const v = Math.round(+localStorage.getItem(QKEY)); if (v > 0 && v < QUAL.length) qual.lv = v; } catch (e) {}
+function applyQual() {
+  const q = QUAL[qual.lv], pr = Math.min(devicePixelRatio || 1, q.pr);
+  if (renderer.getPixelRatio() !== pr) { renderer.setPixelRatio(pr); resize(); }
+  if (scene.fog) { scene.fog.near = q.fog[0]; scene.fog.far = q.fog[1]; }
+  if (!q.far) for (const m of DESKS) m.visible = true;
+}
+function cullDesks() {
+  const far = QUAL[qual.lv].far; if (!far) return;
+  for (const m of DESKS) { const c = m.geometry.boundingSphere; m.visible = Math.hypot(c.center.x - camera.position.x, c.center.z - camera.position.z) - c.radius < far; }
+}
+function setQual(lv) { qual.lv = lv; qual.skip = 1; qual.good = 0; applyQual(); try { localStorage.setItem(QKEY, String(lv)); } catch (e) {} }
+function judge(fps) {
+  if (qual.skip > 0) { qual.skip--; return; }   // 開賽與剛換畫質的那一段不算
+  if (qual.locked) return;
+  if (fps < 48) {
+    qual.good = 0;
+    if (qual.raised) { qual.floor = qual.lv + 1; qual.raised = 0; }   // 升上去就掉幀：以後不再升
+    if (qual.base && fps < qual.base * 1.07) qual.tries++; else qual.tries = 0;
+    if (qual.tries >= 2) { setQual(Math.max(0, qual.lv - 2)); qual.locked = true; return; }   // 降了兩級都沒變快（例如省電模式鎖 30 fps），畫質還回去
+    if (qual.lv < QUAL.length - 1) { qual.base = fps; setQual(qual.lv + 1); }
+  } else {
+    qual.base = 0; qual.tries = 0; qual.raised = 0;
+    if (fps > 56 && qual.lv > qual.floor) { if (++qual.good >= 5) { setQual(qual.lv - 1); qual.raised = 1; } } else qual.good = 0;
+  }
+}
+function watchFps(sec) {
+  if (state !== 'race' || paused || document.hidden || sec > .25) { qual.t = qual.n = 0; if (state !== 'race') qual.skip = Math.max(qual.skip, 1); return; }
+  qual.t += sec; qual.n++;
+  if (qual.t >= 2) { judge(qual.n / qual.t); qual.t = qual.n = 0; }
+}
+
 let last = performance.now();
-function frame(now) { requestAnimationFrame(frame); const real = Math.min(.05, (now - last) / 1000); let dt = real; last = now; if (hitStop > 0) { hitStop -= real; dt = real * .2; } if (!paused) { sim(dt); } render(paused ? 0 : dt); }
+function frame(now) { requestAnimationFrame(frame); const sec = Math.max(0, (now - last) / 1000); last = now; watchFps(sec); cullDesks(); advance(Math.min(.25, sec)); }
 
 // ───────── 選單 ─────────
 function pills(id, opts, get, set) { const box = $(id); box.innerHTML = ''; opts.forEach(([label, val]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pill' + (get() === val ? ' on' : ''); b.textContent = label; b.onclick = () => { set(val); saveCfg(); pills(id, opts, get, set); }; box.appendChild(b); }); }
@@ -1542,8 +1635,9 @@ $('prev').onclick = () => stepWho(-1); $('next').onclick = () => stepWho(1); $('
 { const r = String(Q.get('room') || '').toUpperCase(); if (/^[A-Z0-9]{6}$/.test(r)) cloudReady.then(() => { netShow(); netOpen(r, false); }); }
  drawHead(); showMine(); cloudReady.then(() => { drawHead(); showMine(); });
 $('exitB').hidden = false; $('exitB2').hidden = false; $('exitB').onclick = $('exitB2').onclick = leave;
-resize(); requestAnimationFrame(frame);
-if (Q.get('debug') === '1') window.KART = { sim, render, NET, netShow, SHORTS, BOXES, CARTONS, PROJ, DROPS, useItem, CHAIRS, TR, locate, get karts() { return karts; }, get me() { return me; }, get state() { return state; }, set state(v) { state = v; }, CFG, startRace, endRace, get raceT() { return raceT; }, readMe, aiInput, groundAt, hAt, get SAVE() { return SAVE; }, HW };
+fogHook = () => { const q = QUAL[qual.lv]; scene.fog.near = q.fog[0]; scene.fog.far = q.fog[1]; };
+resize(); applyQual(); requestAnimationFrame(frame);
+if (Q.get('debug') === '1') window.KART = { sim, render, advance, qual, judge, watchFps, setQual, cullDesks, renderer, DESKS, get camShake() { return camShake; }, set camShake(v) { camShake = v; }, NET, netShow, SHORTS, BOXES, CARTONS, PROJ, DROPS, useItem, CHAIRS, TR, locate, get karts() { return karts; }, get me() { return me; }, get state() { return state; }, set state(v) { state = v; }, CFG, startRace, endRace, get raceT() { return raceT; }, readMe, aiInput, groundAt, hAt, get SAVE() { return SAVE; }, HW };
 })();
 </script>
 </body>
