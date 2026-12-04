@@ -66,15 +66,35 @@ h1{margin:0 0 4px;font-size:clamp(28px,7vw,44px);font-weight:900;color:var(--ok)
 .rk em{font-style:normal;font-weight:900;font-size:16px;white-space:nowrap}
 .rk.me{background:var(--ok);color:#06210f}.rk.me i,.rk.me small{color:#06210f}
 #bagbar{position:fixed;left:10px;top:calc(76px + env(safe-area-inset-top,0px));z-index:5;pointer-events:none;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
-#bagbar span{font-size:11px;font-weight:900;background:var(--panel);border:2px solid #000;border-radius:99px;padding:2px 9px}
+#bagbar span{display:flex;align-items:center;gap:4px;font-size:12px;font-weight:900;background:var(--panel);border:2px solid #000;border-radius:99px;padding:2px 10px 2px 4px}#bagbar img{width:26px;height:26px}
 #shop,#net{z-index:30}
 #shop h2,#net h2{margin:0;font-size:24px;font-weight:900}
-#slist{margin-top:10px;max-height:min(54vh,480px);overflow:auto;display:flex;flex-direction:column;gap:7px}
-.it{display:flex;gap:10px;align-items:center;background:var(--bg);border:2px solid #000;border-radius:12px;padding:8px 10px;text-align:left}
-.it>i{flex:none;width:14px;align-self:stretch;border-radius:6px;border:2px solid #000}
-.it div{flex:1;min-width:0}.it b{display:block;font-size:14px}.it small{display:block;font-size:11.5px;line-height:1.5;color:var(--dim)}
-.it .btns{flex:none;display:flex;flex-direction:column;gap:5px;align-items:stretch}
-.it .btns .pill{padding:4px 10px;font-size:12px;border-width:2px;white-space:nowrap}
+#shop .card{width:min(780px,100%);position:relative}
+#shop .x{position:absolute;right:10px;top:10px;width:34px;height:34px;border-radius:50%;border:3px solid #000;background:var(--bg);color:var(--ink);font-weight:900;font-size:16px;line-height:1;padding:0}
+.coin{display:inline-block;width:.95em;height:.95em;border-radius:50%;background:#ffd166;border:2px solid #000;box-shadow:inset 0 0 0 2px #e8a93a;vertical-align:-.12em;margin-right:4px}
+.wallet{display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+.wallet>b{background:var(--bg);border:2px solid #000;border-radius:99px;padding:4px 14px;font-size:15px;font-variant-numeric:tabular-nums}
+.slots{display:flex;align-items:center;gap:6px}.slots span{font-size:12px;font-weight:900;color:var(--dim);margin-right:2px}
+.slot{position:relative;width:46px;height:46px;border-radius:12px;border:2px dashed var(--line);background:var(--bg);padding:3px;color:var(--dim);font-size:18px;font-weight:900}
+.slot.full{border:2px solid #000}.slot img{width:100%;height:100%;display:block}
+.slot em{position:absolute;right:-5px;bottom:-5px;font-style:normal;font-size:10px;line-height:1;background:var(--ok);color:#06210f;border:2px solid #000;border-radius:99px;padding:2px 5px}
+#slist{margin-top:12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.it{display:flex;flex-direction:column;align-items:center;background:var(--bg);border:2px solid #000;border-radius:14px;padding:8px;position:relative}
+.it.on{box-shadow:0 0 0 3px var(--ok)}
+.it .pic{width:100%;height:92px;border-radius:10px;border:2px solid #000;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 42%,#fff 0,var(--tint) 78%)}
+.it .pic img{height:84px;width:84px;object-fit:contain;filter:drop-shadow(0 4px 0 rgba(0,0,0,.18))}
+.it .have{position:absolute;right:13px;top:13px;font-size:11px;font-weight:900;background:#fff;color:#0d2a1c;border:2px solid #000;border-radius:99px;padding:1px 8px}
+.it .have.zero{opacity:.65}
+.it b{margin-top:7px;font-size:14px;line-height:1.35}.it b i{display:block;font-style:normal;font-size:10.5px;color:var(--gold)}
+.it small{flex:1;display:block;margin-top:3px;font-size:11.5px;line-height:1.55;color:var(--dim)}
+.it .buy{display:grid;grid-template-columns:1fr 1fr;gap:5px;width:100%;margin-top:7px}
+.it .pill{padding:4px 4px;font-size:12px;border-width:2px;white-space:nowrap}
+.it .buy .pill{display:flex;flex-direction:column;align-items:center;border-radius:10px;line-height:1.35}
+.it .buy .pill s{text-decoration:none;font-size:11px;color:var(--gold);white-space:nowrap}
+.it .eq{width:100%;margin-top:5px;border-radius:10px}
+.free{display:flex;justify-content:center;gap:8px 16px;flex-wrap:wrap;margin-top:11px;font-size:11.5px;color:var(--dim)}
+.free div{display:flex;align-items:center;gap:6px;text-align:left}.free img{width:30px;height:30px}.free b{color:var(--ink)}
+@media (max-width:700px){#slist{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}#shop .card{padding:12px 10px}.it{padding:6px}.it .pic{height:78px}.it .pic img{width:70px;height:70px}.it .have{right:10px;top:10px}.it b{font-size:13px}.it small{font-size:11px}.slot{width:40px;height:40px}#shop .x{border-width:2px;width:30px;height:30px}}
 .pill:disabled{opacity:.45;cursor:default}
 #code{width:8.5em;border:3px solid #000;border-radius:99px;background:var(--bg);color:var(--ink);font:900 14px inherit;padding:7px 12px;text-align:center;text-transform:uppercase;user-select:text;-webkit-user-select:text}
 #netCode{font-size:34px;font-weight:900;letter-spacing:4px;margin:10px 0 0;user-select:text;-webkit-user-select:text}
@@ -110,11 +130,11 @@ h1{margin:0 0 4px;font-size:clamp(28px,7vw,44px);font-weight:900;color:var(--ok)
   </div>
 </div>
 <div class="ov see" id="end" hidden><div class="card"><h1 id="endT"></h1><p id="endS"></p><p class="note" id="endR"></p><p class="note" id="endC"></p><button class="go" id="againB" type="button">再丟一場</button><div class="row"><button class="pill" id="backB" type="button">回選單</button><button class="pill" id="rankB2" type="button">戰績榜</button></div></div></div>
-<div class="ov" id="shop" hidden><div class="card"><h2>道具商店</h2><p class="note" id="snote"></p><div id="slist"></div><div class="row"><button class="pill" id="shopX" type="button">關閉</button></div></div></div>
+<div class="ov" id="shop" hidden><div class="card"><button class="x" id="shopX" type="button" aria-label="關閉商店">✕</button><h2>道具商店</h2><div class="wallet" id="swallet"></div><p class="note" id="snote"></p><div id="slist"></div><div class="free" id="sfree"></div></div></div>
 <div class="ov" id="net" hidden><div class="card"><h2>連線對戰</h2><p class="note" id="netT"></p><p id="netCode"></p><div class="row"><button class="pill" id="copyB" type="button" hidden>複製邀請連結</button><button class="pill" id="netX" type="button">取消</button></div></div></div>
 <div class="ov" id="rank" hidden><div class="card"><h2>戰績榜</h2><div class="row" id="rtabs"></div><p class="note" id="rnote"></p><div id="rlist"></div><p class="note" id="rme"></p><div class="row"><button class="pill" id="rankX" type="button">關閉</button></div></div></div>
 <script src="../assets/game-gold.js?v=2"></script>
-<script src="items.js?v=1"></script>
+<script src="items.js?v=2"></script>
 <script src="net.js?v=1"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -267,25 +287,19 @@ const boxX = slot => slot ? rand(2.5, 6) : rand(-6, -2.5);
 let respawns = [];
 const FREE = ['coffee', 'rgb'];
 const itemName = k => k === 'coffee' ? '咖啡' : k === 'rgb' ? '電競滑鼠' : TossShop.ITEMS[k].s;
-function itemModel(kind) {
-  const m = new THREE.Group();
-  if (kind === 'coffee') { const c = mesh(new THREE.CylinderGeometry(.34, .27, .7, 16), mat(0xffffff)); c.add(mesh(new THREE.CylinderGeometry(.4, .33, .76, 16), inkMat)); m.add(c); box(.62, .24, .62, 0x1c9a52, 0, 0, 0, m); const top = mesh(new THREE.CylinderGeometry(.3, .3, .04, 16), mat(0x6b3f22)); top.position.y = .37; m.add(top); }
-  else if (kind === 'rgb') m.add(mouseModel(0xc08cff, 0x5fe08a));
-  else if (kind === 'snack') { box(.6, .72, .3, 0xff6b5e, 0, 0, 0, m); box(.66, .1, .32, 0xffe45c, 0, .38, 0, m); box(.34, .26, .04, 0xffffff, 0, -.02, .17, m); }
-  else if (kind === 'shield') { box(.72, .58, .14, 0x4f9dff, 0, -.03, 0, m); box(.3, .12, .14, 0x4f9dff, -.18, .32, 0, m); box(.34, .22, .04, 0xffffff, .05, -.05, .1, m); }
-  else if (kind === 'homing') { m.add(mouseModel(0x38d6c4, 0xffffff)); box(.05, .34, .05, 0x33414f, 0, .38, -.1, m); ball(.09, 0xff6b78, 1, 1, 1, m, .035).position.set(0, .6, -.1); }
-  else if (kind === 'triple') for (const [x, y] of [[-.32, 0], [.32, 0], [0, .3]]) { const k = mouseModel(0xc08cff, 0xffd166); k.scale.setScalar(.6); k.position.set(x, y, 0); m.add(k); }
-  else if (kind === 'freeze') { box(.86, .4, .34, 0xf4f7fa, 0, .08, 0, m); box(.7, .08, .04, 0x4f9dff, 0, -.02, .19, m); for (const x of [-.26, 0, .26]) box(.08, .22, .08, 0xbfeaff, x, -.3, .08, m); }
-  else { box(.34, .72, .16, 0x33414f, 0, 0, 0, m); box(.26, .5, .04, 0xffd166, 0, .04, .1, m); box(.1, .1, .04, 0xff6b78, .24, .36, .1, m); }
-  return m;
-}
 function label(text, color) { const tx = canvasTex(256, 80, (g, w, h) => { g.font = '900 46px "Noto Sans TC",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 11; g.lineJoin = 'round'; g.strokeStyle = '#000'; g.strokeText(text, w / 2, h / 2); g.fillStyle = color; g.fillText(text, w / 2, h / 2); }); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthTest: false })); sp.scale.set(2.1, .66, 1); sp.renderOrder = 11; return sp; }
 let itemSeq = 0;
+const iconTex = {};
+function iconSprite(kind) {
+  if (!iconTex[kind]) { iconTex[kind] = new THREE.TextureLoader().load(TossShop.icon(kind)); iconTex[kind].colorSpace = THREE.SRGBColorSpace; }
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTex[kind], transparent: true, alphaTest: .08, toneMapped: false })); sp.scale.set(1.5, 1.5, 1); return sp;
+}
+[...Object.keys(TossShop.ITEMS), 'coffee', 'rgb'].forEach(iconSprite);   // 先載好，開打時不會空白
 /* o：id、bought（商店買的）、from（從哪個紙箱飛過來） */
 function addItem(kind, x, z, o = {}) {
-  const m = itemModel(kind), color = FREE.includes(kind) ? (kind === 'coffee' ? 0xffffff : 0xffd166) : TossShop.ITEMS[kind].c;
-  const ring = mesh(new THREE.RingGeometry(.55, .72, 24), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = -.62; m.add(ring);
-  if (!FREE.includes(kind)) { const l = label(itemName(kind), o.bought ? '#ffe45c' : '#fff'); l.position.y = .95; m.add(l); m.scale.setScalar(1.12); }
+  const m = new THREE.Group(); const pic = iconSprite(kind); pic.position.y = .18; m.add(pic); const color = FREE.includes(kind) ? (kind === 'coffee' ? 0xffffff : 0xffd166) : TossShop.ITEMS[kind].c;
+  const ring = mesh(new THREE.RingGeometry(.55, .72, 24), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = -.52; m.add(ring);
+  if (!FREE.includes(kind)) { const l = label(itemName(kind), o.bought ? '#ffe45c' : '#fff'); l.position.y = .18; l.center.set(.5, -1.1); m.add(l); m.scale.setScalar(1.12); }
   m.position.set(x, .7, z); scene.add(m);
   const it = { m, kind, x, z, life: o.bought ? 14 : 12, id: o.id || (net ? net.me : 'l') + (++itemSeq), bought: !!o.bought, from: o.from || null, fly: o.from ? 0 : 1 };
   items.push(it); return it;
@@ -326,7 +340,7 @@ function start(o) { hush();
 }
 const startBot = () => { leaveNet(); start(); };
 function toMenu() { hush(); leaveNet(); state = 'menu'; preview = false; bgmSync(); clearAll(); $('banner').classList.remove('on'); $('menu').hidden = false; $('end').hidden = $('hud').hidden = $('menuB').hidden = $('stick').hidden = $('hint').hidden = $('net').hidden = true; drawPicks(); }
-function drawBag() { const box = $('bagbar'), st = TossShop.state; box.textContent = ''; for (const id of st.load) { const n = document.createElement('span'); n.textContent = `${TossShop.ITEMS[id].s} ×${st.stock[id] || 0}`; box.appendChild(n); } box.hidden = state === 'menu' || !st.load.length; }
+function drawBag() { const box = $('bagbar'), st = TossShop.state; box.textContent = ''; for (const id of st.load) { const n = document.createElement('span'), im = new Image(); im.src = TossShop.icon(id); im.alt = TossShop.ITEMS[id].s; n.append(im, `×${st.stock[id] || 0}`); n.title = TossShop.ITEMS[id].n; box.appendChild(n); } box.hidden = state === 'menu' || !st.load.length; }
 
 function snackModel() { const g = new THREE.Group(), k = Math.random() * 3 | 0;
   if (k === 0) { const c = mesh(new THREE.TorusGeometry(.3, .16, 10, 20), mat(0xe9a25b)); c.add(mesh(new THREE.TorusGeometry(.3, .21, 10, 20), inkMat)); c.rotation.x = -Math.PI / 2; g.add(c); const top = mesh(new THREE.TorusGeometry(.3, .1, 8, 20), mat(0xff8fb8)); top.rotation.x = -Math.PI / 2; top.position.y = .1; g.add(top); }
@@ -618,17 +632,28 @@ document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const [k,
 document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { const n = CFG[b.dataset.v]; CFG.voices = Object.assign({}, CFG.voices, { [n]: sexOf(n) === 'f' ? 'm' : 'f' }); save(); drawPicks(); unlock(); setTimeout(() => voice('back', n), 250); });
 $('startB').onclick = startBot; $('againB').onclick = () => { if (!net) { startBot(); return; } net.againMe = true; send({ t: 'again' }); $('againB').disabled = true; $('endC').textContent = '等對手答應…'; rematch(); }; $('backB').onclick = $('menuB').onclick = toMenu;
 function drawShop() {
-  const st = TossShop.state, box = $('slist'), logged = TossShop.logged(); box.textContent = '';
-  $('snote').textContent = !logged ? '道具和數量存在雲端帳號：請先登入設計需求系統' : !st.loaded ? (st.error || '讀取中…') : `遊戲幣 ${st.balance.toLocaleString('en-US')}・上場最多帶 ${st.loadMax} 種${st.error ? '・' + st.error : ''}`;
+  const st = TossShop.state, box = $('slist'), head = $('swallet'), free = $('sfree'), logged = TossShop.logged(); box.textContent = head.textContent = free.textContent = '';
   const el = (to, tag, text, cls) => { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; to.appendChild(n); return n; };
-  for (const [id, it] of Object.entries(TossShop.ITEMS)) {
-    const price = st.prices[id], have = st.stock[id] || 0, on = st.load.includes(id), row = el(box, 'div', '', 'it');
-    el(row, 'i').style.background = '#' + it.c.toString(16).padStart(6, '0');
-    const mid = el(row, 'div'); el(mid, 'b', `${it.n}　持有 ${have}`); el(mid, 'small', it.d);
-    const btns = el(row, 'div', '', 'btns');
-    for (const q of [1, 5]) { const b = el(btns, 'button', price ? `買 ${q} 個 ${price * q}` : `買 ${q} 個`, 'pill'); b.type = 'button'; b.disabled = !st.loaded || st.busy || !price || st.balance < price * q; b.onclick = () => TossShop.buy(id, q); }
-    const b = el(btns, 'button', on ? '帶上場 ✓' : '帶上場', 'pill' + (on ? ' on' : '')); b.type = 'button'; b.disabled = !st.loaded || st.busy || (!on && st.load.length >= st.loadMax); b.onclick = () => TossShop.toggle(id);
+  const img = (to, id) => { const n = el(to, 'img'); n.src = TossShop.icon(id); n.alt = ''; return n; };
+  const money = (to, v) => { el(to, 'i', '', 'coin'); to.append(v.toLocaleString('en-US')); };
+  $('snote').textContent = !logged ? '道具和數量存在雲端帳號：請先登入設計需求系統' : !st.loaded ? (st.error || '讀取中…') : st.error || '打爛對面紙箱，帶上場的道具會飛過來；撿起來才扣一個';
+  if (st.loaded) {
+    money(el(head, 'b'), st.balance);
+    const slots = el(head, 'div', '', 'slots'); el(slots, 'span', `上場 ${st.load.length}/${st.loadMax}`);
+    for (let i = 0; i < st.loadMax; i++) { const id = st.load[i], b = el(slots, 'button', id ? '' : '＋', 'slot' + (id ? ' full' : '')); b.type = 'button'; b.disabled = !id || st.busy;
+      if (id) { img(b, id); el(b, 'em', '×' + (st.stock[id] || 0)); b.title = '拿下 ' + TossShop.ITEMS[id].s; b.setAttribute('aria-label', b.title); b.onclick = () => TossShop.toggle(id); } }
   }
+  for (const [id, it] of Object.entries(TossShop.ITEMS)) {
+    const price = st.prices[id], have = st.stock[id] || 0, on = st.load.includes(id), card = el(box, 'div', '', 'it' + (on ? ' on' : ''));
+    const pic = el(card, 'div', '', 'pic'); pic.style.setProperty('--tint', '#' + it.c.toString(16).padStart(6, '0')); img(pic, id);
+    el(card, 'span', '持有 ' + have, 'have' + (have ? '' : ' zero'));
+    const [name, sub] = it.n.replace('）', '').split('（'), title = el(card, 'b', name); if (sub) el(title, 'i', sub);
+    el(card, 'small', it.d);
+    const buy = el(card, 'div', '', 'buy');
+    for (const q of [1, 5]) { const b = el(buy, 'button', '', 'pill'); b.type = 'button'; el(b, 'span', `買 ${q} 個`); if (price) money(el(b, 's'), price * q); b.disabled = !st.loaded || st.busy || !price || st.balance < price * q; b.onclick = () => TossShop.buy(id, q); }
+    const full = !on && st.load.length >= st.loadMax, b = el(card, 'button', on ? '已帶上場 ✓' : full ? '上場欄已滿' : '帶上場', 'pill eq' + (on ? ' on' : '')); b.type = 'button'; b.disabled = !st.loaded || st.busy || full; b.onclick = () => TossShop.toggle(id);
+  }
+  for (const [id, name, text] of [['coffee', '咖啡', '跑更快但手會抖'], ['rgb', '電競滑鼠', '下 3 發又快又痛']]) { const d = el(free, 'div'); img(d, id); const t = el(d, 'span'); el(t, 'b', name); t.append('（場上免費掉落）' + text); }
 }
 TossShop.onChange(() => { if (!$('shop').hidden) drawShop(); drawBag(); });
 $('shopB').onclick = () => { $('shop').hidden = false; drawShop(); TossShop.refresh(); }; $('shopX').onclick = () => { $('shop').hidden = true; };

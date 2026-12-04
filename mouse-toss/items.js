@@ -47,7 +47,7 @@
     }).catch(function () { flushing = false; setTimeout(flush, 4000); });
   }
   window.TossShop = {
-    ITEMS: ITEMS, state: state, logged: function () { return !!token(); },
+    ITEMS: ITEMS, icon: function (id) { return 'icons/' + id + '.webp'; }, state: state, logged: function () { return !!token(); },
     onChange: function (fn) { listeners.push(fn); },
     refresh: function () { return call({ op: 'status' }); },
     buy: function (item, qty) { return call({ op: 'buy', item: item, qty: qty, requestId: newId() }); },
