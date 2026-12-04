@@ -81,4 +81,25 @@ describe('DuelRoom relay (up to 4 players)', () => {
     const res = await SELF.fetch('https://example.com/duel?room=bad&role=host', { headers: { Upgrade: 'websocket' } });
     expect(res.status).toBe(400);
   });
+
+  it('lets a host open an 8 player room and reopen it for another round', async () => {
+    const res = await SELF.fetch('https://example.com/duel?room=KART01&role=host&size=8', { headers: { Upgrade: 'websocket' } });
+    const host = res.webSocket!; host.accept();
+    const guests = [];
+    for (let i = 1; i <= 7; i++) { const g = await open('KART01', 'guest'); await until(() => g.inbox.length > 0); expect(JSON.parse(g.inbox[0]).i).toBe(i); guests.push(g); }
+    const extra = await open('KART01', 'guest');
+    await until(() => extra.closed() !== null);
+    expect(extra.closed()).toBe(4409);
+    host.send(JSON.stringify({ t: 'st' }));
+    guests[6].ws.close(1000);
+    await wait(200);
+    const late = await open('KART01', 'guest');
+    await until(() => late.closed() !== null);
+    expect(late.closed()).toBe(4409);
+    host.send(JSON.stringify({ t: 'open' }));
+    await wait(200);
+    const again = await open('KART01', 'guest');
+    await until(() => again.inbox.length > 0);
+    expect(JSON.parse(again.inbox[0]).t).toBe('ready');
+  });
 });
