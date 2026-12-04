@@ -1585,7 +1585,7 @@ function build3dObjects(T, place){
       const hit=new THREE.Mesh(new THREE.BoxGeometry(1.05,1.5,1.05),invisible);
       hit.position.set(I(150),.75,I(1076)); hit.userData.pick = {kind:'kartchair'}; scene.add(hit); pickables.push(hit);
     }
-    // 倉庫南側紙靶：有環數的米白紙、橫桿立架；木箱板縫與包角鉚釘由貼圖負責。
+    // 倉庫南側丟鼠靶（辦公室丟鼠大賽入口）：米白紙靶、橫桿立架；木箱上放電腦滑鼠。
     { const grp=group(170,1220);
       const targetT=texture(512,512,(g,w,h)=>{g.fillStyle='#f4f1ea';g.fillRect(0,0,w,h);g.strokeStyle='#2b2f36';g.lineWidth=5;for(const r of [214,171,128,85,42]){g.beginPath();g.arc(256,256,r,0,Math.PI*2);g.stroke();}g.fillStyle='#ffb000';g.beginPath();g.arc(256,256,17,0,7);g.fill();g.fillStyle='#2b2f36';g.font='bold 25px sans-serif';g.textAlign='center';[6,7,8,9,10].forEach((n,i)=>g.fillText(String(n),256,60+i*43));g.fillStyle='#2b2f36';for(const [x,y]of [[219,234],[288,289],[277,216]]){g.beginPath();g.arc(x,y,5,0,7);g.fill();}});
       box(grp,1.12,1.16,.09,W.wood,-.05,1.36,0);
@@ -1595,12 +1595,16 @@ function build3dObjects(T, place){
       const crateT=texture(256,256,(g,w,h)=>{g.fillStyle='#b98a50';g.fillRect(0,0,w,h);g.strokeStyle='#8a6a3c';g.lineWidth=5;for(let y=64;y<256;y+=64){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();}g.lineWidth=2;for(let y=18;y<256;y+=32){g.beginPath();g.moveTo(34,y);g.lineTo(195,y+3);g.stroke();}for(const x of [0,228])for(const y of [0,228]){g.fillStyle='#8c98ad';g.fillRect(x,y,28,28);g.fillStyle='#2b2f36';g.beginPath();g.arc(x+14,y+14,4,0,7);g.fill();}});
       mesh(grp,roundedGeo(.62,.55,.48),new THREE.MeshLambertMaterial({map:crateT}),.87,.275,.13);
       box(grp,.71,.055,.54,W.grain,.87,.575,.13);
-      const gun=new THREE.Group();gun.position.set(.87,.61,.13);gun.rotation.y=-.35;grp.add(gun);
-      box(gun,.16,.08,.4,W.metal,0,.04,0);box(gun,.18,.1,.43,W.slate,0,.12,0).rotation.x=-.08;
-      box(gun,.1,.035,.1,W.green,0,.186,.1);cyl(gun,.045,.2,W.coal,0,.1,-.16).rotation.z=Math.PI/2;
+      const mouseAt=(x,y,z,ry,rx)=>{const m=new THREE.Group();m.position.set(x,y,z);m.rotation.set(rx,ry,0);grp.add(m);
+        const shell=mesh(m,geo('tossmouse',()=>new THREE.SphereGeometry(.17,20,14)),new THREE.MeshLambertMaterial({color:0xf4f1ea}),0,.075,0);shell.scale.set(.82,.5,1.18);
+        box(m,.012,.012,.15,W.coal,0,.158,-.085).rotation.x=-.18;
+        const wheel=cyl(m,.028,.03,W.green,0,.162,-.075);wheel.rotation.z=Math.PI/2;
+        box(m,.022,.022,.2,W.coal,0,.06,-.29);return m;};
+      mouseAt(.87,.605,.15,-.45,0);
+      mouseAt(-.2,1.5,.12,.35,Math.PI/2);
       finish(grp);rects.push([I(170)-.68,I(1220)-.28,I(170)+1.25,I(1220)+.43]);
       const hit=new THREE.Mesh(new THREE.BoxGeometry(1.98,2.12,.8),invisible);
-      hit.position.set(I(170)+.295,1.01,I(1220)+.075); hit.userData.pick = {kind:'fpstarget'}; scene.add(hit); pickables.push(hit);
+      hit.position.set(I(170)+.295,1.01,I(1220)+.075); hit.userData.pick = {kind:'tosstarget'}; scene.add(hit); pickables.push(hit);
     }
     // 倉庫東南足球：米白球面、炭灰面板、細綠條紋；球門置後、網格用單張透明貼圖。
     { const grp=group(249,1223);
@@ -2559,7 +2563,7 @@ function bgmUI(ctl, css) {
   const hint = document.createElement('span'); hint.textContent = '點一下開啟音樂'; hint.style.cssText = 'font-size:11px;color:#ffd24a;white-space:nowrap'; w.append(b, r, hint); document.body.appendChild(w); sync(); setInterval(() => { hint.style.display = ctl.on ? 'none' : 'inline'; }, 400); return w;
 }
 const metaBgm = emcBgm('bgm-steady.m4a', { vol: .28, dur: 166.7 }); const metaBgmUI = bgmUI(metaBgm, matchMedia('(pointer:coarse)').matches ? 'left:12px;bottom:200px;' : 'left:12px;bottom:12px;');
-const EXP_GAMES = {merge:{title:'辦公室翻身記', fade:'辦公室翻身記', url:'../office-merge/', note:'合成遊戲・同仁闖關榜'}, exp:{title:'設計部遠征隊', fade:'倉庫', url:'../expedition/'}, deadline:{title:'截稿倒數 2', fade:'截稿倒數', url:'../deadline/'}, hoops:{title:'廢紙投籃 3D', fade:'廢紙投籃', url:'../hoops3d/'}, duel:{title:'辦公室對決', fade:'辦公室對決', url:'../duel/'}, soccer:{title:'大顆足球賽', fade:'大顆足球賽', url:'../soccer/'}, kart:{title:'辦公室賽車', fade:'辦公室賽車', url:'../kart/'}, fps:{title:'辦公室槍戰', fade:'辦公室槍戰', url:'../fps/'}, toss:{title:'辦公室丟鼠大賽', fade:'辦公室丟鼠大賽', url:'../mouse-toss/', note:'丟滑鼠單挑・對電腦'}};
+const EXP_GAMES = {merge:{title:'辦公室翻身記', fade:'辦公室翻身記', url:'../office-merge/', note:'合成遊戲・同仁闖關榜'}, toss:{title:'辦公室丟鼠大賽', fade:'辦公室丟鼠大賽', url:'../mouse-toss/', note:'丟滑鼠單挑・對電腦'}, exp:{title:'設計部遠征隊', fade:'倉庫', url:'../expedition/'}, deadline:{title:'截稿倒數 2', fade:'截稿倒數', url:'../deadline/'}, hoops:{title:'廢紙投籃 3D', fade:'廢紙投籃', url:'../hoops3d/'}, duel:{title:'辦公室對決', fade:'辦公室對決', url:'../duel/'}, soccer:{title:'大顆足球賽', fade:'大顆足球賽', url:'../soccer/'}, kart:{title:'辦公室賽車', fade:'辦公室賽車', url:'../kart/'}};
 function expEnter(kind){
   const gm = EXP_GAMES[kind] || EXP_GAMES.exp;
   if (expBusy) return; expBusy = true; metaBgm.pause(); metaBgmUI.style.display = 'none'; target = null; wantSeat = null; wantElev = false; wheelClose(); fridgeClose();
@@ -2916,7 +2920,7 @@ renderer.domElement.addEventListener('wheel', e => { if (player) { e.preventDefa
 // 可點選範圍：只有自己人物周圍「人物身高的三倍」以內的物件／人物才能點（太遠的點不到，避免人物一直跑去很遠的地方）；點自己的人物不受限，管理者切換人物不受限
 const CLICK_RANGE = 3 * 2.2;
 function pickInRange(h, pk){
-  if (!player || !h.point || (pk && (pk.kind === 'portal' || pk.kind === 'arcade' || pk.kind === 'hoopsbin' || pk.kind === 'duelrack' || pk.kind === 'soccerball' || pk.kind === 'kartchair' || pk.kind === 'fpstarget'))) return true;
+  if (!player || !h.point || (pk && (pk.kind === 'portal' || pk.kind === 'arcade' || pk.kind === 'hoopsbin' || pk.kind === 'duelrack' || pk.kind === 'soccerball' || pk.kind === 'kartchair' || pk.kind === 'tosstarget'))) return true;
   if (pk && pk.kind === 'char') return true;   // 點人物看介紹不受距離限制（操控仍只限自己與管理者）
   return Math.hypot(h.point.x - player.holder.position.x, h.point.z - player.holder.position.z) <= CLICK_RANGE;
 }
@@ -2928,14 +2932,14 @@ function onPick(e){
     const far = ray.intersectObjects(pickables, true).find(h => { const r = h.object.userData.pickRoot || h.object, pk = r.userData.pick; return r.visible !== false && pk && (pk.kind === 'drop' || pk.kind === 'note') && !pickInRange(h, pk); });
     if (far) { showQuote('', rnd(['離太遠啦～走過去一點才撿得到，別偷懶！', '手伸不了那麼長，走近一點再撿吧 🚶', '想撿就親自走過去，隔空撿不到喔！', '這件寶貝有點遠，邁開腳步靠近它吧～'])); return; }
   }
-  if (hit) { const root = hit.object.userData.pickRoot || hit.object, pk = (root.userData.pick); if (pk) { if (pk.kind === 'drop') collectDrop(pk.d); else if (pk.kind === 'note') collectNote(pk.n); else if (pk.kind === 'proj') toggleProjector(pk.p); else if (pk.kind === 'char') { clickChar = pk.c; clickUntil = performance.now() + 3000; wheelClose(); profOpen(pk.c); if (false) { const c = pk.c, st = STATUS[c.status] || STATUS.present; showQuote(c.name + '・' + st[1] + ' ' + st[0], [c.mood ? '心情：' + (MOOD[c.mood] || c.mood) : '', c.message ? '留言：' + c.message : ''].filter(Boolean).join('　') || (live.ok ? '（即時資料）' : '（模擬資料）')); } } else if (pk.kind === 'poop') flushPoop(pk.p); else if (pk.kind === 'fridge') fridgeInteract(); else if (pk.kind === 'cat') CATS.find(c => c.id === pk.id).click(); else if (pk.kind === 'catbowl') CATS.find(c => c.id === pk.id).bowlClick(); else if (pk.kind === 'portal') expEnter(); else if (pk.kind === 'arcade') expEnter('deadline'); else if (pk.kind === 'hoopsbin') expEnter('hoops'); else if (pk.kind === 'duelrack') expEnter('duel'); else if (pk.kind === 'soccerball') expEnter('soccer'); else if (pk.kind === 'kartchair') expEnter('kart'); else if (pk.kind === 'fpstarget') expEnter('fps'); else if (pk.kind === 'elev') elevInteract(); else if (pk.kind === 'seat') { const st = pk.seat || chairSeats.filter(q => q.kind === 'toilet').sort((a, b) => Math.hypot(a.x - pk.at.x, a.z - pk.at.z) - Math.hypot(b.x - pk.at.x, b.z - pk.at.z))[0]; if (st && player && !st.by && !st.hidden) { wantSeat = st; target = new THREE.Vector3(st.x, 0, st.z); } } return; } }
+  if (hit) { const root = hit.object.userData.pickRoot || hit.object, pk = (root.userData.pick); if (pk) { if (pk.kind === 'drop') collectDrop(pk.d); else if (pk.kind === 'note') collectNote(pk.n); else if (pk.kind === 'proj') toggleProjector(pk.p); else if (pk.kind === 'char') { clickChar = pk.c; clickUntil = performance.now() + 3000; wheelClose(); profOpen(pk.c); if (false) { const c = pk.c, st = STATUS[c.status] || STATUS.present; showQuote(c.name + '・' + st[1] + ' ' + st[0], [c.mood ? '心情：' + (MOOD[c.mood] || c.mood) : '', c.message ? '留言：' + c.message : ''].filter(Boolean).join('　') || (live.ok ? '（即時資料）' : '（模擬資料）')); } } else if (pk.kind === 'poop') flushPoop(pk.p); else if (pk.kind === 'fridge') fridgeInteract(); else if (pk.kind === 'cat') CATS.find(c => c.id === pk.id).click(); else if (pk.kind === 'catbowl') CATS.find(c => c.id === pk.id).bowlClick(); else if (pk.kind === 'portal') expEnter(); else if (pk.kind === 'arcade') expEnter('deadline'); else if (pk.kind === 'hoopsbin') expEnter('hoops'); else if (pk.kind === 'duelrack') expEnter('duel'); else if (pk.kind === 'soccerball') expEnter('soccer'); else if (pk.kind === 'kartchair') expEnter('kart'); else if (pk.kind === 'tosstarget') expEnter('toss'); else if (pk.kind === 'elev') elevInteract(); else if (pk.kind === 'seat') { const st = pk.seat || chairSeats.filter(q => q.kind === 'toilet').sort((a, b) => Math.hypot(a.x - pk.at.x, a.z - pk.at.z) - Math.hypot(b.x - pk.at.x, b.z - pk.at.z))[0]; if (st && player && !st.by && !st.hidden) { wantSeat = st; target = new THREE.Vector3(st.x, 0, st.z); } } return; } }
   radialClose(); wantSeat = null; fridgeWant = false; wantElev = false; wheelClose();
   const p = new THREE.Vector3();
   if (e.pointerType === 'mouse') return;   // 桌面版：點地面不再自動走過去（用 WASD／方向鍵），只有點可點物件（椅子、馬桶、電梯…）才會走；手機（觸控）維持點地面走過去
   if (ray.ray.intersectPlane(plane, p) && !blocked(p.x, p.z) && (!player || Math.hypot(p.x - player.holder.position.x, p.z - player.holder.position.z) <= CLICK_RANGE)) target = p;
 }
 
-const GAME_TIPS = {duelrack:'辦公室對決', soccerball:'大顆足球賽', kartchair:'辦公室賽車', fpstarget:'辦公室槍戰', portal:'設計部遠征隊', arcade:'截稿倒數 2', hoopsbin:'廢紙投籃 3D'};
+const GAME_TIPS = {duelrack:'辦公室對決', soccerball:'大顆足球賽', kartchair:'辦公室賽車', tosstarget:'辦公室丟鼠大賽', portal:'設計部遠征隊', arcade:'截稿倒數 2', hoopsbin:'廢紙投籃 3D'};
 let gtip = null;
 function gameTip(pk, e){
   const name = pk && GAME_TIPS[pk.kind]; if (!name) { if (gtip) gtip.style.display = 'none'; return; }
@@ -3592,7 +3596,7 @@ function renderDex(){
 }
 $('bDex').onclick = () => { profClose(); $('rankPanel').hidden = true; renderDex(); $('dexPanel').hidden = false; $('helpPanel').hidden = true; $('gamesPanel').hidden = true; panelAnchor = null; progRefresh(); };
 $('bGames').onclick = () => { profClose(); $('rankPanel').hidden = true; $('gamesPanel').hidden = false; $('dexPanel').hidden = true; $('helpPanel').hidden = true; panelAnchor = null; };
-$('gamesBody').innerHTML = Object.entries(EXP_GAMES).map(([k, g]) => '<button type="button" data-game="' + k + '"' + (k === 'merge' ? ' class="new"' : '') + '>' + g.title + '<small>' + (g.note || '倉庫小遊戲') + '</small></button>').join('');
+$('gamesBody').innerHTML = Object.entries(EXP_GAMES).map(([k, g]) => '<button type="button" data-game="' + k + '"' + (k === 'merge' || k === 'toss' ? ' class="new"' : '') + '>' + g.title + '<small>' + (g.note || '倉庫小遊戲') + '</small></button>').join('');
 $('gamesBody').onclick = e => { const b = e.target.closest('[data-game]'); if (!b) return; $('gamesPanel').hidden = true; expEnter(b.dataset.game); };
 $('bHelp').onclick = () => { profClose(); $('rankPanel').hidden = true; $('helpPanel').hidden = false; $('dexPanel').hidden = true; $('gamesPanel').hidden = true; panelAnchor = null; };
 document.querySelectorAll('.px-x').forEach(b => b.onclick = () => { $('gamesPanel').hidden = true; $('dexPanel').hidden = true; $('helpPanel').hidden = true; $('drawer').hidden = true; $('rankPanel').hidden = true; profClose(); });
