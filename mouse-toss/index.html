@@ -50,6 +50,8 @@ h1{margin:0 0 4px;font-size:clamp(28px,7vw,44px);font-weight:900;color:var(--ok)
 .pill{border:3px solid #000;border-radius:99px;background:var(--bg);color:var(--ink);font-weight:900;padding:7px 15px}
 .pill.on,.go{background:var(--ok);color:#06210f}
 .go{margin-top:14px;border:3px solid #000;border-radius:14px;font-weight:900;font-size:20px;padding:11px 34px}
+.pick{flex-wrap:nowrap}.pick .pill{padding:5px 9px;font-size:12px}
+@media (max-width:420px){.pick{gap:5px}.pick .lab{min-width:2.2em}.pick b{min-width:3.6em}}
 .help{margin-top:12px;font-size:12.5px;line-height:1.75;text-align:left;background:var(--bg);border-radius:12px;padding:9px 12px;color:var(--dim)}
 .help b{color:var(--ink)}
 @media (max-width:700px){.hp b{font-size:11px}.clk{font-size:14px;min-width:50px;padding:5px 6px}.sm,.pill{font-size:12px;border-width:2px;padding:6px 11px}.go{font-size:16px;border-width:2px;padding:10px 26px}.arr{border-width:2px;width:32px;height:32px}.pick canvas{width:56px;height:56px}.help{font-size:11.5px}.pick b{font-size:15px}}
@@ -70,9 +72,10 @@ h1{margin:0 0 4px;font-size:clamp(28px,7vw,44px);font-weight:900;color:var(--ok)
 <div class="ov" id="menu">
   <div class="card">
     <h1>辦公室丟鼠大賽</h1>
-    <div class="row pick"><span class="lab">我</span><button class="arr" data-s="who,-1" type="button">◀</button><canvas id="pv0" width="120" height="120"></canvas><b id="pn0"></b><button class="arr" data-s="who,1" type="button">▶</button></div>
-    <div class="row pick"><span class="lab">對手</span><button class="arr" data-s="foe,-1" type="button">◀</button><canvas id="pv1" width="120" height="120"></canvas><b id="pn1"></b><button class="arr" data-s="foe,1" type="button">▶</button></div>
+    <div class="row pick"><span class="lab">我</span><button class="arr" data-s="who,-1" type="button">◀</button><canvas id="pv0" width="120" height="120"></canvas><b id="pn0"></b><button class="arr" data-s="who,1" type="button">▶</button><button class="pill" id="vx0" data-v="who" type="button"></button></div>
+    <div class="row pick"><span class="lab">對手</span><button class="arr" data-s="foe,-1" type="button">◀</button><canvas id="pv1" width="120" height="120"></canvas><b id="pn1"></b><button class="arr" data-s="foe,1" type="button">▶</button><button class="pill" id="vx1" data-v="foe" type="button"></button></div>
     <div class="row"><span class="lab">難度</span><span id="diff" class="row" style="margin:0"></span></div>
+    <div class="row"><span class="lab">音樂</span><span id="music" class="row" style="margin:0"></span></div>
     <button class="go" id="startB" type="button">開丟！</button>
     <div class="help"><b>電腦：</b>WASD／方向鍵移動（或按右鍵點地板走過去），滑鼠瞄準、左鍵或空白鍵丟。<br><b>手機：</b>左下搖桿移動，點對面任一處就往那裡丟。<br>
     <b>老闆巡視：</b>紅框亮起後馬上停手，巡視中還在走或丟會扣血。<br><b>道具：</b>咖啡＝跑更快但手會抖；彩色電競滑鼠＝下三發又快又痛。紙箱能擋，打爛會掉道具。<br><b>連中兩下</b>會被線纏住。開打 60 秒後下班鐘響，丟的速度加倍。</div>
@@ -96,25 +99,30 @@ const ready = (async () => { try { const r = await fetch(API, { signal: AbortSig
 const imgs = {};   // 圖片快取：再開一場時角色立刻出現
 function loadImg(n, walk, cb, fail) { ready.then(() => { const key = n + (walk ? '|w' : ''); imgs[key] = imgs[key] || new Promise((ok, no) => { const v = walk ? walks[n] : cloud[n], local = '../pixel-plaza/' + (walk ? 'sprites-walk-hd/' : 'sprites-hd/') + n + '.webp'; const im = new Image(); im.crossOrigin = 'anonymous'; let fell = !v; im.onload = () => ok(im); im.onerror = () => { if (!fell) { fell = true; im.src = local; } else { delete imgs[key]; no(); } }; im.src = v ? API + '/' + encodeURIComponent(n) + '/' + (walk ? 'walk-hd.png' : 'atlas-hd.png') + '?v=' + v : local; }); imgs[key].then(cb, () => fail && fail()); }); }
 
-const CFG = { who: 'Machi', foe: 'Anna', diff: 1, mute: false };
+const CFG = { who: 'Machi', foe: 'Anna', diff: 1, mute: false, music: 1 };
 try { Object.assign(CFG, JSON.parse(localStorage.getItem('mouseTossCfgV1') || '{}')); } catch (e) {}
 try { const h = JSON.parse(localStorage.getItem('pixelViewerHandoff') || 'null'); if (h && h.name && !localStorage.getItem('mouseTossCfgV1')) CFG.who = h.name; } catch (e) {}
 const save = () => { try { localStorage.setItem('mouseTossCfgV1', JSON.stringify(CFG)); } catch (e) {} };
 
-/* ── 音效 ── */
-let AC = null;
-const unlock = () => { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) {} };
-function tone(f, d, type = 'square', vol = .1, f2 = 0, delay = 0) { if (!AC || CFG.mute) return; const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d); }
-const SFX = { throw: () => tone(520, .14, 'triangle', .12, 180), hit: () => { tone(170, .2, 'square', .16, 50); tone(1500, .05, 'square', .06); }, box: () => tone(120, .1, 'triangle', .2, 70), item: () => [660, 880, 1170].forEach((f, i) => tone(f, .1, 'square', .07, 0, i * .07)), boss: () => [0, .25, .5].forEach(d => tone(300, .18, 'sawtooth', .12, 240, d)), caught: () => tone(400, .5, 'sawtooth', .12, 90), bell: () => [0, .3, .6].forEach(d => tone(1050, .28, 'sine', .14, 0, d)), win: () => [392, 523, 659, 784].forEach((f, i) => tone(f, .3, 'square', .08, 0, i * .11)) };
-
-/* ── 口白：有音檔（voice/）就播音檔，沒有就用瀏覽器內建中文語音 ── */
+/* ── 聲音：背景音樂、特效音、中文配音都是 audio/ 裡的檔案（Higgsfield 生成），不用瀏覽器機械語音 ── */
 const TAUNTS = ['就這？', '你沒吃飯喔～', '加班加到手軟了嗎？', '這麼大一個人也閃不掉', '回去練練吧', '哎呀，不好意思啦', '你的滑鼠是裝飾品嗎？', '下班前打得贏我嗎？'];
 const WINLINE = '還有誰～～～';
-let sayAt = 0;
-function speak(text, pitch = 1.15, rate = 1.08) {
-  if (CFG.mute || !window.speechSynthesis) return;
-  try { const u = new SpeechSynthesisUtterance(text.replace(/～/g, ' ')); u.lang = 'zh-TW'; u.pitch = pitch; u.rate = rate; const v = speechSynthesis.getVoices().find(x => /zh[-_]TW|台灣|Taiwan/i.test(x.lang + x.name)); if (v) u.voice = v; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {}
-}
+let AC = null; const raw = {}, buf = {};
+const VOL = { throw: .35, hit: .8, box: .6, item: .55, boss: .7, caught: .65, bell: .65, win: .55, who: 1 };
+for (const n of ['throw', 'hit', 'box', 'item', 'boss', 'caught', 'bell', 'win', 't1', 't2', 't3', 't4', 't5', 't6', 't7', 't8', 'who', 'f_t1', 'f_t2', 'f_t3', 'f_t4', 'f_t5', 'f_t6', 'f_t7', 'f_t8', 'f_who']) raw[n] = fetch('audio/' + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null);
+function decodeAll() { for (const n in raw) raw[n].then(a => a && AC.decodeAudioData(a.slice(0), b => { const d = b.getChannelData(0); let k = 0; while (k < d.length && Math.abs(d[k]) < .012) k++; buf[n] = { b, from: k < d.length ? Math.max(0, k / b.sampleRate - .02) : 0 }; })); }   // 跳過開頭靜音，打中瞬間就出聲
+function play(n, vol) { if (!AC || CFG.mute || !buf[n]) return null; const src = AC.createBufferSource(), g = AC.createGain(); src.buffer = buf[n].b; g.gain.value = vol !== undefined ? vol : VOL[n] !== undefined ? VOL[n] : 1; src.connect(g); g.connect(AC.destination); src.start(0, buf[n].from); return src; }
+const SFX = {}; for (const n of ['throw', 'hit', 'box', 'item', 'boss', 'caught', 'bell', 'win']) SFX[n] = () => play(n);
+const bgm = new Audio(); bgm.loop = true; bgm.preload = 'none';
+let duckT = 0, voiceNow = null, sayAt = 0;
+const bgmVol = () => state === 'play' ? .3 : .18;
+function bgmSync() { const want = CFG.mute || !CFG.music || document.hidden || !AC ? '' : 'audio/bgm' + CFG.music + '.mp3'; if (!want) { bgm.pause(); return; } if (bgm.getAttribute('src') !== want) bgm.src = want; bgm.volume = bgmVol(); if (bgm.paused) bgm.play().catch(() => {}); }
+const unlock = () => { try { if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); decodeAll(); } if (AC.state === 'suspended') AC.resume(); } catch (e) {} bgmSync(); };
+const FEMALE = ['Anna', 'Amber', 'Leona', '余采馨', '黎子瑄', '王藍庭', '鄭筱舢'];   // 預設女聲（與元宇宙名單一致）；其他人預設男聲，選單可自己改
+const sexOf = n => (CFG.voices && CFG.voices[n]) || (FEMALE.includes(n) ? 'f' : 'm');
+function voice(key, who) { const n = (sexOf(who) === 'f' ? 'f_' : '') + key; try { if (voiceNow) voiceNow.stop(); } catch (e) {} voiceNow = play(n, 1.35); if (voiceNow) { bgm.volume = .1; clearTimeout(duckT); duckT = setTimeout(() => { bgm.volume = bgmVol(); }, 2200); } }
+document.addEventListener('visibilitychange', () => bgmSync());
+addEventListener('pointerdown', () => unlock(), true); addEventListener('keydown', () => unlock(), true);
 
 /* ── 場景 ── */
 const cv = $('c'), renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
@@ -192,7 +200,7 @@ function bubble(p, text, life, big) {
   for (let i = bubbles.length - 1; i >= 0; i--) if (bubbles[i].p === p) { scene.remove(bubbles[i].m); bubbles.splice(i, 1); }
   const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthTest: false })); m.scale.set(big ? 6 : 5, big ? 1.5 : 1.25, 1); m.renderOrder = 12; scene.add(m); bubbles.push({ m, p, life, big });
 }
-function taunt(p) { const now = performance.now(); if (now - sayAt < 2600) return; sayAt = now; const line = TAUNTS[Math.random() * TAUNTS.length | 0]; bubble(p, line, 1.9); speak(line, p.i ? 1.35 : .95); }
+function taunt(p) { const now = performance.now(); if (now - sayAt < 3800) return; sayAt = now; const k = Math.random() * TAUNTS.length | 0; bubble(p, TAUNTS[k], 2.4); voice('t' + (k + 1), p.name); }
 let winner = null, winT = 0;
 
 /* ── 狀態 ── */
@@ -219,7 +227,7 @@ function start() {
   unlock(); clearAll(); save();
   P = [makePlayer(0, CFG.who), makePlayer(1, CFG.foe)];
   addBox(rand(-6, -2.5), 4.1); addBox(rand(2.5, 6), 4.1); addBox(rand(-6, -2.5), -4.1); addBox(rand(2.5, 6), -4.1);
-  t = 0; bellRung = false; bossT = rand(14, 20); bossPhase = ''; itemT = 5; countT = 2.2; state = 'play'; moveTo = null; aim = null;
+  t = 0; bellRung = false; bossT = rand(14, 20); bossPhase = ''; itemT = 5; countT = 2.2; state = 'play'; moveTo = null; aim = null; bgmSync();
   $('menu').hidden = $('end').hidden = true; $('hud').hidden = $('menuB').hidden = $('stick').hidden = $('hint').hidden = false; $('n0').textContent = CFG.who; $('n1').textContent = CFG.foe;
   banner('預備…', '把對手的血丟光就贏了', 2000); hud();
 }
@@ -247,7 +255,7 @@ function caught(p, why) { if (p.caughtAt === bossClock || state !== 'play') retu
 function finish(win, lose) {
   state = 'over'; lose.lie = 1; bossPhase = ''; boss.visible = false; $('boss').classList.remove('on'); SFX.win();
   winner = win; winT = 0; $('banner').classList.remove('on');
-  setTimeout(() => { if (winner !== win) return; bubble(win, WINLINE, 99, true); speak(WINLINE, 1.2, .7); }, 750);
+  setTimeout(() => { if (winner !== win) return; bubble(win, WINLINE, 99, true); voice('who', win.name); }, 1100);
   setTimeout(() => { if (winner !== win) return; $('endT').textContent = win.i ? '加班吧你' : '準時下班！'; $('endS').textContent = `${win.name} 打敗 ${lose.name}・剩 ${win.hp} 血・用時 ${Math.round(t)} 秒`; $('end').hidden = false; }, 4300);
 }
 function hud() { for (const p of P) { $('h' + p.i).textContent = p.hp; $('b' + p.i).style.width = p.hp + '%'; } }
@@ -354,8 +362,8 @@ function draw(dt) {
   if (winner) { winT += dt; const k = Math.min(1, winT / .9), e = k * k * (3 - 2 * k), tremble = winT > .75 ? 1 : .25;
     winner.sp.position.x += (Math.random() - .5) * .22 * tremble; winner.sp.position.y = Math.random() * .08 * tremble; winner.sp.scale.setScalar(1 + e * .12 + Math.random() * .035 * tremble);
     winner.sp.rotation.z = (Math.random() - .5) * .09 * tremble; map0(winner);
-    const goal = new THREE.Vector3(winner.x, 6.2, winner.z + 10.5), look = new THREE.Vector3(winner.x, 1.3, winner.z); camera.position.lerpVectors(base.pos, goal, e); camera.lookAt(new THREE.Vector3().lerp(look, e));
-    camera.setViewOffset(innerWidth, innerHeight, 0, base.off * (1 - e) + innerHeight * .06 * e, innerWidth, innerHeight); camera.updateMatrixWorld(); }
+    const far = Math.max(1, .92 / camera.aspect), goal = new THREE.Vector3(winner.x, 1.3 + 4.9 * far, winner.z + 10.5 * far), look = new THREE.Vector3(winner.x, 1.3, winner.z); camera.position.lerpVectors(base.pos, goal, e); camera.lookAt(new THREE.Vector3().lerp(look, e));
+    camera.setViewOffset(innerWidth, innerHeight, 0, base.off * (1 - e) + innerHeight * (camera.aspect < 1 ? .13 : .06) * e, innerWidth, innerHeight); camera.updateMatrixWorld(); }
   for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; b.life -= dt; const j = b.big ? .09 : 0; b.m.position.set(b.p.x + (Math.random() - .5) * j, (b.big ? 4.35 : 4.1) + (Math.random() - .5) * j, b.p.z); if (b.life <= 0) { scene.remove(b.m); bubbles.splice(i, 1); } }
   shake = Math.max(0, shake - dt); const sx = shake > 0 && !winner ? (Math.random() - .5) * shake * .9 : 0; camera.position.x += sx;
   $('clk').textContent = Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
@@ -379,14 +387,16 @@ let last = performance.now();
 function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; if (state !== 'menu') sim(dt); draw(dt); }
 
 /* ── 選單 ── */
-function drawPicks() { ['who', 'foe'].forEach((k, i) => { $('pn' + i).textContent = CFG[k]; const n = CFG[k]; loadImg(n, false, im => { if (CFG[k] !== n) return; const c = $('pv' + i), g = c.getContext('2d'), cw = im.naturalWidth / ANGLES, ch = im.naturalHeight, s = ch * .6; g.clearRect(0, 0, 120, 120); g.drawImage(im, (cw - s) / 2, ch * .05, s, s, 0, 0, 120, 120); }); }); }
+function drawPicks() { ['who', 'foe'].forEach((k, i) => { $('pn' + i).textContent = CFG[k]; const n = CFG[k]; $('vx' + i).textContent = sexOf(n) === 'f' ? '女聲' : '男聲'; loadImg(n, false, im => { if (CFG[k] !== n) return; const c = $('pv' + i), g = c.getContext('2d'), cw = im.naturalWidth / ANGLES, ch = im.naturalHeight, s = ch * .6; g.clearRect(0, 0, 120, 120); g.drawImage(im, (cw - s) / 2, ch * .05, s, s, 0, 0, 120, 120); }); }); }
+function musicPills() { const box = $('music'); box.innerHTML = ''; [['放克', 1], ['俏皮', 2], ['關', 0]].forEach(([l, v]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pill' + (CFG.music === v ? ' on' : ''); b.textContent = l; b.onclick = () => { CFG.music = v; save(); musicPills(); unlock(); }; box.appendChild(b); }); }
 function pills() { const box = $('diff'); box.innerHTML = ''; ['簡單', '普通', '困難'].forEach((l, v) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pill' + (CFG.diff === v ? ' on' : ''); b.textContent = l; b.onclick = () => { CFG.diff = v; save(); pills(); }; box.appendChild(b); }); }
 document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const [k, d] = b.dataset.s.split(','); CFG[k] = NAMES[(NAMES.indexOf(CFG[k]) + Number(d) + NAMES.length) % NAMES.length]; save(); drawPicks(); });
+document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { const n = CFG[b.dataset.v]; CFG.voices = Object.assign({}, CFG.voices, { [n]: sexOf(n) === 'f' ? 'm' : 'f' }); save(); drawPicks(); unlock(); setTimeout(() => voice('t1', n), 250); });
 $('startB').onclick = $('againB').onclick = start; $('backB').onclick = $('menuB').onclick = toMenu;
 const muteLabel = () => { $('muteB').textContent = CFG.mute ? '聲音關' : '聲音開'; };
-$('muteB').onclick = e => { CFG.mute = !CFG.mute; save(); muteLabel(); e.currentTarget.blur(); };
+$('muteB').onclick = e => { CFG.mute = !CFG.mute; save(); muteLabel(); bgmSync(); e.currentTarget.blur(); };
 if (/[?&]embed=1/.test(location.search)) { $('exitB').hidden = false; $('exitB').onclick = () => { try { parent.postMessage({ type: 'expeditionExit' }, location.origin); } catch (e) {} }; }
-muteLabel(); pills(); drawPicks(); ready.then(() => { if (!NAMES.includes(CFG.who)) CFG.who = 'Machi'; if (!NAMES.includes(CFG.foe)) CFG.foe = 'Anna'; drawPicks(); }); resize(); requestAnimationFrame(frame);
+muteLabel(); musicPills(); pills(); drawPicks(); ready.then(() => { if (!NAMES.includes(CFG.who)) CFG.who = 'Machi'; if (!NAMES.includes(CFG.foe)) CFG.foe = 'Anna'; drawPicks(); }); resize(); requestAnimationFrame(frame);
 if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') window.TOSS = { sim, start, shoot, get P() { return P; }, get state() { return state; }, set bossT(v) { bossT = v; }, set t(v) { t = v; } };
 })();
 </script>
