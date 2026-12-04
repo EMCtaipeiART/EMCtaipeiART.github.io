@@ -192,7 +192,7 @@ export class MinigameBoard extends DurableObject<Env> {
     // 超過名額時，在線上的人優先留下
     return [...ranked].sort((a, b) => Number(seen.has(b.nick)) - Number(seen.has(a.nick))).slice(0, FPS_LOBBY.size).sort((a, b) => a.rank - b.rank);
   }
-  // ───────── 辦公椅大亂鬥：帳號存檔與戰力排行 ─────────
+  // ───────── 辦公椅甩尾王：帳號存檔與甩尾排行（單場最高甩尾分數） ─────────
   kartSaveSync(req: { account?: unknown; save?: unknown }): Reply {
     const nick = cleanNick(req.account);
     if (!nick || nick === '未登入') return reply(200, { ok: true, login: false });
@@ -203,7 +203,9 @@ export class MinigameBoard extends DurableObject<Env> {
     return reply(200, { ok: true, login: true, nick, save, top: this.kartTop() });
   }
   private kartTop() {
-    return this.all<{ account: string; data: string }>('SELECT account, data FROM kart_save ORDER BY power DESC, at ASC LIMIT 30').flatMap((r, i) => { try { const s = cleanKartSave(JSON.parse(r.data)); return s.st.races > 0 || kartPower(s) > 100 ? [{ rank: i + 1, nick: r.account, power: kartPower(s), races: s.st.races, wins: s.st.wins, hits: s.st.hits, earned: s.st.earned, last: s.hist[0] || null, who: s.who, skin: s.skin, start: s.start, up: [s.up.spd, s.up.acc, s.up.grip, s.up.ram, s.up.arm] }] : []; } catch { return []; } });
+    // 先讀全部存檔再依單場最高甩尾排序（同事人數不多）；舊存檔沒有甩尾紀錄時以戰力排在後面
+    return this.all<{ account: string; data: string }>('SELECT account, data FROM kart_save ORDER BY power DESC, at ASC LIMIT 200').flatMap(r => { try { const s = cleanKartSave(JSON.parse(r.data)); return s.st.races > 0 || kartPower(s) > 100 ? [{ nick: r.account, best: s.st.best, power: kartPower(s), races: s.st.races, wins: s.st.wins, earned: s.st.earned, last: s.hist[0] || null, who: s.who, skin: s.skin, up: [s.up.spd, s.up.acc, s.up.grip, s.up.ram, s.up.arm] }] : []; } catch { return []; } })
+      .sort((a, b) => b.best - a.best || b.power - a.power).slice(0, 30).map((r, i) => ({ rank: i + 1, ...r }));
   }
   kartSaveTop(): Reply { return reply(200, { ok: true, top: this.kartTop() }); }
   fpsSaveTop(): Reply {
