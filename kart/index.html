@@ -505,7 +505,7 @@ table.rk tr.me td{background:var(--panel2);color:var(--ink)}table.rk tr.me td:fi
       </div>
       <footer class="lobby-foot"><details class="lobby-guide"><summary>操作與玩法</summary><div class="help" id="lobbyHelp"><b>電腦：</b>W／↑ 油門　S／↓ 煞車倒車　A D／←→ 轉向　<b>空白鍵或 Shift</b> 按住甩尾　<b>E</b> 使用道具<br>
       <b>手機：</b>自動油門，左下搖桿轉向，右下按住「甩尾」，點六角格用道具。<br>
-      <b>玩法：</b>甩尾越多、分數越高！打方向時按住甩尾鍵，分數一直累積；甩越久倍數越高（最高 x5）。放開後 <b>1.7 秒內再甩</b> 就能接續連甩；沒接上就入帳。<br>
+      <b>玩法：</b>甩尾越多、分數越高！打方向時按住甩尾鍵，分數一直累積；甩越久倍數越高（最高 x5）。放開後 <b>1.7 秒內再甩</b> 就能接續連甩；沒接上就入帳。甩尾中方向往彎內打會收緊、往外打會拉直；快撞牆時椅子會幫你帶回來，但一直磨牆或原地打轉不加分。<br>
       <b>貼牆甩尾</b> 分數 ×1.6，但<b>正面撞牆</b>會沒收還沒入帳的分數。甩尾會 <b>集氣</b>，回正放開就噴射，集越滿衝越猛。<br>
       <b>幸運箱：</b>撞開拿道具：咖啡（提速）、公事包（砸前面的人）、文件灑地（陷阱）。紙箱堆撞到會減速；隔板缺口有 <b>捷徑</b>，比較短但窄。<br>
       <b>車手與椅子：</b>車手就是你登入的帳號（沒登入是透明人）；能力只看椅子，更多椅子用遊戲幣在「椅子商店」購買。<br>
@@ -644,7 +644,7 @@ function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.w
 
 // ───────── 賽道（封閉樣條） ─────────
 const CP = [[0, 0], [60, -12], [120, 8], [172, 58], [184, 122], [142, 174], [84, 164], [52, 122], [8, 140], [-42, 184], [-104, 172], [-136, 118], [-112, 58], [-62, 40], [-30, 8]];
-const HW = 8.4, SW = 4;                     // 主跑道半寬、捷徑走道半寬（隔板就立在路緣上）
+const HW = 11.5, SW = 5;                     // 主跑道半寬、捷徑走道半寬（隔板就立在路緣上）
 const DS = 2.0;
 const TR = { px: [], pz: [], tx: [], tz: [], nx: [], nz: [], N: 0, L: 0 };
 (function buildTrack() {
@@ -1145,15 +1145,19 @@ function bindBtn(id, down, up) { const el = $(id); el.addEventListener('pointerd
 bindBtn('itembox', () => { useItem(me); }, null);
 bindBtn('drift', () => { hold.drift = true; if (state === 'countdown') gasEarly = stT; }, () => { hold.drift = false; });
 bindBtn('brake', () => { hold.brake = true; }, () => { hold.brake = false; });
+let steerNow = 0;
 function readMe() {
   // 內部 st>0 ＝ 航向角增加 ＝ 畫面向左轉（鏡頭朝 +z 時 +x 在畫面左邊），所以「按右」要給負值
   let st = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0); if (Math.abs(joy.x) > .08) st -= joy.x * 1.15; st = clamp(st, -1, 1);
+  steerNow = clamp(steerNow + clamp(st - steerNow, -STEP * (st === 0 || st * steerNow < 0 ? 12 : 6.5), STEP * (st === 0 || st * steerNow < 0 ? 12 : 6.5)), -1, 1); st = steerNow;
   const gas = keys.KeyW || keys.ArrowUp || touch, brake = keys.KeyS || keys.ArrowDown || hold.brake, dr = keys.Space || keys.ShiftLeft || keys.ShiftRight || hold.drift;
   return { st, gas: !!gas, brake: !!brake, drift: !!dr };
 }
 
 // ───────── 物理 ─────────
 const VMAX = 33, ACC = 19, BRK = 34;
+/* 甩尾手感：DR_MID 是方向不打時的轉向速度（弧度/秒），往彎內打最多再加 DR_IN、往彎外打最多減 DR_OUT（幾乎拉直），範圍越大越好控 */
+const DR_MID = 1.05, DR_IN = 1.15, DR_OUT = .95, SLIP_REF = .9, HIT_VN = 18;
 let hitStop = 0;
 // 特效：碰撞火花與飄字
 function burst(x, y, z, col, n, sp) { for (let i = 0; i < n; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTex, color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.position.set(x, y + hAt(x, z), z); s.scale.set(.9, .9, 1); scene.add(s); FX.push({ s, t: 0, d: rand(.35, .7), vx: rand(-sp, sp), vy: rand(0, sp * .8), vz: rand(-sp, sp) }); } }
@@ -1179,7 +1183,7 @@ function stepKart(k, inp, dt) {
   k.boost = Math.max(0, k.boost - dt); k.slow = Math.max(0, k.slow - dt);
   const loc = trackLoc(k); k.idx = loc.i;
   // 圈數
-  const prevS = k.lastS; k.lastS = loc.s; if (prevS > TR.L * .75 && loc.s < TR.L * .25) { k.lap++; if (k === me && state === 'race') { const L = k.lap + 1; if (L >= 2 && L <= CFG.laps) say(L === CFG.laps ? '最後一圈' : '第' + ['', '一', '二', '三', '四', '五'][L] + '圈'); } } else if (prevS < TR.L * .25 && loc.s > TR.L * .75) k.lap--; k.s = loc.s; k.prog = k.lap * TR.L + loc.s;
+  const prevS = k.lastS; k.lastS = loc.s; if (prevS > TR.L * .75 && loc.s < TR.L * .25) { k.lap++; if (k === me && state === 'race') { const L = k.lap + 1; if (L >= 2 && L <= CFG.laps) say(L === CFG.laps ? '最後一圈' : '第' + ['', '一', '二', '三', '四', '五'][L] + '圈'); } } else if (prevS < TR.L * .25 && loc.s > TR.L * .75) k.lap--; k.s = loc.s; const was0 = k.prog; k.prog = k.lap * TR.L + loc.s; { const v = Number.isFinite(was0) ? clamp((k.prog - was0) / dt, -45, 45) : 25; k.adv = (k.adv === undefined ? 25 : k.adv) + (v - (k.adv === undefined ? 25 : k.adv)) * Math.min(1, dt * .7); }
   if (k.spin > 0) { k.spin -= dt; k.h += dt * 11; k.sp *= Math.exp(-2.2 * dt); inp = { st: 0, gas: false, brake: false, drift: false }; }
   const vmax = ((VMAX * D * k.fV) + (k.boost > 0 ? 13 : 0) - clamp(k.slF * 26, -9, 6)) * (k.slow > 0 ? .55 : 1);
   // 加減速
@@ -1191,36 +1195,38 @@ function stepKart(k, inp, dt) {
   if (inp.drift && k.drift === 0 && k.sp > 12 && Math.abs(inp.st) > .25 && k.spin <= 0) { k.drift = Math.sign(inp.st); k.driftT = 0; k.driftLv = 0; if (k.link > 0 && k.pend > 0) { k.chain += .9; if (k === me) { toast('連續甩尾！'); tone(900, .1, 'triangle', .1, 1300); } } else if (k === me) tone(420, .12, 'sawtooth', .05, 700); }
   if (k.drift !== 0) {
     if (!inp.drift || k.sp < 9 || k.spin > 0) endDrift(k, k.spin <= 0);
-    else { k.driftT += dt; const was = k.driftLv; k.nrg = Math.min(1, k.nrg + dt * .36 * k.fQ * clamp(k.sp / 28, .5, 1.3) * clamp(Math.abs(k.slip) / .62, .6, 1.4)); k.driftLv = k.nrg >= NRG_LV[2] ? 3 : k.nrg >= NRG_LV[1] ? 2 : k.nrg >= NRG_LV[0] ? 1 : 0; if (k === me && k.driftLv > was) tone(520 + k.driftLv * 220, .12, 'square', .08); }
+    else { k.driftT += dt; const was = k.driftLv; k.nrg = Math.min(1, k.nrg + dt * .36 * k.fQ * clamp(k.sp / 28, .5, 1.3) * clamp(Math.abs(k.slip) / SLIP_REF, .6, 1.4)); k.driftLv = k.nrg >= NRG_LV[2] ? 3 : k.nrg >= NRG_LV[1] ? 2 : k.nrg >= NRG_LV[0] ? 1 : 0; if (k === me && k.driftLv > was) tone(520 + k.driftLv * 220, .12, 'square', .08); }
   }
   // 車身甩出去的角度（只影響外觀與得分）
-  const wantSlip = k.drift !== 0 ? k.drift * clamp(.62 + inp.st * k.drift * .34, .28, .96) : 0; k.slip += (wantSlip - k.slip) * Math.min(1, dt * 9);
+  const wantSlip = k.drift !== 0 ? k.drift * clamp(.95 + inp.st * k.drift * .42, .55, 1.38) : 0; k.slip += (wantSlip - k.slip) * Math.min(1, dt * 7);
   // 甩尾得分：越快、甩得越開、連越久，倍數越高；貼著牆甩再加成
   if (k.drift !== 0) {
     k.chain += dt; const m = Math.min(5, 1 + Math.floor(k.chain / 1.8)); if (m > k.mult) { k.mult = m; k.maxMult = Math.max(k.maxMult, m); if (m === 5) k.x5++; if (k === me) { tone(500 + m * 140, .14, 'square', .07); } }
     const close = Math.abs(loc.d) > (k.sc ? SW : HW) - 3; if (close) { k.wallT += dt; k.wallS += dt; }
-    const gain = dt * (110 + k.sp * 7) * clamp(Math.abs(k.slip) / .62, .5, 1.5) * k.mult * (close ? 1.6 : 1) * k.fR * (k.ai ? k.ai.skill : 1); k.pend += gain;
-    if (k === me) flash('+' + nf(k.pend), 'x' + k.mult + (close ? '　貼牆 ×1.6！' : k.mult >= 5 ? '　瘋狂甩尾！' : ''), close ? 'wall' : '', .2);
+    const ahead = clamp((k.adv - 11) / 7, 0, 1), gain = (k.rub > .6 ? 0 : dt * ahead) * (75 + k.sp * 4.6) * clamp(Math.abs(k.slip) / SLIP_REF, .5, 1.5) * k.mult * (close ? 1.6 : 1) * k.fR * (k.ai ? k.ai.skill : 1); k.pend += gain;
+    if (k === me) flash('+' + nf(k.pend), k.rub > .6 ? '磨牆中，離開隔板才加分' : ahead <= 0 ? '原地打轉不加分，往前衝！' : 'x' + k.mult + (close ? '　貼牆 ×1.6！' : k.mult >= 5 ? '　瘋狂甩尾！' : ''), close ? 'wall' : '', .2);
   } else if (k.link > 0) { k.link -= dt; if (k === me && k.pend > 0) flash('+' + nf(k.pend), 'x' + k.mult + '　快再甩一次接下去！', 'wait', .2); if (k.link <= 0) bankDrift(k); }
   // 轉向
   const spf = k.sp / VMAX;
   const base = 2.05 * clamp(k.sp / 7, -1, 1) * (1 - .3 * clamp(spf, 0, 1.3));
   let turn;
-  if (k.drift !== 0) turn = k.drift * (1.42 + .98 * inp.st * k.drift) * clamp(k.sp / 14, 0, 1);
+  if (k.drift !== 0) { const q = inp.st * k.drift; turn = k.drift * (DR_MID + q * (q > 0 ? DR_IN : DR_OUT)) * clamp(k.sp / 14, 0, 1); }
   else turn = inp.st * base * (k.sp < 0 ? -1 : 1);
   k.steer += (inp.st - k.steer) * Math.min(1, dt * 10);
   if (k.spin <= 0) k.h += turn * k.fT * dt;
   // 速度向量：甩尾時抓地力低，整張椅子往外滑
-  const fx = Math.sin(k.h), fz = Math.cos(k.h), grip = k.drift !== 0 ? 2.3 : 8, tvx = fx * k.sp, tvz = fz * k.sp, a = 1 - Math.exp(-grip * dt);
+  const fx = Math.sin(k.h), fz = Math.cos(k.h), grip = k.drift !== 0 ? 3.1 : 8, tvx = fx * k.sp, tvz = fz * k.sp, a = 1 - Math.exp(-grip * dt);
   k.vx += (tvx - k.vx) * a; k.vz += (tvz - k.vz) * a;
   k.x += (k.vx + k.kx) * dt; k.z += (k.vz + k.kz) * dt; const kd = Math.exp(-3 * dt); k.kx *= kd; k.kz *= kd;
+  wallAssist(k, inp, dt);
   // 隔板：只會順著滑、車頭自動帶回走道方向，不會卡住
   const w = wallAt(k);
-  if (w.over > 0) {
+  k.rub = w.over > 0 ? Math.min(1.5, (k.rub || 0) + dt * 1.5) : Math.max(0, (k.rub || 0) - dt);
+  if (w.over > 0) { if (k.rub > .6) k.sp *= Math.exp(-.45 * dt);
     const { nx, nz, over, P, i } = w; k.x -= nx * over; k.z -= nz * over;
     const vn = k.vx * nx + k.vz * nz, vk = k.kx * nx + k.kz * nz; if (vk > 0) { k.kx -= nx * vk; k.kz -= nz * vk; }
-    if (vn > 0) { k.vx -= nx * vn * 1.15; k.vz -= nz * vn * 1.15; k.sp *= 1 - clamp((vn - 3) / 90, 0, .16);
-      if (vn > 11) { loseDrift(k); k.nrg *= .5; if (k.drift !== 0) { endDrift(k, false); k.link = 0; } if (k === me) { SFX.bump(); camShake = Math.max(camShake, .6); burst(k.x + nx, 1, k.z + nz, 0xffe14d, 10, 6); } } }
+    if (vn > 0) { k.vx -= nx * vn * 1.15; k.vz -= nz * vn * 1.15; k.sp *= 1 - clamp((vn - 6) / 130, 0, .1);
+      if (vn > HIT_VN) { loseDrift(k); k.nrg *= .5; if (k.drift !== 0) { endDrift(k, false); k.link = 0; } if (k === me) { SFX.bump(); camShake = Math.max(camShake, .6); burst(k.x + nx, 1, k.z + nz, 0xffe14d, 10, 6); } } }
     const tan = Math.atan2(P.tx[i], P.tz[i]), along = Math.cos(wrapA(k.h - tan)) >= -.3 ? tan : tan + Math.PI;
     if (Math.sin(k.h) * nx + Math.cos(k.h) * nz > 0) k.h += wrapA(along - k.h) * Math.min(1, dt * 7);
   }
@@ -1236,6 +1242,19 @@ function stepKart(k, inp, dt) {
 function trackLoc(k) {
   if (k.sc) { const q = scLoc(k.sc, k.x, k.z), t = clamp(q.u / k.sc.L, 0, 1), s = k.sc.sa + (k.sc.sb - k.sc.sa) * t; return { i: Math.round(s / DS) % TR.N, d: q.d, s, q }; }
   return locate(k.x, k.z, k.idx);
+}
+/** 貼牆輔助：只在「照這樣下去快撞上」時出力，離牆遠或沿著牆滑完全不干涉；朝著捷徑入口開則不管 */
+function wallAssist(k, inp, dt) {
+  let P = TR, i, d, lim = HW - 1.05;
+  if (k.sc) { const q = scLoc(k.sc, k.x, k.z); if (q.u < 6 || q.u > k.sc.L - 6) return; P = k.sc; i = q.k; d = q.d; lim = SW - 1; }
+  else { const l = locate(k.x, k.z, k.idx); i = l.i; d = l.d; const q = nearShort(k.x, k.z); if (q && q.dist < SW + 3 && Math.abs(Math.sin(k.h) * q.sc.tx[q.k] + Math.cos(k.h) * q.sc.tz[q.k]) > .86) return; }
+  const sg = Math.sign(d) || 1, nx = P.nx[i] * sg, nz = P.nz[i] * sg, out = k.vx * nx + k.vz * nz, room = lim - Math.abs(d);
+  const aim = k.drift !== 0 ? k.drift * clamp(inp.st * k.drift, 0, 1) : inp.st, into = clamp(aim * Math.sign(Math.cos(k.h) * nx - Math.sin(k.h) * nz), 0, 1);   // 方向硬往牆打的程度
+  const urge = clamp((out * .55 + 1.2 - room) / 4, 0, 1) * (1 - .65 * into); if (urge <= 0) return;
+  if (out > 0) { const cut = out * Math.min(1, dt * 7 * urge); k.vx -= nx * cut; k.vz -= nz * cut; }
+  const toward = Math.sin(k.h) * nx + Math.cos(k.h) * nz;
+  if (toward > -.08) { const tan = Math.atan2(P.tx[i], P.tz[i]), along = Math.cos(wrapA(k.h - tan)) >= 0 ? tan : tan + Math.PI, inward = wrapA(Math.atan2(-nx, -nz) - along) > 0 ? .3 : -.3;
+    const turn = wrapA(along + inward - k.h); k.h += clamp(turn, -1, 1) * dt * 1.9 * urge; }
 }
 /** 進出捷徑並回傳撞到隔板的量：over>0 表示超出走道，(nx,nz) 指向牆外 */
 function wallAt(k) {
@@ -1274,7 +1293,7 @@ const cartonTex = canvasTex(64, 64, g => { g.fillStyle = '#c9995e'; g.fillRect(0
 const ITEMS = { coffee: { n: '咖啡', d: '短暫提速', i: 'coffee' }, case: { n: '公事包', d: '丟向前方對手讓他減速', i: 'case' }, papers: { n: '文件灑地', d: '丟在身後，踩到的人減速', i: 'papers' } };
 const BOXES = [], CARTONS = [], PROJ = [], DROPS = [], DEBRIS = [];
 { const bg = new THREE.BoxGeometry(1.45, 1.45, 1.45), bm = new THREE.MeshBasicMaterial({ map: boxTex });
-  for (const f of [.085, .345, .575, .8]) for (const lat of [-4.2, 0, 4.2]) { const p = placeAt(Math.round(f * TR.N), lat), m = mk(bg, bm); const y = groundAt(p.x, p.z, null) + 1.25; m.position.set(p.x, y, p.z); m.rotation.y = p.ang + .6; scene.add(m); BOXES.push({ m, x: p.x, z: p.z, y, t: 0 }); }
+  for (const f of [.085, .345, .575, .8]) for (const lat of [-5.6, 0, 5.6]) { const p = placeAt(Math.round(f * TR.N), lat), m = mk(bg, bm); const y = groundAt(p.x, p.z, null) + 1.25; m.position.set(p.x, y, p.z); m.rotation.y = p.ang + .6; scene.add(m); BOXES.push({ m, x: p.x, z: p.z, y, t: 0 }); }
   const cg = new THREE.BoxGeometry(1.15, .95, 1.15), cm = new THREE.MeshLambertMaterial({ map: cartonTex });
   const stack = (x, z, ang) => { const g = new THREE.Group(); g.position.set(x, groundAt(x, z, null), z); g.rotation.y = ang; const bits = [[-.55, .48, 0, .1], [.62, .48, .15, -.25], [.02, 1.45, .05, .45]].map(([px, py, pz, ry]) => { const m = mk(cg, cm); m.position.set(px, py, pz); m.rotation.y = ry; g.add(m); return m; }); scene.add(g); CARTONS.push({ g, bits, x, z, t: 0 }); };
   for (const [f, lat] of [[.05, -3], [.185, 2.8], [.24, -1], [.43, 3.2], [.49, -3.1], [.645, .4], [.73, -2.9], [.915, 3]]) { const p = placeAt(Math.round(f * TR.N), lat); stack(p.x, p.z, p.ang + .3); }
@@ -1410,7 +1429,7 @@ function aiInput(k, dt) {
   if (!drift && !cutting && A.rest <= 0 && curv > .3 && k.sp > 15) drift = true;
   if (drift && k.drift !== 0 && (curv < .12 && k.driftT > .5 || Math.sign(bendA) === -k.drift && curv > .2 || err * k.drift < -.5 || k.driftT > 3.4)) { drift = false; A.rest = rand(.25, .9) * (1.4 - A.skill * .6); }
   let st;
-  if (k.drift !== 0) st = clamp((err * 2.8 - k.drift * 1.42) / .98, -1, 1); else if (drift) st = Math.sign(bendA); else st = clamp(err * 2.4, -1, 1);
+  if (k.drift !== 0) { const q = err * 2.8 * k.drift - DR_MID; st = clamp(q / (q > 0 ? DR_IN : DR_OUT), -1, 1) * k.drift; } else if (drift) st = Math.sign(bendA); else st = clamp(err * 2.4, -1, 1);
   const tgtSp = VMAX * A.vmul * clamp(1 - curv * .7, .66, 1) + clamp(-k.slF * 26, -6, 9) * .8, brake = !drift && k.sp > tgtSp + 5;
   if (Math.abs(k.sp) < 2.5 && state === 'race') { A.stuck += dt; if (A.stuck > 2) { const i = (k.idx + 4) % N; k.sc = null; k.idx = i; k.x = TR.px[i]; k.z = TR.pz[i]; k.h = Math.atan2(TR.tx[i], TR.tz[i]); k.vx = k.vz = k.kx = k.kz = 0; k.sp = 0; A.stuck = 0; } } else A.stuck = 0;
   return { st, gas: !brake, brake: brake && k.sp > tgtSp + 10, drift };
@@ -1890,7 +1909,7 @@ $('startB').onclick = () => { netLeave(); startRace(); }; $('netB').onclick = ()
 $('exitB').hidden = false; $('exitB2').hidden = false; $('exitB').onclick = $('exitB2').onclick = leave;
 fogHook = () => { const q = QUAL[qual.lv]; scene.fog.near = q.fog[0]; scene.fog.far = q.fog[1]; };
 resize(); applyQual(); requestAnimationFrame(frame);
-if (Q.get('debug') === '1') window.KART = { chairThumb, equipChair, sim, render, advance, qual, judge, watchFps, setQual, cullDesks, renderer, DESKS, get camShake() { return camShake; }, set camShake(v) { camShake = v; }, NET, netShow, SHORTS, BOXES, CARTONS, PROJ, DROPS, useItem, CHAIRS, TR, locate, get karts() { return karts; }, get me() { return me; }, get state() { return state; }, set state(v) { state = v; }, CFG, startRace, endRace, get raceT() { return raceT; }, readMe, aiInput, groundAt, hAt, get SAVE() { return SAVE; }, HW };
+if (Q.get('debug') === '1') window.KART = { HW, SW, chairThumb, equipChair, sim, render, advance, qual, judge, watchFps, setQual, cullDesks, renderer, DESKS, get camShake() { return camShake; }, set camShake(v) { camShake = v; }, NET, netShow, SHORTS, BOXES, CARTONS, PROJ, DROPS, useItem, CHAIRS, TR, locate, get karts() { return karts; }, get me() { return me; }, get state() { return state; }, set state(v) { state = v; }, CFG, startRace, endRace, get raceT() { return raceT; }, readMe, aiInput, groundAt, hAt, get SAVE() { return SAVE; }, HW };
 })();
 </script>
 </body>
