@@ -6182,6 +6182,22 @@ describe('出氣擂台排行榜', () => {
   });
 });
 
+describe('辦公室丟鼠大賽戰績榜', () => {
+  it('records signed-in matches once, rejects anonymous or impossible results', async () => {
+    const match = { action: 'mouseTossRank', op: 'save', matchId: 'm1', win: true, diff: 1, seconds: 42, throws: 20, hits: 9, incoming: 15, taken: 4, caught: 1 };
+    expect(await api({ action: 'mouseTossRank' })).toMatchObject({ ok: true, me: '', rows: [] });
+    expect(await api(match)).toMatchObject({ ok: false, reason: 'TOKEN_EXPIRED' });
+    const token = await login();
+    expect(await api({ ...match, hits: 21, token })).toMatchObject({ ok: false });
+    expect(await api({ ...match, token })).toMatchObject({ ok: true });
+    const again = await api({ ...match, token }) as { rows: Array<Record<string, unknown>>; me: string };
+    expect(again.rows).toHaveLength(1);
+    expect(again.rows[0]).toMatchObject({ name: again.me, games: 1, wins: 1, hits: 9, fastest: 42, bestStreak: 1 });
+    expect(again.rows[0]).not.toHaveProperty('lastMatch');
+    expect(await api({ ...match, matchId: 'm2', token })).toMatchObject({ ok: false });
+  });
+});
+
 describe('pixel office status diagnostic', () => {
   it('is admin only and includes the heartbeat details (last seen, online flag, rule status)', async () => {
     const token = await login();

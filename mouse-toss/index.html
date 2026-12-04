@@ -54,6 +54,17 @@ h1{margin:0 0 4px;font-size:clamp(28px,7vw,44px);font-weight:900;color:var(--ok)
 @media (max-width:420px){.pick{gap:5px}.pick .lab{min-width:2.2em}.pick b{min-width:3.6em}}
 .help{margin-top:12px;font-size:12.5px;line-height:1.75;text-align:left;background:var(--bg);border-radius:12px;padding:9px 12px;color:var(--dim)}
 .help b{color:var(--ink)}
+.acts{margin-top:14px}.acts .go{margin-top:0}
+.note{margin:8px 0 0;font-size:12.5px;line-height:1.6;color:var(--dim)}
+#rank{z-index:30}
+#rank h2{margin:0;font-size:24px;font-weight:900}
+#rlist{margin-top:10px;max-height:min(46vh,420px);overflow:auto;display:flex;flex-direction:column;gap:6px}
+.rk{display:flex;align-items:center;gap:10px;background:var(--bg);border:2px solid #000;border-radius:12px;padding:7px 12px;text-align:left}
+.rk i{font-style:normal;font-weight:900;min-width:1.6em;text-align:center;color:var(--gold)}
+.rk div{flex:1;min-width:0}.rk b{display:block;font-size:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.rk small{display:block;font-size:11px;color:var(--dim)}
+.rk em{font-style:normal;font-weight:900;font-size:16px;white-space:nowrap}
+.rk.me{background:var(--ok);color:#06210f}.rk.me i,.rk.me small{color:#06210f}
 @media (max-width:700px){.hp b{font-size:11px}.clk{font-size:14px;min-width:50px;padding:5px 6px}.sm,.pill{font-size:12px;border-width:2px;padding:6px 11px}.go{font-size:16px;border-width:2px;padding:10px 26px}.arr{border-width:2px;width:32px;height:32px}.pick canvas{width:56px;height:56px}.help{font-size:11.5px}.pick b{font-size:15px}}
 </style>
 </head>
@@ -76,12 +87,13 @@ h1{margin:0 0 4px;font-size:clamp(28px,7vw,44px);font-weight:900;color:var(--ok)
     <div class="row pick"><span class="lab">對手</span><button class="arr" data-s="foe,-1" type="button">◀</button><canvas id="pv1" width="120" height="120"></canvas><b id="pn1"></b><button class="arr" data-s="foe,1" type="button">▶</button><button class="pill" id="vx1" data-v="foe" type="button"></button></div>
     <div class="row"><span class="lab">難度</span><span id="diff" class="row" style="margin:0"></span></div>
     <div class="row"><span class="lab">音樂</span><span id="music" class="row" style="margin:0"></span></div>
-    <button class="go" id="startB" type="button">開丟！</button>
+    <div class="row acts"><button class="go" id="startB" type="button">開丟！</button><button class="pill" id="rankB" type="button">戰績榜</button></div>
     <div class="help"><b>電腦：</b>WASD／方向鍵移動（或按右鍵點地板走過去），滑鼠瞄準、左鍵或空白鍵丟。<br><b>手機：</b>左下搖桿移動，點對面任一處就往那裡丟。<br>
     <b>老闆巡視：</b>紅框亮起後馬上停手，巡視中還在走或丟會扣血。<br><b>道具：</b>咖啡＝跑更快但手會抖；彩色電競滑鼠＝下三發又快又痛。紙箱能擋，打爛會掉道具。<br><b>連中兩下</b>會被線纏住。開打 60 秒後下班鐘響，丟的速度加倍。</div>
   </div>
 </div>
-<div class="ov see" id="end" hidden><div class="card"><h1 id="endT"></h1><p id="endS"></p><button class="go" id="againB" type="button">再丟一場</button><div class="row"><button class="pill" id="backB" type="button">回選單</button></div></div></div>
+<div class="ov see" id="end" hidden><div class="card"><h1 id="endT"></h1><p id="endS"></p><p class="note" id="endR"></p><p class="note" id="endC"></p><button class="go" id="againB" type="button">再丟一場</button><div class="row"><button class="pill" id="backB" type="button">回選單</button><button class="pill" id="rankB2" type="button">戰績榜</button></div></div></div>
+<div class="ov" id="rank" hidden><div class="card"><h2>戰績榜</h2><div class="row" id="rtabs"></div><p class="note" id="rnote"></p><div id="rlist"></div><p class="note" id="rme"></p><div class="row"><button class="pill" id="rankX" type="button">關閉</button></div></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 (() => {
@@ -220,7 +232,7 @@ function makePlayer(i, name) {
   const sp = mesh(new THREE.PlaneGeometry(2.9 * k, 2.9 * k), new THREE.MeshBasicMaterial({ map: stand, transparent: true, alphaTest: .5, side: THREE.DoubleSide })); sp.geometry.translate(0, 1.38 * k, 0); sp.rotation.order = 'YXZ';
   const ring = mesh(new THREE.RingGeometry(.72, .95, 28), new THREE.MeshBasicMaterial({ color: i ? 0xd63a4a : 0x1c9a52, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2;
   const shade = glow(0xffffff, 2.5, 1, false); scene.add(sp, ring, shade);
-  return { i, name, side, sp, ring, shade, stand, walk, x: 0, z: side * 7, hp: 100, cd: .6, face: i ? 0 : Math.PI, mx: 0, mz: 0, tgt: null, slow: 0, root: 0, stun: 0, coffee: 0, rgb: 0, lastHit: -9, flash: 0, wph: 0, lie: 0, think: 0, caughtAt: -1 };
+  return { i, name, side, sp, ring, shade, stand, walk, x: 0, z: side * 7, hp: 100, cd: .6, face: i ? 0 : Math.PI, mx: 0, mz: 0, tgt: null, slow: 0, root: 0, stun: 0, coffee: 0, rgb: 0, lastHit: -9, throws: 0, hits: 0, busted: 0, flash: 0, wph: 0, lie: 0, think: 0, caughtAt: -1 };
 }
 function clearAll() { for (const b of bubbles) scene.remove(b.m); bubbles.length = 0; winner = null; resize(); for (const q of taps) scene.remove(q.m); taps.length = 0; aimG.visible = false; for (const p of P) scene.remove(p.sp, p.ring, p.shade); for (const l of [shots, boxes, items, parts]) { for (const o of l) { scene.remove(o.m); if (o.cable) scene.remove(o.cable); } l.length = 0; } P = []; boss.visible = false; $('boss').classList.remove('on'); }
 function addBox(x, z) { const m = new THREE.Group(); box(1.3, 1.1, .9, 0xd9a25f, 0, .55, 0, m); box(.25, 1.12, .92, 0xf0d29a, 0, .56, 0, m); m.position.set(x, 0, z); scene.add(m); boxes.push({ m, x, z, hp: 3, shake: 0 }); }
@@ -252,16 +264,18 @@ function shoot(p, tx, tz) {
   const cable = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 10 }, () => new THREE.Vector3(p.x, 1.55, p.z))), new THREE.LineBasicMaterial({ color: gold ? 0xffd166 : 0x111111 })); cable.frustumCulled = false; scene.add(cable);
   { const g = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: gold ? 0xffd166 : p.i ? 0xff6b78 : 0x7ff0b0, transparent: true, opacity: gold ? .95 : .6, depthWrite: false, blending: THREE.AdditiveBlending })); g.scale.setScalar(gold ? 2.4 : 1.6); m.add(g); }
   shots.push({ m, cable, owner: p, x: p.x, z: p.z, vx: Math.sin(a) * sp, vz: Math.cos(a) * sp, gold, trail: [], spin: 0 });
+  p.throws++;
   SFX.throw();
   if (bossPhase === 'look') caught(p, '亂丟東西');
   return true;
 }
 let shake = 0;
 function damage(p, n, text, color) { shake = .28; { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xfff0b0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); f.scale.setScalar(4.5); f.position.set(p.x, 1.7, p.z); scene.add(f); parts.push({ m: f, vx: 0, vy: 0, vz: 0, life: .16, text: true }); } p.hp = Math.max(0, p.hp - n); p.flash = .35; floatText(p, `${text} -${n}`, color); hud(); if (p.hp <= 0) finish(P[1 - p.i], p); }
-function caught(p, why) { if (p.caughtAt === bossClock || state !== 'play') return; p.caughtAt = bossClock; p.stun = 1.1; SFX.caught(); damage(p, 15, why + '被抓', '#ffd166'); }
+function caught(p, why) { if (p.caughtAt === bossClock || state !== 'play') return; p.caughtAt = bossClock; p.busted++; p.stun = 1.1; SFX.caught(); damage(p, 15, why + '被抓', '#ffd166'); }
 function finish(win, lose) {
   state = 'over'; lose.lie = 1; bossPhase = ''; boss.visible = false; $('boss').classList.remove('on'); SFX.win();
   winner = win; winT = 0; $('banner').classList.remove('on');
+  record(win.i === 0);
   setTimeout(() => { if (winner !== win) return; bubble(win, WINLINE, 99, true); voice('who', win.name); }, 1100);
   setTimeout(() => { if (winner !== win) return; $('endT').textContent = win.i ? '加班吧你' : '準時下班！'; $('endS').textContent = `${win.name} 打敗 ${lose.name}・剩 ${win.hp} 血・用時 ${Math.round(t)} 秒`; $('end').hidden = false; }, 5400);
 }
@@ -345,7 +359,7 @@ function sim(dt) {
     const near = (x, z, r) => { const dx = s.x - ox, dz = s.z - oz, k = clamp(((x - ox) * dx + (z - oz) * dz) / (dx * dx + dz * dz || 1), 0, 1); return Math.hypot(ox + dx * k - x, oz + dz * k - z) < r; };
     if (!gone) for (let j = boxes.length - 1; j >= 0; j--) { const b = boxes[j]; if (Math.sign(b.z) === s.owner.side) continue;   // 自己這側的紙箱不擋自己
       if (near(b.x, b.z, .85)) { gone = true; b.hp -= s.gold ? 2 : 1; b.shake = .25; SFX.box(); burst(s.x, 1.2, s.z, 0xd9a25f, 6); if (b.hp <= 0) { scene.remove(b.m); boxes.splice(j, 1); burst(b.x, .8, b.z, 0xf0d29a, 18); addItem(Math.random() < .5 ? 'coffee' : 'rgb', b.x, b.z); } break; } }
-    if (!gone && state === 'play') { const p = P[1 - s.owner.i]; if (near(p.x, p.z, PR + .28)) { gone = true; SFX.hit(); burst(p.x, 1.6, p.z, 0xffffff, 10); const twice = t - p.lastHit < 3; p.lastHit = twice ? -9 : t; p.slow = 1; if (twice) p.root = 1; damage(p, s.gold ? 20 : 12, twice ? '被線纏住' : ['正中！', '啪！', '中鼠！'][Math.random() * 3 | 0], twice ? '#ffd166' : '#fff'); if (state === 'play') taunt(s.owner); } }
+    if (!gone && state === 'play') { const p = P[1 - s.owner.i]; if (near(p.x, p.z, PR + .28)) { gone = true; SFX.hit(); burst(p.x, 1.6, p.z, 0xffffff, 10); s.owner.hits++; const twice = t - p.lastHit < 3; p.lastHit = twice ? -9 : t; p.slow = 1; if (twice) p.root = 1; damage(p, s.gold ? 20 : 12, twice ? '被線纏住' : ['正中！', '啪！', '中鼠！'][Math.random() * 3 | 0], twice ? '#ffd166' : '#fff'); if (state === 'play') taunt(s.owner); } }
     if (gone) { scene.remove(s.m, s.cable); shots.splice(i, 1); }
   }
   for (const b of boxes) { b.shake = Math.max(0, b.shake - dt); b.m.rotation.z = Math.sin(b.shake * 60) * b.shake * .5; }
@@ -403,6 +417,53 @@ $('startB').onclick = $('againB').onclick = start; $('backB').onclick = $('menuB
 const muteLabel = () => { $('muteB').textContent = CFG.mute ? '聲音關' : '聲音開'; };
 $('muteB').onclick = e => { CFG.mute = !CFG.mute; save(); muteLabel(); bgmSync(); e.currentTarget.blur(); };
 if (/[?&]embed=1/.test(location.search)) { $('exitB').hidden = false; $('exitB').onclick = () => { try { parent.postMessage({ type: 'expeditionExit' }, location.origin); } catch (e) {} }; }
+/* ── 戰績與排行榜：登入帳號上雲端榜；這台裝置另外留一份自己的紀錄 ── */
+const RANK_API = 'https://machi-design-api.machi-chen.workers.dev/api', REC_KEY = 'mouseTossRecV1', DIFF_NAMES = ['簡單', '普通', '困難'];
+const TOKEN = () => { try { if (localStorage.getItem('designRequestEditorLoggedOut') === '1') return ''; const h = JSON.parse(localStorage.getItem('pixelViewerHandoff') || 'null'); if (h && h.token && Date.now() - Number(h.at) < 86400000) return h.token; return localStorage.getItem('designRequestEditorToken') || sessionStorage.getItem('designRequestEditorToken') || ''; } catch (e) { return ''; } };
+const mine = () => { const r = { games: 0, wins: 0, throws: 0, hits: 0, incoming: 0, taken: 0, caught: 0, streak: 0, bestStreak: 0, fastest: 0, fastestDiff: 0 }; try { Object.assign(r, JSON.parse(localStorage.getItem(REC_KEY) || '{}')); } catch (e) {} return r; };
+const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
+const post = body => fetch(RANK_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(Object.assign({ action: 'mouseTossRank', token: TOKEN() }, body)), cache: 'no-store', signal: AbortSignal.timeout(10000) }).then(r => r.json());
+let sending = Promise.resolve();
+function record(win) {
+  const me = P[0], foe = P[1], seconds = clamp(Math.round(t), 3, 900);
+  const m = { op: 'save', matchId: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), win, diff: CFG.diff, seconds, throws: me.throws, hits: Math.min(me.hits, me.throws), incoming: foe.throws, taken: Math.min(foe.hits, foe.throws), caught: me.busted };
+  const r = mine(), faster = win && (!r.fastest || seconds < r.fastest);
+  r.games++; if (win) r.wins++; for (const k of ['throws', 'hits', 'incoming', 'taken', 'caught']) r[k] += m[k]; r.streak = win ? r.streak + 1 : 0; r.bestStreak = Math.max(r.bestStreak, r.streak); if (faster) { r.fastest = seconds; r.fastestDiff = m.diff; }
+  try { localStorage.setItem(REC_KEY, JSON.stringify(r)); } catch (e) {}
+  $('endR').textContent = `命中 ${m.hits}/${m.throws}（${pct(m.hits, m.throws)}）・閃掉 ${m.incoming - m.taken}/${m.incoming}・被老闆抓 ${m.caught} 次${faster ? '・刷新最快下班！' : ''}`;
+  const say = text => { $('endC').textContent = text; };
+  if (!TOKEN()) { say('登入設計需求系統後，戰績才會上榜（這台裝置的紀錄照存）'); return; }
+  say('戰績送出中…');
+  sending = post(m).then(j => say(j.ok ? '已記入戰績榜' : '沒有記入戰績榜：' + (j.error || '請稍後再試'))).catch(() => say('戰績榜暫時連不上，這場只存在這台裝置'));
+}
+const BOARDS = [
+  ['勝場', r => r.games > 0, (a, b) => b.wins - a.wins || a.games - b.games, r => r.wins + ' 勝', r => `${r.games} 場・最長 ${r.bestStreak} 連勝`, ''],
+  ['最準', r => r.throws >= 20, (a, b) => b.hits / b.throws - a.hits / a.throws || b.throws - a.throws, r => pct(r.hits, r.throws), r => `丟 ${r.throws} 中 ${r.hits}`, '累計丟滿 20 次才列入'],
+  ['最會閃', r => r.incoming >= 20, (a, b) => a.taken / a.incoming - b.taken / b.incoming || b.incoming - a.incoming, r => pct(r.incoming - r.taken, r.incoming), r => `被丟 ${r.incoming} 次、中 ${r.taken} 次`, '累計被丟滿 20 次才列入'],
+  ['老闆抓最多', r => r.caught > 0, (a, b) => b.caught - a.caught || a.games - b.games, r => r.caught + ' 次', r => `${r.games} 場`, ''],
+  ['最快下班', r => r.fastest > 0, (a, b) => a.fastest - b.fastest || b.fastestDiff - a.fastestDiff, r => r.fastest + ' 秒', r => `${DIFF_NAMES[r.fastestDiff]}難度`, '最快打贏一場的時間']
+];
+let board = null, tab = 0;
+function drawRank() {
+  const [, keep, order, value, sub, rule] = BOARDS[tab], box = $('rlist'); box.textContent = '';
+  [...$('rtabs').children].forEach((b, i) => b.classList.toggle('on', i === tab));
+  const r = mine();
+  $('rme').textContent = r.games ? `這台裝置：${r.games} 場 ${r.wins} 勝・命中 ${pct(r.hits, r.throws)}・閃躲 ${pct(r.incoming - r.taken, r.incoming)}・被抓 ${r.caught} 次${r.fastest ? '・最快 ' + r.fastest + ' 秒' : ''}` : '這台裝置還沒有紀錄';
+  if (!board) { $('rnote').textContent = '讀取中…'; return; }
+  if (board.failed) { $('rnote').textContent = '戰績榜暫時連不上'; return; }
+  $('rnote').textContent = [rule, TOKEN() ? '' : '登入設計需求系統後的戰績才會上榜'].filter(Boolean).join('・');
+  const list = board.rows.filter(keep).sort(order);
+  list.forEach((row, i) => {
+    const isMe = row.name === board.me; if (i >= 10 && !isMe) return;
+    const el = document.createElement('div'); el.className = 'rk' + (isMe ? ' me' : '');
+    const add = (to, tag, text) => { const n = document.createElement(tag); n.textContent = text; to.appendChild(n); return n; };
+    add(el, 'i', i + 1); const mid = add(el, 'div', ''); add(mid, 'b', row.name); add(mid, 'small', sub(row)); add(el, 'em', value(row)); box.appendChild(el);
+  });
+  if (!list.length) { const n = document.createElement('p'); n.className = 'note'; n.textContent = '還沒有人上榜'; box.appendChild(n); }
+}
+function openRank() { board = null; $('rank').hidden = false; drawRank(); sending.then(() => post({ op: 'list' })).then(j => { board = j.ok ? j : { failed: true }; drawRank(); }).catch(() => { board = { failed: true }; drawRank(); }); }
+BOARDS.forEach(([label], i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pill'; b.textContent = label; b.onclick = () => { tab = i; drawRank(); }; $('rtabs').appendChild(b); });
+$('rankB').onclick = $('rankB2').onclick = openRank; $('rankX').onclick = () => { $('rank').hidden = true; };
 muteLabel(); musicPills(); pills(); drawPicks(); ready.then(() => { if (!NAMES.includes(CFG.who)) CFG.who = 'Machi'; if (!NAMES.includes(CFG.foe)) CFG.foe = 'Anna'; drawPicks(); }); resize(); requestAnimationFrame(frame);
 if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') window.TOSS = { sim, start, shoot, get P() { return P; }, get state() { return state; }, set bossT(v) { bossT = v; }, set t(v) { t = v; } };
 })();

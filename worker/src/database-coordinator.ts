@@ -23,6 +23,7 @@ import {
 import { commitGitHubDatabase, loadGitHubDatabase, loadGitHubDatabaseAtCommit, loadGitHubDataFile, appendAuditFile, loadAuditFile, loadBackupFile, saveBackupFile } from './github-store';
 import { auditActor, diffAudit, maskRecipients, type AuditEntry } from './audit';
 import { DUTY_ATTENDEES, DUTY_ERIC_EMAIL, DUTY_ROOM_EMAIL, dutyEventBody, dutyMeetings, dutyMonthKey, dutyOf, isDutyName, type DutyMeeting, type DutyOverrides } from './duty';
+import { addMouseTossMatch, MOUSE_TOSS_KEY, mouseTossRows, type MouseTossBoard } from './mouse-toss';
 import { importBoxKey, isSealed, openText, sealText } from './secure-box';
 import { assignCsvUrl, seedAssignments, type Assignment } from './assignments';
 import { NOTEBOOK_SEED_TABS, notebookCsvUrl, parseCsv, seedFromGrids, trimGrid, type NotebookField, type NotebookItem } from './notebook';
@@ -6226,6 +6227,21 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         list.sort((a, b) => b.score - a.score);
         await this.ctx.storage.put('ventArenaRank', list.slice(0, 50));
         return { ok: true, action, items: await this.ventArenaTop() };
+      }
+      /* 辦公室丟鼠大賽戰績榜：所有人讀得到；只有登入帳號送得出戰績，名字取自登入身分。 */
+      if (action === 'mouseTossRank') {
+        const session = await this.sessionFor(payload);
+        const user = session ? auditActor(session) : '';
+        const board = { ...((await this.ctx.storage.get<MouseTossBoard>(MOUSE_TOSS_KEY)) || {}) };
+        if (text(payload.op) === 'save') {
+          if (!user) return { ok: false, action, error: '請先登入後才會記入戰績榜', reason: 'TOKEN_EXPIRED' };
+          const error = addMouseTossMatch(board, user, payload, Date.now());
+          if (error) return { ok: false, action, error };
+          await this.ctx.storage.put(MOUSE_TOSS_KEY, board);
+        }
+        let hidden: string[] = [];
+        try { hidden = hiddenPeopleNames((await this.snapshot()).database); } catch { /* 讀不到就不隱藏 */ }
+        return { ok: true, action, me: user, rows: mouseTossRows(board, hidden) };
       }
       if (action === 'getPixelHours') return { ok: true, action, config: { ...cleanPixelHours(await this.ctx.storage.get<PixelHours>('pixelHours')) }, defaults: PIXEL_HOURS_DEFAULT, force: pixelForceNow(Date.now()) };
       if (action === 'getHeroConfig') return { ok: true, action, config: (await this.ctx.storage.get<HeroConfig>('heroConfig')) || null };
