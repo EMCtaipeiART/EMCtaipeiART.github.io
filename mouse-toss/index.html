@@ -124,7 +124,7 @@ let duckT = 0, voiceNow = null, sayAt = 0;
 const bgmVol = () => state === 'play' ? .3 : .18;
 function bgmSync() { const want = CFG.mute || !CFG.music || document.hidden || !AC ? '' : 'audio/bgm' + CFG.music + '.mp3'; if (!want) { bgm.pause(); return; } if (bgm.getAttribute('src') !== want) bgm.src = want; bgm.volume = bgmVol(); if (bgm.paused) bgm.play().catch(() => {}); }
 const unlock = () => { try { if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); decodeAll(); } if (AC.state === 'suspended') AC.resume(); } catch (e) {} bgmSync(); };
-const FEMALE = ['Anna', 'Amber', 'Leona', '余采馨', '黎子瑄', '王藍庭', '鄭筱舢'];   // 預設女聲（與元宇宙女性名單一致），其他人男聲；選單可自己切換
+const FEMALE = ['Anna', 'Amber', 'Leona', '余采馨', '黎子瑄', '王藍庭', '鄭筱舢', '陳雅筠', '謝榕', '周鈴真', '朱祖翎', '王穗紜'];   // 預設女聲（與元宇宙女性名單一致），其他人男聲；選單可自己切換
 const sexOf = n => (CFG.voices && CFG.voices[n]) || (FEMALE.includes(n) ? 'f' : 'm');
 function hush() { try { if (voiceNow) voiceNow.stop(); } catch (e) {} voiceNow = null; clearTimeout(duckT); bgm.volume = bgmVol(); }
 function voice(key, who) { const n = key === 'who' ? key : sexOf(who) + '_' + key; hush(); voiceNow = play(n, 1.2); if (voiceNow) { bgm.volume = .1; duckT = setTimeout(() => { bgm.volume = bgmVol(); }, buf[n].b.duration * 1000 + 200); } }
