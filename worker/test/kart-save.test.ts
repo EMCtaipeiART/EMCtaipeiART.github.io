@@ -24,3 +24,16 @@ describe('kart chairs', () => {
     expect(cleanKartSave({ chair: 'rocket' }).chair).toBe('mesh');
   });
 });
+
+describe('kart career', () => {
+  it('converts old upgrade levels once and clamps stars', () => {
+    const old = cleanKartSave({ up: { spd: 5, acc: 2 } });
+    expect(old.up.spd).toBe(15);
+    expect(old.up.acc).toBe(6);
+    expect(cleanKartSave(old).up.spd).toBe(15);
+    const s = cleanKartSave({ uv: 2, up: { spd: 99 }, stars: { s1: 9, s12: 2, s13: 3, hack: 1 } });
+    expect(s.up.spd).toBe(20);
+    expect(s.stars).toEqual({ s1: 3, s12: 2 });
+    expect(kartPower(s)).toBe(100 + 400 + 150);
+  });
+});

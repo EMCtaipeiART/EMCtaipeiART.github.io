@@ -466,6 +466,77 @@ table.rk tr.me td{background:var(--panel2);color:var(--ink)}table.rk tr.me td:fi
   .chair-card.cd .nm small{display:none}.chair-card .sbars{font-size:9px;gap:1px 5px;line-height:1.25}.chair-card .sbars i{height:4px}.chair-card .gb{min-height:30px;padding:4px}
 }
 
+/* Career surfaces: theme tokens keep the light and dark green palettes in sync. */
+#menu .lobby-setup{display:grid;grid-template-rows:minmax(0,1fr) auto;align-content:stretch;overflow:visible;gap:10px}
+#menu .showw .info{min-height:0;justify-content:center;padding:10px 14px;gap:3px}
+#menu .showw .info .ss{font-size:10px;line-height:1.2}#menu .showw .info .sbars{font-size:10px;gap:2px 8px;line-height:1.1}#menu .showw .info .stats div{padding:4px;font-size:16px}
+#menu .setup-controls{gap:7px;flex-shrink:0}
+#menu .row.stage-pick{padding:6px 9px;background:linear-gradient(115deg,var(--shine),transparent 62%),var(--panel2);border:2px solid var(--black);border-radius:4px 12px 4px 12px;box-shadow:inset 3px 0 var(--org)}
+.stage-pick .pick{display:grid;grid-template-columns:28px 46px minmax(0,1fr) 28px auto;gap:7px}
+.stage-pick .lab{font-weight:900;color:var(--ink)}.stage-mini{display:flex;align-items:center;justify-content:center;border:1px solid var(--line);background:var(--bg);border-radius:5px;overflow:hidden}.stage-mini .stage-map{width:44px;height:44px}
+.stage-label{display:flex;flex-direction:column;gap:3px;min-width:0}.stage-label #stN{font-size:14px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stage-label #stS{font-size:12px;letter-spacing:.14em;line-height:1}
+.stage-pick #stAll{padding:7px 10px;font-size:12px}.stars{color:var(--yel);letter-spacing:.12em}
+.stage-map{display:block;width:100%;max-width:100px;aspect-ratio:1}.stage-map path{fill:none;stroke-linejoin:round}.stage-map .rim{stroke:var(--black);stroke-width:10}.stage-map .road{stroke-width:5}.stage-map .start{fill:var(--gold);stroke:var(--black);stroke-width:1.5}
+#stgO{overflow:hidden}.card.stg{width:min(1220px,100%);height:min(100%,850px);min-height:0;padding:22px;display:flex;flex-direction:column;gap:16px;overflow:hidden;border:2px solid var(--black);border-radius:16px;text-align:left;box-shadow:none;background:var(--panel)}
+.stg .screen-head{padding-bottom:14px;gap:24px}.stg h1{font-size:32px}.stg .screen-head p{font-size:12px;color:var(--dim);margin-top:6px}
+.star-total{min-width:220px;padding:10px 12px;border:1px solid var(--edge);border-radius:8px;background:var(--bg);color:var(--ink)}
+.star-total>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:14px}.star-total b{display:inline-flex;align-items:center;gap:5px;font-size:22px;color:var(--yel);font-variant-numeric:tabular-nums}.star-total b small{font-size:12px;color:var(--dim)}.star-total span{font-size:11px;font-weight:800}.star-total>small{display:block;font-size:11px;color:var(--dim);margin-top:5px;line-height:1.4}
+.star-meter{height:7px;background:var(--panel);border:1px solid var(--line);border-radius:5px;margin-top:7px;overflow:hidden}.star-meter.cap-meter{height:4px;margin-top:5px}.star-meter i{display:block;height:100%;background:var(--org);border-radius:4px}.star-meter.cap-meter i{background:var(--yel)}
+.stage-wall{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--edge) var(--bg);padding:0 3px 4px}
+.stage-region+.stage-region{margin-top:18px}.stage-region-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;color:var(--dim)}.stage-region-head>span{display:flex;align-items:center;gap:8px}.stage-region-head b{font-size:15px;color:var(--ink)}.stage-region-head small{font-size:10px;letter-spacing:.08em}
+.stage-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;min-height:0}
+.stage-card{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:5px;min-width:0;padding:9px 10px;color:var(--ink);background:linear-gradient(145deg,var(--shine),transparent 70%),var(--panel2);border:2px solid var(--black);border-radius:4px 12px 4px 12px;text-align:left;cursor:pointer}
+.stage-card-top{display:flex;justify-content:space-between;align-items:center;gap:3px}.stage-no{font-size:18px;font-weight:900;font-style:italic;color:var(--dim);font-variant-numeric:tabular-nums}.stage-state{display:inline-flex;align-items:center;gap:3px;font-size:10px;color:var(--dim)}
+.stage-art{display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(0deg,transparent 0 19px,var(--shine) 20px),var(--bg);border:1px solid var(--line);border-radius:6px;height:88px}.stage-art .stage-map{height:80px;width:80px}
+.stage-card>b{font-size:13px;line-height:1.4}.stage-card>small{font-size:10px;color:var(--dim);line-height:1.4;min-height:2.8em}.stage-card .stars{font-size:18px;margin-top:auto}
+.stage-card.on{border-color:var(--org);box-shadow:inset 0 0 0 1px var(--black);background:linear-gradient(135deg,var(--shine),transparent),var(--panel2)}.stage-card.on .stage-state{background:var(--org);color:var(--bg);padding:3px 5px;border-radius:4px}.stage-card.on .stage-no{color:var(--org)}
+.stage-card.locked,.stage-card.locked:disabled{opacity:1;border-color:var(--line);background:var(--bg);color:var(--dim)}.stage-card.locked .stage-art{background:repeating-linear-gradient(135deg,transparent 0 9px,var(--shine) 9px 10px),var(--panel)}.stage-card.locked .stage-map{opacity:.45}.stage-card.locked .stars{color:var(--dim)}
+.stg .screen-foot{margin-top:auto;padding-top:12px;background:var(--panel)}.stage-rules{margin-right:auto;font-size:11px;line-height:1.6;color:var(--dim)}.stg .screen-foot .go{min-width:140px;font-size:16px;padding:10px 24px}
+/* Upgrade workshop: previews, tier ladder and four independently labelled bands. */
+.up-showcase{display:grid;grid-template-columns:minmax(140px,1fr) minmax(260px,1.7fr) minmax(140px,1fr);gap:18px;padding:16px;margin-bottom:16px;background:linear-gradient(135deg,var(--shine),transparent 65%),var(--panel);border:2px solid var(--black);border-radius:4px 14px 4px 14px}
+.up-preview{margin:0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;border:1px solid var(--edge);border-radius:8px;padding:10px;background:radial-gradient(ellipse at 50% 65%,var(--shine),transparent 65%),var(--panel2);text-align:center}.up-preview.next{border-style:dashed}.up-preview figcaption{display:flex;flex-direction:column;gap:3px}.up-preview figcaption span{font-size:9px;letter-spacing:.1em;color:var(--dim)}.up-preview figcaption b{font-size:18px;color:var(--yel)}.up-preview img{width:100%;height:155px;object-fit:contain}.up-preview>small{font-size:10px;line-height:1.5;color:var(--dim)}
+.up-journey{display:flex;flex-direction:column;justify-content:center;gap:8px;min-width:0}.up-journey .eyebrow{margin:0;font-size:9px}.up-journey h2{font-size:21px}.up-journey p{font-size:12px;color:var(--dim)}.up-journey p b{color:var(--ink)}.up-journey .star-total{min-width:0}.investment{font-size:10px;line-height:1.7;color:var(--dim);font-variant-numeric:tabular-nums}
+.tier-track{display:flex;gap:4px;margin:2px 0}.tier-track>span{flex:1;min-width:0;border-top:3px solid var(--line);padding-top:5px;color:var(--dim);font-size:11px}.tier-track>span.done{border-color:var(--org);color:var(--ink)}.tier-track small{display:block;font-size:9px;color:var(--dim);margin-top:2px}.up-mastery{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;color:var(--yel)}.up-mastery small{font-size:11px;color:var(--dim)}
+.upgrade-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.up-card.cd{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:13px;border:2px solid var(--black);border-radius:4px 12px 4px 12px;background:var(--panel);color:var(--ink)}.up-card.max{border-color:var(--yel)}
+.up-title{display:flex;align-items:center;gap:9px}.up-title .tile{width:38px;height:38px;border-radius:7px}.up-title .tile svg{width:27px;height:27px}.up-title .nm{font-size:15px}.up-title>strong{font-size:20px;font-style:italic;color:var(--yel);white-space:nowrap}.up-title>strong small{display:inline;font-size:11px;font-style:normal}.up-card small{color:var(--dim);font-size:10px;line-height:1.5}.up-gain{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);border-bottom:1px solid var(--line);padding-bottom:7px}.up-gain b{color:var(--org);font-size:15px}
+.up-bands{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:7px}.up-band{min-width:0}.up-band>span{font-size:9px;color:var(--dim);white-space:nowrap}.up-band>small{display:flex;align-items:center;justify-content:center;gap:2px;font-size:9px;white-space:nowrap}.up-band .seg.upseg{gap:2px;margin:4px 0 5px}.upseg i{min-width:0;height:10px;border:1px solid var(--edge);border-radius:2px;background:var(--bg)}.upseg i.f{background:var(--org);border-color:var(--org)}.upseg i.lk{opacity:1;border-color:var(--line);background:repeating-linear-gradient(135deg,var(--bg) 0 3px,var(--line) 3px 4px)}.up-band.locked>small{color:var(--yel)}
+.up-buy{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding-top:8px;border-top:1px solid var(--line)}.up-buy>small{flex:1}.up-buy .gb{display:grid;grid-template-columns:auto auto;gap:3px 5px;padding:7px 10px;min-height:42px;font-size:14px}.up-buy .gb small{grid-column:1/-1;color:inherit;font-size:10px;margin:0}.up-buy .gb:disabled{opacity:1;background:var(--bg);border-color:var(--line);color:var(--dim)}.up-buy .gb.cap-lock{color:var(--yel);font-size:11px;display:flex}
+.finish-note.stage-result{display:flex;align-items:center;gap:12px;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);color:var(--ink)}.stage-result>span:last-child{min-width:0}.stage-result b{display:block;font-size:12px}.stage-result small{display:block;font-size:10px;line-height:1.5;color:var(--dim);margin-top:4px}.stage-result em{font-style:normal;font-weight:900;color:var(--org)}.stage-result.new-stage{border-color:var(--org);box-shadow:inset 3px 0 var(--org)}
+.result-stamps{display:flex;gap:4px;flex:none}.result-stamps i{display:flex;align-items:center;justify-content:center;width:32px;height:32px;color:var(--line);border:2px dashed var(--line);border-radius:6px;transform:rotate(-8deg)}.result-stamps i:nth-child(2){transform:rotate(6deg)}.result-stamps i.earned{color:var(--yel);border:2px solid var(--yel);animation:star-stamp .32s ease-out both}.result-stamps i.earned:nth-child(2){animation-delay:.1s}.result-stamps i.earned:nth-child(3){animation-delay:.2s}@keyframes star-stamp{from{opacity:0;scale:1.45}to{opacity:1;scale:1}}
+#nextB{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border-color:var(--org);color:var(--ink)}#nextB.on{background:var(--org);color:var(--bg)}
+.room-stage{display:flex;align-items:center;gap:8px;min-width:0;padding:8px 12px;border:1px solid var(--edge);border-radius:6px;background:var(--bg);color:var(--org)}.room-stage small{display:block;font-size:9px;letter-spacing:.1em;color:var(--dim)}.room-stage b{display:block;font-size:13px;color:var(--ink)}
+@media(max-width:1050px){.upgrade-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.up-showcase{gap:12px;grid-template-columns:minmax(110px,1fr) minmax(230px,1.8fr) minmax(110px,1fr)}.stage-art{height:70px}.stage-art .stage-map{width:64px;height:64px}.stage-card{padding:7px}.stage-card>b{font-size:12px}.stage-state{font-size:9px}}
+/* Final mobile / short-screen overrides. Primary controls never share a scrolling pane. */
+@media(max-width:700px),(max-height:560px){
+  .ov,.card,.stage-card,.up-card{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  #menu .lobby-setup{gap:5px}#menu .showw .info{padding:7px 10px;gap:2px}#menu .setup-controls{gap:4px}
+  #menu .row.stage-pick{padding:4px 6px}.stage-pick .pick{grid-template-columns:28px 32px minmax(0,1fr) 28px auto;gap:4px}.stage-mini .stage-map{width:30px;height:30px}.stage-label #stN{font-size:12px}.stage-label #stS{font-size:10px}.stage-pick #stAll{padding:5px 6px;font-size:12px}.stage-pick .arr{height:30px;width:28px;border-width:2px}
+  #menu .race-options{grid-template-columns:1fr 1fr;gap:6px}#menu .race-options .lab{min-width:24px}#menu .race-options .row{gap:4px}#gDiff .pill,#gLaps .pill{font-size:12px;min-height:30px;padding:4px 3px;border-width:2px}
+  .card.stg{padding:12px;gap:10px;border-width:2px;border-radius:10px}.stg .screen-head{padding-bottom:8px;gap:14px}.stg h1{font-size:24px}.stg .screen-head p{font-size:10px}.star-total{min-width:210px;padding:7px 9px}.star-total b{font-size:18px}.star-total>small{font-size:10px}.stage-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.stage-region-head{margin-bottom:7px}.stage-region-head b{font-size:13px}.stage-region-head small{font-size:9px}.stage-card{padding:8px;border-width:2px;gap:4px}.stage-art{height:64px}.stage-art .stage-map{width:60px;height:60px}.stage-card>b{font-size:12px}.stage-state{font-size:10px}.stage-card>small{font-size:10px;min-height:1.4em}.stage-card .stars{font-size:16px}.stage-no{font-size:16px}.stg .screen-foot{padding-top:8px}.stage-rules{font-size:10px}.stg .screen-foot .go{min-width:100px;min-height:34px;padding:7px 20px;font-size:12px;border-width:2px}
+  .up-showcase{padding:10px;gap:10px;margin-bottom:10px;grid-template-columns:minmax(100px,1fr) minmax(220px,1.8fr) minmax(100px,1fr)}.up-preview{padding:7px}.up-preview img{height:135px}.up-preview figcaption b{font-size:15px}.up-preview figcaption span{font-size:8px}.up-journey{gap:6px}.up-journey h2{font-size:17px}.up-journey .star-total{min-width:0}.up-journey p{font-size:11px}.up-card.cd{padding:10px;gap:8px}.upgrade-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.up-title .nm{font-size:13px}.up-title>strong{font-size:18px}.up-buy .gb{font-size:12px;border-width:2px}.up-bands{gap:5px}.upseg i{height:9px}
+  #endC .screen-foot{flex-wrap:wrap}.finish-note.stage-result{display:flex;flex:1 0 100%;gap:8px;padding:5px 8px}.stage-result b{font-size:11px}.stage-result small{font-size:10px;margin-top:2px}.result-stamps i{width:25px;height:25px}.result-stamps svg{width:16px;height:16px}#nextB{font-size:12px;padding:7px 10px}.room-stage{padding:5px 8px;gap:6px}.room-stage b{font-size:12px}
+}
+@media(max-height:430px) and (min-width:601px){
+  #menu>.lobby{padding-top:8px;padding-bottom:8px;gap:5px}#menu .lobby-main{gap:10px;grid-template-columns:minmax(0,1fr) minmax(360px,1.05fr)}
+  #menu .lobby-setup{grid-template-rows:minmax(68px,1fr) auto;gap:4px}
+  #menu .showw .info{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:2px 10px;align-content:center;padding:5px 8px}
+  #menu .info .sn{grid-column:1;grid-row:1;font-size:14px;padding-right:0}#menu .info>.chip{position:static;grid-column:1;grid-row:3;justify-self:start;align-self:start;font-size:10px;padding:2px 5px}
+  #menu .info>.ss,#menu .info>.ss:nth-child(4),#menu .info>.stats{display:none}#menu .info>.ss:nth-child(2){display:block;grid-column:1;grid-row:2;font-size:9px}
+  #menu .info .sbars,#menu .info .eq{grid-column:2;grid-row:1/4;margin:0;gap:2px 5px;font-size:9px;align-self:center;line-height:1.1}#menu .info .sbars i{height:5px}#menu .info .eq svg{width:10px;height:10px}#menu .info .eq .seg{margin:0}#menu .info .eq .seg i{height:4px}
+  #menu .driver-pick,#menu .chair-pick{padding:3px 6px;min-height:34px}#menu .pick .arr{height:28px;width:28px}#menu .driver-pick .pick canvas{height:24px;width:24px}#menu .chair-pick .pick{grid-template-columns:28px minmax(0,1fr) 28px auto}#menu .chair-pick #chShop{min-height:28px;padding:4px;font-size:12px}#menu #chairD{display:none}
+  #menu .row.stage-pick{min-height:42px}.lobby-foot{padding-top:5px}#menu .lobby-foot .go{min-height:34px;font-size:12px;padding:6px 12px}
+  .stg .screen-head p{display:none}.stg .screen-head{padding-bottom:7px}.stg h1{font-size:22px}.card.stg{gap:8px}.stg .screen-foot{padding-top:7px}
+}
+@media(max-width:600px) and (min-height:561px){
+  #menu .lobby-main{grid-template-rows:minmax(90px,1fr) auto}#menu .lobby-setup{grid-template-rows:auto auto}#menu .showw .info{padding:6px 9px}#menu .info .sbars{display:none}
+  .stg .screen-head{align-items:stretch;flex-direction:column;gap:8px}.stg .star-total{min-width:0}.stage-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.stage-region-head>span{flex-wrap:wrap;gap:4px}.stage-region-head small{letter-spacing:0}.stage-rules{font-size:9px}
+  .up-showcase{grid-template-columns:1fr 1fr}.up-journey{grid-column:1/-1;grid-row:1}.up-preview img{height:150px}.up-mastery{min-height:160px}.upgrade-grid{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){.result-stamps i.earned{animation:none}}
+
+/* 改裝分頁：展示區壓扁，讓升級卡與購買鈕第一眼就看得到 */
+.up-showcase{padding:10px;gap:12px;margin-bottom:10px}.up-preview{padding:8px}.up-preview img{width:auto;height:112px;object-fit:contain}.up-preview figcaption b{font-size:15px}.up-journey{gap:5px}.up-journey .eyebrow,.up-journey .investment br{display:none}.up-journey h2{font-size:17px}.up-journey p{font-size:11px}.up-journey .star-total{padding-top:6px;padding-bottom:6px}.investment{line-height:1.4}.up-mastery{gap:6px;min-height:0}.up-card.cd{padding:10px;gap:6px}.up-gain{padding-bottom:4px}.up-band .seg.upseg{margin:2px 0 3px}.up-buy{padding-top:5px}.up-buy .gb{min-height:34px;padding:4px 10px}.up-preview img{height:96px}.up-journey .star-total{padding-top:4px;padding-bottom:4px}
+@media(max-height:430px){.up-preview img{height:84px}.up-preview small,.up-journey h2{display:none}}
 </style>
 </head>
 <body>
@@ -499,6 +570,7 @@ table.rk tr.me td{background:var(--panel2);color:var(--ink)}table.rk tr.me td:fi
             <div class="row driver-pick"><span class="lab">車手</span><div class="pick"><canvas id="pv" width="120" height="120"></canvas><b id="pvN"></b><small id="pvT"></small></div></div>
             <div class="row chair-pick"><span class="lab">辦公椅</span><div class="pick"><button class="arr" id="chPrev" type="button" aria-label="上一張椅子">◀</button><b id="chN"></b><small id="chC"></small><button class="arr" id="chNext" type="button" aria-label="下一張椅子">▶</button><button class="pill" id="chShop" type="button">椅子商店</button></div></div>
             <div class="row" id="chairD"></div>
+            <div class="row stage-pick"><span class="lab">賽道</span><div class="pick"><button class="arr" id="stPrev" type="button" aria-label="上一關">◀</button><span class="stage-mini" id="stMap" aria-hidden="true"></span><span class="stage-label"><b id="stN"></b><small id="stS" class="stars"></small></span><button class="arr" id="stNext" type="button" aria-label="下一關">▶</button><button class="pill" id="stAll" type="button">選關</button></div></div>
             <div class="race-options"><div class="row"><span class="lab">難度</span><span id="gDiff"></span></div><div class="row"><span class="lab">圈數</span><span id="gLaps"></span></div></div>
           </div>
         </section>
@@ -509,11 +581,13 @@ table.rk tr.me td{background:var(--panel2);color:var(--ink)}table.rk tr.me td:fi
       <b>貼牆甩尾</b> 分數 ×1.6，但<b>正面撞牆</b>會沒收還沒入帳的分數。甩尾會 <b>集氣</b>，回正放開就噴射，集越滿衝越猛。<br>
       <b>幸運箱：</b>撞開拿道具：咖啡（提速）、公事包（砸前面的人）、文件灑地（陷阱）。紙箱堆撞到會減速；隔板缺口有 <b>捷徑</b>，比較短但窄。<br>
       <b>車手與椅子：</b>車手就是你登入的帳號（沒登入是透明人）；能力只看椅子，更多椅子用遊戲幣在「椅子商店」購買。<br>
-      <b>連線對戰：</b>開房間把房號或邀請連結給同事，最多 8 人。<br>
+      <b>巡迴賽：</b>12 關（6 條賽道的正向與反向），前三名解鎖下一關；星星可領獎金並提高改裝等級上限。<br>
+      <b>連線對戰：</b>開房間把房號或邀請連結給同事，最多 8 人，賽道用房主目前選的那一關。<br>
       <b>勝負：</b>甩尾分數＋衝線順序加分，總分最高的是甩尾王。倒數 GO 前一瞬間按油門有起跑加速。</div></details><div class="launch-copy"><b>下一站，甩尾王。</b><small>選好搭檔，準備出發</small></div><div class="row gorow"><button class="go" id="startB" type="button"><i data-i="acc" data-s="22"></i>單人出發！</button><button class="go alt" id="netB" type="button">連線對戰<span>2–8 人</span></button></div></footer>
     </div>
   </div>
   <div class="ov" id="garO" hidden><div class="card gar" id="garC"></div></div>
+  <div class="ov" id="stgO" hidden><div class="card stg" id="stgC"></div></div>
   <div class="ov" id="netO" hidden><div class="card" id="netC"></div></div>
   <div class="ov" id="endO" hidden><div class="card" id="endC"></div></div>
 </div>
@@ -596,7 +670,7 @@ const bgm = emcBgm('bgm-race.m4a', { vol: .3, dur: 185 });
   ['pointerdown', 'mousedown', 'touchstart'].forEach(ev => sp.addEventListener(ev, e => e.stopPropagation()));
   document.addEventListener('pointerdown', e => { if (sp.style.display !== 'none' && !sp.contains(e.target) && e.target !== sb) sp.style.display = 'none'; });
   document.body.appendChild(sp); }
-const CFG = { diff: 1, laps: 3, who: 'Machi', chair: 'mesh' };
+const CFG = { diff: 1, laps: 3, who: 'Machi', chair: 'mesh', stage: 0 };
 try { Object.assign(CFG, JSON.parse(localStorage.getItem('kartCfgV1') || '{}')); } catch (e) {}
 const saveCfg = () => { try { localStorage.setItem('kartCfgV1', JSON.stringify(CFG)); } catch (e) {} try { if (typeof persist === 'function' && SAVE && SAVE.who !== CFG.who) persist(); } catch (e) {} };
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -643,7 +717,26 @@ const mk = (g, m) => new THREE.Mesh(g, m), lam = (c, o = {}) => new THREE.MeshLa
 function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; }
 
 // ───────── 賽道（封閉樣條） ─────────
-const CP = [[0, 0], [60, -12], [120, 8], [172, 58], [184, 122], [142, 174], [84, 164], [52, 122], [8, 140], [-42, 184], [-104, 172], [-136, 118], [-112, 58], [-62, 40], [-30, 8]];
+const CP_OPEN = [[0, 0], [60, -12], [120, 8], [172, 58], [184, 122], [142, 174], [84, 164], [52, 122], [8, 140], [-42, 184], [-104, 172], [-136, 118], [-112, 58], [-62, 40], [-30, 8]];
+/* 六條賽道 × 正向／反向＝12 關。換關卡會重新載入頁面、用該賽道的資料蓋場景 */
+const LAYOUTS = {
+  open: { n: '開放辦公區', d: '起伏的經典跑道，兩條捷徑', hill: 1.0, road: 0xffffff, floor: 0xffffff, wall: 0xf4f1ea, signs: ['KPI 衝刺', '準時下班', '會議室滿了', '今天要交稿', '咖啡補給站'],
+    cp: CP_OPEN, sh: [[0.27, 0.521], [0.667, 0.933]], shr: [[0.067, 0.333], [0.479, 0.73]] },
+  meeting: { n: '會議室迷宮', d: '連續直角彎，考驗接續甩尾', hill: 0.55, road: 0xa9c6e8, floor: 0xb9c9dd, wall: 0xdbe8ff, signs: ['會議中請安靜', '再開一個會', '投影機壞了', '誰的麥克風', '散會'],
+    cp: [[0,0],[70,0],[125,-18],[175,10],[172,65],[127,86],[130,130],[171,162],[150,205],[85,195],[40,166],[-10,200],[-80,205],[-127,169],[-103,115],[-140,70],[-120,15],[-60,-15]], sh: [[0.303, 0.535]], shr: [[0.465, 0.697]] },
+  pantry: { n: '茶水間八彎', d: '彎多路短，節奏很快', hill: 0.8, road: 0xffd9b0, floor: 0xf2d9bd, wall: 0xffe9d2, signs: ['手沖咖啡', '微波爐排隊中', '冰箱請標名', '零食補貨', '喝水提醒'],
+    cp: [[0,0],[55,15],[105,-15],[160,5],[190,60],[153,101],[175,160],[125,200],[70,175],[20,205],[-40,175],[-100,200],[-145,150],[-113,104],[-135,55],[-100,5],[-50,20]], sh: [[0.046, 0.299], [0.591, 0.792]], shr: [[0.208, 0.409], [0.701, 0.954]] },
+  depot: { n: '倉庫大直線', d: '超長直線加髮夾彎', hill: 0.65, road: 0xd5d8a8, floor: 0xc7c9b0, wall: 0xf0edc4, signs: ['小心堆高機', '先進先出', '盤點中', '紙箱勿堆高', '出貨衝刺'],
+    cp: [[0,0],[80,-5],[160,0],[200,40],[180,85],[100,80],[46,97],[60,140],[140,140],[192,170],[165,210],[70,205],[-30,210],[-110,200],[-145,150],[-120,90],[-140,30],[-90,-5]], sh: [[0.041, 0.302], [0.35, 0.616]], shr: [[0.383, 0.648], [0.697, 0.958]] },
+  rooftop: { n: '頂樓花園', d: '高低落差大的寬彎', hill: 1.35, road: 0xbfe8b0, floor: 0xaed9a0, wall: 0xdcf5cf, signs: ['看夕陽', '澆花時間', '偷閒一下', '風很大', '下樓開會'],
+    cp: [[0,0],[90,-20],[170,15],[205,95],[175,175],[95,210],[20,170],[-30,105],[-43,90],[-61,89],[-85,115],[-80,190],[-135,200],[-165,120],[-150,40],[-90,-15]], sh: [[0.581, 0.813]], shr: [[0.187, 0.419]] },
+  boss: { n: '老闆樓層', d: '最長最難的總決賽', hill: 1.1, road: 0xf0b6b0, floor: 0xd9b8a4, wall: 0xffe0a8, signs: ['請敲門', '年終考核', '加薪面談', '董事會', '老闆在看'],
+    cp: [[0,0],[65,-10],[110,25],[164,3],[200,50],[160,95],[105,75],[68,115],[110,160],[131,174],[134,193],[110,215],[30,195],[10,135],[-38,129],[-60,180],[-125,190],[-140,125],[-103,80],[-121,32],[-75,-5]], sh: [[0.099, 0.294], [0.347, 0.596]], shr: [[0.406, 0.655], [0.708, 0.903]] }
+};
+const STAGES = [0, 1].flatMap(rev => Object.keys(LAYOUTS).map(key => ({ key, rev, lay: LAYOUTS[key], n: LAYOUTS[key].n + (rev ? '・反向' : '') }))).map((x, i) => Object.assign(x, { i, id: 's' + (i + 1) }));
+const STAGE_URL = /^\d{1,2}$/.test(String(Q.get('stage'))) && +Q.get('stage') < STAGES.length ? +Q.get('stage') : -1;
+const STAGE_I = STAGE_URL >= 0 ? STAGE_URL : clamp(CFG.stage | 0, 0, STAGES.length - 1), STAGE = STAGES[STAGE_I], THEME = STAGE.lay;
+const CP = STAGE.rev ? [THEME.cp[0], ...THEME.cp.slice(1).reverse()] : THEME.cp;
 const HW = 11.5, SW = 5;                     // 主跑道半寬、捷徑走道半寬（隔板就立在路緣上）
 const DS = 2.0;
 const TR = { px: [], pz: [], tx: [], tz: [], nx: [], nz: [], N: 0, L: 0 };
@@ -667,11 +760,11 @@ function locate(x, z, hint) {
 // ───────── 地形：賽道沿線有起伏，路面高度依位置決定，兩側平順接回地板 ─────────
 const sm = t => t * t * (3 - 2 * t);
 { const N = TR.N; TR.hy = new Float32Array(N); TR.sl = new Float32Array(N);
-  for (let i = 0; i < N; i++) { const u = i / N, w = sm(clamp(Math.min(u, 1 - u) / .06, 0, 1)); TR.hy[i] = 7 + w * (5.5 * Math.sin(Math.PI * 4 * u + .4) + 3 * Math.sin(Math.PI * 10 * u + 1.3) + 1.6 * Math.sin(Math.PI * 18 * u + 2.2)); }
+  for (let i = 0; i < N; i++) { const u = i / N, w = sm(clamp(Math.min(u, 1 - u) / .06, 0, 1)); TR.hy[i] = 7 + w * THEME.hill * (5.5 * Math.sin(Math.PI * 4 * u + .4 + STAGE_I % 6) + 3 * Math.sin(Math.PI * 10 * u + 1.3 + STAGE_I % 6 * 2) + 1.6 * Math.sin(Math.PI * 18 * u + 2.2)); }
   for (let i = 0; i < N; i++) TR.sl[i] = (TR.hy[(i + 1) % N] - TR.hy[(i + N - 1) % N]) / (2 * DS); }
 const hcAt = s => { const f = ((s / DS) % TR.N + TR.N) % TR.N, i = Math.floor(f), t = f - i; return TR.hy[i] * (1 - t) + TR.hy[(i + 1) % TR.N] * t; };
 // ───────── 捷徑：隔板開一個口，穿過辦公區的窄走道（比繞大彎短，但窄、還堆著紙箱）─────────
-const SHORTS = [[.27, .521], [.667, .933]].map(([fa, fb]) => {
+const SHORTS = (STAGE.rev ? THEME.shr : THEME.sh).map(([fa, fb]) => {
   const ia = Math.round(fa * TR.N), ib = Math.round(fb * TR.N), A = [TR.px[ia], TR.pz[ia]], B = [TR.px[ib], TR.pz[ib]], h = Math.hypot(B[0] - A[0], B[1] - A[1]) * .33;
   const c1 = [A[0] + TR.tx[ia] * h, A[1] + TR.tz[ia] * h], c2 = [B[0] - TR.tx[ib] * h, B[1] - TR.tz[ib] * h], raw = [], cum = [0];
   for (let i = 0; i <= 120; i++) { const t = i / 120, u = 1 - t; raw.push([0, 1].map(m => u * u * u * A[m] + 3 * u * u * t * c1[m] + 3 * u * t * t * c2[m] + t * t * t * B[m])); if (i) cum.push(cum[i - 1] + Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1])); }
@@ -709,12 +802,12 @@ function ribbon(off0, off1, y, tex, rep, mat) {
   const m = new THREE.Mesh(g, mat || new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide })); scene.add(m); return m;
 }
 const floorTex = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#8f877d'; g.fillRect(0, 0, w, h); g.fillStyle = '#877f76'; g.fillRect(0, 0, w / 2, h / 2); g.fillRect(w / 2, h / 2, w / 2, h / 2); for (let k = 0; k < 900; k++) { g.fillStyle = 'rgba(' + (Math.random() < .5 ? '255,245,230' : '40,30,20') + ',.09)'; g.fillRect(rand(0, w), rand(0, h), 2, 2); } g.strokeStyle = 'rgba(50,38,26,.2)'; g.lineWidth = 2; g.strokeRect(1, 1, w - 2, h - 2); }); floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(160, 160);
-{ const geo = new THREE.PlaneGeometry(700, 700, 200, 200); geo.rotateX(-Math.PI / 2); const pos = geo.attributes.position; for (let k = 0; k < pos.count; k++) { const x = pos.getX(k) + 24, z = pos.getZ(k) + 86; pos.setXYZ(k, x, meshH(x, z), z); } geo.computeVertexNormals(); scene.add(mk(geo, new THREE.MeshLambertMaterial({ map: floorTex }))); }
-ribbon(-HW, HW, .02, roadTex, 16);
+{ const geo = new THREE.PlaneGeometry(700, 700, 200, 200); geo.rotateX(-Math.PI / 2); const pos = geo.attributes.position; for (let k = 0; k < pos.count; k++) { const x = pos.getX(k) + 24, z = pos.getZ(k) + 86; pos.setXYZ(k, x, meshH(x, z), z); } geo.computeVertexNormals(); scene.add(mk(geo, new THREE.MeshLambertMaterial({ map: floorTex, color: THEME.floor }))); }
+ribbon(-HW, HW, .02, roadTex, 16).material.color.setHex(THEME.road);
 ribbon(-HW - .1, -HW + .5, .03, curbTex, 1.2); ribbon(HW - .5, HW + .1, .03, curbTex, 1.2);
 // ── 捷徑走道的地板（跟著地形起伏） ──
 for (const sc of SHORTS) { const pos = [], uv = [], idx = []; for (let k = 0; k <= sc.n; k++) { for (const [o, u] of [[-SW, 0], [0, .5], [SW, 1]]) { const x = sc.px[k] + sc.nx[k] * o, z = sc.pz[k] + sc.nz[k] * o; pos.push(x, groundAt(x, z, null) + .045, z); uv.push(u * .55, k * sc.ds / 14); } if (k < sc.n) { const a = k * 3; for (const q of [0, 1]) idx.push(a + q, a + q + 3, a + q + 1, a + q + 1, a + q + 3, a + q + 4); } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); const m = mk(g, new THREE.MeshLambertMaterial({ map: roadTex, color: 0xd9e8ff, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 })); scene.add(m); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); const m = mk(g, new THREE.MeshLambertMaterial({ map: roadTex, color: THEME.road, color: 0xd9e8ff, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 })); scene.add(m); }
 
 // ── 兩側一片一片的辦公室屏風隔板：布面、鋁框、立柱；捷徑出入口留缺口 ──
 const PH = 2.15, PW = 3.4;   // 隔板高、每片寬
@@ -735,7 +828,7 @@ function wallPath(P, count, step, closed, off, y0, y1, mat, rep, hOf, skip) {
   for (let i = 0; i <= N; i++) { const k = i % count, x = P.px[k] + P.nx[k] * off, z = P.pz[k] + P.nz[k] * off, y = hOf(k, x, z); pos.push(x, y + y0, z, x, y + y1, z); const u = (off > 0 ? 1 : -1) * i * step / rep; uv.push(u, 0, u, 1); if (i < N && !(skip && (skip(k) || skip((k + 1) % count)))) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); const m = mk(g, mat); m.frustumCulled = false; scene.add(m); return m;
 }
-{ const wm = new THREE.MeshBasicMaterial({ map: wallTex, color: 0xf4f1ea, side: THREE.DoubleSide }), alu = new THREE.MeshLambertMaterial({ color: 0xcfd4dc, side: THREE.DoubleSide }), posts = [];
+{ const wm = new THREE.MeshBasicMaterial({ map: wallTex, color: THEME.wall, side: THREE.DoubleSide }), alu = new THREE.MeshLambertMaterial({ color: 0xcfd4dc, side: THREE.DoubleSide }), posts = [];
   const rep = L => L / Math.max(1, Math.round(L / (PW * 4)));
   for (const sd of [-1, 1]) {
     const off = sd * (HW + .12), gap = k => { const q = nearShort(TR.px[k] + TR.nx[k] * off, TR.pz[k] + TR.nz[k] * off); return !!q && q.dist < SW + .35; };
@@ -821,7 +914,7 @@ const DESKS = [];
     let cx = 0, cz = 0; for (const it of items) { cx += it[0] / items.length; cz += it[1] / items.length; } let r = 0; for (const it of items) r = Math.max(r, Math.hypot(it[0] - cx, it[1] - cz)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, hAt(cx, cz) + 1, cz), r + 14);
     const m = new THREE.InstancedMesh(g, mat, items.length); DESKS.push(m); items.forEach((it, i) => { o.position.set(it[0], hAt(it[0], it[1]), it[1]); o.rotation.set(0, it[2], 0); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); scene.add(m); }
   // 賽道上方的橫幅
-  const SIGNS = ['KPI 衝刺', '準時下班', '會議室滿了', '今天要交稿', '咖啡補給站'];
+  const SIGNS = THEME.signs;
   SIGNS.forEach((txt, n) => { const i = Math.round(TR.N * (.12 + n * .18)) % TR.N, g = new THREE.Group(); g.position.set(TR.px[i], TR.hy[i], TR.pz[i]); g.rotation.y = Math.atan2(TR.tx[i], TR.tz[i]); scene.add(g);
     const bt = canvasTex(512, 96, (c, w, h) => { c.fillStyle = ['#2b5bd7', '#19b36b', '#e8307a', '#9a6bff', '#ff7a1a'][n]; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = '900 italic 58px "Noto Sans TC",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, w / 2, h / 2 + 3); });
     for (const sd of [-1, 1]) box(g, .4, 8, .4, lam(0x4a4f63), sd * (HW + .9), 4, 0);
@@ -899,11 +992,10 @@ function specialChair(color, style, tier, wheels) {
   const caster = (x,z,r=.14) => {
     block(.2,.08,.22,blackM,x,r*2+.035,z,.02);
     const w=add(geo('sc:wheel:'+r,()=>{const o=new THREE.CylinderGeometry(r,r,.16,12);o.rotateZ(Math.PI/2);return o;}),wheelM,x,r,z);
-    const cap=mk(geo('sc:wheelcap',()=>{const o=new THREE.CylinderGeometry(.06,.06,.175,8);o.rotateZ(Math.PI/2);return o;}),chromeM); cap.userData.noLine=true; w.add(cap); if(wheels) wheels.push(w);
+    const cap=mk(geo('sc:wheelcap',()=>{const o=new THREE.CylinderGeometry(.06,.06,.175,8);o.rotateZ(Math.PI/2);return o;}),tier >= 4 ? goldM : chromeM); cap.userData.noLine=true; w.add(cap); if(wheels) wheels.push(w);
   };
   const fourWheels = (x=.66,z=.5) => { for(const sd of [-1,1]) for(const dz of [-1,1]) caster(sd*x,dz*z); };
-  const armMetal = tier >= 1 ? goldM : chromeM;
-  let headY=2.08, headZ=-.76;
+  const armMetal = chromeM;
   if(style === 'folding') {
     // Two independent X frames, visible from either rear quarter.
     for(const sd of [-1,1]) {
@@ -912,12 +1004,12 @@ function specialChair(color, style, tier, wheels) {
       rod([sd*.57,1.0,-.48],[sd*.57,1.98,-.72],.045,chromeM);
       ball(.075,blackM,sd*.59,.66,0);
       rod([sd*.69,1.1,-.43],[sd*.69,1.43,-.43],.035,chromeM);
-      pad(.13,.57,.07,tier>=1?goldM:paint,sd*.69,1.46,-.05);
+      pad(.13,.57,.07,paint,sd*.69,1.46,-.05);
     }
     rod([-.57,.3,.53],[.57,.3,.53],.04,chromeM);
     rod([-.57,.3,-.53],[.57,.3,-.53],.04,chromeM);
     pad(1.18,1.08,.075,paint); block(1.08,.35,.075,paint,0,1.8,-.68,.08);
-    fourWheels(.57,.64); headY=2.06;
+    fourWheels(.57,.64);
   } else if(style === 'stool') {
     // A tall exposed piston, low disc, foot ring and compact circular back.
     cyl(.55,.66,.1,blackM,0,.17,0); cyl(.12,.17,.3,paint,0,.36,0);
@@ -930,7 +1022,7 @@ function specialChair(color, style, tier, wheels) {
       pad(.12,.4,.055,armMetal,sd*.62,1.44,-.04);
     }
     const back=cyl(.31,.31,.1,paint,0,1.74,-.64); back.rotation.x=Math.PI/2;
-    ring(.3,.03,chromeM,0,1.74,-.7,false); headY=2.06; headZ=-.65;
+    ring(.3,.03,chromeM,0,1.74,-.7,false);
   } else if(style === 'ball') {
     ball(.61,paint,0,.66,0); ring(.59,.065,blackM,0,.47,0);
     // Fine circumferential ribs stay outline-free to avoid a solid black belt.
@@ -942,29 +1034,29 @@ function specialChair(color, style, tier, wheels) {
       pad(.14,.43,.065,armMetal,sd*.73,1.42,0);
     }
     pad(.8,.7,.07,paint,0,1.22); block(.75,.25,.12,paint,0,1.52,-.65,.1);
-    fourWheels(.68,.47); headY=1.84; headZ=-.7;
+    fourWheels(.68,.47);
   } else if(style === 'wood') {
     for(const sd of [-1,1]) {
       for(const dz of [-1,1]) { const leg=block(.12,.85,.13,woodM,sd*.56,.6,dz*.48,.02); leg.rotation.z=-sd*.06; }
       block(.12,1.18,.13,woodM,sd*.56,1.58,-.53,.02);
-      block(.1,.4,.1,woodM,sd*.72,1.27,.22,.02); pad(.18,.91,.09,tier>=1?goldM:woodM,sd*.72,1.49,-.05);
+      block(.1,.4,.1,woodM,sd*.72,1.27,.22,.02); pad(.18,.91,.09,woodM,sd*.72,1.49,-.05);
       rod([sd*.56,.45,-.48],[sd*.56,.45,.48],.04,woodM);
     }
     pad(1.32,1.22,.12,woodM,0,1.06); pad(1.12,1.04,.08,paint,0,1.17);
     for(const x of [-.36,-.12,.12,.36]) block(.13,.83,.08,woodM,x,1.64,-.57,.018);
-    block(1.28,.16,.14,paint,0,2.08,-.56,.035); headY=2.29; headZ=-.6;
+    block(1.28,.16,.14,paint,0,2.08,-.56,.035);
   } else if(style === 'sofa') {
     pad(1.74,1.42,.27,paint,0,.9); pad(1.26,1.18,.23,paint,0,1.12);
     block(1.57,.94,.32,paint,0,1.62,-.63,.16);
     for(const sd of [-1,1]) {
       pad(.36,1.35,.48,paint,sd*.78,1.31,-.02);
-      pad(.27,1.16,.06,tier>=1?goldM:blackSoft,sd*.8,1.58,-.02);
+      pad(.27,1.16,.06,blackSoft,sd*.8,1.58,-.02);
       for(const z of [-.48,-.22,.04,.3,.56]) ball(.032,goldM,sd*.979,1.32,z).userData.noLine=true;
       for(const dz of [-1,1]) block(.15,.34,.15,blackM,sd*.67,.5,dz*.49,.03);
     }
     // Tuft buttons appear on the rear too, where the race camera sees them.
     for(const x of [-.42,0,.42]) for(const y of [1.42,1.81]) ball(.04,goldM,x,y,-.965).userData.noLine=true;
-    fourWheels(.67,.49); headY=2.23; headZ=-.76;
+    fourWheels(.67,.49);
   } else if(style === 'massage') {
     pad(1.48,1.56,.3,blackSoft,0,.53,-.05); pad(1.23,1.12,.22,paint,0,1.1);
     block(1.37,1.28,.3,paint,0,1.57,-.7,.14);
@@ -980,7 +1072,7 @@ function specialChair(color, style, tier, wheels) {
     const remote=block(.18,.34,.07,blackM,.94,1.59,.2,.035); remote.rotation.z=-.2;
     block(.1,.12,.02,chairLightM,.94,1.65,.247,.015).userData.noLine=true;
     ball(.032,goldM,.94,1.52,.25).userData.noLine=true;
-    fourWheels(.6,.55); headY=2.26; headZ=-.76;
+    fourWheels(.6,.55);
   } else if(style === 'rocket') {
     pad(1.3,1.31,.17,paint,0,1.08); pad(1.45,1.46,.15,blackM,0,.66,-.13);
     block(.87,1.0,.18,paint,0,1.62,-.62,.1);
@@ -994,7 +1086,7 @@ function specialChair(color, style, tier, wheels) {
       rod([sd*.52,1.1,-.87],[sd*.52,1.63,-1.0],.035,chromeM);
     }
     block(1.76,.085,.36,paint,0,1.65,-1.02,.025);
-    block(.13,.64,.04,chromeM,0,1.6,-.74,.02); fourWheels(.64,.56); headY=2.24; headZ=-.68;
+    block(.13,.64,.04,chromeM,0,1.6,-.74,.02); fourWheels(.64,.56);
   } else if(style === 'throne') {
     pad(1.59,1.42,.18,paint,0,.85); pad(1.27,1.19,.2,velvetM,0,1.1);
     block(1.22,1.06,.17,paint,0,1.63,-.66,.08);
@@ -1011,20 +1103,55 @@ function specialChair(color, style, tier, wheels) {
     block(1.12,.1,.18,goldM,0,2.12,-.67,.025);
     for(const x of [-.3,0,.3]) { const crown=add(geo('sc:crownPoint',()=>new THREE.ConeGeometry(.105,.18,4)),goldM,x,2.24,-.67); crown.rotation.y=Math.PI/4; }
     for(const x of [-.27,0,.27]) ball(.035,goldM,x,1.81,-.835).userData.noLine=true;
-    headY=2.22; headZ=-.68;
+
   }
-  if(tier>=1) {
-    headY = Math.min(headY, 2.16);
-    // Match each back height; the ball/stool retain their open silhouettes.
-    for(const sd of [-1,1]) rod([sd*.17,headY-.24,headZ],[sd*.17,headY,headZ],.025,chromeM);
-    block(.53,.17,.12,goldM,0,headY,headZ,.065);
-  }
+  finishChair(g, style, tier);
   return outline(g);
+}
+// Surface finishes use shared materials and cached geometry; no parts above the backrest.
+const underglowM = new THREE.MeshBasicMaterial({ color: 0x7de9b2, transparent: true, opacity: .24, depthWrite: false, map: canvasTex(64, 64, c => {
+  const r = c.createRadialGradient(32,32,3,32,32,31); r.addColorStop(0,'rgba(255,255,255,.8)'); r.addColorStop(.45,'rgba(255,255,255,.45)'); r.addColorStop(1,'rgba(255,255,255,0)'); c.fillStyle=r; c.fillRect(0,0,64,64);
+}) });
+const trimLightM = new THREE.MeshBasicMaterial({ color: 0x9cf5c7 });
+function finishChair(g, style, tier) {
+  if (!tier) return;
+  const metal = tier >= 4 && style !== 'throne' ? goldM : chromeM;
+  const add = (key, build, mat, x=0, y=0, z=0) => { const m=mk(geo('finish:'+key,build),mat); m.position.set(x,y,z); m.userData.noLine=true; g.add(m); return m; };
+  const seam = (key, pts, mat=metal, r=.018) => add(key,()=>tube(pts.map(p=>V(...p)),r),mat);
+  // [half width, low/high seam height, rear surface, lower light height/depth].
+  // Wood uses its upholstered top rail; stool/ball use their compact backs.
+  const profiles = { folding:[.44,1.69,1.9,-.752,1.05,-.59], stool:[.16,1.6,1.87,-.71,.2,-.57], ball:[.27,1.46,1.58,-.75,.46,-.62], wood:[.48,2.04,2.12,-.676,1.02,-.66], sofa:[.62,1.28,1.97,-.835,.78,-.74], massage:[.44,1.16,2.04,-.89,.4,-.85], rocket:[.32,1.25,2.0,-.755,.57,-.91], throne:[.36,1.28,1.98,-.858,.74,-.75] };
+  const p=profiles[style];
+  if (p) {
+    const [w,lo,hi,z]=p;
+    seam(style+':hem',[[-w,lo,z],[0,lo-.012,z],[w,lo,z]]);
+    if(tier>=2) for(const sd of [-1,1]) seam(style+':edge:'+sd,[[sd*w,lo,z],[sd*w,(lo+hi)/2,z],[sd*w,hi,z]],metal,.022);
+  } else {
+    // Piping follows the existing cushion and curved back, below shoulder level.
+    seam('seat',[[-.6,1.08,-.4],[-.66,1.08,.35],[-.45,1.06,.68],[0,1.05,.73],[.45,1.06,.68],[.66,1.08,.35],[.6,1.08,-.4]],metal,.019).position.y=.047;
+    add('pistonBand',()=>new THREE.CylinderGeometry(.145,.145,.065,16),metal,0,.73,0);
+    if(tier>=2) for(const sd of [-1,1]) {
+      const ys=style==='shell'?[1.45,1.6,1.78]:[1.28,1.5,1.75,1.98], x=sd*(style==='mesh'?.48:.36);
+      seam(style+':stripe:'+sd,ys.map(y=>[x,y,backZ(x,y)-(style==='race'?.16:style==='shell'?.085:.02)]),metal,.022);
+    }
+  }
+  if(tier>=3) {
+    const glow=add('glow',()=>new THREE.PlaneGeometry(1.9,1.65),underglowM,0,.055,-.12); glow.rotation.x=-Math.PI/2;
+    const y=p?p[4]:.98, z=p?p[5]:-.7;
+    const lightPts = style==='ball' || style==='stool' ? [-.26,0,.26].map(x=>[x,style==='ball'?.47:y,-Math.sqrt((style==='ball'?.66:.59)**2-x*x)]) : [[-.3,y,z],[0,y,z-.015],[.3,y,z]];
+    seam(style+':light',lightPts,trimLightM,.018);
+  }
+  if(tier>=4) {
+    const y=p?(p[1]+p[2])/2:1.73, z=p?p[3]-.018:backZ(0,y)-(style==='race'?.17:style==='shell'?.095:.05);
+    // A small inset plaque with a single green jewel, mounted on the rear panel.
+    add('badge',()=>slab(roundShape(.15,.12,.025),.018,.008),metal,0,y,z);
+    add('badgeInset',()=>new THREE.SphereGeometry(.027,8,6),trimLightM,0,y,z-.025).scale.z=.35;
+  }
 }
 function chairModel(color, style, tier, wheels) {
   if (SPECIAL_CHAIRS.has(style)) return specialChair(color, style, tier, wheels);
   const g = new THREE.Group(), add = (ge, m, x, y, z) => { const o = mk(ge, m); o.position.set(x || 0, y || 0, z || 0); g.add(o); return o; };
-  const sm = pho(color, { shininess: style === 'shell' ? 70 : 28 }), legM = style === 'mesh' ? blackM : chromeM;
+  const sm = pho(color, { shininess: style === 'shell' ? 70 : 28 }), legM = style === 'mesh' && tier === 0 ? blackM : chromeM;
   g.userData.paintMaterial = sm;
   add(geo('hub', () => new THREE.CylinderGeometry(.2, .27, .2, 14)), legM, 0, .43, 0);
   add(geo('sleeve', () => new THREE.CylinderGeometry(.14, .15, .24, 12)), blackM, 0, .6, 0);
@@ -1036,7 +1163,7 @@ function chairModel(color, style, tier, wheels) {
     add(leg, legM, 0, .43, 0).rotation.y = a;
     add(geo('fork', () => new THREE.CylinderGeometry(.06, .08, .14, 8)), blackM, x, .34, z);
     add(geo('hood', () => new THREE.BoxGeometry(.25, .08, .3)), blackM, x, .34, z - .02);
-    for (const sd of [-1, 1]) { const w = add(wheel, wheelM, x + sd * .085, .19, z), c = mk(cap, chromeM); c.userData.noLine = true; w.add(c); if (wheels) wheels.push(w); }
+    for (const sd of [-1, 1]) { const w = add(wheel, wheelM, x + sd * .085, .19, z), c = mk(cap, tier >= 4 ? goldM : chromeM); c.userData.noLine = true; w.add(c); if (wheels) wheels.push(w); }
   }
   add(geo('mech', () => new THREE.BoxGeometry(.62, .14, .66)), blackM, 0, .93, -.05);
   add(geo('lever', () => tube([V(.28, .92, 0), V(.62, .9, .06), V(.78, .86, .1)], .032)), blackM);
@@ -1046,10 +1173,10 @@ function chairModel(color, style, tier, wheels) {
   if (style === 'race') for (const sd of [-1, 1]) add(geo('seatBolster' + sd, () => tube([V(sd * .56, 1.2, -.46), V(sd * .6, 1.21, .1), V(sd * .52, 1.16, .55)], .095)), sm);
   for (const sd of [-1, 1]) {
     add(geo('arm' + sd, () => tube([V(sd * .66, .98, -.42), V(sd * .84, 1.16, -.46), V(sd * .87, 1.48, -.3), V(sd * .87, 1.52, .22), V(sd * .84, 1.3, .38), V(sd * .66, 1.0, .3)], .058)), style === 'shell' ? chromeM : blackM);
-    add(geo('armPad', () => { const o = slab(roundShape(.17, .66, .08), .045, .03); o.rotateX(-Math.PI / 2); return o; }), tier >= 1 ? goldM : blackSoft, sd * .87, 1.58, -.04);
+    add(geo('armPad', () => { const o = slab(roundShape(.17, .66, .08), .045, .03); o.rotateX(-Math.PI / 2); return o; }), blackSoft, sd * .87, 1.58, -.04);
   }
   g.add(backOf(style, sm));
-  if (tier >= 1) { for (const sd of [-1, 1]) add(geo('hrPost', () => new THREE.CylinderGeometry(.028, .028, .22, 6)), chromeM, sd * .18, 2.28, -.84); add(geo('headrest', () => { const o = slab(roundShape(.62, .2, .095), .09, .045); const p = o.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + .5 * p.getX(i) * p.getX(i)); o.computeVertexNormals(); return o; }), goldM, 0, 2.42, -.86); }
+  finishChair(g, style, tier);
   return outline(g);
 }
 // ───────── 車（辦公椅）＋角色半身像 ─────────
@@ -1060,7 +1187,7 @@ const nameTexOf = (txt, col) => canvasTex(256, 64, (g, w, h) => { g.font = '900 
 const sparkTex = canvasTex(32, 32, g => { const r = g.createRadialGradient(16, 16, 1, 16, 16, 15); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.4, 'rgba(255,255,255,.6)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); });
 const SEATS = [0xe8307a, 0x19b36b, 0x5b6cff, 0xffd23f, 0x9a6bff, 0xff7a1a, 0x2fd0d0, 0xf2f2f2];
 let karts = [];
-const TIERS = [[0, '基本款'], [3, '改良款'], [8, '競速款'], [14, '火箭款'], [21, '傳說款']];
+const TIERS = [[0, '基本款'], [10, '改良款'], [28, '競速款'], [50, '火箭款'], [75, '傳說款']];
 const tierOf = sum => { let t = 0; for (let i = 0; i < TIERS.length; i++) if (sum >= TIERS[i][0]) t = i; return t; };
 /* 辦公椅：能力只看椅子（百分比加成），和角色無關。p＝商店價格（遊戲幣），0 是一開始就有 */
 const CHAIRS = [
@@ -1102,12 +1229,8 @@ function bakeStatic(root, keep) {
 }
 function makeKart(name, color, isMe, tier = 0, style) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const dk = blackM;
   const wheels = [];
   body.add(chairModel(color, style || CHAIR_STYLE[color] || 'mesh', tier, wheels));
-  if (tier >= 2) { const wing = mk(new THREE.BoxGeometry(1.9, .12, .55), lam(0xff4d94)); wing.position.set(0, 2.5, -1.0); body.add(wing); for (const sd of [-1, 1]) { const post = mk(new THREE.BoxGeometry(.1, .6, .1), dk); post.position.set(sd * .6, 2.2, -.9); body.add(post); const bar = mk(new THREE.BoxGeometry(.14, .26, 1.5), lam(0xff4d94)); bar.position.set(sd * .92, .72, 0); body.add(bar); } }
-  if (tier >= 3) { for (const sd of [-1, 1]) { const fl = mk(new THREE.ConeGeometry(.22, .9, 8), bas(0xff8a2a)); fl.rotation.x = -Math.PI / 2; fl.position.set(sd * .38, .85, -1.45); body.add(fl); const cr = mk(new THREE.ConeGeometry(.12, .55, 8), bas(0xffe27a)); cr.rotation.x = -Math.PI / 2; cr.position.set(sd * .38, .85, -1.3); body.add(cr); } const gl = mk(new THREE.TorusGeometry(1.15, .07, 6, 24), bas(0x7fe3ff)); gl.rotation.x = Math.PI / 2; gl.position.y = .22; body.add(gl); }
-  if (tier >= 4) { const cw = mk(new THREE.ConeGeometry(.3, .5, 4), bas(0xffe27a)); cw.position.set(0, 2.45, -.74); body.add(cw); for (const sd of [-1, 1]) { const star = mk(new THREE.OctahedronGeometry(.2), bas(0xffe27a)); star.position.set(sd * 1.0, 2.7, -1.0); body.add(star); } const gl2 = mk(new THREE.TorusGeometry(1.4, .06, 6, 28), bas(0xffd23f)); gl2.rotation.x = Math.PI / 2; gl2.position.y = .35; body.add(gl2); }
   const own = bakeStatic(body, isMe ? wheels : []); if (!isMe) wheels.length = 0;
   const ks = CHAR_SCALE[name] || 1, spr = mk(new THREE.PlaneGeometry(2.2 * ks, 1.63 * ks), new THREE.MeshBasicMaterial({ map: loadTex(name), transparent: true, alphaTest: .5, side: THREE.DoubleSide }));
   spr.geometry.translate(0, .81 * ks, 0); spr.position.y = 1.42; spr.rotation.order = 'YXZ'; spr.material.map = spr.material.map; g.add(spr);
@@ -1362,6 +1485,9 @@ function netEvent(ev) { if (typeof NET !== 'undefined' && NET.on) NET.send(Objec
 
 // ───────── 圖示 ─────────
 const ICONS = {
+  lock: '<rect x="5" y="10" width="14" height="11" rx="2" fill="none" stroke="currentColor"/><path d="M8 10V6a4 4 0 0 1 8 0v4M12 14v3" fill="none" stroke="currentColor" stroke-width="2"/>',
+  star: '<path d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill="currentColor" stroke="currentColor"/>',
+  route: '<path d="M5 19h11a4 4 0 0 0 0-8H8a4 4 0 0 1 0-8h10M15 1l3 2-3 2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="5" cy="19" r="2" fill="var(--gold)" stroke="currentColor"/>',
   case: '<path d="M9 7V4h6v3" fill="none" stroke-width="2.4"/><path d="M3 7h18v13H3z" fill="#a8642e"/><path d="M3 12h18v2.6H3z" fill="#ffd23f"/>',
   papers: '<path d="M5 3h10v14H5z" fill="#fff" transform="rotate(-14 10 10)"/><path d="M10 6h10v14H10z" fill="#fff3a8" transform="rotate(10 15 13)"/><path d="M12 10h6M12 13h6M12 16h4" fill="none" stroke-width="1.3"/>',
   coffee: '<path d="M4 9h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z" fill="#fff"/><path d="M4 9h12v3H4z" fill="#8a4b1f"/><path d="M16 11h2a2.5 2.5 0 0 1 0 5h-2" fill="none"/><path d="M8 2c-1 1.5 1 2.5 0 4M12 2c-1 1.5 1 2.5 0 4" fill="none" stroke-width="1.3"/>',
@@ -1414,7 +1540,7 @@ const AIS = [{ vm: .92, lane: -2.5, sk: .8 }, { vm: .95, lane: 3, sk: .95 }, { v
 function aiInput(k, dt) {
   const A = k.ai, D = [.9, .97, 1.02][CFG.diff], N = TR.N;
   let rb = 1; if (me) { const gap = (k.prog - me.prog) / TR.L; rb = 1 + clamp(-gap * .9, -.05, .07); }   // 橡皮筋
-  A.vmul = A.vm * D * rb; A.skill = [.45, .64, .86][CFG.diff] * A.sk;
+  A.vmul = A.vm * D * rb * (1 + STAGE_I * .007); A.skill = [.45, .64, .86][CFG.diff] * A.sk * (1 + STAGE_I * .03);
   const look = 11 + k.sp * .45, tgtI = (k.idx + Math.round(look / DS)) % N, lane = A.lane * .85 * (.6 + .4 * Math.sin(k.prog * .01 + A.ph));
   let tx = TR.px[tgtI] + TR.nx[tgtI] * lane, tz = TR.pz[tgtI] + TR.nz[tgtI] * lane, cutting = !!k.sc;
   // 抄捷徑：每次經過入口前擲一次骰子，越強的對手越常走
@@ -1452,10 +1578,11 @@ function netLeave() { const w = NET.ws; NET.ws = null; NET.on = false; NET.racin
 function netRecv(m) {
   if (m.t === 'hosted') { NET.on = true; NET.roster = { 0: netMe() }; NET.msg = '把房號給同事，大家到齊就開跑'; netDraw(); }
   else if (m.t === 'ready' && !NET.host) { NET.on = true; NET.id = m.i; NET.msg = '已進房，等房主開跑'; NET.send(Object.assign({ t: 'hi' }, netMe())); netDraw(); }
-  else if (m.t === 'hi' && NET.host) { NET.roster[m.i] = netClean(m); NET.send({ t: 'roster', list: NET.roster }); netDraw(); }
+  else if (m.t === 'hi' && NET.host) { NET.roster[m.i] = netClean(m); NET.send({ t: 'roster', list: NET.roster, stage: STAGE_I }); netDraw(); }
+  else if ((m.t === 'roster' || m.t === 'st') && m.i === 0 && !NET.host && netStage(m) !== STAGE_I) { const r = NET.room, to = netStage(m); netLeave(); goStage(CFG.stage | 0, { room: r, stage: to }); }
   else if (m.t === 'roster' && m.i === 0) { NET.roster = {}; for (const k in m.list) NET.roster[k] = netClean(m.list[k]); netDraw(); }
   else if (m.t === 'st' && m.i === 0) { NET.roster = {}; for (const k in m.list) NET.roster[k] = netClean(m.list[k]); netStart(m.laps); }
-  else if (m.t === 'gone') { const k = karts.find(x => x.nid === m.i); if (NET.racing && k && !k.fin) { toast(k.name + ' 離線了'); scene.remove(k.g, k.shadow); karts.splice(karts.indexOf(k), 1); } delete NET.roster[m.i]; if (NET.host) NET.send({ t: 'roster', list: NET.roster }); if (m.i === 0) { toast('房主離開了'); NET.msg = '房主離開了'; netLeave(); } netDraw(); }
+  else if (m.t === 'gone') { const k = karts.find(x => x.nid === m.i); if (NET.racing && k && !k.fin) { toast(k.name + ' 離線了'); scene.remove(k.g, k.shadow); karts.splice(karts.indexOf(k), 1); } delete NET.roster[m.i]; if (NET.host) NET.send({ t: 'roster', list: NET.roster, stage: STAGE_I }); if (m.i === 0) { toast('房主離開了'); NET.msg = '房主離開了'; netLeave(); } netDraw(); }
   else if (m.t === 's' && NET.racing) { const k = karts.find(x => x.nid === m.i); if (!k || !k.remote) return; const num = v => Number.isFinite(+v) ? +v : 0; k.tg = { x: num(m.x), z: num(m.z), h: num(m.h), vx: num(m.vx), vz: num(m.vz), age: 0 }; k.slip = num(m.slip); k.sp = num(m.sp); k.drift = Math.sign(num(m.d)); k.driftLv = clamp(num(m.lv) | 0, 0, 3); k.boost = m.b ? .2 : 0; k.slow = m.sl ? .2 : 0; k.lap = num(m.lap); k.prog = num(m.prog); k.score = num(m.score); k.pend = num(m.pend); k.sc = SHORTS[m.sc] || null; k.maxMult = num(m.mm) || 1; if (m.fin && !k.fin) { k.fin = true; k.tFin = num(m.tf); } }
   else if (m.t === 'ev' && NET.racing) { const k = karts.find(x => x.nid === m.i); if (!k) return; const x = +m.x || 0, z = +m.z || 0;
     if (m.e === 'case') { const md = itemModel('case'); PROJ.push({ m: md, owner: k, x, z, h: +m.h || 0, t: 0, sp: clamp(+m.sp || 50, 30, 90), idx: locate(x, z, -1).i }); }
@@ -1470,7 +1597,7 @@ function netDraw() {
   const ids = Object.keys(NET.roster).map(Number).sort((a, b) => a - b);
   let h = '<header class="screen-head"><div><span class="eyebrow">MULTIPLAYER / 02–08</span><h1>同事，準備開跑。</h1></div><span class="screen-mark">' + svgI('chair', 38, 'var(--org)') + '</span></header>';
   if (!NET.ws) h += '<div class="net-entry"><section class="entry-card"><span class="eyebrow">01 / 建立賽事</span><h2>你的房間，你發車。</h2><p>建立房間後，分享房號或邀請連結給同事。</p><button class="go" id="netNew" type="button">開房間</button></section><section class="entry-card"><span class="eyebrow">02 / 加入同事</span><h2>車位幫你留好了。</h2><label for="netCode">輸入 6 碼房號</label><div class="join-row"><input id="netCode" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K·····"><button class="go alt" id="netJoin" type="button">加入</button></div></section></div>';
-  else h += '<div class="room-banner"><div class="rcode"><small>房號 / ROOM CODE</small>' + uiText(NET.room) + '</div><button class="pill" id="netCopy" type="button">複製邀請連結</button><span class="room-count"><b>' + ids.length + '</b> / 8 位車手</span></div><div class="plist">' + Array.from({ length: 8 }, (_, slot) => {
+  else h += '<div class="room-banner"><div class="rcode"><small>房號 / ROOM CODE</small>' + uiText(NET.room) + '</div><button class="pill" id="netCopy" type="button">複製邀請連結</button><span class="room-stage">' + svgI('route',20) + '<span><small>本場賽道</small><b>' + (STAGE_I + 1) + '. ' + STAGE.n + '</b></span></span><span class="room-count"><b>' + ids.length + '</b> / 8 位車手</span></div><div class="plist">' + Array.from({ length: 8 }, (_, slot) => {
     const i = ids[slot], r = NET.roster[i];
     if (!r) return '<div class="seat empty"><span class="seat-number">' + String(slot + 1).padStart(2, '0') + '</span>' + svgI('chair', 34, 'var(--line)') + '<b>等待入座</b><small>邀請同事加入</small></div>';
     return '<div class="seat' + (i === NET.id ? ' me' : '') + '"><span class="seat-number">' + String(slot + 1).padStart(2, '0') + '</span>' + avatarHTML(r.who) + '<b>' + uiText(r.n) + (i === NET.id ? '<em class="you">你</em>' : '') + '</b><small class="seat-chair">' + svgI('chair', 14, 'var(--org)') + uiText(r.who) + ' · ' + uiText(chairOf(r.chair).n) + '</small>' + (i === 0 ? '<span class="host-tag">' + svgI('crown', 14) + '房主</span>' : '') + '</div>';
@@ -1480,10 +1607,11 @@ function netDraw() {
   const on = (id, fn) => { const e = $(id); if (e) e.onclick = fn; };
   on('netNew', () => { unlock(); const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let r = 'K'; for (let i = 0; i < 5; i++) r += A[Math.floor(Math.random() * A.length)]; netOpen(r, true); });
   on('netJoin', () => { unlock(); const r = $('netCode').value.trim().toUpperCase(); if (!/^[A-Z0-9]{6}$/.test(r)) { NET.msg = '房號是 6 碼英數字'; netDraw(); return; } netOpen(r, false); });
-  on('netCopy', () => { const url = location.origin + location.pathname + '?room=' + NET.room; const done = () => { NET.msg = '邀請連結已複製'; netDraw(); }; if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, () => { NET.msg = url; netDraw(); }); else { NET.msg = url; netDraw(); } });
-  on('netGo', () => { if (Object.keys(NET.roster).length < 2) return; NET.send({ t: 'st', list: NET.roster, laps: CFG.laps }); netStart(CFG.laps); });
+  on('netCopy', () => { const url = location.origin + location.pathname + '?room=' + NET.room + '&stage=' + STAGE_I; const done = () => { NET.msg = '邀請連結已複製'; netDraw(); }; if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, () => { NET.msg = url; netDraw(); }); else { NET.msg = url; netDraw(); } });
+  on('netGo', () => { if (Object.keys(NET.roster).length < 2) return; NET.send({ t: 'st', list: NET.roster, laps: CFG.laps, stage: STAGE_I }); netStart(CFG.laps); });
   on('netBack', () => { if (NET.ws) { netLeave(); NET.msg = ''; netDraw(); } else { NET.msg = ''; $('netO').hidden = true; $('menu').hidden = false; } });
 }
+const netStage = m => clamp(m.stage | 0, 0, STAGES.length - 1);
 function netShow() { $('menu').hidden = true; $('endO').hidden = true; $('netO').hidden = false; state = 'menu'; netDraw(); }
 function netStart(laps) {
   if (!NET.roster[NET.id]) return;
@@ -1532,20 +1660,32 @@ const KME = (() => { const cl = s => String(s || '').replace(/[<>&"]/g, '').trim
 const SAVE_KEY = 'kartSaveV1' + (KME.name ? ':' + KME.name : '');
 CFG.who = LOCAL_NAMES.includes(KME.name) ? KME.name : '透明人'; if (KLOCAL && LOCAL_NAMES.includes(Q.get('me'))) CFG.who = Q.get('me');   // 角色跟登入帳號走，沒登入是透明人
 cloudReady.then(() => { if (!KLOCAL && LOCAL_NAMES.includes(KME.name)) CFG.who = KME.name; });   // 新同事的角色只在雲端清單裡，清單到了再綁一次
-const UPDEF = [{ k: 'fV', id: 'spd', n: '引擎', d: '極速 +1.5%／級', per: .015, sg: 1 }, { k: 'fA', id: 'acc', n: '加速器', d: '加速 +8%／級', per: .08, sg: 1 }, { k: 'fT', id: 'grip', n: '輪組', d: '轉向 +4%／級', per: .04, sg: 1 }, { k: 'fR', id: 'ram', n: '甩尾模組', d: '甩尾分數 +5%／級', per: .05, sg: 1 }, { k: 'fS', id: 'arm', n: '氮氣瓶', d: '甩尾後噴射時間 +8%／級', per: .08, sg: 1 }];
-const UPCOST = [500, 1000, 2000, 3500, 6000], MAXLV = 5;
+const UPDEF = [{ k: 'fV', id: 'spd', n: '引擎', d: '極速 +0.5%／級', per: .005, sg: 1 }, { k: 'fA', id: 'acc', n: '加速器', d: '加速 +2.2%／級', per: .022, sg: 1 }, { k: 'fT', id: 'grip', n: '輪組', d: '轉向 +1.2%／級', per: .012, sg: 1 }, { k: 'fR', id: 'ram', n: '甩尾模組', d: '甩尾分數 +2%／級', per: .02, sg: 1 }, { k: 'fS', id: 'arm', n: '氮氣瓶', d: '甩尾後噴射時間 +2.4%／級', per: .024, sg: 1 }];
+const MAXLV = 20, UPCOST = Array.from({ length: MAXLV }, (_, i) => Math.round(150 * 1.21 ** i / 10) * 10);
+const CAPS = [[0, 8], [8, 12], [18, 16], [28, 20]];   // [需要的星星數, 改裝等級上限]
+const starsOf = i => clamp((SAVE.stars || {})[STAGES[i].id] | 0, 0, 3);
+const starSum = () => STAGES.reduce((a, x) => a + starsOf(x.i), 0);
+const upCap = () => CAPS.filter(c => starSum() >= c[0]).pop()[1];
+const unlocked = i => i <= 0 || starsOf(i - 1) > 0 || starsOf(i) > 0;
+const starText = n => '★★★'.slice(0, n) + '☆☆☆'.slice(0, 3 - n);
+const starGoal = laps => 7000 * laps;
+/** 換關卡：記住選擇後重新載入（場景是依賽道蓋的） */
+function goStage(i, extra) { CFG.stage = i; try { localStorage.setItem('kartCfgV1', JSON.stringify(CFG)); } catch (e) {} const u = new URL(location.href); u.searchParams.delete('stage'); u.searchParams.delete('room'); for (const k in extra || {}) u.searchParams.set(k, extra[k]); location.replace(u.href); }
 const OLD_ITEMS = { coffee: 30, stapler: 40, bubble: 50, clip: 50, bomb: 70, bowl: 70, mega: 200 };   // 道具已取消：庫存照原價退回
 const SKINS = [{ id: 'def', n: '預設', c: null, p: 0 }, { id: 'mint', n: '薄荷綠', c: 0x3de0b0, p: 250 }, { id: 'sakura', n: '櫻花粉', c: 0xff9ccf, p: 250 }, { id: 'violet', n: '夢幻紫', c: 0xb06bff, p: 300 }, { id: 'ink', n: '黑曜', c: 0x1b1b24, p: 300 }, { id: 'flame', n: '火焰橘', c: 0xff4a1a, p: 350 }, { id: 'gold', n: '黃金', c: 0xffc400, p: 600 }];
 const TITLES = [[0, '實習生'], [500, '助理'], [1500, '專員'], [3500, '組長'], [7000, '經理'], [14000, '總監'], [30000, '老闆']];
 const MPOOL = [{ id: 'dsum', n: '累計甩尾 60,000 分', t: 60000, r: 150, f: 'drift' }, { id: 'race3', n: '完賽 3 場', t: 3, r: 120, f: 'races' }, { id: 'pod2', n: '拿下 2 次前三名', t: 2, r: 150, f: 'pods' }, { id: 'x5', n: '打出 3 次 x5 甩尾', t: 3, r: 150, f: 'x5' }, { id: 'wall', n: '貼牆甩尾累計 15 秒', t: 15, r: 120, f: 'wallS' }, { id: 'win1', n: '拿下 1 次冠軍', t: 1, r: 200, f: 'wins' }];
-let SAVE = { coins: 0, up: {}, stock: {}, start: '', skins: ['def'], skin: 'def', chairs: [], chair: '', st: { races: 0, wins: 0, hits: 0, earned: 0, best: 0, drift: 0 }, m: { d: '', p: {}, done: {} }, dw: '', hist: [], v: 0, who: '' };
+let SAVE = { coins: 0, stars: {}, up: {}, stock: {}, start: '', skins: ['def'], skin: 'def', chairs: [], chair: '', st: { races: 0, wins: 0, hits: 0, earned: 0, best: 0, drift: 0 }, m: { d: '', p: {}, done: {} }, dw: '', hist: [], v: 0, who: '' };
 try { const j = JSON.parse(localStorage.getItem(SAVE_KEY) || localStorage.getItem('kartSaveV1') || 'null'); if (j && typeof j === 'object') SAVE = Object.assign(SAVE, j); } catch (e) {}
 const fixSave = () => { SAVE.st = Object.assign({ races: 0, wins: 0, hits: 0, earned: 0, best: 0, drift: 0 }, SAVE.st);
   SAVE.chairs = [...new Set(BASIC_CHAIRS.concat(Array.isArray(SAVE.chairs) ? SAVE.chairs : []))].filter(id => CHAIRS.some(c => c.id === id));
   if (!SAVE.chairs.includes(SAVE.chair)) SAVE.chair = SAVE.chairs.includes(CFG.chair) ? CFG.chair : 'mesh';
-  CFG.chair = SAVE.chair; };
+  CFG.chair = SAVE.chair;
+  if (!SAVE.stars || typeof SAVE.stars !== 'object') SAVE.stars = {};
+  if (SAVE.uv !== 2) { SAVE.up = SAVE.up || {}; for (const u of UPDEF) SAVE.up[u.id] = Math.min(15, (SAVE.up[u.id] || 0) * 3); SAVE.uv = 2; } };   // 舊版 5 級換算成新版 15 級（效果相當）
 function refundItems() { let back = 0; for (const id in OLD_ITEMS) back += OLD_ITEMS[id] * Math.max(0, Math.floor((SAVE.stock || {})[id] || 0)); if (!back && !SAVE.start) return 0; SAVE.coins += back; SAVE.stock = {}; SAVE.start = ''; return back; }
 fixSave();
+if (STAGE_URL < 0 && !unlocked(STAGE_I)) goStage(0);   // 這個帳號還沒解鎖上次選的關卡
 let menuReady = false, TOP = null, cloudMsg = KME.token ? '雲端同步中…' : '沒有登入：紀錄只存在這台裝置', syncT = 0;
 const writeLocal = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) {} };
 const persist = () => { SAVE.v = (SAVE.v || 0) + 1; SAVE.who = CFG.who; writeLocal(); clearTimeout(syncT); syncT = setTimeout(() => cloudSync(), 1500); };
@@ -1569,27 +1709,28 @@ const skinColor = () => { const k = SKINS.find(x => x.id === SAVE.skin); return 
 function applyBuild(k) { for (const u of UPDEF) k[u.k] = 1 + u.sg * u.per * lvOf(u.id); k.fQ = 1; k.fH = 0; applyChair(k, CFG.chair); }
 function applyChair(k, chair) { const r = chairStat(chair); for (const key of ['fV', 'fA', 'fT', 'fQ', 'fR']) k[key] = (k[key] || 1) * (1 + r[key]); k.fH = r.fH; }
 const titleOf = e => { let t = TITLES[0], nx = null; for (let i = 0; i < TITLES.length; i++) if (e >= TITLES[i][0]) { t = TITLES[i]; nx = TITLES[i + 1] || null; } return { n: t[1], nx }; };
-const powerOf = () => { const up = UPDEF.reduce((a, u) => a + lvOf(u.id), 0); return 100 + up * 60 + SAVE.st.wins * 8 + Math.floor(SAVE.st.drift / 20000) + Math.max(0, SAVE.skins.length - 1) * 10 + Math.max(0, SAVE.chairs.length - BASIC_CHAIRS.length) * 20; };
+const powerOf = () => { const up = UPDEF.reduce((a, u) => a + lvOf(u.id), 0); return 100 + up * 20 + SAVE.st.wins * 8 + Math.floor(SAVE.st.drift / 20000) + Math.max(0, SAVE.skins.length - 1) * 10 + Math.max(0, SAVE.chairs.length - BASIC_CHAIRS.length) * 20 + starSum() * 30; };
 function refreshMenu() { $('coinN').textContent = '$' + SAVE.coins; return; const t = titleOf(SAVE.st.earned); $('careerL').innerHTML = '職稱：<b style="color:var(--org)">' + t.n + '</b>　累計賺 $' + SAVE.st.earned + (t.nx ? '（再 $' + (t.nx[0] - SAVE.st.earned) + ' 升' + t.nx[1] + '）' : '（已是最高職稱）') + '　出賽 ' + SAVE.st.races + ' 場・冠軍 ' + SAVE.st.wins + ' 次<br>個人戰力 <b style="color:var(--org);font-size:16px">' + powerOf() + '</b>　<a href="#" id="recL" style="color:var(--org)">看戰績與排行</a>'; $('recL').onclick = e => { e.preventDefault(); openGarage('', 'rec'); }; }
 let GT = 'chair';
 /* 商店縮圖：用同一套椅子模型畫一次存成圖片 */
 const THUMBS = {};
 let thumbR = null;
-function chairThumb(id) {
-  if (THUMBS[id]) return THUMBS[id];
+function chairThumb(id, tier = 0, color = chairOf(id).c, rear = false) {
+  const key = id + ":" + tier + ":" + color + ":" + rear;
+  if (THUMBS[key]) return THUMBS[key];
   try {
     if (!thumbR) { thumbR = { r: new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }), sc: new THREE.Scene(), cam: new THREE.PerspectiveCamera(30, 1, .5, 40) }; thumbR.r.setSize(220, 220, false); thumbR.cam.position.set(3.7, 3.1, 5.6); thumbR.cam.lookAt(0, 1.25, 0); thumbR.sc.add(new THREE.HemisphereLight(0xffffff, 0x667766, 1.05)); const l = new THREE.DirectionalLight(0xfff0d0, .85); l.position.set(3, 6, 5); thumbR.sc.add(l); }
-    const g = chairModel(chairOf(id).c, id, 0, null);
+    const g = chairModel(color, id, tier, null);
     try {
       // Fit the full model, including the throne crest and rear engine nozzles.
       const sphere = new THREE.Box3().setFromObject(g).getBoundingSphere(new THREE.Sphere());
       const distance = sphere.radius / Math.sin(THREE.MathUtils.degToRad(thumbR.cam.fov / 2)) * 1.1;
-      thumbR.cam.position.copy(sphere.center).addScaledVector(V(3.7, 2.5, 5.6).normalize(), distance);
+      thumbR.cam.position.copy(sphere.center).addScaledVector(V(3.7, 2.5, rear ? -5.6 : 5.6).normalize(), distance);
       thumbR.cam.lookAt(sphere.center); thumbR.sc.add(g); thumbR.r.render(thumbR.sc, thumbR.cam);
-      THUMBS[id] = thumbR.r.domElement.toDataURL();
+      THUMBS[key] = thumbR.r.domElement.toDataURL();
     } finally { thumbR.sc.remove(g); g.userData.paintMaterial.dispose(); }
   } catch (e) { return ''; }
-  return THUMBS[id];
+  return THUMBS[key];
 }
 const UPICON = { spd: 'spd', acc: 'acc', grip: 'grip', ram: 'ram', arm: 'jump' }, UPTILE = { spd: '', acc: '', grip: 'b', ram: 'm', arm: 'g' };
 const mdl = (r, i) => '<div class="rk0' + (r === 1 ? ' r1' : r === 2 ? ' r2' : r === 3 ? ' r3' : '') + '">' + (i == null ? r : i) + '</div>';
@@ -1610,15 +1751,24 @@ function renderGarage(msg) {
           '<button class="gb" data-a="chair" data-v="' + c.id + '" type="button"' + (!afford ? ' disabled' : '') + '>' + svgI('coin',16) + nf(c.p) + '<small>' + (afford ? '解鎖' : '金幣不足') + '</small></button>') + '</article>';
     }).join('') + '</div>';
   } else if (GT === 'up') {
-    const sum = UPDEF.reduce((a, u) => a + lvOf(u.id), 0), ti = tierOf(sum), nx = TIERS[ti + 1];
-    b = '<div class="big" style="margin-bottom:10px">' + svgI('chair', 44, '#ffd23f') + '<div><div style="font-weight:900;color:var(--dim)">椅子外型</div><div style="font:900 italic 26px/1.1 inherit;color:var(--yel)">' + TIERS[ti][1] + '</div></div><div style="margin-left:auto;text-align:right;font-weight:800;font-size:12px;color:var(--dim)">' + (nx ? '改裝總等級 ' + sum + '，再升 ' + (nx[0] - sum) + ' 級變成「' + nx[1] + '」' : '已進化到最終型態') + '</div></div><div class="grid">' + UPDEF.map(u => { const lv = lvOf(u.id), cost = UPCOST[lv], cur = Math.round(u.per * lv * 1000) / 10; return '<div class="cd' + (lv >= MAXLV ? ' max' : '') + '"><div class="tile ' + UPTILE[u.id] + '">' + svgI(UPICON[u.id], 36) + '</div><div class="nm">' + u.n + ' <span style="color:var(--yel)">Lv.' + lv + '</span><small>' + u.d + '（目前 ' + (u.sg > 0 ? '+' : '−') + cur + '%）</small><div class="seg">' + [0, 1, 2, 3, 4].map(i => '<i class="' + (i < lv ? 'f' : '') + '"></i>').join('') + '</div></div>' + (lv >= MAXLV ? '<button class="gb" disabled>MAX</button>' : '<button class="gb" data-a="up" data-v="' + u.id + '"' + (SAVE.coins < cost ? ' disabled' : '') + '>' + svgI('coin', 16) + cost + '</button>') + '</div>'; }).join('') + '</div>';
+    const sum = UPDEF.reduce((a, u) => a + lvOf(u.id), 0), ti = tierOf(sum), nx = TIERS[ti + 1], cap = upCap(), nc = CAPS.find(c => c[1] > cap);
+    const paint = skinColor() != null ? skinColor() : chairOf(CFG.chair).c;
+    const details = ['保留原廠椅型與配色','拋光金屬細邊・精修底座','貼合椅背的競速飾線','椅座底燈・柔和貼地光','金色細邊・輪轂・專屬小徽章'];
+    const preview = (tier, next) => '<figure class="up-preview' + (next ? ' next' : '') + '"><figcaption><span>' + (next ? 'NEXT / 下一階級' : 'EQUIPPED / 目前外觀') + '</span><b>' + TIERS[tier][1] + '</b></figcaption><img width="220" height="220" alt="' + chairOf(CFG.chair).n + '・' + TIERS[tier][1] + '後側預覽" src="' + chairThumb(CFG.chair,tier,paint,true) + '"><small>' + details[tier] + '</small></figure>';
+    const invested = UPDEF.reduce((n,u) => n + UPCOST.slice(0,lvOf(u.id)).reduce((a,v)=>a+v,0),0), fullCost = UPCOST.reduce((a,v)=>a+v,0)*UPDEF.length;
+    b = '<section class="up-showcase">' + preview(ti,false) + '<div class="up-journey"><span class="eyebrow">WORKSHOP / 長期改裝計畫</span><h2>' + chairOf(CFG.chair).n + '</h2><p>總改裝 <b>' + sum + ' / ' + MAXLV*UPDEF.length + '</b> 級</p><div class="tier-track">' + TIERS.map((t,i)=>'<span class="' + (i<=ti?'done':'') + '"><b>' + t[1].replace('款','') + '</b><small>' + t[0] + ' 級</small></span>').join('') + '</div><p class="tier-target">' + (nx ? '再升 <b>' + (nx[0]-sum) + '</b> 級，晉升' + nx[1] : '傳說外觀已達成，繼續精修各項性能') + '</p>' + starProgress() + '<small class="investment">改裝投入 ' + nf(invested) + ' / ' + nf(fullCost) + ' 幣<br>依現有價格計算 · 五項性能各 20 級</small></div>' + (nx ? preview(ti+1,true) : '<div class="up-mastery">' + svgI('trophy',44) + '<b>傳說工藝</b><small>最高外觀階級已收藏</small></div>') + '</section><div class="grid upgrade-grid">' + UPDEF.map(u => {
+      const lv=lvOf(u.id), cost=UPCOST[lv], cur=Math.round(u.per*lv*1000)/10;
+      const segments=CAPS.map((c,j)=>{ const start=j?CAPS[j-1][1]:0, locked=cap<c[1]; return '<div class="up-band' + (locked?' locked':'') + '"><span>Lv.' + (start+1) + '–' + c[1] + '</span><div class="seg upseg">' + Array.from({length:c[1]-start},(_,n)=>{const i=start+n;return '<i class="' + (i<lv?'f':i>=cap?'lk':'') + '"></i>';}).join('') + '</div><small>' + (locked?svgI('lock',12):'') + (j?'★ '+c[0]:'初始開放') + '</small></div>'; }).join('');
+      const action=lv>=MAXLV?'<button class="gb" disabled>已滿級</button>':lv>=cap?'<button class="gb cap-lock" disabled>' + svgI('lock',14) + '★ 不足 · ' + starSum() + ' / ' + nc[0] + '</button>':'<button class="gb" data-a="up" data-v="' + u.id + '"' + (SAVE.coins<cost?' disabled':'') + '>' + svgI('coin',16) + nf(cost) + '<small>' + (SAVE.coins<cost?'金幣不足':'升至 Lv.'+(lv+1)) + '</small></button>';
+      return '<article class="cd up-card' + (lv>=MAXLV?' max':'') + '"><div class="up-title"><div class="tile ' + UPTILE[u.id] + '">' + svgI(UPICON[u.id],28) + '</div><div class="nm">' + u.n + '<small>' + u.d + '</small></div><strong>Lv.' + lv + '<small>/ ' + MAXLV + '</small></strong></div><div class="up-gain">目前加成 <b>+' + cur + '%</b></div><div class="up-bands" aria-label="改裝等級 ' + lv + '，目前上限 ' + cap + '">' + segments + '</div><div class="up-buy"><small>' + (lv>=MAXLV?'此項改裝已完成':lv>=cap?'巡迴賽收集星星，開放下一段':'下一級 · 累積每一次提升') + '</small>' + action + '</div></article>';
+    }).join('') + '</div>';
   } else if (GT === 'skin') {
     b = '<div class="grid">' + SKINS.map(k => { const own = SAVE.skins.includes(k.id), on = SAVE.skin === k.id, col = k.c != null ? '#' + k.c.toString(16).padStart(6, '0') : '#e8307a'; return '<div class="cd' + (on ? ' on' : '') + '"><div class="tile" style="background:radial-gradient(circle at 35% 30%,#fff,#c9b6ee)">' + svgI('chair', 38, col) + '</div><div class="nm">' + k.n + '<small>' + (own ? '已擁有' : '尚未擁有') + '</small></div>' + (own ? '<button class="gb ' + (on ? 'on' : 'gh2') + '" data-a="wear" data-v="' + k.id + '">' + (on ? '穿著中' : '穿上') + '</button>' : '<button class="gb" data-a="skin" data-v="' + k.id + '"' + (SAVE.coins < k.p ? ' disabled' : '') + '>' + svgI('coin', 16) + k.p + '</button>') + '</div>'; }).join('') + '</div>';
   } else if (GT === 'mis') {
     b = '<div class="hd">每天換一批，賽後自動結算並發獎金；每日首勝另加 $200</div>' + ms.map(m => { const p = Math.min(m.t, SAVE.m.p[m.id] || 0), d = SAVE.m.done[m.id]; return '<div class="rowx' + (d ? ' me2' : '') + '"><div class="nm">' + m.n + '<small>進度 ' + p + ' / ' + m.t + '</small><div class="seg" style="margin-top:6px">' + Array.from({ length: Math.min(10, m.t) }, (_, i) => '<i class="' + (i < Math.round(p / m.t * Math.min(10, m.t)) ? 'f' : '') + '"></i>').join('') + '</div></div>' + (d ? svgI('chk', 28) : '<span class="coin" style="display:flex;gap:4px;align-items:center">' + svgI('coin', 18) + m.r + '</span>') + '</div>'; }).join('');
   } else if (GT === 'rec') {
     const H = (SAVE.hist || []).slice(0, 10);
-    b = '<div class="big">' + svgI('spd', 54) + '<div><div style="font-weight:900;color:var(--dim)">個人戰力</div><div class="pn">' + pw + '</div></div><div style="margin-left:auto;text-align:right;font-weight:800;font-size:12px;color:var(--dim);line-height:1.7">基礎 100<br>改裝 +' + UPDEF.reduce((a, u) => a + lvOf(u.id), 0) * 60 + '<br>冠軍 +' + SAVE.st.wins * 8 + '　甩尾 +' + Math.floor(SAVE.st.drift / 20000) + '<br>塗裝 +' + Math.max(0, SAVE.skins.length - 1) * 10 + '　椅子 +' + Math.max(0, SAVE.chairs.length - BASIC_CHAIRS.length) * 20 + '</div></div>' +
+    b = '<div class="big">' + svgI('spd', 54) + '<div><div style="font-weight:900;color:var(--dim)">個人戰力</div><div class="pn">' + pw + '</div></div><div style="margin-left:auto;text-align:right;font-weight:800;font-size:12px;color:var(--dim);line-height:1.7">基礎 100<br>改裝 +' + UPDEF.reduce((a, u) => a + lvOf(u.id), 0) * 20 + '　星星 +' + starSum() * 30 + '<br>冠軍 +' + SAVE.st.wins * 8 + '　甩尾 +' + Math.floor(SAVE.st.drift / 20000) + '<br>塗裝 +' + Math.max(0, SAVE.skins.length - 1) * 10 + '　椅子 +' + Math.max(0, SAVE.chairs.length - BASIC_CHAIRS.length) * 20 + '</div></div>' +
       '<div class="stats"><div>' + SAVE.st.races + '<small>出賽</small></div><div>' + SAVE.st.wins + '<small>冠軍</small></div><div>' + nf(SAVE.st.best) + '<small>單場最高甩尾</small></div><div>' + SAVE.st.earned + '<small>累計收入</small></div></div><div class="hd">最近 10 場</div>' +
       (H.length ? H.map(r => { const d = new Date(r.t); return '<div class="rowx">' + mdl(r.rank) + '<div class="nm">第 ' + r.rank + ' 名・' + nf(r.pts) + ' 分<small>' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + '・' + ['簡單', '普通', '困難'][r.diff] + '・' + r.laps + ' 圈' + (r.drift != null ? '・甩尾 ' + nf(r.drift) : '') + '</small></div><span class="coin" style="display:flex;gap:4px;align-items:center">+' + r.prize + svgI('coin', 16) + '</span></div>'; }).join('') : '<div class="rowx"><div class="nm"><small>還沒有紀錄，去跑一場吧</small></div></div>');
   } else {
@@ -1636,7 +1786,7 @@ $('garO').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; if (b.id === 'garX') { $('garO').hidden = true; showMine(); return; }
   if (b.dataset.tab) { GT = b.dataset.tab; renderGarage(); return; }
   const a = b.dataset.a, v = b.dataset.v; let msg = '';
-  if (a === 'up') { const lv = lvOf(v), c = UPCOST[lv]; if (lv < MAXLV && SAVE.coins >= c) { SAVE.coins -= c; SAVE.up[v] = lv + 1; msg = '升級完成！'; } }
+  if (a === 'up') { const lv = lvOf(v), c = UPCOST[lv]; if (lv < upCap() && SAVE.coins >= c) { SAVE.coins -= c; SAVE.up[v] = lv + 1; msg = '升級完成！'; } }
   else if (a === 'skin') { const k = SKINS.find(x => x.id === v); if (k && SAVE.coins >= k.p) { SAVE.coins -= k.p; SAVE.skins.push(v); SAVE.skin = v; msg = '換上新塗裝！'; } }
   else if (a === 'wear') SAVE.skin = v;
   else if (a === 'chair') { const c = CHAIRS.find(x => x.id === v); if (c && !SAVE.chairs.includes(v) && SAVE.coins >= c.p) { SAVE.coins -= c.p; SAVE.chairs.push(v); SAVE.chair = CFG.chair = v; saveCfg(); msg = '買到「' + c.n + '」，已經換上！'; } }
@@ -1671,7 +1821,7 @@ function showInfo(e) {
   const t = titleOf(e.earned || 0), sk = SKINS.find(x => x.id === e.skin);
   $('shInfo').innerHTML = '<div class="sn">' + e.nick + (e.mine ? '（你）' : '') + '</div><div class="ss">' + t.n + '・第 ' + (SH.idx + 1) + ' / ' + SH.list.length + ' 位' + (e.mine ? '' : '・按 ◀ ▶ 切換') + '</div>' +
     '<div class="chip p" style="align-self:flex-start">' + svgI('spd', 20) + '戰力 ' + e.power + '</div>' +
-    (e.mine ? '<div class="ss"><b>' + chairOf(CFG.chair).n + '</b></div>' + statBars(CFG.chair) : '<div class="eq">' + UPDEF.map((u, i) => { const lv = e.up[i] || 0; return svgI(UPICON[u.id], 18) + '<span class="seg">' + [0, 1, 2, 3, 4].map(j => '<i class="' + (j < lv ? 'f' : '') + '"></i>').join('') + '</span><span>' + u.n + ' Lv.' + lv + '</span>'; }).join('') + '</div>') + '<div class="ss">外型：' + TIERS[tierOf((e.up || []).reduce((a, v) => a + v, 0))][1] + '　塗裝：' + (sk ? sk.n : '預設') + '</div>' +
+    (e.mine ? '<div class="ss"><b>' + chairOf(CFG.chair).n + '</b></div>' + statBars(CFG.chair) : '<div class="eq">' + UPDEF.map((u, i) => { const lv = e.up[i] || 0; return svgI(UPICON[u.id], 18) + '<span class="seg">' + [0, 1, 2, 3, 4].map(j => '<i class="' + (j < Math.ceil(lv / 4) ? 'f' : '') + '"></i>').join('') + '</span><span>' + u.n + ' Lv.' + lv + '</span>'; }).join('') + '</div>') + '<div class="ss">外型：' + TIERS[tierOf((e.up || []).reduce((a, v) => a + v, 0))][1] + '　塗裝：' + (sk ? sk.n : '預設') + '</div>' +
     '<div class="stats" style="margin-top:2px;grid-template-columns:repeat(3,1fr)"><div>' + e.races + '<small>出賽</small></div><div>' + e.wins + '<small>冠軍</small></div><div>' + nf(e.best || 0) + '<small>最高甩尾</small></div></div>' +
     (e.last ? '<div class="ss">最近一場：第 ' + e.last.rank + ' 名・' + nf(e.last.pts) + ' 分</div>' : '');
 }
@@ -1704,6 +1854,10 @@ function endRace() {
   if (mine === 1 && SAVE.dw !== todayKey()) { pl.push(['每日首勝加碼', 200]); SAVE.dw = todayKey(); }
   const ms = dailyMissions(), add = { drift: myRow.drift, races: 1, pods: mine <= 3 ? 1 : 0, x5: me.x5, wallS: Math.floor(me.wallS), wins: mine === 1 ? 1 : 0 };
   for (const m of ms) { if (SAVE.m.done[m.id]) continue; SAVE.m.p[m.id] = (SAVE.m.p[m.id] || 0) + (add[m.f] || 0); if (SAVE.m.p[m.id] >= m.t) { SAVE.m.done[m.id] = 1; pl.push(['任務完成：' + m.n, m.r]); } }
+  pl.forEach(l => { if (/^(名次|甩尾|完賽)/.test(l[0])) l[1] = Math.round(l[1] * (1 + STAGE_I * .05)); });   // 越後面的關卡獎金越高
+  const had = starsOf(STAGE_I), got = online || !me.fin || mine > 3 || !unlocked(STAGE_I) ? 0 : mine > 1 ? 1 : CFG.diff >= 1 && myRow.drift >= starGoal(CFG.laps) ? 3 : 2, wasOpen = STAGE_I + 1 < STAGES.length && unlocked(STAGE_I + 1);
+  if (got > had) { SAVE.stars[STAGE.id] = got; pl.push(['新獲得 ' + (got - had) + ' 顆星', (got - had) * (150 + STAGE_I * 40)]); }
+  const opened = STAGE_I + 1 < STAGES.length && !wasOpen && unlocked(STAGE_I + 1);
   const record = myRow.drift > SAVE.st.best, prize = pl.reduce((a, l) => a + l[1], 0), oldT = titleOf(SAVE.st.earned).n; SAVE.coins += prize; SAVE.st.earned += prize; SAVE.hist = [{ t: Date.now(), rank: mine, pts: myRow.pts, drift: myRow.drift, hits: 0, prize, diff: CFG.diff, laps: CFG.laps }].concat(SAVE.hist || []).slice(0, 30); SAVE.st.races++; SAVE.st.drift += myRow.drift; if (record) SAVE.st.best = myRow.drift; if (mine === 1) SAVE.st.wins++; persist(); refreshMenu();
   const newT = titleOf(SAVE.st.earned).n, przH = '<div class="prz">' + pl.map(l => '<div><span>' + l[0] + '</span><span>$' + l[1] + '</span></div>').join('') + '<div class="tot"><span>本場獎金（可到車庫升級、換塗裝）</span><span>+$' + prize + '</span></div>' + (newT !== oldT ? '<div style="color:var(--mag)"><span>升職了！新職稱</span><span>' + newT + '</span></div>' : '') + '</div>';
   const resultWho = k => online && NET.roster[k.nid] ? NET.roster[k.nid].who : k === me ? CFG.who : k.name;
@@ -1711,6 +1865,9 @@ function endRace() {
     '<div class="result-body"><section class="result-rank">' + podiumHTML(board.slice(0, 3).map(r => ({ name: r.k.name, who: resultWho(r.k), score: r.pts, mine: r.k === me }))) + '<div class="board-label"><b>最終排名</b><span>甩尾 ＋ 衝線加分</span></div><div class="result-list" tabindex="0" aria-label="完整完賽排名"><table class="rk"><thead><tr><th scope="col">名次 / 車手</th><th scope="col">甩尾</th><th scope="col">衝線 / 加分</th><th scope="col">總分</th></tr></thead><tbody>' + board.map((r, i) => '<tr class="' + (r.k === me ? 'me' : '') + '"><td><div class="racer-cell">' + mdl(i + 1) + avatarHTML(resultWho(r.k)) + '<span>' + uiText(r.k.name) + (r.k === me ? '<em class="you">你</em>' : '') + (r.k === king ? ' ' + svgI('crown', 16) : '') + '</span></div></td><td>' + nf(r.drift) + '</td><td><b>' + (r.est ? '≈ ' : '') + fmt(r.t) + '</b><small>+' + nf(r.bonus) + '</small></td><td class="num">' + nf(r.pts) + '</td></tr>').join('') + '</tbody></table></div></section><aside class="result-rewards"><span class="eyebrow">RACE REWARDS</span><h2>' + svgI('coin', 24) + '本場收穫</h2><div class="reward-total num">+' + nf(prize) + '<small>遊戲幣</small></div>' + przH + '<p class="reward-tip">把獎金帶回車庫，升級下一場的表現。</p></aside></div>' +
     '<footer class="screen-foot"><span class="finish-note">下一個彎，繼續刷新紀錄。</span><button class="pill" id="menuB" type="button">回選單</button><button class="pill" id="garB2" type="button">' + svgI('wrench', 18) + '車庫</button><button class="go" id="againB" type="button">再來一場</button></footer>';
   paintAvatars($('endC'));
+  if (!online) { const nextOk = STAGE_I + 1 < STAGES.length && unlocked(STAGE_I + 1), tip = got === 0 ? '前三名可得 ★ 並解鎖下一關' : got === 1 ? '拿冠軍可得 ★★' : got === 2 ? '★★★：普通以上難度奪冠，且甩尾 ' + nf(starGoal(CFG.laps)) + ' 分' : '本關三星達成';
+    const fn = $('endC').querySelector('.finish-note'); if (fn) { fn.className = 'finish-note stage-result' + (opened ? ' new-stage' : ''); fn.innerHTML = '<span class="result-stamps" aria-label="本場獲得 ' + got + ' 顆星">' + [0,1,2].map(i => '<i class="' + (i < got ? 'earned' : '') + '">' + svgI('star',21) + '</i>').join('') + '</span><span><b>第 ' + (STAGE_I + 1) + ' 關 ' + STAGE.n + '</b><small>' + (opened ? '<em>新關卡解鎖</em> ' + STAGES[STAGE_I + 1].n : tip) + '</small></span>'; }
+    if (nextOk && fn) { const nb = document.createElement('button'); nb.type = 'button'; nb.id = 'nextB'; nb.className = 'pill' + (opened ? ' on' : ''); nb.innerHTML = svgI('route',18) + (opened ? '前往新關卡' : '下一關'); nb.onclick = () => goStage(STAGE_I + 1); fn.parentNode.insertBefore(nb, $('menuB')); } }
   $('endO').hidden = false; const myTr = $('endC').querySelector('tr.me'), rl = $('endC').querySelector('.result-list'); if (myTr && rl) rl.scrollTop = Math.max(0, myTr.offsetTop - rl.clientHeight + myTr.offsetHeight + 2); for (const id of ['pos', 'lapb', 'clock', 'mini', 'spd', 'sys', 'stick', 'drift', 'brake', 'score', 'combo', 'nrg', 'itembox']) $(id).hidden = true;
   $('garB2').onclick = () => { netLeave(); $('endO').hidden = true; $('menu').hidden = false; state = 'menu'; openGarage(); }; if (online) $('againB').textContent = '回房間'; $('againB').onclick = () => { if (!online) { startRace(); return; } if (NET.ws && NET.host) { NET.send({ t: 'open' }); NET.msg = '大家按「回房間」後就能再開跑'; } else if (NET.ws) NET.msg = '等房主開跑'; netShow(); }; $('menuB').onclick = () => { netLeave(); $('endO').hidden = true; $('menu').hidden = false; state = 'menu'; };
 }
@@ -1896,11 +2053,34 @@ function frame(now) { requestAnimationFrame(frame); const sec = Math.max(0, (now
 
 // ───────── 選單 ─────────
 function pills(id, opts, get, set) { const box = $(id); box.innerHTML = ''; opts.forEach(([label, val]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pill' + (get() === val ? ' on' : ''); b.textContent = label; b.onclick = () => { set(val); saveCfg(); pills(id, opts, get, set); }; box.appendChild(b); }); }
-function showMine() { SH.idx = 0; SH.key = ''; $('chairD').textContent = chairOf(CFG.chair).d; $('chN').textContent = chairOf(CFG.chair).n; $('chC').textContent = '擁有 ' + SAVE.chairs.length + ' / ' + CHAIRS.length; $('pvT').textContent = KME.name && LOCAL_NAMES.includes(KME.name) ? '登入帳號' : CFG.who === '透明人' ? '未登入' : '測試'; refreshMenu(); }
+function showMine() { $('stMap').innerHTML = stageThumb(STAGE); $('stN').textContent = (STAGE_I + 1) + '. ' + STAGE.n; $('stS').textContent = starText(starsOf(STAGE_I)); SH.idx = 0; SH.key = ''; $('chairD').textContent = chairOf(CFG.chair).d; $('chN').textContent = chairOf(CFG.chair).n; $('chC').textContent = '擁有 ' + SAVE.chairs.length + ' / ' + CHAIRS.length; $('pvT').textContent = KME.name && LOCAL_NAMES.includes(KME.name) ? '登入帳號' : CFG.who === '透明人' ? '未登入' : '測試'; refreshMenu(); }
 function equipChair(id) { if (!SAVE.chairs.includes(id)) return; SAVE.chair = CFG.chair = id; saveCfg(); persist(); showMine(); }
 const stepChair = d => { const own = CHAIRS.filter(c => SAVE.chairs.includes(c.id)).map(c => c.id), i = own.indexOf(CFG.chair); equipChair(own[(i + d + own.length) % own.length]); };
 $('chPrev').onclick = () => stepChair(-1); $('chNext').onclick = () => stepChair(1); $('chShop').onclick = () => openGarage('', 'chair');
 pills('gDiff', [['輕鬆', 0], ['標準', 1], ['競速', 2]], () => CFG.diff, v => CFG.diff = v);
+/* ───────── 選關 ───────── */
+function stageThumb(x) {
+  const cp = x.rev ? [x.lay.cp[0], ...x.lay.cp.slice(1).reverse()] : x.lay.cp, xs = cp.map(p => p[0]), zs = cp.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), k = 80 / Math.max(x1 - x0, z1 - z0);
+  const P = cp.map(p => [(50 + (p[0] - (x0 + x1) / 2) * k), (50 + (p[1] - (z0 + z1) / 2) * k)]), n = P.length, f = v => v.toFixed(1);
+  let d = 'M' + f(P[0][0]) + ' ' + f(P[0][1]);
+  for (let i = 0; i < n; i++) { const a = P[(i + n - 1) % n], b = P[i], c = P[(i + 1) % n], e = P[(i + 2) % n]; d += 'C' + f(b[0] + (c[0] - a[0]) / 6) + ' ' + f(b[1] + (c[1] - a[1]) / 6) + ' ' + f(c[0] - (e[0] - b[0]) / 6) + ' ' + f(c[1] - (e[1] - b[1]) / 6) + ' ' + f(c[0]) + ' ' + f(c[1]); }
+  return '<svg class="stage-map" viewBox="0 0 100 100" aria-hidden="true"><path class="rim" d="' + d + 'Z"/><path class="road" style="stroke:#' + x.lay.road.toString(16).padStart(6, '0') + '" d="' + d + 'Z"/><circle class="start" cx="' + f(P[0][0]) + '" cy="' + f(P[0][1]) + '" r="4.5"/></svg>';
+}
+function starProgress() {
+  const stars=starSum(), cap=upCap(), next=CAPS.find(c=>c[1]>cap), prev=CAPS.filter(c=>c[1]<=cap).pop(), goal=next?next[0]:STAGES.length*3;
+  const pct=Math.min(100,Math.max(0,(stars-prev[0])/(goal-prev[0])*100));
+  return '<div class="star-total"><div><b>' + svgI('star',16) + stars + '<small> / ' + STAGES.length*3 + '</small></b><span>改裝上限 Lv.' + cap + '</span></div><div class="star-meter" role="progressbar" aria-label="星星總收集進度" aria-valuemin="0" aria-valuemax="' + STAGES.length*3 + '" aria-valuenow="' + stars + '"><i style="width:' + stars/(STAGES.length*3)*100 + '%"></i></div><div class="star-meter cap-meter" role="progressbar" aria-label="' + (next?'下一個改裝上限':'巡迴賽星星收集') + '" aria-valuemin="' + prev[0] + '" aria-valuemax="' + goal + '" aria-valuenow="' + stars + '"><i style="width:' + pct + '%"></i></div><small>' + (next?'再收集 ' + Math.max(0,goal-stars) + ' 顆星 → Lv.' + next[1] + '（★ ' + goal + '）':'改裝上限全開放 · ' + stars + ' / ' + goal + ' 星') + '</small></div>';
+}
+function stageDraw() {
+  const card = x => { const open=unlocked(x.i), st=starsOf(x.i), selected=x.i===STAGE_I;
+    return '<button type="button" class="stage-card' + (selected?' on':'') + (open?'':' locked') + '" data-stage="' + x.i + '" aria-pressed="' + selected + '"' + (open?'':' disabled') + '><span class="stage-card-top"><span class="stage-no">' + String(x.i+1).padStart(2,'0') + '</span><span class="stage-state">' + (selected?'目前選中':open?(st===3?'三星完成':'已解鎖'):svgI('lock',14)+'未解鎖') + '</span></span><span class="stage-art">' + stageThumb(x) + '</span><b>' + x.n + '</b><small>' + (open?x.lay.d:'第 ' + String(x.i).padStart(2,'0') + ' 關獲得前三名') + '</small><span class="stars" aria-label="' + st + ' 顆星">' + starText(st) + '</span></button>';
+  };
+  $('stgC').innerHTML = '<header class="screen-head"><div><span class="eyebrow">CAREER / 12 STAGES</span><h1>辦公室巡迴賽</h1><p>逐站奪星，打造你的傳說辦公椅</p></div>' + starProgress() + '</header><div class="stage-wall">' + [false,true].map(rev=>'<section class="stage-region"><div class="stage-region-head"><span>' + svgI('route',21) + '<b>' + (rev?'逆向挑戰':'正向巡迴') + '</b><small>' + (rev?'REVERSE / 07–12':'FORWARD / 01–06') + '</small></span><small>已解鎖 ' + STAGES.filter(x=>!!x.rev===rev&&unlocked(x.i)).length + ' / 6</small></div><div class="stage-grid">' + STAGES.filter(x=>!!x.rev===rev).map(card).join('') + '</div></section>').join('') + '</div><footer class="screen-foot"><span class="stage-rules">★ 前三名解鎖下一關　★★ 冠軍<br>★★★ 標準／競速難度奪冠，且每圈甩尾平均 7,000 分</span><button class="go" id="stgX" type="button">返回</button></footer>';
+}
+const stageStep = d => { let i = STAGE_I; for (let n = 0; n < STAGES.length; n++) { i = (i + d + STAGES.length) % STAGES.length; if (unlocked(i)) break; } if (i !== STAGE_I) goStage(i); else toast('先在這一關拿前三名，解鎖下一關'); };
+$('stPrev').onclick = () => stageStep(-1); $('stNext').onclick = () => stageStep(1);
+$('stAll').onclick = () => { stageDraw(); $('stgO').hidden = false; };
+$('stgO').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'stgX') { $('stgO').hidden = true; return; } const i = +b.dataset.stage; if (b.dataset.stage !== undefined && unlocked(i)) { if (i === STAGE_I) $('stgO').hidden = true; else goStage(i); } });
 pills('gLaps', [['2 圈', 2], ['3 圈', 3], ['5 圈', 5]], () => CFG.laps, v => CFG.laps = v);
 function drawHead() { const c = $('pv'), g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); $('pvN').textContent = CFG.who; loadImg(CFG.who, false, im => { const cw = im.naturalWidth / ANGLES, ch = im.naturalHeight, size = ch * .6, sx = (cw - size) / 2, sy = ch * .05; g.clearRect(0, 0, c.width, c.height); g.drawImage(im, sx, sy, size, size, 0, 0, c.width, c.height); }); }
 $('startB').onclick = () => { netLeave(); startRace(); }; $('netB').onclick = () => { unlock(); netShow(); };
@@ -1909,7 +2089,7 @@ $('startB').onclick = () => { netLeave(); startRace(); }; $('netB').onclick = ()
 $('exitB').hidden = false; $('exitB2').hidden = false; $('exitB').onclick = $('exitB2').onclick = leave;
 fogHook = () => { const q = QUAL[qual.lv]; scene.fog.near = q.fog[0]; scene.fog.far = q.fog[1]; };
 resize(); applyQual(); requestAnimationFrame(frame);
-if (Q.get('debug') === '1') window.KART = { HW, SW, chairThumb, equipChair, sim, render, advance, qual, judge, watchFps, setQual, cullDesks, renderer, DESKS, get camShake() { return camShake; }, set camShake(v) { camShake = v; }, NET, netShow, SHORTS, BOXES, CARTONS, PROJ, DROPS, useItem, CHAIRS, TR, locate, get karts() { return karts; }, get me() { return me; }, get state() { return state; }, set state(v) { state = v; }, CFG, startRace, endRace, get raceT() { return raceT; }, readMe, aiInput, groundAt, hAt, get SAVE() { return SAVE; }, HW };
+if (Q.get('debug') === '1') window.KART = { HW, SW, STAGES, STAGE_I, goStage, starSum, upCap, unlocked, chairThumb, equipChair, sim, render, advance, qual, judge, watchFps, setQual, cullDesks, renderer, DESKS, get camShake() { return camShake; }, set camShake(v) { camShake = v; }, NET, netShow, SHORTS, BOXES, CARTONS, PROJ, DROPS, useItem, CHAIRS, TR, locate, get karts() { return karts; }, get me() { return me; }, get state() { return state; }, set state(v) { state = v; }, CFG, startRace, endRace, get raceT() { return raceT; }, readMe, aiInput, groundAt, hAt, get SAVE() { return SAVE; }, HW };
 })();
 </script>
 </body>

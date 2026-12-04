@@ -198,7 +198,7 @@ export class MinigameBoard extends DurableObject<Env> {
     if (!nick || nick === '未登入') return reply(200, { ok: true, login: false });
     const old = this.one<{ data: string }>('SELECT data FROM kart_save WHERE account = ?', nick);
     let save = cleanKartSave(req.save);
-    if (old) { try { const o = cleanKartSave(JSON.parse(old.data)), mine = save; if (o.v > save.v) save = o; save.chairs = [...new Set([...o.chairs, ...mine.chairs])]; } catch { /* 舊資料壞掉就用新的 */ } }   // 買過的椅子只會增加：舊版頁面存檔不會把它洗掉
+    if (old) { try { const o = cleanKartSave(JSON.parse(old.data)), mine = save; if (o.v > save.v) save = o; save.chairs = [...new Set([...o.chairs, ...mine.chairs])]; for (const k in save.up) save.up[k] = Math.max(o.up[k] || 0, mine.up[k] || 0); for (const x of [o, mine]) for (const k in x.stars) save.stars[k] = Math.max(save.stars[k] || 0, x.stars[k]); } catch { /* 舊資料壞掉就用新的 */ } }   // 買過的椅子、改裝等級、星星只會增加：舊版頁面存檔不會把它洗掉
     this.sql().exec('INSERT OR REPLACE INTO kart_save (account, data, power, at) VALUES (?, ?, ?, ?)', nick, JSON.stringify(save), kartPower(save), this.clock());
     return reply(200, { ok: true, login: true, nick, save, top: this.kartTop() });
   }
