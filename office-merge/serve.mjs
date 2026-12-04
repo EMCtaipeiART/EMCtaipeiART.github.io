@@ -17,7 +17,15 @@ const wallet = { pending: 3, balance: 40, claims: {}, bought: new Set() };
 const ticketBox = { count: 2, sent: [], used: new Set() };
 const cloudSave = { rev: 0, state: null };
 const metaDex = { d: [], n: [] };
+const gameWallet = { balance: 700, seen: {} };   // 假的遊戲幣錢包：預設有其他小遊戲賺的 700
 function mock(p) {
+  if (p.action === 'gameGold') {
+    const first = gameWallet.seen[p.game] ? 0 : p.first; gameWallet.seen[p.game] = 1;
+    const done = gameWallet.seen[p.batch] || [0, 0];
+    gameWallet.balance = Math.max(0, gameWallet.balance + first + Math.max(0, p.earn - done[0]) - Math.max(0, p.spend - done[1]));
+    gameWallet.seen[p.batch] = [Math.max(p.earn, done[0]), Math.max(p.spend, done[1])];
+    return { ok: true, balance: gameWallet.balance, today: 0, cap: 5000, awarded: 0, capped: false };
+  }
   if (p.action === 'officeMergeSave') {
     if (p.op === 'load') return { ok: true, name: 'Machi', ...cloudSave };
     if (p.baseRev !== cloudSave.rev) return { ok: true, name: 'Machi', conflict: true, ...cloudSave };

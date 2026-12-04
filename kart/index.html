@@ -192,6 +192,7 @@ table.rk tr.me td{background:var(--yel);color:#2a0f00}
   <div class="ov" id="garO" hidden><div class="card gar" id="garC"></div></div>
   <div class="ov" id="endO" hidden><div class="card" id="endC"></div></div>
 </div>
+<script src="../assets/game-gold.js?v=2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 (() => {
@@ -852,7 +853,7 @@ const KME = (() => { const cl = s => String(s || '').replace(/[<>&"]/g, '').trim
 const SAVE_KEY = 'kartSaveV1' + (KME.name ? ':' + KME.name : '');
 { const fixed = LOCAL_NAMES.includes(KME.name) ? KME.name : '透明人'; if (!(Q.get('me') && KLOCAL)) CFG.who = fixed; }
 const UPDEF = [{ k: 'fV', id: 'spd', n: '引擎', d: '極速 +1.5%／級', per: .015, sg: 1 }, { k: 'fA', id: 'acc', n: '加速器', d: '加速 +8%／級', per: .08, sg: 1 }, { k: 'fT', id: 'grip', n: '輪組', d: '轉向 +5%／級', per: .05, sg: 1 }, { k: 'fR', id: 'ram', n: '衝撞模組', d: '衝撞冷卻 −8%／級', per: .08, sg: -1 }, { k: 'fS', id: 'arm', n: '防撞護甲', d: '被撞暈的時間 −7%／級', per: .07, sg: -1 }];
-const UPCOST = [100, 180, 300, 480, 750], MAXLV = 5;
+const UPCOST = [500, 1000, 2000, 3500, 6000], MAXLV = 5;
 const START_ITEMS = { coffee: 30, stapler: 40, bubble: 50, clip: 50, bomb: 70, bowl: 70, mega: 200 };
 const SKINS = [{ id: 'def', n: '預設', c: null, p: 0 }, { id: 'mint', n: '薄荷綠', c: 0x3de0b0, p: 250 }, { id: 'sakura', n: '櫻花粉', c: 0xff9ccf, p: 250 }, { id: 'violet', n: '夢幻紫', c: 0xb06bff, p: 300 }, { id: 'ink', n: '黑曜', c: 0x1b1b24, p: 300 }, { id: 'flame', n: '火焰橘', c: 0xff4a1a, p: 350 }, { id: 'gold', n: '黃金', c: 0xffc400, p: 600 }];
 const TITLES = [[0, '實習生'], [500, '助理'], [1500, '專員'], [3500, '組長'], [7000, '經理'], [14000, '總監'], [30000, '老闆']];
@@ -867,10 +868,14 @@ async function cloudSync() {
   try {
     if (!KME.token) { const j = await (await fetch(KAPI, { signal: AbortSignal.timeout(9000) })).json(); if (j.ok) TOP = j.top; }
     else { const j = await (await fetch(KAPI, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: KME.token, save: SAVE }), signal: AbortSignal.timeout(9000) })).json();
-      if (!j.ok) throw new Error('x'); if (!j.login) cloudMsg = '登入已過期：回網站重新登入，紀錄才會存到帳號'; else { TOP = j.top; if (j.save && j.save.v > SAVE.v) { SAVE = Object.assign(SAVE, j.save); writeLocal(); } cloudMsg = '紀錄已存到帳號「' + j.nick + '」（跨裝置共用）'; } }
+      if (!j.ok) throw new Error('x'); if (!j.login) cloudMsg = '登入已過期：回網站重新登入，紀錄才會存到帳號'; else { TOP = j.top; if (j.save && j.save.v > SAVE.v) { SAVE = Object.assign(SAVE, j.save); SAVE.gold = j.save.gold; writeLocal(); } cloudMsg = '紀錄已存到帳號「' + j.nick + '」（跨裝置共用）'; goldWallet.sync(); } }
   } catch (e) { cloudMsg = '雲端暫時連不上：紀錄先存在這台裝置'; }
   refreshMenu(); if (!$('garO').hidden) renderGarage();
 }
+/* 遊戲幣和其他小遊戲共用一個雲端餘額：雲端存檔同步成功後對帳 */
+const goldWallet = GameGold.wallet({ game: 'kart', getSave: () => SAVE, send: GameGold.post,
+  persist: changed => { if (!changed) { writeLocal(); return; } persist(); refreshMenu(); if (!$('garO').hidden) renderGarage(); },
+  onReply: r => { if (r.capped) GameGold.show({ awarded: 0, balance: r.balance, today: r.cap, cap: r.cap }); } });
 const todayKey = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
 function dailyMissions() { const key = todayKey(); if (SAVE.m.d !== key) SAVE.m = { d: key, p: {}, done: {} }; let h = 7; for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0; const pool = [...MPOOL], out = []; for (let i = 0; i < 3; i++) { h = (h * 1103515245 + 12345) >>> 0; out.push(pool.splice(h % pool.length, 1)[0]); } return out; }
 const lvOf = id => Math.min(MAXLV, SAVE.up[id] || 0);
@@ -904,7 +909,7 @@ function renderGarage(msg) {
   } else {
     b = '<div class="hd">同事戰力排行</div>' + (TOP && TOP.length ? TOP.slice(0, 10).map(r => '<div class="rowx' + (r.nick === KME.name ? ' me2' : '') + '">' + mdl(r.rank) + '<div class="nm">' + r.nick + (r.nick === KME.name ? '（你）' : '') + '<small>' + titleOf(r.earned).n + '・出賽 ' + r.races + '・冠軍 ' + r.wins + '・撞飛 ' + r.hits + ' 人</small></div><span class="coin" style="display:flex;gap:4px;align-items:center">' + svgI('spd', 18) + r.power + '</span></div>').join('') : '<div class="rowx"><div class="nm"><small>' + (TOP ? '還沒有人上榜' : '排行讀取中…') + '</small></div></div>');
   }
-  $('garC').innerHTML = '<div class="gh"><div class="tt">' + svgI('wrench', 26) + '車庫</div><div class="chip c">' + svgI('coin', 20) + SAVE.coins + '</div><div class="chip p">' + svgI('spd', 20) + pw + '</div><div class="chip">' + t.n + '</div></div>' +
+  $('garC').innerHTML = '<div class="gh"><div class="tt">' + svgI('wrench', 26) + '車庫</div><div class="chip c">' + svgI('coin', 20) + SAVE.coins + '<small style="font-size:10px;opacity:.8">遊戲幣</small></div><div class="chip p">' + svgI('spd', 20) + pw + '</div><div class="chip">' + t.n + '</div></div>' +
     '<div class="tabs">' + TABS.map(x => '<button class="tab' + (GT === x[0] ? ' on' : '') + '" data-tab="' + x[0] + '" type="button">' + svgI(x[2], 18, '#fff') + x[1] + '</button>').join('') + '</div>' +
     '<div class="gbody" id="gbody">' + (msg ? '<div class="hd" style="color:var(--yel);margin-top:0">' + msg + '</div>' : '') + b + '</div>' +
     '<div class="gfoot"><div class="st">' + cloudMsg + '</div><button class="go" id="garX" type="button" style="margin:0;font-size:17px;padding:10px 28px;box-shadow:0 4px 0 #2a0f4a">返回</button></div>';

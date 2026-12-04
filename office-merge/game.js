@@ -20,7 +20,7 @@ try {
 } catch (e) {}
 const $ = id => document.getElementById(id);
 const img = o => o.gen ? art(o.line) : `items/${o.line}${o.lv}.png`;
-const coin = () => `<img src="${art('coin')}" alt="金幣">`;
+const coin = () => `<img src="${art('coin')}" alt="遊戲幣">`;
 
 let state = load();
 let sel = null;        // { a, i }
@@ -36,6 +36,25 @@ function save(player = true) {
   if (player) state.savedAt = Date.now();
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
   if (player) { cloudSave.changed(); queueDex(); }
+  if (!state.gold || state.gold.shown !== state.coins) queueWallet();
+}
+
+/* ---------- 遊戲幣錢包：翻身記的遊戲幣和其他小遊戲共用一個雲端餘額 ---------- */
+let cloudSeen = false;   // 雲端存檔讀成功過才對帳，免得拿這台的舊存檔併入錢包
+const goldWallet = window.GameGold.wallet({
+  game: 'merge',
+  getSave: () => state,
+  send: cloud.gold,
+  persist: changed => {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+    if (changed) { cloudSave.changed(); $('coins').textContent = state.coins; }
+  },
+});
+const syncWallet = () => (cloudSeen && cloud.canUseEnergy() ? goldWallet.sync() : null);
+let walletTimer;
+function queueWallet() {
+  clearTimeout(walletTimer);
+  walletTimer = setTimeout(syncWallet, 3000);
 }
 
 // 新拿到的物件同步到元宇宙圖鑑
@@ -65,6 +84,7 @@ const cloudSave = createCloudSave({
   getState: () => state,
   adopt,
   onStatus: s => {
+    if (s === 'saved') cloudSeen = true;
     if (s !== lastSaveStatus && (s === 'offline' || s === 'login' || s === 'old') && !$('home').open) toast(SAVE_TEXT[s]);
     lastSaveStatus = s;
     setSaveState(SAVE_TEXT[s], !ready && s === 'loading');
@@ -85,6 +105,7 @@ function adopt(data) {
   render();
   refreshHome(state);
   if (changedBoard && ready) toast('已接續雲端上較新的進度');
+  queueWallet();
   return true;
 }
 
@@ -229,7 +250,7 @@ function claimEnergy() {
 setInterval(() => { if (!document.hidden) claimEnergy(); }, 60000);
 // 離開畫面立刻上傳；回來先看別台裝置有沒有玩過
 addEventListener('visibilitychange', () => {
-  if (document.hidden) cloudSave.flush(); else cloudSave.load().then(claimEnergy);
+  if (document.hidden) cloudSave.flush(); else cloudSave.load().then(claimEnergy).then(syncWallet);
 });
 addEventListener('pagehide', () => { cloudSave.flush(); cloud.syncDex(state.seen, true); });
 addEventListener('online', () => cloudSave.load());
@@ -274,7 +295,7 @@ function energyPanel() {
     點一次產生器花 1 點，每分鐘回 1 點（關掉遊戲也會回）。<br>
     ${wait ? `下一點：${clock(wait)}　回滿約 ${G.ENERGY_MAX - state.energy} 分鐘` : '能量已滿！'}<br>
     升級送 ${G.LEVEL_REWARD.energy} 點、過關也會送能量（可超過上限）。能量用完時，合成、交付和販售都還能做。<br>
-    在元宇宙撿地上的道具 +1、清掉四五樓的大便 +2 點能量；金幣和平台幣也能換能量。`);
+    在元宇宙撿地上的道具 +1、清掉四五樓的大便 +2 點能量；遊戲幣和平台幣也能換能量。`);
   coinBox();
   exchangeBox();
 }
@@ -282,17 +303,17 @@ function energyPanel() {
 function coinBox() {
   const box = $('coinShop'), left = G.shopLeft(state), enough = state.coins >= G.COIN_PRICE && left > 0;
   box.className = 'shop';
-  box.innerHTML = `<div>目前金幣 <b>${state.coins}</b></div><button type="button" class="buy" ${enough ? '' : 'disabled'}>用 ${G.COIN_PRICE} 金幣換 ${G.COIN_ENERGY} 能量</button><div>${left <= 0 ? '今天的次數用完了，明天再來' : `今天還可換 ${left} / ${G.COIN_DAILY} 次${enough ? '' : '・金幣不足'}`}</div>`;
+  box.innerHTML = `<div>目前遊戲幣 <b>${state.coins}</b></div><button type="button" class="buy" ${enough ? '' : 'disabled'}>用 ${G.COIN_PRICE} 遊戲幣換 ${G.COIN_ENERGY} 能量</button><div>${left <= 0 ? '今天的次數用完了，明天再來' : `今天還可換 ${left} / ${G.COIN_DAILY} 次${enough ? '' : '・遊戲幣不足'}`}</div>`;
   const button = box.querySelector('button');
   let armed = false;
   button.addEventListener('click', () => {
-    if (!armed) { armed = true; button.textContent = `再按一次確認扣 ${G.COIN_PRICE} 金幣`; button.classList.add('armed'); return; }
+    if (!armed) { armed = true; button.textContent = `再按一次確認扣 ${G.COIN_PRICE} 遊戲幣`; button.classList.add('armed'); return; }
     if (!G.buyEnergy(state)) return;
     save(); render(); audio.play('coin'); toast(`能量 +${G.COIN_ENERGY}`); energyPanel();
   });
 }
 
-/* ---------- 解除冷卻：金幣或平台幣 ---------- */
+/* ---------- 解除冷卻：遊戲幣或平台幣 ---------- */
 const COOL_KEY = `officeMergeCool:${me}`;
 const TICKET_KEY = `officeMergeTicketUse:${me}`;
 let cooling = null;      // { pos, line }：面板正在處理哪一台
@@ -312,12 +333,12 @@ function coolPanel(pos) {
   if (!o) return;
   openPanel('解除冷卻', `<p class="hint">${G.nameOf(o)}還要 <b id="coolLeft">${clock(G.genStatus(o).wait)}</b>。解除後馬上可以再點 ${G.genStatus(o).cap} 次。</p><div id="coolTicket" class="shop"></div><div id="coolCoin" class="shop"></div><div id="coolPay" class="shop"></div>`);
   coolTicket($('coolTicket'));
-  const box = $('coolCoin'), enough = state.coins >= G.COOL_PRICE;
-  box.innerHTML = `<div>目前金幣 <b>${state.coins}</b></div><button type="button" class="buy" ${enough ? '' : 'disabled'}>用 ${G.COOL_PRICE} 金幣解除</button>${enough ? '' : '<div>金幣不足</div>'}`;
+  const box = $('coolCoin'), left = G.coolLeft(state), enough = state.coins >= G.COOL_PRICE && left > 0;
+  box.innerHTML = `<div>目前遊戲幣 <b>${state.coins}</b></div><button type="button" class="buy" ${enough ? '' : 'disabled'}>用 ${G.COOL_PRICE} 遊戲幣解除</button><div>${left <= 0 ? '今天的次數用完了，明天再來' : `今天還可解除 ${left} / ${G.COOL_DAILY} 次${enough ? '' : '・遊戲幣不足'}`}</div>`;
   const button = box.querySelector('button');
   let armed = false;
   button.addEventListener('click', () => {
-    if (!armed) { armed = true; button.textContent = `再按一次確認扣 ${G.COOL_PRICE} 金幣`; button.classList.add('armed'); return; }
+    if (!armed) { armed = true; button.textContent = `再按一次確認扣 ${G.COOL_PRICE} 遊戲幣`; button.classList.add('armed'); return; }
     if (G.buyCooldown(state, cooling.pos)) cooled();
   });
   coolWallet($('coolPay'));
@@ -553,7 +574,7 @@ $('info').addEventListener('click', e => {
   const o = at(sel);
   if (o.lv >= 4 && !confirm(`確定賣掉「${G.nameOf(o)}」？`)) return;
   const got = G.sell(state, sel);
-  sel = null; save(); render(); audio.play('coin'); toast(`+${got} 金幣`);
+  sel = null; save(); render(); audio.play('coin'); toast(`+${got} 遊戲幣`);
 });
 
 $('orders').addEventListener('click', e => {
@@ -564,7 +585,7 @@ $('orders').addEventListener('click', e => {
     if (res) {
       sel = null; save(); render(); audio.play('coin'); sync(state);
       const c = res.cleared;
-      if (!res.cleared?.chapter) toast(`${res.order.who}：謝啦！+${res.order.reward} 金幣・+${res.xp} 經驗`);
+      if (!res.cleared?.chapter) toast(`${res.order.who}：謝啦！+${res.order.reward} 遊戲幣・+${res.xp} 經驗`);
       if (c?.chapter) scene(() => talk([c.chapter.end], `第 ${c.no} 關・${c.chapter.title}`));
       if (c) celebrate({ kind: 'clear', medal: c.no, title: '過關！',
         text: c.chapter ? `第 ${c.no} 關「${c.chapter.title}」完成` : '加班挑戰完成一輪',
@@ -620,7 +641,7 @@ const stars = n => '★'.repeat(n) + '☆'.repeat(G.RANK_MAX - n);
 const unlockChapter = line => G.CHAPTERS.findIndex(c => c.unlock === line) + 1;
 function dexPanel() {
   const keys = Object.keys(G.LINES);
-  openPanel(`圖鑑 ${Object.keys(state.seen).length} / ${keys.length * G.MAX_LV}`, `<p class="hint">過關會拿到圖鑑碎片，集滿就能按「升級」。每升一級：該線訂單金幣 +${G.RANK_BONUS.reward * 100}%、產生器多掉一階的機率 +${Math.round(G.RANK_BONUS.lucky * 100)}%。</p>` + keys.map(k => {
+  openPanel(`圖鑑 ${Object.keys(state.seen).length} / ${keys.length * G.MAX_LV}`, `<p class="hint">過關會拿到圖鑑碎片，集滿就能按「升級」。每升一級：該線訂單遊戲幣 +${G.RANK_BONUS.reward * 100}%、產生器多掉一階的機率 +${Math.round(G.RANK_BONUS.lucky * 100)}%。</p>` + keys.map(k => {
     const line = G.LINES[k], open = state.lines.includes(k), rank = G.rankOf(state, k);
     const cost = G.shardCost(state, k), have = state.shards[k] || 0;
     const upgrade = !open || !cost ? '' : `<div class="upgrade"><div class="bar"><s style="width:${Math.min(100, have / cost * 100)}%"></s><span>碎片 ${have} / ${cost}</span></div><button type="button" class="buy" data-upgrade="${k}" ${have >= cost ? '' : 'disabled'}>升級</button></div>`;
@@ -635,7 +656,7 @@ function dexPanel() {
     const top = $('panel').scrollTop;
     save(); render(); $('panel').close(); dexPanel(); $('panel').scrollTop = top;
     celebrate({ kind: 'level', medal: G.rankOf(state, line), title: '圖鑑升級！', text: `${G.LINES[line].gen}圖鑑升到 Lv.${G.rankOf(state, line)}`,
-      extra: `<small>該線訂單金幣 +${Math.round(G.RANK_BONUS.reward * 100 * (G.rankOf(state, line) - 1))}%、掉高一階機率 +${Math.round(G.RANK_BONUS.lucky * 100 * (G.rankOf(state, line) - 1))}%</small>`, button: '太好了' });
+      extra: `<small>該線訂單遊戲幣 +${Math.round(G.RANK_BONUS.reward * 100 * (G.rankOf(state, line) - 1))}%、掉高一階機率 +${Math.round(G.RANK_BONUS.lucky * 100 * (G.rankOf(state, line) - 1))}%</small>`, button: '太好了' });
   }));
 }
 $('bDex').addEventListener('click', dexPanel);
@@ -689,11 +710,11 @@ const TUTORIAL = [
   { text: '歡迎加入！點一下發亮的產生器，拿出一個物品（花 1 點能量）。', target: readyGen, wait: 'spawn' },
   { text: '把兩個一樣的物品拖在一起，就會合成高一級。試試看！', target: mergePair, wait: 'merge' },
   { text: '紙箱裡藏著東西。在紙箱旁邊合成，紙箱就會打開。', target: () => cellsWhere(() => false).concat([...document.querySelectorAll('.cell.boxed')].slice(0, 7)) },
-  { text: '上面是同事的訂單。湊齊物品後按「交付」拿金幣和經驗；點物品圖示可以看怎麼合出來。', target: one('#orders') },
+  { text: '上面是同事的訂單。湊齊物品後按「交付」拿遊戲幣和經驗；點物品圖示可以看怎麼合出來。', target: one('#orders') },
   { text: '紫色卡片是「過關任務」。先完成指定張數的一般訂單，再交出它就能過關。', target: one('.order.story') },
   { text: '這裡是本關進度。左邊「主選單」可以看同仁闖關榜。', target: one('.stagebar') },
-  { text: '能量每分鐘回 1 點，用完了可以點這裡用金幣或平台幣兌換。', target: one('#bEnergy') },
-  { text: '產生器連點到上限會冷卻 30 分鐘。點選它可以花金幣或平台幣解除。', target: () => cellsWhere(o => o.gen) },
+  { text: '能量每分鐘回 1 點，用完了可以點這裡用遊戲幣或平台幣兌換。', target: one('#bEnergy') },
+  { text: '產生器連點到上限會冷卻 30 分鐘。點選它可以花遊戲幣或平台幣解除。', target: () => cellsWhere(o => o.gen) },
   { text: '左邊是暫存格；中間顯示點選物品的說明，用不到的可以出售。', target: () => [document.querySelector('.drawer'), $('info')] },
   { text: '圖鑑收集你合出的物品，過關拿到碎片就能升級。祝你翻身成功！', target: one('#bDex') },
 ];
@@ -713,11 +734,11 @@ async function enterBoard() {
 $('home').addEventListener('close', () => scene(enterBoard));
 
 $('bHelp').addEventListener('click', () => {
-  openPanel('怎麼玩', `<h3>目標</h3>幫同事準備他們要的東西，賺金幣。
+  openPanel('怎麼玩', `<h3>目標</h3>幫同事準備他們要的東西，賺遊戲幣。
     每一關先完成指定張數的一般訂單，再交紫色「過關任務」卡。<br>點訂單上的物品圖示，可以看它的合成階段。
     <h3>劇情與圖鑑</h3>共 ${G.CHAPTERS.length} 關，一關一段劇情；點過關任務卡上的同事頭像看對話。部分關卡過關後解鎖新物品線。遊戲裡第一次拿到的物件，元宇宙圖鑑沒有的會一起解鎖。每次過關還會拿到材料和圖鑑碎片，碎片集滿到「圖鑑」按升級。
     <h3>冷卻</h3>每台產生器連點到上限（機台 1 級 ${G.GEN_CAP[0]} 次、2 級 ${G.GEN_CAP[1]} 次、3 級 ${G.GEN_CAP[2]} 次）要冷卻 ${G.GEN_COOL_MS[0] / 60000} 分鐘。
-    <h3>產生器升級</h3>兩台同款同級拖在一起升一級（最高 ${G.GEN_MAX} 級）：可點次數更多、更常掉高階物品，次數和冷卻也會重算。部分關卡過關會再送一台。點選冷卻中的產生器，按「解除冷卻」可花 ${G.COOL_PRICE} 金幣或平台幣立刻解除。
+    <h3>產生器升級</h3>兩台同款同級拖在一起升一級（最高 ${G.GEN_MAX} 級）：可點次數更多、更常掉高階物品，次數和冷卻也會重算。部分關卡過關會再送一台。點選冷卻中的產生器，按「解除冷卻」可花 ${G.COOL_PRICE} 遊戲幣或平台幣立刻解除。
     <h3>產生器的標記</h3>右下星星＝圖鑑等級（集碎片升級）。機台等級點選產生器看下方說明，兩台同級可合成升級。
     <h3>能量</h3>上限 100 點，點一次產生器花 1 點，每分鐘回 1 點。
     <h3>操作</h3>點產生器拿物品。<br>把兩個一樣的拖在一起，合成高一級。<br>在紙箱旁邊合成，紙箱就會打開。<br>紙箱裡藏著第二台產生器，合成後更容易掉高級物品。<br>訂單湊齊後按「交付」。用不到的可以點選後賣掉，或放到左下暫存格。
@@ -790,4 +811,5 @@ cloudSave.load().finally(() => {
   queueDex();
   setSaveState(SAVE_TEXT[cloudSave.status], false);
   claimEnergy();
+  syncWallet();
 });

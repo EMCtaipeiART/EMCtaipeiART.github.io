@@ -6,6 +6,9 @@ export type GameGoldWallet = {
   refs: Array<[string, number]>;                       // 每個場次已經發了多少（重送不重複發）
   lastAt: Record<string, number>;                      // 前端自行回報的遊戲：上一次領取時間
   log: Array<{ at: number; game: string; amount: number }>;
+  migrated?: Record<string, number>;                   // 有自己金幣的遊戲（翻身記、賽車）：舊餘額併入的時間，每個帳號每款一次
+  batches?: Array<[string, number, number]>;           // 同步批次已入帳的 [id, 賺, 花]，重送或另一台裝置的同一批不重複算
+  mergeToday?: number;                                 // 翻身記今天入帳多少（不佔小遊戲每日上限，只做防呆）
 };
 export type GameGoldResult = { awarded: number; balance: number; today: number; cap: number };
 
@@ -27,7 +30,7 @@ export function goldFor(game: string, data: { win?: boolean; diff?: number; scor
 
 export function readWallet(raw: GameGoldWallet | undefined, now: number): GameGoldWallet {
   const wallet: GameGoldWallet = raw ? { ...raw, refs: [...raw.refs], lastAt: { ...raw.lastAt }, log: [...raw.log] } : { balance: 0, total: 0, day: '', today: 0, refs: [], lastAt: {}, log: [] };
-  if (wallet.day !== taipeiDay(now)) { wallet.day = taipeiDay(now); wallet.today = 0; }
+  if (wallet.day !== taipeiDay(now)) { wallet.day = taipeiDay(now); wallet.today = 0; wallet.mergeToday = 0; }
   return wallet;
 }
 
@@ -42,6 +45,35 @@ export function grantGold(wallet: GameGoldWallet, game: string, target: number, 
   else wallet.refs = [...wallet.refs, [ref, amount] as [string, number]].slice(-200);
   wallet.log = [...wallet.log, { at: now, game, amount }].slice(-50);
   return amount;
+}
+
+export const MERGE_DAILY_SANITY = 100_000;      // 翻身記一天正常約 1 萬，超過這個量視為異常
+const MIGRATE_LIMIT = 5_000_000;
+
+/**
+ * 翻身記與賽車把自己的金幣併入錢包。遊戲端把「這一批賺了多少、花了多少」累計著送上來：
+ * 同一批重送只補差額；舊餘額（first）每個帳號每款只併入一次。賽車賺的算在每日上限裡。直接改傳入的錢包。
+ */
+export function syncGold(wallet: GameGoldWallet, game: 'merge' | 'kart', batch: { id: string; earn: number; spend: number; first: number }, now: number) {
+  const whole = (v: number) => clamp(Math.floor(Number(v)) || 0, 0, 100_000_000);
+  const migrated = { ...(wallet.migrated || {}) };
+  if (!migrated[game]) {
+    const first = Math.min(whole(batch.first), MIGRATE_LIMIT);
+    wallet.balance += first; wallet.total += first;
+    if (first) wallet.log = [...wallet.log, { at: now, game: `${game}:併入`, amount: first }].slice(-50);
+    migrated[game] = now; wallet.migrated = migrated;
+  }
+  const key = `${game}:${batch.id}`, batches = wallet.batches || [];
+  const done = batches.find(item => item[0] === key) || [key, 0, 0];
+  const earn = Math.max(0, whole(batch.earn) - done[1]), spend = Math.max(0, whole(batch.spend) - done[2]);
+  const room = game === 'kart' ? GAME_GOLD_DAILY_CAP - wallet.today : MERGE_DAILY_SANITY - (wallet.mergeToday || 0);
+  const awarded = Math.min(earn, Math.max(0, room));
+  if (game === 'kart') wallet.today += awarded; else wallet.mergeToday = (wallet.mergeToday || 0) + awarded;
+  wallet.total += awarded;
+  wallet.balance = Math.max(0, wallet.balance + awarded - spend);
+  if (awarded) wallet.log = [...wallet.log, { at: now, game, amount: awarded }].slice(-50);
+  if (earn || spend) wallet.batches = [...batches.filter(item => item[0] !== key), [key, done[1] + earn, done[2] + spend] as [string, number, number]].slice(-80);
+  return { awarded, capped: awarded < earn };
 }
 
 export const goldResult = (wallet: GameGoldWallet, awarded: number): GameGoldResult => ({ awarded, balance: wallet.balance, today: wallet.today, cap: GAME_GOLD_DAILY_CAP });

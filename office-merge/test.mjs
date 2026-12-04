@@ -105,6 +105,10 @@ const gen = s => s.cells.findIndex(c => c?.gen);
   s.cells[i].used = G.GEN_CAP[0]; s.cells[i].readyAt = 60000;
   assert(G.buyCooldown(s, at, 0)); assert.equal(s.coins, 600 - G.COOL_PRICE); assert.equal(G.genStatus(s.cells[i], 0).left, G.GEN_CAP[0]);
   s.cells[i].readyAt = 60000; assert.equal(G.buyCooldown(s, at, 0), false); assert.equal(s.coins, 100);   // 金幣不夠
+  s.coins = 99999;
+  for (let n = 1; n < G.COOL_DAILY; n++) { s.cells[i].readyAt = 60000; assert(G.buyCooldown(s, at, 0)); }
+  s.cells[i].readyAt = 60000; assert.equal(G.buyCooldown(s, at, 0), false); assert.equal(G.coolLeft(s, 0), 0);   // 每天 10 次
+  s.cells[i].readyAt = 86400000 + 60000; assert(G.buyCooldown(s, at, 86400000));
 }
 { // 冷卻券：縮短 30 分鐘，不到 30 分鐘就解除；沒在冷卻不作用
   const s = G.newGame(Math.random, 0), i = s.cells.findIndex(c => c?.gen), at = { a: 'cell', i };

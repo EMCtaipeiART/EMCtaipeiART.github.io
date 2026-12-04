@@ -61,6 +61,9 @@ export async function energy(op, extra = {}) {
   return d;
 }
 
+// 遊戲幣錢包對帳（和其他小遊戲共用）
+export const gold = body => post({ ...body, token: token() });
+
 // 雲端存檔。keepalive：關掉分頁的瞬間送出的存檔也能送達
 export async function saveData(op, extra = {}) {
   const d = await post({ action: 'officeMergeSave', op, token: token(), ...extra }, op === 'save');

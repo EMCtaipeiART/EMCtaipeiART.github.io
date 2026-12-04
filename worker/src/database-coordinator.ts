@@ -23,7 +23,7 @@ import {
 import { commitGitHubDatabase, loadGitHubDatabase, loadGitHubDatabaseAtCommit, loadGitHubDataFile, appendAuditFile, loadAuditFile, loadBackupFile, saveBackupFile } from './github-store';
 import { auditActor, diffAudit, maskRecipients, type AuditEntry } from './audit';
 import { DUTY_ATTENDEES, DUTY_ERIC_EMAIL, DUTY_ROOM_EMAIL, dutyEventBody, dutyMeetings, dutyMonthKey, dutyOf, isDutyName, type DutyMeeting, type DutyOverrides } from './duty';
-import { goldFor, goldResult, goldWalletKey, grantGold, readWallet, type GameGoldResult, type GameGoldWallet } from './game-gold';
+import { syncGold, goldFor, goldResult, goldWalletKey, grantGold, readWallet, type GameGoldResult, type GameGoldWallet } from './game-gold';
 import { addMouseTossMatch, MOUSE_TOSS_KEY, mouseTossRows, type MouseTossBoard } from './mouse-toss';
 import { importBoxKey, isSealed, openText, sealText } from './secure-box';
 import { assignCsvUrl, seedAssignments, type Assignment } from './assignments';
@@ -3769,13 +3769,20 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     return goldResult(wallet, awarded);
   }
 
-  /** op:'status' 查自己的遊戲幣；op:'claim' 給沒有伺服器成績的遊戲（對決、足球）回報輸贏。 */
+  /** op:'status' 查自己的遊戲幣；op:'claim' 給沒有伺服器成績的遊戲（對決、足球）回報輸贏；op:'sync' 給翻身記、賽車併入自己的金幣。 */
   private async gameGold(payload: ApiPayload): Promise<ApiResult> {
     const action = 'gameGold';
     const holder = await this.minigameViewer(sessionToken(payload));
     if (!holder) return { ok: false, action, error: '請先登入後才能領遊戲幣', reason: 'TOKEN_EXPIRED' };
     const now = Date.now(), key = goldWalletKey(holder);
     const wallet = readWallet(await this.ctx.storage.get<GameGoldWallet>(key), now);
+    if (text(payload.op) === 'sync') {
+      const game = text(payload.game), id = text(payload.batch);
+      if ((game !== 'merge' && game !== 'kart') || !/^[a-z0-9]{6,24}$/.test(id)) return { ok: false, action, error: '遊戲資料不正確' };
+      const { awarded, capped } = syncGold(wallet, game, { id, earn: Number(payload.earn), spend: Number(payload.spend), first: Number(payload.first) }, now);
+      await this.ctx.storage.put(key, wallet);
+      return { ok: true, action, ...goldResult(wallet, awarded), capped };
+    }
     if (text(payload.op) !== 'claim') return { ok: true, action, ...goldResult(wallet, 0), log: wallet.log.slice(-20) };
     const game = text(payload.game), matchId = text(payload.matchId).slice(0, 40);
     if (!['duel', 'soccer'].includes(game) || !matchId) return { ok: false, action, error: '遊戲資料不正確' };

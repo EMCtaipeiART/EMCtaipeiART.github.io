@@ -9,6 +9,7 @@ export interface KartSave {
   v: number; who: string; coins: number; up: Record<string, number>; stock: Record<string, number>; start: string; skins: string[]; skin: string;
   st: { races: number; wins: number; hits: number; earned: number }; m: { d: string; p: Record<string, number>; done: Record<string, number> }; dw: string;
   hist: { t: number; rank: number; pts: number; hits: number; prize: number; diff: number; laps: number }[];
+  gold?: { id: string; earn: number; spend: number; shown: number; first: number };   // 和遊戲幣錢包對帳用
 }
 
 export function cleanKartSave(raw: unknown): KartSave {
@@ -23,10 +24,11 @@ export function cleanKartSave(raw: unknown): KartSave {
   for (const k of ['hit10', 'race3', 'pod2', 'item8', 'jump4', 'win1']) { prog[k] = int(r.m?.p?.[k], 0, 999); if (r.m?.done?.[k]) done[k] = 1; }
   const hist = (Array.isArray(r.hist) ? r.hist : []).slice(0, 30).map((h: any) => ({ t: int(h?.t, 0, 4e12), rank: int(h?.rank, 1, 8), pts: int(h?.pts, 0, 999), hits: int(h?.hits, 0, 99), prize: int(h?.prize, 0, 5000), diff: int(h?.diff, 0, 2), laps: int(h?.laps, 1, 9) }));
   return {
-    v: int(r.v, 0, 1e9), who: String(r.who ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 12), coins: int(r.coins, 0, 2e6), up, stock, start: (KART_ITEMS as readonly string[]).includes(String(r.start)) ? String(r.start) : '',
+    v: int(r.v, 0, 1e9), who: String(r.who ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 12), coins: int(r.coins, 0, 1e8), up, stock, start: (KART_ITEMS as readonly string[]).includes(String(r.start)) ? String(r.start) : '',
     skins, skin: skins.includes(String(r.skin)) ? String(r.skin) : 'def',
     st: { races: int(r.st?.races, 0, 1e6), wins: int(r.st?.wins, 0, 1e6), hits: int(r.st?.hits, 0, 1e7), earned: int(r.st?.earned, 0, 1e8) },
     m: { d: day(r.m?.d), p: prog, done }, dw: day(r.dw), hist,
+    ...(/^[a-z0-9]{6,24}$/.test(String(r.gold?.id)) ? { gold: { id: String(r.gold.id), earn: int(r.gold.earn, 0, 1e8), spend: int(r.gold.spend, 0, 1e8), shown: int(r.gold.shown, 0, 1e8), first: int(r.gold.first, 0, 1e8) } } : {}),
   };
 }
 

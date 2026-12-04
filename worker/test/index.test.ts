@@ -6223,6 +6223,22 @@ describe('遊戲幣', () => {
     expect(await clear({ score: 9000, secs: 90, token })).toMatchObject({ gold: { awarded: 0, balance: 500 } });
   });
 
+  it('merges 翻身記 and 賽車 balances into the wallet without paying a batch twice', async () => {
+    const token = await login();
+    const sync = (game: string, batch: string, earn: number, spend: number, first = 0) => api({ action: 'gameGold', op: 'sync', game, batch, earn, spend, first, token });
+    expect(await api({ action: 'gameGold', op: 'sync', game: 'merge', batch: 'aaaaaa1', earn: 0, spend: 0, first: 9 })).toMatchObject({ ok: false, reason: 'TOKEN_EXPIRED' });
+    expect(await sync('merge', 'aaaaaa1', 0, 0, 8000)).toMatchObject({ ok: true, balance: 8000, today: 0 });
+    expect(await sync('merge', 'aaaaaa1', 0, 0, 8000)).toMatchObject({ balance: 8000 });
+    expect(await sync('merge', 'aaaaaa2', 12000, 500, 99999)).toMatchObject({ balance: 19500, today: 0 });
+    expect(await sync('merge', 'aaaaaa2', 12000, 500)).toMatchObject({ balance: 19500, awarded: 0 });
+    expect(await sync('merge', 'aaaaaa2', 12300, 500)).toMatchObject({ balance: 19800, awarded: 300 });
+    expect(await sync('kart', 'bbbbbb1', 0, 0, 700)).toMatchObject({ balance: 20500 });
+    expect(await sync('kart', 'bbbbbb2', 6000, 0)).toMatchObject({ balance: 25500, awarded: 5000, capped: true, today: 5000 });
+    expect(await sync('kart', 'bbbbbb2', 6000, 0)).toMatchObject({ balance: 25500, awarded: 0 });
+    expect(await sync('kart', 'bbbbbb3', 0, 99999)).toMatchObject({ balance: 0 });
+    expect(await sync('fps', 'cccccc1', 1, 0)).toMatchObject({ ok: false });
+  });
+
   it('stops at the daily cap', () => {
     const now = Date.now(), wallet = readWallet(undefined, now);
     for (let i = 0; i < 20; i += 1) grantGold(wallet, 'duel', 300, 'r' + i, now);
