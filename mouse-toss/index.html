@@ -156,7 +156,10 @@ const SFX = {}; for (const n of ['throw', 'hit', 'box', 'item', 'boss', 'caught'
 const bgm = new Audio(); bgm.loop = true; bgm.preload = 'none';
 let duckT = 0, voiceNow = null, sayAt = 0;
 const bgmVol = () => state === 'play' ? .3 : .18;
-function bgmSync() { const want = CFG.mute || !CFG.music || document.hidden || !AC ? '' : 'audio/music' + CFG.music + '.mp3'; if (!want) { bgm.pause(); return; } if (bgm.getAttribute('src') !== want) bgm.src = want; bgm.volume = bgmVol(); if (bgm.paused) bgm.play().catch(() => {}); }
+/* 選單放大廳曲（在選單點曲目可先試聽）；開打放選的那首；下班鐘響後換倒數曲 */
+let preview = false;
+const bgmTrack = () => state === 'menu' && !preview ? 'lobby' : state !== 'menu' && bellRung ? 'rush' : 'music' + CFG.music;
+function bgmSync() { const want = CFG.mute || !CFG.music || document.hidden || !AC ? '' : 'audio/' + bgmTrack() + '.mp3?v=2'; if (!want) { bgm.pause(); return; } if (bgm.getAttribute('src') !== want) bgm.src = want; bgm.volume = bgmVol(); if (bgm.paused) bgm.play().catch(() => {}); }
 const unlock = () => { try { if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); decodeAll(); } if (AC.state === 'suspended') AC.resume(); } catch (e) {} bgmSync(); };
 const FEMALE = ['Anna', 'Amber', 'Leona', '余采馨', '黎子瑄', '王藍庭', '鄭筱舢', '陳雅筠', '謝榕', '周鈴真', '朱祖翎', '王穗紜'];   // 預設女聲（與元宇宙女性名單一致），其他人男聲；選單可自己切換
 const sexOf = n => (CFG.voices && CFG.voices[n]) || (FEMALE.includes(n) ? 'f' : 'm');
@@ -317,12 +320,12 @@ function start(o) { hush();
   const foe = o ? o.foe : CFG.foe, xs = o ? o.boxes : [boxX(0), boxX(1), boxX(0), boxX(1)];
   P = [makePlayer(0, CFG.who), makePlayer(1, foe)];
   addBox(1, 0, xs[0]); addBox(1, 1, xs[1]); addBox(-1, 0, xs[2]); addBox(-1, 1, xs[3]);
-  t = 0; bellRung = false; bossT = rand(14, 20); bossPhase = ''; itemT = net ? rand(5, 12) : 5; countT = 2.2; state = 'play'; moveTo = null; aim = null; bgmSync();
+  t = 0; bellRung = false; bossT = rand(14, 20); bossPhase = ''; itemT = net ? rand(5, 12) : 5; countT = 2.2; state = 'play'; preview = false; moveTo = null; aim = null; bgmSync();
   $('menu').hidden = $('end').hidden = $('net').hidden = $('shop').hidden = $('rank').hidden = true; $('hud').hidden = $('menuB').hidden = $('stick').hidden = $('hint').hidden = false; $('n0').textContent = CFG.who; $('n1').textContent = foe;
   banner('預備…', net ? '連線對戰：把對手的血丟光' : '把對手的血丟光就贏了', 2000); hud(); drawBag();
 }
 const startBot = () => { leaveNet(); start(); };
-function toMenu() { hush(); leaveNet(); state = 'menu'; clearAll(); $('banner').classList.remove('on'); $('menu').hidden = false; $('end').hidden = $('hud').hidden = $('menuB').hidden = $('stick').hidden = $('hint').hidden = $('net').hidden = true; drawPicks(); }
+function toMenu() { hush(); leaveNet(); state = 'menu'; preview = false; bgmSync(); clearAll(); $('banner').classList.remove('on'); $('menu').hidden = false; $('end').hidden = $('hud').hidden = $('menuB').hidden = $('stick').hidden = $('hint').hidden = $('net').hidden = true; drawPicks(); }
 function drawBag() { const box = $('bagbar'), st = TossShop.state; box.textContent = ''; for (const id of st.load) { const n = document.createElement('span'); n.textContent = `${TossShop.ITEMS[id].s} ×${st.stock[id] || 0}`; box.appendChild(n); } box.hidden = state === 'menu' || !st.load.length; }
 
 function snackModel() { const g = new THREE.Group(), k = Math.random() * 3 | 0;
@@ -452,7 +455,7 @@ function sim(dt) {
   if (state === 'play') {
     if (countT > 0) { countT -= dt; if (countT <= 0) banner('開丟！', '', 700); }
     else { t += dt; bossStep(dt); }
-    if (!bellRung && t >= 60) { bellRung = true; SFX.bell(); banner('下班鐘響！', '丟的速度加倍', 1500); }
+    if (!bellRung && t >= 60) { bellRung = true; bgmSync(); SFX.bell(); banner('下班鐘響！', '丟的速度加倍', 1500); }
     itemT -= dt; if (itemT <= 0 && countT <= 0) { itemT = net ? rand(13, 20) : rand(7, 11); const side = net || Math.random() < .5 ? 1 : -1; spawnItem(Math.random() < .65 ? 'coffee' : 'rgb', rand(-W + 1, W - 1), side * rand(5.2, 9.5)); }
     for (let i = respawns.length - 1; i >= 0; i--) { const r = respawns[i]; r.in -= dt; if (r.in <= 0) { respawns.splice(i, 1); const x = boxX(r.slot); addBox(r.side, r.slot, x); send({ t: 'bx', slot: r.slot, x: -x }); } }
     if (countT <= 0) { readMe(P[0]); if (!net) bot(P[1], dt); }
@@ -609,7 +612,7 @@ function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (no
 
 /* ── 選單 ── */
 function drawPicks() { ['who', 'foe'].forEach((k, i) => { $('pn' + i).textContent = CFG[k]; const n = CFG[k]; $('vx' + i).textContent = sexOf(n) === 'f' ? '女聲' : '男聲'; loadImg(n, false, im => { if (CFG[k] !== n) return; const c = $('pv' + i), g = c.getContext('2d'), cw = im.naturalWidth / ANGLES, ch = im.naturalHeight, s = ch * .6; g.clearRect(0, 0, 120, 120); g.drawImage(im, (cw - s) / 2, ch * .05, s, s, 0, 0, 120, 120); }); }); }
-function musicPills() { const box = $('music'); box.innerHTML = ''; [['管弦', 1], ['爵士', 2], ['電子', 3], ['關', 0]].forEach(([l, v]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pill' + (CFG.music === v ? ' on' : ''); b.textContent = l; b.onclick = () => { CFG.music = v; save(); musicPills(); unlock(); }; box.appendChild(b); }); }
+function musicPills() { const box = $('music'); box.innerHTML = ''; [['管弦', 1], ['爵士', 2], ['電子', 3], ['關', 0]].forEach(([l, v]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pill' + (CFG.music === v ? ' on' : ''); b.textContent = l; b.onclick = () => { CFG.music = v; preview = true; save(); musicPills(); unlock(); }; box.appendChild(b); }); }
 function pills() { const box = $('diff'); box.innerHTML = ''; ['簡單', '普通', '困難'].forEach((l, v) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pill' + (CFG.diff === v ? ' on' : ''); b.textContent = l; b.onclick = () => { CFG.diff = v; save(); pills(); }; box.appendChild(b); }); }
 document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const [k, d] = b.dataset.s.split(','); CFG[k] = NAMES[(NAMES.indexOf(CFG[k]) + Number(d) + NAMES.length) % NAMES.length]; save(); drawPicks(); });
 document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { const n = CFG[b.dataset.v]; CFG.voices = Object.assign({}, CFG.voices, { [n]: sexOf(n) === 'f' ? 'm' : 'f' }); save(); drawPicks(); unlock(); setTimeout(() => voice('back', n), 250); });
@@ -681,7 +684,7 @@ function openRank() { board = null; $('rank').hidden = false; drawRank(); sendin
 BOARDS.forEach(([label], i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pill'; b.textContent = label; b.onclick = () => { tab = i; drawRank(); }; $('rtabs').appendChild(b); });
 $('rankB').onclick = $('rankB2').onclick = openRank; $('rankX').onclick = () => { $('rank').hidden = true; };
 muteLabel(); musicPills(); pills(); drawPicks(); TossShop.refresh(); ready.then(() => { if (!NAMES.includes(CFG.who)) CFG.who = 'Machi'; if (!NAMES.includes(CFG.foe)) CFG.foe = 'Anna'; drawPicks(); const room = String(Q.get('room') || '').toUpperCase(); if (/^[A-Z0-9]{6}$/.test(room)) goOnline('join', room); }); resize(); requestAnimationFrame(frame);
-if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') window.TOSS = { sim, start: startBot, shoot, addItem, spawnItem, applyItem, get P() { return P; }, get state() { return state; }, get net() { return net; }, get items() { return items; }, get boxes() { return boxes; }, get shots() { return shots; }, get boss() { return bossPhase; }, set bossT(v) { bossT = v; }, set t(v) { t = v; } };
+if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') window.TOSS = { sim, get music() { return bgm.getAttribute('src'); }, get bgm() { return bgm; }, start: startBot, shoot, addItem, spawnItem, applyItem, get P() { return P; }, get state() { return state; }, get net() { return net; }, get items() { return items; }, get boxes() { return boxes; }, get shots() { return shots; }, get boss() { return bossPhase; }, set bossT(v) { bossT = v; }, set t(v) { t = v; } };
 })();
 </script>
 </body>
