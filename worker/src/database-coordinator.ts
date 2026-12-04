@@ -198,6 +198,16 @@ export function pixelOfficeStreakCalendar(nowMs: number): { today: string; workd
   return { today: dashed(nowMs), workday: isWork(nowMs), prev: dashed(back) };
 }
 
+/** 連續上線天數：各裝置的瀏覽器各記各的，伺服器合併，避免天數少的那台把紀錄蓋掉。同一天取大者；接得上上一個上班日就在原紀錄加一。 */
+export function pixelOfficeMergeStreak(state: Record<string, unknown>, reported: number, nowMs: number): { streak: number; streakAt: string; bestStreak: number } {
+  const cal = pixelOfficeStreakCalendar(nowMs), today = taipeiClock(nowMs).date;
+  const at = String(state.streakAt || ''), stored = Number(state.streak) || 0;
+  const alive = at !== '' && at.replace(/-/g, '') >= cal.prev.replace(/-/g, '');
+  const base = !alive ? 0 : at === today || !cal.workday ? stored : stored + 1;
+  const streak = Math.max(base, reported);
+  return { streak, streakAt: cal.workday || !alive ? today : at, bestStreak: Math.max(streak, Number(state.bestStreak) || 0) };
+}
+
 const PIXEL_LEVEL_STEP = 10;         // 每升幾級算一個里程碑
 const PIXEL_LEVEL_COINS = 5;         // 每個里程碑發幾點平台幣
 const PIXEL_LEVEL_DAILY_CAP = 100;   // 每天最多認列幾次撿拾（＝20 級）
@@ -3340,7 +3350,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     }
     // 元宇宙等級與連續上線天數（只顯示用，由前端算好送來；限制範圍避免亂值）
     if ('lv' in patch) { const lv = Math.floor(Number(patch.lv)); if (!Number.isFinite(lv) || lv < 1 || lv > 999) throw new Error('等級不正確'); state.lv = lv; }
-    if ('streak' in patch) { const streak = Math.floor(Number(patch.streak)); if (!Number.isFinite(streak) || streak < 0 || streak > 9999) throw new Error('連續天數不正確'); state.streak = streak; state.streakAt = taipeiClock(Date.now()).date; state.bestStreak = Math.max(streak, Number(state.bestStreak) || 0); }
+    if ('streak' in patch) { const streak = Math.floor(Number(patch.streak)); if (!Number.isFinite(streak) || streak < 0 || streak > 9999) throw new Error('連續天數不正確'); Object.assign(state, pixelOfficeMergeStreak(state, streak, Date.now())); }
     // 自選稱號：只存代號（l50、h_flush…），文字在前端；空字串＝跟著目前等級
     if ('title' in patch) { const title = text(patch.title); if (!/^[a-z0-9_]{0,16}$/.test(title)) throw new Error('稱號不正確'); state.title = title; }
     if ('binge' in patch) {

@@ -3806,7 +3806,12 @@ const lvInfo = c => {   // 名牌用：自己從本機算，同事用後端同�
 let lvSent = '', lvSentAt = 0;
 function lvSync(lv){   // 等級或連續天數變了就同步到後端，讓同事看得到；失敗 1 分鐘後再試
   if (!live.ok || !activeToken() || !ownPlayer(player) || progCloud === null) return; const key = lv + ':' + streak; if (key === lvSent && Date.now() - lvSentAt < 3600000) return;
-  if (key !== lvSent || Date.now() - lvSentAt > 60000) { lvSent = key; lvSentAt = Date.now(); post({action:'pixelOfficeUpdate', name:player.name, patch:{lv, streak}}).catch(() => { lvSentAt = Date.now() - 3540000; }); }
+  if (key !== lvSent || Date.now() - lvSentAt > 60000) { lvSent = key; lvSentAt = Date.now(); post({action:'pixelOfficeUpdate', name:player.name, patch:{lv, streak}}).then(r => streakAdopt(r && r.person && r.person.streak)).catch(() => { lvSentAt = Date.now() - 3540000; }); }
+}
+function streakAdopt(n){   // 伺服器合併後的天數比本機多（在別台裝置累積的）：本機跟上
+  if (!Number.isFinite(n) || n <= streak) return; streak = n;
+  const day = new Date(syncNow() + 8 * 3600000).toISOString().slice(0, 10), key = 'pixelStreak' + progScope;
+  try { const o = JSON.parse(localStorage.getItem(key) || 'null') || {last:day}; o.n = n; localStorage.setItem(key, JSON.stringify(o)); } catch (e) {}
 }
 let streakDone = false, lvSeen = null;   // 上一次看到的等級；登入後第一次讀到雲端進度時只記錄，不觸發特效
 function updateHud(){

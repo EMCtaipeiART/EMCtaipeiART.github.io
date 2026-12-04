@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { reset, runInDurableObject, SELF } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_CUSTOMER_NAMES, emptyDatabase } from '../../backend/schema.mjs';
-import { pixelOfficeBusyMeetingNow, pixelOfficeCalendarEventState, pixelOfficeMeetingRoomOf, pixelOfficeOfflineStatus, pixelOfficeStaffStatus, pixelOfficeIsWorkday, setPixelAllWorkUntil } from '../src/database-coordinator';
+import { pixelOfficeMergeStreak, pixelOfficeBusyMeetingNow, pixelOfficeCalendarEventState, pixelOfficeMeetingRoomOf, pixelOfficeOfflineStatus, pixelOfficeStaffStatus, pixelOfficeIsWorkday, setPixelAllWorkUntil } from '../src/database-coordinator';
 import { pruneIdempotency } from '../src/model';
 import type { DatabaseCoordinator } from '../src/database-coordinator';
 import { hasRowCapability, matchesCustomerEditRule, normalizeDepartmentName, normalizeSettingsDepartments } from '../src/model';
@@ -4418,6 +4418,15 @@ describe('Pixel Office shared state', () => {
     expect(await pixelApi({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { binge: 'forever' } })).toMatchObject({ ok: false });
     expect(await pixelApi({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { title: 'h_flush', streak: 3 } })).toMatchObject({ ok: true, person: { title: 'h_flush', bestStreak: 3 } });
     expect((await pixelApi({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { title: '<b>' } })).ok).toBe(false);
+  });
+
+  it('連續上線天數由伺服器合併：另一台裝置的較小數字不會蓋掉紀錄', () => {
+    const wed = Date.parse('2026-09-16T03:00:00Z');   // 台北週三
+    const first = pixelOfficeMergeStreak({}, 5, wed);
+    expect(first.streak).toBe(5);
+    expect(pixelOfficeMergeStreak(first, 1, wed).streak).toBe(5);
+    expect(pixelOfficeMergeStreak(first, 1, wed + 86400000).streak).toBe(6);
+    expect(pixelOfficeMergeStreak(first, 1, wed + 3 * 86400000)).toMatchObject({ streak: 1 });   // 週四週五沒上線：週六看已經斷了
   });
 
   it('辦公室小樂趣：先到先得、投影機可反覆切換、狀態回傳所有人共用的紀錄', async () => {
