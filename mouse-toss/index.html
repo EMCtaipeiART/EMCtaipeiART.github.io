@@ -65,6 +65,20 @@ h1{margin:0 0 4px;font-size:clamp(28px,7vw,44px);font-weight:900;color:var(--ok)
 .rk small{display:block;font-size:11px;color:var(--dim)}
 .rk em{font-style:normal;font-weight:900;font-size:16px;white-space:nowrap}
 .rk.me{background:var(--ok);color:#06210f}.rk.me i,.rk.me small{color:#06210f}
+#bagbar{position:fixed;left:10px;top:calc(76px + env(safe-area-inset-top,0px));z-index:5;pointer-events:none;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+#bagbar span{font-size:11px;font-weight:900;background:var(--panel);border:2px solid #000;border-radius:99px;padding:2px 9px}
+#shop,#net{z-index:30}
+#shop h2,#net h2{margin:0;font-size:24px;font-weight:900}
+#slist{margin-top:10px;max-height:min(54vh,480px);overflow:auto;display:flex;flex-direction:column;gap:7px}
+.it{display:flex;gap:10px;align-items:center;background:var(--bg);border:2px solid #000;border-radius:12px;padding:8px 10px;text-align:left}
+.it>i{flex:none;width:14px;align-self:stretch;border-radius:6px;border:2px solid #000}
+.it div{flex:1;min-width:0}.it b{display:block;font-size:14px}.it small{display:block;font-size:11.5px;line-height:1.5;color:var(--dim)}
+.it .btns{flex:none;display:flex;flex-direction:column;gap:5px;align-items:stretch}
+.it .btns .pill{padding:4px 10px;font-size:12px;border-width:2px;white-space:nowrap}
+.pill:disabled{opacity:.45;cursor:default}
+#code{width:8.5em;border:3px solid #000;border-radius:99px;background:var(--bg);color:var(--ink);font:900 14px inherit;padding:7px 12px;text-align:center;text-transform:uppercase;user-select:text;-webkit-user-select:text}
+#netCode{font-size:34px;font-weight:900;letter-spacing:4px;margin:10px 0 0;user-select:text;-webkit-user-select:text}
+@media (max-width:700px){#code{font-size:12px;border-width:2px;padding:6px 8px}#netCode{font-size:28px}}
 @media (max-width:700px){.hp b{font-size:11px}.clk{font-size:14px;min-width:50px;padding:5px 6px}.sm,.pill{font-size:12px;border-width:2px;padding:6px 11px}.go{font-size:16px;border-width:2px;padding:10px 26px}.arr{border-width:2px;width:32px;height:32px}.pick canvas{width:56px;height:56px}.help{font-size:11.5px}.pick b{font-size:15px}}
 </style>
 </head>
@@ -77,6 +91,7 @@ h1{margin:0 0 4px;font-size:clamp(28px,7vw,44px);font-weight:900;color:var(--ok)
   <div class="hp foe"><b><span id="n1"></span><span id="h1"></span></b><div class="bar"><i id="b1"></i></div><small id="s1"></small></div>
 </div>
 <div class="sys"><button class="sm" id="muteB" type="button">聲音開</button><button class="sm" id="menuB" type="button" hidden>選單</button><button class="sm" id="exitB" type="button" hidden>離開</button></div>
+<div id="bagbar" hidden></div>
 <div id="banner"><b id="bnT"></b><span id="bnS"></span></div>
 <div id="stick" hidden><i></i></div>
 <div id="hint" hidden>點對面丟滑鼠</div>
@@ -87,14 +102,20 @@ h1{margin:0 0 4px;font-size:clamp(28px,7vw,44px);font-weight:900;color:var(--ok)
     <div class="row pick"><span class="lab">對手</span><button class="arr" data-s="foe,-1" type="button">◀</button><canvas id="pv1" width="120" height="120"></canvas><b id="pn1"></b><button class="arr" data-s="foe,1" type="button">▶</button><button class="pill" id="vx1" data-v="foe" type="button"></button></div>
     <div class="row"><span class="lab">難度</span><span id="diff" class="row" style="margin:0"></span></div>
     <div class="row"><span class="lab">音樂</span><span id="music" class="row" style="margin:0"></span></div>
-    <div class="row acts"><button class="go" id="startB" type="button">開丟！</button><button class="pill" id="rankB" type="button">戰績榜</button></div>
+    <div class="row acts"><button class="go" id="startB" type="button">打電腦</button><button class="go" id="quickB" type="button">連線快速配對</button></div>
+    <div class="row"><button class="pill" id="createB" type="button">開房間</button><input id="code" maxlength="6" placeholder="房間碼" autocomplete="off"><button class="pill" id="joinB" type="button">加入</button></div>
+    <div class="row"><button class="pill" id="shopB" type="button">道具商店</button><button class="pill" id="rankB" type="button">戰績榜</button><button class="pill" id="leaveB" type="button">離開</button></div>
     <div class="help"><b>電腦：</b>WASD／方向鍵移動（或按右鍵點地板走過去），滑鼠瞄準、左鍵或空白鍵丟。<br><b>手機：</b>左下搖桿移動，點對面任一處就往那裡丟。<br>
-    <b>老闆巡視：</b>紅框亮起後馬上停手，巡視中還在走或丟會扣血。<br><b>道具：</b>咖啡＝跑更快但手會抖；彩色電競滑鼠＝下三發又快又痛。紙箱能擋，打爛會掉道具。<br><b>連中兩下</b>會被線纏住。開打 60 秒後下班鐘響，丟的速度加倍。</div>
+    <b>老闆巡視：</b>紅框亮起後馬上停手，巡視中還在走或丟會扣血。<br><b>道具：</b>咖啡＝跑更快但手會抖；彩色電競滑鼠＝下三發又快又痛。紙箱能擋，打爛會掉道具（過一陣子會補上新的）；在商店買的道具，打爛對面紙箱後會飛到你這邊，撿起來才扣一個。<br><b>連中兩下</b>會被線纏住。開打 60 秒後下班鐘響，丟的速度加倍。</div>
   </div>
 </div>
 <div class="ov see" id="end" hidden><div class="card"><h1 id="endT"></h1><p id="endS"></p><p class="note" id="endR"></p><p class="note" id="endC"></p><button class="go" id="againB" type="button">再丟一場</button><div class="row"><button class="pill" id="backB" type="button">回選單</button><button class="pill" id="rankB2" type="button">戰績榜</button></div></div></div>
+<div class="ov" id="shop" hidden><div class="card"><h2>道具商店</h2><p class="note" id="snote"></p><div id="slist"></div><div class="row"><button class="pill" id="shopX" type="button">關閉</button></div></div></div>
+<div class="ov" id="net" hidden><div class="card"><h2>連線對戰</h2><p class="note" id="netT"></p><p id="netCode"></p><div class="row"><button class="pill" id="copyB" type="button" hidden>複製邀請連結</button><button class="pill" id="netX" type="button">取消</button></div></div></div>
 <div class="ov" id="rank" hidden><div class="card"><h2>戰績榜</h2><div class="row" id="rtabs"></div><p class="note" id="rnote"></p><div id="rlist"></div><p class="note" id="rme"></p><div class="row"><button class="pill" id="rankX" type="button">關閉</button></div></div></div>
-<script src="../assets/game-gold.js?v=1"></script>
+<script src="../assets/game-gold.js?v=2"></script>
+<script src="items.js?v=1"></script>
+<script src="net.js?v=1"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 (() => {
@@ -225,6 +246,7 @@ let winner = null, winT = 0;
 
 /* ── 狀態 ── */
 let state = 'menu', t = 0, bellRung = false, P = [], shots = [], boxes = [], items = [], parts = [], bossT = 20, bossPhase = '', bossClock = 0, itemT = 6, countT = 0;
+let net = null, bossImmune = null, bossWarn = 1.5, bossAge = 0, shotSeq = 0;   // net＝連線中的資料；單機時是 null
 const DIFF = [{ spd: .78, dodge: .3, err: 1.9, cd: 1.75, lead: .3, react: .95 }, { spd: .92, dodge: .62, err: 1, cd: 1.35, lead: .7, react: .6 }, { spd: 1.05, dodge: .9, err: .4, cd: 1.1, lead: 1, react: .35 }];
 function makePlayer(i, name) {
   const k = SCALE[name] || 1, side = i ? -1 : 1;
@@ -233,50 +255,134 @@ function makePlayer(i, name) {
   const sp = mesh(new THREE.PlaneGeometry(2.9 * k, 2.9 * k), new THREE.MeshBasicMaterial({ map: stand, transparent: true, alphaTest: .5, side: THREE.DoubleSide })); sp.geometry.translate(0, 1.38 * k, 0); sp.rotation.order = 'YXZ';
   const ring = mesh(new THREE.RingGeometry(.72, .95, 28), new THREE.MeshBasicMaterial({ color: i ? 0xd63a4a : 0x1c9a52, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2;
   const shade = glow(0xffffff, 2.5, 1, false); scene.add(sp, ring, shade);
-  return { i, name, side, sp, ring, shade, stand, walk, x: 0, z: side * 7, hp: 100, cd: .6, face: i ? 0 : Math.PI, mx: 0, mz: 0, tgt: null, slow: 0, root: 0, stun: 0, coffee: 0, rgb: 0, lastHit: -9, throws: 0, hits: 0, busted: 0, flash: 0, wph: 0, lie: 0, think: 0, caughtAt: -1 };
+  return { i, name, side, sp, ring, shade, stand, walk, x: 0, z: side * 7, hp: 100, cd: .6, face: i ? 0 : Math.PI, mx: 0, mz: 0, tgt: null, slow: 0, root: 0, stun: 0, coffee: 0, rgb: 0, lastHit: -9, snack: 0, shield: 0, homing: 0, triple: 0, freeze: 0, tx: 0, tz: side * 7, throws: 0, hits: 0, busted: 0, flash: 0, wph: 0, lie: 0, think: 0, caughtAt: -1 };
 }
-function clearAll() { for (const b of bubbles) scene.remove(b.m); bubbles.length = 0; winner = null; resize(); for (const q of taps) scene.remove(q.m); taps.length = 0; aimG.visible = false; for (const p of P) scene.remove(p.sp, p.ring, p.shade); for (const l of [shots, boxes, items, parts]) { for (const o of l) { scene.remove(o.m); if (o.cable) scene.remove(o.cable); } l.length = 0; } P = []; boss.visible = false; $('boss').classList.remove('on'); }
-function addBox(x, z) { const m = new THREE.Group(); box(1.3, 1.1, .9, 0xd9a25f, 0, .55, 0, m); box(.25, 1.12, .92, 0xf0d29a, 0, .56, 0, m); m.position.set(x, 0, z); scene.add(m); boxes.push({ m, x, z, hp: 3, shake: 0 }); }
-function addItem(kind, x, z) { const m = new THREE.Group(); if (kind === 'coffee') { const c = mesh(new THREE.CylinderGeometry(.34, .27, .7, 16), mat(0xffffff)); c.add(mesh(new THREE.CylinderGeometry(.4, .33, .76, 16), inkMat)); m.add(c); box(.62, .24, .62, 0x1c9a52, 0, 0, 0, m); const top = mesh(new THREE.CylinderGeometry(.3, .3, .04, 16), mat(0x6b3f22)); top.position.y = .37; m.add(top); } else m.add(mouseModel(0xc08cff, 0x5fe08a)); const ring = mesh(new THREE.RingGeometry(.55, .72, 24), new THREE.MeshBasicMaterial({ color: kind === 'coffee' ? 0xffffff : 0xffd166, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = -.62; m.add(ring); m.position.set(x, .7, z); scene.add(m); items.push({ m, kind, x, z, life: 12 }); }
+function clearAll() { for (const b of bubbles) scene.remove(b.m); bubbles.length = 0; winner = null; resize(); for (const q of taps) scene.remove(q.m); taps.length = 0; aimG.visible = false; for (const p of P) scene.remove(p.sp, p.ring, p.shade); for (const l of [shots, boxes, items, parts]) { for (const o of l) { scene.remove(o.m); if (o.cable) scene.remove(o.cable); if (o.alt) scene.remove(o.alt); } l.length = 0; } P = []; respawns = []; boss.visible = false; bossPhase = ''; bossImmune = null; $('boss').classList.remove('on'); $('bagbar').hidden = true; }
+/* 紙箱：side＝+1 我方、-1 對方；slot 0 左 1 右 */
+function addBox(side, slot, x) { const m = new THREE.Group(); box(1.3, 1.1, .9, 0xd9a25f, 0, .55, 0, m); box(.25, 1.12, .92, 0xf0d29a, 0, .56, 0, m); const z = side * 4.1; m.position.set(x, 0, z); scene.add(m); boxes.push({ m, x, z, side, slot, hp: 3, shake: .35 }); }
+const boxX = slot => slot ? rand(2.5, 6) : rand(-6, -2.5);
+let respawns = [];
+const FREE = ['coffee', 'rgb'];
+const itemName = k => k === 'coffee' ? '咖啡' : k === 'rgb' ? '電競滑鼠' : TossShop.ITEMS[k].s;
+function itemModel(kind) {
+  const m = new THREE.Group();
+  if (kind === 'coffee') { const c = mesh(new THREE.CylinderGeometry(.34, .27, .7, 16), mat(0xffffff)); c.add(mesh(new THREE.CylinderGeometry(.4, .33, .76, 16), inkMat)); m.add(c); box(.62, .24, .62, 0x1c9a52, 0, 0, 0, m); const top = mesh(new THREE.CylinderGeometry(.3, .3, .04, 16), mat(0x6b3f22)); top.position.y = .37; m.add(top); }
+  else if (kind === 'rgb') m.add(mouseModel(0xc08cff, 0x5fe08a));
+  else if (kind === 'snack') { box(.6, .72, .3, 0xff6b5e, 0, 0, 0, m); box(.66, .1, .32, 0xffe45c, 0, .38, 0, m); box(.34, .26, .04, 0xffffff, 0, -.02, .17, m); }
+  else if (kind === 'shield') { box(.72, .58, .14, 0x4f9dff, 0, -.03, 0, m); box(.3, .12, .14, 0x4f9dff, -.18, .32, 0, m); box(.34, .22, .04, 0xffffff, .05, -.05, .1, m); }
+  else if (kind === 'homing') { m.add(mouseModel(0x38d6c4, 0xffffff)); box(.05, .34, .05, 0x33414f, 0, .38, -.1, m); ball(.09, 0xff6b78, 1, 1, 1, m, .035).position.set(0, .6, -.1); }
+  else if (kind === 'triple') for (const [x, y] of [[-.32, 0], [.32, 0], [0, .3]]) { const k = mouseModel(0xc08cff, 0xffd166); k.scale.setScalar(.6); k.position.set(x, y, 0); m.add(k); }
+  else if (kind === 'freeze') { box(.86, .4, .34, 0xf4f7fa, 0, .08, 0, m); box(.7, .08, .04, 0x4f9dff, 0, -.02, .19, m); for (const x of [-.26, 0, .26]) box(.08, .22, .08, 0xbfeaff, x, -.3, .08, m); }
+  else { box(.34, .72, .16, 0x33414f, 0, 0, 0, m); box(.26, .5, .04, 0xffd166, 0, .04, .1, m); box(.1, .1, .04, 0xff6b78, .24, .36, .1, m); }
+  return m;
+}
+function label(text, color) { const tx = canvasTex(256, 80, (g, w, h) => { g.font = '900 46px "Noto Sans TC",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 11; g.lineJoin = 'round'; g.strokeStyle = '#000'; g.strokeText(text, w / 2, h / 2); g.fillStyle = color; g.fillText(text, w / 2, h / 2); }); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthTest: false })); sp.scale.set(2.1, .66, 1); sp.renderOrder = 11; return sp; }
+let itemSeq = 0;
+/* o：id、bought（商店買的）、from（從哪個紙箱飛過來） */
+function addItem(kind, x, z, o = {}) {
+  const m = itemModel(kind), color = FREE.includes(kind) ? (kind === 'coffee' ? 0xffffff : 0xffd166) : TossShop.ITEMS[kind].c;
+  const ring = mesh(new THREE.RingGeometry(.55, .72, 24), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = -.62; m.add(ring);
+  if (!FREE.includes(kind)) { const l = label(itemName(kind), o.bought ? '#ffe45c' : '#fff'); l.position.y = .95; m.add(l); m.scale.setScalar(1.12); }
+  m.position.set(x, .7, z); scene.add(m);
+  const it = { m, kind, x, z, life: o.bought ? 14 : 12, id: o.id || (net ? net.me : 'l') + (++itemSeq), bought: !!o.bought, from: o.from || null, fly: o.from ? 0 : 1 };
+  items.push(it); return it;
+}
+/* 我這邊生出來的道具：自己管，連線時告訴對手（座標轉 180 度） */
+function spawnItem(kind, x, z, o) { const it = addItem(kind, x, z, o); send({ t: 'it', id: it.id, kind, x: -x, z: -z, bought: it.bought, from: it.from && { x: -it.from.x, z: -it.from.z } }); return it; }
+function dropItem(id) { const i = items.findIndex(x => x.id === id); if (i >= 0) { scene.remove(items[i].m); items.splice(i, 1); } }
+/* 打破對面紙箱：帶上場的道具飛到我這邊 */
+function giveBonus(b) { const onField = {}; for (const it of items) if (it.bought && it.z > 0) onField[it.kind] = (onField[it.kind] || 0) + 1; const kind = TossShop.pick(onField); if (!kind) return; spawnItem(kind, clamp(b.x + rand(-1.6, 1.6), -W + 1, W - 1), rand(5.5, 8.6), { bought: true, from: { x: b.x, z: b.z } }); }
+function breakBox(b) { const j = boxes.indexOf(b); if (j < 0) return; scene.remove(b.m); boxes.splice(j, 1); burst(b.x, .8, b.z, 0xf0d29a, 18); }
+function applyItem(p, it) {
+  const k = it.kind, say = (text, color) => floatText(p, text, color || '#ffd166');
+  if (k === 'coffee') { p.coffee = 6; say('咖啡！手好抖', '#fff'); }
+  else if (k === 'rgb') { p.rgb = 3; say('電競滑鼠！'); }
+  else if (k === 'snack') { p.snack = 8; say('福委時間！', '#ff9a8f'); if (state === 'play') banner('福委時間', p === P[0] ? '快去接對手丟來的零食！' : '對手在收零食，先別丟', 1500); }
+  else if (k === 'shield') { p.shield = 2; say('公文夾護盾！', '#9cc8ff'); }
+  else if (k === 'homing') { p.homing = 3; say('藍牙追蹤！', '#7ff0e0'); }
+  else if (k === 'triple') { p.triple = 3; say('三件組！', '#d9b8ff'); }
+  else if (k === 'freeze') { const foe = P[1 - p.i]; say('冷氣開太強！', '#bfeaff'); chill(foe); if (net && p === P[0]) send({ t: 'fx', k: 'freeze' }); }
+  else if (k === 'report') { say('打小報告！'); if (!net) callBoss(p); else if (net.host) callBoss(p); else send({ t: 'rep' }); }
+  if (it.bought && p === P[0]) TossShop.use(k);   // 撿起來用掉才扣一個
+}
+function chill(p) { p.freeze = 5; floatText(p, '好冷…', '#bfeaff'); }
 function burst(x, y, z, color, n = 10) { for (let i = 0; i < n; i++) { const m = mesh(new THREE.BoxGeometry(.18, .04, .24), new THREE.MeshBasicMaterial({ color })); m.position.set(x, y, z); scene.add(m); parts.push({ m, vx: rand(-4, 4), vy: rand(2, 7), vz: rand(-4, 4), life: rand(.5, .9) }); } }
 function floatText(p, text, color = '#fff') { const tx = canvasTex(512, 96, (g, w, h) => { g.font = '900 56px "Noto Sans TC",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 12; g.lineJoin = 'round'; g.strokeStyle = '#000'; g.strokeText(text, w / 2, h / 2); g.fillStyle = color; g.fillText(text, w / 2, h / 2); }); const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthTest: false })); m.scale.set(5, .95, 1); m.position.set(p.x, 3.6, p.z); scene.add(m); parts.push({ m, vx: 0, vy: 1.2, vz: 0, life: .95, text: true }); }
 let bnTimer = 0;
 function banner(a, b, ms = 1400) { $('bnT').textContent = a; $('bnS').textContent = b || ''; $('bnS').hidden = !b; $('banner').classList.add('on'); clearTimeout(bnTimer); bnTimer = setTimeout(() => $('banner').classList.remove('on'), ms); }
 
-function start() { hush();
+/* o：連線時帶 { foe 對手名字, boxes [我左,我右,對左,對右] 的 x } */
+function start(o) { hush();
   unlock(); clearAll(); save();
-  P = [makePlayer(0, CFG.who), makePlayer(1, CFG.foe)];
-  addBox(rand(-6, -2.5), 4.1); addBox(rand(2.5, 6), 4.1); addBox(rand(-6, -2.5), -4.1); addBox(rand(2.5, 6), -4.1);
-  t = 0; bellRung = false; bossT = rand(14, 20); bossPhase = ''; itemT = 5; countT = 2.2; state = 'play'; moveTo = null; aim = null; bgmSync();
-  $('menu').hidden = $('end').hidden = true; $('hud').hidden = $('menuB').hidden = $('stick').hidden = $('hint').hidden = false; $('n0').textContent = CFG.who; $('n1').textContent = CFG.foe;
-  banner('預備…', '把對手的血丟光就贏了', 2000); hud();
+  const foe = o ? o.foe : CFG.foe, xs = o ? o.boxes : [boxX(0), boxX(1), boxX(0), boxX(1)];
+  P = [makePlayer(0, CFG.who), makePlayer(1, foe)];
+  addBox(1, 0, xs[0]); addBox(1, 1, xs[1]); addBox(-1, 0, xs[2]); addBox(-1, 1, xs[3]);
+  t = 0; bellRung = false; bossT = rand(14, 20); bossPhase = ''; itemT = net ? rand(5, 12) : 5; countT = 2.2; state = 'play'; moveTo = null; aim = null; bgmSync();
+  $('menu').hidden = $('end').hidden = $('net').hidden = $('shop').hidden = $('rank').hidden = true; $('hud').hidden = $('menuB').hidden = $('stick').hidden = $('hint').hidden = false; $('n0').textContent = CFG.who; $('n1').textContent = foe;
+  banner('預備…', net ? '連線對戰：把對手的血丟光' : '把對手的血丟光就贏了', 2000); hud(); drawBag();
 }
-function toMenu() { hush(); state = 'menu'; clearAll(); $('banner').classList.remove('on'); $('menu').hidden = false; $('end').hidden = $('hud').hidden = $('menuB').hidden = $('stick').hidden = $('hint').hidden = true; drawPicks(); }
+const startBot = () => { leaveNet(); start(); };
+function toMenu() { hush(); leaveNet(); state = 'menu'; clearAll(); $('banner').classList.remove('on'); $('menu').hidden = false; $('end').hidden = $('hud').hidden = $('menuB').hidden = $('stick').hidden = $('hint').hidden = $('net').hidden = true; drawPicks(); }
+function drawBag() { const box = $('bagbar'), st = TossShop.state; box.textContent = ''; for (const id of st.load) { const n = document.createElement('span'); n.textContent = `${TossShop.ITEMS[id].s} ×${st.stock[id] || 0}`; box.appendChild(n); } box.hidden = state === 'menu' || !st.load.length; }
 
+function snackModel() { const g = new THREE.Group(), k = Math.random() * 3 | 0;
+  if (k === 0) { const c = mesh(new THREE.TorusGeometry(.3, .16, 10, 20), mat(0xe9a25b)); c.add(mesh(new THREE.TorusGeometry(.3, .21, 10, 20), inkMat)); c.rotation.x = -Math.PI / 2; g.add(c); const top = mesh(new THREE.TorusGeometry(.3, .1, 8, 20), mat(0xff8fb8)); top.rotation.x = -Math.PI / 2; top.position.y = .1; g.add(top); }
+  else if (k === 1) { box(.6, .62, .26, 0xff6b5e, 0, 0, 0, g); box(.66, .09, .28, 0xffe45c, 0, .33, 0, g); box(.3, .22, .04, 0xffffff, 0, 0, .15, g); }
+  else { ball(.34, 0xffffff, 1, .9, .6, g, .05); box(.3, .26, .46, 0x24402f, 0, -.18, 0, g); }
+  return g; }
+/* 丟出一隻滑鼠。o：id、gold、home */
+function makeShot(p, x, z, a, o) {
+  const gold = o.gold, sp = gold ? 25 : o.home ? 15 : 17, m = mouseModel(gold ? 0xc08cff : o.home ? 0x38d6c4 : p.i ? 0xff8b94 : 0xf4f7fa, gold ? 0x5fe08a : 0x33414f);
+  m.scale.setScalar(gold ? 1.65 : 1.4); m.position.set(x, 1.55, z); m.rotation.y = a; scene.add(m);
+  const cable = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 10 }, () => new THREE.Vector3(x, 1.55, z))), new THREE.LineBasicMaterial({ color: gold ? 0xffd166 : 0x111111 })); cable.frustumCulled = false; scene.add(cable);
+  const g = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: gold ? 0xffd166 : o.home ? 0x38d6c4 : p.i ? 0xff6b78 : 0x7ff0b0, transparent: true, opacity: gold || o.home ? .95 : .6, depthWrite: false, blending: THREE.AdditiveBlending })); g.scale.setScalar(gold ? 2.4 : 1.6); m.add(g);
+  shots.push({ id: o.id, m, cable, alt: null, owner: p, x, z, vx: Math.sin(a) * sp, vz: Math.cos(a) * sp, gold, home: !!o.home, trail: [], spin: 0 });
+}
 function shoot(p, tx, tz) {
   if (state !== 'play' || countT > 0 || p.cd > 0 || p.stun > 0) return false;
   let a = Math.atan2(tx - p.x, tz - p.z);
   if (Math.cos(a) * p.side > -.25) return false;           // 只能往對面丟
   if (p.coffee > 0) a += rand(-.13, .13);
   const gold = p.rgb > 0; if (gold) p.rgb--;
-  p.cd = (p.i ? DIFF[CFG.diff].cd : 1.05) * (bellRung ? .5 : 1); p.face = a;
-  const sp = gold ? 25 : 17, m = mouseModel(gold ? 0xc08cff : p.i ? 0xff8b94 : 0xf4f7fa, gold ? 0x5fe08a : 0x33414f);
-  m.scale.setScalar(gold ? 1.65 : 1.4); m.position.set(p.x, 1.55, p.z); m.rotation.y = a; scene.add(m);
-  const cable = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 10 }, () => new THREE.Vector3(p.x, 1.55, p.z))), new THREE.LineBasicMaterial({ color: gold ? 0xffd166 : 0x111111 })); cable.frustumCulled = false; scene.add(cable);
-  { const g = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: gold ? 0xffd166 : p.i ? 0xff6b78 : 0x7ff0b0, transparent: true, opacity: gold ? .95 : .6, depthWrite: false, blending: THREE.AdditiveBlending })); g.scale.setScalar(gold ? 2.4 : 1.6); m.add(g); }
-  shots.push({ m, cable, owner: p, x: p.x, z: p.z, vx: Math.sin(a) * sp, vz: Math.cos(a) * sp, gold, trail: [], spin: 0 });
-  p.throws++;
+  const home = p.homing > 0; if (home) p.homing--;
+  const fan = p.triple > 0 ? [0, -.22, .22] : [0]; if (p.triple > 0) p.triple--;
+  p.cd = (p.i ? DIFF[CFG.diff].cd : 1.05) * (bellRung ? .5 : 1) * (p.freeze > 0 ? 1.8 : 1); p.face = a;
+  const list = fan.map(d => ({ id: (net ? net.me : 'l') + (++shotSeq), a: a + d }));
+  for (const q of list) makeShot(p, p.x, p.z, q.a, { id: q.id, gold, home });
+  p.throws += list.length;
+  send({ t: 'sh', x: -p.x, z: -p.z, gold, home, list: list.map(q => ({ id: q.id, a: q.a + Math.PI })) });
   SFX.throw();
-  if (bossPhase === 'look') caught(p, '亂丟東西');
+  if (bossPhase === 'look' && bossImmune !== p) caught(p, '亂丟東西');
   return true;
 }
+function dropShot(s) { const i = shots.indexOf(s); if (i < 0) return; scene.remove(s.m, s.cable); if (s.alt) scene.remove(s.alt); shots.splice(i, 1); }
+/* 打到人：回傳 { k: hit 扣血／block 護盾擋掉／snack 吃到零食 } */
+function hitPlayer(s, p) {
+  if (p.snack > 0) { p.hp = Math.min(100, p.hp + 8); const r = { k: 'snack' }; showHit(s, p, r); return r; }
+  if (p.shield > 0) { p.shield--; const r = { k: 'block' }; showHit(s, p, r); return r; }
+  const twice = t - p.lastHit < 3; p.lastHit = twice ? -9 : t; p.slow = 1; if (twice) p.root = 1;
+  const r = { k: 'hit', n: s.gold ? 20 : 12, text: twice ? '被線纏住' : ['正中！', '啪！', '中鼠！'][Math.random() * 3 | 0], color: twice ? '#ffd166' : '#fff' };
+  showHit(s, p, r); return r;
+}
+/* 命中的畫面與聲音（連線時兩邊都會跑；扣血只在被打的那邊） */
+function showHit(s, p, r) {
+  if (r.k === 'snack') { SFX.item(); burst(p.x, 1.6, p.z, 0xffe45c, 10); floatText(p, '好吃！+8', '#ffe45c'); hud(); return; }
+  if (r.k === 'block') { SFX.box(); burst(p.x, 1.6, p.z, 0x9cc8ff, 12); floatText(p, '擋下！', '#9cc8ff'); return; }
+  SFX.hit(); burst(p.x, 1.6, p.z, 0xffffff, 10); s.owner.hits++;
+  if (!net || p === P[0]) damage(p, r.n, r.text, r.color); else flashHit(p, `${r.text} -${r.n}`, r.color);
+  if (state === 'play') taunt(s.owner);
+}
 let shake = 0;
-function damage(p, n, text, color) { shake = .28; { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xfff0b0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); f.scale.setScalar(4.5); f.position.set(p.x, 1.7, p.z); scene.add(f); parts.push({ m: f, vx: 0, vy: 0, vz: 0, life: .16, text: true }); } p.hp = Math.max(0, p.hp - n); p.flash = .35; floatText(p, `${text} -${n}`, color); hud(); if (p.hp <= 0) finish(P[1 - p.i], p); }
-function caught(p, why) { if (p.caughtAt === bossClock || state !== 'play') return; p.caughtAt = bossClock; p.busted++; p.stun = 1.1; SFX.caught(); damage(p, 15, why + '被抓', '#ffd166'); }
+function flashHit(p, text, color) { shake = .28; { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xfff0b0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); f.scale.setScalar(4.5); f.position.set(p.x, 1.7, p.z); scene.add(f); parts.push({ m: f, vx: 0, vy: 0, vz: 0, life: .16, text: true }); } p.flash = .35; floatText(p, text, color); }
+function damage(p, n, text, color) { p.hp = Math.max(0, p.hp - n); flashHit(p, `${text} -${n}`, color); hud(); if (p.hp <= 0) finish(P[1 - p.i], p); }
+function caught(p, why) { if (p.caughtAt === bossClock || state !== 'play' || (net && p !== P[0])) return; p.caughtAt = bossClock; p.busted++; p.stun = 1.1; SFX.caught(); send({ t: 'd', n: 15, text: why + '被抓' }); damage(p, 15, why + '被抓', '#ffd166'); }
 function finish(win, lose) {
+  if (state !== 'play') return;
   state = 'over'; lose.lie = 1; bossPhase = ''; boss.visible = false; $('boss').classList.remove('on'); SFX.win();
+  if (net && lose === P[0]) queueMicrotask(() => send({ t: 'end' }));   // 要排在最後一下命中的訊息後面
   winner = win; winT = 0; $('banner').classList.remove('on');
   record(win.i === 0);
+  $('againB').textContent = net ? '要求再戰' : '再丟一場'; $('againB').disabled = false;
   setTimeout(() => { if (winner !== win) return; bubble(win, WINLINE, 99, true); voice('who', win.name); }, 1100);
   setTimeout(() => { if (winner !== win) return; $('endT').textContent = win.i ? '加班吧你' : '準時下班！'; $('endS').textContent = `${win.name} 打敗 ${lose.name}・剩 ${win.hp} 血・用時 ${Math.round(t)} 秒`; $('end').hidden = false; }, 5400);
 }
@@ -291,7 +397,7 @@ const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') aim = pointAt(e); });
 cv.addEventListener('pointerdown', e => { unlock(); if (state !== 'play') return; if (e.button === 2) { const g = pointAt(e, ground); if (g) moveTo = g; return; } const a = pointAt(e); if (a) { aim = a; aimShow = .6; if (a.z < -.2) tapMark(a.x, a.z); shoot(P[0], a.x, a.z); } });
-addEventListener('keydown', e => { keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.code === 'Space' && !e.repeat && state === 'play') { const a = aim || { x: P[1].x, z: P[1].z }; shoot(P[0], a.x, a.z); } });
+addEventListener('keydown', e => { if (e.target && e.target.tagName === 'INPUT') return; keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.code === 'Space' && !e.repeat && state === 'play') { const a = aim || { x: P[1].x, z: P[1].z }; shoot(P[0], a.x, a.z); } });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 const stick = $('stick'), knob = stick.firstElementChild;
@@ -309,28 +415,36 @@ function readMe(p) {
 /* ── 電腦對手 ── */
 function bot(p, dt) {
   const D = DIFF[CFG.diff], foe = P[0];
-  if (bossPhase === 'look' || (bossPhase === 'warn' && bossClockLeft < 1.5 - D.react)) { p.mx = p.mz = 0; return; }
+  if (bossPhase && bossAge > D.react + (bossImmune === foe ? .5 : 0)) { p.mx = p.mz = 0; return; }   // 被打小報告時反應慢半拍
   p.think -= dt;
   if (p.think <= 0) {
     p.think = rand(.22, .42);
     let dodge = null;
-    for (const s of shots) if (s.owner !== p && s.vz < 0 && s.z > p.z) { const tt = (p.z - s.z) / s.vz, off = p.x - (s.x + s.vx * tt); if (tt < .9 && Math.abs(off) < 1.5) { dodge = off >= 0 ? 1 : -1; break; } }
-    if (dodge !== null && Math.random() < D.dodge) { let tx = p.x + dodge * 3; if (Math.abs(tx) > W) tx = p.x - dodge * 3; p.tgt = { x: tx, z: p.z + rand(-1, 1) }; }
+    for (const s of shots) if (s.owner !== p && s.vz < 0 && s.z > p.z) { const tt = (p.z - s.z) / s.vz, land = s.x + s.vx * tt, off = p.x - land; if (p.snack > 0) { if (tt > .15 && Math.abs(land) < W) { p.tgt = { x: land, z: p.z }; dodge = 0; break; } } else if (tt < .9 && Math.abs(off) < 1.5) { dodge = off >= 0 ? 1 : -1; break; } }
+    if (dodge === 0) { /* 零食時間：站到落點上接 */ }
+    else if (dodge !== null && Math.random() < D.dodge) { let tx = p.x + dodge * 3; if (Math.abs(tx) > W) tx = p.x - dodge * 3; p.tgt = { x: tx, z: p.z + rand(-1, 1) }; }
     else if (!p.tgt || Math.hypot(p.tgt.x - p.x, p.tgt.z - p.z) < .5 || Math.random() < .25) { const it = items.find(i => i.z < 0); p.tgt = it && Math.random() < .75 ? { x: it.x, z: it.z } : { x: rand(-W + .5, W - .5), z: -rand(NEAR + .5, FAR - 1) }; }
-    if (p.cd <= 0 && Math.random() < .75) { const dist = Math.hypot(foe.x - p.x, foe.z - p.z), fly = dist / 17 * D.lead; shoot(p, foe.x + foe.mx * 6.6 * fly + rand(-D.err, D.err), foe.z + foe.mz * 6.6 * fly); }
+    if (p.cd <= 0 && Math.random() < (foe.snack > 0 ? .25 : .75)) { const dist = Math.hypot(foe.x - p.x, foe.z - p.z), fly = dist / 17 * D.lead; shoot(p, foe.x + foe.mx * 6.6 * fly + rand(-D.err, D.err), foe.z + foe.mz * 6.6 * fly); }
   }
   if (p.tgt) { const dx = p.tgt.x - p.x, dz = p.tgt.z - p.z, d = Math.hypot(dx, dz); if (d > .25) { p.mx = dx / d * D.spd; p.mz = dz / d * D.spd; } else p.mx = p.mz = 0; }
 }
 
 /* ── 老闆巡視 ── */
 let bossClockLeft = 0;
+/* immune：打小報告的人（這次巡視不抓他） */
+function startBoss(immune, warn) { bossPhase = 'warn'; bossWarn = warn; bossClockLeft = warn; bossAge = 0; bossImmune = immune; bossClock++; $('boss').classList.add('on'); banner('老闆來了！', immune === P[0] ? '你打的小報告，這次不抓你' : '快停手，裝忙！', 1500); SFX.boss(); boss.visible = true; boss.position.set(-W - 3, 0, .95); }
+function callBoss(by) {
+  if (state !== 'play') return;
+  if (bossPhase) { bossImmune = by; send({ t: 'imm', you: by === P[0] ? 0 : 1 }); return; }
+  startBoss(by, .6); send({ t: 'boss', warn: .6, immune: by === P[0] ? 'sender' : 'receiver' });
+}
 function bossStep(dt) {
-  if (!bossPhase) { bossT -= dt; if (bossT <= 0) { bossPhase = 'warn'; bossClockLeft = 1.5; bossClock++; $('boss').classList.add('on'); banner('老闆來了！', '快停手，裝忙！', 1500); SFX.boss(); boss.visible = true; boss.position.set(-W - 3, 0, .95); } return; }
-  bossClockLeft -= dt;
-  if (bossPhase === 'warn') { boss.position.x = -W - 2.2 + (1.5 - bossClockLeft) * 1.35; if (bossClockLeft <= 0) { bossPhase = 'look'; bossClockLeft = 2.6; shots.forEach(s => { scene.remove(s.m, s.cable); }); shots = []; banner('巡視中', '誰動誰扣血', 900); } }
+  if (!bossPhase) { if (net && !net.host) return; bossT -= dt; if (bossT <= 0) { startBoss(null, 1.5); send({ t: 'boss', warn: 1.5, immune: '' }); } return; }
+  bossClockLeft -= dt; bossAge += dt;
+  if (bossPhase === 'warn') { boss.position.x = -W - 2.2 + (bossWarn - bossClockLeft) / bossWarn * 2; if (bossClockLeft <= 0) { bossPhase = 'look'; bossClockLeft = 2.6; [...shots].forEach(dropShot); banner('巡視中', '誰動誰扣血', 900); } }
   else { const k = 1 - bossClockLeft / 2.6; boss.position.set(-W - .2 + k * (W * 2 + 2), Math.abs(Math.sin(k * 40)) * .12, .95);
-    for (const p of P) if (bossClockLeft < 2.45 && Math.hypot(p.mx, p.mz) > .25 && p.stun <= 0 && p.root <= 0) caught(p, '摸魚亂跑');
-    if (bossClockLeft <= 0 && state === 'play') { bossPhase = ''; bossT = rand(16, 26); boss.visible = false; $('boss').classList.remove('on'); banner('老闆走了', '繼續丟！', 800); } }
+    for (const p of P) if (bossImmune !== p && bossClockLeft < 2.45 && Math.hypot(p.mx, p.mz) > .25 && p.stun <= 0 && p.root <= 0) caught(p, '摸魚亂跑');
+    if (bossClockLeft <= 0 && state === 'play') { bossPhase = ''; bossImmune = null; bossT = rand(16, 26); boss.visible = false; $('boss').classList.remove('on'); banner('老闆走了', '繼續丟！', 800); } }
 }
 
 /* ── 模擬 ── */
@@ -339,34 +453,119 @@ function sim(dt) {
     if (countT > 0) { countT -= dt; if (countT <= 0) banner('開丟！', '', 700); }
     else { t += dt; bossStep(dt); }
     if (!bellRung && t >= 60) { bellRung = true; SFX.bell(); banner('下班鐘響！', '丟的速度加倍', 1500); }
-    itemT -= dt; if (itemT <= 0 && countT <= 0) { itemT = rand(7, 11); const side = Math.random() < .5 ? 1 : -1; addItem(Math.random() < .65 ? 'coffee' : 'rgb', rand(-W + 1, W - 1), side * rand(5.2, 9.5)); }
-    if (countT <= 0) { readMe(P[0]); bot(P[1], dt); }
+    itemT -= dt; if (itemT <= 0 && countT <= 0) { itemT = net ? rand(13, 20) : rand(7, 11); const side = net || Math.random() < .5 ? 1 : -1; spawnItem(Math.random() < .65 ? 'coffee' : 'rgb', rand(-W + 1, W - 1), side * rand(5.2, 9.5)); }
+    for (let i = respawns.length - 1; i >= 0; i--) { const r = respawns[i]; r.in -= dt; if (r.in <= 0) { respawns.splice(i, 1); const x = boxX(r.slot); addBox(r.side, r.slot, x); send({ t: 'bx', slot: r.slot, x: -x }); } }
+    if (countT <= 0) { readMe(P[0]); if (!net) bot(P[1], dt); }
   }
   for (const p of P) {
-    p.cd = Math.max(0, p.cd - dt); p.slow = Math.max(0, p.slow - dt); p.root = Math.max(0, p.root - dt); p.stun = Math.max(0, p.stun - dt); p.coffee = Math.max(0, p.coffee - dt); p.flash = Math.max(0, p.flash - dt);
+    for (const k of ['cd', 'slow', 'root', 'stun', 'coffee', 'flash', 'snack', 'freeze']) p[k] = Math.max(0, p[k] - dt);
+    if (net && p === P[1]) { if (state === 'play') { const k = Math.min(1, dt * 16); p.x += (p.tx - p.x) * k; p.z += (p.tz - p.z) * k; } else p.mx = p.mz = 0; continue; }
     if (state !== 'play' || countT > 0) { p.mx = p.mz = 0; continue; }
     if (p.stun > 0 || p.root > 0) continue;
-    const v = 6.6 * (p.slow > 0 ? .55 : 1) * (p.coffee > 0 ? 1.4 : 1);
+    const v = 6.6 * (p.slow > 0 ? .55 : 1) * (p.freeze > 0 ? .55 : 1) * (p.coffee > 0 ? 1.4 : 1);
     p.x = clamp(p.x + p.mx * v * dt, -W, W); p.z = p.side * clamp((p.z + p.mz * v * dt) * p.side, NEAR, FAR);
     for (const b of boxes) { const dx = p.x - b.x, dz = p.z - b.z, ox = .65 + PR * .7 - Math.abs(dx), oz = .45 + PR * .7 - Math.abs(dz); if (ox > 0 && oz > 0) { if (ox < oz) p.x += Math.sign(dx || 1) * ox; else p.z += Math.sign(dz || 1) * oz; } }
-    for (let i = items.length - 1; i >= 0; i--) { const it = items[i]; if (Math.hypot(it.x - p.x, it.z - p.z) < 1.1) { if (it.kind === 'coffee') { p.coffee = 6; floatText(p, '咖啡！手好抖'); } else { p.rgb = 3; floatText(p, '電競滑鼠！', '#ffd166'); } SFX.item(); scene.remove(it.m); items.splice(i, 1); } }
+    for (let i = items.length - 1; i >= 0; i--) { const it = items[i]; if (it.fly >= 1 && Math.hypot(it.x - p.x, it.z - p.z) < 1.1) { SFX.item(); scene.remove(it.m); items.splice(i, 1); send({ t: 'pk', id: it.id, kind: it.kind }); applyItem(p, it); drawBag(); } }
   }
   for (let i = shots.length - 1; i >= 0; i--) {
-    const s = shots[i]; if (!s) continue; const ox = s.x, oz = s.z; s.x += s.vx * dt; s.z += s.vz * dt; s.spin += dt * 16;
+    const s = shots[i]; if (!s) continue; const ox = s.x, oz = s.z, target = P[1 - s.owner.i];
+    if (s.home && (target.z - s.z) * Math.sign(s.vz) > 1) { const cur = Math.atan2(s.vx, s.vz), want = Math.atan2(target.x - s.x, target.z - s.z), d = Math.atan2(Math.sin(want - cur), Math.cos(want - cur)), a = cur + clamp(d, -1.7 * dt, 1.7 * dt), v = Math.hypot(s.vx, s.vz); s.vx = Math.sin(a) * v; s.vz = Math.cos(a) * v; s.m.rotation.y = a; }
+    s.x += s.vx * dt; s.z += s.vz * dt; s.spin += dt * 16;
+    const asSnack = target.snack > 0; if (asSnack && !s.alt) { s.alt = snackModel(); s.alt.scale.setScalar(1.25); scene.add(s.alt); }
+    s.m.visible = s.cable.visible = !asSnack; if (s.alt) { s.alt.visible = asSnack; s.alt.position.set(s.x, 1.55, s.z); s.alt.rotation.y = s.spin * .4; }
     s.m.position.set(s.x, 1.55, s.z); s.m.rotation.z = Math.sin(s.spin) * .5; if (s.gold) s.m.children[0].material.color.setHSL((s.spin / 8) % 1, .85, .62);
     s.trail.unshift([s.x - s.vx * .03, s.z - s.vz * .03]); s.trail.length = Math.min(s.trail.length, 10);
     const pos = s.cable.geometry.attributes.position; for (let k = 0; k < 10; k++) { const q = s.trail[Math.min(k, s.trail.length - 1)]; pos.setXYZ(k, q[0] + Math.sin(k * 1.6 + s.spin) * .16 * (k / 9), 1.55 - k * .035, q[1]); } pos.needsUpdate = true;
-    let gone = Math.abs(s.x) > W + 1 || Math.abs(s.z) > FAR + 1;
+    if (Math.abs(s.x) > W + 1 || Math.abs(s.z) > FAR + 1) { dropShot(s); continue; }
+    if (net && s.owner === P[0]) continue;   // 我丟出去的：打中什麼由對手那邊判定
     const near = (x, z, r) => { const dx = s.x - ox, dz = s.z - oz, k = clamp(((x - ox) * dx + (z - oz) * dz) / (dx * dx + dz * dz || 1), 0, 1); return Math.hypot(ox + dx * k - x, oz + dz * k - z) < r; };
-    if (!gone) for (let j = boxes.length - 1; j >= 0; j--) { const b = boxes[j]; if (Math.sign(b.z) === s.owner.side) continue;   // 自己這側的紙箱不擋自己
-      if (near(b.x, b.z, .85)) { gone = true; b.hp -= s.gold ? 2 : 1; b.shake = .25; SFX.box(); burst(s.x, 1.2, s.z, 0xd9a25f, 6); if (b.hp <= 0) { scene.remove(b.m); boxes.splice(j, 1); burst(b.x, .8, b.z, 0xf0d29a, 18); addItem(Math.random() < .5 ? 'coffee' : 'rgb', b.x, b.z); } break; } }
-    if (!gone && state === 'play') { const p = P[1 - s.owner.i]; if (near(p.x, p.z, PR + .28)) { gone = true; SFX.hit(); burst(p.x, 1.6, p.z, 0xffffff, 10); s.owner.hits++; const twice = t - p.lastHit < 3; p.lastHit = twice ? -9 : t; p.slow = 1; if (twice) p.root = 1; damage(p, s.gold ? 20 : 12, twice ? '被線纏住' : ['正中！', '啪！', '中鼠！'][Math.random() * 3 | 0], twice ? '#ffd166' : '#fff'); if (state === 'play') taunt(s.owner); } }
-    if (gone) { scene.remove(s.m, s.cable); shots.splice(i, 1); }
+    const b = boxes.find(b => b.side !== s.owner.side && near(b.x, b.z, .85));   // 自己這側的紙箱不擋自己
+    if (b) {
+      b.hp -= s.gold ? 2 : 1; b.shake = .25; SFX.box(); burst(s.x, 1.2, s.z, 0xd9a25f, 6); dropShot(s);
+      send({ t: 'r', id: s.id, k: 'box', slot: b.slot, hp: b.hp });
+      if (b.hp <= 0) { breakBox(b); respawns.push({ side: b.side, slot: b.slot, in: 14 }); spawnItem(Math.random() < .5 ? 'coffee' : 'rgb', b.x, b.z); if (!net && s.owner === P[0]) giveBonus(b); }
+      continue;
+    }
+    if (state === 'play' && near(target.x, target.z, PR + .28)) { dropShot(s); const r = hitPlayer(s, target); send(Object.assign({ t: 'r', id: s.id }, r)); }
   }
   for (const b of boxes) { b.shake = Math.max(0, b.shake - dt); b.m.rotation.z = Math.sin(b.shake * 60) * b.shake * .5; }
-  for (let i = items.length - 1; i >= 0; i--) { const it = items[i]; it.life -= dt; it.m.rotation.y += dt * 2; it.m.position.y = .75 + Math.sin(it.life * 4) * .12; it.m.visible = it.life > 3 || Math.sin(it.life * 18) > 0; if (it.life <= 0) { scene.remove(it.m); items.splice(i, 1); } }
+  for (let i = items.length - 1; i >= 0; i--) { const it = items[i]; it.m.rotation.y += dt * (FREE.includes(it.kind) ? 2 : 1.2);
+    if (it.fly < 1) { it.fly = Math.min(1, it.fly + dt / .8); const k = it.fly; it.m.position.set(it.from.x + (it.x - it.from.x) * k, .7 + Math.sin(k * Math.PI) * 4, it.from.z + (it.z - it.from.z) * k); continue; }
+    it.life -= dt; it.m.position.set(it.x, .75 + Math.sin(it.life * 4) * .12, it.z); it.m.visible = it.life > 3 || Math.sin(it.life * 18) > 0; if (it.life <= 0) { scene.remove(it.m); items.splice(i, 1); } }
   for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; q.life -= dt; q.m.position.x += q.vx * dt; q.m.position.y += q.vy * dt; q.m.position.z += q.vz * dt; if (!q.text) { q.vy -= 18 * dt; q.m.rotation.x += dt * 9; q.m.rotation.z += dt * 7; } if (q.life <= 0) { scene.remove(q.m); parts.splice(i, 1); } }
+  if (net && state !== 'menu') netTick();
 }
+
+/* ── 連線對戰 ──
+   各自管自己：自己的位置、血量、道具、有沒有被打到都由自己這邊判定，再告訴對手。
+   對手畫面上的座標是自己的轉 180 度（x、z 取負，角度加半圈）。房主負責開局與老闆巡視。 */
+function send(m) { if (net && net.link && net.live) net.link.send(m); }
+function netTick() {
+  const now = performance.now(), p = P[0];
+  if (state === 'play' && now - net.heard > 8000) { netLost('對手沒有回應'); return; }
+  if (now - net.sent < 66) return; net.sent = now;
+  send({ t: 's', x: -p.x, z: -p.z, mx: -p.mx, mz: -p.mz, face: p.face + Math.PI, hp: p.hp, f: [p.slow, p.root, p.stun, p.coffee, p.rgb, p.snack, p.shield, p.homing, p.triple, p.freeze].map(v => Math.round(v * 100) / 100) });
+}
+const num = (v, lo, hi) => clamp(Number(v) || 0, lo, hi);
+const cleanName = v => { const n = String(v || ''); return NAMES.includes(n) ? n : '透明人'; };
+const cleanKind = v => FREE.includes(v) || Object.prototype.hasOwnProperty.call(TossShop.ITEMS, v) ? v : '';
+function onNet(m) {
+  if (!net) return;
+  net.heard = performance.now();
+  if (m.t === 'hi' && net.host) { if (net.foeId && net.foeId !== m.i) { net.link.send({ t: 'full', to: m.i }); return; } net.foeId = m.i; net.foe = cleanName(m.name); hostStart(); return; }
+  if (net.host && net.foeId && m.i !== net.foeId) { if (m.t !== 'gone') net.link.send({ t: 'full', to: m.i }); return; }
+  if (m.t === 'full' && !net.host) { netLost('這個房間已經有人在打了'); return; }
+  if (m.t === 'st' && !net.host) { net.foe = cleanName(m.name); const x = (m.boxes || []).map(v => num(v, -7, 7)); beginNet(x); return; }
+  if (m.t === 'gone') { if (net.host ? m.i === net.foeId : m.i === 0) netLost('對手離線了'); return; }
+  if (m.t === 'bye') { netLost('對手離開了'); return; }
+  if (m.t === 'again') { net.againFoe = true; if (state === 'over') $('endC').textContent = '對手想再戰一場！'; rematch(); return; }
+  if (state !== 'play' || P.length < 2) return;
+  const me = P[0], foe = P[1];
+  if (m.t === 's') { foe.tx = num(m.x, -W, W); foe.tz = num(m.z, -FAR, -NEAR); foe.mx = num(m.mx, -1, 1); foe.mz = num(m.mz, -1, 1); foe.face = num(m.face, -20, 20); const hp = num(m.hp, 0, 100); if (hp !== foe.hp) { foe.hp = hp; hud(); }
+    const f = Array.isArray(m.f) ? m.f : []; ['slow', 'root', 'stun', 'coffee', 'rgb', 'snack', 'shield', 'homing', 'triple', 'freeze'].forEach((k, i) => { foe[k] = num(f[i], 0, 20); }); }
+  else if (m.t === 'sh' && Array.isArray(m.list)) { const x = num(m.x, -W, W), z = num(m.z, -FAR, -NEAR); for (const q of m.list.slice(0, 3)) { makeShot(foe, x, z, num(q.a, -20, 20), { id: String(q.id), gold: !!m.gold, home: !!m.home }); foe.throws++; } SFX.throw(); }
+  else if (m.t === 'r') { const s = shots.find(s => s.id === m.id && s.owner === me);
+    if (m.k === 'box') { const b = boxes.find(b => b.side === -1 && b.slot === m.slot); if (s) dropShot(s); if (!b) return; b.hp = num(m.hp, -2, 3); b.shake = .25; SFX.box(); burst(b.x, 1.2, b.z, 0xd9a25f, 6); if (b.hp <= 0) { breakBox(b); giveBonus(b); } }
+    else if (['hit', 'block', 'snack'].includes(m.k)) { const shot = s || { owner: me, gold: false }; if (s) dropShot(s); showHit(shot, foe, { k: m.k, n: num(m.n, 0, 30), text: String(m.text || '').slice(0, 8), color: String(m.color || '#fff') }); } }
+  else if (m.t === 'bx') { if (!boxes.some(b => b.side === -1 && b.slot === m.slot)) addBox(-1, m.slot ? 1 : 0, num(m.x, -7, 7)); }
+  else if (m.t === 'it') { const kind = cleanKind(m.kind); if (kind) addItem(kind, num(m.x, -W, W), num(m.z, -FAR, FAR), { id: String(m.id), bought: !!m.bought, from: m.from ? { x: num(m.from.x, -W, W), z: num(m.from.z, -FAR, FAR) } : null }); }
+  else if (m.t === 'pk') { dropItem(String(m.id)); const kind = cleanKind(m.kind); if (kind) { SFX.item(); floatText(foe, '撿到' + itemName(kind), '#ffd166'); if (kind === 'snack') banner('福委時間', '對手在收零食，先別丟', 1500); } }
+  else if (m.t === 'fx' && m.k === 'freeze') chill(me);
+  else if (m.t === 'rep' && net.host) callBoss(foe);
+  else if (m.t === 'boss' && !net.host) startBoss(m.immune === 'sender' ? foe : m.immune === 'receiver' ? me : null, num(m.warn, .3, 2));
+  else if (m.t === 'imm') bossImmune = m.you ? me : foe;
+  else if (m.t === 'd') flashHit(foe, `${String(m.text || '').slice(0, 10)} -${num(m.n, 0, 30)}`, '#ffd166');
+  else if (m.t === 'end') { foe.hp = 0; hud(); finish(me, foe); }
+}
+function beginNet(xs) { net.live = true; net.againMe = net.againFoe = false; net.heard = performance.now(); start({ foe: net.foe, boxes: xs }); }
+function hostStart() { const x = [boxX(0), boxX(1), boxX(0), boxX(1)]; net.live = true; net.link.send({ t: 'st', name: CFG.who, boxes: [-x[2], -x[3], -x[0], -x[1]] }); beginNet(x); }
+function rematch() { if (net && net.host && net.againMe && net.againFoe && state === 'over') hostStart(); }
+function leaveNet() { TossNet.cancel(); if (net) { if (net.link) { net.link.send({ t: 'bye' }); net.link.close(); } net = null; } }
+function netLost(why) {
+  const playing = state === 'play', over = state === 'over';
+  if (net) { if (net.link) net.link.close(); net = null; }
+  if (over) { $('endC').textContent = why; $('againB').disabled = true; return; }
+  toMenu(); netPanel(playing ? why + '，這場不列入戰績' : why, '');
+}
+function netPanel(text, code) { $('menu').hidden = true; $('net').hidden = false; $('netT').textContent = text; $('netCode').textContent = code; $('copyB').hidden = !code; $('netX').textContent = '返回'; }
+async function goOnline(how, code) {
+  unlock(); leaveNet(); netPanel(how === 'quick' ? '正在找對手…' : how === 'create' ? '開房間中…' : '加入房間中…', '');
+  const r = await (how === 'quick' ? TossNet.quick() : how === 'create' ? TossNet.create() : TossNet.join(code));
+  if (!r) return;
+  if (r.error) { netPanel(r.error, ''); return; }
+  const mine = net = { host: r.role === 'host', me: r.role === 'host' ? 'h' : 'g', room: r.room, link: null, live: false, foe: '透明人', foeId: 0, heard: performance.now(), sent: 0 };
+  net.link = TossNet.open(r, onNet, () => { if (net === mine) netLost('連線中斷'); });
+  if (net.host) netPanel(how === 'quick' ? '等待對手加入…（房間開著，朋友按快速配對就會配到）' : '把房間碼給朋友，對方加入就開打', how === 'quick' ? '' : r.room);
+  else { netPanel('已加入房間，等房主開打…', ''); net.link.send({ t: 'hi', name: CFG.who }); }
+}
+const inviteLink = code => location.origin + location.pathname + '?room=' + code;
+$('quickB').onclick = () => goOnline('quick');
+$('createB').onclick = () => goOnline('create');
+$('joinB').onclick = () => { const c = $('code').value.trim().toUpperCase(); if (/^[A-Z0-9]{6}$/.test(c)) goOnline('join', c); else netPanel('房間碼是 6 個英文或數字', ''); };
+$('code').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('joinB').click(); });
+$('copyB').onclick = () => { const link = inviteLink($('netCode').textContent); (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(() => { $('netT').textContent = '邀請連結已複製，貼給朋友'; }).catch(() => { $('netT').textContent = link; }); };
+$('netX').onclick = toMenu;
+
 function map0(p) { p.stand.offset.set(0, 0); if (p.sp.material.map !== p.stand) { p.sp.material.map = p.stand; p.sp.material.needsUpdate = true; } }
 function draw(dt) {
   for (const p of P) {
@@ -377,7 +576,7 @@ function draw(dt) {
     map.offset.set(col, useWalk ? (st === 1 ? .5 : 0) : 0); if (p.sp.material.map !== map) { p.sp.material.map = map; p.sp.material.needsUpdate = true; }
     p.sp.scale.setScalar(1); p.sp.position.set(p.x + (p.root > 0 ? Math.sin(performance.now() / 30) * .06 : 0), p.lie ? .25 : 0, p.z);
     p.sp.rotation.set(p.lie ? -1.35 : -.22, toCam, 0); p.sp.material.color.set(p.flash > 0 ? 0xff8888 : 0xffffff); p.ring.position.set(p.x, .06, p.z); p.shade.position.set(p.x, .045, p.z);
-    $('s' + p.i).textContent = [p.stun > 0 && '被老闆唸', p.root > 0 && '線纏住', p.coffee > 0 && '咖啡 ' + Math.ceil(p.coffee) + 's', p.rgb > 0 && '電競×' + p.rgb].filter(Boolean).join('・');
+    $('s' + p.i).textContent = [p.stun > 0 && '被老闆唸', p.root > 0 && '線纏住', p.snack > 0 && '零食 ' + Math.ceil(p.snack) + 's', p.shield > 0 && '護盾×' + p.shield, p.homing > 0 && '追蹤×' + p.homing, p.triple > 0 && '三連×' + p.triple, p.freeze > 0 && '凍僵', p.coffee > 0 && '咖啡 ' + Math.ceil(p.coffee) + 's', p.rgb > 0 && '電競×' + p.rgb].filter(Boolean).join('・');
   }
   drawAim(dt); drawBoss();
   for (const m of motes) { m.position.y += dt * .22; m.position.x += Math.sin(performance.now() / 900 + m.position.z) * dt * .18; if (m.position.y > 5.2) m.position.y = .4; }
@@ -414,42 +613,58 @@ function musicPills() { const box = $('music'); box.innerHTML = ''; [['管弦', 
 function pills() { const box = $('diff'); box.innerHTML = ''; ['簡單', '普通', '困難'].forEach((l, v) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pill' + (CFG.diff === v ? ' on' : ''); b.textContent = l; b.onclick = () => { CFG.diff = v; save(); pills(); }; box.appendChild(b); }); }
 document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const [k, d] = b.dataset.s.split(','); CFG[k] = NAMES[(NAMES.indexOf(CFG[k]) + Number(d) + NAMES.length) % NAMES.length]; save(); drawPicks(); });
 document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { const n = CFG[b.dataset.v]; CFG.voices = Object.assign({}, CFG.voices, { [n]: sexOf(n) === 'f' ? 'm' : 'f' }); save(); drawPicks(); unlock(); setTimeout(() => voice('back', n), 250); });
-$('startB').onclick = $('againB').onclick = start; $('backB').onclick = $('menuB').onclick = toMenu;
+$('startB').onclick = startBot; $('againB').onclick = () => { if (!net) { startBot(); return; } net.againMe = true; send({ t: 'again' }); $('againB').disabled = true; $('endC').textContent = '等對手答應…'; rematch(); }; $('backB').onclick = $('menuB').onclick = toMenu;
+function drawShop() {
+  const st = TossShop.state, box = $('slist'), logged = TossShop.logged(); box.textContent = '';
+  $('snote').textContent = !logged ? '道具和數量存在雲端帳號：請先登入設計需求系統' : !st.loaded ? (st.error || '讀取中…') : `遊戲幣 ${st.balance.toLocaleString('en-US')}・上場最多帶 ${st.loadMax} 種${st.error ? '・' + st.error : ''}`;
+  const el = (to, tag, text, cls) => { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; to.appendChild(n); return n; };
+  for (const [id, it] of Object.entries(TossShop.ITEMS)) {
+    const price = st.prices[id], have = st.stock[id] || 0, on = st.load.includes(id), row = el(box, 'div', '', 'it');
+    el(row, 'i').style.background = '#' + it.c.toString(16).padStart(6, '0');
+    const mid = el(row, 'div'); el(mid, 'b', `${it.n}　持有 ${have}`); el(mid, 'small', it.d);
+    const btns = el(row, 'div', '', 'btns');
+    for (const q of [1, 5]) { const b = el(btns, 'button', price ? `買 ${q} 個 ${price * q}` : `買 ${q} 個`, 'pill'); b.type = 'button'; b.disabled = !st.loaded || st.busy || !price || st.balance < price * q; b.onclick = () => TossShop.buy(id, q); }
+    const b = el(btns, 'button', on ? '帶上場 ✓' : '帶上場', 'pill' + (on ? ' on' : '')); b.type = 'button'; b.disabled = !st.loaded || st.busy || (!on && st.load.length >= st.loadMax); b.onclick = () => TossShop.toggle(id);
+  }
+}
+TossShop.onChange(() => { if (!$('shop').hidden) drawShop(); drawBag(); });
+$('shopB').onclick = () => { $('shop').hidden = false; drawShop(); TossShop.refresh(); }; $('shopX').onclick = () => { $('shop').hidden = true; };
 const muteLabel = () => { $('muteB').textContent = CFG.mute ? '聲音關' : '聲音開'; };
 $('muteB').onclick = e => { CFG.mute = !CFG.mute; save(); muteLabel(); bgmSync(); e.currentTarget.blur(); };
-if (/[?&]embed=1/.test(location.search)) { $('exitB').hidden = false; $('exitB').onclick = () => { try { parent.postMessage({ type: 'expeditionExit' }, location.origin); } catch (e) {} }; }
-/* ── 戰績與排行榜：登入帳號上雲端榜；這台裝置另外留一份自己的紀錄 ── */
-const RANK_API = 'https://machi-design-api.machi-chen.workers.dev/api', REC_KEY = 'mouseTossRecV1', DIFF_NAMES = ['簡單', '普通', '困難'];
-const TOKEN = () => { try { if (localStorage.getItem('designRequestEditorLoggedOut') === '1') return ''; const h = JSON.parse(localStorage.getItem('pixelViewerHandoff') || 'null'); if (h && h.token && Date.now() - Number(h.at) < 86400000) return h.token; return localStorage.getItem('designRequestEditorToken') || sessionStorage.getItem('designRequestEditorToken') || ''; } catch (e) { return ''; } };
-const mine = () => { const r = { games: 0, wins: 0, throws: 0, hits: 0, incoming: 0, taken: 0, caught: 0, streak: 0, bestStreak: 0, fastest: 0, fastestDiff: 0 }; try { Object.assign(r, JSON.parse(localStorage.getItem(REC_KEY) || '{}')); } catch (e) {} return r; };
+/* 離開：元宇宙裡開的就回辦公室，直接開網址就回網站首頁 */
+$('exitB').hidden = false; $('exitB').onclick = $('leaveB').onclick = () => { if (/[?&]embed=1/.test(location.search) && parent !== window) { try { parent.postMessage({ type: 'expeditionExit' }, location.origin); } catch (e) {} } else location.href = '../'; };
+/* ── 戰績與排行榜：只存在雲端帳號（要登入），這台裝置不另外留紀錄 ── */
+const RANK_API = (/^(localhost|127[.]0[.]0[.]1)$/.test(location.hostname) && Q.get('api')) || 'https://machi-design-api.machi-chen.workers.dev/api', DIFF_NAMES = ['簡單', '普通', '困難'];
+try { localStorage.removeItem('mouseTossRecV1'); } catch (e) {}
+const TOKEN = () => GameGold.token();
 const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
 const post = body => fetch(RANK_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(Object.assign({ action: 'mouseTossRank', token: TOKEN() }, body)), cache: 'no-store', signal: AbortSignal.timeout(10000) }).then(r => r.json());
 let sending = Promise.resolve();
 function record(win) {
-  const me = P[0], foe = P[1], seconds = clamp(Math.round(t), 3, 900);
-  const m = { op: 'save', matchId: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), win, diff: CFG.diff, seconds, throws: me.throws, hits: Math.min(me.hits, me.throws), incoming: foe.throws, taken: Math.min(foe.hits, foe.throws), caught: me.busted };
-  const r = mine(), faster = win && (!r.fastest || seconds < r.fastest);
-  r.games++; if (win) r.wins++; for (const k of ['throws', 'hits', 'incoming', 'taken', 'caught']) r[k] += m[k]; r.streak = win ? r.streak + 1 : 0; r.bestStreak = Math.max(r.bestStreak, r.streak); if (faster) { r.fastest = seconds; r.fastestDiff = m.diff; }
-  try { localStorage.setItem(REC_KEY, JSON.stringify(r)); } catch (e) {}
-  $('endR').textContent = `命中 ${m.hits}/${m.throws}（${pct(m.hits, m.throws)}）・閃掉 ${m.incoming - m.taken}/${m.incoming}・被老闆抓 ${m.caught} 次${faster ? '・刷新最快下班！' : ''}`;
+  const me = P[0], foe = P[1], seconds = clamp(Math.round(t), 3, 900), online = !!net;
+  const m = { op: 'save', matchId: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), online, win, diff: online ? 1 : CFG.diff, seconds, throws: me.throws, hits: Math.min(me.hits, me.throws), incoming: foe.throws, taken: Math.min(foe.hits, foe.throws), caught: me.busted };
+  $('endR').textContent = `命中 ${m.hits}/${m.throws}（${pct(m.hits, m.throws)}）・閃掉 ${m.incoming - m.taken}/${m.incoming}・被老闆抓 ${m.caught} 次`;
   const say = text => { $('endC').textContent = text; };
-  if (!TOKEN()) { say('登入設計需求系統後，戰績才會上榜、也能領遊戲幣（這台裝置的紀錄照存）'); return; }
+  if (!TOKEN()) { say('沒有登入：這場不會留下紀錄。登入設計需求系統後，戰績會上榜、也能領遊戲幣'); return; }
   say('戰績送出中…');
-  sending = post(m).then(j => { if (j.ok && window.GameGold) GameGold.show(j.gold); say(j.ok ? '已記入戰績榜' : '沒有記入戰績榜：' + (j.error || '請稍後再試')); }).catch(() => say('戰績榜暫時連不上，這場只存在這台裝置'));
+  const attempt = left => post(m).then(j => { if (j.ok) GameGold.show(j.gold); say(j.ok ? '已記入雲端戰績榜' : '沒有記入戰績榜：' + (j.error || '請稍後再試')); TossShop.refresh(); })
+    .catch(() => { if (left) { say('連線不穩，戰績重送中…'); return new Promise(r => setTimeout(r, 4000)).then(() => attempt(left - 1)); } say('雲端暫時連不上，這場沒有記到'); });
+  sending = attempt(3);
 }
 const BOARDS = [
   ['勝場', r => r.games > 0, (a, b) => b.wins - a.wins || a.games - b.games, r => r.wins + ' 勝', r => `${r.games} 場・最長 ${r.bestStreak} 連勝`, ''],
+  ['連線勝場', r => r.pvp > 0, (a, b) => b.pvpWins - a.pvpWins || a.pvp - b.pvp, r => r.pvpWins + ' 勝', r => `連線 ${r.pvp} 場`, '只算和同事連線對戰'],
   ['最準', r => r.throws >= 20, (a, b) => b.hits / b.throws - a.hits / a.throws || b.throws - a.throws, r => pct(r.hits, r.throws), r => `丟 ${r.throws} 中 ${r.hits}`, '累計丟滿 20 次才列入'],
   ['最會閃', r => r.incoming >= 20, (a, b) => a.taken / a.incoming - b.taken / b.incoming || b.incoming - a.incoming, r => pct(r.incoming - r.taken, r.incoming), r => `被丟 ${r.incoming} 次、中 ${r.taken} 次`, '累計被丟滿 20 次才列入'],
   ['老闆抓最多', r => r.caught > 0, (a, b) => b.caught - a.caught || a.games - b.games, r => r.caught + ' 次', r => `${r.games} 場`, ''],
-  ['最快下班', r => r.fastest > 0, (a, b) => a.fastest - b.fastest || b.fastestDiff - a.fastestDiff, r => r.fastest + ' 秒', r => `${DIFF_NAMES[r.fastestDiff]}難度`, '最快打贏一場的時間']
+  ['最快下班', r => r.fastest > 0, (a, b) => a.fastest - b.fastest || b.fastestDiff - a.fastestDiff, r => r.fastest + ' 秒', r => `${DIFF_NAMES[r.fastestDiff]}難度`, '最快打贏電腦一場的時間']
 ];
 let board = null, tab = 0;
 function drawRank() {
   const [, keep, order, value, sub, rule] = BOARDS[tab], box = $('rlist'); box.textContent = '';
   [...$('rtabs').children].forEach((b, i) => b.classList.toggle('on', i === tab));
-  const r = mine();
-  $('rme').textContent = r.games ? `這台裝置：${r.games} 場 ${r.wins} 勝・命中 ${pct(r.hits, r.throws)}・閃躲 ${pct(r.incoming - r.taken, r.incoming)}・被抓 ${r.caught} 次${r.fastest ? '・最快 ' + r.fastest + ' 秒' : ''}` : '這台裝置還沒有紀錄';
+  const r = board && board.rows && board.rows.find(x => x.name === board.me);
+  $('rme').textContent = !TOKEN() ? '沒有登入：不會留下紀錄' : !board || board.failed ? '' : r ? `我的雲端紀錄：${r.games} 場 ${r.wins} 勝・命中 ${pct(r.hits, r.throws)}・閃躲 ${pct(r.incoming - r.taken, r.incoming)}・被抓 ${r.caught} 次${r.pvp ? `・連線 ${r.pvp} 場 ${r.pvpWins} 勝` : ''}${r.fastest ? '・最快 ' + r.fastest + ' 秒' : ''}` : '我的雲端紀錄：還沒有';
   if (!board) { $('rnote').textContent = '讀取中…'; return; }
   if (board.failed) { $('rnote').textContent = '戰績榜暫時連不上'; return; }
   $('rnote').textContent = [rule, TOKEN() ? '' : '登入設計需求系統後的戰績才會上榜'].filter(Boolean).join('・');
@@ -465,8 +680,8 @@ function drawRank() {
 function openRank() { board = null; $('rank').hidden = false; drawRank(); sending.then(() => post({ op: 'list' })).then(j => { board = j.ok ? j : { failed: true }; drawRank(); }).catch(() => { board = { failed: true }; drawRank(); }); }
 BOARDS.forEach(([label], i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pill'; b.textContent = label; b.onclick = () => { tab = i; drawRank(); }; $('rtabs').appendChild(b); });
 $('rankB').onclick = $('rankB2').onclick = openRank; $('rankX').onclick = () => { $('rank').hidden = true; };
-muteLabel(); musicPills(); pills(); drawPicks(); ready.then(() => { if (!NAMES.includes(CFG.who)) CFG.who = 'Machi'; if (!NAMES.includes(CFG.foe)) CFG.foe = 'Anna'; drawPicks(); }); resize(); requestAnimationFrame(frame);
-if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') window.TOSS = { sim, start, shoot, get P() { return P; }, get state() { return state; }, set bossT(v) { bossT = v; }, set t(v) { t = v; } };
+muteLabel(); musicPills(); pills(); drawPicks(); TossShop.refresh(); ready.then(() => { if (!NAMES.includes(CFG.who)) CFG.who = 'Machi'; if (!NAMES.includes(CFG.foe)) CFG.foe = 'Anna'; drawPicks(); const room = String(Q.get('room') || '').toUpperCase(); if (/^[A-Z0-9]{6}$/.test(room)) goOnline('join', room); }); resize(); requestAnimationFrame(frame);
+if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') window.TOSS = { sim, start: startBot, shoot, addItem, spawnItem, applyItem, get P() { return P; }, get state() { return state; }, get net() { return net; }, get items() { return items; }, get boxes() { return boxes; }, get shots() { return shots; }, get boss() { return bossPhase; }, set bossT(v) { bossT = v; }, set t(v) { t = v; } };
 })();
 </script>
 </body>

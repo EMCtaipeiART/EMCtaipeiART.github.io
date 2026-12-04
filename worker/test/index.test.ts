@@ -6199,6 +6199,31 @@ describe('辦公室丟鼠大賽戰績榜', () => {
   });
 });
 
+describe('辦公室丟鼠大賽道具商店與連線戰績', () => {
+  it('buys with game gold, spends one per use and never charges a request twice', async () => {
+    expect(await api({ action: 'mouseTossShop' })).toMatchObject({ ok: false, reason: 'TOKEN_EXPIRED' });
+    const token = await login();
+    const shop = (body: Record<string, unknown>) => api({ action: 'mouseTossShop', token, ...body });
+    expect(await shop({ op: 'buy', item: 'snack', qty: 1, requestId: 'r0' })).toMatchObject({ ok: false, error: '遊戲幣不夠', balance: 0 });
+    await api({ action: 'gameGold', op: 'sync', game: 'merge', batch: 'zzzzzz1', earn: 0, spend: 0, first: 1000, token });
+    expect(await shop({ op: 'buy', item: 'snack', qty: 3, requestId: 'r1' })).toMatchObject({ ok: true, balance: 550, stock: { snack: 3 }, load: ['snack'] });
+    expect(await shop({ op: 'buy', item: 'snack', qty: 3, requestId: 'r1' })).toMatchObject({ ok: true, balance: 550, stock: { snack: 3 } });
+    expect(await shop({ op: 'buy', item: 'nope', qty: 1, requestId: 'r2' })).toMatchObject({ ok: false });
+    expect(await shop({ op: 'use', item: 'snack', useId: 'u1' })).toMatchObject({ ok: true, stock: { snack: 2 } });
+    expect(await shop({ op: 'use', item: 'snack', useId: 'u1' })).toMatchObject({ ok: true, stock: { snack: 2 } });
+    expect(await shop({ op: 'use', item: 'shield', useId: 'u2' })).toMatchObject({ ok: false });
+    expect(await shop({ op: 'equip', load: ['snack', 'shield', 'homing', 'triple'] })).toMatchObject({ ok: false });
+    expect(await shop({ op: 'equip', load: ['shield'] })).toMatchObject({ ok: true, load: ['shield'] });
+    expect(await shop({ op: 'status' })).toMatchObject({ ok: true, balance: 550, stock: { snack: 2 }, prices: { snack: 150 } });
+  });
+  it('counts online matches separately and keeps 最快下班 for computer matches', async () => {
+    const token = await login();
+    const save = await api({ action: 'mouseTossRank', op: 'save', online: true, matchId: 'n1', win: true, diff: 1, seconds: 30, throws: 10, hits: 5, incoming: 8, taken: 2, caught: 0, token });
+    expect(save).toMatchObject({ ok: true, gold: { awarded: 300 } });
+    expect((save as { rows: unknown[] }).rows[0]).toMatchObject({ games: 1, pvp: 1, pvpWins: 1, fastest: 0 });
+  });
+});
+
 describe('遊戲幣', () => {
   it('needs a login, pays duel/soccer once per match, and shares one wallet with 丟鼠大賽 and 出氣擂台', async () => {
     expect(await api({ action: 'gameGold' })).toMatchObject({ ok: false, reason: 'TOKEN_EXPIRED' });

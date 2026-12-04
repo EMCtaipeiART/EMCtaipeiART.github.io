@@ -293,7 +293,7 @@ html.fsm #endO .lb{max-height:30vh;overflow:auto}
       <button class="pk off" id="pauseB" type="button">暫停</button>
       <button class="pk off" id="muteB" type="button">音效：開</button>
       <button class="pk off" id="musicB" type="button">音樂：開</button>
-      <button class="pk" id="exitB" type="button" hidden>離開倉庫</button>
+      <button class="pk" id="exitB" type="button" hidden>離開</button>
     </div>
   </header>
 
@@ -1905,7 +1905,8 @@ addEventListener('keydown', e => { if (e.target.closest && e.target.closest('inp
 addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.type === 'expKey') onKey(String(e.data.key), () => {}); });   // 元宇宙外層轉進來的按鍵（iframe 沒有焦點時）
 addEventListener('pointerdown', () => { try { window.focus(); } catch (e) {} });
 window.__game = { get S() { return S; }, Core, ult, doDeliver, get gl3d() { return { renderer, scene, camera, THREE }; } };
-if (/[?&]embed=1/.test(location.search)) { $('exitB').hidden = false; $('exitB').onclick = () => { try { parent.postMessage({ type: 'expeditionExit' }, location.origin); } catch (e) {} }; }
+/* 離開：元宇宙裡開的就回辦公室，直接開網址就回網站首頁 */
+$('exitB').hidden = false; $('exitB').onclick = () => { if (/[?&]embed=1/.test(location.search) && parent !== window) { try { parent.postMessage({ type: 'expeditionExit' }, location.origin); } catch (e) {} } else location.href = '../'; };
 $('tutB').addEventListener('click', () => begin('tutorial', { thenCamp: false})); $('campB').addEventListener('click', () => (!tutDone() && !loadCamp()) ? begin('tutorial', { thenCamp: true }) : startCamp(false)); $('newCampB').addEventListener('click', () => startCamp(true)); $('freeB').addEventListener('click', () => { const e = $('stageList'); e.hidden = !e.hidden; });
 fillColl();
 try { init3d(); requestAnimationFrame(loop); } catch (err) { $('tip').textContent = '這個瀏覽器無法啟動 3D 繪圖（WebGL），請換一個瀏覽器開啟。'; console.error(err); }

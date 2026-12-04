@@ -17,8 +17,9 @@ const taipeiDay = (t: number) => new Date(t + 8 * 3600_000).toISOString().slice(
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /** 各遊戲一場可以領多少。數值要調整都在這裡。 */
-export function goldFor(game: string, data: { win?: boolean; diff?: number; score?: number }): number {
+export function goldFor(game: string, data: { win?: boolean; diff?: number; score?: number; online?: boolean }): number {
   const score = Number(data.score) || 0;
+  if (game === 'toss' && data.online) return data.win ? 300 : 80;
   if (game === 'toss') return data.win ? [200, 300, 450][Number(data.diff)] ?? 300 : 50;
   if (game === 'duel' || game === 'soccer') return data.win ? 300 : 80;
   if (game === 'hoops' || game === 'deadline' || game === 'deadline2') return score < 100 ? 0 : clamp(Math.round(score / 10), 50, 400);

@@ -219,7 +219,8 @@ const saveCfg = () => { try { localStorage.setItem('soccerCfgV1', JSON.stringify
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const touch = matchMedia('(pointer:coarse)').matches, embed = /[?&]embed=1/.test(location.search);
 try { const mm = Q.get('me'); if (mm && LOCAL_NAMES.includes(mm)) CFG.who = mm; } catch (e) {}
-const leave = () => { try { parent.postMessage({ type: 'expeditionExit' }, location.origin); } catch (e) {} };
+/* 離開：元宇宙裡開的就回辦公室，直接開網址就回網站首頁 */
+const leave = () => { if (/[?&]embed=1/.test(location.search) && parent !== window) { try { parent.postMessage({ type: 'expeditionExit' }, location.origin); } catch (e) {} } else location.href = '../'; };
 
 // ───────── 音效 ─────────
 let AC = null;
@@ -582,7 +583,7 @@ function drawHead() {
 const stepWho = d => { const i = LOCAL_NAMES.indexOf(CFG.who); CFG.who = LOCAL_NAMES[(i + d + LOCAL_NAMES.length) % LOCAL_NAMES.length]; saveCfg(); drawHead(); };
 $('prev').onclick = () => stepWho(-1); $('next').onclick = () => stepWho(1); $('startB').onclick = startMatch; drawHead(); cloudReady.then(drawHead);
 
-if (embed) { $('exitB').hidden = false; $('exitB2').hidden = false; $('exitB').onclick = $('exitB2').onclick = leave; }
+$('exitB').hidden = false; $('exitB2').hidden = false; $('exitB').onclick = $('exitB2').onclick = leave;
 resize(); requestAnimationFrame(frame);
 if (Q.get('debug') === '1') window.SOCCER = { sim, get ball() { return ball; }, get players() { return players; }, get me() { return me; }, get state() { return state; }, set state(v) { state = v; }, get score() { return score; }, CFG, startMatch, goal, get time() { return time; }, set time(v) { time = v; } };
 })();

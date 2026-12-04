@@ -359,7 +359,8 @@ function syncTheme(t) { t = t || siteTheme(); if (t) document.documentElement.se
 addEventListener('storage', e => { if (e.key === SITE_THEME_KEY) syncTheme(); });
 addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.type === 'pixelOfficeTheme' && (e.data.theme === 'dark' || e.data.theme === 'light')) syncTheme(e.data.theme); });
 const embed = /[?&]embed=1/.test(location.search);
-if (embed) { $('exitB').hidden = false; $('exitB').onclick = () => { try { parent.postMessage({ type: 'expeditionExit' }, location.origin); } catch (e) {} }; }
+/* 離開：元宇宙裡開的就回辦公室，直接開網址就回網站首頁 */
+$('exitB').hidden = false; $('exitB').onclick = () => { if (/[?&]embed=1/.test(location.search) && parent !== window) { try { parent.postMessage({ type: 'expeditionExit' }, location.origin); } catch (e) {} } else location.href = '../'; };
 const Q = new URLSearchParams(location.search);
 const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
 

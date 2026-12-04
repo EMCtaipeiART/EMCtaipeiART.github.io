@@ -24,7 +24,7 @@ import { commitGitHubDatabase, loadGitHubDatabase, loadGitHubDatabaseAtCommit, l
 import { auditActor, diffAudit, maskRecipients, type AuditEntry } from './audit';
 import { DUTY_ATTENDEES, DUTY_ERIC_EMAIL, DUTY_ROOM_EMAIL, dutyEventBody, dutyMeetings, dutyMonthKey, dutyOf, isDutyName, type DutyMeeting, type DutyOverrides } from './duty';
 import { syncGold, goldFor, goldResult, goldWalletKey, grantGold, readWallet, type GameGoldResult, type GameGoldWallet } from './game-gold';
-import { addMouseTossMatch, MOUSE_TOSS_KEY, mouseTossRows, type MouseTossBoard } from './mouse-toss';
+import { addMouseTossMatch, buyTossItem, equipTossItems, MOUSE_TOSS_KEY, mouseTossRows, readBag, tossBagKey, TOSS_LOAD_MAX, TOSS_PRICES, useTossItem, type MouseTossBoard, type TossBag } from './mouse-toss';
 import { importBoxKey, isSealed, openText, sealText } from './secure-box';
 import { assignCsvUrl, seedAssignments, type Assignment } from './assignments';
 import { NOTEBOOK_SEED_TABS, notebookCsvUrl, parseCsv, seedFromGrids, trimGrid, type NotebookField, type NotebookItem } from './notebook';
@@ -3795,6 +3795,27 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     return { ok: true, action, ...goldResult(wallet, awarded) };
   }
 
+  /** 丟鼠大賽道具：背包只存在雲端，要登入。op：status／buy／use／equip。 */
+  private async mouseTossShop(payload: ApiPayload): Promise<ApiResult> {
+    const action = 'mouseTossShop';
+    const holder = await this.minigameViewer(sessionToken(payload));
+    if (!holder) return { ok: false, action, error: '請先登入後才能使用道具商店', reason: 'TOKEN_EXPIRED' };
+    const bagKey = tossBagKey(holder), walletKey = goldWalletKey(holder), op = text(payload.op);
+    const bag = readBag(await this.ctx.storage.get<TossBag>(bagKey));
+    const wallet = readWallet(await this.ctx.storage.get<GameGoldWallet>(walletKey), Date.now());
+    let error = '';
+    if (op === 'buy') {
+      const before = wallet.balance;
+      error = buyTossItem(bag, wallet, text(payload.item), Number(payload.qty), text(payload.requestId).slice(0, 40));
+      if (wallet.balance !== before) wallet.log = [...wallet.log, { at: Date.now(), game: 'toss:買道具', amount: wallet.balance - before }].slice(-50);
+      if (!error) await this.ctx.storage.put<unknown>({ [bagKey]: bag, [walletKey]: wallet });
+    } else if (op === 'use' || op === 'equip') {
+      error = op === 'use' ? useTossItem(bag, text(payload.item), text(payload.useId).slice(0, 40)) : equipTossItems(bag, payload.load);
+      if (!error) await this.ctx.storage.put(bagKey, bag);
+    }
+    return { ok: !error, action, ...(error ? { error } : {}), stock: bag.stock, load: bag.load, balance: wallet.balance, prices: TOSS_PRICES, loadMax: TOSS_LOAD_MAX };
+  }
+
   async minigameViewer(token: string): Promise<string> {
     if (!token) return '';
     try {
@@ -6268,6 +6289,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         return { ok: true, action, items: await this.ventArenaTop(), ...(gold ? { gold } : {}) };
       }
       if (action === 'gameGold') return await this.gameGold(payload);
+      if (action === 'mouseTossShop') return await this.mouseTossShop(payload);
       /* 辦公室丟鼠大賽戰績榜：所有人讀得到；只有登入帳號送得出戰績，名字取自登入身分。 */
       if (action === 'mouseTossRank') {
         const session = await this.sessionFor(payload);
@@ -6279,7 +6301,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
           const error = addMouseTossMatch(board, user, payload, Date.now());
           if (error) return { ok: false, action, error };
           await this.ctx.storage.put(MOUSE_TOSS_KEY, board);
-          gold = await this.gameGoldGrant(await this.minigameViewer(sessionToken(payload)), 'toss', goldFor('toss', { win: payload.win === true, diff: Number(payload.diff) }), 'toss:' + text(payload.matchId).slice(0, 40));
+          gold = await this.gameGoldGrant(await this.minigameViewer(sessionToken(payload)), 'toss', goldFor('toss', { win: payload.win === true, diff: Number(payload.diff), online: payload.online === true }), 'toss:' + text(payload.matchId).slice(0, 40));
         }
         let hidden: string[] = [];
         try { hidden = hiddenPeopleNames((await this.snapshot()).database); } catch { /* 讀不到就不隱藏 */ }
