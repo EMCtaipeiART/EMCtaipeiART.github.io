@@ -1210,16 +1210,16 @@ const tierOf = sum => { let t = 0; for (let i = 0; i < TIERS.length; i++) if (su
 /* 辦公椅：能力只看椅子（百分比加成），和角色無關。p＝商店價格（遊戲幣），0 是一開始就有 */
 const CHAIRS = [
   { id: 'mesh', n: '網背主管椅', d: '集氣快，起步慢一點', p: 0, c: 0x5b6cff, fV: 0, fA: -.07, fT: .02, fQ: .22, fH: 0 },
-  { id: 'race', n: '電競椅', d: '極速高，轉向比較鈍', p: 0, c: 0xe8307a, fV: .05, fA: -.02, fT: -.07, fQ: 0, fH: 0 },
-  { id: 'shell', n: '圓背事務椅', d: '起步快、轉彎靈活，極速較低', p: 0, c: 0x19b36b, fV: -.03, fA: .16, fT: .08, fQ: -.06, fH: 0 },
-  { id: 'folding', n: '摺疊鐵椅', d: '輕到起步飛快，但很怕被干擾', p: 1200, c: 0x9aa7b8, fV: -.02, fA: .22, fT: .03, fQ: 0, fH: -.2 },
-  { id: 'stool', n: '吧檯高腳椅', d: '轉向最靈活，極速偏低', p: 1800, c: 0xff7a1a, fV: -.045, fA: .07, fT: .17, fQ: .03, fH: 0 },
-  { id: 'ball', n: '瑜珈球椅', d: '彈來彈去超會集氣，一撞就暈', p: 2400, c: 0x2fd0d0, fV: 0, fA: -.02, fT: .1, fQ: .32, fH: -.25 },
-  { id: 'wood', n: '實木會議椅', d: '穩重耐撞，被干擾很快恢復', p: 3000, c: 0xb4763c, fV: .025, fA: -.02, fT: 0, fQ: .07, fH: .5 },
-  { id: 'sofa', n: '老闆皮沙發', d: '極速與抗干擾兼具，轉彎吃力', p: 4500, c: 0x7a3b2a, fV: .075, fA: -.03, fT: -.07, fQ: .09, fH: .35 },
-  { id: 'massage', n: '全自動按摩椅', d: '放鬆集氣又抗干擾，起步慢', p: 6000, c: 0x6b4bd6, fV: .015, fA: -.05, fT: .02, fQ: .24, fH: .7, fR: .05 },
-  { id: 'rocket', n: '噴射引擎椅', d: '極速與加速都猛，需要抓好彎道', p: 8000, c: 0xff3b30, fV: .08, fA: .15, fT: -.04, fQ: .03, fH: 0 },
-  { id: 'throne', n: '黃金王座', d: '樣樣都強的傳說之椅', p: 12000, c: 0xffc400, fV: .065, fA: .09, fT: .05, fQ: .16, fH: .3, fR: .06 }
+  { id: 'race', n: '電競椅', d: '極速高，轉向比較鈍', p: 2500, c: 0xe8307a, fV: .05, fA: -.02, fT: -.07, fQ: 0, fH: 0 },
+  { id: 'shell', n: '圓背事務椅', d: '起步快、轉彎靈活，極速較低', p: 2500, c: 0x19b36b, fV: -.03, fA: .16, fT: .08, fQ: -.06, fH: 0 },
+  { id: 'folding', n: '摺疊鐵椅', d: '輕到起步飛快，但很怕被干擾', p: 5000, c: 0x9aa7b8, fV: -.02, fA: .22, fT: .03, fQ: 0, fH: -.2 },
+  { id: 'stool', n: '吧檯高腳椅', d: '轉向最靈活，極速偏低', p: 7000, c: 0xff7a1a, fV: -.045, fA: .07, fT: .17, fQ: .03, fH: 0 },
+  { id: 'ball', n: '瑜珈球椅', d: '彈來彈去超會集氣，一撞就暈', p: 9000, c: 0x2fd0d0, fV: 0, fA: -.02, fT: .1, fQ: .32, fH: -.25 },
+  { id: 'wood', n: '實木會議椅', d: '穩重耐撞，被干擾很快恢復', p: 12000, c: 0xb4763c, fV: .025, fA: -.02, fT: 0, fQ: .07, fH: .5 },
+  { id: 'sofa', n: '老闆皮沙發', d: '極速與抗干擾兼具，轉彎吃力', p: 18000, c: 0x7a3b2a, fV: .075, fA: -.03, fT: -.07, fQ: .09, fH: .35 },
+  { id: 'massage', n: '全自動按摩椅', d: '放鬆集氣又抗干擾，起步慢', p: 25000, c: 0x6b4bd6, fV: .015, fA: -.05, fT: .02, fQ: .24, fH: .7, fR: .05 },
+  { id: 'rocket', n: '噴射引擎椅', d: '極速與加速都猛，需要抓好彎道', p: 35000, c: 0xff3b30, fV: .08, fA: .15, fT: -.04, fQ: .03, fH: 0 },
+  { id: 'throne', n: '黃金王座', d: '樣樣都強的傳說之椅', p: 50000, c: 0xffc400, fV: .065, fA: .09, fT: .05, fQ: .16, fH: .3, fR: .06 }
 ];
 const BASIC_CHAIRS = CHAIRS.filter(c => !c.p).map(c => c.id);
 const chairOf = id => CHAIRS.find(c => c.id === id) || CHAIRS[0];
@@ -1691,10 +1691,10 @@ const starGoal = laps => 7000 * laps;
 function goStage(i, extra) { CFG.stage = i; try { localStorage.setItem('kartCfgV1', JSON.stringify(CFG)); } catch (e) {} const u = new URL(location.href); u.searchParams.delete('stage'); u.searchParams.delete('room'); for (const k in extra || {}) u.searchParams.set(k, extra[k]); location.replace(u.href); }
 const OLD_ITEMS = { coffee: 30, stapler: 40, bubble: 50, clip: 50, bomb: 70, bowl: 70, mega: 200 };   // 道具已取消：庫存照原價退回
 const SKINS = [{ id: 'def', n: '原廠色', d: '椅子原本的顏色', c: null, p: 0 },
-  { id: 'copper', n: '銅色', d: '金屬・骨架一起換', c: 0xb5652f, p: 400 }, { id: 'silver', n: '銀色', d: '金屬・骨架一起換', c: 0xc3c8d2, p: 600 }, { id: 'gold', n: '金色', d: '金屬・骨架一起換', c: 0xe0a91c, p: 900 }, { id: 'rosegold', n: '玫瑰金', d: '金屬・骨架一起換', c: 0xe7a197, p: 800 },
-  { id: 'neon', n: '霓虹綠', d: '會發光', c: 0x7dff2b, p: 700 }, { id: 'neonpink', n: '霓虹粉', d: '會發光', c: 0xff2bd6, p: 700 }, { id: 'neonblue', n: '霓虹藍', d: '會發光', c: 0x22e6ff, p: 700 },
-  { id: 'magenta', n: '紫紅', d: '亮面烤漆', c: 0x8a1466, p: 500 },
-  { id: 'mint', n: '薄荷綠', d: '烤漆', c: 0x3de0b0, p: 250 }, { id: 'sakura', n: '櫻花粉', d: '烤漆', c: 0xff9ccf, p: 250 }, { id: 'violet', n: '夢幻紫', d: '烤漆', c: 0xb06bff, p: 300 }, { id: 'ink', n: '黑曜', d: '烤漆', c: 0x1b1b24, p: 300 }, { id: 'flame', n: '火焰橘', d: '烤漆', c: 0xff4a1a, p: 350 }];
+  { id: 'copper', n: '銅色', d: '金屬・骨架一起換', c: 0xb5652f, p: 4000 }, { id: 'silver', n: '銀色', d: '金屬・骨架一起換', c: 0xc3c8d2, p: 6000 }, { id: 'gold', n: '金色', d: '金屬・骨架一起換', c: 0xe0a91c, p: 10000 }, { id: 'rosegold', n: '玫瑰金', d: '金屬・骨架一起換', c: 0xe7a197, p: 8000 },
+  { id: 'neon', n: '霓虹綠', d: '會發光', c: 0x7dff2b, p: 7000 }, { id: 'neonpink', n: '霓虹粉', d: '會發光', c: 0xff2bd6, p: 7000 }, { id: 'neonblue', n: '霓虹藍', d: '會發光', c: 0x22e6ff, p: 7000 },
+  { id: 'magenta', n: '紫紅', d: '亮面烤漆', c: 0x8a1466, p: 3000 },
+  { id: 'mint', n: '薄荷綠', d: '烤漆', c: 0x3de0b0, p: 1500 }, { id: 'sakura', n: '櫻花粉', d: '烤漆', c: 0xff9ccf, p: 1500 }, { id: 'violet', n: '夢幻紫', d: '烤漆', c: 0xb06bff, p: 2000 }, { id: 'ink', n: '黑曜', d: '烤漆', c: 0x1b1b24, p: 2000 }, { id: 'flame', n: '火焰橘', d: '烤漆', c: 0xff4a1a, p: 2500 }];
 const TITLES = [[0, '實習生'], [500, '助理'], [1500, '專員'], [3500, '組長'], [7000, '經理'], [14000, '總監'], [30000, '老闆']];
 const MPOOL = [{ id: 'dsum', n: '累計甩尾 60,000 分', t: 60000, r: 150, f: 'drift' }, { id: 'race3', n: '完賽 3 場', t: 3, r: 120, f: 'races' }, { id: 'pod2', n: '拿下 2 次前三名', t: 2, r: 150, f: 'pods' }, { id: 'x5', n: '打出 3 次 x5 甩尾', t: 3, r: 150, f: 'x5' }, { id: 'wall', n: '貼牆甩尾累計 15 秒', t: 15, r: 120, f: 'wallS' }, { id: 'win1', n: '拿下 1 次冠軍', t: 1, r: 200, f: 'wins' }];
 let SAVE = { coins: 0, stars: {}, up: {}, stock: {}, start: '', skins: ['def'], skin: 'def', chairs: [], chair: '', st: { races: 0, wins: 0, hits: 0, earned: 0, best: 0, drift: 0 }, m: { d: '', p: {}, done: {} }, dw: '', hist: [], v: 0, who: '' };
@@ -1763,7 +1763,7 @@ function renderGarage(msg) {
   if (GT === 'chair') {
     b = '<div class="grid chair-shop">' + CHAIRS.map(c => {
       const own = SAVE.chairs.includes(c.id), on = CFG.chair === c.id, afford = SAVE.coins >= c.p;
-      const rarity = c.p >= 8000 ? ['legend','傳說'] : c.p >= 4500 ? ['rare','稀有'] : c.p > 0 ? ['fine','精良'] : ['common','一般'];
+      const rarity = c.p >= 35000 ? ['legend','傳說'] : c.p >= 18000 ? ['rare','稀有'] : c.p > 0 ? ['fine','精良'] : ['common','一般'];
       const state = on ? '使用中' : own ? '已擁有' : afford ? '可解鎖' : '金幣不足';
       return '<article class="cd chair-card rarity-' + rarity[0] + (on ? ' on' : '') + (own ? ' own' : '') + (!own && !afford ? ' unaffordable' : '') + '" data-chair="' + c.id + '">' +
         '<div class="card-meta"><span class="rarity-label">' + rarity[1] + '</span><span class="card-state">' + (own ? svgI('chk',12) : '') + state + '</span></div>' +

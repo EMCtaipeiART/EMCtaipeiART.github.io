@@ -4,7 +4,7 @@ export const KART_UP = ['spd', 'acc', 'grip', 'ram', 'arm'] as const;
 export const KART_ITEMS = ['coffee', 'stapler', 'bubble', 'clip', 'bomb', 'bowl', 'mega'] as const;
 export const KART_CHAIRS = ['mesh', 'race', 'shell', 'folding', 'stool', 'ball', 'wood', 'sofa', 'massage', 'rocket', 'throne'] as const;
 export const KART_STAGES = 12;
-const BASIC_CHAIRS = 3;   // 前三張一開始就有
+const BASIC_CHAIRS = 1;   // 新手只送第一張（網背主管椅）；2026-12-06 前已拿到的電競椅、圓背椅仍在存檔的 chairs 裡
 export const KART_SKINS = ['def', 'mint', 'sakura', 'violet', 'ink', 'flame', 'gold', 'copper', 'silver', 'rosegold', 'neon', 'neonpink', 'neonblue', 'magenta'] as const;   // 要和 kart/index.html 的 SKINS 一致，否則雲端存檔會丟掉沒列到的顏色
 const int = (v: unknown, lo: number, hi: number) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : lo; };
 
