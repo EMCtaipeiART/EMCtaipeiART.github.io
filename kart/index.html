@@ -936,6 +936,24 @@ const geo = (k, fn) => GEO[k] || (GEO[k] = fn());
 const pho = (c, o = {}) => new THREE.MeshPhongMaterial(Object.assign({ color: c, shininess: 38, specular: 0x333333 }, o));
 const blackM = pho(0x23252c), blackSoft = pho(0x2f323b, { shininess: 8, specular: 0x111111 }), chromeM = pho(0xc9ced8, { shininess: 90, specular: 0xffffff, emissive: 0x222428 }), wheelM = pho(0x16171c, { shininess: 55 }), goldM = pho(0xffc93a, { shininess: 80, specular: 0xfff1b0, emissive: 0x3a2800 }), stripeM = pho(0xf6f4ee);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const CHROME_M = chromeM;
+/* 椅子顏色（車庫「塗裝」）：以顏色值對應材質；金屬色連骨架一起換、霓虹會自己發光 */
+const FINISH = {
+  0xb5652f: { col: 0x8a4018, m: { shininess: 70, specular: 0xffb27a, emissive: 0x000000 }, f: 0xa35a2c, metal: 1 },   // 銅色
+  0xc3c8d2: { col: 0x8d939d, m: { shininess: 90, specular: 0xffffff, emissive: 0x000000 }, f: 0xaab0ba, metal: 1 },   // 銀色
+  0xe0a91c: { col: 0xb88412, m: { shininess: 80, specular: 0xffe48a, emissive: 0x000000 }, f: 0xcf9d26, metal: 1 },   // 金色
+  0xe7a197: { col: 0xbd7d72, m: { shininess: 80, specular: 0xffd8cc, emissive: 0x000000 }, f: 0xcf948a, metal: 1 },   // 玫瑰金
+  0x7dff2b: { m: { shininess: 80, specular: 0xeaffd8, emissive: 0x3c9e0a }, f: 0xb8ff7d },   // 霓虹綠
+  0xff2bd6: { m: { shininess: 80, specular: 0xffd8f6, emissive: 0xa80f88 }, f: 0xff8ae8 },   // 霓虹粉
+  0x22e6ff: { m: { shininess: 80, specular: 0xd8fbff, emissive: 0x0b8fb0 }, f: 0x8af2ff },   // 霓虹藍
+  0x8a1466: { m: { shininess: 70, specular: 0xff9fd2, emissive: 0x2a0018 } }                // 紫紅
+};
+// 金屬色：用一張簡單的天空／地面漸層當反射，才看得出是金屬而不是一般烤漆
+const METAL_ENV = (() => { const face = (top, bot, band) => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, top); if (band) { gr.addColorStop(.3, '#c9ced6'); gr.addColorStop(.47, '#6d737c'); gr.addColorStop(.52, '#ffffff'); gr.addColorStop(.58, '#6a7078'); } gr.addColorStop(1, bot); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c; }; const side = () => face('#ffffff', '#5a5f66', true); const t = new THREE.CubeTexture([side(), side(), face('#ffffff', '#ffffff'), face('#1c1e22', '#1c1e22'), side(), side()]); t.needsUpdate = true; return t; })();
+const metalOpt = o => Object.assign({ envMap: METAL_ENV, combine: THREE.MultiplyOperation, reflectivity: 1 }, o);
+const paintOf = (c, shine) => { const f = FINISH[c]; return pho(f && f.col != null ? f.col : c, Object.assign({ shininess: shine }, f && (f.f != null && f.metal ? metalOpt(f.m) : f.m))); };
+const FRAME_M = {};
+const frameOf = c => { const f = FINISH[c]; if (!f || f.f == null) return chromeM; return FRAME_M[c] || (FRAME_M[c] = pho(f.f, f.metal ? metalOpt({ shininess: 100, specular: f.m.specular }) : { shininess: 100, specular: 0xffffff, emissive: (f.m.emissive & 0xfefefe) >> 1 })); };
 const tube = (pts, r, closed) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, !!closed, 'centripetal'), pts.length * 6, r, 8, !!closed);
 function roundShape(w, h, r) { const sh = new THREE.Shape(), x = -w / 2, y = -h / 2; sh.moveTo(x + r, y); sh.lineTo(x + w - r, y); sh.quadraticCurveTo(x + w, y, x + w, y + r); sh.lineTo(x + w, y + h - r); sh.quadraticCurveTo(x + w, y + h, x + w - r, y + h); sh.lineTo(x + r, y + h); sh.quadraticCurveTo(x, y + h, x, y + h - r); sh.lineTo(x, y + r); sh.quadraticCurveTo(x, y, x + r, y); return sh; }
 const slab = (sh, d, bevel) => { const g = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 8 }); g.translate(0, 0, -d / 2); return g; };
@@ -977,7 +995,7 @@ const woodM = pho(0x92572e, { shininess: 16 }), velvetM = pho(0x9f233b, { shinin
 const chairLightM = pho(0x8ffff0, { emissive: 0x36bfa4, shininess: 65 }), exhaustM = pho(0xffc45c, { emissive: 0xe75d12 });
 const SPECIAL_CHAIRS = new Set(['folding', 'stool', 'ball', 'wood', 'sofa', 'massage', 'rocket', 'throne']);
 function specialChair(color, style, tier, wheels) {
-  const g = new THREE.Group(), paint = pho(color, { shininess: style === 'sofa' ? 48 : 65 });
+  const g = new THREE.Group(), paint = paintOf(color, style === 'sofa' ? 48 : 65), chromeM = frameOf(color);
   g.userData.paintMaterial = paint;
   const add = (ge, m, x = 0, y = 0, z = 0) => { const o = mk(ge, m); o.position.set(x, y, z); g.add(o); return o; };
   const block = (w, h, d, m, x, y, z, r = .045) => add(geo('sc:block:' + [w,h,d,r].join(':'), () => {
@@ -1151,7 +1169,7 @@ function finishChair(g, style, tier) {
 function chairModel(color, style, tier, wheels) {
   if (SPECIAL_CHAIRS.has(style)) return specialChair(color, style, tier, wheels);
   const g = new THREE.Group(), add = (ge, m, x, y, z) => { const o = mk(ge, m); o.position.set(x || 0, y || 0, z || 0); g.add(o); return o; };
-  const sm = pho(color, { shininess: style === 'shell' ? 70 : 28 }), legM = style === 'mesh' && tier === 0 ? blackM : chromeM;
+  const chromeM = frameOf(color), sm = paintOf(color, style === 'shell' ? 70 : 28), legM = style === 'mesh' && tier === 0 && chromeM === CHROME_M ? blackM : chromeM, meshPaint = style === 'mesh' && color !== 0x5b6cff;   // 網背椅換顏色時椅墊也跟著換
   g.userData.paintMaterial = sm;
   add(geo('hub', () => new THREE.CylinderGeometry(.2, .27, .2, 14)), legM, 0, .43, 0);
   add(geo('sleeve', () => new THREE.CylinderGeometry(.14, .15, .24, 12)), blackM, 0, .6, 0);
@@ -1168,7 +1186,7 @@ function chairModel(color, style, tier, wheels) {
   add(geo('mech', () => new THREE.BoxGeometry(.62, .14, .66)), blackM, 0, .93, -.05);
   add(geo('lever', () => tube([V(.28, .92, 0), V(.62, .9, .06), V(.78, .86, .1)], .032)), blackM);
   add(geo('knob', () => new THREE.SphereGeometry(.065, 8, 6)), blackM, .8, .855, .1);
-  add(geo('seatPan', () => { const o = slab(roundShape(1.34, 1.3, .36), .12, .075); o.rotateX(-Math.PI / 2); return o; }), style === 'mesh' ? blackSoft : sm, 0, 1.07, 0);
+  add(geo('seatPan', () => { const o = slab(roundShape(1.34, 1.3, .36), .12, .075); o.rotateX(-Math.PI / 2); return o; }), style === 'mesh' && !meshPaint ? blackSoft : sm, 0, 1.07, 0);
   add(geo('seatPipe', () => tube([V(-.6, 1.08, -.4), V(-.66, 1.08, .35), V(-.45, 1.06, .68), V(0, 1.05, .73), V(.45, 1.06, .68), V(.66, 1.08, .35), V(.6, 1.08, -.4)], .045)), style === 'mesh' ? sm : style === 'race' ? stripeM : blackSoft);
   if (style === 'race') for (const sd of [-1, 1]) add(geo('seatBolster' + sd, () => tube([V(sd * .56, 1.2, -.46), V(sd * .6, 1.21, .1), V(sd * .52, 1.16, .55)], .095)), sm);
   for (const sd of [-1, 1]) {
@@ -1672,7 +1690,11 @@ const starGoal = laps => 7000 * laps;
 /** 換關卡：記住選擇後重新載入（場景是依賽道蓋的） */
 function goStage(i, extra) { CFG.stage = i; try { localStorage.setItem('kartCfgV1', JSON.stringify(CFG)); } catch (e) {} const u = new URL(location.href); u.searchParams.delete('stage'); u.searchParams.delete('room'); for (const k in extra || {}) u.searchParams.set(k, extra[k]); location.replace(u.href); }
 const OLD_ITEMS = { coffee: 30, stapler: 40, bubble: 50, clip: 50, bomb: 70, bowl: 70, mega: 200 };   // 道具已取消：庫存照原價退回
-const SKINS = [{ id: 'def', n: '預設', c: null, p: 0 }, { id: 'mint', n: '薄荷綠', c: 0x3de0b0, p: 250 }, { id: 'sakura', n: '櫻花粉', c: 0xff9ccf, p: 250 }, { id: 'violet', n: '夢幻紫', c: 0xb06bff, p: 300 }, { id: 'ink', n: '黑曜', c: 0x1b1b24, p: 300 }, { id: 'flame', n: '火焰橘', c: 0xff4a1a, p: 350 }, { id: 'gold', n: '黃金', c: 0xffc400, p: 600 }];
+const SKINS = [{ id: 'def', n: '原廠色', d: '椅子原本的顏色', c: null, p: 0 },
+  { id: 'copper', n: '銅色', d: '金屬・骨架一起換', c: 0xb5652f, p: 400 }, { id: 'silver', n: '銀色', d: '金屬・骨架一起換', c: 0xc3c8d2, p: 600 }, { id: 'gold', n: '金色', d: '金屬・骨架一起換', c: 0xe0a91c, p: 900 }, { id: 'rosegold', n: '玫瑰金', d: '金屬・骨架一起換', c: 0xe7a197, p: 800 },
+  { id: 'neon', n: '霓虹綠', d: '會發光', c: 0x7dff2b, p: 700 }, { id: 'neonpink', n: '霓虹粉', d: '會發光', c: 0xff2bd6, p: 700 }, { id: 'neonblue', n: '霓虹藍', d: '會發光', c: 0x22e6ff, p: 700 },
+  { id: 'magenta', n: '紫紅', d: '亮面烤漆', c: 0x8a1466, p: 500 },
+  { id: 'mint', n: '薄荷綠', d: '烤漆', c: 0x3de0b0, p: 250 }, { id: 'sakura', n: '櫻花粉', d: '烤漆', c: 0xff9ccf, p: 250 }, { id: 'violet', n: '夢幻紫', d: '烤漆', c: 0xb06bff, p: 300 }, { id: 'ink', n: '黑曜', d: '烤漆', c: 0x1b1b24, p: 300 }, { id: 'flame', n: '火焰橘', d: '烤漆', c: 0xff4a1a, p: 350 }];
 const TITLES = [[0, '實習生'], [500, '助理'], [1500, '專員'], [3500, '組長'], [7000, '經理'], [14000, '總監'], [30000, '老闆']];
 const MPOOL = [{ id: 'dsum', n: '累計甩尾 60,000 分', t: 60000, r: 150, f: 'drift' }, { id: 'race3', n: '完賽 3 場', t: 3, r: 120, f: 'races' }, { id: 'pod2', n: '拿下 2 次前三名', t: 2, r: 150, f: 'pods' }, { id: 'x5', n: '打出 3 次 x5 甩尾', t: 3, r: 150, f: 'x5' }, { id: 'wall', n: '貼牆甩尾累計 15 秒', t: 15, r: 120, f: 'wallS' }, { id: 'win1', n: '拿下 1 次冠軍', t: 1, r: 200, f: 'wins' }];
 let SAVE = { coins: 0, stars: {}, up: {}, stock: {}, start: '', skins: ['def'], skin: 'def', chairs: [], chair: '', st: { races: 0, wins: 0, hits: 0, earned: 0, best: 0, drift: 0 }, m: { d: '', p: {}, done: {} }, dw: '', hist: [], v: 0, who: '' };
@@ -1763,7 +1785,8 @@ function renderGarage(msg) {
       return '<article class="cd up-card' + (lv>=MAXLV?' max':'') + '"><div class="up-title"><div class="tile ' + UPTILE[u.id] + '">' + svgI(UPICON[u.id],28) + '</div><div class="nm">' + u.n + '<small>' + u.d + '</small></div><strong>Lv.' + lv + '<small>/ ' + MAXLV + '</small></strong></div><div class="up-gain">目前加成 <b>+' + cur + '%</b></div><div class="up-bands" aria-label="改裝等級 ' + lv + '，目前上限 ' + cap + '">' + segments + '</div><div class="up-buy"><small>' + (lv>=MAXLV?'此項改裝已完成':lv>=cap?'巡迴賽收集星星，開放下一段':'下一級 · 累積每一次提升') + '</small>' + action + '</div></article>';
     }).join('') + '</div>';
   } else if (GT === 'skin') {
-    b = '<div class="grid">' + SKINS.map(k => { const own = SAVE.skins.includes(k.id), on = SAVE.skin === k.id, col = k.c != null ? '#' + k.c.toString(16).padStart(6, '0') : '#e8307a'; return '<div class="cd' + (on ? ' on' : '') + '"><div class="tile" style="background:radial-gradient(circle at 35% 30%,#fff,#c9b6ee)">' + svgI('chair', 38, col) + '</div><div class="nm">' + k.n + '<small>' + (own ? '已擁有' : '尚未擁有') + '</small></div>' + (own ? '<button class="gb ' + (on ? 'on' : 'gh2') + '" data-a="wear" data-v="' + k.id + '">' + (on ? '穿著中' : '穿上') + '</button>' : '<button class="gb" data-a="skin" data-v="' + k.id + '"' + (SAVE.coins < k.p ? ' disabled' : '') + '>' + svgI('coin', 16) + k.p + '</button>') + '</div>'; }).join('') + '</div>';
+    const ti = tierOf(UPDEF.reduce((a, u) => a + lvOf(u.id), 0));
+    b = '<div class="hd" style="margin-top:0">換的是「' + chairOf(CFG.chair).n + '」本身的顏色，換椅子也會跟著套用</div><div class="grid chair-shop skin-shop">' + SKINS.map(k => { const own = SAVE.skins.includes(k.id), on = SAVE.skin === k.id, col = k.c != null ? k.c : chairOf(CFG.chair).c; return '<article class="cd chair-card' + (on ? ' on' : '') + (own ? ' own' : '') + '"><div class="chair-art"><img alt="' + chairOf(CFG.chair).n + '・' + k.n + '" width="220" height="220" src="' + chairThumb(CFG.chair, ti, col) + '"></div><div class="nm">' + k.n + '<small>' + k.d + '・' + (on ? '使用中' : own ? '已擁有' : '尚未擁有') + '</small></div>' + (own ? '<button class="gb ' + (on ? 'on' : 'gh2') + '" data-a="wear" data-v="' + k.id + '" type="button">' + (on ? '使用中' : '換上') + '</button>' : '<button class="gb" data-a="skin" data-v="' + k.id + '" type="button"' + (SAVE.coins < k.p ? ' disabled' : '') + '>' + svgI('coin', 16) + nf(k.p) + '<small>' + (SAVE.coins < k.p ? '金幣不足' : '購買') + '</small></button>') + '</article>'; }).join('') + '</div>';
   } else if (GT === 'mis') {
     b = '<div class="hd">每天換一批，賽後自動結算並發獎金；每日首勝另加 $200</div>' + ms.map(m => { const p = Math.min(m.t, SAVE.m.p[m.id] || 0), d = SAVE.m.done[m.id]; return '<div class="rowx' + (d ? ' me2' : '') + '"><div class="nm">' + m.n + '<small>進度 ' + p + ' / ' + m.t + '</small><div class="seg" style="margin-top:6px">' + Array.from({ length: Math.min(10, m.t) }, (_, i) => '<i class="' + (i < Math.round(p / m.t * Math.min(10, m.t)) ? 'f' : '') + '"></i>').join('') + '</div></div>' + (d ? svgI('chk', 28) : '<span class="coin" style="display:flex;gap:4px;align-items:center">' + svgI('coin', 18) + m.r + '</span>') + '</div>'; }).join('');
   } else if (GT === 'rec') {
@@ -1787,7 +1810,7 @@ $('garO').addEventListener('click', e => {
   if (b.dataset.tab) { GT = b.dataset.tab; renderGarage(); return; }
   const a = b.dataset.a, v = b.dataset.v; let msg = '';
   if (a === 'up') { const lv = lvOf(v), c = UPCOST[lv]; if (lv < upCap() && SAVE.coins >= c) { SAVE.coins -= c; SAVE.up[v] = lv + 1; msg = '升級完成！'; } }
-  else if (a === 'skin') { const k = SKINS.find(x => x.id === v); if (k && SAVE.coins >= k.p) { SAVE.coins -= k.p; SAVE.skins.push(v); SAVE.skin = v; msg = '換上新塗裝！'; } }
+  else if (a === 'skin') { const k = SKINS.find(x => x.id === v); if (k && SAVE.coins >= k.p) { SAVE.coins -= k.p; SAVE.skins.push(v); SAVE.skin = v; msg = '椅子換成「' + k.n + '」了！'; } }
   else if (a === 'wear') SAVE.skin = v;
   else if (a === 'chair') { const c = CHAIRS.find(x => x.id === v); if (c && !SAVE.chairs.includes(v) && SAVE.coins >= c.p) { SAVE.coins -= c.p; SAVE.chairs.push(v); SAVE.chair = CFG.chair = v; saveCfg(); msg = '買到「' + c.n + '」，已經換上！'; } }
   else if (a === 'sit') { if (SAVE.chairs.includes(v)) { SAVE.chair = CFG.chair = v; saveCfg(); } }
