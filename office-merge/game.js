@@ -114,7 +114,8 @@ const at = p => (p.a === 'slot' ? state.slots : state.cells)[p.i];
 function pieceHTML(o, anim) {
   if (o.machine) {
     const m = G.machineStatus(o);
-    const badge = m.state === 'busy' ? `<u class="cd">${clock(m.wait)}</u>` : m.state === 'done' ? '<i class="done">完成</i>' : '';
+    const task = m.state === 'idle' && craftsToMake().some(r => G.RECIPES[r.lv - 1].line === o.line);
+    const badge = m.state === 'busy' ? `<u class="cd">${clock(m.wait)}</u>` : m.state === 'done' ? '<i class="done">完成</i>' : task ? '<i class="done task">任務</i>' : '';
     return `<div class="item gen machine${m.state === 'busy' ? ' cooling' : ''}${anim ? ' ' + anim : ''}"><img src="${img(o)}" alt="${G.nameOf(o)}">${badge}</div>`;
   }
   const cls = ['item', o.gen ? 'gen' : '', o.line === 'x' ? 'craft' : !o.gen && o.lv === G.MAX_LV ? 'max' : '', anim || ''].filter(Boolean).join(' ');
@@ -125,13 +126,20 @@ function pieceHTML(o, anim) {
 }
 
 const same = (a, b) => a && !a.box && !a.gen && a.line === b.line && a.lv === b.lv;
+const owned = r => [...state.cells, ...state.slots].some(c => same(c, r));
+// 任務要、但還沒做出來的合成道具
+const craftsToMake = () => state.orders.flatMap(o => o.need).filter(r => r.line === 'x' && !owned(r));
+// 合成道具的材料小圖（有了打勾）
+const recipeMini = lv => `<span class="mini">${G.RECIPES[lv - 1].need.map(n => `<i class="${owned(n) ? 'ok' : ''}"><img src="${img(n)}" alt="${G.nameOf(n)}"></i>`).join('＋')}</span>`;
 
 function render() {
   if (sel && !at(sel)) sel = null;
   const isSel = (a, i) => sel && sel.a === a && sel.i === i ? ' sel' : '';
-  const needs = state.orders.flatMap(o => o.need);
+  const making = craftsToMake();
+  const needs = [...state.orders.flatMap(o => o.need), ...making.flatMap(r => G.RECIPES[r.lv - 1].need)];
+  const jobLines = new Set(making.map(r => G.RECIPES[r.lv - 1].line));
   $('board').innerHTML = state.cells.map((c, i) => {
-    const wanted = needs.some(r => same(c, r)) ? ' wanted' : '';
+    const wanted = needs.some(r => same(c, r)) || (c?.machine && jobLines.has(c.line) && G.machineStatus(c).state === 'idle') ? ' wanted' : '';
     const cls = `cell${i % 2 ? ' alt' : ''}${c && c.box ? ' boxed' : ''}${wanted}${isSel('cell', i)}`;
     const inner = !c ? '' : c.box ? `<img${fx[i] === 'open' ? ' class="pop-in"' : ''} src="${art('box')}" alt="紙箱">` : pieceHTML(c, fx[i]);
     return `<div class="${cls}" data-a="cell" data-i="${i}">${inner}</div>`;
@@ -142,7 +150,8 @@ function render() {
     const ready = !!G.findNeed(state, o);
     const wants = o.need.map(r => {
       const has = [...state.cells, ...state.slots].some(c => same(c, r));
-      return `<button type="button" class="${has ? 'has' : ''}" data-line="${r.line}" data-lv="${r.lv}" title="看看 ${G.nameOf(r)} 的圖鑑階段"><img src="${img(r)}" alt="${G.nameOf(r)}"></button>`;
+      const mach = r.line === 'x' ? `<img class="by" src="art/machine-${G.RECIPES[r.lv - 1].line}.png" alt="">` : '';
+      return `<button type="button" class="${has ? 'has' : ''}" data-line="${r.line}" data-lv="${r.lv}" title="看看 ${G.nameOf(r)} 的${r.line === 'x' ? '配方' : '圖鑑階段'}"><img src="${img(r)}" alt="${G.nameOf(r)}">${mach}</button>`;
     }).join('');
     const story = o.story !== undefined, blocked = ready && G.needsSpace(state, o);
     const wait = story ? stage.goal - stage.have : 0;   // 劇情任務：一般訂單還差幾張
@@ -212,7 +221,7 @@ function renderInfo() {
   const o = sel && at(sel);
   if (!o) { $('info').innerHTML = '<div class="txt">點產生器拿物品，把兩個一樣的拖在一起合成。</div>'; return; }
   if (o.machine) { $('info').innerHTML = `<img src="${img(o)}" alt=""><div class="txt"><b>${G.nameOf(o)}</b><span class="tip">${machineTip(o)}</span></div><button type="button" class="unfreeze" id="bCraft">${G.machineStatus(o).state === 'done' ? '取出<br>道具' : '看<br>配方'}</button>`; return; }
-  if (o.line === 'x') { $('info').innerHTML = `<img src="${img(o)}" alt=""><div class="txt"><b>${G.nameOf(o)}</b><span class="tip">${G.machineName(G.RECIPES[o.lv - 1].line)}做的道具：過關任務會用到，不能出售</span></div><button type="button" class="unfreeze" id="bRecipe">看<br>配方</button>`; return; }
+  if (o.line === 'x') { $('info').innerHTML = `<img src="${img(o)}" alt=""><div class="txt"><b>${G.nameOf(o)}</b><span class="tip">${G.machineName(G.RECIPES[o.lv - 1].line)}做的道具，過關任務會用到</span></div><button type="button" class="unfreeze" id="bRecipe">看<br>配方</button>`; return; }
   // 物品：一顆按鈕告訴你是哪個產生器（哪條圖鑑）生出來的
   const tip = o.gen ? `<span class="tip">${genTip(o)}</span>` : `<button type="button" class="from" id="bFrom" title="看這條圖鑑"><img src="${art(o.line)}" alt=""><span>${G.LINES[o.line].gen}</span>›</button>`;
   $('info').innerHTML = `${o.gen ? `<img src="${img(o)}" alt="">` : ''}<div class="txt"><b>${o.gen ? `${G.LINES[o.line].gen} 圖鑑Lv.${G.rankOf(state, o.line)}` : G.nameOf(o)}</b>${tip}</div>` +
@@ -223,6 +232,8 @@ function machineTip(o) {
   const m = G.machineStatus(o);
   if (m.state === 'busy') return `製作「${G.CRAFT.items[m.lv - 1]}」中・還要 ${clock(m.wait)}`;
   if (m.state === 'done') return `「${G.CRAFT.items[m.lv - 1]}」做好了！點一下取出`;
+  const job = craftsToMake().find(r => G.RECIPES[r.lv - 1].line === o.line);
+  if (job) return `任務要「${G.nameOf(job)}」：點一下開始製作`;
   return `空著：點一下選配方，放入兩樣${G.LINES[o.line].gen}的物品開始製作`;
 }
 
@@ -757,7 +768,8 @@ function storyPanel() {
   if (!c) { openPanel('劇情', `<p class="hint">全部 ${G.CHAPTERS.length} 關完成！現在是無限的加班挑戰。</p>${past}`); bindReplays(); return; }
   const items = c.need.map(r => {
     const has = [...state.cells, ...state.slots].some(o => same(o, r));
-    return `<button type="button" class="${has ? 'has' : ''}" data-line="${r.line}" data-lv="${r.lv}"><img src="${img(r)}" alt="">${G.nameOf(r)}<small>${r.line === 'x' ? G.machineName(G.RECIPES[r.lv - 1].line) : `${G.LINES[r.line].gen} ${r.lv} 階`}</small></button>`;
+    const sub = r.line === 'x' ? `<small>${G.machineName(G.RECIPES[r.lv - 1].line)}製作</small>${has ? '' : recipeMini(r.lv)}` : `<small>${G.LINES[r.line].gen} ${r.lv} 階</small>`;
+    return `<button type="button" class="${has ? 'has' : ''}${r.line === 'x' ? ' craft' : ''}" data-line="${r.line}" data-lv="${r.lv}"><img src="${img(r)}" alt="">${G.nameOf(r)}${sub}</button>`;
   }).join('');
   const reward = G.chapterReward(state.chapter);
   const stage = G.stageInfo(state);

@@ -41,6 +41,15 @@ button{font:inherit;color:inherit;cursor:pointer}
 .need button:not(:only-child){width:40px;height:40px}
 .need img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 1px rgba(80,40,10,.25))}
 .need button.has::after{content:'✓';position:absolute;right:-3px;bottom:-4px;color:#25b33c;font-size:21px;-webkit-text-stroke:5px #fff;paint-order:stroke fill}
+/* 合成道具：任務卡角落標合成機、任務視窗列出材料 */
+.need button .by{position:absolute;left:-4px;bottom:-4px;width:52%;height:52%;filter:drop-shadow(0 1px 1px #fff) drop-shadow(0 0 1px #fff)}
+.goal-items button.craft{border-color:#b48cf2;background:#f7f1ff}
+.goal-items button.craft.has{border-color:#2fae3b;background:#e6fbe0}
+.goal-items .mini{display:flex;align-items:center;justify-content:center;gap:2px;margin-top:4px;padding:2px 6px;border-radius:99px;background:#fff;color:#b07a2a;font-weight:700}
+.goal-items .mini i{position:relative;display:block;width:30px;height:30px;border-radius:8px;outline:2px solid #e8d3a8}
+.goal-items .mini i.ok{outline-color:#2fae3b;background:#e6fbe0}
+.goal-items .mini img{width:100%;height:100%}
+.item .done.task{background:#9b5cf6}
 /* 過關任務要 3、4 樣（含合成道具）：排成兩行小圖 */
 .need:has(>:nth-child(3)){flex-wrap:wrap;align-content:center;gap:0 8px;width:62px;margin:0 auto}
 .need:has(>:nth-child(3)) button{width:24px;height:24px}
@@ -203,8 +212,8 @@ button.pill{cursor:pointer}
 .talk b{display:block;font-size:11px;color:#d96c0b}
 .goal{display:grid;justify-items:center;gap:8px;margin:12px 0;padding:10px;border-radius:14px;background:var(--tile);border:2px solid #ffb648;text-align:center}
 .goal>b{color:#d96c0b;font-size:15px}
-.goal-items{display:flex;gap:10px}
-.goal-items button{position:relative;display:grid;justify-items:center;min-width:100px;padding:6px;border-radius:12px;border:2px solid #e8d3a8;background:#fff;font-size:12px;line-height:1.4}
+.goal-items{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:100%}
+.goal-items button{position:relative;display:grid;justify-items:center;align-content:start;flex:0 1 calc(50% - 4px);min-width:0;padding:6px;border-radius:12px;border:2px solid #e8d3a8;background:#fff;font-size:12px;line-height:1.4}
 .goal-items button.has{border-color:#2fae3b;background:#e6fbe0}
 .goal-items button.has::after{content:'✓';position:absolute;right:4px;top:0;color:#25a334;font-size:18px}
 .goal-items img{width:54px;height:54px;object-fit:contain}
