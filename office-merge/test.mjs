@@ -227,11 +227,17 @@ const gen = s => s.cells.findIndex(c => c?.gen);
   assert.equal(G.RECIPES.length, G.CRAFT.items.length); assert.equal(G.MACHINES.length, Object.keys(G.LINES).length);
   for (const [k] of G.MACHINES) { const list = G.recipesOf(k); assert.equal(list.length, 4); for (const r of list) { assert.equal(r.line, k); for (const n of r.need) { assert.equal(n.line, k); assert(G.LINES[k].items[n.lv - 1]); } } }
   // 過關任務：第 7 關起每 3 關要一個，要的一定是已經拿到合成機的線；150 關內 24 種都會用到
-  assert.equal(G.craftNeed(5), 0); assert.equal(G.craftNeed(6), 1); assert.equal(G.craftNeed(7), 0);
-  const used = new Set();
-  G.CHAPTERS.forEach((_, n) => { const k = G.craftNeed(n); if (!k) return; used.add(k); const at = G.MACHINES.find(([l]) => l === G.RECIPES[k - 1].line)[1]; assert(at <= n, `第 ${n + 1} 關要的道具還沒有機器`); });
-  assert.equal(used.size, G.CRAFT.items.length);
-  const c = G.chapter({ chapter: 6 }); assert.deepEqual(c.need.at(-1), { line: 'x', lv: 1 }); assert.equal(c.craft, 1);
+  assert.deepEqual(G.craftNeed(5), []); assert.deepEqual(G.craftNeed(6), [1]); assert.deepEqual(G.craftNeed(7), []);
+  const used = new Set(); let total = 0;
+  G.CHAPTERS.forEach((_, n) => {
+    const list = G.craftNeed(n); total += list.length;
+    assert.equal(list.length, G.craftCount(n + 1), `第 ${n + 1} 關道具數`);
+    assert.equal(new Set(list.map(k => G.RECIPES[k - 1].line)).size, list.length, `第 ${n + 1} 關要不同合成機`);
+    for (const k of list) { used.add(k); const at = G.MACHINES.find(([l]) => l === G.RECIPES[k - 1].line)[1]; assert(at <= n, `第 ${n + 1} 關要的道具還沒有機器`); }
+  });
+  assert.equal(used.size, G.CRAFT.items.length); assert(total > 200, `合成道具需求 ${total}`);
+  assert.equal(G.craftNeed(59).length, 2); assert.equal(G.craftNeed(100).length, 2);
+  const c = G.chapter({ chapter: 6 }); assert.deepEqual(c.need.at(-1), { line: 'x', lv: 1 }); assert.deepEqual(c.craft, [1]);
   // 過第 MACHINE_AT 關時跟著過關禮發
   const t = G.newGame(Math.random, 0); t.chapter = G.MACHINE_AT - 1; G.upgradeSave(t); t.progress = 99;
   for (const r of t.orders[0].need) t.cells[t.cells.findIndex(o => !o)] = { ...r };
@@ -251,15 +257,19 @@ for (let run = 0; run < RUNS; run++) {
     // 合成機：做好了就取出；任務要元件、材料湊齊就開始做；材料也算進要準備的東西
     const doneAt = s.cells.findIndex(c => c?.machine && G.machineStatus(c, now).state === 'done');
     if (doneAt >= 0 && G.collectCraft(s, doneAt, now)?.item) continue;
-    const craft = s.orders.flatMap(o => o.need).find(r => r.line === 'x' && ![...s.cells, ...s.slots].some(c => c && c.line === 'x' && c.lv === r.lv));
-    const mi = craft ? s.cells.findIndex(c => c?.machine && c.line === G.RECIPES[craft.lv - 1].line) : -1, m = mi >= 0 ? G.machineStatus(s.cells[mi], now) : null;
+    const crafts = s.orders.flatMap(o => o.need).filter(r => r.line === 'x' && ![...s.cells, ...s.slots].some(c => c && c.line === 'x' && c.lv === r.lv));
+    const machineOf = r => s.cells.findIndex(c => c?.machine && c.line === G.RECIPES[r.lv - 1].line);
+    // 先挑機器空著、材料湊齊的；沒有就挑機器空著的；都沒有就第一個
+    const craft = crafts.find(r => machineOf(r) >= 0 && G.machineStatus(s.cells[machineOf(r)], now).state === 'idle' && G.findNeed(s, G.RECIPES[r.lv - 1]))
+      || crafts.find(r => machineOf(r) >= 0 && G.machineStatus(s.cells[machineOf(r)], now).state === 'idle') || crafts[0];
+    const mi = craft ? machineOf(craft) : -1, m = mi >= 0 ? G.machineStatus(s.cells[mi], now) : null;
     if (craft && mi < 0 && s.gifts.some(g => g.machine)) { if (G.claimGift(s)) continue; }
     if (craft && m?.state === 'idle' && G.startCraft(s, mi, craft.lv, now)?.lv) continue;
     if (craft && m?.state === 'busy' && m.lv === craft.lv && !s.orders.some(o => G.findNeed(s, o) && !G.needsSpace(s, o) && (o.story === undefined || G.stageInfo(s).ready))) {
       const ord = s.orders.filter(o => o.story === undefined);
       if (ord.every(o => G.findNeed(s, o)) || G.stageInfo(s).ready) { now += m.wait; continue; }
     }
-    const wanted = s.orders.flatMap(o => o.need).flatMap(r => r.line === 'x' ? (craft && m?.state === 'idle' && craft.lv === r.lv ? G.RECIPES[r.lv - 1].need : []) : [r]);
+    const wanted = s.orders.flatMap(o => o.need).flatMap(r => r.line === 'x' ? (crafts.includes(r) && machineOf(r) >= 0 && G.machineStatus(s.cells[machineOf(r)], now).state === 'idle' ? G.RECIPES[r.lv - 1].need : []) : [r]);
     if (!wanted.length) { now += 60000; continue; }
     const o = s.orders.find(o => G.findNeed(s, o) && !G.needsSpace(s, o) && (o.story === undefined || G.stageInfo(s).ready));
     if (o) {

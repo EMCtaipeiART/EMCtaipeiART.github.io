@@ -64,21 +64,31 @@ for (const [line, list] of Object.entries(TIERS)) list.forEach((lv, t) => {
   RECIPES[lv - 1] = { lv, line, tier: t + 1, min, need: [{ line, lv: a }, { line, lv: b }] };
 });
 export const recipesOf = line => TIERS[line].map(lv => RECIPES[lv - 1]);
-// 過關任務什麼時候要合成道具：第 CRAFT_FROM 關起每 CRAFT_EVERY 關一次；每 CRAFT_STEP 關換高一階，
-// 輪流挑已經拿到合成機的線（用得最少的優先），所以每台、每階都會輪到
-export const CRAFT_FROM = 7, CRAFT_EVERY = 3, CRAFT_STEP = 36;
+// 過關任務要幾個合成道具（2026-12-06 使用者要多一點、不同合成機的可以一起要）：
+// 第 7～29 關隔一關要 1 個；第 30～59 關每關 1 個、每 3 關要 2 個；第 60 關起每關 2 個（不同合成機）。
+// 階數：第 40 關前第 1 階、75 關前第 2 階、110 關前第 3 階，之後第 4 階。輪流挑已經拿到合成機的線（用得最少的優先），所以每台、每階都會輪到
+export const CRAFT_FROM = 7;
+export function craftCount(no) {   // no＝第幾關（1 起算）
+  if (no < CRAFT_FROM) return 0;
+  if (no < 30) return (no - CRAFT_FROM) % 2 ? 0 : 1;
+  if (no < 60) return no % 3 ? 1 : 2;
+  return 2;
+}
+const craftTier = no => no < 40 ? 1 : no < 75 ? 2 : no < 110 ? 3 : 4;
 const PLAN = (() => {
   const plan = {}, used = {};
-  for (let no = CRAFT_FROM; no <= 400; no += CRAFT_EVERY) {
-    const tier = Math.min(4, 1 + Math.floor((no - CRAFT_FROM) / CRAFT_STEP));
-    const open = MACHINES.filter(([, at]) => at < no).map(([line]) => line);
-    const line = open.reduce((best, k) => ((used[k + tier] || 0) < (used[best + tier] || 0) ? k : best), open[0]);
-    used[line + tier] = (used[line + tier] || 0) + 1;
-    plan[no] = TIERS[line][tier - 1];
+  for (let no = CRAFT_FROM; no <= 400; no++) {
+    const tier = craftTier(no), open = MACHINES.filter(([, at]) => at < no).map(([line]) => line), picked = [];
+    for (let k = 0; k < Math.min(craftCount(no), open.length); k++) {
+      const line = open.filter(l => !picked.includes(l)).reduce((best, l) => ((used[l + tier] || 0) < (used[best + tier] || 0) ? l : best));
+      used[line + tier] = (used[line + tier] || 0) + 1;
+      picked.push(line);
+    }
+    plan[no] = picked.map(line => TIERS[line][tier - 1]);
   }
   return plan;
 })();
-export const craftNeed = n => PLAN[n + 1] || 0;   // n＝章節（0 起算）；回傳要哪個合成道具，0＝不用
+export const craftNeed = n => PLAN[n + 1] || [];   // n＝章節（0 起算）；回傳要哪些合成道具（各來自不同合成機）
 // 合成機狀態：idle（空著）／busy（製作中，wait 毫秒）／done（做好了等你拿）
 export function machineStatus(m, now = Date.now()) {
   if (!m?.job) return { state: 'idle' };
@@ -421,9 +431,9 @@ export function chapter(state) {
   const c = CHAPTERS[state.chapter];
   if (!c) return null;
   const need = c.need.map(code => ({ line: code[0], lv: Number(code.slice(1)) }));
-  const k = craftNeed(state.chapter);
-  if (k) need.push({ line: 'x', lv: k });
-  return { ...c, no: state.chapter + 1, need, craft: k };
+  const craft = craftNeed(state.chapter);
+  for (const lv of craft) need.push({ line: 'x', lv });
+  return { ...c, no: state.chapter + 1, need, craft };
 }
 // 解鎖新物品線的任務要有地方放產生器（交出去的棋盤物品空出來的格子也算）
 export function needsSpace(state, order) {

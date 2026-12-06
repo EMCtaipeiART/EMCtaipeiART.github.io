@@ -230,10 +230,10 @@ function machineTip(o) {
 let machinePos = null;
 const minutes = min => min >= 60 ? `${min / 60} 小時` : `${min} 分鐘`;
 // 過關任務要的合成道具（目前這關）
-const wantedCraft = () => G.chapter(state)?.craft || 0;
+const wantedCraft = () => G.chapter(state)?.craft || [];
 const haveMachine = line => G.MACHINES.slice(0, state.mach).some(([k]) => k === line);
 // line＝哪一台的配方；pos＝那台合成機在棋盤上的位置（沒有就只看不做）。focus＝要標出的道具
-function machinePanel(line, pos, focus = wantedCraft()) {
+function machinePanel(line, pos, focus = 0) {
   machinePos = pos ? { a: pos.a, i: pos.i } : null;
   const o = pos && at(pos), m = o?.machine ? G.machineStatus(o) : null;
   const has = r => [...state.cells, ...state.slots].some(c => same(c, r));
@@ -243,10 +243,10 @@ function machinePanel(line, pos, focus = wantedCraft()) {
     m.state === 'busy' ? `<div class="mach-busy"><img src="items/x${m.lv}.png" alt=""><div>正在製作「<b>${name(m.lv)}</b>」<br>還要 <b id="machLeft">${clock(m.wait)}</b></div></div>` :
     m.state === 'done' ? `<div class="mach-busy"><img src="items/x${m.lv}.png" alt=""><div>「<b>${name(m.lv)}</b>」做好了！關掉面板後點機器取出。</div></div>` : '';
   const rows = G.recipesOf(line).map(r => {
-    const known = state.seen['x' + r.lv] || r.lv === focus || r.lv === wantedCraft() || r.tier === 1;
+    const want = r.lv === focus || wantedCraft().includes(r.lv), known = state.seen['x' + r.lv] || want || r.tier === 1;
     const ok = m?.state === 'idle' && r.need.every(has);
     const parts = r.need.map(n => `<span class="${has(n) ? 'has' : 'miss'}"><img src="${img(n)}" alt="">${G.nameOf(n)}<small>${G.lineName(n.line)} ${n.lv} 階</small></span>`).join('<i>＋</i>');
-    return `<div class="recipe${r.lv === focus ? ' target' : ''}${known ? '' : ' unk'}">${r.lv === focus ? '<em>任務要這個</em>' : ''}<div class="parts">${parts}<i>→</i><span class="out"><img src="items/x${r.lv}.png" alt="">${known ? name(r.lv) : '？？？'}</span></div>
+    return `<div class="recipe${want ? ' target' : ''}${known ? '' : ' unk'}">${want ? '<em>任務要這個</em>' : ''}<div class="parts">${parts}<i>→</i><span class="out"><img src="items/x${r.lv}.png" alt="">${known ? name(r.lv) : '？？？'}</span></div>
       <div class="foot"><small>第 ${r.tier} 階・製作 ${minutes(r.min)}</small>${m ? `<button type="button" class="buy" data-craft="${r.lv}" ${ok ? '' : 'disabled'}>製作</button>` : ''}</div></div>`;
   }).join('');
   openPanel(G.machineName(line), `<div class="source"><img src="art/machine-${line}.png" alt=""><div>放入兩樣「<b>${G.LINES[line].gen}</b>」的物品（棋盤或暫存格），等製作時間到就會做出新道具。過關任務會要這些道具，一次做一樣。</div></div>${busy}<div class="recipes">${rows}</div>`);
@@ -819,7 +819,7 @@ $('bHelp').addEventListener('click', () => {
     <h3>冷卻</h3>每台產生器連點到上限（機台 1 級 ${G.GEN_CAP[0]} 次、2 級 ${G.GEN_CAP[1]} 次、3 級 ${G.GEN_CAP[2]} 次）要冷卻 ${G.GEN_COOL_MS[0] / 60000} 分鐘。
     <h3>產生器升級</h3>兩台同款同級拖在一起升一級（最高 ${G.GEN_MAX} 級）：可點次數更多、更常掉高階物品，次數和冷卻也會重算。部分關卡過關會再送一台。點選冷卻中的產生器，按「解除冷卻」可花 ${G.COOL_PRICE} 遊戲幣或平台幣立刻解除。
     <h3>產生器的標記</h3>右下星星＝圖鑑等級（集碎片升級）。機台等級點選產生器看下方說明，兩台同級可合成升級。
-    <h3>合成機</h3>每條圖鑑都有一台專屬合成機，第 ${G.MACHINES.map(([, no]) => no).join('、')} 關過關後陸續送你（${G.MACHINES.map(([k]) => G.machineName(k)).join('、')}）。點合成機選配方，放入兩樣該線的物品，等製作時間到再點一下取出新道具；每台可以做 4 種。第 ${G.CRAFT_FROM} 關起，每 ${G.CRAFT_EVERY} 關的過關任務會要一個合成道具，越後面要越高級的。
+    <h3>合成機</h3>每條圖鑑都有一台專屬合成機，第 ${G.MACHINES.map(([, no]) => no).join('、')} 關過關後陸續送你（${G.MACHINES.map(([k]) => G.machineName(k)).join('、')}）。點合成機選配方，放入兩樣該線的物品，等製作時間到再點一下取出新道具；每台可以做 4 種。第 ${G.CRAFT_FROM} 關起，過關任務會要合成道具：前期隔一關要 1 個，第 30 關起每關都要，第 60 關起每關要 2 個不同合成機的道具，越後面要越高級的。
     <h3>能量</h3>上限 100 點，點一次產生器花 1 點，每分鐘回 1 點。
     <h3>操作</h3>點產生器拿物品。<br>把兩個一樣的拖在一起，合成高一級。<br>在紙箱旁邊合成，紙箱就會打開。<br>紙箱裡藏著第二台產生器，合成後更容易掉高級物品。<br>訂單湊齊後按「交付」。用不到的可以點選後賣掉，或放到左下暫存格。
     <h3>存檔</h3>登入後每一步都會存到雲端，換手機或電腦登入同一帳號就能接著玩。<br>目前：${SAVE_TEXT[cloudSave.status]}
