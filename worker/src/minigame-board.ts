@@ -15,6 +15,8 @@ const HEX32 = /^[0-9a-f]{32}$/;
 const HOUR = 3600_000, DAY = 86_400_000;
 export const FRIDGE_SLOTS = ['boba', 'bento', 'onigiri', 'sandwich', 'yogurt', 'pudding', 'drink', 'energy', 'egg', 'chips', 'cookie', 'candy', 'noodle', 'coffee', 'cake', 'donut', 'choco'] as const;
 const FRIDGE_MAX = 8, FRIDGE_TAKE_LIMIT = 30, FRIDGE_STOCK_LIMIT = 5;
+/** 下班時段（台北 19:00–隔天 9:00、週末全天）偷吃：每人每個時段最多幾個、兩次之間至少隔多久 */
+export const FRIDGE_NIGHT_LIMIT = 5, FRIDGE_NIGHT_GAP = 60_000;
 type Reply = { status: number; body: Record<string, unknown> };
 const reply = (status: number, body: Record<string, unknown>): Reply => ({ status, body });
 const hex = (n: number) => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -101,6 +103,7 @@ export class MinigameBoard extends DurableObject<Env> {
       sql.exec(`CREATE TABLE IF NOT EXISTS fridge_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)`);
       sql.exec(`CREATE TABLE IF NOT EXISTS fridge_events (id INTEGER PRIMARY KEY AUTOINCREMENT, floor INTEGER NOT NULL, nick TEXT NOT NULL, kind TEXT NOT NULL, slot TEXT NOT NULL DEFAULT '', flag TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL)`);
       sql.exec(`CREATE TABLE IF NOT EXISTS fridge_stats (day TEXT NOT NULL, nick TEXT NOT NULL, took INTEGER NOT NULL DEFAULT 0, stocked INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, nick))`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS fridge_night (shift TEXT NOT NULL, nick TEXT NOT NULL, took INTEGER NOT NULL DEFAULT 0, last INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (shift, nick))`);
       for (const t of ['runs', 'scores']) { try { sql.exec(`ALTER TABLE ${t} ADD COLUMN account TEXT NOT NULL DEFAULT ''`); } catch { /* 已有欄位 */ } }   // 登入者本人（伺服器用登入 token 驗證過的名字）
       sql.exec(`CREATE INDEX IF NOT EXISTS idx_scores_board ON scores(game, day, score DESC)`);
       sql.exec(`CREATE INDEX IF NOT EXISTS idx_runs_device ON runs(device, issued_at)`);
@@ -309,6 +312,7 @@ export class MinigameBoard extends DurableObject<Env> {
     this.sql().exec('DELETE FROM runs WHERE issued_at < ?', now - LIMITS.runRetentionDays * DAY);
     this.sql().exec('DELETE FROM salts WHERE day < ?', dayKey(new Date(now - 2 * DAY)));
     this.sql().exec('DELETE FROM devices WHERE last_seen < ? AND id NOT IN (SELECT device FROM scores)', now - LIMITS.retentionDays * DAY);
+    this.sql().exec('DELETE FROM fridge_night WHERE last < ?', now - 3 * DAY);
     this.cache.clear();
   }
   // ───────── 茶水間冰箱：零食庫存、偷吃、補貨（五樓、四樓各一台，庫存分開；動作事件讓所有人同步看到）─────────
@@ -380,15 +384,21 @@ export class MinigameBoard extends DurableObject<Env> {
     if (action === 'take') {
       if (!(FRIDGE_SLOTS as readonly string[]).includes(slot) && slot !== 'rare') return reply(400, { ok: false, error: 'bad-slot' });
       if ((used?.took ?? 0) >= FRIDGE_TAKE_LIMIT) return reply(429, { ok: false, error: 'full-stomach', ...view() });
+      const now = this.clock(), t = new Date(now + 8 * 3600_000), hour = t.getUTCHours(), weekend = [0, 6].includes(t.getUTCDay());
+      const caught = weekend || hour < 9 || hour >= 19;
+      // 下班時段另有限制（加班時不能無限偷吃）：時段以台北早上 9 點切換，跨午夜仍算同一晚
+      const shift = dayKey(new Date(now - 9 * 3600_000));   // 四樓、五樓合計
+      const night = caught ? this.one<{ took: number; last: number }>('SELECT took, last FROM fridge_night WHERE shift = ? AND nick = ?', shift, nick) : undefined;
+      if (caught && (night?.took ?? 0) >= FRIDGE_NIGHT_LIMIT) return reply(429, { ok: false, error: 'night-limit', limit: FRIDGE_NIGHT_LIMIT, ...view() });
+      if (caught && night && now - night.last < FRIDGE_NIGHT_GAP) return reply(429, { ok: false, error: 'night-wait', wait: Math.ceil((FRIDGE_NIGHT_GAP - (now - night.last)) / 1000), ...view() });
       const key = this.fk(floor, slot), qty = this.one<{ qty: number }>('SELECT qty FROM fridge_stock WHERE slot = ?', key)?.qty ?? 0;
       if (qty <= 0) return reply(409, { ok: false, error: 'empty', ...view() });
       this.sql().exec('UPDATE fridge_stock SET qty = qty - 1 WHERE slot = ?', key);
       bump('took');
+      if (caught) this.sql().exec('INSERT INTO fridge_night (shift, nick, took, last) VALUES (?, ?, 1, ?) ON CONFLICT(shift, nick) DO UPDATE SET took = took + 1, last = ?', shift, nick, now, now);
       const surprise = slot === 'rare' ? 'rare' : slot === 'yogurt' && crypto.getRandomValues(new Uint8Array(1))[0] < 32 ? 'expired' : null;
-      const t = new Date(this.clock() + 8 * 3600_000), hour = t.getUTCHours(), weekend = [0, 6].includes(t.getUTCDay());
-      const caught = weekend || hour < 9 || hour >= 19;
       this.logEvent(floor, nick, 'take', slot, caught ? 'caught' : surprise ?? '');
-      return reply(200, { ...view(), took: slot, surprise, caught, count: (used?.took ?? 0) + 1 });   // count：這個人今天拿的第幾個（吃太多的反應用）
+      return reply(200, { ...view(), took: slot, surprise, caught, count: (used?.took ?? 0) + 1, nightLeft: caught ? FRIDGE_NIGHT_LIMIT - (night?.took ?? 0) - 1 : undefined });   // count：這個人今天拿的第幾個（吃太多的反應用）
     }
     if (action === 'box') {
       const boxes: string[] = JSON.parse(this.meta(floor, 'boxes') || '[]'), at = boxes.indexOf(slot);
