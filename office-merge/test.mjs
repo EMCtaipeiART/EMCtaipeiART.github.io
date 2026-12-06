@@ -93,8 +93,8 @@ const gen = s => s.cells.findIndex(c => c?.gen);
   for (let lv = 2; lv <= G.GEN_MAX; lv++) assert(G.GEN_CAP[lv - 1] >= 2 * G.GEN_CAP[lv - 2]);
   const s = G.newGame(Math.random, 0); s.chapter = 21; delete s.spare;
   const u = G.upgradeSave(s);
-  assert.deepEqual(u.gifts.map(g => g.line || 'machine'), ['i', 'm', 'd', 'w', 'machine']); assert(G.isValidSave(u));
-  assert.equal(G.upgradeSave(u).gifts.length, 5);
+  assert.deepEqual(u.gifts.map(g => g.machine ? 'machine-' + g.line : g.line), ['i', 'm', 'd', 'w', 'machine-t', 'machine-s', 'machine-i', 'machine-m']); assert(G.isValidSave(u));
+  assert.equal(G.upgradeSave(u).gifts.length, 8);
   const at = G.claimGift(u).at; assert.deepEqual(u.cells[at], { gen: true, line: 'i', lv: 1 });
   assert.equal(G.chapterLoot(7).gen, 'i'); assert.equal(G.chapterLoot(0).gen, '');
 }
@@ -194,15 +194,19 @@ const gen = s => s.cells.findIndex(c => c?.gen);
   await sync.load(); assert.equal(pushed, 0); assert.equal(sync.status, 'old');
 }
 
-{ // 創意合成機：過關送一台、放材料、製作時間、取出合成元件、過關任務要元件
+{ // 合成機：每條線一台，過關陸續送；放同線材料、製作時間、取出道具；過關任務會要道具
   const s = G.newGame(Math.random, 0); s.chapter = G.MACHINE_AT - 1; G.upgradeSave(s);
-  assert(!s.gifts.some(g => g.machine)); s.chapter = G.MACHINE_AT; G.upgradeSave(s);
-  assert.equal(s.gifts.filter(g => g.machine).length, 1); G.upgradeSave(s); assert.equal(s.gifts.filter(g => g.machine).length, 1);
+  assert(!s.gifts.some(g => g.machine)); s.chapter = 12; G.upgradeSave(s);
+  assert.deepEqual(s.gifts.filter(g => g.machine).map(g => g.line), ['t', 's']); G.upgradeSave(s); assert.equal(s.gifts.filter(g => g.machine).length, 2);
+  // 第一版沒有分線的合成機（存檔版本 7）變成茶水合成機，做到一半的照樣能取
+  const v7 = G.newGame(Math.random, 0); v7.chapter = 6; v7.mach = 1; v7.cells[30] = { machine: true, job: { lv: 2, readyAt: 5 } }; G.upgradeSave(v7);
+  assert.equal(v7.cells[30].line, 't'); assert.equal(v7.mach, 1); assert(G.isValidSave(v7));
   s.cells = s.cells.map(c => c?.gen ? c : null); s.gifts = [];
-  const mi = 30; s.cells[mi] = { machine: true };
+  const mi = 30; s.cells[mi] = { machine: true, line: 't' };
   assert.deepEqual(G.machineStatus(s.cells[mi], 0), { state: 'idle' });
   assert.deepEqual(G.startCraft(s, mi, 1, 0), { missing: true });
-  s.cells[0] = { line: 't', lv: 3 }; s.slots[0] = { line: 'w', lv: 3 };
+  assert.equal(G.startCraft(s, mi, 5, 0), null);   // 茶水機不能做文具的道具
+  s.cells[0] = { line: 't', lv: 3 }; s.slots[0] = { line: 't', lv: 4 };
   assert.equal(G.startCraft(s, mi, 1, 0).lv, 1); assert.equal(s.cells[0], null); assert.equal(s.slots[0], null);
   assert.equal(G.startCraft(s, mi, 1, 0), null);   // 一次做一樣
   assert(G.isValidSave(JSON.parse(JSON.stringify(s))));
@@ -210,28 +214,30 @@ const gen = s => s.cells.findIndex(c => c?.gen);
   assert.equal(G.machineStatus(s.cells[mi], 1000).state, 'busy'); assert.equal(G.collectCraft(s, mi, 1000), null);
   assert.equal(G.machineStatus(s.cells[mi], -9e9).wait, full);   // 時鐘倒退最多等一輪
   const got = G.collectCraft(s, mi, full); assert.deepEqual(got.item, { line: 'x', lv: 1 }); assert(s.seen.x1); assert.equal(s.cells[mi].job, undefined);
-  assert.equal(G.nameOf(got.item), G.CRAFT.items[0]);
-  assert(G.isValidSave(JSON.parse(JSON.stringify(s))));
-  // 元件不能合成、不能賣；機器不能合成、不能賣、不能放暫存格
+  assert.equal(G.nameOf(got.item), G.CRAFT.items[0]); assert.equal(G.nameOf(s.cells[mi]), '茶水合成機');
+  s.cells[2] = { line: 'x', lv: 24 }; assert(G.isValidSave(JSON.parse(JSON.stringify(s))));
+  s.cells[2] = { line: 'x', lv: 25 }; assert(!G.isValidSave(JSON.parse(JSON.stringify(s)))); s.cells[2] = null;
+  // 道具不能合成、不能賣；機器不能合成、不能賣、不能放暫存格
   s.cells[1] = { line: 'x', lv: 1 };
   assert.equal(G.canMerge(s.cells[1], s.cells[got.at]), false); assert.equal(G.sell(s, { a: 'cell', i: 1 }), 0);
-  assert.equal(G.canMerge({ machine: true }, { machine: true }), false);
+  assert.equal(G.canMerge({ machine: true, line: 't' }, { machine: true, line: 't' }), false);
   assert.equal(G.sell(s, { a: 'cell', i: mi }), 0); assert.equal(G.move(s, { a: 'cell', i: mi }, { a: 'slot', i: 1 }), null);
-  assert.equal(G.move(s, { a: 'cell', i: 1 }, { a: 'slot', i: 1 }).type, 'move');   // 元件可以放暫存格
-  // 配方：兩條不同線、材料存在；元件 9 種
-  assert.equal(G.RECIPES.length, G.CRAFT.items.length);
-  for (const r of G.RECIPES) { assert.equal(new Set(r.need.map(n => n.line)).size, 2); for (const n of r.need) assert(G.LINES[n.line].items[n.lv - 1]); }
-  // 過關任務：第 7 關起每 3 關要一個元件，每種元件都用得到
-  assert.equal(G.craftNeed(5), 0); assert.equal(G.craftNeed(6), 1); assert.equal(G.craftNeed(7), 0); assert.equal(G.craftNeed(9), 1);
-  const used = new Set(G.CHAPTERS.map((_, n) => G.craftNeed(n)).filter(Boolean));
+  assert.equal(G.move(s, { a: 'cell', i: 1 }, { a: 'slot', i: 1 }).type, 'move');
+  // 配方：每台 4 種、只用自己那條線；24 種都有
+  assert.equal(G.RECIPES.length, G.CRAFT.items.length); assert.equal(G.MACHINES.length, Object.keys(G.LINES).length);
+  for (const [k] of G.MACHINES) { const list = G.recipesOf(k); assert.equal(list.length, 4); for (const r of list) { assert.equal(r.line, k); for (const n of r.need) { assert.equal(n.line, k); assert(G.LINES[k].items[n.lv - 1]); } } }
+  // 過關任務：第 7 關起每 3 關要一個，要的一定是已經拿到合成機的線；150 關內 24 種都會用到
+  assert.equal(G.craftNeed(5), 0); assert.equal(G.craftNeed(6), 1); assert.equal(G.craftNeed(7), 0);
+  const used = new Set();
+  G.CHAPTERS.forEach((_, n) => { const k = G.craftNeed(n); if (!k) return; used.add(k); const at = G.MACHINES.find(([l]) => l === G.RECIPES[k - 1].line)[1]; assert(at <= n, `第 ${n + 1} 關要的道具還沒有機器`); });
   assert.equal(used.size, G.CRAFT.items.length);
   const c = G.chapter({ chapter: 6 }); assert.deepEqual(c.need.at(-1), { line: 'x', lv: 1 }); assert.equal(c.craft, 1);
   // 過第 MACHINE_AT 關時跟著過關禮發
   const t = G.newGame(Math.random, 0); t.chapter = G.MACHINE_AT - 1; G.upgradeSave(t); t.progress = 99;
   for (const r of t.orders[0].need) t.cells[t.cells.findIndex(o => !o)] = { ...r };
-  const won = G.deliver(t, t.orders[0].id, Math.random, 0).cleared; assert.equal(won.machine, true);
-  assert([...t.cells, ...t.gifts].some(o => o?.machine));
-  console.log('通過：創意合成機與合成元件');
+  const won = G.deliver(t, t.orders[0].id, Math.random, 0).cleared; assert.deepEqual(won.machine, ['t']);
+  assert([...t.cells, ...t.gifts].some(o => o?.machine && o.line === 't'));
+  console.log('通過：六台合成機與合成道具');
 }
 
 const RUNS = 2;
@@ -243,9 +249,11 @@ for (let run = 0; run < RUNS; run++) {
     for (const line of s.lines) G.upgradeRank(s, line);
     if (s.cells.filter(c => !c).length > 6 || s.gifts[0]?.machine) G.claimGift(s);
     // 合成機：做好了就取出；任務要元件、材料湊齊就開始做；材料也算進要準備的東西
-    const mi = s.cells.findIndex(c => c?.machine), m = mi >= 0 ? G.machineStatus(s.cells[mi], now) : null;
-    if (m?.state === 'done' && G.collectCraft(s, mi, now)?.item) continue;
+    const doneAt = s.cells.findIndex(c => c?.machine && G.machineStatus(c, now).state === 'done');
+    if (doneAt >= 0 && G.collectCraft(s, doneAt, now)?.item) continue;
     const craft = s.orders.flatMap(o => o.need).find(r => r.line === 'x' && ![...s.cells, ...s.slots].some(c => c && c.line === 'x' && c.lv === r.lv));
+    const mi = craft ? s.cells.findIndex(c => c?.machine && c.line === G.RECIPES[craft.lv - 1].line) : -1, m = mi >= 0 ? G.machineStatus(s.cells[mi], now) : null;
+    if (craft && mi < 0 && s.gifts.some(g => g.machine)) { if (G.claimGift(s)) continue; }
     if (craft && m?.state === 'idle' && G.startCraft(s, mi, craft.lv, now)?.lv) continue;
     if (craft && m?.state === 'busy' && m.lv === craft.lv && !s.orders.some(o => G.findNeed(s, o) && !G.needsSpace(s, o) && (o.story === undefined || G.stageInfo(s).ready))) {
       const ord = s.orders.filter(o => o.story === undefined);

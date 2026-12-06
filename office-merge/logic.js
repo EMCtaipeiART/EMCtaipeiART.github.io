@@ -7,7 +7,7 @@ export const COIN_PRICE = 1000, COIN_ENERGY = 100;   // 金幣換能量
 export const COIN_DAILY = 3;                          // 金幣每天（台北時間）最多換幾次
 export const COOL_PRICE = 500;                        // 遊戲幣解除一台產生器的冷卻（平台幣價格在後端）
 export const COOL_DAILY = 10;                         // 遊戲幣每天（台北時間）最多解除幾次
-export const SAVE_VERSION = 7;                      // 存檔格式版本；舊版遊戲讀不懂新版，雲端會擋住它覆蓋
+export const SAVE_VERSION = 8;                      // 存檔格式版本；舊版遊戲讀不懂新版，雲端會擋住它覆蓋
 export const RANK_MAX = 5;                          // 每條物品線的圖鑑等級上限（靠劇情提升）
 export const RANK_BONUS = { reward: .15, lucky: .07 };   // 每升一級：該線訂單金幣 +20%、產生器多掉一階的機率 +10%
 // 圖鑑升級：集碎片自己升。從 Lv.r 升到 r+1 要幾片
@@ -45,21 +45,40 @@ export const GEN_CAP = [40, 100, 200];   // 合成要划算：一台的上限比
 export const BONUS_GENS = [[8, 'i'], [12, 'm'], [16, 'd'], [20, 'w'], [30, 's'], [35, 't'], [45, 'i'], [50, 'm'], [55, 'd'], [60, 'w'], [70, 's'], [75, 't'], [85, 'i'], [90, 'm'], [95, 'd'], [100, 'w']];
 export const GEN_COOL_MS = [30, 30, 30].map(min => min * 60000);
 
-/* ---------- 創意合成機：放入兩樣物品，等製作時間到就生出「合成元件」，過關任務會要它 ---------- */
-export const MACHINE_AT = 5;   // 過第幾關（1 起算）送一台合成機；舊存檔過了這關會補發
-export const CRAFT = { gen: '創意合成機', items: ['提神能量飲', '冷卻沙漏', '金幣存錢筒', '萬用升級星', '企劃提案書', '智慧咖啡機', '簡報直播組', '設計金獎盃', '翻身大獎座'] };
-// 第 k 種元件（1 起算）的配方：兩樣不同線的物品＋製作時間（分鐘）。越後面越高級、做越久
-export const RECIPES = [
-  [['t3', 'w3'], 15], [['i3', 'm4'], 20], [['w4', 's4'], 30], [['d4', 'm5'], 40], [['s5', 'd5'], 50],
-  [['t6', 'i5'], 60], [['m6', 'i6'], 75], [['d7', 's6'], 90], [['w7', 'i7'], 120],
-].map(([need, min], k) => ({ lv: k + 1, min, need: need.map(code => ({ line: code[0], lv: Number(code.slice(1)) })) }));
-// 過關任務什麼時候要合成元件：第 CRAFT_FROM 關起每 CRAFT_EVERY 關一次；元件種類每 CRAFT_STEP 關換高一級
-export const CRAFT_FROM = 7, CRAFT_EVERY = 3, CRAFT_STEP = 16;
-export function craftNeed(n) {   // n＝章節（0 起算）；回傳要第幾種元件，0＝不用
-  const no = n + 1;
-  if (no < CRAFT_FROM || (no - CRAFT_FROM) % CRAFT_EVERY) return 0;
-  return Math.min(CRAFT.items.length, 1 + Math.floor((no - CRAFT_FROM) / CRAFT_STEP));
-}
+/* ---------- 合成機：每條圖鑑（物品線）各一台，只吃自己那條線的物品，做出該線專屬的「合成道具」；過關任務會要它 ---------- */
+// [物品線, 過第幾關（1 起算）送這台]。舊存檔過了該關會補發，state.mach＝已經發了幾台。只能接在後面、不要調順序
+export const MACHINES = [['t', 5], ['s', 10], ['i', 15], ['m', 20], ['d', 25], ['w', 30]];
+export const MACHINE_AT = MACHINES[0][1];
+const MACHINE_NAMES = { s: '文具合成機', t: '茶水合成機', i: 'IT 合成機', m: '會議合成機', d: '設計合成機', w: '福利合成機' };
+export const machineName = line => MACHINE_NAMES[line];
+// 合成道具（物品線 x，圖 items/x1～x24.png）。編號是圖檔與存檔用的，不代表順序；順序看 TIERS
+export const CRAFT = { gen: '合成道具', items: ['提神能量飲', '冷卻沙漏', '金幣存錢筒', '萬用升級星', '企劃提案書', '智慧咖啡機', '簡報直播組', '設計金獎盃', '翻身大獎座',
+  '下午茶點心塔', '行動咖啡車', '復古打字機', '文具百寶箱', '智慧手錶', '遊戲主機', '機器人助理', '伺服器機櫃', '視訊會議螢幕', '全息投影機', '3D 印表機', '繪圖數位板', '設計師工作燈', '員工旅遊機票', '年終紅包'] };
+// 每台機器的 4 種道具（由低到高）
+const TIERS = { t: [1, 10, 6, 11], s: [5, 12, 4, 13], i: [14, 15, 16, 17], m: [2, 18, 7, 19], d: [22, 21, 20, 8], w: [3, 23, 24, 9] };
+// 第 n 階配方：同一條線的兩樣物品＋製作時間（分鐘）
+const TIER_RECIPE = [[3, 4, 15], [4, 5, 30], [5, 6, 60], [6, 7, 120]];
+export const RECIPES = [];   // RECIPES[道具編號 - 1]
+for (const [line, list] of Object.entries(TIERS)) list.forEach((lv, t) => {
+  const [a, b, min] = TIER_RECIPE[t];
+  RECIPES[lv - 1] = { lv, line, tier: t + 1, min, need: [{ line, lv: a }, { line, lv: b }] };
+});
+export const recipesOf = line => TIERS[line].map(lv => RECIPES[lv - 1]);
+// 過關任務什麼時候要合成道具：第 CRAFT_FROM 關起每 CRAFT_EVERY 關一次；每 CRAFT_STEP 關換高一階，
+// 輪流挑已經拿到合成機的線（用得最少的優先），所以每台、每階都會輪到
+export const CRAFT_FROM = 7, CRAFT_EVERY = 3, CRAFT_STEP = 36;
+const PLAN = (() => {
+  const plan = {}, used = {};
+  for (let no = CRAFT_FROM; no <= 400; no += CRAFT_EVERY) {
+    const tier = Math.min(4, 1 + Math.floor((no - CRAFT_FROM) / CRAFT_STEP));
+    const open = MACHINES.filter(([, at]) => at < no).map(([line]) => line);
+    const line = open.reduce((best, k) => ((used[k + tier] || 0) < (used[best + tier] || 0) ? k : best), open[0]);
+    used[line + tier] = (used[line + tier] || 0) + 1;
+    plan[no] = TIERS[line][tier - 1];
+  }
+  return plan;
+})();
+export const craftNeed = n => PLAN[n + 1] || 0;   // n＝章節（0 起算）；回傳要哪個合成道具，0＝不用
 // 合成機狀態：idle（空著）／busy（製作中，wait 毫秒）／done（做好了等你拿）
 export function machineStatus(m, now = Date.now()) {
   if (!m?.job) return { state: 'idle' };
@@ -67,17 +86,17 @@ export function machineStatus(m, now = Date.now()) {
   const wait = Math.max(0, Math.min(full, m.job.readyAt - now));   // 時鐘被往回調也最多等一輪
   return { state: wait ? 'busy' : 'done', wait, full, lv: m.job.lv };
 }
-// 開始製作：材料從棋盤或暫存格拿走
+// 開始製作：材料從棋盤或暫存格拿走；只能做這台機器那條線的道具
 export function startCraft(state, i, lv, now = Date.now()) {
   const m = state.cells[i], r = RECIPES[lv - 1];
-  if (!m?.machine || m.job || !r) return null;
+  if (!m?.machine || m.job || !r || r.line !== m.line) return null;
   const used = findNeed(state, r);
   if (!used) return { missing: true };
   for (const u of used) area(state, u.a)[u.i] = null;
   m.job = { lv, readyAt: now + r.min * 60000 };
   return { lv, used };
 }
-// 做好了：元件放到離機器最近的空格
+// 做好了：道具放到離機器最近的空格
 export function collectCraft(state, i, now = Date.now()) {
   const m = state.cells[i];
   if (machineStatus(m, now).state !== 'done') return null;
@@ -107,7 +126,7 @@ export function genStatus(g, now = Date.now()) {
 export const PEOPLE = ['Amber', 'Anna', 'Leona', 'Machi', 'Noise', '余采馨', '吳冠賢', '廖秦葦', '李明庭', '鄭筱舢', '黎子瑄', '王藍庭', '陳雅筠', '謝榕', '傅思凱', '古晟如', '周鈴真', '朱祖翎', '王穗紜', '邱品豪'];
 
 export const value = lv => 2 ** (lv - 1);
-export const nameOf = o => o.machine ? CRAFT.gen : o.gen ? `${LINES[o.line].gen}（機台 ${o.lv} 級）` : lineOf(o.line).items[o.lv - 1];
+export const nameOf = o => o.machine ? machineName(o.line) : o.gen ? `${LINES[o.line].gen}（機台 ${o.lv} 級）` : lineOf(o.line).items[o.lv - 1];
 export function levelInfo(xp) {
   let level = 1, have = xp;
   while (have >= levelCost(level)) { have -= levelCost(level); level++; }
@@ -151,7 +170,7 @@ export function newGame(rnd = Math.random, now = Date.now()) {
   cells[at(1, 6)] = { box: true, hold: { gen: true, line: 's', lv: 1 } };
   cells[at(5, 6)] = { box: true, hold: { gen: true, line: 't', lv: 1 } };
   for (const [x, y, line] of [[2, 4, 's'], [3, 4, 's'], [3, 3, 't'], [4, 4, 't']]) cells[at(x, y)] = { line, lv: 1 };
-  const state = { v: 1, ver: SAVE_VERSION, lines: [...START_LINES], rank: {}, shards: {}, gifts: [], chapter: 0, progress: 0, overtime: 0, tut: false, heard: -1, spare: 0, cells, slots: Array(SLOTS).fill(null), coins: 0, done: 0, xp: 0, made: 0, seen: {}, orders: [], energy: ENERGY_MAX, energyAt: now };
+  const state = { v: 1, ver: SAVE_VERSION, lines: [...START_LINES], rank: {}, shards: {}, gifts: [], chapter: 0, progress: 0, overtime: 0, tut: false, heard: -1, spare: 0, mach: 0, cells, slots: Array(SLOTS).fill(null), coins: 0, done: 0, xp: 0, made: 0, seen: {}, orders: [], energy: ENERGY_MAX, energyAt: now };
   for (const c of cells) if (c && !c.box) see(state, c);
   fillOrders(state, rnd);
   return state;
@@ -193,8 +212,13 @@ function grantGens(state) {
     state.gifts = [...state.gifts, { gen: true, line: BONUS_GENS[state.spare][1], lv: 1 }];
     state.spare++;
   }
-  if (!state.mach && state.chapter >= MACHINE_AT) { state.gifts = [...state.gifts, { machine: true }]; state.mach = 1; return true; }
-  return false;
+  const got = [];
+  while (state.mach < MACHINES.length && MACHINES[state.mach][1] <= state.chapter) {
+    got.push(MACHINES[state.mach][0]);
+    state.gifts = [...state.gifts, { machine: true, line: MACHINES[state.mach][0] }];
+    state.mach++;
+  }
+  return got;
 }
 function addShards(state, shards) {
   state.shards = { ...state.shards };
@@ -254,7 +278,9 @@ export function upgradeSave(s, rnd = Math.random, now = Date.now()) {
   if (!Number.isInteger(s.progress)) s.progress = 0;
   if (!Number.isInteger(s.overtime)) s.overtime = 0;
   if (!Number.isInteger(s.spare)) s.spare = 0;
-  if (!s.mach) s.mach = 0;
+  if (!Number.isInteger(s.mach)) s.mach = 0;
+  // 第一版的合成機沒有分線：改成第一台（茶水）
+  for (const o of [...(s.cells || []), ...s.gifts]) if (o?.machine && !o.line) o.line = MACHINES[0][0];
   grantGens(s);
   if (!Number.isFinite(s.xp)) s.xp = xpForLevel(1 + Math.floor((s.done || 0) / 3));
   // tut：看過新手教學；heard：看過開場對話的章節。玩過的舊存檔不用重看
@@ -485,7 +511,8 @@ export function findNeed(state, order) {
 
 export function isValidSave(s) {
   const job = j => j === undefined || (!!j && !!RECIPES[j.lv - 1] && Number.isFinite(j.readyAt));
-  const item = o => !!o && (o.machine ? job(o.job) : !!(o.line === 'x' && !o.gen ? CRAFT : LINES[o.line]) && Number.isInteger(o.lv) && o.lv >= 1 && o.lv <= (o.gen ? GEN_MAX : MAX_LV));
+  const max = o => o.gen ? GEN_MAX : o.line === 'x' ? CRAFT.items.length : MAX_LV;
+  const item = o => !!o && (o.machine ? !!TIERS[o.line] && job(o.job) : !!(o.line === 'x' && !o.gen ? CRAFT : LINES[o.line]) && Number.isInteger(o.lv) && o.lv >= 1 && o.lv <= max(o));
   const cell = c => c === null || (c && c.box ? c.hold === null || item(c.hold) : item(c));
   return !!s && s.v === 1 && Array.isArray(s.cells) && s.cells.length === SIZE && s.cells.every(cell) &&
     Array.isArray(s.slots) && s.slots.length === SLOTS && s.slots.every(o => o === null || (item(o) && !o.machine)) &&

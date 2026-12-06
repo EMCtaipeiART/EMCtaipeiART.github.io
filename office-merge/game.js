@@ -19,7 +19,7 @@ try {
   if (me && !localStorage.getItem(KEY) && localStorage.getItem(BASE_KEY)) { localStorage.setItem(KEY, localStorage.getItem(BASE_KEY)); localStorage.removeItem(BASE_KEY); }
 } catch (e) {}
 const $ = id => document.getElementById(id);
-const img = o => o.machine ? 'art/machine.png' : o.gen ? art(o.line) : `items/${o.line}${o.lv}.png`;
+const img = o => o.machine ? `art/machine-${o.line}.png` : o.gen ? art(o.line) : `items/${o.line}${o.lv}.png`;
 const coin = () => `<img src="${art('coin')}" alt="遊戲幣">`;
 
 let state = load();
@@ -211,8 +211,8 @@ function renderCooling() {
 function renderInfo() {
   const o = sel && at(sel);
   if (!o) { $('info').innerHTML = '<div class="txt">點產生器拿物品，把兩個一樣的拖在一起合成。</div>'; return; }
-  if (o.machine) { $('info').innerHTML = `<img src="${img(o)}" alt=""><div class="txt"><b>${G.CRAFT.gen}</b><span class="tip">${machineTip(o)}</span></div><button type="button" class="unfreeze" id="bCraft">${G.machineStatus(o).state === 'done' ? '取出<br>元件' : '看<br>配方'}</button>`; return; }
-  if (o.line === 'x') { $('info').innerHTML = `<img src="${img(o)}" alt=""><div class="txt"><b>${G.nameOf(o)}</b><span class="tip">合成元件：過關任務會用到，不能出售</span></div><button type="button" class="unfreeze" id="bRecipe">看<br>配方</button>`; return; }
+  if (o.machine) { $('info').innerHTML = `<img src="${img(o)}" alt=""><div class="txt"><b>${G.nameOf(o)}</b><span class="tip">${machineTip(o)}</span></div><button type="button" class="unfreeze" id="bCraft">${G.machineStatus(o).state === 'done' ? '取出<br>道具' : '看<br>配方'}</button>`; return; }
+  if (o.line === 'x') { $('info').innerHTML = `<img src="${img(o)}" alt=""><div class="txt"><b>${G.nameOf(o)}</b><span class="tip">${G.machineName(G.RECIPES[o.lv - 1].line)}做的道具：過關任務會用到，不能出售</span></div><button type="button" class="unfreeze" id="bRecipe">看<br>配方</button>`; return; }
   // 物品：一顆按鈕告訴你是哪個產生器（哪條圖鑑）生出來的
   const tip = o.gen ? `<span class="tip">${genTip(o)}</span>` : `<button type="button" class="from" id="bFrom" title="看這條圖鑑"><img src="${art(o.line)}" alt=""><span>${G.LINES[o.line].gen}</span>›</button>`;
   $('info').innerHTML = `${o.gen ? `<img src="${img(o)}" alt="">` : ''}<div class="txt"><b>${o.gen ? `${G.LINES[o.line].gen} 圖鑑Lv.${G.rankOf(state, o.line)}` : G.nameOf(o)}</b>${tip}</div>` +
@@ -223,31 +223,33 @@ function machineTip(o) {
   const m = G.machineStatus(o);
   if (m.state === 'busy') return `製作「${G.CRAFT.items[m.lv - 1]}」中・還要 ${clock(m.wait)}`;
   if (m.state === 'done') return `「${G.CRAFT.items[m.lv - 1]}」做好了！點一下取出`;
-  return '空著：點一下選配方，放入兩樣物品開始製作';
+  return `空著：點一下選配方，放入兩樣${G.LINES[o.line].gen}的物品開始製作`;
 }
 
 /* ---------- 創意合成機：選配方、放材料、等製作時間 ---------- */
 let machinePos = null;
 const minutes = min => min >= 60 ? `${min / 60} 小時` : `${min} 分鐘`;
-// 過關任務要的合成元件（目前這關）
+// 過關任務要的合成道具（目前這關）
 const wantedCraft = () => G.chapter(state)?.craft || 0;
-// pos＝合成機的位置；沒有機器（從任務卡點進來看配方）就只看不做。focus＝要標出的元件
-function machinePanel(pos, focus = wantedCraft()) {
+const haveMachine = line => G.MACHINES.slice(0, state.mach).some(([k]) => k === line);
+// line＝哪一台的配方；pos＝那台合成機在棋盤上的位置（沒有就只看不做）。focus＝要標出的道具
+function machinePanel(line, pos, focus = wantedCraft()) {
   machinePos = pos ? { a: pos.a, i: pos.i } : null;
   const o = pos && at(pos), m = o?.machine ? G.machineStatus(o) : null;
   const has = r => [...state.cells, ...state.slots].some(c => same(c, r));
   const name = lv => G.CRAFT.items[lv - 1];
-  const busy = !m ? (state.mach ? '<p class="hint">點棋盤上的合成機才能開始製作。</p>' : `<p class="hint">第 ${G.MACHINE_AT} 關過關後會送你一台${G.CRAFT.gen}。</p>`) :
+  const at1 = G.MACHINES.find(([k]) => k === line)[1];
+  const busy = !m ? (haveMachine(line) ? `<p class="hint">點棋盤上的${G.machineName(line)}才能開始製作（還在寄放區的話，先到左下角領出來）。</p>` : `<p class="hint">第 ${at1} 關過關後會送你一台${G.machineName(line)}。</p>`) :
     m.state === 'busy' ? `<div class="mach-busy"><img src="items/x${m.lv}.png" alt=""><div>正在製作「<b>${name(m.lv)}</b>」<br>還要 <b id="machLeft">${clock(m.wait)}</b></div></div>` :
     m.state === 'done' ? `<div class="mach-busy"><img src="items/x${m.lv}.png" alt=""><div>「<b>${name(m.lv)}</b>」做好了！關掉面板後點機器取出。</div></div>` : '';
-  const rows = G.RECIPES.map(r => {
-    const known = state.seen['x' + r.lv] || r.lv <= Math.max(focus, wantedCraft()) || r.lv === 1;
+  const rows = G.recipesOf(line).map(r => {
+    const known = state.seen['x' + r.lv] || r.lv === focus || r.lv === wantedCraft() || r.tier === 1;
     const ok = m?.state === 'idle' && r.need.every(has);
     const parts = r.need.map(n => `<span class="${has(n) ? 'has' : 'miss'}"><img src="${img(n)}" alt="">${G.nameOf(n)}<small>${G.lineName(n.line)} ${n.lv} 階</small></span>`).join('<i>＋</i>');
     return `<div class="recipe${r.lv === focus ? ' target' : ''}${known ? '' : ' unk'}">${r.lv === focus ? '<em>任務要這個</em>' : ''}<div class="parts">${parts}<i>→</i><span class="out"><img src="items/x${r.lv}.png" alt="">${known ? name(r.lv) : '？？？'}</span></div>
-      <div class="foot"><small>製作 ${minutes(r.min)}</small>${m ? `<button type="button" class="buy" data-craft="${r.lv}" ${ok ? '' : 'disabled'}>製作</button>` : ''}</div></div>`;
+      <div class="foot"><small>第 ${r.tier} 階・製作 ${minutes(r.min)}</small>${m ? `<button type="button" class="buy" data-craft="${r.lv}" ${ok ? '' : 'disabled'}>製作</button>` : ''}</div></div>`;
   }).join('');
-  openPanel(G.CRAFT.gen, `<p class="hint">放入兩樣物品（從棋盤或暫存格拿），等製作時間到就會做出「合成元件」。過關任務會要這些元件，一次做一樣。</p>${busy}<div class="recipes">${rows}</div>`);
+  openPanel(G.machineName(line), `<div class="source"><img src="art/machine-${line}.png" alt=""><div>放入兩樣「<b>${G.LINES[line].gen}</b>」的物品（棋盤或暫存格），等製作時間到就會做出新道具。過關任務會要這些道具，一次做一樣。</div></div>${busy}<div class="recipes">${rows}</div>`);
   $('panelBody').querySelector('.recipe.target')?.scrollIntoView({ block: 'center' });
   $('panelBody').querySelectorAll('[data-craft]').forEach(b => b.addEventListener('click', () => {
     const res = G.startCraft(state, machinePos.i, +b.dataset.craft);
@@ -255,6 +257,11 @@ function machinePanel(pos, focus = wantedCraft()) {
     sel = { ...machinePos }; save(); render(); audio.play('merge', 3); $('panel').close();
     toast(`開始製作「${name(res.lv)}」，${minutes(G.RECIPES[res.lv - 1].min)}後完成`);
   }));
+}
+// 從道具或任務卡看配方：找做這個道具的那台機器
+function recipePanel(lv) {
+  const line = G.RECIPES[lv - 1].line, i = state.cells.findIndex(c => c?.machine && c.line === line);
+  machinePanel(line, i < 0 ? null : { a: 'cell', i }, lv);
 }
 function collectCraft(i) {
   const res = G.collectCraft(state, i);
@@ -265,7 +272,6 @@ function collectCraft(i) {
   return true;
 }
 // 找棋盤上的合成機
-const machineAt = () => { const i = state.cells.findIndex(c => c?.machine); return i < 0 ? null : { a: 'cell', i }; };
 
 let toastTimer;
 function toast(text) {
@@ -606,7 +612,7 @@ function tap(p) {
   const o = at(p);
   sel = { a: p.a, i: p.i };
   let born = null;
-  if (o.machine && p.a === 'cell') { if (!collectCraft(p.i)) { render(); machinePanel(p); } return; }
+  if (o.machine && p.a === 'cell') { if (!collectCraft(p.i)) { render(); machinePanel(o.line, p); } return; }
   if (o.gen && p.a === 'cell') {
     const res = G.spawn(state, p.i, Math.random, Date.now(), mult);
     if (res.cooling) { audio.play('no'); toast(`${G.LINES[o.line].gen}冷卻中，${clock(res.cooling)} 後可以再點`); }
@@ -633,8 +639,8 @@ addEventListener('pointercancel', onUp);
 
 $('info').addEventListener('click', e => {
   if (sel && e.target.closest('#bCool')) { coolPanel(sel); return; }
-  if (sel && e.target.closest('#bCraft')) { if (!collectCraft(sel.i)) machinePanel(sel); return; }
-  if (sel && e.target.closest('#bRecipe')) { machinePanel(machineAt(), at(sel).lv); return; }
+  if (sel && e.target.closest('#bCraft')) { if (!collectCraft(sel.i)) machinePanel(at(sel).line, sel); return; }
+  if (sel && e.target.closest('#bRecipe')) { recipePanel(at(sel).lv); return; }
   if (sel && e.target.closest('#bFrom')) { const item = at(sel); chainPanel(item.line, item.lv, true); return; }
   if (!e.target.closest('#bSell') || !sel) return;
   const o = at(sel);
@@ -674,13 +680,13 @@ function gainText(c) {
 }
 
 // 過關禮：材料和圖鑑碎片
-const loot = r => `<div class="loot">${r.machine ? `<figure class="shard"><img src="art/machine.png" alt=""><figcaption>${G.CRAFT.gen} ×1</figcaption></figure>` : ''}${r.gen ? `<figure class="shard"><img src="${art(r.gen)}" alt=""><figcaption>${G.LINES[r.gen].gen}產生器 ×1</figcaption></figure>` : ''}${r.materials.map(m => `<figure><img src="${img(m)}" alt="${G.nameOf(m)}"><figcaption>${G.nameOf(m)}</figcaption></figure>`).join('')}${Object.entries(r.shards).map(([line, n]) => `<figure class="shard"><span><img src="${art(line)}" alt=""></span><figcaption>${G.LINES[line].gen}碎片 ×${n}</figcaption></figure>`).join('')}</div>`;
+const loot = r => `<div class="loot">${(r.machine || []).map(k => `<figure class="shard"><img src="art/machine-${k}.png" alt=""><figcaption>${G.machineName(k)} ×1</figcaption></figure>`).join('')}${r.gen ? `<figure class="shard"><img src="${art(r.gen)}" alt=""><figcaption>${G.LINES[r.gen].gen}產生器 ×1</figcaption></figure>` : ''}${r.materials.map(m => `<figure><img src="${img(m)}" alt="${G.nameOf(m)}"><figcaption>${G.nameOf(m)}</figcaption></figure>`).join('')}${Object.entries(r.shards).map(([line, n]) => `<figure class="shard"><span><img src="${art(line)}" alt=""></span><figcaption>${G.LINES[line].gen}碎片 ×${n}</figcaption></figure>`).join('')}</div>`;
 const prize = (r, coins) => `<div class="prize">${coins ? `<span>${coin()}+${coins}</span>` : ''}<span title="經驗值"><i class="xp">XP</i>+${r.xp}</span><span title="能量"><i class="zap"></i>+${r.energy}</span></div>`;
 
 // 任務物品提示：整條合成路線，標出要的是第幾階、手上有幾個
 // fromBoard：從下方說明欄點進來（看來源），不是看任務要什麼
 function chainPanel(line, lv, fromBoard = false) {
-  if (line === 'x') { machinePanel(machineAt(), lv); return; }
+  if (line === 'x') { recipePanel(lv); return; }
   const L = G.LINES[line], have = Array(G.MAX_LV + 1).fill(0);
   for (const c of [...state.cells, ...state.slots]) if (c && !c.box && !c.gen && c.line === line) have[c.lv]++;
   const steps = L.items.map((name, i) => {
@@ -716,10 +722,13 @@ function dexPanel() {
       const ok = state.seen[k + (n + 1)];
       return `<figure class="${ok ? '' : 'unk'}"><img src="items/${k}${n + 1}.png" alt="">${n + 1}. ${ok ? name : '？？？'}</figure>`;
     }).join('')}</div>`;
-  }).join('') + `<h3 class="dex-head${state.mach ? '' : ' locked'}"><img src="art/machine.png" alt="">合成元件<span>${state.mach ? `${G.CRAFT.gen}製作` : `🔒 第 ${G.MACHINE_AT} 關過關取得${G.CRAFT.gen}`}</span></h3><div class="dex">${G.CRAFT.items.map((name, n) => {
-    const ok = state.seen['x' + (n + 1)];
-    return `<figure class="${ok ? '' : 'unk'}"><img src="items/x${n + 1}.png" alt="">${n + 1}. ${ok ? name : '？？？'}</figure>`;
-  }).join('')}</div>`);
+  }).join('') + G.MACHINES.map(([k, no], n) => {
+    const open = n < state.mach;
+    return `<h3 class="dex-head${open ? '' : ' locked'}"><img src="art/machine-${k}.png" alt="">${G.machineName(k)}<span>${open ? '合成道具' : `🔒 第 ${no} 關過關取得`}</span></h3><div class="dex">${G.recipesOf(k).map(r => {
+      const ok = state.seen['x' + r.lv];
+      return `<figure class="${ok ? '' : 'unk'}"><img src="items/x${r.lv}.png" alt="">${r.tier}. ${ok ? G.CRAFT.items[r.lv - 1] : '？？？'}</figure>`;
+    }).join('')}</div>`;
+  }).join(''));
   $('panelBody').querySelectorAll('[data-upgrade]').forEach(button => button.addEventListener('click', () => {
     const line = button.dataset.upgrade;
     if (!G.upgradeRank(state, line)) return;
@@ -748,7 +757,7 @@ function storyPanel() {
   if (!c) { openPanel('劇情', `<p class="hint">全部 ${G.CHAPTERS.length} 關完成！現在是無限的加班挑戰。</p>${past}`); bindReplays(); return; }
   const items = c.need.map(r => {
     const has = [...state.cells, ...state.slots].some(o => same(o, r));
-    return `<button type="button" class="${has ? 'has' : ''}" data-line="${r.line}" data-lv="${r.lv}"><img src="${img(r)}" alt="">${G.nameOf(r)}<small>${r.line === 'x' ? G.CRAFT.gen : `${G.LINES[r.line].gen} ${r.lv} 階`}</small></button>`;
+    return `<button type="button" class="${has ? 'has' : ''}" data-line="${r.line}" data-lv="${r.lv}"><img src="${img(r)}" alt="">${G.nameOf(r)}<small>${r.line === 'x' ? G.machineName(G.RECIPES[r.lv - 1].line) : `${G.LINES[r.line].gen} ${r.lv} 階`}</small></button>`;
   }).join('');
   const reward = G.chapterReward(state.chapter);
   const stage = G.stageInfo(state);
@@ -810,7 +819,7 @@ $('bHelp').addEventListener('click', () => {
     <h3>冷卻</h3>每台產生器連點到上限（機台 1 級 ${G.GEN_CAP[0]} 次、2 級 ${G.GEN_CAP[1]} 次、3 級 ${G.GEN_CAP[2]} 次）要冷卻 ${G.GEN_COOL_MS[0] / 60000} 分鐘。
     <h3>產生器升級</h3>兩台同款同級拖在一起升一級（最高 ${G.GEN_MAX} 級）：可點次數更多、更常掉高階物品，次數和冷卻也會重算。部分關卡過關會再送一台。點選冷卻中的產生器，按「解除冷卻」可花 ${G.COOL_PRICE} 遊戲幣或平台幣立刻解除。
     <h3>產生器的標記</h3>右下星星＝圖鑑等級（集碎片升級）。機台等級點選產生器看下方說明，兩台同級可合成升級。
-    <h3>${G.CRAFT.gen}</h3>第 ${G.MACHINE_AT} 關過關後送一台。點它選配方，放入兩樣指定物品，等製作時間到再點一下取出「合成元件」。第 ${G.CRAFT_FROM} 關起，每 ${G.CRAFT_EVERY} 關的過關任務會要一個元件，越後面要越高級的。
+    <h3>合成機</h3>每條圖鑑都有一台專屬合成機，第 ${G.MACHINES.map(([, no]) => no).join('、')} 關過關後陸續送你（${G.MACHINES.map(([k]) => G.machineName(k)).join('、')}）。點合成機選配方，放入兩樣該線的物品，等製作時間到再點一下取出新道具；每台可以做 4 種。第 ${G.CRAFT_FROM} 關起，每 ${G.CRAFT_EVERY} 關的過關任務會要一個合成道具，越後面要越高級的。
     <h3>能量</h3>上限 100 點，點一次產生器花 1 點，每分鐘回 1 點。
     <h3>操作</h3>點產生器拿物品。<br>把兩個一樣的拖在一起，合成高一級。<br>在紙箱旁邊合成，紙箱就會打開。<br>紙箱裡藏著第二台產生器，合成後更容易掉高級物品。<br>訂單湊齊後按「交付」。用不到的可以點選後賣掉，或放到左下暫存格。
     <h3>存檔</h3>登入後每一步都會存到雲端，換手機或電腦登入同一帳號就能接著玩。<br>目前：${SAVE_TEXT[cloudSave.status]}
