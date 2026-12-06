@@ -2359,7 +2359,7 @@ function renderFridge(){
   const cell = id => { const q = st[id] || 0, i = FOOD_IDX[id]; return '<button type="button" class="fr-it' + (q ? '' : ' no') + '" data-id="' + id + '"><i style="background-position:-' + (i * 42) + 'px 0"></i><b>' + FOODS[id][0] + '</b><u>' + q + '</u></button>'; };
   fridgePanel.innerHTML = '<div class="fr-head"><span>🧊 冰箱</span><button type="button" class="px-x fr-x" id="frX" title="關閉">✕</button></div><div class="fr-cols">' +
     FRIDGE_SHELVES.map((rows, f) => '<div class="fr-door"><h4>' + (f ? '右冰箱' : '左冰箱') + '</h4><div class="fr-grid">' + rows.flat().filter(id => id !== 'rare' || (st.rare || 0)).map(cell).join('') + '</div></div>').join('') + '</div>' +
-    '<p class="fr-note">點一樣東西拿一個；下班後偷吃會被抓到喔。' + (fridgeState ? '' : '（讀取庫存中…）') + '</p>';
+    '<p class="fr-note">點一樣東西拿一個；下班後偷吃會被抓到喔（下班時段每人最多 5 個、每次間隔 1 分鐘）。' + (fridgeState ? '' : '（讀取庫存中…）') + '</p>';
   fridgePanel.querySelector('#frX').onclick = fridgeClose;
   fridgePanel.querySelectorAll('.fr-it').forEach(b => b.onclick = () => fridgeTake(b.dataset.id));
 }
@@ -2371,10 +2371,10 @@ async function fridgeTake(slot){
     if (r.ok) {
       stat.snack = (stat.snack || 0) + 1; saveStat();   // 排行榜與稱號用，不算進等級
       let text = f[1], mood = f[2];
-      if (r.caught) { text = '🚨 被抓到下班偷吃「' + f[0] + '」！'; mood = 'angry'; } else if (r.surprise === 'rare') { text = FOODS.rare[1]; mood = 'joy'; } else if (r.surprise === 'expired') { text = FOODS.expired[1]; mood = 'sad'; }
+      if (r.caught) { text = '🚨 被抓到下班偷吃「' + f[0] + '」！' + (r.nightLeft > 0 ? '（今晚還能偷吃 ' + r.nightLeft + ' 個）' : r.nightLeft === 0 ? '（今晚額度用完了）' : ''); mood = 'angry'; } else if (r.surprise === 'rare') { text = FOODS.rare[1]; mood = 'joy'; } else if (r.surprise === 'expired') { text = FOODS.expired[1]; mood = 'sad'; }
       const react = bingeEat(r.count); if (react) text = react;
       showQuote('', text); const c = player, prev = c.mood; c.mood = mood; moodFx(c, mood); setTimeout(() => { if (c.mood === mood) c.mood = prev; }, 3200);
-    } else showQuote('', r.error === 'empty' ? '😢 空了……等人補貨' : r.error === 'full-stomach' ? '🤰 你今天吃太多了' : '發生一點問題，等等再試');
+    } else showQuote('', r.error === 'empty' ? '😢 空了……等人補貨' : r.error === 'full-stomach' ? '🤰 你今天吃太多了' : r.error === 'night-limit' ? '👮 警衛盯上你了，今晚不能再偷吃（每晚最多 ' + (r.limit || 5) + ' 個，早上 9 點重算）' : r.error === 'night-wait' ? '👀 警衛還在附近巡邏，' + (r.wait || 60) + ' 秒後再來' : '發生一點問題，等等再試');
   } catch (e) { showQuote('', '連線失敗：' + (live.ok ? e.message : '目前網址未被後端放行')); } finally { fridgeBusy = false; }
 }
 // ---- 零食吃太多的反應（每天重算：第 5／10／15／20／25／30 個）：效果的結束時間存在人物狀態裡同步給大家，重新整理也還在 ----

@@ -288,6 +288,23 @@ describe('茶水間冰箱', () => {
     const empty = await stub().fridgeAct({ action: 'take', slot: 'chips', nick: 'Bob' });
     expect(empty.status).toBe(409);
   });
+  it('下班時段偷吃有上限與間隔（加班不能無限吃），白天不受影響', async () => {
+    T.now = Date.UTC(2026, 9, 20, 4, 0, 0);    // 週二 台北 12:00
+    for (let k = 0; k < 8; k++) await stub().fridgeAct({ action: 'stock', slot: ['boba', 'bento', 'onigiri', 'sandwich', 'egg', 'chips', 'cookie', 'candy'][k], nick: '補貨' + k });
+    for (let k = 0; k < 6; k++) expect((await stub().fridgeAct({ action: 'take', slot: ['boba', 'bento', 'onigiri', 'sandwich', 'egg', 'chips'][k], nick: 'Ot' })).body.ok).toBe(true);   // 白天連拿沒有間隔限制
+    T.now = Date.UTC(2026, 9, 20, 12, 0, 0);   // 台北 20:00 加班中
+    const first = (await stub().fridgeAct({ action: 'take', slot: 'cookie', nick: 'Ot' })).body;
+    expect(first.caught).toBe(true); expect(first.nightLeft).toBe(4);
+    const soon = await stub().fridgeAct({ action: 'take', slot: 'cookie', nick: 'Ot' });
+    expect(soon.status).toBe(429); expect(soon.body.error).toBe('night-wait'); expect(soon.body.wait).toBe(60);
+    for (let k = 0; k < 4; k++) { T.now += 61_000; expect((await stub().fridgeAct({ action: 'take', slot: ['candy', 'cookie', 'egg', 'chips'][k], nick: 'Ot', floor: k % 2 ? 4 : 5 })).body.ok).toBe(true); }
+    T.now = Date.UTC(2026, 9, 20, 17, 0, 0);   // 台北隔天 01:00，仍是同一晚
+    const full = await stub().fridgeAct({ action: 'take', slot: 'candy', nick: 'Ot' });
+    expect(full.status).toBe(429); expect(full.body.error).toBe('night-limit');
+    expect((await stub().fridgeAct({ action: 'take', slot: 'candy', nick: 'Other' })).body.ok).toBe(true);   // 每個人分開算
+    T.now = Date.UTC(2026, 9, 21, 2, 0, 0);    // 台北 10:00 上班，恢復
+    expect((await stub().fridgeAct({ action: 'take', slot: 'candy', nick: 'Ot' })).body.caught).toBe(false);
+  });
   it('下班時間偷吃會被抓包；補貨會記名字、每人每天有上限', async () => {
     T.now = Date.UTC(2026, 9, 27, 15, 0, 0);  // 台北 23:00
     expect((await stub().fridgeAct({ action: 'take', slot: 'cookie', nick: 'Cat' })).body.caught).toBe(true);
