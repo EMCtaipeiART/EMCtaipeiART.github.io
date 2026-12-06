@@ -3788,7 +3788,7 @@ const HIDDEN_TITLES = [
 const titleName = id => { if (!id) return ''; if (id[0] === 'l') { const t = LV_TITLES.find(x => 'l' + x[0] === id); return t ? t[1] : ''; } const h = HIDDEN_TITLES.find(x => x[0] === id); return h ? h[1] : ''; };
 const myTitleStat = () => ({snackMax:stat.snackMax || 0, rush:stat.rush || 0, snack:stat.snack || 0, pet:stat.pet || 0, flush:stat.flush, found:stat.found, notes:stat.notes, best:Math.max(streak, (player && player.best) || 0), dex:dex.d.length + dex.n.length, dexAll:DROP_IDS.length + NOTE_IDS.length});
 const myLv = () => 1 + Math.floor((stat.found + stat.notes + stat.flush) / 5);
-const BOSS_TITLES = {傅思凱:'董事長'};   // 公司老闆的專屬稱號：固定顯示，不受等級與自選稱號影響
+const BOSS_TITLES = {傅思凱:'發薪大魔王'};   // 公司老闆的專屬稱號：固定顯示，不受等級與自選稱號影響
 const myTitle = () => (player && BOSS_TITLES[player.name]) || (player && titleName(player.title)) || (streak >= 10 ? '全勤・' : '') + lvTitle(myLv());
 let streak = 0, streakCal = null;   // 連續上線天數（只存本機，依帳號分開）。只算上班日：週末與國定假日不累加、沒上線也不中斷
 function streakTouch(){
