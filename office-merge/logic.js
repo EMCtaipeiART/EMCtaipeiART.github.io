@@ -106,6 +106,26 @@ export function startCraft(state, i, lv, now = Date.now()) {
   m.job = { lv, readyAt: now + r.min * 60000 };
   return { lv, used };
 }
+// 把物品拖進合成機：這台空著、物品是它某個配方的材料，另一樣材料也在棋盤或暫存格上，就一起放進去開始製作。
+// prefer＝優先做的道具（任務要的）。回傳 { lv }（開始了）、{ missing: 還差的材料 }，不是這台的材料回傳 null
+export const recipesWith = (m, o) => !!m?.machine && !!o && !o.box && !o.gen && !o.machine && o.line === m.line ? recipesOf(m.line).filter(r => r.need.some(n => n.lv === o.lv)) : [];
+export const canLoad = (o, m) => recipesWith(m, o).length > 0 && !m.job;
+export function loadCraft(state, from, i, prefer = [], now = Date.now()) {
+  const m = state.cells[i], o = area(state, from.a)[from.i];
+  const list = recipesWith(m, o);
+  if (!list.length || m.job) return null;
+  list.sort((p, q) => (prefer.includes(q.lv) ? 1 : 0) - (prefer.includes(p.lv) ? 1 : 0));
+  let missing = null;
+  for (const r of list) {
+    const other = r.need.find(n => n.lv !== o.lv) || r.need[1];
+    const at = ['cell', 'slot'].map(a => ({ a, i: area(state, a).findIndex((c, j) => plain(c) && c.line === other.line && c.lv === other.lv && !(a === from.a && j === from.i)) })).find(p => p.i >= 0);
+    if (!at) { missing ||= { ...other, lv: other.lv, for: r.lv }; continue; }
+    area(state, from.a)[from.i] = null; area(state, at.a)[at.i] = null;
+    m.job = { lv: r.lv, readyAt: now + r.min * 60000 };
+    return { lv: r.lv, used: [from, at] };
+  }
+  return { missing };
+}
 // 做好了：道具放到離機器最近的空格
 export function collectCraft(state, i, now = Date.now()) {
   const m = state.cells[i];

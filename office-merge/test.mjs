@@ -215,6 +215,18 @@ const gen = s => s.cells.findIndex(c => c?.gen);
   assert.equal(G.machineStatus(s.cells[mi], -9e9).wait, full);   // 時鐘倒退最多等一輪
   const got = G.collectCraft(s, mi, full); assert.deepEqual(got.item, { line: 'x', lv: 1 }); assert(s.seen.x1); assert.equal(s.cells[mi].job, undefined);
   assert.equal(G.nameOf(got.item), G.CRAFT.items[0]); assert.equal(G.nameOf(s.cells[mi]), '茶水合成機');
+  // 把材料拖進合成機：另一樣在就開始做（優先做任務要的），不在就回報還差什麼
+  s.cells[got.at ?? 99] = null; s.cells.forEach((c, j) => { if (c?.line === 'x') s.cells[j] = null; });
+  s.cells[0] = { line: 't', lv: 4 };
+  assert.deepEqual(G.loadCraft(s, { a: 'cell', i: 0 }, mi, [], 0), { missing: { line: 't', lv: 3, for: 1 } });
+  assert.equal(G.loadCraft(s, { a: 'cell', i: 0 }, 0, [], 0), null);   // 不是合成機
+  assert(!G.canLoad({ line: 's', lv: 4 }, s.cells[mi]) && G.canLoad(s.cells[0], s.cells[mi]));
+  s.cells[1] = { line: 't', lv: 3 }; s.slots[1] = { line: 't', lv: 5 };
+  assert.equal(G.loadCraft(s, { a: 'cell', i: 0 }, mi, [10], 0).lv, 10);   // 任務要的先做
+  assert.equal(s.cells[0], null); assert.equal(s.slots[1], null); assert.deepEqual(s.cells[1], { line: 't', lv: 3 });
+  s.cells[0] = { line: 't', lv: 4 }; assert.equal(G.loadCraft(s, { a: 'cell', i: 0 }, mi, [], 0), null);   // 忙碌中
+  s.cells[mi].job = undefined; assert.equal(G.loadCraft(s, { a: 'cell', i: 0 }, mi, [], 0).lv, 1);
+  s.cells[mi].job = undefined; s.cells[0] = s.cells[1] = null;
   s.cells[2] = { line: 'x', lv: 24 }; assert(G.isValidSave(JSON.parse(JSON.stringify(s))));
   s.cells[2] = { line: 'x', lv: 25 }; assert(!G.isValidSave(JSON.parse(JSON.stringify(s)))); s.cells[2] = null;
   // 道具不能合成、不能賣；機器不能合成、不能賣、不能放暫存格

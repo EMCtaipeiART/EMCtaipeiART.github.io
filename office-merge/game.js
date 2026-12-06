@@ -111,18 +111,22 @@ function adopt(data) {
 
 const at = p => (p.a === 'slot' ? state.slots : state.cells)[p.i];
 
+let taskNeeds = [];   // 過關任務要的物品（含合成道具的材料）：棋盤上掛「任務」標籤
+// 合成機倒數：時鐘轉圈＋剩餘時間
+const clockHTML = m => `<i class="clock" style="--p:${Math.round((1 - m.wait / m.full) * 100)}"><b>${clock(m.wait)}</b></i>`;
 function pieceHTML(o, anim) {
   if (o.machine) {
     const m = G.machineStatus(o);
     const task = m.state === 'idle' && craftsToMake().some(r => G.RECIPES[r.lv - 1].line === o.line);
-    const badge = m.state === 'busy' ? `<u class="cd">${clock(m.wait)}</u>` : m.state === 'done' ? '<i class="done">完成</i>' : task ? '<i class="done task">任務</i>' : '';
-    return `<div class="item gen machine${m.state === 'busy' ? ' cooling' : ''}${anim ? ' ' + anim : ''}"><img src="${img(o)}" alt="${G.nameOf(o)}">${badge}</div>`;
+    const badge = m.state === 'busy' ? clockHTML(m) : m.state === 'done' ? '<i class="done">完成</i>' : task ? '<i class="done task">任務</i>' : '';
+    return `<div class="item gen machine${m.state === 'busy' ? ' busy' : ''}${anim ? ' ' + anim : ''}"><img src="${img(o)}" alt="${G.nameOf(o)}">${badge}</div>`;
   }
   const cls = ['item', o.gen ? 'gen' : '', o.line === 'x' ? 'craft' : !o.gen && o.lv === G.MAX_LV ? 'max' : '', anim || ''].filter(Boolean).join(' ');
   const wait = o.gen ? G.genStatus(o).wait : 0;
   // 星星＝圖鑑等級（和圖鑑頁同一個數字）。機台等級只寫在下方說明欄
   const badge = o.gen ? `<i class="lv"><img src="${art('star')}" alt=""><b>${G.rankOf(state, o.line)}</b></i>${wait ? `<u class="cd">${clock(wait)}</u>` : ''}` : '';
-  return `<div class="${cls}${wait ? ' cooling' : ''}"><img src="${img(o)}" alt="${G.nameOf(o)}">${badge}</div>`;
+  const tag = !o.gen && taskNeeds.some(r => same(o, r)) ? '<i class="tag">任務</i>' : '';
+  return `<div class="${cls}${wait ? ' cooling' : ''}"><img src="${img(o)}" alt="${G.nameOf(o)}">${badge}${tag}</div>`;
 }
 
 const same = (a, b) => a && !a.box && !a.gen && a.line === b.line && a.lv === b.lv;
@@ -138,6 +142,8 @@ function render() {
   const making = craftsToMake();
   const needs = [...state.orders.flatMap(o => o.need), ...making.flatMap(r => G.RECIPES[r.lv - 1].need)];
   const jobLines = new Set(making.map(r => G.RECIPES[r.lv - 1].line));
+  const story = state.orders.find(o => o.story !== undefined);
+  taskNeeds = [...(story?.need || []), ...making.flatMap(r => G.RECIPES[r.lv - 1].need)];
   $('board').innerHTML = state.cells.map((c, i) => {
     const wanted = needs.some(r => same(c, r)) || (c?.machine && jobLines.has(c.line) && G.machineStatus(c).state === 'idle') ? ' wanted' : '';
     const cls = `cell${i % 2 ? ' alt' : ''}${c && c.box ? ' boxed' : ''}${wanted}${isSel('cell', i)}`;
@@ -202,7 +208,8 @@ function renderCooling() {
   if (!busy) return;
   document.querySelectorAll('[data-a]').forEach(el => {
     const o = at({ a: el.dataset.a, i: +el.dataset.i }), label = el.querySelector('.cd');
-    if (o?.machine && label) label.textContent = clock(G.machineStatus(o).wait);
+    const ring = el.querySelector('.clock');
+    if (o?.machine && ring) { const m = G.machineStatus(o); ring.style.setProperty('--p', Math.round((1 - m.wait / m.full) * 100)); ring.firstElementChild.textContent = clock(m.wait); }
     else if (o?.gen && label) label.textContent = clock(G.genStatus(o).wait);
   });
   const mLeft = $('machLeft');
@@ -575,7 +582,7 @@ function onMove(e) {
     drag.from.el.firstElementChild.classList.add('drag-src');
     document.querySelectorAll('.cell[data-a]').forEach(el => {
       const i = +el.dataset.i;
-      if (!(drag.from.a === 'cell' && drag.from.i === i) && G.canMerge(o, state.cells[i])) el.classList.add('can');
+      if (!(drag.from.a === 'cell' && drag.from.i === i) && (G.canMerge(o, state.cells[i]) || G.canLoad(o, state.cells[i]))) el.classList.add('can');
     });
   }
   const half = drag.ghost.offsetWidth / 2;
@@ -593,6 +600,17 @@ function onUp(e) {
   if (e.type === 'pointercancel') { render(); return; }
   if (!d.moved) { tap(d.from); return; }
   const to = spot(document.elementFromPoint(e.clientX, e.clientY));
+  // 材料拖進合成機：另一樣也有就直接開始製作
+  if (to && to.a === 'cell' && G.recipesWith(state.cells[to.i], at(d.from)).length) {
+    const m = state.cells[to.i];
+    if (m.job) { audio.play('no'); toast(`${G.nameOf(m)}正在忙，做完再放`); render(); return; }
+    const res = G.loadCraft(state, d.from, to.i, wantedCraft());
+    if (res?.lv) {
+      sel = { a: 'cell', i: to.i }; fx[to.i] = 'pop'; save(); render(); audio.play('merge', 3); navigator.vibrate?.(15);
+      toast(`放進${G.nameOf(m)}：開始製作「${G.CRAFT.items[res.lv - 1]}」，${minutes(G.RECIPES[res.lv - 1].min)}後完成`);
+    } else if (res?.missing) { audio.play('no'); toast(`還差「${G.nameOf(res.missing)}」才能做「${G.CRAFT.items[res.missing.for - 1]}」`); render(); }
+    return;
+  }
   if (to) {
     const res = G.move(state, d.from, to);
     if (res) {
@@ -831,7 +849,7 @@ $('bHelp').addEventListener('click', () => {
     <h3>冷卻</h3>每台產生器連點到上限（機台 1 級 ${G.GEN_CAP[0]} 次、2 級 ${G.GEN_CAP[1]} 次、3 級 ${G.GEN_CAP[2]} 次）要冷卻 ${G.GEN_COOL_MS[0] / 60000} 分鐘。
     <h3>產生器升級</h3>兩台同款同級拖在一起升一級（最高 ${G.GEN_MAX} 級）：可點次數更多、更常掉高階物品，次數和冷卻也會重算。部分關卡過關會再送一台。點選冷卻中的產生器，按「解除冷卻」可花 ${G.COOL_PRICE} 遊戲幣或平台幣立刻解除。
     <h3>產生器的標記</h3>右下星星＝圖鑑等級（集碎片升級）。機台等級點選產生器看下方說明，兩台同級可合成升級。
-    <h3>合成機</h3>每條圖鑑都有一台專屬合成機，第 ${G.MACHINES.map(([, no]) => no).join('、')} 關過關後陸續送你（${G.MACHINES.map(([k]) => G.machineName(k)).join('、')}）。點合成機選配方，放入兩樣該線的物品，等製作時間到再點一下取出新道具；每台可以做 4 種。第 ${G.CRAFT_FROM} 關起，過關任務會要合成道具：前期隔一關要 1 個，第 30 關起每關都要，第 60 關起每關要 2 個不同合成機的道具，越後面要越高級的。
+    <h3>合成機</h3>每條圖鑑都有一台專屬合成機，第 ${G.MACHINES.map(([, no]) => no).join('、')} 關過關後陸續送你（${G.MACHINES.map(([k]) => G.machineName(k)).join('、')}）。把材料直接拖進合成機（兩樣都在棋盤上就會開始做），或點合成機選配方；時鐘轉完再點一下取出新道具。每台可以做 4 種。任務要的物品和材料會掛紫色「任務」標籤。第 ${G.CRAFT_FROM} 關起，過關任務會要合成道具：前期隔一關要 1 個，第 30 關起每關都要，第 60 關起每關要 2 個不同合成機的道具，越後面要越高級的。
     <h3>能量</h3>上限 100 點，點一次產生器花 1 點，每分鐘回 1 點。
     <h3>操作</h3>點產生器拿物品。<br>把兩個一樣的拖在一起，合成高一級。<br>在紙箱旁邊合成，紙箱就會打開。<br>紙箱裡藏著第二台產生器，合成後更容易掉高級物品。<br>訂單湊齊後按「交付」。用不到的可以點選後賣掉，或放到左下暫存格。
     <h3>存檔</h3>登入後每一步都會存到雲端，換手機或電腦登入同一帳號就能接著玩。<br>目前：${SAVE_TEXT[cloudSave.status]}
