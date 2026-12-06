@@ -3656,7 +3656,7 @@ function profClose(){ profName = ''; pfDraft = null; pfOpen = ''; $('profPanel')
 function renderProf(){
   const c = chars[profName]; if ($('profPanel').hidden || !c) return;
   const row = ((rankData && rankData.rows) || []).find(r => r.name === c.name), lv = c.lv || (row && row.lv) || 1, streakN = row ? row.streak : (c.streak || 0), mine = storiesOf(c.name), m = c.music, playing = musicPlaying.name === c.name && !musicPlaying.paused;
-  const title = titleName(c.title) || (streakN >= 10 ? '全勤・' : '') + lvTitle(lv);
+  const title = BOSS_TITLES[c.name] || titleName(c.title) || (streakN >= 10 ? '全勤・' : '') + lvTitle(lv);
   const sig = JSON.stringify([c.name, statusLabel(c), c.mood, c.message, m && m.url, playing, c.avatar, lv, title, streakN, row && row.dex, row && row.total, mine.length, floorOf(c), roomOf(c), adminHome, c === player, c.status, pfOpen]); if (sig === profSig) return; profSig = sig;
   const tile = (n, label) => '<div><b>' + n + '</b><small>' + label + '</small></div>';
   const me = c === player, old = $('profPanel').querySelector('#pfMsg'), focused = Boolean(old && document.activeElement === old);
@@ -3788,7 +3788,8 @@ const HIDDEN_TITLES = [
 const titleName = id => { if (!id) return ''; if (id[0] === 'l') { const t = LV_TITLES.find(x => 'l' + x[0] === id); return t ? t[1] : ''; } const h = HIDDEN_TITLES.find(x => x[0] === id); return h ? h[1] : ''; };
 const myTitleStat = () => ({snackMax:stat.snackMax || 0, rush:stat.rush || 0, snack:stat.snack || 0, pet:stat.pet || 0, flush:stat.flush, found:stat.found, notes:stat.notes, best:Math.max(streak, (player && player.best) || 0), dex:dex.d.length + dex.n.length, dexAll:DROP_IDS.length + NOTE_IDS.length});
 const myLv = () => 1 + Math.floor((stat.found + stat.notes + stat.flush) / 5);
-const myTitle = () => (player && titleName(player.title)) || (streak >= 10 ? '全勤・' : '') + lvTitle(myLv());
+const BOSS_TITLES = {傅思凱:'董事長'};   // 公司老闆的專屬稱號：固定顯示，不受等級與自選稱號影響
+const myTitle = () => (player && BOSS_TITLES[player.name]) || (player && titleName(player.title)) || (streak >= 10 ? '全勤・' : '') + lvTitle(myLv());
 let streak = 0, streakCal = null;   // 連續上線天數（只存本機，依帳號分開）。只算上班日：週末與國定假日不累加、沒上線也不中斷
 function streakTouch(){
   const day = new Date(syncNow() + 8 * 3600000).toISOString().slice(0, 10), key = 'pixelStreak' + progScope; let o = null;
@@ -3805,7 +3806,7 @@ function streakTouch(){
 }
 const lvInfo = c => {   // 名牌用：自己從本機算，同事用後端同步來的 lv／streak
   const lv = c === player ? myLv() : c.lv, st = c === player ? streak : (c.streak || 0); if (!lv) return null;
-  return {lv, streak:st, frame:lvFrame(lv), title:c === player ? myTitle() : titleName(c.title) || (st >= 10 ? '全勤・' : '') + lvTitle(lv)};
+  return {lv, streak:st, frame:lvFrame(lv), title:c === player ? myTitle() : BOSS_TITLES[c.name] || titleName(c.title) || (st >= 10 ? '全勤・' : '') + lvTitle(lv)};
 };
 let lvSent = '', lvSentAt = 0;
 function lvSync(lv){   // 等級或連續天數變了就同步到後端，讓同事看得到；失敗 1 分鐘後再試
