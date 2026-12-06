@@ -7,7 +7,7 @@ export const COIN_PRICE = 1000, COIN_ENERGY = 100;   // 金幣換能量
 export const COIN_DAILY = 3;                          // 金幣每天（台北時間）最多換幾次
 export const COOL_PRICE = 500;                        // 遊戲幣解除一台產生器的冷卻（平台幣價格在後端）
 export const COOL_DAILY = 10;                         // 遊戲幣每天（台北時間）最多解除幾次
-export const SAVE_VERSION = 6;                      // 存檔格式版本；舊版遊戲讀不懂新版，雲端會擋住它覆蓋
+export const SAVE_VERSION = 7;                      // 存檔格式版本；舊版遊戲讀不懂新版，雲端會擋住它覆蓋
 export const RANK_MAX = 5;                          // 每條物品線的圖鑑等級上限（靠劇情提升）
 export const RANK_BONUS = { reward: .15, lucky: .07 };   // 每升一級：該線訂單金幣 +20%、產生器多掉一階的機率 +10%
 // 圖鑑升級：集碎片自己升。從 Lv.r 升到 r+1 要幾片
@@ -44,6 +44,52 @@ export const GEN_CAP = [40, 100, 200];   // 合成要划算：一台的上限比
 // 過關加送的產生器：[第幾關（1 起算）, 物品線]。加上開局／解鎖的，每條線剛好湊滿 4 台（可合到機台 3 級）。只能接在後面、不要調順序
 export const BONUS_GENS = [[8, 'i'], [12, 'm'], [16, 'd'], [20, 'w'], [30, 's'], [35, 't'], [45, 'i'], [50, 'm'], [55, 'd'], [60, 'w'], [70, 's'], [75, 't'], [85, 'i'], [90, 'm'], [95, 'd'], [100, 'w']];
 export const GEN_COOL_MS = [30, 30, 30].map(min => min * 60000);
+
+/* ---------- 創意合成機：放入兩樣物品，等製作時間到就生出「合成元件」，過關任務會要它 ---------- */
+export const MACHINE_AT = 5;   // 過第幾關（1 起算）送一台合成機；舊存檔過了這關會補發
+export const CRAFT = { gen: '創意合成機', items: ['提神能量飲', '冷卻沙漏', '金幣存錢筒', '萬用升級星', '企劃提案書', '智慧咖啡機', '簡報直播組', '設計金獎盃', '翻身大獎座'] };
+// 第 k 種元件（1 起算）的配方：兩樣不同線的物品＋製作時間（分鐘）。越後面越高級、做越久
+export const RECIPES = [
+  [['t3', 'w3'], 15], [['i3', 'm4'], 20], [['w4', 's4'], 30], [['d4', 'm5'], 40], [['s5', 'd5'], 50],
+  [['t6', 'i5'], 60], [['m6', 'i6'], 75], [['d7', 's6'], 90], [['w7', 'i7'], 120],
+].map(([need, min], k) => ({ lv: k + 1, min, need: need.map(code => ({ line: code[0], lv: Number(code.slice(1)) })) }));
+// 過關任務什麼時候要合成元件：第 CRAFT_FROM 關起每 CRAFT_EVERY 關一次；元件種類每 CRAFT_STEP 關換高一級
+export const CRAFT_FROM = 7, CRAFT_EVERY = 3, CRAFT_STEP = 16;
+export function craftNeed(n) {   // n＝章節（0 起算）；回傳要第幾種元件，0＝不用
+  const no = n + 1;
+  if (no < CRAFT_FROM || (no - CRAFT_FROM) % CRAFT_EVERY) return 0;
+  return Math.min(CRAFT.items.length, 1 + Math.floor((no - CRAFT_FROM) / CRAFT_STEP));
+}
+// 合成機狀態：idle（空著）／busy（製作中，wait 毫秒）／done（做好了等你拿）
+export function machineStatus(m, now = Date.now()) {
+  if (!m?.job) return { state: 'idle' };
+  const full = RECIPES[m.job.lv - 1].min * 60000;
+  const wait = Math.max(0, Math.min(full, m.job.readyAt - now));   // 時鐘被往回調也最多等一輪
+  return { state: wait ? 'busy' : 'done', wait, full, lv: m.job.lv };
+}
+// 開始製作：材料從棋盤或暫存格拿走
+export function startCraft(state, i, lv, now = Date.now()) {
+  const m = state.cells[i], r = RECIPES[lv - 1];
+  if (!m?.machine || m.job || !r) return null;
+  const used = findNeed(state, r);
+  if (!used) return { missing: true };
+  for (const u of used) area(state, u.a)[u.i] = null;
+  m.job = { lv, readyAt: now + r.min * 60000 };
+  return { lv, used };
+}
+// 做好了：元件放到離機器最近的空格
+export function collectCraft(state, i, now = Date.now()) {
+  const m = state.cells[i];
+  if (machineStatus(m, now).state !== 'done') return null;
+  const at = nearestEmpty(state, i);
+  if (at < 0) return { full: true };
+  const item = { line: 'x', lv: m.job.lv };
+  state.cells[at] = item; delete m.job; see(state, item);
+  return { at, item };
+}
+export const lineName = k => k === 'x' ? CRAFT.gen : LINES[k].gen;
+const lineOf = k => k === 'x' ? CRAFT : LINES[k];
+
 // 這一級產生器的能力：冷卻前可點幾次、掉出第 2 階以上的機率（%）
 export const genPerk = lv => ({ cap: GEN_CAP[lv - 1], high: Math.round((1 - DROPS[lv - 1][0]) * 100) });
 // 倍數點擊：×2 花 2 點能量、算 2 次連點，直接出高一階的物品；×4 花 4 點、高兩階（等於幫你合好，數值平衡不變）
@@ -61,7 +107,7 @@ export function genStatus(g, now = Date.now()) {
 export const PEOPLE = ['Amber', 'Anna', 'Leona', 'Machi', 'Noise', '余采馨', '吳冠賢', '廖秦葦', '李明庭', '鄭筱舢', '黎子瑄', '王藍庭', '陳雅筠', '謝榕', '傅思凱', '古晟如', '周鈴真', '朱祖翎', '王穗紜', '邱品豪'];
 
 export const value = lv => 2 ** (lv - 1);
-export const nameOf = o => o.gen ? `${LINES[o.line].gen}（機台 ${o.lv} 級）` : LINES[o.line].items[o.lv - 1];
+export const nameOf = o => o.machine ? CRAFT.gen : o.gen ? `${LINES[o.line].gen}（機台 ${o.lv} 級）` : lineOf(o.line).items[o.lv - 1];
 export function levelInfo(xp) {
   let level = 1, have = xp;
   while (have >= levelCost(level)) { have -= levelCost(level); level++; }
@@ -111,7 +157,7 @@ export function newGame(rnd = Math.random, now = Date.now()) {
   return state;
 }
 
-function see(state, o) { if (!o.gen) state.seen[o.line + o.lv] = true; }
+function see(state, o) { if (o.line && !o.gen) state.seen[o.line + o.lv] = true; }
 
 // 依經過的時間回能量。energyAt＝上次結算到的時間點
 export function refill(state, now = Date.now()) {
@@ -147,6 +193,8 @@ function grantGens(state) {
     state.gifts = [...state.gifts, { gen: true, line: BONUS_GENS[state.spare][1], lv: 1 }];
     state.spare++;
   }
+  if (!state.mach && state.chapter >= MACHINE_AT) { state.gifts = [...state.gifts, { machine: true }]; state.mach = 1; return true; }
+  return false;
 }
 function addShards(state, shards) {
   state.shards = { ...state.shards };
@@ -206,6 +254,7 @@ export function upgradeSave(s, rnd = Math.random, now = Date.now()) {
   if (!Number.isInteger(s.progress)) s.progress = 0;
   if (!Number.isInteger(s.overtime)) s.overtime = 0;
   if (!Number.isInteger(s.spare)) s.spare = 0;
+  if (!s.mach) s.mach = 0;
   grantGens(s);
   if (!Number.isFinite(s.xp)) s.xp = xpForLevel(1 + Math.floor((s.done || 0) / 3));
   // tut：看過新手教學；heard：看過開場對話的章節。玩過的舊存檔不用重看
@@ -219,7 +268,9 @@ export function upgradeSave(s, rnd = Math.random, now = Date.now()) {
 }
 
 const area = (state, a) => a === 'slot' ? state.slots : state.cells;
-export const canMerge = (a, b) => !!a && !!b && !a.box && !b.box && !!a.gen === !!b.gen &&
+const plain = o => !!o && !o.box && !o.gen && !o.machine;
+// 合成機和合成元件不能合成（元件每一種都不同，不是一條升級路線）
+export const canMerge = (a, b) => !!a && !!b && !a.box && !b.box && !a.machine && !b.machine && a.line !== 'x' && !!a.gen === !!b.gen &&
   a.line === b.line && a.lv === b.lv && a.lv < (a.gen ? GEN_MAX : MAX_LV);
 
 // from / to：{ a: 'cell' | 'slot', i }
@@ -228,6 +279,8 @@ export function move(state, from, to) {
   const src = area(state, from.a), dst = area(state, to.a);
   const a = src[from.i], b = dst[to.i];
   if (!a || a.box || (b && b.box)) return null;
+  if (a.machine && to.a === 'slot') return null;   // 合成機只能放在棋盤上
+  if (b?.machine && from.a === 'slot') return null;
   if (to.a === 'cell' && canMerge(a, b)) {
     // 合出來的產生器是全新的：次數和冷卻重算
     const next = b.gen ? { gen: true, line: b.line, lv: b.lv + 1 } : { ...b, lv: b.lv + 1 };
@@ -243,6 +296,13 @@ export function move(state, from, to) {
   return { type: 'move' };
 }
 
+// 離第 i 格最近的空格（沒有回 -1）
+function nearestEmpty(state, i) {
+  const x = i % COLS, y = Math.floor(i / COLS);
+  const dist = j => Math.abs(j % COLS - x) + Math.abs(Math.floor(j / COLS) - y);
+  const empty = state.cells.map((c, j) => c ? -1 : j).filter(j => j >= 0).sort((p, q) => dist(p) - dist(q));
+  return empty.length ? empty[0] : -1;
+}
 // 點產生器：花 1 點能量，把物品放到最近的空格。點滿上限的產生器要冷卻
 export function spawn(state, i, rnd = Math.random, now = Date.now(), mult = 1) {
   const g = state.cells[i];
@@ -257,10 +317,8 @@ export function spawn(state, i, rnd = Math.random, now = Date.now(), mult = 1) {
   const left = GEN_CAP[g.lv - 1] - (g.used || 0);
   while (mult > 1 && mult > left) mult /= 2;
   if (state.energy < mult) return { tired: true };
-  const x = i % COLS, y = Math.floor(i / COLS);
-  const dist = j => Math.abs(j % COLS - x) + Math.abs(Math.floor(j / COLS) - y);
-  const empty = state.cells.map((c, j) => c ? -1 : j).filter(j => j >= 0).sort((p, q) => dist(p) - dist(q));
-  if (!empty.length) return { full: true };
+  const spot = nearestEmpty(state, i);
+  if (spot < 0) return { full: true };
   const odds = DROPS[g.lv - 1];
   let r = rnd(), lv = 1;
   for (let k = 0; k < odds.length; k++) { if (r < odds[k]) { lv = k + 1; break; } r -= odds[k]; }
@@ -268,11 +326,11 @@ export function spawn(state, i, rnd = Math.random, now = Date.now(), mult = 1) {
   if (rank > 1 && rnd() < RANK_BONUS.lucky * (rank - 1)) lv = Math.min(MAX_LV, lv + 1);
   lv = Math.min(MAX_LV, lv + Math.log2(mult));
   const item = { line: g.line, lv };
-  state.cells[empty[0]] = item; see(state, item);
+  state.cells[spot] = item; see(state, item);
   state.energy -= mult;
   g.used = (g.used || 0) + mult;
   if (g.used >= GEN_CAP[g.lv - 1]) g.readyAt = now + GEN_COOL_MS[g.lv - 1];
-  return { at: empty[0], item, mult };
+  return { at: spot, item, mult };
 }
 
 // 領到雲端發的能量（撿道具、平台幣兌換）。同一個領取編號只加一次
@@ -325,7 +383,7 @@ export function buyCooldown(state, from, now = Date.now()) {
 
 export function sell(state, from) {
   const src = area(state, from.a), o = src[from.i];
-  if (!o || o.box || o.gen) return 0;
+  if (!o || o.box || o.gen || o.machine || o.line === 'x') return 0;   // 合成元件不能賣（過關要用）
   src[from.i] = null;
   state.coins += value(o.lv);
   return value(o.lv);
@@ -335,7 +393,11 @@ export function sell(state, from) {
 // 目前章節；全部完成回傳 null
 export function chapter(state) {
   const c = CHAPTERS[state.chapter];
-  return c ? { ...c, no: state.chapter + 1, need: c.need.map(code => ({ line: code[0], lv: Number(code.slice(1)) })) } : null;
+  if (!c) return null;
+  const need = c.need.map(code => ({ line: code[0], lv: Number(code.slice(1)) }));
+  const k = craftNeed(state.chapter);
+  if (k) need.push({ line: 'x', lv: k });
+  return { ...c, no: state.chapter + 1, need, craft: k };
 }
 // 解鎖新物品線的任務要有地方放產生器（交出去的棋盤物品空出來的格子也算）
 export function needsSpace(state, order) {
@@ -373,10 +435,10 @@ export function deliver(state, id, rnd = Math.random, now = Date.now()) {
     addShards(state, loot.shards);
     state.gifts = [...state.gifts, ...loot.materials];
     state.chapter++; state.progress = 0;
-    grantGens(state);
+    const machine = grantGens(state);
     const dropped = [];
     for (let got = claimGift(state); got; got = claimGift(state)) dropped.push(got.at);
-    cleared = { no: before.no, name: before.name, chapter: c, placed, ...reward, ...loot, dropped, kept: state.gifts.length, next: stageInfo(state) };
+    cleared = { no: before.no, name: before.name, chapter: c, placed, ...reward, ...loot, machine, dropped, kept: state.gifts.length, next: stageInfo(state) };
   } else if (!before.extra) state.progress = Math.min(before.goal, state.progress + 1);
   else {
     state.overtime++;
@@ -412,7 +474,7 @@ export function findNeed(state, order) {
   for (const want of order.need) {
     let found = null;
     for (const a of ['cell', 'slot']) {
-      const i = area(state, a).findIndex((o, i) => o && !o.box && !o.gen && o.line === want.line && o.lv === want.lv && !used.some(u => u.a === a && u.i === i));
+      const i = area(state, a).findIndex((o, i) => plain(o) && o.line === want.line && o.lv === want.lv && !used.some(u => u.a === a && u.i === i));
       if (i >= 0) { found = { a, i }; break; }
     }
     if (!found) return null;
@@ -422,13 +484,14 @@ export function findNeed(state, order) {
 }
 
 export function isValidSave(s) {
-  const item = o => !!o && !!LINES[o.line] && Number.isInteger(o.lv) && o.lv >= 1 && o.lv <= (o.gen ? GEN_MAX : MAX_LV);
+  const job = j => j === undefined || (!!j && !!RECIPES[j.lv - 1] && Number.isFinite(j.readyAt));
+  const item = o => !!o && (o.machine ? job(o.job) : !!(o.line === 'x' && !o.gen ? CRAFT : LINES[o.line]) && Number.isInteger(o.lv) && o.lv >= 1 && o.lv <= (o.gen ? GEN_MAX : MAX_LV));
   const cell = c => c === null || (c && c.box ? c.hold === null || item(c.hold) : item(c));
   return !!s && s.v === 1 && Array.isArray(s.cells) && s.cells.length === SIZE && s.cells.every(cell) &&
-    Array.isArray(s.slots) && s.slots.length === SLOTS && s.slots.every(o => o === null || item(o)) &&
+    Array.isArray(s.slots) && s.slots.length === SLOTS && s.slots.every(o => o === null || (item(o) && !o.machine)) &&
     Number.isFinite(s.coins) && Number.isFinite(s.done) && Number.isFinite(s.made) && !!s.seen &&
     Array.isArray(s.lines) && s.lines.every(k => !!LINES[k]) && !!s.rank && !!s.shards && Array.isArray(s.gifts) && s.gifts.every(item) && Number.isInteger(s.chapter) && s.chapter >= 0 && s.chapter <= CHAPTERS.length && Number.isInteger(s.progress) && Number.isInteger(s.overtime) &&
     Number.isInteger(s.energy) && s.energy >= 0 && Number.isFinite(s.energyAt) && Number.isFinite(s.xp) &&
     Array.isArray(s.orders) && s.orders.length === 3 &&
-    s.orders.every(o => o && PEOPLE.includes(o.who) && Array.isArray(o.need) && o.need.every(item) && Number.isFinite(o.reward));
+    s.orders.every(o => o && PEOPLE.includes(o.who) && Array.isArray(o.need) && o.need.every(n => item(n) && !!n.line && !n.gen) && Number.isFinite(o.reward));
 }

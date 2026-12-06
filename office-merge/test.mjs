@@ -93,8 +93,8 @@ const gen = s => s.cells.findIndex(c => c?.gen);
   for (let lv = 2; lv <= G.GEN_MAX; lv++) assert(G.GEN_CAP[lv - 1] >= 2 * G.GEN_CAP[lv - 2]);
   const s = G.newGame(Math.random, 0); s.chapter = 21; delete s.spare;
   const u = G.upgradeSave(s);
-  assert.deepEqual(u.gifts.map(g => g.line), ['i', 'm', 'd', 'w']); assert(G.isValidSave(u));
-  assert.equal(G.upgradeSave(u).gifts.length, 4);
+  assert.deepEqual(u.gifts.map(g => g.line || 'machine'), ['i', 'm', 'd', 'w', 'machine']); assert(G.isValidSave(u));
+  assert.equal(G.upgradeSave(u).gifts.length, 5);
   const at = G.claimGift(u).at; assert.deepEqual(u.cells[at], { gen: true, line: 'i', lv: 1 });
   assert.equal(G.chapterLoot(7).gen, 'i'); assert.equal(G.chapterLoot(0).gen, '');
 }
@@ -194,6 +194,46 @@ const gen = s => s.cells.findIndex(c => c?.gen);
   await sync.load(); assert.equal(pushed, 0); assert.equal(sync.status, 'old');
 }
 
+{ // 創意合成機：過關送一台、放材料、製作時間、取出合成元件、過關任務要元件
+  const s = G.newGame(Math.random, 0); s.chapter = G.MACHINE_AT - 1; G.upgradeSave(s);
+  assert(!s.gifts.some(g => g.machine)); s.chapter = G.MACHINE_AT; G.upgradeSave(s);
+  assert.equal(s.gifts.filter(g => g.machine).length, 1); G.upgradeSave(s); assert.equal(s.gifts.filter(g => g.machine).length, 1);
+  s.cells = s.cells.map(c => c?.gen ? c : null); s.gifts = [];
+  const mi = 30; s.cells[mi] = { machine: true };
+  assert.deepEqual(G.machineStatus(s.cells[mi], 0), { state: 'idle' });
+  assert.deepEqual(G.startCraft(s, mi, 1, 0), { missing: true });
+  s.cells[0] = { line: 't', lv: 3 }; s.slots[0] = { line: 'w', lv: 3 };
+  assert.equal(G.startCraft(s, mi, 1, 0).lv, 1); assert.equal(s.cells[0], null); assert.equal(s.slots[0], null);
+  assert.equal(G.startCraft(s, mi, 1, 0), null);   // 一次做一樣
+  assert(G.isValidSave(JSON.parse(JSON.stringify(s))));
+  const full = G.RECIPES[0].min * 60000;
+  assert.equal(G.machineStatus(s.cells[mi], 1000).state, 'busy'); assert.equal(G.collectCraft(s, mi, 1000), null);
+  assert.equal(G.machineStatus(s.cells[mi], -9e9).wait, full);   // 時鐘倒退最多等一輪
+  const got = G.collectCraft(s, mi, full); assert.deepEqual(got.item, { line: 'x', lv: 1 }); assert(s.seen.x1); assert.equal(s.cells[mi].job, undefined);
+  assert.equal(G.nameOf(got.item), G.CRAFT.items[0]);
+  assert(G.isValidSave(JSON.parse(JSON.stringify(s))));
+  // 元件不能合成、不能賣；機器不能合成、不能賣、不能放暫存格
+  s.cells[1] = { line: 'x', lv: 1 };
+  assert.equal(G.canMerge(s.cells[1], s.cells[got.at]), false); assert.equal(G.sell(s, { a: 'cell', i: 1 }), 0);
+  assert.equal(G.canMerge({ machine: true }, { machine: true }), false);
+  assert.equal(G.sell(s, { a: 'cell', i: mi }), 0); assert.equal(G.move(s, { a: 'cell', i: mi }, { a: 'slot', i: 1 }), null);
+  assert.equal(G.move(s, { a: 'cell', i: 1 }, { a: 'slot', i: 1 }).type, 'move');   // 元件可以放暫存格
+  // 配方：兩條不同線、材料存在；元件 9 種
+  assert.equal(G.RECIPES.length, G.CRAFT.items.length);
+  for (const r of G.RECIPES) { assert.equal(new Set(r.need.map(n => n.line)).size, 2); for (const n of r.need) assert(G.LINES[n.line].items[n.lv - 1]); }
+  // 過關任務：第 7 關起每 3 關要一個元件，每種元件都用得到
+  assert.equal(G.craftNeed(5), 0); assert.equal(G.craftNeed(6), 1); assert.equal(G.craftNeed(7), 0); assert.equal(G.craftNeed(9), 1);
+  const used = new Set(G.CHAPTERS.map((_, n) => G.craftNeed(n)).filter(Boolean));
+  assert.equal(used.size, G.CRAFT.items.length);
+  const c = G.chapter({ chapter: 6 }); assert.deepEqual(c.need.at(-1), { line: 'x', lv: 1 }); assert.equal(c.craft, 1);
+  // 過第 MACHINE_AT 關時跟著過關禮發
+  const t = G.newGame(Math.random, 0); t.chapter = G.MACHINE_AT - 1; G.upgradeSave(t); t.progress = 99;
+  for (const r of t.orders[0].need) t.cells[t.cells.findIndex(o => !o)] = { ...r };
+  const won = G.deliver(t, t.orders[0].id, Math.random, 0).cleared; assert.equal(won.machine, true);
+  assert([...t.cells, ...t.gifts].some(o => o?.machine));
+  console.log('通過：創意合成機與合成元件');
+}
+
 const RUNS = 2;
 let now = 0, taps = 0, top = 0;
 for (let run = 0; run < RUNS; run++) {
@@ -201,8 +241,18 @@ for (let run = 0; run < RUNS; run++) {
   let steps = 0, cleared = 0, ups = 0;
   while ((G.chapter(s) || s.overtime < G.EXTRA_GOAL + 2) && steps++ < 3000000) {
     for (const line of s.lines) G.upgradeRank(s, line);
-    if (s.cells.filter(c => !c).length > 6) G.claimGift(s);
-    const wanted = s.orders.flatMap(o => o.need);
+    if (s.cells.filter(c => !c).length > 6 || s.gifts[0]?.machine) G.claimGift(s);
+    // 合成機：做好了就取出；任務要元件、材料湊齊就開始做；材料也算進要準備的東西
+    const mi = s.cells.findIndex(c => c?.machine), m = mi >= 0 ? G.machineStatus(s.cells[mi], now) : null;
+    if (m?.state === 'done' && G.collectCraft(s, mi, now)?.item) continue;
+    const craft = s.orders.flatMap(o => o.need).find(r => r.line === 'x' && ![...s.cells, ...s.slots].some(c => c && c.line === 'x' && c.lv === r.lv));
+    if (craft && m?.state === 'idle' && G.startCraft(s, mi, craft.lv, now)?.lv) continue;
+    if (craft && m?.state === 'busy' && m.lv === craft.lv && !s.orders.some(o => G.findNeed(s, o) && !G.needsSpace(s, o) && (o.story === undefined || G.stageInfo(s).ready))) {
+      const ord = s.orders.filter(o => o.story === undefined);
+      if (ord.every(o => G.findNeed(s, o)) || G.stageInfo(s).ready) { now += m.wait; continue; }
+    }
+    const wanted = s.orders.flatMap(o => o.need).flatMap(r => r.line === 'x' ? (craft && m?.state === 'idle' && craft.lv === r.lv ? G.RECIPES[r.lv - 1].need : []) : [r]);
+    if (!wanted.length) { now += 60000; continue; }
     const o = s.orders.find(o => G.findNeed(s, o) && !G.needsSpace(s, o) && (o.story === undefined || G.stageInfo(s).ready));
     if (o) {
       const r = G.deliver(s, o.id, Math.random, now); assert(r.order && r.xp > 0);
@@ -225,7 +275,7 @@ for (let run = 0; run < RUNS; run++) {
     assert(!res.tired);
     if (res.cooling) { now += res.cooling; continue; }
     if (res.full) {
-      const loose = s.cells.map((c, i) => c && !c.box && !c.gen ? i : -1).filter(i => i >= 0);
+      const loose = s.cells.map((c, i) => c && !c.box && !c.gen && !c.machine && c.line !== 'x' ? i : -1).filter(i => i >= 0);
       const spare = loose.filter(i => !wanted.some(r => r.line === s.cells[i].line && r.lv === s.cells[i].lv));
       const pool = spare.length ? spare : loose;
       const junk = pool.sort((a, b) => s.cells[a].lv - s.cells[b].lv)[Math.floor(Math.random() * Math.ceil(pool.length / 2))];
