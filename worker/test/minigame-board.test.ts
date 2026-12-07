@@ -287,6 +287,13 @@ describe('茶水間冰箱', () => {
     for (let k = 0; k < s0.stock.chips - 1; k++) await stub().fridgeAct({ action: 'take', slot: 'chips', nick: 'Bob' });
     const empty = await stub().fridgeAct({ action: 'take', slot: 'chips', nick: 'Bob' });
     expect(empty.status).toBe(409);
+    // 空了之後連續再拿（不同人、兩層樓切換）都拿不到，庫存不會變負、不記次數
+    const bobBefore = (await stub().fridge()).body.kings.find((k: any) => k.nick === 'Bob')?.n ?? 0;
+    for (let k = 0; k < 5; k++) expect((await stub().fridgeAct({ action: 'take', slot: 'chips', nick: k % 2 ? 'Bob' : 'Cy' })).body.error).toBe('empty');
+    const after = (await stub().fridge()).body;
+    expect(after.stock.chips).toBe(0);
+    expect(after.kings.find((k: any) => k.nick === 'Bob')?.n ?? 0).toBe(bobBefore);
+    expect(after.kings.find((k: any) => k.nick === 'Cy')).toBeUndefined();
   });
   it('下班時段偷吃有上限與間隔（加班不能無限吃），白天不受影響', async () => {
     T.now = Date.UTC(2026, 9, 20, 4, 0, 0);    // 週二 台北 12:00
