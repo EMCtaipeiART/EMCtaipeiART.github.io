@@ -5606,7 +5606,7 @@ describe('平台幣', () => {
     expect(await api({ action: 'coinLedger' }, admin)).toMatchObject({ ok: true, chain: { ok: true } });
   });
 
-  it('驚喜道具有 1% 機會回饋 1 點平台幣，同一個道具只會發一次', async () => {
+  it('驚喜道具有 0.5%（1/200）機會回饋 1 點平台幣，同一個道具只會發一次', async () => {
     const who = await seedDesigner('funwin@emctaipei.test', 'Leona');
     const spy = vi.spyOn(Math, 'random').mockReturnValue(0);
     try {
@@ -5617,6 +5617,8 @@ describe('平台幣', () => {
       expect(await api({ action: 'coinMe' }, who)).toMatchObject({ ok: true, balance: 1 });
       spy.mockReturnValue(0.5);
       expect(await api({ action: 'pixelOfficeFun', id: 'd:5:900:1', v: 1, token: who })).toMatchObject({ won: true, reward: 0 });
+      spy.mockReturnValue(0.006);   // 舊的 1/100 會中，1/200 不會中
+      expect(await api({ action: 'pixelOfficeFun', id: 'd:5:900:2', v: 1, token: who })).toMatchObject({ won: true, reward: 0 });
     } finally { spy.mockRestore(); }
   });
 
