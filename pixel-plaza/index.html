@@ -2010,7 +2010,10 @@ async function addChar(name, i){
     const staticUrl = (HD ? 'sprites-walk-hd/' + name + '.webp' : 'sprites-walk/' + name + '.png') + (walkVer[name] ? '?v=' + walkVer[name] : '');
     const cloudUrl = cloudWalks[name] && !(walkVer[name] && cloudWalks[name] < (cloudChars[name] || 0)) ? CHAR_API + '/' + encodeURIComponent(name) + '/' + (HD ? 'walk-hd' : 'walk') + '.png?v=' + cloudWalks[name] : '';
     const useTex = t => { t.repeat.y = .5; c.walkTex = t; };
-    walkLoads.push((cloudUrl ? loadTex(cloudUrl).catch(() => loadTex(staticUrl)) : loadTex(staticUrl)).then(useTex).catch(() => {}));   // 雲端的走路影格優先（家裡電腦自動做的），沒有再用專案裡的靜態檔
+    // 專案裡的走路圖版本比站姿（雲端最新造型）舊 → 是舊造型，不能用：否則站著是新人、一走路就跳成舊人，畫面閃來閃去（例如吳冠賢）。沒有可用的走路圖就退回彈跳搖擺
+    const staticStale = Boolean(cloudChars[name] && walkVer[name] && walkVer[name] < cloudChars[name]);   // 沒登記版本的人（manifest 沒有）維持原本行為
+    const walkSrc = cloudUrl ? loadTex(cloudUrl).catch(() => staticStale ? Promise.reject() : loadTex(staticUrl)) : staticStale ? Promise.reject() : loadTex(staticUrl);
+    walkLoads.push(walkSrc.then(useTex).catch(() => {}));   // 雲端的走路影格優先（家裡電腦自動做的），沒有再用專案裡的靜態檔
   }   // 走路影格（2 排：左腳出、右腳出），沒有就退回彈跳搖擺
   c.home = seat ? {x:holder.position.x, z:holder.position.z, face:c.face} : null; c.status = 'present';
   sprite.userData.pick = {kind:'char', c}; pickables.push(sprite);
