@@ -72,7 +72,7 @@ export async function saveData(op, extra = {}) {
 }
 
 // 遊戲裡第一次拿到的物件，記到元宇宙的圖鑑（沒有的才會新增，元宇宙那邊標紅色 NEW）。回傳這次元宇宙新增幾款。
-const DEX_KEY = `officeMergeDex:${me}`;
+const DEX_KEY = `officeMergeDex2:${me}`;   // 2：合成機與合成道具改併進地上／會議室兩區，全部重送一次（後端取聯集，不會重複）
 let dexBusy = false;
 export async function syncDex(seen, keepalive = false) {
   if (!API || !me || !activeToken() || dexBusy) return 0;
