@@ -233,4 +233,4 @@
 - `/ws`（主資料物件，亞洲）：只用來通知「有新版本」，收到就重讀 `pixelOfficeState`。
 - `/relay`（`worker/src/pixel-relay.ts`，Durable Object `pixel-wnam`）：位置、跳舞、升級特效，只轉發不寫資料。放在美西是因為台灣連線入口常在聖荷西（`/cdn-cgi/trace` 的 `colo=SJC`），放亞洲要多跑兩趟太平洋。若公司網路改成從亞洲入口進來（colo=TPE／HKG 等），要把轉送站改回亞洲（換一個物件名稱＋`locationHint:'apac'`）。
 - 身分：hello 帶登入 token，由 `pixelRelayIdentify` 確認（帳號、姓名、顯示名、座位帳號任一相符）。沒通過就退回 HTTP（延遲約 1 秒以上）。
-
+- **點選優先順序（2026-12-07）**：`pickOk()` 過濾點中的物件（人物只認貼圖不透明處，3D 模型人物認身體中間範圍），`pickBest()` 依 `PICK_RANK` 選：沒列的 kind（道具、寵物、冰箱、遊戲…）＝0 最優先，`char`＝1，`seat`／`elev`＝2。新增可點物件不用登記就會比人物優先；要排在人物後面才加進 `PICK_RANK`。
