@@ -62,7 +62,8 @@ let dexTimer;
 function queueDex() {
   clearTimeout(dexTimer);
   dexTimer = setTimeout(async () => {
-    const added = await cloud.syncDex(state.seen);
+    const machines = Object.fromEntries(G.MACHINES.slice(0, state.mach || 0).map(([line]) => ['M' + line, true]));   // 拿到的合成機也記進圖鑑
+    const added = await cloud.syncDex({ ...state.seen, ...machines });
     if (added && !$('home').open) toast(`元宇宙圖鑑新增 ${added} 款！`);
   }, 600);
 }

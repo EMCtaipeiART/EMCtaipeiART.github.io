@@ -80,8 +80,10 @@ const gen = s => s.cells.findIndex(c => c?.gen);
 { // 元宇宙圖鑑對照：每個物件都有，編號在範圍內、不重複指到同一格
   const keys = Object.entries(G.LINES).flatMap(([k, l]) => l.items.map((_, i) => k + (i + 1)));
   const { DEX, dexIds } = await import('./dexmap.js');
-  assert.deepEqual(Object.keys(DEX).sort(), [...keys].sort());
+  const extra = [...G.MACHINES.map(([l]) => 'M' + l), ...G.CRAFT.items.map((_, i) => 'x' + (i + 1))];   // 合成機與合成道具：地上圖鑑第 51～80 款
+  assert.deepEqual(Object.keys(DEX).sort(), [...keys, ...extra].sort());
   for (const area of ['d', 'n']) { const all = keys.flatMap(k => DEX[k][area] || []); assert(all.every(n => n >= 0 && n < 50)); assert.equal(new Set(all).size, all.length); }
+  assert.deepEqual(extra.map(k => DEX[k].d[0]).sort((a, b) => a - b), Array.from({ length: 30 }, (_, i) => 50 + i)); assert(extra.every(k => !DEX[k].n));
   assert.deepEqual(dexIds(['s5', 'w3', 'zz']), { d: [10, 0], n: [8] });
 }
 { // 加送產生器：每條線湊滿 4 台；過關時發、舊存檔補發、不重複發

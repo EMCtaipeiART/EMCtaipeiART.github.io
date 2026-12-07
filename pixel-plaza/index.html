@@ -908,6 +908,9 @@ const DEX_FLOOR = [["🎟️","加班餐券","加班餐券一張，今晚的便�
 [[19, ['🧽', '螢幕清潔布', '螢幕清潔布：擦完螢幕才發現問題不在螢幕上']], [24, ['🟠', '壓力球', '壓力球，捏一下，修改意見就少一點']], [25, ['📠', '傳真紙', '一張傳真紙，現在還有人在傳真，真稀有']], [26, ['🥪', '三明治', '半個三明治，今天的午餐還沒著落就先撿到了']]].forEach(([i, v]) => { DEX_FLOOR[i] = v; });
 const DEX_MEET = NOTES0.map((n, i) => [['📓', '✏️', '🗒️', '📒', '🖊️'][i], n[0], n[1].replace(/^S+s*/, '')]).concat(DEX_FLOOR.slice(7, 27), [["🖍️","白板筆","白板筆，墨水剩一點，字寫出來是淡淡的"],["🧽","板擦","板擦，擦完白板上還留著前一場的痕跡"],["🔴","雷射筆","雷射筆，貓咪最愛的簡報工具"],["📽️","簡報翻頁筆","簡報翻頁筆，按錯鍵就翻到最後一頁了"],["📺","遙控器","投影機遙控器，電池好像沒電了"],["🔌","HDMI 線","HDMI 線，每次開會都是它最難插"]], [DEX_FLOOR[43]], [["📋","會議紀錄夾","會議紀錄夾，結論欄是空的"],["🗂️","名片盒","名片盒，裡面全是客戶的名片"],["☕","馬克杯","馬克杯，杯底還有一點咖啡漬"]], [DEX_FLOOR[42]], [["🥛","保溫杯","保溫杯，開會開到忘記喝"],["📜","投影布捲","投影布捲，一拉就下來了"],["📎","迴紋針盒","迴紋針盒，一次只拿一根卻拿了一把"],["📏","膠帶台","膠帶台，找不到頭的那種"]], [DEX_FLOOR[45], DEX_FLOOR[41]], [["🎨","色票本","色票本，客戶說的「紅色」是哪一頁？"],["🪵","木地板板材樣品","木地板樣品，會議桌上最有質感的東西"],["🖊️","馬克筆組","馬克筆組，每一支都快沒水了"],["🖍️","螢光筆","螢光筆，重點畫太多就沒有重點了"],["📱","平板","平板，螢幕上還停在上一場簡報"],["⌨️","鍵盤","無線鍵盤，哪台電腦的？"],["🎤","無線麥克風","無線麥克風，喂喂喂，聽得到嗎？"],["🔕","「請勿打擾」小立牌","「請勿打擾」立牌，開會中請勿進入"]]);
 const pad2 = n => String(n + 1).padStart(2, '0');
+// 辦公室翻身記的合成機與合成道具（2026-12-07）：接在地上圖鑑最後面（第 51 款起），只能從合成遊戲解鎖，不會掉在地上
+const FLOOR_DROP_N = DEX_FLOOR.length, MERGE_DEX = [["🫖", "茶水合成機", "茶水合成機：把茶水間的東西變成續命神器"], ["🥤", "提神能量飲", "一罐提神能量飲，喝完可以再改三版"], ["🧁", "下午茶點心塔", "下午茶點心塔，三層都是熱量，但是開心"], ["☕", "智慧咖啡機", "智慧咖啡機，知道你今天需要雙倍濃縮"], ["🚚", "行動咖啡車", "行動咖啡車，開到誰的座位誰就續命"], ["📎", "文具合成機", "文具合成機：抽屜裡的文具合在一起，變出好東西"], ["📑", "企劃提案書", "企劃提案書，第 8 版，客戶說回到第 1 版"], ["⌨️", "復古打字機", "復古打字機，打出來的字特別有氣勢"], ["🌟", "萬用升級星", "萬用升級星，貼上去什麼都能升一級（除了薪水）"], ["🧰", "文具百寶箱", "文具百寶箱，終於找到那支消失的螢光筆"], ["💻", "IT 合成機", "IT 合成機：3C 零件丟進去，做出新設備"], ["⌚", "智慧手錶", "智慧手錶，提醒你已經坐了三個小時"], ["🎮", "遊戲主機", "遊戲主機，午休限定，下班前要收好"], ["🤖", "機器人助理", "機器人助理，會幫你回「收到，馬上改」"], ["🗄️", "伺服器機櫃", "伺服器機櫃，裡面嗡嗡響的是全公司的檔案"], ["📋", "會議合成機", "會議合成機：開會用品合一合，開會更有效率"], ["⏳", "冷卻沙漏", "冷卻沙漏：倒過來，等待時間好像真的變短了"], ["🖥️", "視訊會議螢幕", "視訊會議螢幕，記得先確認麥克風有沒有開"], ["📹", "簡報直播組", "簡報直播組，開會不用再找轉接頭了"], ["🔮", "全息投影機", "全息投影機，提案直接立體呈現"], ["🎨", "設計合成機", "設計合成機：設計師的工具合成機，越做越專業"], ["💡", "設計師工作燈", "設計師工作燈，色溫準到可以對色"], ["✏️", "繪圖數位板", "繪圖數位板，筆壓剛好，線條順到不想下班"], ["🖨️", "3D 印表機", "3D 印表機，印出來的模型比圖還好看"], ["🏆", "設計金獎盃", "設計金獎盃，送給「再大一點」也改得出來的人"], ["🎁", "福利合成機", "福利合成機：福利合在一起，變成更大的福利"], ["🐷", "金幣存錢筒", "金幣存錢筒，裡面是這個月的加班費"], ["✈️", "員工旅遊機票", "員工旅遊機票，這次真的要出國了"], ["🧧", "年終紅包", "年終紅包，厚度剛剛好"], ["🏅", "翻身大獎座", "翻身大獎座：恭喜，你在辦公室翻身了"]];
+DEX_FLOOR.push(...MERGE_DEX);
 const NOTE_IDS = DEX_MEET.map((_, i) => 'dexm_' + pad2(i)), DROP_IDS = DEX_FLOOR.map((_, i) => 'dexf_' + pad2(i));
 ITEMS.length = 0; DEX_FLOOR.forEach(x => ITEMS.push(x));
 const NOTES = DEX_MEET.map(x => [x[1], x[0] + ' ' + x[2]]);
@@ -953,7 +956,7 @@ function dropsNow(){
   const sl = Math.floor(syncNow() / SLOT_D), out = [];
   for (const s of [sl - 1, sl]) {
     let L = dropCache.get(s);
-    if (!L) { L = []; const r = rng('d:3d:' + s), n = 2 + Math.floor(r() * 3), wp = weekPool(ITEMS.length, 'd');   // 兩層樓合計 2～4 件；時段與種子相同，所有人看到的一樣
+    if (!L) { L = []; const r = rng('d:3d:' + s), n = 2 + Math.floor(r() * 3), wp = weekPool(FLOOR_DROP_N, 'd');   // 兩層樓合計 2～4 件；時段與種子相同，所有人看到的一樣
       for (let i = 0; i < n; i++) for (let k = 0; k < 60; k++) { const f4 = r() < .5, x = f4 ? (FX4 + F4_X0 + 20 + r() * (F4_X1 - F4_X0 - 40)) * U : 2 + r() * (1201 * U - 4), z = f4 ? (F4_Z0 + 20 + r() * (F4_Z1 - F4_Z0 - 40)) * U : (-60 * U) + r() * (1610 * U);
         if (inSlideZone(x, z) || blocked(x, z) || blocked(x + 1, z) || blocked(x - 1, z) || blocked(x, z + 1) || blocked(x, z - 1)) continue; L.push({id:'d:' + s + ':' + i, x, z, k:wp[Math.floor(r() * wp.length)]}); break; }
       dropCache.set(s, L); }
@@ -3583,16 +3586,17 @@ async function progLoad(){
 }
 function renderDex(){
   const body = $('dexBody'); body.innerHTML = '';
-  const sec = (title, ids, names, quotes, kind) => {
-    const h = document.createElement('div'); h.className = 'dex-sec'; h.textContent = title + '　' + dex[kind].length + '/' + ids.length; body.appendChild(h);
+  const sec = (title, ids, names, quotes, kind, from = 0, to = ids.length) => {
+    const h = document.createElement('div'); h.className = 'dex-sec'; h.textContent = title + '　' + dex[kind].filter(i => i >= from && i < to).length + '/' + (to - from); body.appendChild(h);
     const g = document.createElement('div'); g.className = 'dex-grid';
-    ids.forEach((id, i) => { const cv = spriteCanvas(id), found = dex[kind].includes(i), d = document.createElement('div'); d.className = 'dex-it' + (found ? '' : ' unk');
+    ids.forEach((id, i) => { if (i < from || i >= to) return; const cv = spriteCanvas(id), found = dex[kind].includes(i), d = document.createElement('div'); d.className = 'dex-it' + (found ? '' : ' unk');
       d.innerHTML = '<img alt="" src="' + (cv ? cv.toDataURL() : '') + '">' + (dexFresh[kind].includes(i) ? '<b class="nw" data-kind="' + kind + '" data-id="' + i + '">NEW</b>' : ''); d.onclick = () => showQuote(found ? names[i] : '？？？', found ? quotes[i] : '還沒發現，到辦公室裡找找看'); g.appendChild(d); });
     body.appendChild(g);
   };
   const cl = document.createElement('div'); cl.className = 'dex-sec'; cl.style.cssText = 'font-size:12px;opacity:.85'; cl.textContent = !meName() ? '訪客不會存圖鑑，登入後才會記錄' : progCloud === true ? '☁ 已和帳號同步，換裝置登入也在' : progCloud === false ? '⚠ 雲端存檔尚未啟用，目前只存在這台裝置' : '☁ 同步中…'; body.appendChild(cl);
-  sec('地上的驚喜', DROP_IDS, ITEMS.map(x => x[1]), ITEMS.map(x => x[2]), 'd');
+  sec('地上的驚喜', DROP_IDS, ITEMS.map(x => x[1]), ITEMS.map(x => x[2]), 'd', 0, FLOOR_DROP_N);
   sec('會議室遺落物', NOTE_IDS, NOTES.map(x => x[0]), NOTES.map(x => x[1]), 'n');
+  sec('翻身記合成機與道具', DROP_IDS, ITEMS.map(x => x[1]), ITEMS.map(x => x[2]), 'd', FLOOR_DROP_N);
 }
 $('bDex').onclick = () => { profClose(); $('rankPanel').hidden = true; renderDex(); $('dexPanel').hidden = false; $('helpPanel').hidden = true; $('gamesPanel').hidden = true; panelAnchor = null; progRefresh(); };
 $('bGames').onclick = () => { profClose(); $('rankPanel').hidden = true; $('gamesPanel').hidden = false; $('dexPanel').hidden = true; $('helpPanel').hidden = true; panelAnchor = null; };
