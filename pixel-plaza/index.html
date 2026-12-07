@@ -381,7 +381,7 @@ button,summary,select,label[for],input[type=file],.cui-story,.mplay,.cp-story .t
 .fr-cols{display:grid;grid-template-columns:1fr 1fr;gap:8px}.fr-door{padding:6px;border-radius:12px;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.12)}.fr-door h4{margin:0 0 6px;font-size:12px;color:var(--yellow)}
 .fr-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.fr-it{position:relative;display:grid;justify-items:center;gap:1px;padding:4px 2px;border-radius:10px;border:2px solid var(--line);background:rgba(255,255,255,.08);color:#fff;font:700 11px 'Fredoka','Noto Sans TC',sans-serif}
 .fr-it i{display:block;width:42px;height:42px;background:url('fridge/office-foods-v1.webp') 0 0/auto 42px no-repeat;image-rendering:pixelated}.fr-it{grid-template-rows:42px 18px;align-content:center;justify-content:stretch;height:76px;padding:4px 2px 2px;gap:3px}.fr-it b{display:block;width:100%;line-height:18px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fr-it u{position:absolute;right:3px;top:2px;text-decoration:none;background:var(--yellow);color:var(--ink);border-radius:999px;padding:0 6px;font-size:10px}
-.fr-it:hover{background:rgba(255,255,255,.18)}.fr-it.no{opacity:.4}.fr-note{margin:6px 2px 0;font-size:11px;opacity:.75}
+.fr-it:hover{background:rgba(255,255,255,.18)}.fr-it.no{opacity:.4;cursor:not-allowed}.fr-it.no:hover{background:rgba(255,255,255,.08)}.fr-note{margin:6px 2px 0;font-size:11px;opacity:.75}
 #catP{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:13;width:min(480px,94vw);padding:10px 12px;border-radius:18px;border:2px solid var(--line);background:var(--glass);color:#fff;font-family:'Fredoka','Noto Sans TC',sans-serif;backdrop-filter:blur(8px);box-shadow:0 18px 40px rgba(0,0,0,.4)}#catP[hidden]{display:none}
 .cat-bars{display:grid;grid-template-columns:1fr 1fr;gap:10px}.cat-bars div{font-size:12px}.cat-bars b{display:block}.cat-bars span{opacity:.85}.cat-bars i{display:block;height:9px;margin-top:4px;border-radius:999px;background:rgba(255,255,255,.15);overflow:hidden}.cat-bars u{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--cta1),var(--yellow))}
 .cat-mood{margin:8px 2px 4px;font-size:13px;font-weight:700}
@@ -1160,7 +1160,7 @@ async function buildOffice(){
   wallMat.map=officeTexture('glass-frost',(g,w,h)=>{g.fillStyle='#f4f1ea';g.fillRect(0,0,w,h);g.fillStyle='#8c98ad';g.fillRect(0,0,w,4);g.fillRect(0,h-7,w,7);g.globalAlpha=.35;g.fillRect(0,60,w,12);});wallMat.needsUpdate=true;
   build3dObjects(T, place);
   await funP;
-  loadImg('fridge/office-foods-v1.webp').then(im => { foodSheet = im; fridges.forEach((fr, i) => { const t = fr.inner.userData.tex; fr.inner.material.map = fridgeInner(1, 1, FRIDGE_SHELVES[i % 2]).material.map; fr.inner.material.needsUpdate = true; }); });
+  loadImg('fridge/office-foods-v1.webp').then(im => { foodSheet = im; fridgeInnerSync(); });
   // 藍色桌組：每組兩排×三張（3D 方塊桌＋小螢幕），三排 × 設計部／同仁區
   const I = v => v * U;
   GROUPS.forEach((xs, gi) => ROW_TOPS.forEach((top, ri) => {
@@ -2337,7 +2337,7 @@ async function fridgeCall(body){
 }
 async function fridgeOpen(){
   if (fridgeOpenAt) return; fridgeOpenAt = performance.now(); fridgePanel.hidden = false; renderFridge(); panelAnchor = player ? {x:player.holder.position.x, z:player.holder.position.z} : null;
-  try { const r = await fridgeCall({action:'open'}); if (r && r.stock) { fridgeState = r; renderFridge(); } } catch (e) { showQuote('', '冰箱連不上後端：' + (live.ok ? e.message : '目前網址未被後端放行')); }
+  try { const r = await fridgeCall({action:'open'}); if (r && r.stock) { fridgeState = r; fridgeGotStock(r); renderFridge(); } } catch (e) { showQuote('', '冰箱連不上後端：' + (live.ok ? e.message : '目前網址未被後端放行')); }
 }
 let panelAnchor = null;   // 面板開啟時人物的位置：走開就自動收合
 // 冰箱／圖鑑／說明：點視窗外面、或人物走動，直接收合（不用一定點叉叉）
@@ -2365,12 +2365,12 @@ function renderFridge(){
     FRIDGE_SHELVES.map((rows, f) => '<div class="fr-door"><h4>' + (f ? '右冰箱' : '左冰箱') + '</h4><div class="fr-grid">' + rows.flat().filter(id => id !== 'rare' || (st.rare || 0)).map(cell).join('') + '</div></div>').join('') + '</div>' +
     '<p class="fr-note">點一樣東西拿一個；下班後偷吃會被抓到喔（下班時段每人最多 5 個、每次間隔 1 分鐘）。' + (fridgeState ? '' : '（讀取庫存中…）') + '</p>';
   fridgePanel.querySelector('#frX').onclick = fridgeClose;
-  fridgePanel.querySelectorAll('.fr-it').forEach(b => b.onclick = () => fridgeTake(b.dataset.id));
+  fridgePanel.querySelectorAll('.fr-it').forEach(b => b.onclick = () => { if (fridgeState && !(((fridgeState.stock || {})[b.dataset.id] || 0) > 0)) { showQuote('', '😢 「' + FOODS[b.dataset.id][0] + '」空了……等人補貨'); return; } fridgeTake(b.dataset.id); });
 }
 async function fridgeTake(slot){
   if (fridgeBusy || !player) return; if (bingeLocked(player)) { bingeNag(); fridgeClose(); return; } fridgeBusy = true;
   try {
-    const r = await fridgeCall({action:'take', slot}); if (r && r.stock) { fridgeState = r; renderFridge(); }
+    const r = await fridgeCall({action:'take', slot}); if (r && r.stock) { fridgeState = r; fridgeGotStock(r); renderFridge(); }
     const f = FOODS[slot];
     if (r.ok) {
       stat.snack = (stat.snack || 0) + 1; saveStat();   // 排行榜與稱號用，不算進等級
@@ -2483,6 +2483,7 @@ async function fridgeEventsOnce(){
           const c = chars[e.nick]; if (c) { moodFx(c, mood); }
         }
       }
+      if (r.stock) fridgeGotStock({...r, floor:f});
       if (r.stock && fridgeState && player && floorOf(player) === f) { fridgeState = r; if (!fridgePanel.hidden) renderFridge(); }
     } catch (e) { /* 下一輪再試 */ }
   }
@@ -2496,12 +2497,18 @@ function updateFridge(){
   if (fridgeWant && player) { const f = fridgeFront(); if (f && Math.hypot(f.x - player.holder.position.x, f.z - player.holder.position.z) < 1.8) { fridgeWant = false; target = null; fridgeOpen(); } }
   if (fridgeOpenAt && player) { const f = fridgeFront(); if (!f || Math.hypot(f.x - player.holder.position.x, f.z - player.holder.position.z) > 5 || AWAY.has(player.status)) { fridgeClose(); showQuote('', '你走遠了，冰箱門自動關上'); } }
 }
-function fridgeInner(w, h, shelves){   // 開門後看到的內部：深色內牆＋三層架＋零食
+const fridgeStock = {5:null, 4:null};   // 各樓層最近一次後端回報的庫存（開門內部照這份畫，吃完的格子是空的）
+function fridgeInnerSync(only){
+  if (!foodSheet) return;
+  fridges.forEach((fr, i) => { const f = i >= 2 ? 4 : 5; if (only && only !== f) return; const old = fr.inner.material.map; fr.inner.material.map = fridgeInner(1, 1, FRIDGE_SHELVES[i % 2], fridgeStock[f]).material.map; fr.inner.material.needsUpdate = true; if (old) old.dispose(); });
+}
+function fridgeGotStock(r){ const f = Number(r && r.floor) === 4 ? 4 : 5; if (!r || !r.stock) return; const k = JSON.stringify(r.stock); if (fridgeStock[f] && JSON.stringify(fridgeStock[f]) === k) return; fridgeStock[f] = r.stock; fridgeInnerSync(f); }
+function fridgeInner(w, h, shelves, stock){   // 開門後看到的內部：深色內牆＋三層架＋零食（有 stock 時，數量 0 的不畫）
   const c = document.createElement('canvas'); c.width = 168; c.height = 260; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
   g.fillStyle = '#e9eef3'; g.fillRect(0, 0, 168, 260); g.fillStyle = '#c4ccd6'; g.fillRect(0, 0, 8, 260); g.fillRect(160, 0, 8, 260);
   [58, 122, 186].forEach(y => { g.fillStyle = '#8f9aa8'; g.fillRect(8, y, 152, 5); g.fillStyle = '#6a7482'; g.fillRect(8, y + 5, 152, 3); });
   const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace;
-  if (foodSheet) { const g2 = c.getContext('2d'); shelves.forEach((row, r) => row.forEach((id, k) => { if (FOOD_IDX[id] == null) return; g2.drawImage(foodSheet, FOOD_IDX[id] * 28, 0, 28, 28, 16 + k * 48, [30, 94, 158][r] - 6, 44, 44); })); t.needsUpdate = true; }
+  if (foodSheet) { const g2 = c.getContext('2d'); shelves.forEach((row, r) => row.forEach((id, k) => { if (FOOD_IDX[id] == null || (stock && !(stock[id] > 0))) return; g2.drawImage(foodSheet, FOOD_IDX[id] * 28, 0, 28, 28, 16 + k * 48, [30, 94, 158][r] - 6, 44, 44); })); t.needsUpdate = true; }
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({map:t})); m.userData.tex = t; return m;
 }
 

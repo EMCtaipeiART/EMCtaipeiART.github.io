@@ -401,9 +401,9 @@ export class MinigameBoard extends DurableObject<Env> {
       const night = caught ? this.one<{ took: number; last: number }>('SELECT took, last FROM fridge_night WHERE shift = ? AND nick = ?', shift, nick) : undefined;
       if (caught && (night?.took ?? 0) >= FRIDGE_NIGHT_LIMIT) return reply(429, { ok: false, error: 'night-limit', limit: FRIDGE_NIGHT_LIMIT, ...view() });
       if (caught && night && now - night.last < FRIDGE_NIGHT_GAP) return reply(429, { ok: false, error: 'night-wait', wait: Math.ceil((FRIDGE_NIGHT_GAP - (now - night.last)) / 1000), ...view() });
-      const key = this.fk(floor, slot), qty = this.one<{ qty: number }>('SELECT qty FROM fridge_stock WHERE slot = ?', key)?.qty ?? 0;
-      if (qty <= 0) return reply(409, { ok: false, error: 'empty', ...view() });
-      this.sql().exec('UPDATE fridge_stock SET qty = qty - 1 WHERE slot = ?', key);
+      // 庫存歸零就不能拿：只在 qty > 0 時扣 1，沒扣到（空了或沒有這格）一律回 empty，不記次數
+      const key = this.fk(floor, slot);
+      if (this.sql().exec('UPDATE fridge_stock SET qty = qty - 1 WHERE slot = ? AND qty > 0', key).rowsWritten < 1) return reply(409, { ok: false, error: 'empty', ...view() });
       bump('took');
       if (caught) this.sql().exec('INSERT INTO fridge_night (shift, nick, took, last) VALUES (?, ?, 1, ?) ON CONFLICT(shift, nick) DO UPDATE SET took = took + 1, last = ?', shift, nick, now, now);
       const surprise = slot === 'rare' ? 'rare' : slot === 'yogurt' && crypto.getRandomValues(new Uint8Array(1))[0] < 32 ? 'expired' : null;
