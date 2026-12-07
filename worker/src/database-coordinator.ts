@@ -53,7 +53,7 @@ const OFFICE_MERGE_TICKET_CAP = 200;             // 一個人最多同時持有�
 const OFFICE_MERGE_SAVE_LIMIT = 40_000;         // 一份存檔最多幾個字（正常約 4,000）
 const OFFICE_MERGE_FUN_ENERGY: Record<string, number> = { 'd:': 1, 'p:': 2 };   // 元宇宙：撿地上道具、清大便回饋的能量
 const OFFICE_MERGE_PICKUPS_PER_DAY = 300;
-const FUN_DROP_COIN_ODDS = 200;             // 撿地上驚喜道具中平台幣的機率 1/N（2026-12-07 Machi 要求從 1/100 調降為 1/200）    // 撿道具＋清大便回饋能量的每日上限（防灌點）
+const FUN_DROP_COIN_ODDS = 500;             // 撿地上驚喜道具中平台幣的機率 1/N（2026-12-07 Machi 要求從 1/100 調降為 1/500）    // 撿道具＋清大便回饋能量的每日上限（防灌點）
 const PIXEL_OFFICE_STAFF_EMPTY_SEATS: number[] = [12, 15];   // 要固定空著的座位（2026-10-16 曾指定 3 號空著，後來改成鄭筱舢坐 3 號，現在六個座位都可用）
 const PIXEL_OFFICE_STAFF_SEATS = 18;   // 企劃部、專案部同仁的座位（設計部六張桌子右側再六張，完成「建立你的角色」的人依序入座）
 const PIXEL_OFFICE_MAX_X = 2305, PIXEL_OFFICE_MAX_Y = 2400, PIXEL_OFFICE_MIN_Y = -1900;   // 往上複製的兩組桌子在畫面上方，邏輯 y 是負的
@@ -3356,7 +3356,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         if (name) energy = this.officeMergePickup(name, points);
       } catch { energy = 0; }
     }
-    // 地上驚喜道具：撿到的人有 1/FUN_DROP_COIN_ODDS（0.5%）機會獲得系統回饋 1 點平台幣（伺服器抽籤、帳本以道具 id 為 ref 保證同一個道具不會重複發）
+    // 地上驚喜道具：撿到的人有 1/FUN_DROP_COIN_ODDS（0.2%）機會獲得系統回饋 1 點平台幣（伺服器抽籤、帳本以道具 id 為 ref 保證同一個道具不會重複發）
     let reward = 0;
     if (won && id.startsWith('d:') && sessionToken(payload) && Math.floor(Math.random() * FUN_DROP_COIN_ODDS) === 0) {
       try {
