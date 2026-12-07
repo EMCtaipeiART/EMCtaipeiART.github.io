@@ -3533,7 +3533,7 @@ function progDirty(){ clearTimeout(progTimer); progTimer = setTimeout(progSave, 
 function coinToast(r){ if (r && r.levelCoins) setTimeout(() => showQuote('', '🪙 等級里程碑獎勵：+' + r.levelCoins + ' 平台幣'), 600); }
 function progApply(p, atLogin){   // 與雲端合併：圖鑑取聯集、次數取較大值；「上次位置」只在登入讀取時採用（之後每次存檔回傳的位置是舊的，採用會把人物拉回去）
   if (!p) return; if (atLogin && p.last && Number.isFinite(p.last.x) && Date.now() - Number(p.last.at) < LAST_TTL && (!pendingRestore || p.last.at > pendingRestore.at)) pendingRestore = p.last; for (const kind of ['d', 'n']) for (const id of ((p.dex || {})[kind] || [])) if (!dex[kind].includes(id)) dex[kind].push(id);
-  for (const k of ['flush', 'found', 'notes', 'snack', 'pet', 'snackMax', 'rush']) stat[k] = Math.max(stat[k] || 0, Number((p.stat || {})[k]) || 0);
+  for (const k of ['flush', 'found', 'notes', 'snack', 'pet', 'snackMax', 'rush']) stat[k] = p.snackSync && ['snack', 'snackMax', 'rush'].includes(k) ? Number((p.stat || {})[k]) || 0 : Math.max(stat[k] || 0, Number((p.stat || {})[k]) || 0);   // 零食三項以後端冰箱紀錄為準（不取較大值，本機灌水的數字會被校正）
   try { localStorage.setItem('pixelDex' + progScope, JSON.stringify(dex)); localStorage.setItem('pixelFun' + progScope, JSON.stringify(stat)); } catch (e) {}
   for (const kind of ['d', 'n']) dexFresh[kind] = (((p.fresh || {})[kind]) || []).filter(id => !dexSeen[kind].includes(id));
   dexBadge();
@@ -3641,7 +3641,7 @@ function renderRank(){
     + (list.length ? '<ol class="rk-list">' + list.map((r, i) => { const ch = chars[r.name], rank = list.findIndex(x => x[key] === r[key]) + 1;
         return '<li class="' + (player && player.name === r.name ? 'me ' : '') + 'p' + rank + '"><i>' + rank + '</i><span class="rk-av fr' + lvFrame(r.lv) + '">' + (ch && ch.avatar ? '<img alt="" src="' + ch.avatar + '">' : '') + '</span><span class="rk-who"><b>' + esc(r.name) + '</b><small>' + esc(titleName(r.title) || lvTitle(r.lv)) + '</small></span><em>' + unit(r) + '</em></li>'; }).join('') + '</ol>'
       : '<p class="rk-note">目前還沒有資料</p>')
-    + (key === 'week' ? '<p class="rk-note">每週一重新計算</p>' : '') + (key === 'snack' ? '<p class="rk-note">從冰箱拿東西的次數，12/1 起計算</p>' : '') + (key === 'pet' ? '<p class="rk-note">摸摸、點心、餵食、玩耍、陪伴的有效次數（每天有上限），12/1 起計算</p>' : '');
+    + (key === 'week' ? '<p class="rk-note">本週新撿到、沖馬桶、找到便條的次數，每天最多算 100 次，每週一重新計算</p>' : '') + (key === 'snack' ? '<p class="rk-note">從冰箱拿東西的次數（以冰箱紀錄為準，每天最多 30 個），12/1 起計算</p>' : '') + (key === 'pet' ? '<p class="rk-note">摸摸、點心、餵食、玩耍、陪伴的有效次數（每天有上限），12/1 起計算</p>' : '');
 }
 $('rankTabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; rankTab = b.dataset.tab; renderRank(); };
 $('rankBody').onchange = e => { if (e.target.id === 'ttSel') setTitle(e.target.value); };
@@ -3813,10 +3813,11 @@ function lvSync(lv){   // 等級或連續天數變了就同步到後端，讓同
   if (!live.ok || !activeToken() || !ownPlayer(player) || progCloud === null) return; const key = lv + ':' + streak; if (key === lvSent && Date.now() - lvSentAt < 3600000) return;
   if (key !== lvSent || Date.now() - lvSentAt > 60000) { lvSent = key; lvSentAt = Date.now(); post({action:'pixelOfficeUpdate', name:player.name, patch:{lv, streak}}).then(r => streakAdopt(r && r.person && r.person.streak)).catch(() => { lvSentAt = Date.now() - 3540000; }); }
 }
-function streakAdopt(n){   // 伺服器合併後的天數比本機多（在別台裝置累積的）：本機跟上
-  if (!Number.isFinite(n) || n <= streak) return; streak = n;
+function streakAdopt(n){   // 連續天數以伺服器（帳號）為準：多台裝置同一天只算一次。本機紀錄跟著改成伺服器的天數，並記為今天已算過，避免本機再自己 +1
+  if (!Number.isFinite(n) || n < 0 || n === streak) return; streak = n;
   const day = new Date(syncNow() + 8 * 3600000).toISOString().slice(0, 10), key = 'pixelStreak' + progScope;
-  try { const o = JSON.parse(localStorage.getItem(key) || 'null') || {last:day}; o.n = n; localStorage.setItem(key, JSON.stringify(o)); } catch (e) {}
+  try { localStorage.setItem(key, JSON.stringify({last:day, n})); } catch (e) {}
+  updateHud();
 }
 let streakDone = false, lvSeen = null;   // 上一次看到的等級；登入後第一次讀到雲端進度時只記錄，不觸發特效
 function updateHud(){

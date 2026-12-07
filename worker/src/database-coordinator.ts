@@ -200,14 +200,22 @@ export function pixelOfficeStreakCalendar(nowMs: number): { today: string; workd
   return { today: dashed(nowMs), workday: isWork(nowMs), prev: dashed(back) };
 }
 
-/** 連續上線天數：各裝置的瀏覽器各記各的，伺服器合併，避免天數少的那台把紀錄蓋掉。同一天取大者；接得上上一個上班日就在原紀錄加一。 */
-export function pixelOfficeMergeStreak(state: Record<string, unknown>, reported: number, nowMs: number): { streak: number; streakAt: string; bestStreak: number } {
+/** 連續上線天數：以伺服器（帳號）為準，同一個上班日不論幾台裝置、上線幾次都只加一天。
+ *  瀏覽器回報的天數不再採用（2026-12-07 起）：舊做法取「本機與伺服器較大者」，裝置先收到伺服器天數、再自己 +1，會把天數越疊越多。
+ *  streakAt 一律存 YYYYMMDD（舊資料可能是 YYYY-MM-DD，比較前先去掉橫線）。 */
+export function pixelOfficeMergeStreak(state: Record<string, unknown>, _reported: number, nowMs: number): { streak: number; streakAt: string; bestStreak: number } {
   const cal = pixelOfficeStreakCalendar(nowMs), today = taipeiClock(nowMs).date;
-  const at = String(state.streakAt || ''), stored = Number(state.streak) || 0;
-  const alive = at !== '' && at.replace(/-/g, '') >= cal.prev.replace(/-/g, '');
-  const base = !alive ? 0 : at === today || !cal.workday ? stored : stored + 1;
-  const streak = Math.max(base, reported);
+  const at = String(state.streakAt || '').replace(/-/g, ''), stored = Number(state.streak) || 0;
+  const alive = at !== '' && at >= cal.prev.replace(/-/g, '');
+  const streak = !alive ? (cal.workday ? 1 : 0) : at === today || !cal.workday ? stored : stored + 1;
   return { streak, streakAt: cal.workday || !alive ? today : at, bestStreak: Math.max(streak, Number(state.bestStreak) || 0) };
+}
+
+const PIXEL_SNACK_SINCE = '2026-12-01';   // 零食排行榜從這天起算（冰箱 fridge_stats 的 day 是 YYYY-MM-DD）
+
+/** 把零食次數、單日最多、衝廁所次數換成冰箱的伺服器紀錄；0 就不寫。 */
+function pixelSnackFromServer(extra: { snack?: number; snackMax?: number; rush?: number }, real: { took: number; max: number; rush: number }): void {
+  for (const [key, n] of [['snack', real.took], ['snackMax', real.max], ['rush', real.rush]] as const) { if (n > 0) extra[key] = n; else delete extra[key]; }
 }
 
 const PIXEL_LEVEL_STEP = 10;         // 每升幾級算一個里程碑
@@ -2932,7 +2940,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
 
   /** 3D 辦公室的個人進度（撿到的圖鑑、撿東西／遺落物／沖馬桶次數，等級由此算出）：換電腦、換瀏覽器也在。
    *  op:'get' 讀取；op:'save' 與雲端合併後存回（圖鑑取聯集、次數取較大值，所以不會被舊裝置蓋掉）。存 pixel_office_settings 的 progress:<名字>，不寫 GitHub。 */
-  private pixelOfficeProgress(payload: ApiPayload): ApiResult {
+  private pixelOfficeProgress(payload: ApiPayload, snackReal: { took: number; max: number; rush: number } | null = null): ApiResult {
     const name = text(payload.name);
     if (!this.pixelOfficeKnownName(name)) return { ok: false, action: 'pixelOfficeProgress', error: '找不到這位同仁' } as ApiResult;
     const key = 'progress:' + name, sql = this.ctx.storage.sql;
@@ -2962,20 +2970,22 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       stat = { flush: Math.max(stat.flush, count(statIn.flush)), found: Math.max(stat.found, count(statIn.found)), notes: Math.max(stat.notes, count(statIn.notes)) };
       // 吃零食、貓狗互動次數：只用在排行榜與稱號，不算進等級；0 就不寫
       for (const key of ['snack', 'pet', 'snackMax', 'rush'] as const) { const n = Math.max(count(statOld[key]), count(statIn[key])); if (n) extra[key] = n; }
+      if (snackReal) pixelSnackFromServer(extra, snackReal);   // 零食三項以冰箱紀錄為準（瀏覽器回報的可被灌水）
       const lastIn = cleanLast(incoming.last); if (lastIn && (!last || lastIn.at > last.at)) last = lastIn;   // 最後停留的位置：取較新的（一天內有效由前端判斷）
       sql.exec('INSERT INTO pixel_office_settings(key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', key, JSON.stringify({ dex: { d: dexD, n: dexN }, stat: { ...stat, ...extra }, last, fresh: { d: freshD, n: freshN } }), Date.now());
     }
+    if (snackReal) pixelSnackFromServer(extra, snackReal);
     const fresh = freshD.length || freshN.length ? { fresh: { d: freshD, n: freshN } } : {};
-    return { ok: true, action: 'pixelOfficeProgress', progress: { dex: { d: dexD, n: dexN }, stat: { ...stat, ...extra }, last, ...fresh }, ...(added === undefined ? {} : { added }) } as ApiResult;
+    return { ok: true, action: 'pixelOfficeProgress', progress: { dex: { d: dexD, n: dexN }, stat: { ...stat, ...extra }, last, ...fresh, ...(snackReal ? { snackSync: true } : {}) }, ...(added === undefined ? {} : { added }) } as ApiResult;
   }
 
   /* ---------- 元宇宙等級里程碑與排行榜 ----------
    *  每升 10 級發 5 點平台幣。次數是瀏覽器回報的，所以另記一份「認列次數」：第一次以伺服器原本存的次數認列（舊等級全部補發），
    *  之後每天最多多認列 PIXEL_LEVEL_DAILY_CAP 次，超過的留到之後幾天；帳本以 lvpay:<名字>:<等級> 為 ref，同一個里程碑只發一次。 */
-  private pixelLevelRecord(name: string): { credit: number; paid: number; day: string; today: number; week: string; weekN: number } | null {
+  private pixelLevelRecord(name: string): { credit: number; paid: number; day: string; today: number; week: string; weekN: number; wDay: string; wToday: number; wWeek: string; wN: number } | null {
     const row = this.ctx.storage.sql.exec<{ value: string }>('SELECT value FROM pixel_office_settings WHERE key = ?', 'levelpay:' + name).toArray()[0];
     if (!row) return null;
-    try { const v = asRow(JSON.parse(row.value)); return { credit: Number(v.credit) || 0, paid: Number(v.paid) || 0, day: text(v.day), today: Number(v.today) || 0, week: text(v.week), weekN: Number(v.weekN) || 0 }; } catch { return null; }
+    try { const v = asRow(JSON.parse(row.value)); return { credit: Number(v.credit) || 0, paid: Number(v.paid) || 0, day: text(v.day), today: Number(v.today) || 0, week: text(v.week), weekN: Number(v.weekN) || 0, wDay: text(v.wDay), wToday: Number(v.wToday) || 0, wWeek: text(v.wWeek), wN: Number(v.wN) || 0 }; } catch { return null; }
   }
 
   private pixelLevelSave(name: string, record: object): void {
@@ -2991,11 +3001,18 @@ export class DatabaseCoordinator extends DurableObject<Env> {
   private async pixelLevelReward(name: string, before: number): Promise<number> {
     const now = Date.now(), day = taipeiClock(now).date, week = pixelWeekStart(now);
     const old = this.pixelLevelRecord(name);
-    const record = old || { credit: before, paid: 0, day, today: 0, week, weekN: 0 };
+    const record = old || { credit: before, paid: 0, day, today: 0, week, weekN: 0, wDay: day, wToday: 0, wWeek: week, wN: 0 };
     if (record.day !== day) { record.day = day; record.today = 0; }
     if (record.week !== week) { record.week = week; record.weekN = 0; }
-    const add = Math.max(0, Math.min(this.pixelStoredTotal(name) - record.credit, PIXEL_LEVEL_DAILY_CAP - record.today));
+    if (record.wDay !== day) { record.wDay = day; record.wToday = 0; }
+    if (record.wWeek !== week) { record.wWeek = week; record.wN = 0; }
+    const after = this.pixelStoredTotal(name);
+    const add = Math.max(0, Math.min(after - record.credit, PIXEL_LEVEL_DAILY_CAP - record.today));
     record.credit += add; record.today += add; record.weekN += add;
+    // 排行榜「本週」：只算這次存檔真的新增的次數（每天最多 PIXEL_LEVEL_DAILY_CAP），不算補發等級時消化的舊存量
+    //（舊做法把舊存量每天認列 100 次也算進本週，存量多的人每天開頁面就固定 +100，看起來像卡在 100 次）
+    const wAdd = !old && before === 0 ? 0 : Math.max(0, Math.min(after - before, PIXEL_LEVEL_DAILY_CAP - record.wToday));   // 第一次建檔（整包舊紀錄搬上雲端）不算本週
+    record.wToday += wAdd; record.wN += wAdd;
     this.pixelLevelSave(name, record);
     const reached = Math.floor((1 + Math.floor(record.credit / 5)) / PIXEL_LEVEL_STEP);
     if (reached <= record.paid) return 0;
@@ -3015,8 +3032,17 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     } catch { return 0; }   // 發放失敗（例如同一時間重複送出）：下次存進度再補
   }
 
-  /** 排行榜（公開讀取，只有名字與遊戲數字）：等級、圖鑑、連續上線天數、本週認列次數。隱藏人物不列。 */
-  private pixelOfficeLeaderboard(hidden: string[]): ApiResult {
+  /** 冰箱實際拿取次數（另一個 Durable Object 的伺服器紀錄）；讀不到回 null，呼叫端退回原本存的數字。 */
+  private async pixelFridgeTotals(): Promise<Record<string, { took: number; max: number; rush: number }> | null> {
+    try {
+      const board = this.env.MINIGAME_BOARD?.getByName('primary', { locationHint: 'apac' }) as unknown as { fridgeTotals(since: string): Promise<Record<string, { took: number; max: number; rush: number }>> } | undefined;
+      return board ? await board.fridgeTotals(PIXEL_SNACK_SINCE) : null;
+    } catch { return null; }
+  }
+
+  /** 排行榜（公開讀取，只有名字與遊戲數字）：等級、圖鑑、連續上線天數、本週新增次數。隱藏人物不列。
+   *  零食次數以冰箱的伺服器紀錄為準（fridge 傳 null 時退回瀏覽器回報的數字）。 */
+  private pixelOfficeLeaderboard(hidden: string[], fridge: Record<string, { took: number; max: number; rush: number }> | null = null): ApiResult {
     const sql = this.ctx.storage.sql, week = pixelWeekStart(Date.now()), prev = pixelOfficeStreakCalendar(Date.now()).prev;
     const states = new Map<string, Row>();
     for (const row of sql.exec<{ name: string; state: string }>('SELECT name, state FROM pixel_office_people').toArray()) { try { states.set(row.name, asRow(JSON.parse(row.state))); } catch { /* 略過壞資料 */ } }
@@ -3028,11 +3054,11 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       try { saved = asRow(JSON.parse(item.value)); } catch { continue; }
       const stat = asRow(saved.stat), dex = asRow(saved.dex), state = states.get(name) || {}, record = this.pixelLevelRecord(name);
       const total = (Number(stat.found) || 0) + (Number(stat.notes) || 0) + (Number(stat.flush) || 0);
-      const stale = text(state.streakAt) !== '' && text(state.streakAt) < prev;   // 上一個上班日起都沒上線：連續天數已經斷了
+      const streakAt = text(state.streakAt).replace(/-/g, ''), stale = streakAt !== '' && streakAt < prev.replace(/-/g, '');   // 上一個上班日起都沒上線：連續天數已經斷了（日期格式統一成 YYYYMMDD 再比）
       rows.push({
         name, lv: 1 + Math.floor(total / 5), total, dex: (Array.isArray(dex.d) ? dex.d.length : 0) + (Array.isArray(dex.n) ? dex.n.length : 0),
-        snack: Number(stat.snack) || 0, pet: Number(stat.pet) || 0,
-        streak: stale ? 0 : Number(state.streak) || 0, week: record && record.week === week ? record.weekN : 0, title: text(state.title)
+        snack: fridge ? fridge[name]?.took || 0 : Number(stat.snack) || 0, pet: Number(stat.pet) || 0,
+        streak: stale ? 0 : Number(state.streak) || 0, week: record && record.wWeek === week ? record.wN : 0, title: text(state.title)
       });
     }
     return { ok: true, action: 'pixelOfficeLeaderboard', weekStart: week, rows } as ApiResult;
@@ -6331,13 +6357,13 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       if (action === 'pixelOfficeStaffBack') return await this.pixelOfficeStaffBack(payload);
       if (action === 'pixelOfficeFun') return await this.pixelOfficeFun(payload);
       if (action === 'pixelOfficeProgress') {
-        const name = text(payload.name), before = this.pixelStoredTotal(name);
-        const result = this.pixelOfficeProgress(payload);
+        const name = text(payload.name), before = this.pixelStoredTotal(name), fridge = await this.pixelFridgeTotals();
+        const result = this.pixelOfficeProgress(payload, fridge ? fridge[name] || { took: 0, max: 0, rush: 0 } : null);
         if (result.ok === false) return result;
         const levelCoins = await this.pixelLevelReward(name, before);
         return (levelCoins ? { ...result, levelCoins } : result) as ApiResult;
       }
-      if (action === 'pixelOfficeLeaderboard') { let hidden: string[] = []; try { hidden = hiddenPeopleNames((await this.snapshot()).database); } catch { /* 讀不到就不隱藏 */ } return this.pixelOfficeLeaderboard(hidden); }
+      if (action === 'pixelOfficeLeaderboard') { let hidden: string[] = []; try { hidden = hiddenPeopleNames((await this.snapshot()).database); } catch { /* 讀不到就不隱藏 */ } return this.pixelOfficeLeaderboard(hidden, await this.pixelFridgeTotals()); }
       if (action === 'officeMergeRank') return this.officeMergeRank(payload);
       if (action === 'pixelOfficeCat') {
         if (catRead && text(payload.op) === 'nameGet' && sessionToken(payload)) actor = await this.pixelActor(payload);

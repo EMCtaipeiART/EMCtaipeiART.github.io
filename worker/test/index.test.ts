@@ -4374,7 +4374,7 @@ describe('Pixel Office shared state', () => {
     expect(empty.ok).toBe(true);
     await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'save', progress: { dex: { d: [1, 3], n: [2] }, stat: { found: 5, notes: 1, flush: 2 } } });
     const merged = await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'save', progress: { dex: { d: [3, 4], n: [] }, stat: { found: 2, notes: 7, flush: 0 } } });
-    expect(merged.progress).toEqual({ dex: { d: [1, 3, 4], n: [2] }, stat: { found: 5, notes: 7, flush: 2 }, last: null });
+    expect(merged.progress).toEqual({ dex: { d: [1, 3, 4], n: [2] }, stat: { found: 5, notes: 7, flush: 2 }, last: null, snackSync: true });
     expect(((await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'get' })).progress as { dex: { d: number[] } }).dex.d).toEqual([1, 3, 4]);
     const now = Date.now();
     await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'save', progress: { last: { x: 800, z: 600, at: now - 1000 } } });
@@ -4390,7 +4390,7 @@ describe('Pixel Office shared state', () => {
     expect((await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'get' })).progress).not.toHaveProperty('fresh');
   });
 
-  it('等級里程碑：舊等級全部補發、同一里程碑只發一次、每天認列有上限；排行榜列出本週認列次數', async () => {
+  it('等級里程碑：舊等級全部補發、同一里程碑只發一次、每天認列有上限；排行榜列出本週新增次數', async () => {
     const stub = env.DATABASE_COORDINATOR.getByName('primary');
     await runInDurableObject(stub, async (_instance, state) => {   // 上線前就存在的進度：Lv.25（120 次）
       state.storage.sql.exec('INSERT INTO pixel_office_settings(key, value, updated_at) VALUES (?, ?, ?)', 'progress:Machi', JSON.stringify({ dex: { d: [1], n: [] }, stat: { found: 120, notes: 0, flush: 0 } }), 1);
@@ -4406,28 +4406,31 @@ describe('Pixel Office shared state', () => {
     expect((await paid()).map(row => row.ref)).toEqual(['lvpay:Machi:10', 'lvpay:Machi:20', 'lvpay:Machi:30', 'lvpay:Machi:40']);
     const board = await pixelApi({ action: 'pixelOfficeLeaderboard' });
     expect(board).toMatchObject({ ok: true, rows: [{ name: 'Machi', week: 100, total: 100001, dex: 1 }] });
-    await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'save', progress: { stat: { snack: 7, pet: 4 } } });
+    // 零食次數以冰箱的伺服器紀錄為準（12/1 起）：瀏覽器回報 1500 次也不採用
+    await runInDurableObject(env.MINIGAME_BOARD.getByName('primary'), async (_instance, state) => {
+      for (const [day, took] of [['2026-11-30', 30], ['2026-12-02', 25], ['2026-12-03', 3]] as const) state.storage.sql.exec('INSERT INTO fridge_stats (day, nick, took, stocked) VALUES (?, ?, ?, 0)', day, 'Machi', took);
+    });
+    await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'save', progress: { stat: { snack: 1500, pet: 4, snackMax: 999, rush: 80 } } });
     await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'save', progress: { stat: { snack: 2 } } });
-    expect(await pixelApi({ action: 'pixelOfficeLeaderboard' })).toMatchObject({ rows: [{ name: 'Machi', total: 100001, snack: 7, pet: 4 }] });   // 零食與毛孩不算進等級
-    await pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'save', progress: { stat: { snackMax: 20, rush: 1 } } });
-    await expect(pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'get' })).resolves.toMatchObject({ progress: { stat: { snackMax: 20, rush: 1 } } });
+    expect(await pixelApi({ action: 'pixelOfficeLeaderboard' })).toMatchObject({ rows: [{ name: 'Machi', total: 100001, snack: 28, pet: 4 }] });   // 零食與毛孩不算進等級
+    await expect(pixelApi({ action: 'pixelOfficeProgress', name: 'Machi', op: 'get' })).resolves.toMatchObject({ progress: { stat: { snack: 28, snackMax: 25, rush: 1 }, snackSync: true } });
     const eaten = await pixelApi({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { binge: 'toilet' } }) as { person: { binge: Record<string, number> } };
     expect(eaten.person.binge.toilet - Date.now()).toBeGreaterThan(290_000);
     expect(eaten.person.binge.toilet - Date.now()).toBeLessThanOrEqual(300_000);
     const both = await pixelApi({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { binge: 'burp' } }) as { person: { binge: Record<string, number> } };
     expect(Object.keys(both.person.binge).sort()).toEqual(['burp', 'toilet']);
     expect(await pixelApi({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { binge: 'forever' } })).toMatchObject({ ok: false });
-    expect(await pixelApi({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { title: 'h_flush', streak: 3 } })).toMatchObject({ ok: true, person: { title: 'h_flush', bestStreak: 3 } });
+    expect(await pixelApi({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { title: 'h_flush', streak: 3 } })).toMatchObject({ ok: true, person: { title: 'h_flush' } });
     expect((await pixelApi({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { title: '<b>' } })).ok).toBe(false);
   });
 
-  it('連續上線天數由伺服器合併：另一台裝置的較小數字不會蓋掉紀錄', () => {
+  it('連續上線天數以伺服器為準：裝置回報的數字不採用，同一天只算一次', () => {
     const wed = Date.parse('2026-09-16T03:00:00Z');   // 台北週三
     const first = pixelOfficeMergeStreak({}, 5, wed);
-    expect(first.streak).toBe(5);
-    expect(pixelOfficeMergeStreak(first, 1, wed).streak).toBe(5);
-    expect(pixelOfficeMergeStreak(first, 1, wed + 86400000).streak).toBe(6);
-    expect(pixelOfficeMergeStreak(first, 1, wed + 3 * 86400000)).toMatchObject({ streak: 1 });   // 週四週五沒上線：週六看已經斷了
+    expect(first.streak).toBe(1);
+    expect(pixelOfficeMergeStreak(first, 9, wed).streak).toBe(1);
+    expect(pixelOfficeMergeStreak(first, 1, wed + 86400000).streak).toBe(2);
+    expect(pixelOfficeMergeStreak(first, 1, wed + 3 * 86400000)).toMatchObject({ streak: 0 });   // 週四週五沒上線：週六看已經斷了（週末不算一天）
   });
 
   it('辦公室小樂趣：先到先得、投影機可反覆切換、狀態回傳所有人共用的紀錄', async () => {

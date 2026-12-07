@@ -364,6 +364,16 @@ export class MinigameBoard extends DurableObject<Env> {
     this.sql().exec('DELETE FROM fridge_events WHERE at < ?', this.clock() - 120_000);
   }
 
+  /** 元宇宙排行榜／稱號用：每人從冰箱實際拿到的次數（伺服器紀錄，四樓五樓合計；每天最多 FRIDGE_TAKE_LIMIT 個）。
+   *  took＝since 起累計、max＝單日最多、rush＝單日吃到 20 個（衝廁所）的天數。瀏覽器自己回報的次數可以被灌水，以這份為準。 */
+  async fridgeTotals(since: string): Promise<Record<string, { took: number; max: number; rush: number }>> {
+    const out: Record<string, { took: number; max: number; rush: number }> = {};
+    for (const r of this.all<{ nick: string; took: number; max: number; rush: number }>(
+      'SELECT nick, SUM(took) AS took, MAX(took) AS max, SUM(CASE WHEN took >= 20 THEN 1 ELSE 0 END) AS rush FROM fridge_stats WHERE day >= ? AND took > 0 GROUP BY nick', String(since)))
+      out[r.nick] = { took: Number(r.took) || 0, max: Math.min(FRIDGE_TAKE_LIMIT, Number(r.max) || 0), rush: Number(r.rush) || 0 };
+    return out;
+  }
+
   async fridge(req: { floor?: unknown; since?: unknown } = {}): Promise<Reply> {
     const floor = Number(req.floor) === 4 ? 4 : 5, since = req.since === null || req.since === undefined || req.since === '' ? -1 : Math.max(0, Number(req.since) || 0);
     return reply(200, this.fridgeView(this.fridgeDay(floor), floor, since));
