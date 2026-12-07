@@ -2898,7 +2898,7 @@ let guestDrag = null;
 let rotDrag = null;
 function pickHitAt(e){   // 滑鼠點下去的地方有沒有可點的東西（有就照舊處理，沒有才當成拖曳旋轉視角——Mac 觸控板不好按右鍵拖曳）
   ray.setFromCamera({x:e.clientX / innerWidth * 2 - 1, y:-(e.clientY / innerHeight * 2 - 1)}, camera);
-  return ray.intersectObjects(pickables, true).some(h => { const r = h.object.userData.pickRoot || h.object, pk = r.userData.pick; return r.visible !== false && !(pk && pk.kind === 'char' && !pk.desk && !pk.c.holder.visible) && pickInRange(h, pk); });
+  return ray.intersectObjects(pickables, true).some(pickOk);
 }
 renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
 renderer.domElement.addEventListener('pointerdown', e => { if (player && e.button === 2) { rotDrag = {x:e.clientX}; try { renderer.domElement.setPointerCapture(e.pointerId); } catch (err) {} renderer.domElement.style.cursor = 'grabbing'; return; } if (player) { if (e.pointerType === 'mouse' && e.button === 0 && !pickHitAt(e)) { rotDrag = {x:e.clientX}; try { renderer.domElement.setPointerCapture(e.pointerId); } catch (err) {} } onPick(e); return; } guestDrag = {x:e.clientX, y:e.clientY, moved:false}; try { renderer.domElement.setPointerCapture(e.pointerId); } catch (err) {} });
@@ -2928,10 +2928,46 @@ function pickInRange(h, pk){
   if (pk && pk.kind === 'char') return true;   // 點人物看介紹不受距離限制（操控仍只限自己與管理者）
   return Math.hypot(h.point.x - player.holder.position.x, h.point.z - player.holder.position.z) <= CLICK_RANGE;
 }
+// 點選判定（2026-12-07）：人物的感應只算「圖上真的有畫到的地方」（透明邊不算），而且優先順序放最後——
+// 同一點同時點到道具、寵物、冰箱、遊戲機等可互動物件時，一律先給那些物件；只點到人物才選人物；空椅子、電梯感應箱比人物更後面。
+const _pickAlpha = new WeakMap();
+function charAlphaAt(img, u, v){   // 讀圖集在 (u,v) 附近（約 ±2px）有沒有不透明像素；讀不到（跨網域）就回 null
+  let d = _pickAlpha.get(img);
+  if (d === undefined) {
+    d = null;
+    try { const w = img.width, h = img.height; if (w && h) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d', {willReadFrequently:true}); g.drawImage(img, 0, 0); d = {w, h, a:g.getImageData(0, 0, w, h).data}; } } catch (err) { d = null; }
+    _pickAlpha.set(img, d);
+  }
+  if (!d) return null;
+  const px = Math.floor(u * d.w), py = Math.floor((1 - v) * d.h), r = Math.max(1, Math.round(d.w / (ANGLES * 30)));
+  for (let y = py - 2 * r; y <= py + 2 * r; y += r) for (let x = px - 2 * r; x <= px + 2 * r; x += r) { if (x < 0 || y < 0 || x >= d.w || y >= d.h) continue; if (d.a[(y * d.w + x) * 4 + 3] > 100) return true; }
+  return false;
+}
+function charHitOk(h, pk){
+  if (pk.desk || !h.uv || h.object !== pk.c.sprite) return true;
+  const u = h.uv.x, v = h.uv.y, band = Math.abs(u - .5) <= .2 && v <= .93;   // 讀不到圖或 3D 模型人物：只算中間的身體範圍
+  if (pk.c.m3d) return band;
+  const map = h.object.material.map, img = map && map.image;
+  if (!img) return band;
+  const ok = charAlphaAt(img, map.offset.x + u * map.repeat.x, map.offset.y + v * map.repeat.y);
+  return ok === null ? band : ok;
+}
+function pickOk(h){
+  const r = h.object.userData.pickRoot || h.object, pk = r.userData.pick;
+  if (r.visible === false) return false;
+  if (pk && pk.kind === 'char' && (!pk.desk && !pk.c.holder.visible || !charHitOk(h, pk))) return false;
+  return pickInRange(h, pk);
+}
+const PICK_RANK = {char:1, seat:2, elev:2};   // 數字越大越後面；沒列的（道具、寵物、冰箱、遊戲…）都是 0，最優先
+function pickBest(hits){
+  let best = null, br = 9;
+  for (const h of hits) { const pk = (h.object.userData.pickRoot || h.object).userData.pick, rk = PICK_RANK[pk && pk.kind] || 0; if (rk < br) { best = h; br = rk; if (!rk) break; } }
+  return best;
+}
 function onPick(e){
   if (!wheel.hidden) { wheelClose(); return; }   // 輪盤開著時，點外面只收合輪盤，人物先不動；下一下才移動
   ray.setFromCamera({x:e.clientX / innerWidth * 2 - 1, y:-(e.clientY / innerHeight * 2 - 1)}, camera);
-  const hits = ray.intersectObjects(pickables, true).filter((h => { const r = h.object.userData.pickRoot || h.object, pk = r.userData.pick; return r.visible !== false && !(pk && pk.kind === 'char' && !pk.desk && !pk.c.holder.visible) && pickInRange(h, pk); })), hit = hits.find(h => ((h.object.userData.pickRoot || h.object).userData.pick || {}).kind === 'char') || hits[0];
+  const hits = ray.intersectObjects(pickables, true).filter(pickOk), hit = pickBest(hits);
   if (!hit && player) {   // 點到太遠的道具：給提示，免得以為不能撿了
     const far = ray.intersectObjects(pickables, true).find(h => { const r = h.object.userData.pickRoot || h.object, pk = r.userData.pick; return r.visible !== false && pk && (pk.kind === 'drop' || pk.kind === 'note') && !pickInRange(h, pk); });
     if (far) { showQuote('', rnd(['離太遠啦～走過去一點才撿得到，別偷懶！', '手伸不了那麼長，走近一點再撿吧 🚶', '想撿就親自走過去，隔空撿不到喔！', '這件寶貝有點遠，邁開腳步靠近它吧～'])); return; }
@@ -2955,7 +2991,7 @@ renderer.domElement.addEventListener('pointermove', e => {
   if (hoverBusy) return; hoverBusy = true;
   requestAnimationFrame(() => {
     hoverBusy = false; ray.setFromCamera({x:e.clientX / innerWidth * 2 - 1, y:-(e.clientY / innerHeight * 2 - 1)}, camera);
-    const hits = ray.intersectObjects(pickables, true).filter((h => { const r = h.object.userData.pickRoot || h.object, pk = r.userData.pick; return r.visible !== false && !(pk && pk.kind === 'char' && !pk.desk && !pk.c.holder.visible) && pickInRange(h, pk); })), hit = hits.find(h => ((h.object.userData.pickRoot || h.object).userData.pick || {}).kind === 'char') || hits[0], pk = hit && (hit.object.userData.pickRoot || hit.object).userData.pick;
+    const hits = ray.intersectObjects(pickables, true).filter(pickOk), hit = pickBest(hits), pk = hit && (hit.object.userData.pickRoot || hit.object).userData.pick;
     hoverChar = pk && pk.kind === 'char' ? pk.c : null; renderer.domElement.style.cursor = pk ? 'pointer' : ''; gameTip(pk, e);
   });
 });
