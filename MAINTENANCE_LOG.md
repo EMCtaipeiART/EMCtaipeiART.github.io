@@ -5185,3 +5185,6 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 - **連續上線天數跨裝置重複累加**：原本伺服器取「瀏覽器回報的天數」與「伺服器天數」較大者；裝置先收到伺服器的天數、自己又 +1 回報，就會多算。改成完全以伺服器（帳號）為準，同一個上班日不論幾台裝置、上線幾次只加一天；瀏覽器改成直接採用伺服器回傳的天數。另修正排行榜判斷「已經斷了」時日期格式不一致（YYYYMMDD 對 YYYY-MM-DD）而永遠不歸零的問題。已經被多算的天數不會自動改回。
 - **零食次數被灌到破千次**：冰箱每人每天本來就只能拿 30 個（伺服器有擋），但排行榜與零食稱號用的是瀏覽器自己回報的次數，可以被灌水。改成以冰箱的伺服器紀錄（`fridge_stats`，12/1 起）為準：排行榜「零食」、零食稱號、單日最多、衝廁所次數都從那裡算，瀏覽器的數字會被校正回來。
 - 程式：`worker/src/database-coordinator.ts`（`pixelOfficeMergeStreak`、`pixelLevelReward`、`pixelOfficeLeaderboard`、`pixelFridgeTotals`、`pixelSnackFromServer`）、`worker/src/minigame-board.ts`（`fridgeTotals`）、`pixel-plaza/index.html`（`streakAdopt`、`progApply`、排行榜說明文字）。
+
+## 2026-12-07 元宇宙：吳冠賢的連續上線天數改回 6 天
+- 使用者指定，其他人的連續天數保持現狀。用 Worker 一次性的資料修正（migration 26）把吳冠賢的連續上線天數設為 6、記為今天已算過；之後照正常規則每個上班日加一天。他的瀏覽器會自動採用伺服器的天數。

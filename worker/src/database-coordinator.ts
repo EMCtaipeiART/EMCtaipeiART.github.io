@@ -2104,6 +2104,20 @@ export class DatabaseCoordinator extends DurableObject<Env> {
           sql.exec('INSERT INTO _sql_schema_migrations(version, applied_at) VALUES (?, ?)', 25, new Date().toISOString());
         });
       }
+      if (!applied.has(26)) {
+        this.ctx.storage.transactionSync(() => {
+          // 2026-12-07：連續上線天數跨裝置重複累加的漏洞修好後，使用者指定把吳冠賢的連續上線天數改回 6 天（算到今天），其他人保持現狀。
+          const sql = this.ctx.storage.sql, who = '吳冠賢';
+          const row = sql.exec<{ state: string }>('SELECT state FROM pixel_office_people WHERE name = ?', who).toArray()[0];
+          if (row) {
+            let state: Record<string, unknown> = {};
+            try { state = JSON.parse(row.state) as Record<string, unknown>; } catch { state = {}; }
+            state.streak = 6; state.streakAt = taipeiClock(Date.now()).date;
+            sql.exec('UPDATE pixel_office_people SET state = ?, updated_at = ? WHERE name = ?', JSON.stringify(state), Math.max(Date.now(), this.pixelOfficeVersion() + 1), who);
+          }
+          sql.exec('INSERT INTO _sql_schema_migrations(version, applied_at) VALUES (?, ?)', 26, new Date().toISOString());
+        });
+      }
     });
   }
 
