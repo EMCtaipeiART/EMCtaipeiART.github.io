@@ -1922,3 +1922,8 @@ html[data-theme="dark"] .dr-cls-thumb{background:#26302c;border-color:#2c3431}
 /* 尚未發信的圖片（設計師取消回信後保留的雲端備份） */
 .design-image-preview-link.is-unsent{outline:2px dashed #d99a00;outline-offset:-2px;opacity:.78}
 .design-image-preview-link.is-unsent::after{content:'尚未發信';position:absolute;left:0;right:0;bottom:0;padding:2px 0;text-align:center;font-size:10px;font-weight:700;line-height:1.2;color:#5c3c00;background:rgba(255,214,102,.92);pointer-events:none}
+
+/* 修改預計收到日（卡牌、列表） */
+.ci-rev{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:7px;font-size:11.5px;font-weight:800;background:var(--st-revise-bg);color:var(--st-revise-ink);border:1px solid var(--st-revise-line);white-space:nowrap}
+.lt-rev-due{display:block;font-size:11.5px;font-weight:800;color:var(--st-revise-ink);white-space:nowrap}
+.rev-due.is-late{color:var(--danger,#d33);border-color:currentColor}

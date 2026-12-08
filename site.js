@@ -240,13 +240,21 @@
     /** 填需求的預設開始日：台北時間 18:00 以後算隔天（跟現行系統同一套規則）。 */
     function defaultStart(){const p=taipeiParts();return Date.UTC(+p.year,+p.month-1,+p.day)+(+p.hour>=18?DAY:0)}
     function parseDay(value){const m=String(value||'').match(/(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);return m?Date.UTC(+m[1],+m[2]-1,+m[3]):NaN}
+    /** 目前這輪修改的預計收到日：取最新未確認的一輪；修改中但都已確認時沿用最新一輪，避免退回原結束日。 */
+    function revisionDue(row){
+      const status=String(row['狀態']||'').trim();
+      if(status==='已完成')return null;
+      const list=(state.mods&&state.mods.get&&state.mods.get(String(row['案件編號']))||[]).filter(m=>(+m['修改次數']||0)>0&&!Number.isNaN(parseDay(m['修改日期']))).sort((a,b)=>(+b['修改次數']||0)-(+a['修改次數']||0));
+      const hit=list.find(m=>!String(m['確認修正日']||'').trim())||(status==='修改中'?list[0]:null);
+      return hit?{round:+hit['修改次數']||0,ms:parseDay(hit['修改日期']),created:parseDay(hit['建立日期'])}:null;
+    }
     /** 倒數與進度：最後一天 99%，第一天約 1/總天數，逾期維持 99% 並標紅。 */
     function schedule(row){
       let start=parseDay(row['開始日期']),end=parseDay(row['結束日期']);const today=taipeiToday();
       if(String(row['狀態']||'').trim()==='修改中'){
-        /* 修改中：以最新一輪未確認的修改紀錄「預計收到日」當截止日，不再拿原本的結束日（早就過了）算逾期 */
-        const open=(state.mods&&state.mods.get&&state.mods.get(String(row['案件編號']))||[]).filter(m=>(+m['修改次數']||0)>0&&!String(m['確認修正日']||'').trim()&&!Number.isNaN(parseDay(m['修改日期']))).sort((a,b)=>(+b['修改次數']||0)-(+a['修改次數']||0))[0];
-        if(open){end=parseDay(open['修改日期']);const c=parseDay(open['建立日期']);start=Number.isNaN(c)?today:c}
+        /* 修改中：用修改紀錄的「預計收到日」當截止日，不再拿原本的結束日（早就過了）算逾期 */
+        const rev=revisionDue(row);
+        if(rev){end=rev.ms;start=Number.isNaN(rev.created)?today:rev.created}
       }
       if(Number.isNaN(end))return {remaining:null,percent:0,late:false,total:null};
       const remaining=Math.round((end-today)/DAY);
@@ -790,6 +798,11 @@
       const {isNew,urgent,urgent2}=projFlags(row);
       return (isNew?'<span class="pj-tag is-new" title="新專案（設計負責人依輪替順位指定）">新專案✨</span>':'')+(urgent2?'<span class="pj-tag is-urgent" title="工作天不到 1 天">急急件🔥🔥</span>':urgent?'<span class="pj-tag is-urgent" title="工作天少於 3 天">急件🔥</span>':'');
     }
+    function revDueHtml(row,cls){
+      const rev=revisionDue(row);if(!rev)return '';
+      const late=String(row['狀態']||'').trim()==='修改中'&&rev.ms<taipeiToday(),n=rev.round<=10?NUM_ZH[rev.round]:rev.round;
+      return `<span class="${cls} rev-due${late?' is-late':''}" title="第 ${rev.round} 輪修改的預計收到日">${n}修 ${esc(ymd(rev.ms).slice(5))}</span>`;
+    }
     function cardHtml(row,inColumn){
       const s=schedule(row),st=statusOf(row),id=idKey(row),qty=String(row['數量']||'').trim(),status=String(row['狀態']||'').trim(),isDoing=['執行中','修改中'].includes(status);
       const late=s.late&&!['過稿中','已完成','暫停中'].includes(status);
@@ -797,7 +810,7 @@
       return `<div role="button" tabindex="0" class="card ${st.cls}"${canDrag?' draggable="true" data-dragok="1"':''} data-case="${esc(id)}" aria-label="${esc(id)} ${esc(row['專案名稱']||'')}，${esc(st.label)}">
         <div class="card-top"><span class="id-pill">${esc(id)}</span><span class="card-meta client-pill" title="客戶別">${esc(row['客戶別']||'未填客戶別')}</span>${late?'<span class="chip late">逾期</span>':''}<span class="card-acts">${(status==='已完成'&&String(row['加權']||'').trim()!==''&&!Number.isNaN(+row['加權']))?`<span class="score-badge" title="此案件獲得的加權分數">+${esc(+row['加權'])}</span>`:''}<span class="lt-status card-status ${st.cls}">${esc(st.label)}</span></span></div>
         <h3 class="card-title">${projTagsHtml(row)}${esc(row['專案名稱']||'未填專案名稱')}</h3>
-        <div class="card-info"><span class="ci-type ${typeClass(row)}">${esc([row['設計種類']||row['設計類型'],row['階段']].filter(Boolean).join('／')||'未填種類')}</span><span class="ci-date">${esc(shortRange(row))}</span>${dueTimeOf(row)?`<span class="ci-due" title="需在這個時間前收到稿件">${esc(dueLabel(row))}</span>`:''}${String(row['項目細節']||'').split(/\s*[,，、]\s*/).filter(Boolean).map(d=>`<span class="ci-detail">${esc(detailChipText(row,d))}</span>`).join('')}</div>
+        <div class="card-info"><span class="ci-type ${typeClass(row)}">${esc([row['設計種類']||row['設計類型'],row['階段']].filter(Boolean).join('／')||'未填種類')}</span><span class="ci-date">${esc(shortRange(row))}</span>${revDueHtml(row,'ci-rev')}${dueTimeOf(row)?`<span class="ci-due" title="需在這個時間前收到稿件">${esc(dueLabel(row))}</span>`:''}${String(row['項目細節']||'').split(/\s*[,，、]\s*/).filter(Boolean).map(d=>`<span class="ci-detail">${esc(detailChipText(row,d))}</span>`).join('')}</div>
         ${isDoing&&!inColumn?`<div class="progress${s.late?' is-late':''}"><div class="progress-label"><span>進度</span><span>${s.percent}%</span></div><div class="progress-track"><span style="${barStyle(s.percent)}"></span></div></div>`:''}
         <div class="card-foot">
           <span class="faces card-people">${cardPeopleHtml(row)}</span>
@@ -833,7 +846,7 @@
       {key:'type',label:'設計類型',cell:(r,ed)=>{const t=String(r['設計種類']||r['設計類型']||'').trim();return `<td><span class="lt-type lt-type-${esc(t)}${ed?' lt-edit':''}"${ed?' data-edit="type"':''}>${esc(t)}</span></td>`}},
       {key:'stage',label:'階段',cell:(r,ed)=>{const g=String(r['階段']||'').trim();return `<td><span class="lt-stage lt-stage-${esc(g)}${ed?' lt-edit':''}"${ed?' data-edit="stage"':''}>${esc(g||'選擇')}</span></td>`}},
       {key:'start',label:'開始',cell:r=>`<td class="lt-date">${esc(slashNice(r['開始日期']))}</td>`},
-      {key:'end',label:'結束',cell:r=>`<td class="lt-date">${esc(slashNice(r['結束日期']))}${dueTimeOf(r)?`<span class="lt-due">${esc(dueLabel(r))}</span>`:''}</td>`},
+      {key:'end',label:'結束',cell:r=>`<td class="lt-date">${esc(slashNice(r['結束日期']))}${dueTimeOf(r)?`<span class="lt-due">${esc(dueLabel(r))}</span>`:''}${revDueHtml(r,'lt-rev-due')}</td>`},
       {key:'mail',label:'信件',cell:(r,ed)=>{if(!loggedIn())return '<td></td>';if(!canMailRow(r))return '<td><span class="lt-dash">-</span></td>';const id=esc(idKey(r)),has=String(r['Gmail信件串ID']||'').trim(),both=ed&&!has&&(isMachiUser()||isAdminAcct()),act=has?'reply':(both?'mailchoice':(ed?'bind':'send')),label=has?'回信':(both?'串接／發信':(ed?'串接':'發信')),icon=has?ICON_REPLY:(ed?ICON_LINK:ICON_MAIL);return `<td><button type="button" class="lt-act lt-act-mail" data-row-act="${act}" data-id="${id}">${icon}<span>${label}</span></button>${(()=>{const sn=schedFor(idKey(r)).length;return sn?`<button type="button" class="lt-act lt-act-sched" data-row-act="sched" data-id="${id}" title="這個案件有 ${sn} 封待寄出的排程信件，點這裡編輯或取消">⏰<span>已排程${sn>1?' '+sn:''}</span></button>`:''})()}</td>`}},
       {key:'actions',label:'內容',cell:(r,ed)=>{const id=esc(idKey(r)),okEdit=loggedIn()&&canEditRow(r),okDel=loggedIn()&&canDeleteRow(r);if(!loggedIn())return '<td></td>';const modBtn=modBtnHtml(r,'lt-act lt-act-mod');if(!okEdit&&!okDel&&!modBtn)return '<td><span class="lt-dash">-</span></td>';return `<td><span class="lt-acts">${modBtn}${okEdit?`<button type="button" class="lt-act lt-act-edit" data-row-act="edit" data-id="${id}">${ICON_EDIT}<span>編輯</span></button>`:''}${((ed||plannerDeleteUser())&&okDel)?`<button type="button" class="lt-act lt-act-del" data-row-act="delete" data-id="${id}">${ICON_TRASH}<span>刪除</span></button>`:''}</span></td>`}}
     ];
@@ -4397,7 +4410,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         ${['執行中','修改中'].includes(status)?`<div class="progress${s.late?' is-late':''}" style="max-width:420px"><div class="progress-label"><span>進度</span><span>${s.percent}%｜${esc(countdownText(s))}</span></div><div class="progress-track"><span style="${barStyle(s.percent)}"></span></div></div>`:''}
         <dl class="detail-grid">
           ${kv('專案負責人',person(row['專案負責人'],'專案負責人'),true)}${kv('設計負責人',person(row['設計負責人'],'設計負責人'),true)}${kv('設計種類／階段',`<span class="dp-wrap">${(()=>{const t=String(row['設計類型']||row['設計種類']||'').trim(),g=String(row['階段']||'').trim();return (t||ed?`<span class="lt-type lt-type-${esc(t)}${editAttr('type')}">${esc(t||'選擇')}</span>`:'')+(g||ed?`<span class="lt-stage lt-stage-${esc(g)}${editAttr('stage')}">${esc(g||'選擇')}</span>`:'')||'-'})()}</span>`,true)}
-          ${kv('開始日期',slashNice(row['開始日期']))}${kv('結束日期',`${slashNice(row['結束日期'])}${dueTimeOf(row)?' '+dueLabel(row):''}（${countdownText(s)}）`)}${kv('數量',row['數量'])}
+          ${kv('開始日期',slashNice(row['開始日期']))}${kv('結束日期',`${slashNice(row['結束日期'])}${dueTimeOf(row)?' '+dueLabel(row):''}${status==='修改中'&&revisionDue(row)?'':`（${countdownText(s)}）`}`)}${revisionDue(row)?kv('修改預計收到日',`${ymd(revisionDue(row).ms)}${status==='修改中'?`（${countdownText(s)}）`:''}`):''}${kv('數量',row['數量'])}
           ${loggedIn()&&acc('media.manage',false)?kv('NAS 路徑',`<span>${esc(nasTrackLabel(idKey(row))||'尚未指定')}</span> <button type="button" class="btn" data-act="nas-track" data-id="${esc(idKey(row))}" style="min-height:32px;padding:0 12px;margin-left:6px">${nasTrackLabel(idKey(row))?'更換／追加':'補上 NAS 路徑'}</button>`,true):''}
           ${kv('使用平台',row['使用平台'])}${kv('填單時間',row['填單時間'])}${kv('項目細節',`<span class="dp-wrap${editAttr('details')}">${(()=>{const items=String(row['項目細節']||'').split(/\s*[,，、]\s*/).filter(Boolean);return items.length?items.map(d=>`<span class="lt-detail" title="${esc(d)}">${esc(detailChipText(row,d))}</span>`).join(''):(ed?'<span class="lt-detail">選擇</span>':'<span class="lt-dash">-</span>')})()}</span>`,true)}
         </dl>
