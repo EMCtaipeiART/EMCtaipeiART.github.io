@@ -1819,7 +1819,7 @@ const loadTex = src => new Promise((res, rej) => { const ld = new THREE.TextureL
   t.magFilter = t.minFilter = HD ? THREE.LinearFilter : THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace;
   t.repeat.set(1 / ANGLES, 1 / ROWS); res(t);
 }, undefined, rej); });
-const VIDEO_WALK = {傅思凱:{url:'assets/walk-video/eric.webp?v=1', rows:8, atlas:3}};   // 影片抽格的走路圖；atlas：對應的造型版本
+const VIDEO_WALK = {傅思凱:{url:'assets/walk-video/eric.webp?v=2', rows:8, atlas:3}};   // 影片抽格的走路圖；atlas：對應的造型版本
 const shadowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 4, 64, 64, 62); r.addColorStop(0, 'rgba(0,0,0,1)'); r.addColorStop(.55, 'rgba(0,0,0,.65)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; return t; })();
 
 // ---------- 3D 人物（目前只有 Machi）：走路、跑步、坐下都用立體模型；模型載入失敗或本人在角色工坊換了造型就維持 2D ----------
@@ -3526,7 +3526,7 @@ function startLoadTips(){
 const stopLoadTips = () => { clearInterval(tipTimer); const el = $('tTip'); if (el) el.style.display = 'none'; };
 startLoadTips();
 function setLoad(text, pct){ $('tText').textContent = text; if (pct != null) $('tFill').style.width = Math.round(pct * 100) + '%'; }
-const CHAR_SCALE = {Leona:1.1, 廖秦葦:1.18};   // 圖集裡頭身比較小的人物放大一點，站在一起才不會特別小
+const CHAR_SCALE = {Leona:1.1, 廖秦葦:1.18, 傅思凱:1.2};   // 圖集裡頭身比較小的人物放大一點，站在一起才不會特別小
 function avatarURL(c){   // 取角色正面圖的頭肩部分當大頭貼
   try {
     const im = c.tex.image, cw = im.height, cv = document.createElement('canvas'); cv.width = cv.height = 96; const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high';
