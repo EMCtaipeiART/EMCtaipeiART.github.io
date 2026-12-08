@@ -28,8 +28,9 @@ function mock(p) {
   }
   if (p.action === 'officeMergeSave') {
     if (p.op === 'load') return { ok: true, name: 'Machi', ...cloudSave };
-    if (p.baseRev !== cloudSave.rev) return { ok: true, name: 'Machi', conflict: true, ...cloudSave };
-    cloudSave.rev++; cloudSave.state = p.state;
+    const own = p.device && p.device === cloudSave.by && p.state.savedAt >= cloudSave.state?.savedAt;
+    if (p.baseRev !== cloudSave.rev && !own) return { ok: true, name: 'Machi', conflict: true, ...cloudSave };
+    cloudSave.rev++; cloudSave.state = p.state; cloudSave.by = p.device;
     return { ok: true, name: 'Machi', rev: cloudSave.rev };
   }
   if (p.action === 'pixelOfficeProgress') {

@@ -47,12 +47,15 @@ const gen = s => s.cells.findIndex(c => c?.gen);
 
 { // 雲端存檔：兩台裝置輪流玩
   const server = { rev: 0, state: null, down: false };
-  const request = async (op, { baseRev, state } = {}) => {
+  const request = async (op, { baseRev, state, device: by } = {}) => {
     await null;
     if (server.down) throw new Error('network');
     if (op === 'load') return { rev: server.rev, state: structuredClone(server.state) };
-    if (baseRev !== server.rev) return { conflict: true, rev: server.rev, state: structuredClone(server.state) };
-    server.rev++; server.state = structuredClone(state); return { rev: server.rev };
+    const own = by && by === server.by && state.savedAt >= server.state?.savedAt;
+    if (baseRev !== server.rev && !own) return { conflict: true, rev: server.rev, by: server.by, state: structuredClone(server.state) };
+    server.rev++; server.state = structuredClone(state); server.by = by;
+    if (server.lose) throw new Error('reply lost');
+    return { rev: server.rev };
   };
   const device = () => {
     const d = { state: { done: 0, xp: 0, savedAt: 0, mark: 'new' }, meta: null };
@@ -74,6 +77,10 @@ const gen = s => s.cells.findIndex(c => c?.gen);
   await phone.sync.load(); assert.equal(phone.state.mark, 'pc-offline'); assert.equal(server.state.mark, 'pc-offline');   // 較早的離線進度讓位
   const slow = pc.sync.load(); pc.play('during-load', 99); await slow; await pc.sync.flush();
   assert.equal(server.state.mark, 'during-load');                                     // 版本沒變時，讀檔途中的操作照常上傳
+  // 回應遺失（伺服器有存、這台沒收到）後繼續玩：不能退回自己的舊版
+  await phone.sync.load(); server.lose = true; phone.play('lost-reply', 200); await phone.sync.flush(); server.lose = false;
+  phone.play('after-lost', 210); await phone.sync.flush();
+  assert.equal(server.state.mark, 'after-lost'); assert.equal(phone.state.mark, 'after-lost');
   console.log('通過：雲端存檔跨裝置情境');
 }
 

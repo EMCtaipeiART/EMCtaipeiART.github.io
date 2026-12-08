@@ -4,11 +4,12 @@
 // 版本對不上＝別台裝置存過了，要決定留哪一份：
 //   開啟遊戲／切回畫面（load）：這台有還沒上傳的進度而且比較晚玩 → 傳上去；否則接續雲端。
 //   玩到一半上傳時撞版本（push）：只有這台的訂單／經驗值比較多才覆蓋；否則接續雲端，避免舊畫面蓋掉新進度。
+//   例外：雲端那版就是這個頁面自己存的（回應沒收到、手機切走時漏接），直接用現在這份再傳，不能退回自己的舊版。
 const progress = (a, b) => (a.done - b.done) || (a.xp - b.xp);
 
-export function createCloudSave({ enabled, request, readMeta, writeMeta, getState, adopt, onStatus = () => {}, delay = 1500, retry = 20000 }) {
+export function createCloudSave({ enabled, request, readMeta, writeMeta, getState, adopt, onStatus = () => {}, delay = 1500, retry = 20000, device = Math.random().toString(36).slice(2) + Date.now().toString(36) }) {
   let status = enabled ? 'loading' : 'off';   // off | loading | saving | saved | offline | login | old
-  let chain = Promise.resolve(true), pushTimer = null, retryTimer = null;
+  let chain = Promise.resolve(true), pushTimer = null, retryTimer = null, syncedAt = 0;
   const set = s => { status = s; onStatus(s); };
   const meta = () => { const m = readMeta(); return { rev: Number.isInteger(m?.rev) ? m.rev : null, dirty: Boolean(m?.dirty) }; };
 
@@ -16,8 +17,9 @@ export function createCloudSave({ enabled, request, readMeta, writeMeta, getStat
     set('saving');
     const state = JSON.parse(JSON.stringify(getState()));
     state.savedAt ||= 0;
-    const r = await request('save', { baseRev, state });
+    const r = await request('save', { baseRev, state, device });
     if (r.conflict) {
+      if (depth < 2 && r.by === device) return push(r.rev, depth + 1);
       if (depth < 2 && (!r.state || progress(state, r.state) > 0)) return push(r.rev, depth + 1);
       return take(r);
     }
@@ -54,6 +56,7 @@ export function createCloudSave({ enabled, request, readMeta, writeMeta, getStat
         // 沒同步過、或上次失敗：先讀雲端再決定
         if (full || m.rev === null || status === 'offline') await load(); else await push(m.rev);
         clearTimeout(retryTimer);
+        syncedAt = Date.now();
         set('saved');
         return true;
       } catch (e) {
@@ -73,8 +76,20 @@ export function createCloudSave({ enabled, request, readMeta, writeMeta, getStat
     clearTimeout(pushTimer);
     pushTimer = setTimeout(() => run(false), delay);
   }
+  // 手機切走的瞬間：不排隊，直接送出（瀏覽器可能馬上暫停頁面）。後端接受同一頁面比較新的那份
+  function urgent() {
+    const m = meta();
+    if (!enabled || !m.dirty || m.rev === null) return;
+    const state = JSON.parse(JSON.stringify(getState()));
+    state.savedAt ||= 0;
+    request('save', { baseRev: m.rev, state, device }).then(r => {
+      if (!r.conflict && r.rev > (meta().rev || 0)) writeMeta({ rev: r.rev, dirty: (getState().savedAt || 0) !== state.savedAt });
+    }).catch(() => {});
+  }
   return {
     load: () => run(true),
+    urgent,
+    get syncedAt() { return syncedAt; },
     changed,
     flush: () => { clearTimeout(pushTimer); return run(false); },
     get status() { return status; },

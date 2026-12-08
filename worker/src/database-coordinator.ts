@@ -3259,7 +3259,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     let saved: Row = {};
     try { saved = asRow(JSON.parse(row?.value || '{}')); } catch { saved = {}; }
     const rev = Number(saved.rev) || 0;
-    const stored = () => ({ ok: true, action: 'officeMergeSave', name, rev, state: saved.state ?? null }) as ApiResult;
+    const stored = () => ({ ok: true, action: 'officeMergeSave', name, rev, state: saved.state ?? null, by: text(saved.by) }) as ApiResult;
     if (text(payload.op) === 'load') return stored();
     if (text(payload.op) !== 'save') throw new Error('不支援的操作');
     const state = asRow(payload.state);
@@ -3268,8 +3268,11 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     const json = valid ? JSON.stringify(state) : '';
     if (!valid || json.length > OFFICE_MERGE_SAVE_LIMIT) throw new Error('存檔格式不正確');
     if ((Number(asRow(saved.state).ver) || 1) > (Number(state.ver) || 1)) throw new Error('遊戲版本太舊，請重新整理頁面');
-    if (Number(payload.baseRev) !== rev) return { ...stored(), conflict: true } as ApiResult;
-    sql.exec('INSERT INTO pixel_office_settings(key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', key, JSON.stringify({ rev: rev + 1, state }), Date.now());
+    // 同一個遊戲頁面自己的較新進度照收（手機切走時搶送的那份，版本號可能還沒更新到）
+    const device = text(payload.device).slice(0, 40);
+    const own = device !== '' && device === text(saved.by) && Number(state.savedAt) >= Number(asRow(saved.state).savedAt);
+    if (Number(payload.baseRev) !== rev && !own) return { ...stored(), conflict: true } as ApiResult;
+    sql.exec('INSERT INTO pixel_office_settings(key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', key, JSON.stringify({ rev: rev + 1, state, by: device }), Date.now());
     return { ok: true, action: 'officeMergeSave', name, rev: rev + 1 } as ApiResult;
   }
 

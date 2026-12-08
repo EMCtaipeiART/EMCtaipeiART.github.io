@@ -5529,7 +5529,13 @@ describe('平台幣', () => {
     for (const bad of [null, { v: 1 }, { ...state(3), cells: [] }, { ...state(3), junk: 'x'.repeat(50_000) }]) expect(await save(who, 2, bad)).toMatchObject({ ok: false });
     expect(await save(who, 2, { ...state(4), ver: 2 })).toMatchObject({ ok: true, rev: 3 });
     expect(await save(who, 3, state(9))).toMatchObject({ ok: false });   // 舊版遊戲不能蓋掉新版存檔
-    expect(await api({ action: 'officeMergeSave', op: 'load' }, who)).toMatchObject({ rev: 3, state: { ver: 2, done: 4 } });
+    // 同一頁面（device）的較新進度，版本號落後也照收；別的裝置仍擋
+    const by = (device: string, baseRev: number, done: number) => api({ action: 'officeMergeSave', op: 'save', baseRev, device, state: { ...state(done), ver: 2 } }, who);
+    expect(await by('phone', 3, 5)).toMatchObject({ ok: true, rev: 4 });
+    expect(await by('phone', 3, 6)).toMatchObject({ ok: true, rev: 5 });
+    expect(await by('phone', 3, 2)).toMatchObject({ conflict: true, rev: 5, by: 'phone' });   // 較舊的晚到：不覆蓋
+    expect(await by('pc', 3, 9)).toMatchObject({ conflict: true, rev: 5 });
+    expect(await api({ action: 'officeMergeSave', op: 'load' }, who)).toMatchObject({ rev: 5, state: { ver: 2, done: 6 } });
   });
 
   it('翻身記冷卻券：每天對每位同事只能送 1 張、保存 7 天、用掉不重複扣', async () => {

@@ -88,10 +88,40 @@ const cloudSave = createCloudSave({
     if (s === 'saved') cloudSeen = true;
     if (s !== lastSaveStatus && (s === 'offline' || s === 'login' || s === 'old') && !$('home').open) toast(SAVE_TEXT[s]);
     lastSaveStatus = s;
+    syncWarning(s);
     setSaveState(SAVE_TEXT[s], !ready && s === 'loading');
   },
 });
 let ready = false;   // 第一次讀檔完成前不能開始玩，免得剛玩的幾步被雲端蓋掉
+
+// 進度沒有在上雲端時，畫面上一直掛著提醒（只跳一次提示容易被忽略，換裝置才發現沒記到）
+function syncWarning(s) {
+  const bad = me && ['off', 'login', 'offline', 'old'].includes(s);
+  let bar = $('syncWarn');
+  if (!bad) { bar?.remove(); return; }
+  if (!bar) { bar = document.createElement('div'); bar.id = 'syncWarn'; document.body.append(bar); }
+  bar.textContent = `⚠ ${SAVE_TEXT[s]}`;
+}
+// 切到別台玩過再回來（電腦視窗一直開著不會有切換事件）：隔一陣子沒同步，先讀雲端再讓人操作，免得在舊畫面上玩了又被換掉
+const STALE_MS = 60000;
+let resyncing = null;
+function resync() {
+  if (!cloud.canUseEnergy() || !ready) return null;
+  return resyncing ||= (() => {
+    const veil = document.createElement('div');
+    veil.id = 'syncVeil'; veil.textContent = '同步進度中…';
+    ($('home').open ? $('home') : document.body).append(veil);
+    const timer = setTimeout(() => veil.remove(), 5000);   // 網路很慢時不一直擋著
+    return cloudSave.load().then(claimEnergy).then(syncWallet).finally(() => { clearTimeout(timer); veil.remove(); resyncing = null; });
+  })();
+}
+const stale = () => Date.now() - cloudSave.syncedAt > STALE_MS;
+addEventListener('pointerdown', e => {
+  if ($('home').open || cloudSave.status !== 'saved' || !stale() || !resync()) return;   // 只在原本同步正常時擋；登入過期、離線時不能卡住遊戲
+  e.preventDefault(); e.stopPropagation();
+}, true);
+addEventListener('focus', () => { if (stale()) resync(); });
+addEventListener('pageshow', e => { if (e.persisted) resync(); });
 
 // 換成雲端那份進度
 function adopt(data) {
@@ -338,9 +368,9 @@ function claimEnergy() {
 setInterval(() => { if (!document.hidden) claimEnergy(); }, 60000);
 // 離開畫面立刻上傳；回來先看別台裝置有沒有玩過
 addEventListener('visibilitychange', () => {
-  if (document.hidden) cloudSave.flush(); else cloudSave.load().then(claimEnergy).then(syncWallet);
+  if (document.hidden) { cloudSave.urgent(); cloudSave.flush(); } else resync();
 });
-addEventListener('pagehide', () => { cloudSave.flush(); cloud.syncDex(state.seen, true); });
+addEventListener('pagehide', () => { cloudSave.urgent(); cloudSave.flush(); cloud.syncDex(state.seen, true); });
 addEventListener('online', () => cloudSave.load());
 
 async function exchangeBox() {
@@ -917,6 +947,7 @@ save(false);
 render();
 openHome(state);
 setSaveState(SAVE_TEXT[cloudSave.status], cloudSave.status === 'loading');
+syncWarning(cloudSave.status);
 cloudSave.load().finally(() => {
   ready = true;
   queueDex();
