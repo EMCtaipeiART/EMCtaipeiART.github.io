@@ -1819,6 +1819,7 @@ const loadTex = src => new Promise((res, rej) => { const ld = new THREE.TextureL
   t.magFilter = t.minFilter = HD ? THREE.LinearFilter : THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace;
   t.repeat.set(1 / ANGLES, 1 / ROWS); res(t);
 }, undefined, rej); });
+const VIDEO_WALK = {傅思凱:{url:'assets/walk-video/eric.webp?v=1', rows:8, atlas:3}};   // 影片抽格的走路圖；atlas：對應的造型版本
 const shadowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 4, 64, 64, 62); r.addColorStop(0, 'rgba(0,0,0,1)'); r.addColorStop(.55, 'rgba(0,0,0,.65)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; return t; })();
 
 // ---------- 3D 人物（目前只有 Machi）：走路、跑步、坐下都用立體模型；模型載入失敗或本人在角色工坊換了造型就維持 2D ----------
@@ -2005,8 +2006,11 @@ async function addChar(name, i){
   const c = {name, holder, sprite, tex, face:seat ? (seat[3] === 'top' ? 0 : Math.PI) : -a, moving:0, phase:Math.random() * 9, wander:!seat, t:Math.random() * 5, dir:new THREE.Vector3()};
   chars[name] = c;
   if (name === '傅思凱' && XMAS_ON) c.dress = santaSuit;   // 聖誕節：Eric 穿聖誕老人裝
-  if (MODEL3D[name] && !(cloudChars[name] > MODEL3D[name].atlas) && !PIXEL_MODE) attach3d(c);
-  if (WALK_NAMES.includes(name) || walkVer[name] || cloudWalks[name]) {
+  // 影片版走路圖（12 面向 × 多格）：有的人走路／跑步改用它；本人換了造型（雲端版本較新）或聖誕節換裝時照舊
+  const vw = VIDEO_WALK[name], videoWalk = Boolean(vw && HD && !PIXEL_MODE && !c.dress && !(cloudChars[name] > vw.atlas));
+  if (MODEL3D[name] && !videoWalk && !(cloudChars[name] > MODEL3D[name].atlas) && !PIXEL_MODE) attach3d(c);
+  if (videoWalk) walkLoads.push(loadTex(vw.url).then(t => { t.repeat.y = 1 / vw.rows; c.walkRows = vw.rows; c.walkTex = t; }).catch(() => {}));
+  else if (WALK_NAMES.includes(name) || walkVer[name] || cloudWalks[name]) {
     const staticUrl = (HD ? 'sprites-walk-hd/' + name + '.webp' : 'sprites-walk/' + name + '.png') + (walkVer[name] ? '?v=' + walkVer[name] : '');
     const cloudUrl = cloudWalks[name] && !(walkVer[name] && cloudWalks[name] < (cloudChars[name] || 0)) ? CHAR_API + '/' + encodeURIComponent(name) + '/' + (HD ? 'walk-hd' : 'walk') + '.png?v=' + cloudWalks[name] : '';
     const useTex = t => { t.repeat.y = .5; c.walkTex = t; };
@@ -2880,10 +2884,11 @@ function updateSprite(c, dt){
   c.phase += c.remote && c !== player && c.moving > 0 && c.stepD > 0 ? c.stepD * 3.9 : dt * (c.moving > RUN_AT ? 32 : 14) * (c.moving > 0 ? 1 : 0);   // 別人的走路步伐跟著實際移動距離，腳步才不會滑   // 沒有走路影格的人，以彈跳加搖擺表現
   const sw = Math.sin(c.phase), wk = c.walkTex && c.moving > 0;
   let map = c.tex;
-  if (wk) { const st = Math.floor(c.phase / (Math.PI / 2)) % 4; if (st % 2) { map = c.walkTex; map.offset.set(col / ANGLES, st === 1 ? .5 : 0); } }   // 4 格循環：站姿、左腳出、站姿、右腳出
+  if (wk && c.walkRows) { const n = c.walkRows, f = Math.floor(c.phase / (3 * Math.PI / n)) % n; map = c.walkTex; map.offset.set(col / ANGLES, 1 - (f + 1) / n); }   // 影片版：一個步伐循環播完所有格，跑步時 phase 走得快就自然加速
+  else if (wk) { const st = Math.floor(c.phase / (Math.PI / 2)) % 4; if (st % 2) { map = c.walkTex; map.offset.set(col / ANGLES, st === 1 ? .5 : 0); } }   // 4 格循環：站姿、左腳出、站姿、右腳出
   if (c.sprite.material.map !== map) { c.sprite.material.map = map; c.sprite.material.needsUpdate = true; }
-  c.sprite.position.y = (c.sitting ? -SIT_DROP : 0) + (c.moving > 0 ? Math.abs(sw) * (c.moving > RUN_AT ? .2 : .1) : 0);
-  { const ks = CHAR_SCALE[c.name] || 1; c.sprite.scale.x = ks; c.sprite.scale.y = STRETCH * ks; } _e.set(-TILT, toCam, 0); c.sprite.quaternion.setFromEuler(_e).multiply(_tilt.setFromAxisAngle(_z, c.moving > 0 ? sw * .07 : 0));   // 面向鏡頭，走路時輕微搖擺
+  c.sprite.position.y = (c.sitting ? -SIT_DROP : 0) + (c.moving > 0 && !c.walkRows ? Math.abs(sw) * (c.moving > RUN_AT ? .2 : .1) : 0);   // 影片版本身就有起伏，不另外彈跳
+  { const ks = CHAR_SCALE[c.name] || 1; c.sprite.scale.x = ks; c.sprite.scale.y = STRETCH * ks; } _e.set(-TILT, toCam, 0); c.sprite.quaternion.setFromEuler(_e).multiply(_tilt.setFromAxisAngle(_z, c.moving > 0 && !c.walkRows ? sw * .07 : 0));   // 面向鏡頭，走路時輕微搖擺
 }
 
 // ---------- 輸入 ----------
