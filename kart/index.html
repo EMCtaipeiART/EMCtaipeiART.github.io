@@ -116,8 +116,7 @@ canvas#c3{position:absolute;inset:0;width:100%;height:100%;display:block;touch-a
 @media (pointer:coarse){
   #stick{display:block}.tbtn{display:flex}
   #drift{right:calc(104px + env(safe-area-inset-right,0px));bottom:calc(30px + env(safe-area-inset-bottom,0px));width:78px;height:78px}
-  #brake{right:calc(20px + env(safe-area-inset-right,0px));bottom:calc(30px + env(safe-area-inset-bottom,0px))}
-  #jump{right:calc(196px + env(safe-area-inset-right,0px));bottom:calc(30px + env(safe-area-inset-bottom,0px))}
+  #jump{right:calc(20px + env(safe-area-inset-right,0px));bottom:calc(30px + env(safe-area-inset-bottom,0px))}
   #itembox{right:calc(20px + env(safe-area-inset-right,0px));bottom:calc(112px + env(safe-area-inset-bottom,0px));width:76px;height:76px}
   #itembox .ic{font-size:36px}#itembox kbd{display:none}
   #ramb{right:calc(104px + env(safe-area-inset-right,0px));bottom:calc(118px + env(safe-area-inset-bottom,0px));width:70px;height:70px;border-radius:50%}#ramb kbd,#ramb .nm{display:none}#ramb .ic{font-size:30px}#hitb{top:80px;font-size:12px}#hitb b{font-size:16px}
@@ -234,6 +233,52 @@ table.rk tr.me td{background:var(--yel);color:#2a0f00}
   #drift .ic{font-size:34px}#drift span{font-size:15px}
   #nrg{bottom:8px;width:34vw}#nrg .bar{height:14px;border-width:2px}#nrg span{font-size:11px}
   #itembox{right:calc(20px + env(safe-area-inset-right,0px));bottom:calc(148px + env(safe-area-inset-bottom,0px));top:auto}
+}
+#coinHud{position:absolute;left:50%;top:66px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:8px;padding:4px 14px;border:3px solid #10343a;border-radius:999px;background:#fff6d8;color:#8a5300;white-space:nowrap;pointer-events:none}
+#coinHud[hidden]{display:none}#coinHud small,#coinHud span{font-size:11px;font-weight:800}#coinHud b{font-size:22px;font-weight:900;font-variant-numeric:tabular-nums}
+@media (pointer:coarse){#coinHud{top:52px;left:50%;padding:2px 9px;gap:5px;border-width:2px}#coinHud b{font-size:16px}#coinHud small{display:none}}
+.cdiff{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;width:100%;min-height:16px}.cdiff em{font-style:normal;font-size:10px;font-weight:900;padding:1px 6px;border-radius:999px;border:1px solid currentColor;line-height:1.4}.cdiff .up{color:var(--org)}.cdiff .dn{color:#d3483c}
+/* 封面 */
+#menu.cover{display:block;padding:0;overflow:hidden;background:linear-gradient(90deg,color-mix(in srgb,var(--bg) 72%,transparent),transparent 42%)}
+#menu.cover[hidden]{display:none}
+.cv-top{position:absolute;left:22px;right:18px;top:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;z-index:3}
+.cv-world{display:inline-flex;align-items:center;gap:8px;font-size:11px;font-weight:900;letter-spacing:.12em;color:var(--ink);background:color-mix(in srgb,var(--bg) 82%,transparent);border:2px solid #07150e;border-radius:99px;padding:7px 14px;white-space:nowrap}
+.cv-world i{width:8px;height:8px;border-radius:50%;background:var(--org)}
+.cv-btns{display:flex;gap:8px;align-items:center;margin-left:auto}.cv-btns .pill{display:inline-flex;align-items:center;gap:6px;border:2px solid #07150e;font-size:12px;padding:8px 12px;white-space:nowrap}
+.cv-btns .coin{font-weight:900;color:var(--yel);border-left:1px solid var(--line);padding-left:7px}
+.cv-guide{position:relative}.cv-guide summary{list-style:none;cursor:pointer}.cv-guide summary::-webkit-details-marker{display:none}
+#menu .cv-guide .help{display:block;position:absolute;right:0;top:calc(100% + 8px);width:min(560px,86vw);max-height:70vh;overflow:auto;text-align:left;font-size:12px;line-height:1.7;color:var(--ink);background:var(--bg);border:3px solid #07150e;border-radius:14px;padding:12px 16px;margin:0}
+.cv-hero{position:absolute;left:4%;top:52%;transform:translateY(-50%);width:min(380px,36%);display:flex;flex-direction:column;align-items:flex-start;gap:14px;z-index:2}
+.cv-kicker{margin:0;font-size:13px;font-weight:900;color:var(--ink);letter-spacing:.08em}
+.cv-logo{margin:0;display:flex;flex-direction:column;font-size:clamp(34px,7.2vw,96px);line-height:1.06;font-weight:900;font-style:italic;transform:rotate(-4deg);letter-spacing:.02em;white-space:nowrap}
+.cv-logo span{paint-order:stroke fill;-webkit-text-stroke:.13em #07150e;color:#ffd166;filter:drop-shadow(0 .08em 0 rgba(7,21,14,.35))}
+.cv-logo span+span{color:#5fe08a;margin-left:.42em}
+.cv-start{width:100%;display:inline-flex;align-items:center;justify-content:center;gap:10px;font:900 28px/1 inherit;font-style:italic;letter-spacing:.12em;color:#07150e;background:linear-gradient(#a5f3b9,#3fd273);border:3px solid #07150e;border-radius:99px;padding:19px 30px;cursor:pointer;box-shadow:0 10px 22px rgba(7,21,14,.24);transition:transform .12s}
+#menu #startB.cv-start{position:relative;min-width:0;border-radius:99px;margin:0}#menu #startB.cv-start::before{display:none}
+.cv-start:hover{transform:translateY(-2px) scale(1.015)}
+.cv-sub{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.cv-sub .pill{border:2px solid #07150e;font-size:13px}.cv-sub .pill small{font-size:10px;opacity:.75}
+.cv-best{display:inline-flex;align-items:center;gap:8px;font-size:11px;font-weight:900;color:var(--dim);background:color-mix(in srgb,var(--bg) 85%,transparent);border-radius:99px;padding:7px 13px}.cv-best b{font-size:17px;color:var(--yel)}
+.cv-panel{position:absolute;right:18px;bottom:16px;width:min(318px,31%);max-height:calc(100% - 82px);overflow:auto;display:flex;flex-direction:column;gap:8px;padding:12px;color:var(--ink);background:color-mix(in srgb,var(--bg) 88%,transparent);border:3px solid #07150e;border-radius:18px;z-index:2}
+.cv-panel .arr{width:30px;height:30px;font-size:13px;border-width:2px;flex:0 0 auto;padding:0}
+.cv-chair,.cv-stage{display:flex;align-items:center;gap:8px}.cv-chair>span{flex:1;min-width:0;text-align:center;display:flex;flex-direction:column}.cv-chair b{font-size:18px;font-weight:900}.cv-chair small{font-size:10px;color:var(--dim)}
+.cv-panel #chairD{margin:0;font-size:11px;line-height:1.4;color:var(--dim);text-align:center}
+.cv-panel .cv-shop{border:2px solid #07150e;font-size:11.5px;padding:7px}
+.cv-stage{border-top:2px dashed var(--line);padding-top:8px}.cv-stage .stage-mini .stage-map{width:34px;height:34px}.cv-stage .stage-label{flex:1;min-width:0;display:flex;flex-direction:column;text-align:left}.cv-stage #stN{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cv-stage .pill{font-size:11px;padding:6px 9px;border:2px solid #07150e}
+.cv-opts{display:flex;justify-content:space-between;gap:8px}.cv-opts>span{display:flex;gap:4px}.cv-opts .pill{font-size:11px;padding:6px 8px;border-width:2px}
+.cv-keys{position:absolute;left:22px;bottom:14px;display:flex;gap:12px;align-items:center;font-size:11px;font-weight:900;color:var(--ink);z-index:2}
+.cv-keys span{display:inline-flex;gap:4px;align-items:center}.cv-keys kbd{font:900 11px/1 inherit;background:var(--bg);border:2px solid #07150e;border-radius:6px;padding:4px 7px}.cv-keys em{font-style:normal;color:var(--dim)}
+@media (pointer:coarse){.cv-keys{display:none}}
+@media (max-height:560px){
+  .cv-top{top:8px;left:max(12px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px))}.cv-world{display:none}.cv-btns .pill{font-size:11px;padding:6px 9px}
+  .cv-hero{left:max(14px,env(safe-area-inset-left,0px));top:54%;gap:8px;width:31%}.cv-kicker{font-size:10px}.cv-logo{font-size:clamp(30px,6.4vw,58px)}.cv-start{font-size:19px;padding:11px 18px;border-width:2px}.cv-sub{gap:6px}.cv-sub .pill{font-size:11px;padding:6px 10px}.cv-best{font-size:10px;padding:5px 9px}.cv-best b{font-size:13px}
+  .cv-panel{right:max(10px,env(safe-area-inset-right,0px));bottom:8px;max-height:calc(100% - 54px);width:min(276px,34%);gap:5px;padding:8px;border-width:2px;border-radius:12px}.cv-panel #chairD{display:none}.cv-chair b{font-size:14px}.cv-panel .arr{width:26px;height:26px}.cv-panel .sbars{font-size:9px;gap:2px 7px}.cv-panel .sbars i{height:4px}.cv-panel .cv-shop{font-size:10px;padding:4px}.cv-stage{padding-top:5px}.cv-stage .stage-mini .stage-map{width:26px;height:26px}.cv-opts{gap:4px}.cv-opts>span{gap:2px}.cv-opts .pill{font-size:10px;padding:4px 5px}
+}
+@media (max-width:700px) and (orientation:portrait){
+  #menu.cover{background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 70%,transparent),transparent 34%)}
+  .cv-top{left:10px;right:10px;top:8px}.cv-world{display:none}.cv-btns{width:100%;justify-content:space-between;gap:5px}.cv-btns .pill{font-size:11px;padding:6px 8px;gap:4px}
+  .cv-hero{left:0;right:0;top:48px;transform:none;width:auto;align-items:center;gap:6px;bottom:auto}.cv-kicker{font-size:11px}.cv-logo{font-size:44px;flex-direction:row;gap:.1em}.cv-logo span+span{margin-left:0}.cv-sub{justify-content:center}
+  #menu #startB.cv-start{position:fixed;left:12px;right:12px;bottom:12px;width:auto;font-size:21px;padding:14px;border-width:2px}
+  .cv-panel{left:10px;right:10px;bottom:74px;width:auto;max-height:36%;gap:5px;padding:8px;border-width:2px}.cv-panel .cv-shop,.cv-chair small{display:none}.cv-panel .arr{width:28px;height:28px}.cv-panel #chairD{display:none}.cv-panel .sbars{font-size:10px;gap:2px 8px}.cv-panel .sbars i{height:5px}
 }
 /* ====== GREEN GRID / unified lobby, podium and club UI ====== */
 :root{--c:var(--org)}
@@ -556,35 +601,37 @@ table.rk tr.me td{background:var(--panel2);color:var(--ink)}table.rk tr.me td:fi
   <div class="sys" id="sys" hidden><button class="pb" id="setB" type="button">設定</button><button class="pb" id="pauseB" type="button">暫停</button><button class="pb" id="exitB2" type="button" hidden>離開</button></div>
   <div id="stick" hidden><i></i></div>
   <button class="tbtn" id="drift" type="button" hidden><b class="ic" data-i="acc"></b><span>甩尾</span></button>
-  <button class="tbtn" id="brake" type="button" hidden><b class="ic" data-i="stop"></b><span>煞車</span></button>
+  <button class="tbtn" id="jump" type="button" hidden><b class="ic" data-i="jump"></b><span>跳</span></button>
+  <div class="hud" id="coinHud" hidden><small>本場金幣</small><b id="hudCoin">$0</b><span id="hudCoinF"></span></div>
 
   <div class="fxv" id="fxv"></div>
-  <div class="ov" id="menu">
-    <div class="card lobby">
-      <header class="lobby-head"><div class="logo"><small>OFFICE CHAIR DRIFT / RACE LOBBY</small>辦公椅甩尾王</div><div class="menuBtns"><button class="pill" id="garageB" type="button"><i data-i="wrench" data-s="20"></i>車庫／商店<span class="coin" id="coinN">0</span></button><button class="pill" id="recB" type="button"><i data-i="trophy" data-s="20"></i>戰績與排名</button><button class="pill" id="exitB" type="button" hidden>離開</button></div></header>
-      <div class="showw lobby-main">
-        <div class="cv"><span class="flag">READY TO DRIFT / 車手展示台</span><span class="show-watermark" aria-hidden="true">DRIFT<br>YOUR WAY.</span><canvas id="showC" width="360" height="250"></canvas><button class="nv l" id="shPrev" type="button" aria-label="上一位展示車手">◀</button><button class="nv r" id="shNext" type="button" aria-label="下一位展示車手">▶</button><div class="show-caption"><span>甩出你的最佳成績</span><small>甩尾得分 ＋ 衝線加分 ＝ 最終排名</small></div></div>
-        <section class="lobby-setup" aria-label="車手與賽事設定">
-          <div class="info" id="shInfo"></div>
-          <div class="setup-controls">
-            <div class="row driver-pick"><span class="lab">車手</span><div class="pick"><canvas id="pv" width="120" height="120"></canvas><b id="pvN"></b><small id="pvT"></small></div></div>
-            <div class="row chair-pick"><span class="lab">辦公椅</span><div class="pick"><button class="arr" id="chPrev" type="button" aria-label="上一張椅子">◀</button><b id="chN"></b><small id="chC"></small><button class="arr" id="chNext" type="button" aria-label="下一張椅子">▶</button><button class="pill" id="chShop" type="button">椅子商店</button></div></div>
-            <div class="row" id="chairD"></div>
-            <div class="row stage-pick"><span class="lab">賽道</span><div class="pick"><button class="arr" id="stPrev" type="button" aria-label="上一關">◀</button><span class="stage-mini" id="stMap" aria-hidden="true"></span><span class="stage-label"><b id="stN"></b><small id="stS" class="stars"></small></span><button class="arr" id="stNext" type="button" aria-label="下一關">▶</button><button class="pill" id="stAll" type="button">選關</button></div></div>
-            <div class="race-options"><div class="row"><span class="lab">難度</span><span id="gDiff"></span></div><div class="row"><span class="lab">圈數</span><span id="gLaps"></span></div></div>
-          </div>
-        </section>
-      </div>
-      <footer class="lobby-foot"><details class="lobby-guide"><summary>操作與玩法</summary><div class="help" id="lobbyHelp"><b>電腦：</b>W／↑ 油門　S／↓ 煞車倒車　A D／←→ 轉向　<b>空白鍵或 Shift</b> 按住甩尾　<b>E</b> 使用道具<br>
-      <b>手機：</b>自動油門，左下搖桿轉向，右下按住「甩尾」，點六角格用道具。<br>
-      <b>玩法：</b>甩尾越多、分數越高！打方向時按住甩尾鍵，分數一直累積；甩越久倍數越高（最高 x5）。放開後 <b>1.7 秒內再甩</b> 就能接續連甩；沒接上就入帳。甩尾中方向往彎內打會收緊、往外打會拉直；快撞牆時椅子會幫你帶回來，但一直磨牆或原地打轉不加分。<br>
-      <b>貼牆甩尾</b> 分數 ×1.6，但<b>正面撞牆</b>會沒收還沒入帳的分數。甩尾會 <b>集氣</b>，回正放開就噴射，集越滿衝越猛。<br>
-      <b>幸運箱：</b>撞開拿道具：咖啡（提速）、公事包（砸前面的人）、文件灑地（陷阱）。紙箱堆撞到會減速；隔板缺口有 <b>捷徑</b>，比較短但窄。<br>
-      <b>車手與椅子：</b>車手就是你登入的帳號（沒登入是透明人）；能力只看椅子，更多椅子用遊戲幣在「椅子商店」購買。<br>
+  <div class="ov cover" id="menu">
+    <header class="cv-top"><span class="cv-world"><i></i>OFFICE MULTIVERSE　辦公室多元宇宙</span><div class="cv-btns"><button class="pill" id="garageB" type="button"><i data-i="wrench" data-s="18"></i>車庫／商店<span class="coin" id="coinN">0</span></button><button class="pill" id="recB" type="button"><i data-i="trophy" data-s="18"></i>戰績與排名</button><details class="cv-guide"><summary class="pill">玩法</summary><div class="help" id="lobbyHelp"><b>電腦：</b>椅子自動前進。A D／←→ 轉向　<b>空白鍵或 Shift</b> 按住甩尾　<b>W／↑</b> 跳　<b>E</b> 使用道具<br>
+      <b>手機：</b>左下搖桿轉向，右下按住「甩尾」、點「跳」，點六角格用道具。<br>
+      <b>玩法：</b>甩尾越多、分數越高！打方向時按住甩尾鍵，分數一直累積；甩越久倍數越高（最高 x5）。放開後 <b>1.7 秒內再甩</b> 就能接續連甩；沒接上就入帳。甩尾會 <b>集氣</b>，回正放開就噴射。<br>
+      <b>小心掉下去：</b>跑道懸在雲上。正常行駛會被路緣帶回，但 <b>甩尾衝過頭會掉下去</b>：扣 $40、沒收未入帳分數。貼邊甩尾分數 ×1.6，風險自己抓。<br>
+      <b>金幣：</b>沿路吃到的金幣（每枚 $2）直接算進賽後獎金；紙箱上方的要 <b>跳</b> 才吃得到。<br>
+      <b>幸運箱：</b>撞開拿道具：咖啡（提速）、公事包（砸前面的人）、文件灑地（陷阱）。紙箱堆撞到會減速（可以跳過）；路緣缺口有 <b>捷徑</b>，比較短但窄。<br>
+      <b>車手與椅子：</b>車手就是你登入的帳號（沒登入是透明人）；能力只看椅子，<b>越高級的椅子越快、轉向越跟手、甩尾可以撐越久才掉下去</b>，用遊戲幣在「椅子商店」購買。<br>
       <b>巡迴賽：</b>12 關（6 條賽道的正向與反向），前三名解鎖下一關；星星可領獎金並提高改裝等級上限。<br>
       <b>連線對戰：</b>開房間把房號或邀請連結給同事，最多 8 人，賽道用房主目前選的那一關。<br>
-      <b>勝負：</b>甩尾分數＋衝線順序加分，總分最高的是甩尾王。倒數 GO 前一瞬間按油門有起跑加速。</div></details><div class="launch-copy"><b>下一站，甩尾王。</b><small>選好搭檔，準備出發</small></div><div class="row gorow"><button class="go" id="startB" type="button"><i data-i="acc" data-s="22"></i>單人出發！</button><button class="go alt" id="netB" type="button">連線對戰<span>2–8 人</span></button></div></footer>
+      <b>勝負：</b>甩尾分數＋衝線順序加分，總分最高的是甩尾王。倒數 GO 前一瞬間按甩尾鍵有起跑加速。</div></details><button class="pill" id="exitB" type="button" hidden>離開</button></div></header>
+    <div class="cv-hero">
+      <p class="cv-kicker">椅子一滑出去，就是另一個宇宙</p>
+      <h1 class="cv-logo" aria-label="辦公椅甩尾王"><span>辦公椅</span><span>甩尾王</span></h1>
+      <button class="cv-start" id="startB" type="button"><i data-i="acc" data-s="24"></i>出發！</button>
+      <div class="cv-sub"><button class="pill" id="netB" type="button">連線對戰 <small>2–8 人</small></button><span class="cv-best">個人最佳甩尾<b id="cvBest">0</b></span></div>
     </div>
+    <section class="cv-panel" aria-label="椅子與賽事設定">
+      <div class="cv-chair"><button class="arr" id="chPrev" type="button" aria-label="上一張椅子">◀</button><span><b id="chN"></b><small id="chC"></small></span><button class="arr" id="chNext" type="button" aria-label="下一張椅子">▶</button></div>
+      <p id="chairD"></p>
+      <div id="cvStats"></div>
+      <button class="pill cv-shop" id="chShop" type="button">椅子商店：越高級越快、越好控</button>
+      <div class="cv-stage"><button class="arr" id="stPrev" type="button" aria-label="上一關">◀</button><span class="stage-mini" id="stMap" aria-hidden="true"></span><span class="stage-label"><b id="stN"></b><small id="stS" class="stars"></small></span><button class="arr" id="stNext" type="button" aria-label="下一關">▶</button><button class="pill" id="stAll" type="button">選關</button></div>
+      <div class="cv-opts"><span id="gDiff"></span><span id="gLaps"></span></div>
+    </section>
+    <footer class="cv-keys"><span><kbd>A</kbd><kbd>D</kbd>轉向</span><span><kbd>空白鍵</kbd>甩尾</span><span><kbd>W</kbd>跳</span><span><kbd>E</kbd>道具</span><em>椅子自動往前衝</em></footer>
+    <div hidden><canvas id="pv" width="120" height="120"></canvas><b id="pvN"></b><small id="pvT"></small></div>
   </div>
   <div class="ov" id="garO" hidden><div class="card gar" id="garC"></div></div>
   <div class="ov" id="stgO" hidden><div class="card stg" id="stgC"></div></div>
@@ -699,15 +746,19 @@ function engine(on, sp, drifting) {
 // ───────── 場景 ─────────
 const cv = $('c3'), renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
-const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 16 / 9, .5, 400);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 16 / 9, .5, 1200);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const isRot = () => touch && matchMedia('(orientation:portrait)').matches && document.documentElement.classList.contains('playing');
 const rotW = () => isRot() ? innerHeight : innerWidth, rotH = () => isRot() ? innerWidth : innerHeight;
 function resize() { const w = Math.max(320, rotW()), h = Math.max(240, rotH()); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); try { matchMedia('(orientation:portrait)').addEventListener('change', () => setTimeout(resize, 60)); } catch (e) {}
 const dark = () => { const t = document.documentElement.getAttribute('data-theme'); return t === 'dark' || (!t && matchMedia('(prefers-color-scheme:dark)').matches); };
 const hemi = new THREE.HemisphereLight(0xfff4e2, 0x9a7c5e, .95), sun = new THREE.DirectionalLight(0xffe0ae, .8); sun.position.set(40, 80, 30); scene.add(hemi, sun);
-let fogHook = null;
-function applyTheme() { const d = dark(), c = d ? 0x4a3a30 : 0xf1e5d0; scene.background = new THREE.Color(c); scene.fog = new THREE.Fog(c, 110, 330); if (fogHook) fogHook(); hemi.intensity = d ? .68 : .84; sun.intensity = d ? .5 : .62; }
+scene.add(sun.target); sun.castShadow = true; sun.shadow.mapSize.set(touch ? 1024 : 2048, touch ? 1024 : 2048); sun.shadow.bias = -.0007; sun.shadow.normalBias = .05;
+Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 46, bottom: -46, near: 10, far: 220 }); sun.shadow.camera.updateProjectionMatrix();
+let fogHook = null, skyHook = null;
+function applyTheme() { const d = dark(), c = d ? 0x2f6b4f : 0xd6eff0; scene.background = new THREE.Color(c); scene.fog = new THREE.Fog(c, 150, 520); if (fogHook) fogHook(); if (skyHook) skyHook();
+  hemi.color.setHex(d ? 0xbfe8d4 : 0xdcefff); hemi.groundColor.setHex(d ? 0x1b3a2a : 0xd9a984); hemi.intensity = d ? .64 : .66; sun.color.setHex(d ? 0xffd9a0 : 0xffeac2); sun.intensity = d ? .6 : .74; }
 function syncTheme(t) { if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme'); applyTheme(); }
 applyTheme();
 addEventListener('storage', e => { if (e.key === 'designRequestThemeV1' || e.key === null) { let t = null; try { t = localStorage.getItem('designRequestThemeV1'); } catch (err) {} syncTheme(t); } });
@@ -737,7 +788,10 @@ const STAGES = [0, 1].flatMap(rev => Object.keys(LAYOUTS).map(key => ({ key, rev
 const STAGE_URL = /^\d{1,2}$/.test(String(Q.get('stage'))) && +Q.get('stage') < STAGES.length ? +Q.get('stage') : -1;
 const STAGE_I = STAGE_URL >= 0 ? STAGE_URL : clamp(CFG.stage | 0, 0, STAGES.length - 1), STAGE = STAGES[STAGE_I], THEME = STAGE.lay;
 const CP = STAGE.rev ? [THEME.cp[0], ...THEME.cp.slice(1).reverse()] : THEME.cp;
-const HW = 11.5, SW = 5;                     // 主跑道半寬、捷徑走道半寬（隔板就立在路緣上）
+const HW = 11.5, SW = 5;                     // 主跑道半寬、捷徑走道半寬（路緣就在兩側）
+const GRIP_T = 1.3;                          // 起甩後這麼多秒內一定不會掉，之後貼邊輔助逐漸放手（甩過頭才會掉）
+const gripT = k => GRIP_T + 1.1 * k.fE;      // 好椅子可以甩更久才會掉
+const EDGE = 1.3;                            // 甩尾中超出行駛範圍這麼多就掉下去（約等於椅子中心越過路緣）
 const DS = 2.0;
 const TR = { px: [], pz: [], tx: [], tz: [], nx: [], nz: [], N: 0, L: 0 };
 (function buildTrack() {
@@ -799,50 +853,25 @@ function ribbon(off0, off1, y, tex, rep, mat) {
   const N = TR.N, pos = [], uv = [], idx = [];
   for (let i = 0; i <= N; i++) { const k = i % N; for (const [o, u] of [[off0, 0], [off1, 1]]) { pos.push(TR.px[k] + TR.nx[k] * o, TR.hy[k] + y, TR.pz[k] + TR.nz[k] * o); uv.push(u, i * DS / rep); } if (i < N) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, mat || new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide })); scene.add(m); return m;
+  const m = new THREE.Mesh(g, mat || new THREE.MeshPhongMaterial({ map: tex, side: THREE.DoubleSide, shininess: 44, specular: 0x1c1912 })); m.receiveShadow = true; scene.add(m); return m;
 }
-const floorTex = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#8f877d'; g.fillRect(0, 0, w, h); g.fillStyle = '#877f76'; g.fillRect(0, 0, w / 2, h / 2); g.fillRect(w / 2, h / 2, w / 2, h / 2); for (let k = 0; k < 900; k++) { g.fillStyle = 'rgba(' + (Math.random() < .5 ? '255,245,230' : '40,30,20') + ',.09)'; g.fillRect(rand(0, w), rand(0, h), 2, 2); } g.strokeStyle = 'rgba(50,38,26,.2)'; g.lineWidth = 2; g.strokeRect(1, 1, w - 2, h - 2); }); floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(160, 160);
-{ const geo = new THREE.PlaneGeometry(700, 700, 200, 200); geo.rotateX(-Math.PI / 2); const pos = geo.attributes.position; for (let k = 0; k < pos.count; k++) { const x = pos.getX(k) + 24, z = pos.getZ(k) + 86; pos.setXYZ(k, x, meshH(x, z), z); } geo.computeVertexNormals(); scene.add(mk(geo, new THREE.MeshLambertMaterial({ map: floorTex, color: THEME.floor }))); }
 ribbon(-HW, HW, .02, roadTex, 16).material.color.setHex(THEME.road);
 ribbon(-HW - .1, -HW + .5, .03, curbTex, 1.2); ribbon(HW - .5, HW + .1, .03, curbTex, 1.2);
 // ── 捷徑走道的地板（跟著地形起伏） ──
 for (const sc of SHORTS) { const pos = [], uv = [], idx = []; for (let k = 0; k <= sc.n; k++) { for (const [o, u] of [[-SW, 0], [0, .5], [SW, 1]]) { const x = sc.px[k] + sc.nx[k] * o, z = sc.pz[k] + sc.nz[k] * o; pos.push(x, groundAt(x, z, null) + .045, z); uv.push(u * .55, k * sc.ds / 14); } if (k < sc.n) { const a = k * 3; for (const q of [0, 1]) idx.push(a + q, a + q + 3, a + q + 1, a + q + 1, a + q + 3, a + q + 4); } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); const m = mk(g, new THREE.MeshLambertMaterial({ map: roadTex, color: THEME.road, color: 0xd9e8ff, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 })); scene.add(m); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); const m = mk(g, new THREE.MeshPhongMaterial({ map: roadTex, color: 0xd9e8ff, side: THREE.DoubleSide, shininess: 44, specular: 0x1c1912, polygonOffset: true, polygonOffsetFactor: -1 })); m.receiveShadow = true; scene.add(m); }
 
-// ── 兩側一片一片的辦公室屏風隔板：布面、鋁框、立柱；捷徑出入口留缺口 ──
-const PH = 2.15, PW = 3.4;   // 隔板高、每片寬
-const wallTex = canvasTex(1024, 168, (g, w, h) => {
-  const cols = ['#7f98ad', '#c9b597', '#6f9a97', '#a9a6b6'], pw = w / 4;
-  cols.forEach((c, i) => { const x = i * pw; g.fillStyle = c; g.fillRect(x, 0, pw, h);
-    for (let k = 0; k < 1500; k++) { g.fillStyle = 'rgba(' + (Math.random() < .5 ? '255,255,255' : '20,20,30') + ',.1)'; g.fillRect(x + Math.random() * pw, Math.random() * h, 2, 2); }
-    g.fillStyle = '#d5d9df'; g.fillRect(x, 0, pw, 12); g.fillRect(x, h - 26, pw, 8); g.fillRect(x, 0, 7, h); g.fillRect(x + pw - 7, 0, 7, h);
-    g.fillStyle = '#8d939d'; g.fillRect(x, 12, pw, 3); g.fillRect(x, h - 18, pw, 18); g.strokeStyle = 'rgba(30,25,25,.55)'; g.lineWidth = 3; g.strokeRect(x + 1, 1, pw - 2, h - 2); });
-  const note = (x, y, c, r) => { g.save(); g.translate(x, y); g.rotate(r); g.fillStyle = c; g.fillRect(-17, -17, 34, 34); g.fillStyle = 'rgba(40,40,60,.45)'; for (let k = 0; k < 3; k++) g.fillRect(-11, -8 + k * 8, 22 - k * 4, 2.5); g.fillStyle = '#e8307a'; g.beginPath(); g.arc(0, -17, 4, 0, 7); g.fill(); g.restore(); };
-  note(70, 54, '#ffe66b', -.12); note(112, 70, '#ff9fc4', .1); note(840, 50, '#b8f08a', .08);
-  g.fillStyle = '#fbf9f2'; g.fillRect(300, 34, 74, 92); g.fillStyle = '#d8362c'; g.fillRect(300, 34, 74, 20); g.fillStyle = '#9aa0ac'; for (let r = 0; r < 4; r++) for (let c = 0; c < 5; c++) g.fillRect(307 + c * 13, 62 + r * 15, 8, 9);
-  g.font = '900 26px "Noto Sans TC",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fffbe8'; g.fillRect(572, 52, 150, 44); g.fillStyle = '#12363c'; g.fillText('請勿甩尾', 647, 75);
-}); wallTex.wrapS = THREE.RepeatWrapping;
+// ── 懸空跑道：低矮的紅白路緣（沒有牆，甩尾衝過頭就掉下去）＋路面下的厚度；捷徑出入口留缺口 ──
 /** 沿一條路徑立牆；skip(i) 回傳 true 的段落留缺口 */
 function wallPath(P, count, step, closed, off, y0, y1, mat, rep, hOf, skip) {
   const pos = [], uv = [], idx = [], N = closed ? count : count - 1;
   for (let i = 0; i <= N; i++) { const k = i % count, x = P.px[k] + P.nx[k] * off, z = P.pz[k] + P.nz[k] * off, y = hOf(k, x, z); pos.push(x, y + y0, z, x, y + y1, z); const u = (off > 0 ? 1 : -1) * i * step / rep; uv.push(u, 0, u, 1); if (i < N && !(skip && (skip(k) || skip((k + 1) % count)))) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); const m = mk(g, mat); m.frustumCulled = false; scene.add(m); return m;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); const m = mk(g, mat); m.frustumCulled = false; scene.add(m); return m;
 }
-{ const wm = new THREE.MeshBasicMaterial({ map: wallTex, color: THEME.wall, side: THREE.DoubleSide }), alu = new THREE.MeshLambertMaterial({ color: 0xcfd4dc, side: THREE.DoubleSide }), posts = [];
-  const rep = L => L / Math.max(1, Math.round(L / (PW * 4)));
-  for (const sd of [-1, 1]) {
-    const off = sd * (HW + .12), gap = k => { const q = nearShort(TR.px[k] + TR.nx[k] * off, TR.pz[k] + TR.nz[k] * off); return !!q && q.dist < SW + .35; };
-    wallPath(TR, TR.N, DS, true, off, -.3, PH, wm, rep(TR.L), k => TR.hy[k], gap);
-    for (const [a, b] of [[HW + .02, HW + .3]]) { const t = { px: TR.px, pz: TR.pz, nx: TR.nx, nz: TR.nz }; const pos = [], idx = []; for (let i = 0; i <= TR.N; i++) { const k = i % TR.N; for (const o of [a, b]) pos.push(t.px[k] + t.nx[k] * sd * o, TR.hy[k] + PH + .01, t.pz[k] + t.nz[k] * sd * o); if (i < TR.N && !gap(k) && !gap((k + 1) % TR.N)) { const q = i * 2; idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const m = mk(g, alu); m.frustumCulled = false; scene.add(m); }
-    for (let d = 0; d < TR.L; d += PW) { const k = Math.floor(d / DS) % TR.N, t = d / DS - Math.floor(d / DS), k2 = (k + 1) % TR.N, x = TR.px[k] + (TR.px[k2] - TR.px[k]) * t + TR.nx[k] * sd * (HW + .2), z = TR.pz[k] + (TR.pz[k2] - TR.pz[k]) * t + TR.nz[k] * sd * (HW + .2); if (!gap(k)) posts.push([x, hcAt(d), z, Math.atan2(TR.tx[k], TR.tz[k])]); }
-  }
-  for (const sc of SHORTS) for (const sd of [-1, 1]) {
-    const off = sd * (SW + .12), hOf = (k, x, z) => groundAt(x, z, null), gap = k => { const x = sc.px[k] + sc.nx[k] * off, z = sc.pz[k] + sc.nz[k] * off; return Math.abs(locate(x, z, -1).d) < HW + .35; };
-    wallPath(sc, sc.n + 1, sc.ds, false, off, -.3, PH, wm, rep(sc.L), hOf, gap);
-    for (let k = 1; k < sc.n; k += 2) if (!gap(k)) { const x = sc.px[k] + sc.nx[k] * sd * (SW + .2), z = sc.pz[k] + sc.nz[k] * sd * (SW + .2); posts.push([x, groundAt(x, z, null), z, Math.atan2(sc.tx[k], sc.tz[k])]); }
-  }
-  const pm = new THREE.InstancedMesh(new THREE.BoxGeometry(.22, PH + .14, .22), new THREE.MeshLambertMaterial({ color: 0xb9bfc9 }), posts.length), fm = new THREE.InstancedMesh(new THREE.BoxGeometry(.62, .1, .16), new THREE.MeshLambertMaterial({ color: 0x4a4f5c }), posts.length), o = new THREE.Object3D();
-  posts.forEach((p, i) => { o.rotation.set(0, p[3], 0); o.position.set(p[0], p[1] + (PH + .14) / 2, p[2]); o.updateMatrix(); pm.setMatrixAt(i, o.matrix); o.position.y = p[1] + .08; o.updateMatrix(); fm.setMatrixAt(i, o.matrix); }); pm.frustumCulled = fm.frustumCulled = false; scene.add(pm, fm);
+{ const curbM = new THREE.MeshLambertMaterial({ map: curbTex, side: THREE.DoubleSide }), skirtM = new THREE.MeshLambertMaterial({ color: new THREE.Color(THEME.wall).multiplyScalar(.72), side: THREE.DoubleSide }), lineM = new THREE.MeshBasicMaterial({ color: 0xffd23f, side: THREE.DoubleSide });
+  const edge = (P, count, step, closed, off, hOf, skip) => { wallPath(P, count, step, closed, off, -.02, .3, curbM, 2.4, hOf, skip); wallPath(P, count, step, closed, off, -1.7, -.02, skirtM, 4, hOf, skip); wallPath(P, count, step, closed, off, -1.95, -1.7, lineM, 4, hOf, skip); };
+  for (const sd of [-1, 1]) { const off = sd * (HW + .15), gap = k => { const q = nearShort(TR.px[k] + TR.nx[k] * off, TR.pz[k] + TR.nz[k] * off); return !!q && q.dist < SW + .35; }; edge(TR, TR.N, DS, true, off, k => TR.hy[k], gap); }
+  for (const sc of SHORTS) for (const sd of [-1, 1]) { const off = sd * (SW + .15), gap = k => { const x = sc.px[k] + sc.nx[k] * off, z = sc.pz[k] + sc.nz[k] * off; return Math.abs(locate(x, z, -1).d) < HW + .35; }; edge(sc, sc.n + 1, sc.ds, false, off, (k, x, z) => groundAt(x, z, null), gap); }
   // 捷徑入口招牌（立在缺口後方的走道上空）
   const st = canvasTex(512, 112, (c, w, h) => { c.fillStyle = '#12363c'; c.fillRect(0, 0, w, h); c.strokeStyle = '#ffe14d'; c.lineWidth = 8; c.strokeRect(4, 4, w - 8, h - 8); c.fillStyle = '#ffe14d'; c.font = '900 italic 60px "Noto Sans TC",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('捷徑 ▶▶▶', w / 2, h / 2 + 3); });
   for (const sc of SHORTS) { const k = Math.min(sc.n - 2, Math.round(17 / sc.ds)), x = sc.px[k], z = sc.pz[k], g = new THREE.Group(); g.position.set(x, groundAt(x, z, null), z); g.rotation.y = Math.atan2(sc.tx[k], sc.tz[k]); scene.add(g);
@@ -863,23 +892,8 @@ const padTex = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#ffe14d'; g.fil
 const PADS = [];
 function placeAt(i, off) { const k = ((i % TR.N) + TR.N) % TR.N; return { x: TR.px[k] + TR.nx[k] * off, z: TR.pz[k] + TR.nz[k] * off, ang: Math.atan2(TR.tx[k], TR.tz[k]) }; }
 for (const idx of [.14, .2, .6, .96]) { const p = placeAt(Math.round(idx * TR.N), (idx * 100 % 2 < 1 ? -2.6 : 2.6)); const geo = new THREE.PlaneGeometry(4.2, 5.6, 4, 6); geo.rotateX(-Math.PI / 2); geo.rotateY(Math.PI + p.ang); const pos = geo.attributes.position; for (let k = 0; k < pos.count; k++) { const wx = p.x + pos.getX(k), wz = p.z + pos.getZ(k); pos.setXYZ(k, wx, hAt(wx, wz) + .06, wz); } scene.add(mk(geo, new THREE.MeshBasicMaterial({ map: padTex }))); PADS.push({ x: p.x, z: p.z, r: 3 }); }
-// ───────── 辦公室大廳：地毯、窗景牆、天花板燈板、隔間／櫃子／影印機等場邊擺設 ─────────
+// ───────── 浮島上的辦公家具 ─────────
 const CEN = { x: 24, z: 86 };
-{ const sky = scene.getObjectByName('floorPlane'); void sky; }
-const winTex = canvasTex(1024, 704, (g, w, h) => { g.fillStyle = '#efe5d2'; g.fillRect(0, 0, w, h); g.translate(0, h - 256);
-  g.fillStyle = '#efe5d2'; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 6; i++) { const x = 16 + i * 168, gr = g.createLinearGradient(0, 20, 0, 190); gr.addColorStop(0, '#79b8ff'); gr.addColorStop(1, '#d6ecff'); g.fillStyle = gr; g.fillRect(x, 24, 152, 170);
-    g.fillStyle = 'rgba(60,80,120,.75)'; let bx = x; while (bx < x + 152) { const bw = 14 + Math.random() * 26, bh = 30 + Math.random() * 90; g.fillRect(bx, 194 - bh, Math.min(bw, x + 152 - bx), bh); bx += bw + 3; }
-    g.strokeStyle = '#eef1f6'; g.lineWidth = 6; g.strokeRect(x, 24, 152, 170); g.beginPath(); g.moveTo(x + 76, 24); g.lineTo(x + 76, 194); g.stroke(); }
-  g.fillStyle = '#c9b494'; g.fillRect(0, 224, w, 32); g.fillStyle = '#d8362c'; g.fillRect(0, 210, w, 14); g.fillStyle = '#fbf6ec'; for (let x = 0; x < w; x += 64) g.fillRect(x, 210, 28, 14);
-}); winTex.wrapS = THREE.RepeatWrapping; winTex.repeat.set(4, 1);
-const ceilTex = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#cfd5e0'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffffff'; g.fillRect(14, 22, 100, 84); g.strokeStyle = '#9aa3b5'; g.lineWidth = 4; g.strokeRect(14, 22, 100, 84); g.strokeStyle = '#b4bccb'; g.lineWidth = 3; g.strokeRect(0, 0, w, h); }); ceilTex.wrapS = ceilTex.wrapT = THREE.RepeatWrapping; ceilTex.repeat.set(36, 36);
-{ const R = 330, H = 46, side = new THREE.MeshBasicMaterial({ map: winTex, side: THREE.BackSide }), top = new THREE.MeshBasicMaterial({ map: ceilTex, side: THREE.BackSide }), none = new THREE.MeshBasicMaterial({ visible: false });
-  const room = mk(new THREE.BoxGeometry(R * 2, H, R * 2), [side, side, top, none, side, side]); room.position.set(CEN.x, H / 2, CEN.z); scene.add(room); }
-const monTex = canvasTex(64, 40, g => { const gr = g.createLinearGradient(0, 0, 64, 40); gr.addColorStop(0, '#2b6df0'); gr.addColorStop(1, '#19b5d8'); g.fillStyle = gr; g.fillRect(0, 0, 64, 40); });
-const cubTex = canvasTex(64, 64, g => { g.fillStyle = "#7f98ad"; g.fillRect(0, 0, 64, 64); g.fillStyle = "rgba(255,255,255,.12)"; for (let i = 0; i < 64; i += 8) g.fillRect(i, 0, 3, 64); });
-const boardTex = canvasTex(128, 80, g => { g.fillStyle = "#ffffff"; g.fillRect(0, 0, 128, 80); g.strokeStyle = "#e8307a"; g.lineWidth = 3; g.beginPath(); g.moveTo(10, 60); g.lineTo(40, 30); g.lineTo(70, 46); g.lineTo(110, 14); g.stroke(); g.fillStyle = "#2b5bd7"; for (let i = 0; i < 4; i++) g.fillRect(10, 10 + i * 6, 40 + (i % 2) * 20, 2); });
-const propMats = { dk: lam(0x4a4f63), gr: lam(0x2fb35a), mon: new THREE.MeshBasicMaterial({ map: monTex }), board: new THREE.MeshBasicMaterial({ map: boardTex }) };
 const PAL = [0xe8307a, 0x19b36b, 0x5b6cff, 0xffd23f, 0x9a6bff, 0xff7a1a, 0x2fd0d0];
 const box = (g, w, h, d, m, x, y, z) => { const o = mk(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; };
 /* 辦公座位用「一整組合併成一個模型＋大量重複擺放」，數量多也不拖慢 */
@@ -895,39 +909,96 @@ function deskSet(kind, chairC, panelC) {
   else { desk(.35, -.3, 1); chair(.9, 1.35, 1); bx(1.6, 1.35, .1, 0xfbfbf8, -1.7, 1.75, .35, 1.1); bx(.9, .05, .02, 0xe8307a, -1.66, 2.0, .42, 1.1); bx(.1, 1.1, .1, 0x4a4f63, -1.7, .55, .35); bx(.8, .5, .6, 0xc99a62, -.95, .25, 1.25, .3); bx(.7, .45, .55, 0xb98a54, -.98, .72, 1.2, -.2); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return g;
 }
+// ───────── 天空：漸層天幕、太陽、雲海、雲朵、彩虹、熱氣球 ─────────
+const SKYC = { light: { low: 0x6fb4ec, top: 0x2f8df0, mid: 0x8fd0ff, bot: 0xe4f7ec, glow: 0xfff0b8, fog: 0xd6eff0, cloud: 0xffffff }, dark: { low: 0x153a2a, top: 0x08170f, mid: 0x1d4a36, bot: 0x4f9a74, glow: 0xffd98a, fog: 0x2f6b4f, cloud: 0xa9d8c0 } };
+const SUNDIR = new THREE.Vector3(.55, .3, .78).normalize(), LIGHTDIR = new THREE.Vector3(.45, .82, .36).normalize();
+const skyU = { low: { value: new THREE.Color() }, top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, bot: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, sunDir: { value: SUNDIR } };
+const dome = mk(new THREE.SphereGeometry(620, 32, 20), new THREE.ShaderMaterial({ uniforms: skyU, side: THREE.BackSide, depthWrite: false, fog: false,
+  vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: 'uniform vec3 low,top,mid,bot,glow,sunDir; varying vec3 vD; void main(){ vec3 d = normalize(vD); float y = d.y; vec3 c = mix(bot, mid, smoothstep(0.0, 0.16, y)); c = mix(c, top, smoothstep(0.14, 0.7, y)); c = mix(c, low, smoothstep(0.01, 0.22, -y)); float s = max(dot(d, sunDir), 0.0); c += glow * (pow(s, 12.0) * 0.28 + pow(s, 90.0) * 0.55); c = mix(c, vec3(1.0, 0.98, 0.86), smoothstep(0.9986, 0.9991, s)); float a = atan(d.z, d.x); float ray = pow(max(sin(a * 22.0 + d.y * 6.0), 0.0), 6.0); c += glow * ray * pow(s, 6.0) * 0.12; gl_FragColor = vec4(c, 1.0); }' }));
+dome.renderOrder = -10; dome.frustumCulled = false; scene.add(dome);
+const puffTex = canvasTex(256, 160, g => { const blob = (x, y, r) => { const gr = g.createRadialGradient(x, y - r * .25, r * .1, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.7, 'rgba(244,250,255,.92)'); gr.addColorStop(1, 'rgba(225,240,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }; for (const [x, y, r] of [[70, 100, 52], [128, 74, 66], [188, 98, 54], [100, 112, 46], [158, 112, 48], [42, 116, 34], [216, 118, 32]]) blob(x, y, r); });
+const cloudMat = new THREE.SpriteMaterial({ map: puffTex, transparent: true, depthWrite: false }), seaTex = canvasTex(512, 512, g => { for (let i = 0; i < 90; i++) { const x = Math.random() * 512, y = Math.random() * 512, r = 18 + Math.random() * 50; for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) { const gr = g.createRadialGradient(x + ox, y + oy, 2, x + ox, y + oy, r); gr.addColorStop(0, 'rgba(255,255,255,.62)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x + ox, y + oy, r, 0, 7); g.fill(); } } });
+seaTex.wrapS = seaTex.wrapT = THREE.RepeatWrapping; seaTex.repeat.set(7, 7);
+const seaMat = new THREE.MeshBasicMaterial({ map: seaTex, transparent: true, depthWrite: false });
+{ const sea = mk(new THREE.PlaneGeometry(1600, 1600).rotateX(-Math.PI / 2), seaMat); sea.position.set(CEN.x, -46, CEN.z); scene.add(sea); const sea2 = mk(sea.geometry, seaMat); sea2.position.set(CEN.x + 90, -62, CEN.z - 60); sea2.rotation.y = 1.3; scene.add(sea2); }
+let seed = 29; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+/** 離賽道（含捷徑）中線最近的距離 */
+function roadDist(x, z) { let b = 1e9; for (let k = 0; k < TR.N; k += 2) b = Math.min(b, Math.hypot(x - TR.px[k], z - TR.pz[k])); for (const sc of SHORTS) for (let k = 0; k <= sc.n; k += 2) b = Math.min(b, Math.hypot(x - sc.px[k], z - sc.pz[k])); return b; }
+for (let i = 0, n = touch ? 46 : 80; i < n; i++) { const a = rnd() * 6.283, r = 40 + rnd() * 300, x = CEN.x + Math.cos(a) * r, z = CEN.z + Math.sin(a) * r, low = rnd() < .62, y = low ? -30 + rnd() * 18 : 42 + rnd() * 60;
+  if (y < 55 && y > -10 && roadDist(x, z) < 50) continue; const s = new THREE.Sprite(cloudMat), w = 26 + rnd() * 46; s.position.set(x, y, z); s.scale.set(w, w * .62, 1); scene.add(s); }
+/** 彩虹：一圈一圈的半圓 */
+function rainbow(R, band, x, y, z, ry, op, fog) { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; [0xff4d5e, 0xff9b2f, 0xffe14d, 0x4fd65c, 0x38b6ff, 0x5b6cff, 0xb06bff].forEach((c, i) => { g.add(mk(new THREE.RingGeometry(R - (i + 1) * band, R - i * band, 72, 1, 0, Math.PI), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false, fog }))); }); scene.add(g); return g; }
+rainbow(170, 5.2, CEN.x + 40, -45, CEN.z + 330, 0, .5, false); rainbow(130, 4, CEN.x - 320, -45, CEN.z - 40, Math.PI / 2, .42, false);
+{ const i = Math.round(TR.N * .52); rainbow(HW + 7, .62, TR.px[i], TR.hy[i] - 1, TR.pz[i], Math.atan2(TR.tx[i], TR.tz[i]), .85, true); }
+// ───────── 模型合併器：很多小零件併成一個網格，場景再豐富也只畫一次 ─────────
+function baker() {
+  const P = [], N = [], C = [], col = new THREE.Color(), m = new THREE.Matrix4(), nm = new THREE.Matrix3(), v = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3();
+  const push = (g, c) => { const pa = g.attributes.position.array, na = g.attributes.normal.array, ca = g.attributes.color && g.attributes.color.array; if (c != null) col.setHex(c); nm.getNormalMatrix(m);
+    for (let i = 0; i < pa.length; i += 3) { v.set(pa[i], pa[i + 1], pa[i + 2]).applyMatrix4(m); P.push(v.x, v.y, v.z); v.set(na[i], na[i + 1], na[i + 2]).applyMatrix3(nm).normalize(); N.push(v.x, v.y, v.z); if (c != null) C.push(col.r, col.g, col.b); else C.push(ca[i], ca[i + 1], ca[i + 2]); } };
+  const set = (x, y, z, rx, ry, rz, sx, sy, sz) => m.compose(p.set(x, y, z), q.setFromEuler(e.set(rx || 0, ry || 0, rz || 0)), s.set(sx == null ? 1 : sx, sy == null ? 1 : sy, sz == null ? 1 : sz));
+  return {
+    add(geo, c, x = 0, y = 0, z = 0, rx, ry, rz, sx, sy, sz) { const g = geo.index ? geo.toNonIndexed() : geo; set(x, y, z, rx, ry, rz, sx, sy, sz); push(g, c); },
+    merge(g, matrix) { m.copy(matrix); push(g, null); },
+    geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeBoundingSphere(); return g; }
+  };
+}
+const toon = new THREE.MeshLambertMaterial({ vertexColors: true });
+const G = { box: (w, h, d) => new THREE.BoxGeometry(w, h, d), cyl: (a, b, h, n = 12, open) => new THREE.CylinderGeometry(a, b, h, n, 1, !!open), ball: (r, a = 12, b = 9) => new THREE.SphereGeometry(r, a, b), cone: (r, h, n = 10) => new THREE.ConeGeometry(r, h, n), ring: (r, t, a = 8, b = 24) => new THREE.TorusGeometry(r, t, a, b) };
+const DESKV = [deskSet(0, PAL[0], 0x7f98ad), deskSet(1, PAL[2], 0xc9b597), deskSet(2, PAL[5], 0x6f9a97), deskSet(3, PAL[4], 0xa9a6b6)];
+// ───────── 辦公室多元宇宙：每座浮島是一個不同宇宙的辦公室 ─────────
+const R0 = 13;
+/** 浮島底座：上面一層地面，下面倒錐形的岩塊 */
+function isle(b, top, edge, rock) { b.add(G.cyl(R0, R0 * .96, 1.4, 14), top, 0, -.7, 0); b.add(G.cyl(R0 * 1.04, R0 * .9, 1.2, 14), edge, 0, -1.9, 0); b.add(G.cyl(R0 * .9, R0 * .14, R0 * .95, 9), rock, 0, -2.5 - R0 * .47, 0); for (let i = 0; i < 4; i++) { const a = i * 1.7 + .4; b.add(G.cone(R0 * .22, R0 * .5, 6), rock, Math.cos(a) * R0 * .5, -R0 * .55, Math.sin(a) * R0 * .5, Math.PI, 0, 0); } }
+const desks = (b, list) => list.forEach(([x, z, ry, v]) => b.merge(DESKV[v % 4], new THREE.Matrix4().makeRotationY(ry).setPosition(x, 0, z).scale(new THREE.Vector3(1.5, 1.5, 1.5))));
+const UNIVERSES = [
+  { n: '隔間宇宙', c: '#2b5bd7', build(b) { isle(b, 0x8fa6c4, 0x5d7191, 0x6b5a4a); desks(b, [[-6, -4, 0, 0], [0, -5, 0, 1], [6, -4, 0, 2], [-5, 5, 3.14, 3], [5, 5, 3.14, 0]]); b.add(G.box(.6, 8, .6), 0x4a4f63, 0, 4, 2); b.add(G.cyl(3, 3, .7, 24), 0x10343a, 0, 9.4, 2, 1.5708); b.add(G.cyl(2.5, 2.5, .8, 24), 0xfffdf4, 0, 9.4, 2, 1.5708); b.add(G.box(.28, 1.8, .9), 0xd8362c, 0, 10.2, 2); b.add(G.box(1.4, .28, .9), 0x10343a, .6, 9.4, 2); } },
+  { n: '叢林辦公室', c: '#17874a', build(b) { isle(b, 0x57c25a, 0x8a5a32, 0x6e4a2c); for (const [x, z, h] of [[-7, -3, 9], [7, 2, 11], [1, -8, 7]]) { for (let i = 0; i < 4; i++) b.add(G.cyl(.55, .7, h / 4, 8), i % 2 ? 0xa9733d : 0x8f5f30, x + i * .18, h / 8 + i * h / 4, z); for (let i = 0; i < 6; i++) { const a = i * 1.047; b.add(G.cone(1.1, 5.4, 5), i % 2 ? 0x2fae4e : 0x49c85f, x + .7 + Math.cos(a) * 2.2, h - .2, z + Math.sin(a) * 2.2, 0, -a, -1.85, 1, 1, .25); } b.add(G.ball(.7), 0x7a4a20, x + .7, h - .6, z); } for (const [x, z, r] of [[-3, 6, 1.8], [-1, 7.5, 1.2], [8, -6, 1.6], [-9, 4, 1.3]]) b.add(G.ball(r), 0x2c9a45, x, r * .6, z); desks(b, [[3, 5, 2.6, 2], [-3, -1, .6, 0]]); for (const [x, z, c] of [[5, 8, 0xff5ba7], [-6, 8, 0xffd23f], [9, 6, 0xff7a1a]]) b.add(G.ball(.6), c, x, .6, z); } },
+  { n: '太空辦公室', c: '#5b3fd1', build(b) { isle(b, 0xb9bccc, 0x80849a, 0x54576a); for (const [x, z, r] of [[-5, 6, 1.8], [7, -5, 1.4], [2, 9, 1]]) b.add(G.ring(r, .34), 0x8f93a8, x, .1, z, 1.5708); b.add(G.cyl(1.7, 1.7, 7, 16), 0xf4f6fb, -6, 5, -4); b.add(G.cone(1.7, 3, 16), 0xe8307a, -6, 10, -4); b.add(G.cyl(1.72, 1.72, .7, 16), 0xe8307a, -6, 6.6, -4); b.add(G.ball(.8), 0x38b6ff, -6, 5.2, -2.45); for (let i = 0; i < 3; i++) { const a = i * 2.094; b.add(G.box(.3, 3, 2.2), 0xe8307a, -6 + Math.sin(a) * 2, 2, -4 + Math.cos(a) * 2, 0, a, 0); } b.add(G.cone(1.1, 1.8, 10), 0xffb02a, -6, .9, -4, Math.PI); b.add(G.ball(3.4, 20, 14), 0xffa24d, 7, 13, 3); b.add(G.ring(5.2, .45, 6, 40), 0xffe39a, 7, 13, 3, 1.25, .2, 0); desks(b, [[1, -1, -.5, 3], [5, 6, 3.4, 1]]); for (let i = 0; i < 9; i++) b.add(new THREE.OctahedronGeometry(.45), 0xfff27a, Math.cos(i * 2.4) * 11, 6 + (i * 5 % 11), Math.sin(i * 2.4) * 9); } },
+  { n: '海底辦公室', c: '#0a7fa8', build(b) { isle(b, 0xf3dc9c, 0x39b7c9, 0x1f6f8a); for (const [x, z, h, c] of [[-8, -2, 5, 0xff5b7a], [-6, 5, 4, 0xff9b2f], [8, 4, 6, 0xb06bff], [6, -7, 3.5, 0xff5b7a], [0, 9, 3, 0x2fd0a0]]) { b.add(G.cyl(.4, .65, h, 8), c, x, h / 2, z); for (const sd of [-1, 1]) { b.add(G.cyl(.25, .35, h * .55, 7), c, x + sd * .9, h * .62, z, 0, 0, -sd * .7); b.add(G.ball(.4), c, x + sd * 1.6, h * .86, z); } b.add(G.ball(.5), c, x, h, z); } for (const [x, y, z, c] of [[-4, 9, -3, 0xffd23f], [5, 11, 2, 0xff7a1a], [0, 7.5, -6, 0x38d6ff], [7, 7, -3, 0xff5ba7]]) { b.add(G.ball(1), c, x, y, z, 0, 0, 0, 1.5, .9, .55); b.add(G.cone(.8, 1.2, 4), c, x - 2, y, z, 0, 0, -1.5708, 1, 1, .3); b.add(G.ball(.2), 0x10243a, x + .8, y + .25, z + .52); } desks(b, [[-1, 1, .4, 1], [3, -3, -1, 2]]); b.add(G.cyl(1, 1.2, 1.4, 10), 0xc9995e, 4, .7, 7); } },
+  { n: '金字塔辦公室', c: '#b3670a', build(b) { isle(b, 0xf2c566, 0xd9984a, 0xa8692f); b.add(G.cone(7, 9, 4), 0xe8ac4f, -3, 4.5, -4, 0, .785, 0); b.add(G.cone(1.7, 2.2, 4), 0xffe27a, -3, 7.9, -4, 0, .785, 0); b.add(G.cone(4.2, 5.6, 4), 0xd99a44, 6, 2.8, -5, 0, .5, 0); for (const [x, z] of [[-9, 5], [9, 3]]) { b.add(G.cyl(.7, .7, 5.4, 10), 0x3f9c52, x, 2.7, z); for (const sd of [-1, 1]) { b.add(G.cyl(.42, .42, 1.7, 8), 0x3f9c52, x + sd * 1.2, 2.6, z, 0, 0, 1.5708); b.add(G.cyl(.42, .42, 1.9, 8), 0x3f9c52, x + sd * 1.9, 3.5, z); b.add(G.ball(.42), 0x3f9c52, x + sd * 1.9, 4.45, z); } b.add(G.ball(.7), 0x3f9c52, x, 5.4, z); } desks(b, [[0, 5, 3.14, 0], [5, 6, 2.6, 3]]); } },
+  { n: '冰原辦公室', c: '#2a74b8', build(b) { isle(b, 0xf2fbff, 0xa9dcf5, 0x5aa6d6); b.add(new THREE.SphereGeometry(5, 18, 10, 0, 6.283, 0, 1.5708), 0xdcf0ff, -4, 0, -4); for (const h of [1.5, 3, 4.2]) b.add(G.ring(Math.sqrt(25 - h * h) + .05, .12, 6, 28), 0x9cc9ea, -4, h, -4, 1.5708); b.add(G.cyl(1.6, 1.6, 2.4, 12), 0x2a5f8a, -4, .8, .6, 1.5708); for (const [x, z] of [[5, 2], [7.4, 3.4], [6, 6]]) { b.add(G.ball(1), 0x20283c, x, 1.4, z, 0, 0, 0, 1, 1.35, 1); b.add(G.ball(.8), 0xffffff, x, 1.2, z + .45, 0, 0, 0, 1, 1.3, .8); b.add(G.ball(.65), 0x20283c, x, 2.9, z); b.add(G.cone(.2, .6, 6), 0xff9b2f, x, 2.85, z + .8, 1.5708); for (const sd of [-1, 1]) b.add(G.ball(.12), 0xffffff, x + sd * .24, 3.1, z + .55); } for (const [x, z, h] of [[8, -4, 6], [9.5, -1.5, 3.5], [6.5, -6, 4], [-10, 3, 4.5]]) b.add(G.cone(1.1, h, 6), 0x9fdcff, x, h / 2, z); desks(b, [[0, 6, 3.14, 2], [1, -2, -.8, 0]]); } },
+  { n: '巨大咖啡宇宙', c: '#8a4a1c', build(b) { isle(b, 0xd9a56a, 0x9a6333, 0x6b4325); b.add(G.cyl(5.2, 4.6, 9, 24, true), 0xfff6e8, -2, 4.6, -3); b.add(G.cyl(4.9, 4.3, 8.8, 24, true), 0xe9ddc8, -2, 4.6, -3, 0, 0, 0, -1, 1, 1); b.add(G.cyl(5.05, 4.95, 1.7, 24, true), 0xe8307a, -2, 5.2, -3); b.add(G.cyl(4.9, 4.9, .3, 24), 0x6a3a1c, -2, 8.2, -3); b.add(G.ring(5.2, .28, 8, 36), 0xfff6e8, -2, 9.1, -3, 1.5708); b.add(G.ring(2.6, .7, 8, 20), 0xfff6e8, 3.9, 4.8, -3); for (let i = 0; i < 5; i++) b.add(G.ball(1.3 + (i % 3) * .5), 0xffffff, -2 + Math.sin(i * 2) * 1.8, 11 + i * 1.9, -3 + Math.cos(i * 2.3)); for (const [x, z, c] of [[7, 4, 0xff8fc0], [4, 8, 0x8a4a1c]]) { b.add(G.ring(1.7, .8, 10, 20), 0xe0a458, x, .8, z, 1.5708); b.add(G.ring(1.7, .55, 8, 20), c, x, 1.35, z, 1.5708); } desks(b, [[-6, 6, 2.5, 3]]); b.add(G.box(1.6, 1.6, 1.6), 0xffffff, 9, .8, -4, 0, .5, 0); b.add(G.box(1.6, 1.6, 1.6), 0xffffff, 8.2, 2.4, -4.2, 0, 1, 0); } },
+  { n: '8-bit 辦公室', c: '#c0392b', build(b) { for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) { if (x * x + z * z > 12) continue; b.add(G.box(3.7, 1.8, 3.7), (x + z) & 1 ? 0x58c84a : 0x4ab53e, x * 3.7, -.9, z * 3.7); b.add(G.box(3.7, 3.6 + ((x * x + z * z) < 5 ? 5 : 0), 3.7), 0xa8693a, x * 3.7, -3.6 - ((x * x + z * z) < 5 ? 2.5 : 0), z * 3.7); } b.add(G.box(9, 6.4, 3), 0xd8d2c0, -2, 6, -5); b.add(G.box(7.4, 4.8, .2), 0x10243a, -2, 6.2, -3.45); for (const [x, y, w, c] of [[-4, 7.4, 2.4, 0x58f07a], [-3.4, 6.4, 3.6, 0x58f07a], [-4.2, 5.4, 2, 0xffd23f], [.2, 4.6, 1, 0xffffff]]) b.add(G.box(w, .45, .1), c, x, y, -3.3); b.add(G.box(2, 2.8, 2), 0xb8b2a0, -2, 1.4, -5); for (const [x, y, z] of [[6, 7, 1], [8.4, 7, 1], [3.6, 11, 3]]) { b.add(G.box(2.2, 2.2, 2.2), 0xffb02a, x, y, z); for (const [dx, dy] of [[-.3, .5], [0, .65], [.3, .5], [.3, .2], [0, -.05], [0, -.55]]) b.add(G.box(.3, .3, .1), 0xffffff, x + dx, y + dy, z + 1.12); } for (let i = 0; i < 3; i++) b.add(G.box(2, (i + 1) * 2, 2), 0xd96a3a, 4 + i * 2, i + 1, -7); desks(b, [[-5, 5, 2.7, 1], [4, 6, 3.4, 0]]); } }
+];
 const DESKS = [];
-{ let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const panels = [0x7f98ad, 0xc9b597, 0x6f9a97], VAR = []; for (let v = 0; v < 8; v++) VAR.push(deskSet(v % 4, PAL[(v * 3 + 1) % PAL.length], panels[v % 3]));
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), placed = new Map(), cell = 4.3, key = (x, z) => Math.floor(x / cell) + ',' + Math.floor(z / cell), list = [];
-  const crowded = (x, z) => { const cx = Math.floor(x / cell), cz = Math.floor(z / cell); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const p of placed.get((cx + a) + ',' + (cz + b)) || []) if (Math.hypot(x - p[0], z - p[1]) < 4.05) return true; return false; };
-  const clear = (x, z) => { for (let k = 0; k < TR.N; k += 2) if (Math.hypot(x - TR.px[k], z - TR.pz[k]) < HW + 2.9) return false; const q = nearShort(x, z); return !(q && q.dist < SW + 2.9); };
-  const put = (x, z, ang) => { if (crowded(x, z) || !clear(x, z)) return; const k = key(x, z); if (!placed.has(k)) placed.set(k, []); placed.get(k).push([x, z]); list.push([x, z, ang, Math.floor(rnd() * VAR.length)]); };
-  // 由內往外一排一排擺：緊貼隔板的兩排最密
-  for (const [dist, p] of [[3.1, 1], [7.5, 1], [12.2, .9], [17.4, .65], [23.5, .4]]) {
-    for (let i = 0; i < TR.N; i += 2) for (const sd of [-1, 1]) if (rnd() < p) { const off = sd * (HW + dist); put(TR.px[i] + TR.nx[i] * off, TR.pz[i] + TR.nz[i] * off, Math.atan2(TR.tx[i], TR.tz[i]) + sd * Math.PI / 2); }
-    if (dist < 8) for (const sc of SHORTS) for (let k = 2; k < sc.n - 1; k += 3) for (const sd of [-1, 1]) { const off = sd * (SW + dist); put(sc.px[k] + sc.nx[k] * off, sc.pz[k] + sc.nz[k] * off, Math.atan2(sc.tx[k], sc.tz[k]) + sd * Math.PI / 2); }
-  }
-  // 分區成塊，鏡頭外的整塊不畫
-  const zones = new Map(); for (const it of list) { const z = Math.floor(it[0] / 70) + ',' + Math.floor(it[1] / 70) + ',' + it[3]; if (!zones.has(z)) zones.set(z, []); zones.get(z).push(it); }
-  const o = new THREE.Object3D();
-  for (const items of zones.values()) { const base = VAR[items[0][3]], g = new THREE.BufferGeometry(); for (const a of ['position', 'normal', 'color']) g.setAttribute(a, base.attributes[a]);
-    let cx = 0, cz = 0; for (const it of items) { cx += it[0] / items.length; cz += it[1] / items.length; } let r = 0; for (const it of items) r = Math.max(r, Math.hypot(it[0] - cx, it[1] - cz)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, hAt(cx, cz) + 1, cz), r + 14);
-    const m = new THREE.InstancedMesh(g, mat, items.length); DESKS.push(m); items.forEach((it, i) => { o.position.set(it[0], hAt(it[0], it[1]), it[1]); o.rotation.set(0, it[2], 0); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); scene.add(m); }
-  // 賽道上方的橫幅
-  const SIGNS = THEME.signs;
-  SIGNS.forEach((txt, n) => { const i = Math.round(TR.N * (.12 + n * .18)) % TR.N, g = new THREE.Group(); g.position.set(TR.px[i], TR.hy[i], TR.pz[i]); g.rotation.y = Math.atan2(TR.tx[i], TR.tz[i]); scene.add(g);
-    const bt = canvasTex(512, 96, (c, w, h) => { c.fillStyle = ['#2b5bd7', '#19b36b', '#e8307a', '#9a6bff', '#ff7a1a'][n]; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = '900 italic 58px "Noto Sans TC",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, w / 2, h / 2 + 3); });
-    for (const sd of [-1, 1]) box(g, .4, 8, .4, lam(0x4a4f63), sd * (HW + .9), 4, 0);
-    const ban = mk(new THREE.PlaneGeometry(HW * 2 + 1.8, 2.3), new THREE.MeshBasicMaterial({ map: bt, side: THREE.DoubleSide })); ban.position.set(0, 8.2, 0); ban.rotation.y = Math.PI; g.add(ban); }); }
+const label = (txt, c) => new THREE.SpriteMaterial({ transparent: true, depthWrite: false, map: canvasTex(512, 110, (g, w, h) => { const r = 50; g.beginPath(); g.moveTo(r + 6, 6); g.arcTo(w - 6, 6, w - 6, h - 6, r); g.arcTo(w - 6, h - 6, 6, h - 6, r); g.arcTo(6, h - 6, 6, 6, r); g.arcTo(6, 6, w - 6, 6, r); g.closePath(); g.fillStyle = c; g.fill(); g.lineWidth = 8; g.strokeStyle = '#ffffff'; g.stroke(); g.fillStyle = '#fff'; g.font = '900 52px "Noto Sans TC",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, w / 2, h / 2 + 3); }) });
+{ const cache = [], labels = [], placed = [], first = Math.max(0, Object.keys(LAYOUTS).indexOf(STAGE.key));
+  const free = (x, z, r) => roadDist(x, z) > HW + r + 4 && placed.every(p => Math.hypot(x - p[0], z - p[1]) > r + p[2] + 3);
+  const put = (u, x, y, z, ry, s) => { const U = UNIVERSES[u]; if (!cache[u]) { const b = baker(); U.build(b); cache[u] = b.geo(); labels[u] = label(U.n, U.c); }
+    const g = cache[u].clone(); g.applyMatrix4(new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z).scale(new THREE.Vector3(s, s, s))); g.computeBoundingSphere();
+    const m = mk(g, toon); m.castShadow = m.receiveShadow = true; scene.add(m); DESKS.push(m); placed.push([x, z, R0 * s]);
+    const sp = new THREE.Sprite(labels[u]); sp.position.set(x, y + 21 * s, z); sp.scale.set(15 * s, 3.2 * s, 1); scene.add(sp); };
+  let count = 0;
+  // 近景：沿著賽道兩側輪流出現
+  for (let n = 0; n < 18; n++) { const i = Math.round(TR.N * (n + .4) / 18) % TR.N; let done = false;
+    for (const [sd, s] of [[n % 2 ? 1 : -1, 1], [n % 2 ? -1 : 1, 1], [n % 2 ? 1 : -1, .72], [n % 2 ? -1 : 1, .72]]) { for (let off = HW + R0 * s + 6; off < HW + R0 * s + 34 && !done; off += 4) { const x = TR.px[i] + TR.nx[i] * sd * off, z = TR.pz[i] + TR.nz[i] * sd * off; if (!free(x, z, R0 * s)) continue; put((first + count++) % UNIVERSES.length, x, TR.hy[i] - 3 - rnd() * 5, z, Math.atan2(-TR.nx[i] * sd, -TR.nz[i] * sd), s); done = true; } if (done) break; } }
+  // 遠景：天邊再浮幾座大的
+  for (let n = 0; n < 9; n++) { const a = n * .698 + .3, r = 215 + rnd() * 55, x = CEN.x + Math.cos(a) * r, z = CEN.z + Math.sin(a) * r; if (free(x, z, R0 * 1.9)) put((first + count++) % UNIVERSES.length, x, -6 + rnd() * 34, z, -a - 1.57, 1.9); }
+}
+// 熱氣球（吊籃裡坐著上班族的辦公椅）
+const BALLOONS = [];
+{ const cols = [[0xe8307a, 0xffffff], [0xffd23f, 0x2b8cff], [0x19b36b, 0xfff3a8], [0x9a6bff, 0xff9b2f], [0xff5b3a, 0xfff6e8], [0x2fd0d0, 0xe8307a]];
+  cols.forEach((c, n) => { let x = 0, z = 0; for (let t = 0; t < 20; t++) { const a = n * 1.05 + t * .37, r = 70 + rnd() * 120; x = CEN.x + Math.cos(a) * r; z = CEN.z + Math.sin(a) * r; if (roadDist(x, z) > HW + 18) break; }
+    const b = baker(); for (let i = 0; i < 10; i++) b.add(new THREE.SphereGeometry(4.4, 3, 10, i * .6283, .6283), c[i % 2], 0, 0, 0, 0, 0, 0, 1, 1.18, 1); b.add(G.cone(2.1, 2.2, 10), c[0], 0, -5.4, 0, Math.PI); for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.add(G.box(.12, 3, .12), 0x7a5a30, sx * 1, -7.4, sz * 1); b.add(G.box(2.6, 1.5, 2.6), 0xc9995e, 0, -9.3, 0); b.add(G.box(1.1, 1.3, .3), 0x30323c, 0, -8.2, -.7); b.add(G.ball(.55), 0xffd9b0, 0, -7.8, 0);
+    const m = mk(b.geo(), toon); m.position.set(x, 18 + rnd() * 26, z); m.userData.y = m.position.y; scene.add(m); BALLOONS.push(m); });
+}
+// 賽道上方的橫幅
+THEME.signs.forEach((txt, n) => { const i = Math.round(TR.N * (.12 + n * .18)) % TR.N, g = new THREE.Group(); g.position.set(TR.px[i], TR.hy[i], TR.pz[i]); g.rotation.y = Math.atan2(TR.tx[i], TR.tz[i]); scene.add(g);
+  const bt = canvasTex(512, 96, (c, w, h) => { c.fillStyle = ['#2b5bd7', '#19b36b', '#e8307a', '#9a6bff', '#ff7a1a'][n]; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = '900 italic 58px "Noto Sans TC",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, w / 2, h / 2 + 3); });
+  for (const sd of [-1, 1]) box(g, .4, 9.4, .4, lam(0x4a4f63), sd * (HW + .9), 3.4, 0).castShadow = true;
+  const ban = mk(new THREE.PlaneGeometry(HW * 2 + 1.8, 2.3), new THREE.MeshBasicMaterial({ map: bt, side: THREE.DoubleSide })); ban.position.set(0, 8.2, 0); ban.rotation.y = Math.PI; g.add(ban); });
+skyHook = () => { const d = dark(), c = SKYC[d ? 'dark' : 'light']; for (const k of ['low', 'top', 'mid', 'bot', 'glow']) skyU[k].value.setHex(c[k]); cloudMat.color.setHex(c.cloud); seaMat.color.setHex(c.cloud); };
+skyHook();
 
-// ───────── 彎道提示：外側護牆上的箭頭（貼在牆上，不佔跑道）─────────
+// ───────── 彎道提示：路緣外側浮空的箭頭牌（不佔跑道）─────────
 const fi = f => Math.round(f * TR.N) % TR.N;
 { const chev = dir => new THREE.MeshBasicMaterial({ map: canvasTex(192, 96, (c, w, h) => { c.fillStyle = '#10343a'; c.fillRect(0, 0, w, h); if (dir < 0) { c.translate(w, 0); c.scale(-1, 1); } for (let k = 0; k < 3; k++) { const x = 14 + k * 56; c.beginPath(); c.moveTo(x, 12); c.lineTo(x + 26, 12); c.lineTo(x + 56, 48); c.lineTo(x + 26, 84); c.lineTo(x, 84); c.lineTo(x + 30, 48); c.closePath(); c.fillStyle = k === 1 ? '#ffe14d' : '#35e6e0'; c.fill(); } }), side: THREE.DoubleSide });
   const chL = chev(-1), chR = chev(1), W = 9, turn = [];
   for (let i = 0; i < TR.N; i++) { const a = (i - W + TR.N) % TR.N, b = (i + W) % TR.N; turn.push(wrapA(Math.atan2(TR.tx[b], TR.tz[b]) - Math.atan2(TR.tx[a], TR.tz[a]))); }
   const picked = [];
   turn.map((v, i) => i).sort((a, b) => Math.abs(turn[b]) - Math.abs(turn[a])).forEach(i => { if (picked.length < 8 && Math.abs(turn[i]) > .6 && picked.every(j => Math.abs(i - j) > TR.N * .07)) picked.push(i); });
-  for (const c of picked) for (let q = 0; q < 4; q++) { const i = (c - 10 + q * 6 + TR.N) % TR.N, left = turn[c] > 0, side = left ? -1 : 1, off = side * (HW - .06), x = TR.px[i] + TR.nx[i] * off, z = TR.pz[i] + TR.nz[i] * off; const m = mk(new THREE.PlaneGeometry(3.4, 1.35), left ? chL : chR); m.position.set(x, TR.hy[i] + PH + .72, z); m.rotation.y = Math.atan2(-TR.nx[i] * side, -TR.nz[i] * side); scene.add(m); }
+  for (const c of picked) for (let q = 0; q < 4; q++) { const i = (c - 10 + q * 6 + TR.N) % TR.N, left = turn[c] > 0, side = left ? -1 : 1, off = side * (HW + 1.3), x = TR.px[i] + TR.nx[i] * off, z = TR.pz[i] + TR.nz[i] * off; const m = mk(new THREE.PlaneGeometry(3.4, 1.35), left ? chL : chR); m.position.set(x, TR.hy[i] + 2.2, z); m.rotation.y = Math.atan2(-TR.nx[i] * side, -TR.nz[i] * side); scene.add(m); }
 }
 
 /* ── 辦公椅模型（仿真辦公椅：氣壓棒、五爪腳＋雙輪腳輪、環形扶手、三種椅背）── */
@@ -1207,25 +1278,30 @@ const SEATS = [0xe8307a, 0x19b36b, 0x5b6cff, 0xffd23f, 0x9a6bff, 0xff7a1a, 0x2fd
 let karts = [];
 const TIERS = [[0, '基本款'], [10, '改良款'], [28, '競速款'], [50, '火箭款'], [75, '傳說款']];
 const tierOf = sum => { let t = 0; for (let i = 0; i < TIERS.length; i++) if (sum >= TIERS[i][0]) t = i; return t; };
-/* 辦公椅：能力只看椅子（百分比加成），和角色無關。p＝商店價格（遊戲幣），0 是一開始就有 */
+/* 辦公椅：能力只看椅子（百分比加成），和角色無關。p＝商店價格（遊戲幣），0 是一開始就有。
+   越貴的椅子越快也越好操控（2026-12-08 使用者定的）：fV 極速、fA 加速、fT 轉向反應、fE 穩定（甩尾抓地、方向修正、多撐多久才會掉下去）逐級往上；
+   fQ 集氣、fH 抗干擾、fR 甩尾分數是各椅子的個性。 */
 const CHAIRS = [
-  { id: 'mesh', n: '網背主管椅', d: '集氣快，起步慢一點', p: 0, c: 0x5b6cff, fV: 0, fA: -.07, fT: .02, fQ: .22, fH: 0 },
-  { id: 'race', n: '電競椅', d: '極速高，轉向比較鈍', p: 2500, c: 0xe8307a, fV: .05, fA: -.02, fT: -.07, fQ: 0, fH: 0 },
-  { id: 'shell', n: '圓背事務椅', d: '起步快、轉彎靈活，極速較低', p: 2500, c: 0x19b36b, fV: -.03, fA: .16, fT: .08, fQ: -.06, fH: 0 },
-  { id: 'folding', n: '摺疊鐵椅', d: '輕到起步飛快，但很怕被干擾', p: 5000, c: 0x9aa7b8, fV: -.02, fA: .22, fT: .03, fQ: 0, fH: -.2 },
-  { id: 'stool', n: '吧檯高腳椅', d: '轉向最靈活，極速偏低', p: 7000, c: 0xff7a1a, fV: -.045, fA: .07, fT: .17, fQ: .03, fH: 0 },
-  { id: 'ball', n: '瑜珈球椅', d: '彈來彈去超會集氣，一撞就暈', p: 9000, c: 0x2fd0d0, fV: 0, fA: -.02, fT: .1, fQ: .32, fH: -.25 },
-  { id: 'wood', n: '實木會議椅', d: '穩重耐撞，被干擾很快恢復', p: 12000, c: 0xb4763c, fV: .025, fA: -.02, fT: 0, fQ: .07, fH: .5 },
-  { id: 'sofa', n: '老闆皮沙發', d: '極速與抗干擾兼具，轉彎吃力', p: 18000, c: 0x7a3b2a, fV: .075, fA: -.03, fT: -.07, fQ: .09, fH: .35 },
-  { id: 'massage', n: '全自動按摩椅', d: '放鬆集氣又抗干擾，起步慢', p: 25000, c: 0x6b4bd6, fV: .015, fA: -.05, fT: .02, fQ: .24, fH: .7, fR: .05 },
-  { id: 'rocket', n: '噴射引擎椅', d: '極速與加速都猛，需要抓好彎道', p: 35000, c: 0xff3b30, fV: .08, fA: .15, fT: -.04, fQ: .03, fH: 0 },
-  { id: 'throne', n: '黃金王座', d: '樣樣都強的傳說之椅', p: 50000, c: 0xffc400, fV: .065, fA: .09, fT: .05, fQ: .16, fH: .3, fR: .06 }
+  { id: 'mesh', n: '網背主管椅', d: '新人配給：中規中矩，甩久了容易衝出去', p: 0, c: 0x5b6cff, fV: 0, fA: 0, fT: 0, fE: 0, fQ: 0, fH: 0 },
+  { id: 'race', n: '電競椅', d: '開始有速度感，過彎稍穩', p: 2500, c: 0xe8307a, fV: .025, fA: .03, fT: .03, fE: .1, fQ: .03, fH: .05 },
+  { id: 'shell', n: '圓背事務椅', d: '起步快、轉向順手', p: 2500, c: 0x19b36b, fV: .018, fA: .09, fT: .06, fE: .12, fQ: .02, fH: .05 },
+  { id: 'folding', n: '摺疊鐵椅', d: '輕巧衝得快，但很怕被干擾', p: 5000, c: 0x9aa7b8, fV: .04, fA: .15, fT: .08, fE: .18, fQ: .06, fH: -.1 },
+  { id: 'stool', n: '吧檯高腳椅', d: '轉向靈活，甩尾好修正', p: 7000, c: 0xff7a1a, fV: .052, fA: .16, fT: .12, fE: .24, fQ: .08, fH: .08 },
+  { id: 'ball', n: '瑜珈球椅', d: '彈性十足超會集氣，一撞就暈', p: 9000, c: 0x2fd0d0, fV: .065, fA: .18, fT: .14, fE: .32, fQ: .2, fH: -.15 },
+  { id: 'wood', n: '實木會議椅', d: '又穩又快，被干擾很快恢復', p: 12000, c: 0xb4763c, fV: .08, fA: .2, fT: .15, fE: .42, fQ: .14, fH: .4 },
+  { id: 'sofa', n: '老闆皮沙發', d: '高速巡航，甩尾貼地不飄', p: 18000, c: 0x7a3b2a, fV: .098, fA: .22, fT: .17, fE: .52, fQ: .18, fH: .45 },
+  { id: 'massage', n: '全自動按摩椅', d: '穩到可以放鬆甩，甩尾分數更高', p: 25000, c: 0x6b4bd6, fV: .115, fA: .25, fT: .19, fE: .65, fQ: .24, fH: .6, fR: .05 },
+  { id: 'rocket', n: '噴射引擎椅', d: '極速與加速猛烈，操控依然俐落', p: 35000, c: 0xff3b30, fV: .145, fA: .34, fT: .21, fE: .75, fQ: .24, fH: .5, fR: .06 },
+  { id: 'throne', n: '黃金王座', d: '最快、最好控、最難摔的傳說之椅', p: 50000, c: 0xffc400, fV: .17, fA: .36, fT: .25, fE: 1, fQ: .3, fH: .7, fR: .09 }
 ];
 const BASIC_CHAIRS = CHAIRS.filter(c => !c.p).map(c => c.id);
 const chairOf = id => CHAIRS.find(c => c.id === id) || CHAIRS[0];
-const chairStat = id => { const c = chairOf(id), r = {}; for (const k of ['fV', 'fA', 'fT', 'fQ', 'fR', 'fH']) r[k] = c[k] || 0; return r; };
-const STAT_BARS = [['極速', 'fV', .08], ['加速', 'fA', .3], ['轉向', 'fT', .16], ['集氣', 'fQ', .32], ['抗干擾', 'fH', .5]];
-const statBars = id => { const r = chairStat(id); return '<div class="sbars">' + STAT_BARS.map(([n, k, m]) => { const base = k === 'fH' ? 2 : 3, v = Math.max(1, Math.min(5, Math.round(base + (r[k] || 0) / m * 2))); return '<span>' + n + '</span><b>' + [1, 2, 3, 4, 5].map(i => '<i class="' + (i <= v ? 'f' : '') + '"></i>').join('') + '</b>'; }).join('') + '</div>'; };
+const chairStat = id => { const c = chairOf(id), r = {}; for (const k of ['fV', 'fA', 'fT', 'fQ', 'fR', 'fH', 'fE']) r[k] = c[k] || 0; return r; };
+const STAT_BARS = [['極速', 'fV', .17], ['加速', 'fA', .36], ['轉向', 'fT', .25], ['穩定防掉', 'fE', 1], ['集氣', 'fQ', .3]];
+const statBars = id => { const r = chairStat(id); return '<div class="sbars">' + STAT_BARS.map(([n, k, m]) => { const v = Math.max(1, Math.min(10, Math.round(2 + (r[k] || 0) / m * 8))); return '<span>' + n + '</span><b>' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(i => '<i class="' + (i <= v ? 'f' : '') + '"></i>').join('') + '</b>'; }).join('') + '</div>'; };
+/** 和目前坐的椅子比較，商店裡一眼看出差多少 */
+const chairDiff = (id, now) => { if (id === now) return ''; const a = chairStat(id), b = chairStat(now), t = (n, v) => v ? '<em class="' + (v > 0 ? 'up' : 'dn') + '">' + n + (v > 0 ? ' +' : ' −') + Math.abs(v) + '%</em>' : '';
+  return '<div class="cdiff">' + t('極速', Math.round((a.fV - b.fV) * 100)) + t('轉向', Math.round((a.fT - b.fT) * 100)) + t('防掉', Math.round((a.fE - b.fE) * 100)) + '</div>'; };
 
 function bakeStatic(root, keep) {
   root.updateMatrixWorld(true);
@@ -1254,8 +1330,9 @@ function makeKart(name, color, isMe, tier = 0, style) {
   spr.geometry.translate(0, .81 * ks, 0); spr.position.y = 1.42; spr.rotation.order = 'YXZ'; spr.material.map = spr.material.map; g.add(spr);
   const shadow = mk(new THREE.PlaneGeometry(3.4, 3.4), bas(0xffffff, { map: shadowTex, transparent: true, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = .04; scene.add(shadow);
   const nm = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTexOf(name, isMe ? '#ffd23f' : '#fff'), transparent: true, depthTest: false })); nm.scale.set(3.2, .8, 1); nm.position.y = 4.6; g.add(nm);
+  body.traverse(o => { if (o.isMesh) o.castShadow = true; });
   scene.add(g);
-  return { name, isMe, own, g, body, spr, wheels, shadow, nm, ks, color, shownItem: 0, remote: false, nrg: 0, slow: 0, hold: 0, fQ: 1, fH: 0, got: 0, sc: null, score: 0, pend: 0, chain: 0, link: 0, mult: 1, maxMult: 1, slip: 0, wallS: 0, wallT: 0, x5: 0, place: 0, skid: null, x: 0, z: 0, h: 0, sp: 0, vx: 0, vz: 0, steer: 0, boost: 0, spin: 0, drift: 0, driftT: 0, driftLv: 0, item: null, roll: 0, idx: 0, lap: 0, s: 0, prog: 0, fin: false, tFin: 0, rank: 1, inv: 0, ai: null, stuck: 0, lastS: 0, shield: 0, cam: 0, scl: 1, y: 0, wy: 0, pgT: 0, pr: 0, slF: 0, pitch: 0, vy: 0, air: false, jumped: false, pg: 0, tm: 0, kx: 0, kz: 0, ram: 0, ramCd: 0, mega: 0, slick: 0, jCd: 0, fV: 1, fA: 1, fT: 1, fR: 1, fS: 1, hits: 0, hitBy: 0, combo: 0, comboT: -99, cmb: 0, lastBy: null };
+  return { fE: 0, fall: 0, safe: 0, vfall: 5, driftSign: 1, coinN: 0, falls: 0, name, isMe, own, g, body, spr, wheels, shadow, nm, ks, color, shownItem: 0, remote: false, nrg: 0, slow: 0, hold: 0, fQ: 1, fH: 0, got: 0, sc: null, score: 0, pend: 0, chain: 0, link: 0, mult: 1, maxMult: 1, slip: 0, wallS: 0, wallT: 0, x5: 0, place: 0, skid: null, x: 0, z: 0, h: 0, sp: 0, vx: 0, vz: 0, steer: 0, boost: 0, spin: 0, drift: 0, driftT: 0, driftLv: 0, item: null, roll: 0, idx: 0, lap: 0, s: 0, prog: 0, fin: false, tFin: 0, rank: 1, inv: 0, ai: null, stuck: 0, lastS: 0, shield: 0, cam: 0, scl: 1, y: 0, wy: 0, pgT: 0, pr: 0, slF: 0, pitch: 0, vy: 0, air: false, jumped: false, pg: 0, tm: 0, kx: 0, kz: 0, ram: 0, ramCd: 0, mega: 0, slick: 0, jCd: 0, fV: 1, fA: 1, fT: 1, fR: 1, fS: 1, hits: 0, hitBy: 0, combo: 0, comboT: -99, cmb: 0, lastBy: null };
 }
 const FX = [];
 function clearRace() { for (const k of karts) { scene.remove(k.g, k.shadow); for (const g of k.own || []) g.dispose(); k.spr.geometry.dispose(); k.shadow.geometry.dispose(); } karts = []; for (const f of FX) scene.remove(f.s); FX.length = 0; clearSkid(); }
@@ -1273,8 +1350,9 @@ function skidMarks(k) {
 
 // ───────── 狀態與輸入 ─────────
 let state = 'menu', stT = 0, raceT = 0, paused = false, me = null, finT = 0, startBoostOK = false, gasEarly = 0;
-const keys = {}, joy = { x: 0, y: 0 }, hold = { drift: false, brake: false };
-addEventListener('keydown', e => { if (e.repeat) return; keys[e.code] = true; unlock(); if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.code === 'KeyE' || e.code === 'KeyQ' || e.code === 'KeyF' || e.code === 'KeyJ' || e.code === 'Enter') useItem(me); if (e.code === 'KeyP' || e.code === 'Escape') togglePause(); if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') { if (state === 'countdown') gasEarly = stT; } });
+const keys = {}, joy = { x: 0, y: 0 }, hold = { drift: false };
+let jumpQ = false;
+addEventListener('keydown', e => { if (e.repeat) return; keys[e.code] = true; unlock(); if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (e.code === 'KeyE' || e.code === 'KeyQ' || e.code === 'KeyF' || e.code === 'Enter') useItem(me); if (e.code === 'KeyW' || e.code === 'ArrowUp' || e.code === 'KeyJ') jumpQ = true; if (e.code === 'KeyP' || e.code === 'Escape') togglePause(); if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') { if (state === 'countdown') gasEarly = stT; } });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 const stick = $('stick'), knob = stick.firstElementChild;
@@ -1285,14 +1363,15 @@ const joyEnd = () => { joy.x = joy.y = 0; knob.style.transform = ''; }; stick.ad
 function bindBtn(id, down, up) { const el = $(id); el.addEventListener('pointerdown', e => { e.preventDefault(); unlock(); try { el.setPointerCapture(e.pointerId); } catch (x) {} down(); el.classList.add('on'); }); const u = () => { up && up(); el.classList.remove('on'); }; el.addEventListener('pointerup', u); el.addEventListener('pointercancel', u); el.addEventListener('contextmenu', e => e.preventDefault()); }
 bindBtn('itembox', () => { useItem(me); }, null);
 bindBtn('drift', () => { hold.drift = true; if (state === 'countdown') gasEarly = stT; }, () => { hold.drift = false; });
-bindBtn('brake', () => { hold.brake = true; }, () => { hold.brake = false; });
+bindBtn('jump', () => { jumpQ = true; }, null);
 let steerNow = 0;
 function readMe() {
   // 內部 st>0 ＝ 航向角增加 ＝ 畫面向左轉（鏡頭朝 +z 時 +x 在畫面左邊），所以「按右」要給負值
   let st = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0); if (Math.abs(joy.x) > .08) st -= joy.x * 1.15; st = clamp(st, -1, 1);
-  steerNow = clamp(steerNow + clamp(st - steerNow, -STEP * (st === 0 || st * steerNow < 0 ? 12 : 6.5), STEP * (st === 0 || st * steerNow < 0 ? 12 : 6.5)), -1, 1); st = steerNow;
-  const gas = keys.KeyW || keys.ArrowUp || touch, brake = keys.KeyS || keys.ArrowDown || hold.brake, dr = keys.Space || keys.ShiftLeft || keys.ShiftRight || hold.drift;
-  return { st, gas: !!gas, brake: !!brake, drift: !!dr };
+  const rate = (st === 0 || st * steerNow < 0 ? 12 : 6.5) * (me ? 1 + 1.6 * (me.fT - 1) + .3 * me.fE : 1);
+  steerNow = clamp(steerNow + clamp(st - steerNow, -STEP * rate, STEP * rate), -1, 1); st = steerNow;
+  const dr = keys.Space || keys.ShiftLeft || keys.ShiftRight || hold.drift, jump = jumpQ; jumpQ = false;
+  return { st, gas: true, brake: false, drift: !!dr, jump };
 }
 
 // ───────── 物理 ─────────
@@ -1310,7 +1389,7 @@ function bankDrift(k) {
   if (k.pend >= 1) { const v = Math.round(k.pend); k.score += v; if (k === me) { flash('+' + nf(v), '入帳！最高 x' + k.maxMult, 'bank', 1.3); tone(700, .12, 'triangle', .12, 1100); tone(1100, .16, 'triangle', .1, 1500, .08); } }
   k.pend = 0; k.chain = 0; k.link = 0; k.mult = 1; k.wallT = 0;
 }
-function loseDrift(k) { if (k.pend < 1) { k.chain = 0; k.mult = 1; return; } if (k === me) { flash('撞牆！', '−' + nf(k.pend) + ' 沒收', 'lost', 1.2); tone(160, .35, 'square', .13, 55); } k.pend = 0; k.chain = 0; k.link = 0; k.mult = 1; k.wallT = 0; }
+function loseDrift(k, why) { if (k.pend < 1) { k.chain = 0; k.mult = 1; return; } if (k === me) { flash(why || '撞邊！', '−' + nf(k.pend) + ' 沒收', 'lost', 1.2); tone(160, .35, 'square', .13, 55); } k.pend = 0; k.chain = 0; k.link = 0; k.mult = 1; k.wallT = 0; }
 const NRG_LV = [.25, .6, .98];
 function endDrift(k, reward) {
   if (reward && k.nrg >= NRG_LV[0]) {   // 回正放開：把集到的氣一次噴出去
@@ -1321,11 +1400,14 @@ function endDrift(k, reward) {
 }
 function stepKart(k, inp, dt) {
   const D = k.ai ? k.ai.vmul : 1;
+  k.inv = Math.max(0, k.inv - dt); if (k.fall > 0) { stepFall(k, dt); return; }
+  if (inp.jump) jumpKart(k);
+  if (k.air) { k.vy -= 28 * dt; k.y += k.vy * dt; if (k.y <= 0) { k.y = 0; k.vy = 0; k.air = false; if (k === me) { tone(160, .07, 'square', .07); camShake = Math.max(camShake, .18); } } }
   k.boost = Math.max(0, k.boost - dt); k.slow = Math.max(0, k.slow - dt);
   const loc = trackLoc(k); k.idx = loc.i;
   // 圈數
   const prevS = k.lastS; k.lastS = loc.s; if (prevS > TR.L * .75 && loc.s < TR.L * .25) { k.lap++; if (k === me && state === 'race') { const L = k.lap + 1; if (L >= 2 && L <= CFG.laps) say(L === CFG.laps ? '最後一圈' : '第' + ['', '一', '二', '三', '四', '五'][L] + '圈'); } } else if (prevS < TR.L * .25 && loc.s > TR.L * .75) k.lap--; k.s = loc.s; const was0 = k.prog; k.prog = k.lap * TR.L + loc.s; { const v = Number.isFinite(was0) ? clamp((k.prog - was0) / dt, -45, 45) : 25; k.adv = (k.adv === undefined ? 25 : k.adv) + (v - (k.adv === undefined ? 25 : k.adv)) * Math.min(1, dt * .7); }
-  if (k.spin > 0) { k.spin -= dt; k.h += dt * 11; k.sp *= Math.exp(-2.2 * dt); inp = { st: 0, gas: false, brake: false, drift: false }; }
+  if (k.spin > 0) { k.spin -= dt; k.h += dt * 11; k.sp *= Math.exp(-2.2 * dt); inp = { st: 0, gas: true, brake: false, drift: false }; }
   const vmax = ((VMAX * D * k.fV) + (k.boost > 0 ? 13 : 0) - clamp(k.slF * 26, -9, 6)) * (k.slow > 0 ? .55 : 1);
   // 加減速
   if (inp.gas && !inp.brake) k.sp += (k.sp < vmax ? ACC * k.fA * (k.boost > 0 ? 2.6 : 1) : 0) * dt; else if (inp.brake) k.sp -= (k.sp > 0 ? BRK : 10) * dt; else k.sp -= (k.sp > 0 ? 7 : -7) * dt * .8;
@@ -1333,7 +1415,7 @@ function stepKart(k, inp, dt) {
   if (k.sp > vmax) k.sp -= (k.sp - vmax) * Math.min(1, 3 * dt);
   k.sp = clamp(k.sp, -9, vmax + 2);
   // 甩尾：打方向＋按住漂移就甩出去
-  if (inp.drift && k.drift === 0 && k.sp > 12 && Math.abs(inp.st) > .25 && k.spin <= 0) { k.drift = Math.sign(inp.st); k.driftT = 0; k.driftLv = 0; if (k.link > 0 && k.pend > 0) { k.chain += .9; if (k === me) { toast('連續甩尾！'); tone(900, .1, 'triangle', .1, 1300); } } else if (k === me) tone(420, .12, 'sawtooth', .05, 700); }
+  if (inp.drift && k.drift === 0 && k.sp > 12 && Math.abs(inp.st) > .25 && k.spin <= 0 && k.inv <= .9) { k.drift = k.driftSign = Math.sign(inp.st); k.driftT = 0; k.driftLv = 0; if (k.link > 0 && k.pend > 0) { k.chain += .9; if (k === me) { toast('連續甩尾！'); tone(900, .1, 'triangle', .1, 1300); } } else if (k === me) tone(420, .12, 'sawtooth', .05, 700); }
   if (k.drift !== 0) {
     if (!inp.drift || k.sp < 9 || k.spin > 0) endDrift(k, k.spin <= 0);
     else { k.driftT += dt; const was = k.driftLv; k.nrg = Math.min(1, k.nrg + dt * .36 * k.fQ * clamp(k.sp / 28, .5, 1.3) * clamp(Math.abs(k.slip) / SLIP_REF, .6, 1.4)); k.driftLv = k.nrg >= NRG_LV[2] ? 3 : k.nrg >= NRG_LV[1] ? 2 : k.nrg >= NRG_LV[0] ? 1 : 0; if (k === me && k.driftLv > was) tone(520 + k.driftLv * 220, .12, 'square', .08); }
@@ -1345,39 +1427,44 @@ function stepKart(k, inp, dt) {
     k.chain += dt; const m = Math.min(5, 1 + Math.floor(k.chain / 1.8)); if (m > k.mult) { k.mult = m; k.maxMult = Math.max(k.maxMult, m); if (m === 5) k.x5++; if (k === me) { tone(500 + m * 140, .14, 'square', .07); } }
     const close = Math.abs(loc.d) > (k.sc ? SW : HW) - 3; if (close) { k.wallT += dt; k.wallS += dt; }
     const ahead = clamp((k.adv - 11) / 7, 0, 1), gain = (k.rub > .6 ? 0 : dt * ahead) * (75 + k.sp * 4.6) * clamp(Math.abs(k.slip) / SLIP_REF, .5, 1.5) * k.mult * (close ? 1.6 : 1) * k.fR * (k.ai ? k.ai.skill : 1); k.pend += gain;
-    if (k === me) flash('+' + nf(k.pend), k.rub > .6 ? '磨牆中，離開隔板才加分' : ahead <= 0 ? '原地打轉不加分，往前衝！' : 'x' + k.mult + (close ? '　貼牆 ×1.6！' : k.mult >= 5 ? '　瘋狂甩尾！' : ''), close ? 'wall' : '', .2);
+    if (k === me) flash('+' + nf(k.pend), k.driftT > gripT(k) - .3 && Math.abs(loc.d) > (k.sc ? SW : HW) - 1.4 ? '快掉下去了！放開或往回打' : k.rub > .6 ? '磨邊中，離開路緣才加分' : ahead <= 0 ? '原地打轉不加分，往前衝！' : 'x' + k.mult + (close ? '　貼邊 ×1.6！' : k.mult >= 5 ? '　瘋狂甩尾！' : ''), close ? 'wall' : '', .2);
   } else if (k.link > 0) { k.link -= dt; if (k === me && k.pend > 0) flash('+' + nf(k.pend), 'x' + k.mult + '　快再甩一次接下去！', 'wait', .2); if (k.link <= 0) bankDrift(k); }
   // 轉向
   const spf = k.sp / VMAX;
   const base = 2.05 * clamp(k.sp / 7, -1, 1) * (1 - .3 * clamp(spf, 0, 1.3));
   let turn;
-  if (k.drift !== 0) { const q = inp.st * k.drift; turn = k.drift * (DR_MID + q * (q > 0 ? DR_IN : DR_OUT)) * clamp(k.sp / 14, 0, 1); }
+  if (k.drift !== 0) { const q = inp.st * k.drift; turn = k.drift * (DR_MID + q * (q > 0 ? DR_IN : DR_OUT) * (1 + .4 * k.fE)) * clamp(k.sp / 14, 0, 1); }
   else turn = inp.st * base * (k.sp < 0 ? -1 : 1);
   k.steer += (inp.st - k.steer) * Math.min(1, dt * 10);
-  if (k.spin <= 0) k.h += turn * k.fT * dt;
+  if (k.spin <= 0) k.h += turn * (k.drift !== 0 ? k.fV : k.fT) * dt;   // 甩尾半徑跟著極速走，快椅子不會因此更容易衝出去
   // 速度向量：甩尾時抓地力低，整張椅子往外滑
-  const fx = Math.sin(k.h), fz = Math.cos(k.h), grip = k.drift !== 0 ? 3.1 : 8, tvx = fx * k.sp, tvz = fz * k.sp, a = 1 - Math.exp(-grip * dt);
+  const fx = Math.sin(k.h), fz = Math.cos(k.h), grip = k.drift !== 0 ? 3.1 * (1 + .55 * k.fE) : 8 * (1 + .45 * k.fE), tvx = fx * k.sp, tvz = fz * k.sp, a = 1 - Math.exp(-grip * dt);
   k.vx += (tvx - k.vx) * a; k.vz += (tvz - k.vz) * a;
   k.x += (k.vx + k.kx) * dt; k.z += (k.vz + k.kz) * dt; const kd = Math.exp(-3 * dt); k.kx *= kd; k.kz *= kd;
   wallAssist(k, inp, dt);
-  // 隔板：只會順著滑、車頭自動帶回走道方向，不會卡住
+  // 路緣：正常行駛與剛起甩時會被帶回；甩得太久沒收手、衝過路緣就掉下去
   const w = wallAt(k);
-  k.rub = w.over > 0 ? Math.min(1.5, (k.rub || 0) + dt * 1.5) : Math.max(0, (k.rub || 0) - dt);
-  if (w.over > 0) { if (k.rub > .6) k.sp *= Math.exp(-.45 * dt);
-    const { nx, nz, over, P, i } = w; k.x -= nx * over; k.z -= nz * over;
+  const loose = k.drift !== 0 && k.driftT > gripT(k) && w.over > 0;
+  k.rub = w.over > 0 && !loose ? Math.min(1.5, (k.rub || 0) + dt * 1.5) : Math.max(0, (k.rub || 0) - dt);
+  if (loose) {
+    const q = w.P === TR ? nearShort(k.x, k.z) : null;
+    if (w.over > EDGE + .6 * k.fE && !(q && q.dist < SW + .5)) { startFall(k, w); k.vfall = k.driftSign * 5; return; }
+    if (k === me) { camShake = Math.max(camShake, .2); }
+  } else if (w.over > 0) { if (k.rub > .6) k.sp *= Math.exp(-.45 * dt);
+    const { nx, nz, P, i } = w, over = Math.min(w.over, 16 * dt); k.x -= nx * over; k.z -= nz * over;
     const vn = k.vx * nx + k.vz * nz, vk = k.kx * nx + k.kz * nz; if (vk > 0) { k.kx -= nx * vk; k.kz -= nz * vk; }
     if (vn > 0) { k.vx -= nx * vn * 1.15; k.vz -= nz * vn * 1.15; k.sp *= 1 - clamp((vn - 6) / 130, 0, .1);
-      if (vn > HIT_VN) { loseDrift(k); k.nrg *= .5; if (k.drift !== 0) { endDrift(k, false); k.link = 0; } if (k === me) { SFX.bump(); camShake = Math.max(camShake, .6); burst(k.x + nx, 1, k.z + nz, 0xffe14d, 10, 6); } } }
+      if (vn > HIT_VN) { loseDrift(k); k.nrg *= .5; if (k === me) { SFX.bump(); camShake = Math.max(camShake, .6); burst(k.x + nx, 1, k.z + nz, 0xffe14d, 10, 6); } } }
     const tan = Math.atan2(P.tx[i], P.tz[i]), along = Math.cos(wrapA(k.h - tan)) >= -.3 ? tan : tan + Math.PI;
     if (Math.sin(k.h) * nx + Math.cos(k.h) * nz > 0) k.h += wrapA(along - k.h) * Math.min(1, dt * 7);
-  }
+  } else if (!k.sc && Math.abs(loc.d) < HW - 3) k.safe = loc.i;
   const l2 = trackLoc(k);
   // 地形高度
   const gT = groundAt(k.x, k.z, k.sc ? null : l2);
   k.slF = k.sc ? 0 : TR.sl[l2.i] * (Math.sin(k.h) * TR.tx[l2.i] + Math.cos(k.h) * TR.tz[l2.i]);
-  k.wy = k.pg = gT; k.y = 0;
+  k.pg = gT; k.wy = gT + k.y;
   // 加速板
-  for (const p of PADS) if (Math.hypot(k.x - p.x, k.z - p.z) < p.r && k.boost < .9) { k.boost = 1.1; if (k === me) { SFX.boost(); toast('BOOST!'); } }
+  if (!k.air) for (const p of PADS) if (Math.hypot(k.x - p.x, k.z - p.z) < p.r && k.boost < .9) { k.boost = 1.1; if (k === me) { SFX.boost(); toast('BOOST!'); } }
 }
 /** 椅子目前在賽道的哪裡：走捷徑時，進度依捷徑走了幾成換算回主賽道 */
 function trackLoc(k) {
@@ -1391,7 +1478,7 @@ function wallAssist(k, inp, dt) {
   else { const l = locate(k.x, k.z, k.idx); i = l.i; d = l.d; const q = nearShort(k.x, k.z); if (q && q.dist < SW + 3 && Math.abs(Math.sin(k.h) * q.sc.tx[q.k] + Math.cos(k.h) * q.sc.tz[q.k]) > .86) return; }
   const sg = Math.sign(d) || 1, nx = P.nx[i] * sg, nz = P.nz[i] * sg, out = k.vx * nx + k.vz * nz, room = lim - Math.abs(d);
   const aim = k.drift !== 0 ? k.drift * clamp(inp.st * k.drift, 0, 1) : inp.st, into = clamp(aim * Math.sign(Math.cos(k.h) * nx - Math.sin(k.h) * nz), 0, 1);   // 方向硬往牆打的程度
-  const urge = clamp((out * .55 + 1.2 - room) / 4, 0, 1) * (1 - .65 * into); if (urge <= 0) return;
+  const urge = clamp((out * .55 + 1.2 - room) / 4, 0, 1) * (1 - .65 * into) * (k.drift !== 0 ? 1 - .85 * clamp((k.driftT - gripT(k)) / (1.3 + k.fE), 0, 1) : 1); if (urge <= 0) return;
   if (out > 0) { const cut = out * Math.min(1, dt * 7 * urge); k.vx -= nx * cut; k.vz -= nz * cut; }
   const toward = Math.sin(k.h) * nx + Math.cos(k.h) * nz;
   if (toward > -.08) { const tan = Math.atan2(P.tx[i], P.tz[i]), along = Math.cos(wrapA(k.h - tan)) >= 0 ? tan : tan + Math.PI, inward = wrapA(Math.atan2(-nx, -nz) - along) > 0 ? .3 : -.3;
@@ -1419,7 +1506,7 @@ function wallAt(k) {
 /** 椅子互相擠到只會輕輕推開，不會打轉、不會沒收分數 */
 function kartBumps() {
   for (let i = 0; i < karts.length; i++) for (let j = i + 1; j < karts.length; j++) {
-    const a = karts[i], b = karts[j], R = 2.1, dx = b.x - a.x, dz = b.z - a.z; if (Math.abs(dx) > R || Math.abs(dz) > R) continue; const d = Math.hypot(dx, dz); if (d >= R || d < 1e-3) continue;
+    const a = karts[i], b = karts[j]; if (a.fall > 0 || b.fall > 0 || Math.abs(a.y - b.y) > 1.4) continue; const R = 2.1, dx = b.x - a.x, dz = b.z - a.z; if (Math.abs(dx) > R || Math.abs(dz) > R) continue; const d = Math.hypot(dx, dz); if (d >= R || d < 1e-3) continue;
     if (a.remote && b.remote) continue;
     const nx = dx / d, nz = dz / d, ov = (R - d) * .5; a.x -= nx * ov; a.z -= nz * ov; b.x += nx * ov; b.z += nz * ov;
     const cs = -((b.vx + b.kx - a.vx - a.kx) * nx + (b.vz + b.kz - a.vz - a.kz) * nz); if (cs <= 0) continue;
@@ -1434,13 +1521,52 @@ const cartonTex = canvasTex(64, 64, g => { g.fillStyle = '#c9995e'; g.fillRect(0
 const ITEMS = { coffee: { n: '咖啡', d: '短暫提速', i: 'coffee' }, case: { n: '公事包', d: '丟向前方對手讓他減速', i: 'case' }, papers: { n: '文件灑地', d: '丟在身後，踩到的人減速', i: 'papers' } };
 const BOXES = [], CARTONS = [], PROJ = [], DROPS = [], DEBRIS = [];
 { const bg = new THREE.BoxGeometry(1.45, 1.45, 1.45), bm = new THREE.MeshBasicMaterial({ map: boxTex });
-  for (const f of [.085, .345, .575, .8]) for (const lat of [-5.6, 0, 5.6]) { const p = placeAt(Math.round(f * TR.N), lat), m = mk(bg, bm); const y = groundAt(p.x, p.z, null) + 1.25; m.position.set(p.x, y, p.z); m.rotation.y = p.ang + .6; scene.add(m); BOXES.push({ m, x: p.x, z: p.z, y, t: 0 }); }
+  for (const f of [.085, .345, .575, .8]) for (const lat of [-5.6, 0, 5.6]) { const p = placeAt(Math.round(f * TR.N), lat), m = mk(bg, bm); const y = groundAt(p.x, p.z, null) + 1.25; m.castShadow = true; m.position.set(p.x, y, p.z); m.rotation.y = p.ang + .6; scene.add(m); BOXES.push({ m, x: p.x, z: p.z, y, t: 0 }); }
   const cg = new THREE.BoxGeometry(1.15, .95, 1.15), cm = new THREE.MeshLambertMaterial({ map: cartonTex });
-  const stack = (x, z, ang) => { const g = new THREE.Group(); g.position.set(x, groundAt(x, z, null), z); g.rotation.y = ang; const bits = [[-.55, .48, 0, .1], [.62, .48, .15, -.25], [.02, 1.45, .05, .45]].map(([px, py, pz, ry]) => { const m = mk(cg, cm); m.position.set(px, py, pz); m.rotation.y = ry; g.add(m); return m; }); scene.add(g); CARTONS.push({ g, bits, x, z, t: 0 }); };
+  const stack = (x, z, ang) => { const g = new THREE.Group(); g.position.set(x, groundAt(x, z, null), z); g.rotation.y = ang; const bits = [[-.55, .48, 0, .1], [.62, .48, .15, -.25], [.02, 1.45, .05, .45]].map(([px, py, pz, ry]) => { const m = mk(cg, cm); m.castShadow = true; m.position.set(px, py, pz); m.rotation.y = ry; g.add(m); return m; }); scene.add(g); CARTONS.push({ g, bits, x, z, t: 0 }); };
   for (const [f, lat] of [[.05, -3], [.185, 2.8], [.24, -1], [.43, 3.2], [.49, -3.1], [.645, .4], [.73, -2.9], [.915, 3]]) { const p = placeAt(Math.round(f * TR.N), lat); stack(p.x, p.z, p.ang + .3); }
   SHORTS.forEach((sc, n) => { for (const [f, lat] of [[.36, n ? 1.5 : -1.5], [.5, n ? -1.5 : 1.5], [.66, n ? 1.5 : -1.5]]) { const k = Math.round(sc.n * f); stack(sc.px[k] + sc.nx[k] * lat, sc.pz[k] + sc.nz[k] * lat, Math.atan2(sc.tx[k], sc.tz[k])); } });
 }
+/* 沿路金幣：一排一排的路面金幣、紙箱堆上方要跳才吃得到的弧線、捷徑裡的獎勵。吃到的直接算進賽後獎金，下一圈會再出現。
+   每個人只撿自己畫面上的金幣，連線對戰不必同步。 */
+const COIN_V = 2, FALL_COST = 40;
+const COINS = [];
+{ const add = (x, z, h) => COINS.push({ x, z, h, y: groundAt(x, z, null) + h, lap: null });
+  for (const [f, lat, bend] of [[.025, 0, 0], [.11, -7.6, 0], [.16, 4, -.9], [.285, 8.4, 0], [.38, -3, 1.1], [.455, -8.4, 0], [.535, 3.5, 0], [.605, 7.8, -.5], [.69, 0, 1.2], [.765, -7.8, 0], [.855, 2, -1], [.955, -3.5, 0]]) { const i0 = Math.round(f * TR.N); for (let n = 0; n < 5; n++) { const p = placeAt(i0 + n * 2, clamp(lat + bend * (n - 2) * 1.5, -HW + 2, HW - 2)); add(p.x, p.z, 1.15); } }
+  for (const c of CARTONS) { if (Math.abs(locate(c.x, c.z, -1).d) > HW) continue; const l = locate(c.x, c.z, -1); for (const [n, h] of [[-1, 2.2], [0, 3.1], [1, 2.2]]) { const i = l.i + n * 2, p = placeAt(i, l.d); add(p.x, p.z, h); } }
+  for (const sc of SHORTS) for (let n = 0; n < 5; n++) { const k = clamp(Math.round(sc.n * .78) + n * 2, 0, sc.n); add(sc.px[k], sc.pz[k], 1.15); }
+}
+const coinGeo = (() => { const b = baker(); b.add(G.cyl(.72, .72, .16, 20), 0xffc21a, 0, 0, 0, 1.5708); b.add(G.ring(.62, .1, 8, 24), 0xffe680); b.add(new THREE.OctahedronGeometry(.34), 0xfff6c0, 0, 0, 0, 0, 0, 0, 1, 1.15, .45); return b.geo(); })();
+const coinM = new THREE.InstancedMesh(coinGeo, new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: 0xffffff, emissive: 0x6a4600 }), Math.max(1, COINS.length)), coinO = new THREE.Object3D();
+coinM.frustumCulled = false; coinM.castShadow = true; scene.add(coinM);
+function drawCoins() {
+  const t = performance.now() / 1000, lap = me ? me.lap : null;
+  COINS.forEach((c, i) => { const on = !me || state === 'menu' || c.lap !== lap; coinO.position.set(c.x, c.y + Math.sin(t * 3 + i) * .08, c.z); coinO.rotation.set(0, t * 3 + i * .5, 0); coinO.scale.setScalar(on ? 1 : 0); coinO.updateMatrix(); coinM.setMatrixAt(i, coinO.matrix); });
+  coinM.instanceMatrix.needsUpdate = true;
+}
+const coinCash = k => k.coinN * COIN_V - k.falls * FALL_COST;
+function stepCoins() {
+  const k = me; if (!k || k.fin || k.fall > 0) return;
+  for (const c of COINS) { if (c.lap === k.lap) continue; const dx = c.x - k.x, dz = c.z - k.z; if (dx > 2.2 || dx < -2.2 || dz > 2.2 || dz < -2.2 || dx * dx + dz * dz > 4.6 || Math.abs(c.h - 1.15 - k.y) > 1.15) continue; c.lap = k.lap; k.coinN++; tone(1250, .06, 'square', .045, 1700); burst(c.x, c.h, c.z, 0xffe14d, 4, 4); }
+}
+function jumpKart(k) { if (k.air || k.fall > 0 || k.spin > 0) return; k.air = true; k.vy = 10.2; if (k === me) tone(330, .16, 'triangle', .09, 760); }
+/** 甩尾衝出路緣：連人帶椅掉下雲海，扣金幣，回到跑道中央 */
+function startFall(k, w) {
+  if (k.fall > 0) return;
+  loseDrift(k, '掉下去！'); if (k.drift !== 0) endDrift(k, false); k.drift = 0; k.link = 0; k.nrg = 0; k.boost = 0; k.fall = 1.25; k.vy = 3.5; k.air = true; k.skid = null;
+  k.vx += w.nx * 4; k.vz += w.nz * 4;
+  if (!k.fin) k.falls++;
+  if (k === me) { camShake = Math.max(camShake, .5); tone(700, .9, 'sawtooth', .08, 90); toast('掉下去了！ −$' + FALL_COST); say('哎呀'); }
+}
+function stepFall(k, dt) {
+  k.fall -= dt; k.vy -= 24 * dt; k.y += k.vy * dt; k.x += k.vx * dt * .55; k.z += k.vz * dt * .55; k.h += k.vfall * dt; k.wy = k.pg + k.y;
+  if (k.fall > 0) return;
+  const i = ((k.safe | 0) % TR.N + TR.N) % TR.N, tx = TR.tx[i], tz = TR.tz[i];
+  k.fall = 0; k.sc = null; k.idx = i; k.x = TR.px[i]; k.z = TR.pz[i]; k.h = Math.atan2(tx, tz); k.sp = 14; k.vx = tx * 14; k.vz = tz * 14; k.kx = k.kz = 0; k.slip = 0; k.y = 3.5; k.vy = 0; k.air = true; k.inv = 1.8; k.pg = groundAt(k.x, k.z, null); k.wy = k.pg + k.y;
+  if (k === me) { camH = k.h; camWY = k.pg + 1.5; steerNow = 0; }
+}
 function resetField() {
+  for (const c of COINS) c.lap = null;
   for (const b of BOXES) { b.t = 0; b.m.visible = true; }
   for (const c of CARTONS) { c.t = 0; c.g.visible = true; }
   for (const p of PROJ) scene.remove(p.m); for (const d of DROPS) scene.remove(d.m); for (const d of DEBRIS) scene.remove(d.m); PROJ.length = DROPS.length = DEBRIS.length = 0;
@@ -1466,7 +1592,7 @@ function useItem(k) {
 function dropPapers(x, z, owner) { const m = itemModel('papers'); m.position.set(x, groundAt(x, z, null) + .02, z); DROPS.push({ m, x, z, owner, t: 0 }); if (DROPS.length > 14) scene.remove(DROPS.shift().m); }
 /** 被道具打到：減速、甩尾中斷（已入帳的分數不受影響） */
 function slowKart(k, sec, label) {
-  if (k.fin || k.slow > .4) return;
+  if (k.fin || k.slow > .4 || k.fall > 0 || k.inv > 0) return;
   const t = sec * (1 - (k.fH || 0)); k.slow = t; k.sp *= .72; k.boost = 0; if (k.drift !== 0) endDrift(k, false);
   burst(k.x, 1.6, k.z, 0xffd23f, 14, 8); if (k === me) { SFX.bump(); camShake = Math.max(camShake, .7); toast(label); }
 }
@@ -1474,11 +1600,11 @@ function stepField(dt) {
   for (const b of BOXES) {
     if (b.t > 0) { b.t -= dt; if (b.t <= 0) b.m.visible = true; continue; }
     b.m.position.y = b.y + Math.sin(performance.now() / 420 + b.x) * .14;
-    for (const k of karts) if (!k.remote && Math.hypot(k.x - b.x, k.z - b.z) < 2.1) { b.t = 5; b.m.visible = false; if (k === me) netEvent({ e: 'box', n: BOXES.indexOf(b) }); burst(b.x, 1.3, b.z, 0xffe14d, 8, 5); if (!k.item) { k.item = rollItem(k); k.hold = 0; k.got++; if (k === me) { tone(700, .09, 'triangle', .11, 1000); tone(1050, .14, 'triangle', .1, 1400, .08); toast('拿到 ' + ITEMS[k.item].n); } } break; }
+    for (const k of karts) if (!k.remote && !k.fall && k.y < 1.8 && Math.hypot(k.x - b.x, k.z - b.z) < 2.1) { b.t = 5; b.m.visible = false; if (k === me) netEvent({ e: 'box', n: BOXES.indexOf(b) }); burst(b.x, 1.3, b.z, 0xffe14d, 8, 5); if (!k.item) { k.item = rollItem(k); k.hold = 0; k.got++; if (k === me) { tone(700, .09, 'triangle', .11, 1000); tone(1050, .14, 'triangle', .1, 1400, .08); toast('拿到 ' + ITEMS[k.item].n); } } break; }
   }
   for (const c of CARTONS) {
     if (c.t > 0) { c.t -= dt; if (c.t <= 0) c.g.visible = true; continue; }
-    for (const k of karts) if (!k.remote && Math.hypot(k.x - c.x, k.z - c.z) < 2.15) { c.t = 9; c.g.visible = false; if (k === me) netEvent({ e: 'carton', n: CARTONS.indexOf(c) }); const keep = k.boost > 0 ? .9 : .74; k.sp *= keep; k.vx *= keep; k.vz *= keep; for (const bit of c.bits) { const m = mk(bit.geometry, bit.material); bit.getWorldPosition(m.position); scene.add(m); DEBRIS.push({ m, t: 0, vx: k.vx * rand(.5, 1) + rand(-7, 7), vy: rand(5, 12), vz: k.vz * rand(.5, 1) + rand(-7, 7), s: rand(-7, 7) }); } if (k === me) { SFX.bump(); camShake = Math.max(camShake, .4); } break; }
+    for (const k of karts) if (!k.remote && !k.fall && !k.inv && k.y < .9 && Math.hypot(k.x - c.x, k.z - c.z) < 2.15) { c.t = 9; c.g.visible = false; if (k === me) netEvent({ e: 'carton', n: CARTONS.indexOf(c) }); const keep = k.boost > 0 ? .9 : .74; k.sp *= keep; k.vx *= keep; k.vz *= keep; for (const bit of c.bits) { const m = mk(bit.geometry, bit.material); bit.getWorldPosition(m.position); scene.add(m); DEBRIS.push({ m, t: 0, vx: k.vx * rand(.5, 1) + rand(-7, 7), vy: rand(5, 12), vz: k.vz * rand(.5, 1) + rand(-7, 7), s: rand(-7, 7) }); } if (k === me) { SFX.bump(); camShake = Math.max(camShake, .4); } break; }
   }
   for (let i = DEBRIS.length - 1; i >= 0; i--) { const d = DEBRIS[i]; d.t += dt; d.vy -= 24 * dt; d.m.position.x += d.vx * dt; d.m.position.y += d.vy * dt; d.m.position.z += d.vz * dt; d.m.rotation.x += d.s * dt; d.m.rotation.z += d.s * .7 * dt; if (d.t > .9) { scene.remove(d.m); DEBRIS.splice(i, 1); } }
   for (let i = PROJ.length - 1; i >= 0; i--) {
@@ -1488,12 +1614,12 @@ function stepField(dt) {
     const l = locate(p.x, p.z, p.idx); p.idx = l.i; const ahead = (l.i + 6) % TR.N, want = tgt ? Math.atan2(tgt.x - p.x, tgt.z - p.z) : Math.atan2(TR.px[ahead] - p.x, TR.pz[ahead] - p.z);
     p.h += clamp(wrapA(want - p.h), -4.5 * dt, 4.5 * dt); p.x += Math.sin(p.h) * p.sp * dt; p.z += Math.cos(p.h) * p.sp * dt;
     p.m.position.set(p.x, groundAt(p.x, p.z, null) + 1.4, p.z); p.m.rotation.y += dt * 9;
-    let hit = false; for (const k of karts) if (k !== p.owner && !k.fin && Math.hypot(k.x - p.x, k.z - p.z) < 2.2) { hit = true; if (!k.remote) slowKart(k, 2.4, '被公事包砸中！'); else burst(k.x, 1.6, k.z, 0xffd23f, 12, 8); if (p.owner === me) toast('命中 ' + k.name + '！'); break; }
+    let hit = false; for (const k of karts) if (k !== p.owner && !k.fin && !k.fall && Math.hypot(k.x - p.x, k.z - p.z) < 2.2) { hit = true; if (!k.remote) slowKart(k, 2.4, '被公事包砸中！'); else burst(k.x, 1.6, k.z, 0xffd23f, 12, 8); if (p.owner === me) toast('命中 ' + k.name + '！'); break; }
     if (hit || p.t > 3.2) { scene.remove(p.m); PROJ.splice(i, 1); }
   }
   for (let i = DROPS.length - 1; i >= 0; i--) {
     const d = DROPS[i]; d.t += dt;
-    let hit = false; for (const k of karts) if ((k !== d.owner || d.t > 1.5) && !k.fin && Math.hypot(k.x - d.x, k.z - d.z) < 2) { hit = true; if (!k.remote) { slowKart(k, 1.9, '踩到一地文件！'); if (k === me) netEvent({ e: 'gotp', x: d.x, z: d.z }); } break; }
+    let hit = false; for (const k of karts) if ((k !== d.owner || d.t > 1.5) && !k.fin && !k.fall && k.y < .5 && Math.hypot(k.x - d.x, k.z - d.z) < 2) { hit = true; if (!k.remote) { slowKart(k, 1.9, '踩到一地文件！'); if (k === me) netEvent({ e: 'gotp', x: d.x, z: d.z }); } break; }
     if (hit || d.t > 22) { scene.remove(d.m); DROPS.splice(i, 1); }
   }
   // 電腦拿到道具後，抓時機使用
@@ -1572,11 +1698,13 @@ function aiInput(k, dt) {
   if (cutting) drift = false;
   if (!drift && !cutting && A.rest <= 0 && curv > .3 && k.sp > 15) drift = true;
   if (drift && k.drift !== 0 && (curv < .12 && k.driftT > .5 || Math.sign(bendA) === -k.drift && curv > .2 || err * k.drift < -.5 || k.driftT > 3.4)) { drift = false; A.rest = rand(.25, .9) * (1.4 - A.skill * .6); }
+  if (drift && !cutting) { const l = locate(k.x, k.z, k.idx), sg = Math.sign(l.d) || 1, out = (k.vx * TR.nx[l.i] + k.vz * TR.nz[l.i]) * sg; if (Math.abs(l.d) + Math.max(0, out) * (.22 + A.skill * .2) > HW - .6) { drift = false; A.rest = Math.max(A.rest, .4); } }
+  let jump = false; if (!k.air) for (const c of CARTONS) { if (c.t > 0) continue; const dx = c.x - k.x, dz = c.z - k.z, d = Math.hypot(dx, dz); if (d < 9 && d > 4 && Math.abs(wrapA(Math.atan2(dx, dz) - k.h)) < .25) { jump = Math.random() < A.skill * dt * 7; break; } }
   let st;
   if (k.drift !== 0) { const q = err * 2.8 * k.drift - DR_MID; st = clamp(q / (q > 0 ? DR_IN : DR_OUT), -1, 1) * k.drift; } else if (drift) st = Math.sign(bendA); else st = clamp(err * 2.4, -1, 1);
   const tgtSp = VMAX * A.vmul * clamp(1 - curv * .7, .66, 1) + clamp(-k.slF * 26, -6, 9) * .8, brake = !drift && k.sp > tgtSp + 5;
   if (Math.abs(k.sp) < 2.5 && state === 'race') { A.stuck += dt; if (A.stuck > 2) { const i = (k.idx + 4) % N; k.sc = null; k.idx = i; k.x = TR.px[i]; k.z = TR.pz[i]; k.h = Math.atan2(TR.tx[i], TR.tz[i]); k.vx = k.vz = k.kx = k.kz = 0; k.sp = 0; A.stuck = 0; } } else A.stuck = 0;
-  return { st, gas: !brake, brake: brake && k.sp > tgtSp + 10, drift };
+  return { st, gas: !brake, brake: brake && k.sp > tgtSp + 10, drift, jump };
 }
 
 // ───────── 連線對戰：房間中繼（和辦公室對決同一套伺服器），各自算自己的椅子、互相同步 ─────────
@@ -1601,7 +1729,7 @@ function netRecv(m) {
   else if (m.t === 'roster' && m.i === 0) { NET.roster = {}; for (const k in m.list) NET.roster[k] = netClean(m.list[k]); netDraw(); }
   else if (m.t === 'st' && m.i === 0) { NET.roster = {}; for (const k in m.list) NET.roster[k] = netClean(m.list[k]); netStart(m.laps); }
   else if (m.t === 'gone') { const k = karts.find(x => x.nid === m.i); if (NET.racing && k && !k.fin) { toast(k.name + ' 離線了'); scene.remove(k.g, k.shadow); karts.splice(karts.indexOf(k), 1); } delete NET.roster[m.i]; if (NET.host) NET.send({ t: 'roster', list: NET.roster, stage: STAGE_I }); if (m.i === 0) { toast('房主離開了'); NET.msg = '房主離開了'; netLeave(); } netDraw(); }
-  else if (m.t === 's' && NET.racing) { const k = karts.find(x => x.nid === m.i); if (!k || !k.remote) return; const num = v => Number.isFinite(+v) ? +v : 0; k.tg = { x: num(m.x), z: num(m.z), h: num(m.h), vx: num(m.vx), vz: num(m.vz), age: 0 }; k.slip = num(m.slip); k.sp = num(m.sp); k.drift = Math.sign(num(m.d)); k.driftLv = clamp(num(m.lv) | 0, 0, 3); k.boost = m.b ? .2 : 0; k.slow = m.sl ? .2 : 0; k.lap = num(m.lap); k.prog = num(m.prog); k.score = num(m.score); k.pend = num(m.pend); k.sc = SHORTS[m.sc] || null; k.maxMult = num(m.mm) || 1; if (m.fin && !k.fin) { k.fin = true; k.tFin = num(m.tf); } }
+  else if (m.t === 's' && NET.racing) { const k = karts.find(x => x.nid === m.i); if (!k || !k.remote) return; const num = v => Number.isFinite(+v) ? +v : 0; k.tg = { x: num(m.x), z: num(m.z), h: num(m.h), vx: num(m.vx), vz: num(m.vz), age: 0 }; k.slip = num(m.slip); k.sp = num(m.sp); k.drift = Math.sign(num(m.d)); k.driftLv = clamp(num(m.lv) | 0, 0, 3); k.boost = m.b ? .2 : 0; k.slow = m.sl ? .2 : 0; k.lap = num(m.lap); k.prog = num(m.prog); k.score = num(m.score); k.pend = num(m.pend); k.sc = SHORTS[m.sc] || null; k.y = clamp(num(m.y), -30, 8); k.fall = m.fl ? .5 : 0; k.maxMult = num(m.mm) || 1; if (m.fin && !k.fin) { k.fin = true; k.tFin = num(m.tf); } }
   else if (m.t === 'ev' && NET.racing) { const k = karts.find(x => x.nid === m.i); if (!k) return; const x = +m.x || 0, z = +m.z || 0;
     if (m.e === 'case') { const md = itemModel('case'); PROJ.push({ m: md, owner: k, x, z, h: +m.h || 0, t: 0, sp: clamp(+m.sp || 50, 30, 90), idx: locate(x, z, -1).i }); }
     else if (m.e === 'papers') dropPapers(x, z, k);
@@ -1641,8 +1769,8 @@ function netSetup() {
   ids.forEach((id, i) => { const r = NET.roster[id], isMe = id === NET.id, sk = SKINS.find(x => x.id === r.skin), col = sk && sk.c != null ? sk.c : SEATS[i % SEATS.length]; const k = makeKart(r.who, col, isMe, r.tier, r.chair); k.nid = id; k.name = r.n; if (!isMe) { k.remote = true; k.nm.material.map = nameTexOf(r.n, '#8ff3ec'); } else me = k; placeGrid(k, i); karts.push(k); });
 }
 function netStep(dt) {
-  for (const k of karts) { if (!k.remote) continue; const t = k.tg; if (!t) continue; t.age = Math.min(.35, t.age + dt); const px = t.x + t.vx * t.age, pz = t.z + t.vz * t.age, a = Math.min(1, dt * 12); if (Math.hypot(px - k.x, pz - k.z) > 14) { k.x = px; k.z = pz; } else { k.x += (px - k.x) * a; k.z += (pz - k.z) * a; } k.h += wrapA(t.h - k.h) * a; k.vx = t.vx; k.vz = t.vz; k.idx = locate(k.x, k.z, k.idx).i; k.wy = k.pg = groundAt(k.x, k.z, null); k.slF = 0; }
-  NET.sendT -= dt; if (NET.sendT <= 0) { NET.sendT = .1; const r = v => Math.round(v * 100) / 100, k = me; NET.send({ t: 's', x: r(k.x), z: r(k.z), h: r(k.h), vx: r(k.vx), vz: r(k.vz), slip: r(k.slip), sp: r(k.sp), d: k.drift, lv: k.driftLv, b: k.boost > 0 ? 1 : 0, sl: k.slow > 0 ? 1 : 0, lap: k.lap, prog: r(k.prog), score: Math.round(k.score), pend: Math.round(k.pend), sc: SHORTS.indexOf(k.sc), mm: k.maxMult, fin: k.fin ? 1 : 0, tf: r(k.tFin || 0) }); }
+  for (const k of karts) { if (!k.remote) continue; const t = k.tg; if (!t) continue; t.age = Math.min(.35, t.age + dt); const px = t.x + t.vx * t.age, pz = t.z + t.vz * t.age, a = Math.min(1, dt * 12); if (Math.hypot(px - k.x, pz - k.z) > 14) { k.x = px; k.z = pz; } else { k.x += (px - k.x) * a; k.z += (pz - k.z) * a; } k.h += wrapA(t.h - k.h) * a; k.vx = t.vx; k.vz = t.vz; k.idx = locate(k.x, k.z, k.idx).i; k.pg = groundAt(k.x, k.z, null); k.wy = k.pg + k.y; k.slF = 0; }
+  NET.sendT -= dt; if (NET.sendT <= 0) { NET.sendT = .1; const r = v => Math.round(v * 100) / 100, k = me; NET.send({ t: 's', x: r(k.x), z: r(k.z), h: r(k.h), vx: r(k.vx), vz: r(k.vz), slip: r(k.slip), sp: r(k.sp), d: k.drift, lv: k.driftLv, b: k.boost > 0 ? 1 : 0, sl: k.slow > 0 ? 1 : 0, lap: k.lap, prog: r(k.prog), score: Math.round(k.score), pend: Math.round(k.pend), sc: SHORTS.indexOf(k.sc), mm: k.maxMult, y: r(k.y), fl: k.fall > 0 ? 1 : 0, fin: k.fin ? 1 : 0, tf: r(k.tFin || 0) }); }
 }
 
 // ───────── 賽事 ─────────
@@ -1667,7 +1795,7 @@ let rankPrev = 0, rankSayT = 0;
 function updRanks() { const road = [...karts].sort((a, b) => (b.fin ? 1e9 - b.tFin : b.prog) - (a.fin ? 1e9 - a.tFin : a.prog)); road.forEach((k, i) => k.place = i + 1);
   const s = [...karts].sort((a, b) => b.score + b.pend - a.score - a.pend || a.place - b.place); s.forEach((k, i) => k.rank = i + 1);   // 名次看甩尾分數
   if (me && state === 'race') { const now = performance.now(); if (rankPrev && me.place !== rankPrev && now - rankSayT > 4000) { if (me.place === 1) { sayLow('領先'); rankSayT = now; } else if (rankPrev === 1) { sayLow('被超車了'); rankSayT = now; } } rankPrev = me.place; } else rankPrev = 0; }
-function startRace() { if (!cloudDone) { cloudReady.then(startRace); return; } unlock(); $('menu').hidden = true; $('endO').hidden = true; setupRace(); document.documentElement.classList.add('playing'); resize(); for (const id of ['pos', 'lapb', 'clock', 'mini', 'spd', 'sys', 'score', 'combo', 'nrg', 'itembox']) $(id).hidden = false; $('stick').hidden = !touch; $('drift').hidden = $('brake').hidden = !touch; state = 'countdown'; stT = 3.9; gasEarly = 99; paused = false; updRanks(); say('三'); }
+function startRace() { if (!cloudDone) { cloudReady.then(startRace); return; } unlock(); $('menu').hidden = true; $('endO').hidden = true; setupRace(); document.documentElement.classList.add('playing'); resize(); for (const id of ['pos', 'lapb', 'clock', 'mini', 'spd', 'sys', 'score', 'combo', 'nrg', 'itembox']) $(id).hidden = false; $('stick').hidden = !touch; $('drift').hidden = $('jump').hidden = !touch; $('coinHud').hidden = false; jumpQ = false; state = 'countdown'; stT = 3.9; gasEarly = 99; paused = false; updRanks(); say('三'); }
 function finishKart(k) { if (k.fin) return; if (k.drift !== 0) endDrift(k, false); bankDrift(k); k.fin = true; k.tFin = NET.racing && NET.goAt ? Math.max(raceT, (Date.now() - NET.goAt) / 1000) : raceT; if (k === me) { SFX.fin(); banner('FINISH!', '第 ' + k.place + ' 個衝線', 2400); say('完賽'); finT = 3.5; state = 'finishing'; } }
 function fmt(t) { const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + s.toFixed(2).padStart(5, '0'); }
 const FIN_PTS = [5000, 3600, 2600, 1900, 1300, 900, 500, 200];   // 衝線順序加分（3 圈基準）
@@ -1696,7 +1824,7 @@ const SKINS = [{ id: 'def', n: '原廠色', d: '椅子原本的顏色', c: null,
   { id: 'magenta', n: '紫紅', d: '亮面烤漆', c: 0x8a1466, p: 3000 },
   { id: 'mint', n: '薄荷綠', d: '烤漆', c: 0x3de0b0, p: 1500 }, { id: 'sakura', n: '櫻花粉', d: '烤漆', c: 0xff9ccf, p: 1500 }, { id: 'violet', n: '夢幻紫', d: '烤漆', c: 0xb06bff, p: 2000 }, { id: 'ink', n: '黑曜', d: '烤漆', c: 0x1b1b24, p: 2000 }, { id: 'flame', n: '火焰橘', d: '烤漆', c: 0xff4a1a, p: 2500 }];
 const TITLES = [[0, '實習生'], [500, '助理'], [1500, '專員'], [3500, '組長'], [7000, '經理'], [14000, '總監'], [30000, '老闆']];
-const MPOOL = [{ id: 'dsum', n: '累計甩尾 60,000 分', t: 60000, r: 150, f: 'drift' }, { id: 'race3', n: '完賽 3 場', t: 3, r: 120, f: 'races' }, { id: 'pod2', n: '拿下 2 次前三名', t: 2, r: 150, f: 'pods' }, { id: 'x5', n: '打出 3 次 x5 甩尾', t: 3, r: 150, f: 'x5' }, { id: 'wall', n: '貼牆甩尾累計 15 秒', t: 15, r: 120, f: 'wallS' }, { id: 'win1', n: '拿下 1 次冠軍', t: 1, r: 200, f: 'wins' }];
+const MPOOL = [{ id: 'dsum', n: '累計甩尾 60,000 分', t: 60000, r: 150, f: 'drift' }, { id: 'race3', n: '完賽 3 場', t: 3, r: 120, f: 'races' }, { id: 'pod2', n: '拿下 2 次前三名', t: 2, r: 150, f: 'pods' }, { id: 'x5', n: '打出 3 次 x5 甩尾', t: 3, r: 150, f: 'x5' }, { id: 'wall', n: '貼邊甩尾累計 15 秒', t: 15, r: 120, f: 'wallS' }, { id: 'win1', n: '拿下 1 次冠軍', t: 1, r: 200, f: 'wins' }];
 let SAVE = { coins: 0, stars: {}, up: {}, stock: {}, start: '', skins: ['def'], skin: 'def', chairs: [], chair: '', st: { races: 0, wins: 0, hits: 0, earned: 0, best: 0, drift: 0 }, m: { d: '', p: {}, done: {} }, dw: '', hist: [], v: 0, who: '' };
 try { const j = JSON.parse(localStorage.getItem(SAVE_KEY) || localStorage.getItem('kartSaveV1') || 'null'); if (j && typeof j === 'object') SAVE = Object.assign(SAVE, j); } catch (e) {}
 const fixSave = () => { SAVE.st = Object.assign({ races: 0, wins: 0, hits: 0, earned: 0, best: 0, drift: 0 }, SAVE.st);
@@ -1728,11 +1856,11 @@ const todayKey = () => { const d = new Date(); return d.getFullYear() + '-' + (d
 function dailyMissions() { const key = todayKey(); if (SAVE.m.d !== key) SAVE.m = { d: key, p: {}, done: {} }; let h = 7; for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0; const pool = [...MPOOL], out = []; for (let i = 0; i < 3; i++) { h = (h * 1103515245 + 12345) >>> 0; out.push(pool.splice(h % pool.length, 1)[0]); } return out; }
 const lvOf = id => Math.min(MAXLV, SAVE.up[id] || 0);
 const skinColor = () => { const k = SKINS.find(x => x.id === SAVE.skin); return k && SAVE.skins.includes(k.id) ? k.c : null; };
-function applyBuild(k) { for (const u of UPDEF) k[u.k] = 1 + u.sg * u.per * lvOf(u.id); k.fQ = 1; k.fH = 0; applyChair(k, CFG.chair); }
-function applyChair(k, chair) { const r = chairStat(chair); for (const key of ['fV', 'fA', 'fT', 'fQ', 'fR']) k[key] = (k[key] || 1) * (1 + r[key]); k.fH = r.fH; }
+function applyBuild(k) { for (const u of UPDEF) k[u.k] = 1 + u.sg * u.per * lvOf(u.id); k.fQ = 1; k.fH = 0; k.fE = 0; applyChair(k, CFG.chair); }
+function applyChair(k, chair) { const r = chairStat(chair); for (const key of ['fV', 'fA', 'fT', 'fQ', 'fR']) k[key] = (k[key] || 1) * (1 + r[key]); k.fH = r.fH; k.fE = r.fE; }
 const titleOf = e => { let t = TITLES[0], nx = null; for (let i = 0; i < TITLES.length; i++) if (e >= TITLES[i][0]) { t = TITLES[i]; nx = TITLES[i + 1] || null; } return { n: t[1], nx }; };
 const powerOf = () => { const up = UPDEF.reduce((a, u) => a + lvOf(u.id), 0); return 100 + up * 20 + SAVE.st.wins * 8 + Math.floor(SAVE.st.drift / 20000) + Math.max(0, SAVE.skins.length - 1) * 10 + Math.max(0, SAVE.chairs.length - BASIC_CHAIRS.length) * 20 + starSum() * 30; };
-function refreshMenu() { $('coinN').textContent = '$' + SAVE.coins; return; const t = titleOf(SAVE.st.earned); $('careerL').innerHTML = '職稱：<b style="color:var(--org)">' + t.n + '</b>　累計賺 $' + SAVE.st.earned + (t.nx ? '（再 $' + (t.nx[0] - SAVE.st.earned) + ' 升' + t.nx[1] + '）' : '（已是最高職稱）') + '　出賽 ' + SAVE.st.races + ' 場・冠軍 ' + SAVE.st.wins + ' 次<br>個人戰力 <b style="color:var(--org);font-size:16px">' + powerOf() + '</b>　<a href="#" id="recL" style="color:var(--org)">看戰績與排行</a>'; $('recL').onclick = e => { e.preventDefault(); openGarage('', 'rec'); }; }
+function refreshMenu() { $('coinN').textContent = '$' + SAVE.coins; $('cvBest').textContent = nf(SAVE.st.best || 0); return; const t = titleOf(SAVE.st.earned); $('careerL').innerHTML = '職稱：<b style="color:var(--org)">' + t.n + '</b>　累計賺 $' + SAVE.st.earned + (t.nx ? '（再 $' + (t.nx[0] - SAVE.st.earned) + ' 升' + t.nx[1] + '）' : '（已是最高職稱）') + '　出賽 ' + SAVE.st.races + ' 場・冠軍 ' + SAVE.st.wins + ' 次<br>個人戰力 <b style="color:var(--org);font-size:16px">' + powerOf() + '</b>　<a href="#" id="recL" style="color:var(--org)">看戰績與排行</a>'; $('recL').onclick = e => { e.preventDefault(); openGarage('', 'rec'); }; }
 let GT = 'chair';
 /* 商店縮圖：用同一套椅子模型畫一次存成圖片 */
 const THUMBS = {};
@@ -1768,7 +1896,7 @@ function renderGarage(msg) {
       return '<article class="cd chair-card rarity-' + rarity[0] + (on ? ' on' : '') + (own ? ' own' : '') + (!own && !afford ? ' unaffordable' : '') + '" data-chair="' + c.id + '">' +
         '<div class="card-meta"><span class="rarity-label">' + rarity[1] + '</span><span class="card-state">' + (own ? svgI('chk',12) : '') + state + '</span></div>' +
         '<div class="chair-art"><img alt="' + c.n + '立體模型" width="220" height="220" src="' + chairThumb(c.id) + '"></div>' +
-        '<div class="nm">' + c.n + '<small title="' + c.d + '">' + c.d + '</small></div>' + statBars(c.id) +
+        '<div class="nm">' + c.n + '<small title="' + c.d + '">' + c.d + '</small></div>' + statBars(c.id) + chairDiff(c.id, CFG.chair) +
         (own ? '<button class="gb ' + (on ? 'on' : 'gh2') + '" data-a="sit" data-v="' + c.id + '" type="button" aria-pressed="' + on + '">' + svgI(on ? 'chk' : 'chair',16) + (on ? '使用中' : '換上') + '</button>' :
           '<button class="gb" data-a="chair" data-v="' + c.id + '" type="button"' + (!afford ? ' disabled' : '') + '>' + svgI('coin',16) + nf(c.p) + '<small>' + (afford ? '解鎖' : '金幣不足') + '</small></button>') + '</article>';
     }).join('') + '</div>';
@@ -1795,7 +1923,7 @@ function renderGarage(msg) {
       '<div class="stats"><div>' + SAVE.st.races + '<small>出賽</small></div><div>' + SAVE.st.wins + '<small>冠軍</small></div><div>' + nf(SAVE.st.best) + '<small>單場最高甩尾</small></div><div>' + SAVE.st.earned + '<small>累計收入</small></div></div><div class="hd">最近 10 場</div>' +
       (H.length ? H.map(r => { const d = new Date(r.t); return '<div class="rowx">' + mdl(r.rank) + '<div class="nm">第 ' + r.rank + ' 名・' + nf(r.pts) + ' 分<small>' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + '・' + ['簡單', '普通', '困難'][r.diff] + '・' + r.laps + ' 圈' + (r.drift != null ? '・甩尾 ' + nf(r.drift) : '') + '</small></div><span class="coin" style="display:flex;gap:4px;align-items:center">+' + r.prize + svgI('coin', 16) + '</span></div>'; }).join('') : '<div class="rowx"><div class="nm"><small>還沒有紀錄，去跑一場吧</small></div></div>');
   } else {
-    b = '<div class="leaderboard-heading"><span class="eyebrow">OFFICE HALL OF FAME</span><h2>同事甩尾排行</h2><p>單場最高甩尾分數 · 每一次突破都值得上榜</p></div>' + (TOP && TOP.length ? podiumHTML(TOP.slice(0, 3).map(r => ({ name: r.nick, who: r.who || r.nick, score: r.best || 0, mine: r.nick === KME.name }))) + '<div class="leaderboard-list">' + TOP.slice(0, 10).map(r => '<div class="rowx leader-row' + (r.nick === KME.name ? ' me2' : '') + '">' + mdl(r.rank) + avatarHTML(r.who || r.nick) + '<div class="nm">' + uiText(r.nick) + (r.nick === KME.name ? '<em class="you">你</em>' : '') + '<small>' + titleOf(r.earned).n + '・出賽 ' + r.races + '・冠軍 ' + r.wins + '・戰力 ' + r.power + '</small></div><span class="coin num">' + nf(r.best || 0) + '<small>最高甩尾</small></span></div>').join('') + '</div>' : '<div class="empty-board">' + svgI('trophy', 44) + '<b>' + (TOP ? '第一個紀錄，等你來寫。' : '排行讀取中…') + '</b></div>');
+    b = '<div class="leaderboard-heading"><span class="eyebrow">OFFICE HALL OF FAME</span><h2>同事甩尾排行</h2><p>單場最高甩尾分數 · 每一次突破都值得上榜</p></div>' + (TOP && TOP.length ? podiumHTML(TOP.slice(0, 3).map(r => ({ name: r.nick, who: r.who || r.nick, score: r.best || 0, mine: r.nick === KME.name }))) + '<div class="leaderboard-list">' + TOP.slice(0, 10).map(r => '<div class="rowx leader-row' + (r.nick === KME.name ? ' me2' : '') + '">' + mdl(r.rank) + avatarHTML(r.who || r.nick) + '<div class="nm">' + uiText(r.nick) + (r.nick === KME.name ? '<em class="you">你</em>' : '') + '<small>' + titleOf(r.earned).n + '・' + chairOf(r.chair).n + '・出賽 ' + r.races + '・冠軍 ' + r.wins + '・戰力 ' + r.power + '</small></div><span class="coin num">' + nf(r.best || 0) + '<small>最高甩尾</small></span></div>').join('') + '</div>' : '<div class="empty-board">' + svgI('trophy', 44) + '<b>' + (TOP ? '第一個紀錄，等你來寫。' : '排行讀取中…') + '</b></div>');
   }
   $('garC').innerHTML = '<div class="gh"><div class="tt">' + svgI('wrench', 26) + '車庫 <small>GARAGE / CLUB</small></div><div class="chip c">' + svgI('coin', 20) + SAVE.coins + '<small style="font-size:10px;opacity:.8">遊戲幣</small></div><div class="chip p">' + svgI('spd', 20) + pw + '</div><div class="chip">' + t.n + '</div></div>' +
     '<div class="tabs">' + TABS.map(x => '<button class="tab' + (GT === x[0] ? ' on' : '') + '" data-tab="' + x[0] + '" type="button">' + svgI(x[2], 18, '#fff') + x[1] + '</button>').join('') + '</div>' +
@@ -1817,52 +1945,27 @@ $('garO').addEventListener('click', e => {
   persist(); refreshMenu(); const bd = $('gbody'), y = bd ? bd.scrollTop : 0; renderGarage(msg); if ($('gbody')) $('gbody').scrollTop = y;
 });
 if (refundItems()) persist(); refreshMenu(); fillIcons(); cloudSync();
-// ───────── 大廳展示台：旋轉展示每個人的椅子裝備與戰績 ─────────
-const SH = { r: null, sc: null, cam: null, k: null, key: '', idx: 0, ang: 0, list: [] };
-function showList() {
-  const me0 = { nick: KME.name || '我', mine: true, who: CFG.who, skin: SAVE.skin, chair: CFG.chair, up: UPDEF.map(u => lvOf(u.id)), races: SAVE.st.races, wins: SAVE.st.wins, best: SAVE.st.best, earned: SAVE.st.earned, power: powerOf(), last: (SAVE.hist || [])[0] || null };
-  return [me0].concat((TOP || []).filter(r => r.nick !== KME.name).map(r => Object.assign({ mine: false }, r)));
+// ───────── 封面：辦公椅停在跑道上慢慢轉，背後是彩虹與多元宇宙（不放任何人物）─────────
+const SH = { idx: 0, key: '' };
+const COVER = { k: null, key: '', i: (Math.round(TR.N * .52) - 13 + TR.N) % TR.N, x: 0, z: 0, pg: 0 };
+function coverBuild() {
+  const tier = tierOf(UPDEF.reduce((a, u) => a + lvOf(u.id), 0)), col = skinColor() != null ? skinColor() : chairOf(CFG.chair).c, key = [CFG.chair, col, tier].join('|');
+  if (key === COVER.key) return; COVER.key = key;
+  const old = COVER.k; if (old) { scene.remove(old.g, old.shadow); for (const g of old.own || []) g.dispose(); old.spr.geometry.dispose(); old.shadow.geometry.dispose(); }
+  const k = COVER.k = makeKart('透明人', col, true, tier, CFG.chair); k.spr.visible = false; k.nm.visible = false; k.g.scale.setScalar(1.75); k.shadow.scale.setScalar(1.75);
 }
-function showInit() {
-  if (SH.r) return true;
-  try { SH.r = new THREE.WebGLRenderer({ canvas: $('showC'), antialias: true, alpha: true }); } catch (e) { return false; }
-  SH.r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); SH.r.setSize(360, 250, false);
-  SH.sc = new THREE.Scene(); SH.cam = new THREE.PerspectiveCamera(36, 360 / 250, .5, 60); SH.cam.position.set(0, 3.5, 8.3); SH.cam.lookAt(0, 1.55, 0);
-  SH.sc.add(new THREE.HemisphereLight(0xfff4e2, 0x8a6a4a, 1.0)); const dl = new THREE.DirectionalLight(0xffe2b0, .9); dl.position.set(4, 8, 6); SH.sc.add(dl);
-  const base = mk(new THREE.CylinderGeometry(2.9, 3.1, .3, 28), lam(0xd9a96c)); base.position.y = -.15; SH.sc.add(base);
-  { const put = (w, h, d, m, x, y, z, ry) => { const o = mk(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.y = ry || 0; SH.sc.add(o); }; const wall = new THREE.MeshLambertMaterial({ map: cubTex }); put(8.4, 3.4, .2, wall, 0, 1.4, -5.2); put(8.4, .16, .3, lam(0x7a6650), 0, 3.16, -5.2); put(.2, 3.4, 3.4, wall, -4.2, 1.4, -3.6); put(3.4, .16, 1.5, lam(0xe9cfa0), 2.7, 1.25, -4.2); put(.14, 1.5, 1.3, lam(0x6b5a48), 4.2, .5, -4.2); put(1.35, .85, .1, propMats.mon, 2.5, 1.95, -4.4, -.18); put(.12, .3, .12, propMats.dk, 2.5, 1.45, -4.4); put(.42, .5, .42, lam(0xffffff), 3.7, 1.58, -3.9); put(1.15, .85, .06, propMats.board, -2.4, 2.2, -5.05); put(.9, 1.0, .9, lam(0xc47a4a), -3.4, .35, -3.4); for (let i = 0; i < 3; i++) { const l = mk(new THREE.SphereGeometry(.62 - i * .1, 10, 8), propMats.gr); l.position.set(-3.4 + Math.sin(i * 2) * .2, 1.2 + i * .45, -3.4); SH.sc.add(l); } put(9, .2, 8, lam(0x8f877d), 0, -.42, -1.6); }
-  const ring = mk(new THREE.TorusGeometry(2.8, .09, 8, 40), bas(0x35e6e0)); ring.rotation.x = Math.PI / 2; ring.position.y = .02; SH.sc.add(ring);
-  return true;
+function coverRender() {
+  coverBuild(); const k = COVER.k, i = COVER.i, tx = TR.tx[i], tz = TR.tz[i], x = TR.px[i], z = TR.pz[i], y = TR.hy[i], t = performance.now() / 1000;
+  COVER.x = x; COVER.z = z; COVER.pg = y;
+  for (const r of karts) { r.g.visible = false; r.shadow.visible = false; }
+  k.g.visible = k.shadow.visible = true; k.g.position.set(x, y, z); k.body.rotation.y = Math.atan2(-tx, -tz) + .55 + Math.sin(t * .45) * .85;
+  k.shadow.position.set(x, y + .08, z);
+  const w = renderer.domElement.clientWidth || innerWidth, h = renderer.domElement.clientHeight || innerHeight, tall = w < h;
+  camera.fov = tall ? 62 : 48; camera.position.set(x - tx * (tall ? 15 : 12.5), y + 5.6, z - tz * (tall ? 15 : 12.5)); camera.lookAt(x + tx * 6, y + 2.3, z + tz * 6);
+  camera.setViewOffset(w, h, tall ? 0 : -w * .035, tall ? h * .1 : 0, w, h); camera.updateProjectionMatrix();
+  $('fxv').style.opacity = 0;
+  skyStep(); renderer.render(scene, camera);
 }
-function showBuild(e) {
-  if (SH.k) { SH.sc.remove(SH.k.g); SH.k = null; }
-  const sk = SKINS.find(x => x.id === e.skin), col = sk && sk.c != null ? sk.c : chairOf(e.chair).c;
-  const nm = LOCAL_NAMES.includes(e.who) ? e.who : (LOCAL_NAMES.includes(e.nick) ? e.nick : '透明人'), k = makeKart(nm, col, false, tierOf((e.up || []).reduce((a, v) => a + v, 0)), e.chair);
-  scene.remove(k.g); scene.remove(k.shadow); k.nm.visible = false; k.g.scale.setScalar(1.35); SH.sc.add(k.g); SH.k = k;
-}
-function showInfo(e) {
-  const t = titleOf(e.earned || 0), sk = SKINS.find(x => x.id === e.skin);
-  $('shInfo').innerHTML = '<div class="sn">' + e.nick + (e.mine ? '（你）' : '') + '</div><div class="ss">' + t.n + '・第 ' + (SH.idx + 1) + ' / ' + SH.list.length + ' 位' + (e.mine ? '' : '・按 ◀ ▶ 切換') + '</div>' +
-    '<div class="chip p" style="align-self:flex-start">' + svgI('spd', 20) + '戰力 ' + e.power + '</div>' +
-    (e.mine ? '<div class="ss"><b>' + chairOf(CFG.chair).n + '</b></div>' + statBars(CFG.chair) : '<div class="eq">' + UPDEF.map((u, i) => { const lv = e.up[i] || 0; return svgI(UPICON[u.id], 18) + '<span class="seg">' + [0, 1, 2, 3, 4].map(j => '<i class="' + (j < Math.ceil(lv / 4) ? 'f' : '') + '"></i>').join('') + '</span><span>' + u.n + ' Lv.' + lv + '</span>'; }).join('') + '</div>') + '<div class="ss">外型：' + TIERS[tierOf((e.up || []).reduce((a, v) => a + v, 0))][1] + '　塗裝：' + (sk ? sk.n : '預設') + '</div>' +
-    '<div class="stats" style="margin-top:2px;grid-template-columns:repeat(3,1fr)"><div>' + e.races + '<small>出賽</small></div><div>' + e.wins + '<small>冠軍</small></div><div>' + nf(e.best || 0) + '<small>最高甩尾</small></div></div>' +
-    (e.last ? '<div class="ss">最近一場：第 ' + e.last.rank + ' 名・' + nf(e.last.pts) + ' 分</div>' : '');
-}
-function showLoop(t) {
-  requestAnimationFrame(showLoop);
-  if ($('menu').hidden || !$('garO').hidden || !showInit()) return;
-  SH.list = showList(); if (SH.idx >= SH.list.length) SH.idx = 0;
-  const e = SH.list[SH.idx], key = [e.nick, e.who, e.skin, e.best, e.up.join(), e.power, e.races, SH.list.length, SH.idx].join('|');
-  if (key !== SH.key) { SH.key = key; showBuild(e); showInfo(e); }
-  const k = SH.k; if (!k) return;
-  SH.ang += .012; k.body.rotation.y = SH.ang; const toCam = Math.atan2(SH.cam.position.x, SH.cam.position.z), rel = wrapA(SH.ang - toCam), col = ((Math.round(rel / (Math.PI * 2) * ANGLES) + ANGLES) % ANGLES) / ANGLES;
-  k.spr.material.map.offset.x = col; k.spr.rotation.set(0, toCam, 0); for (const w of k.wheels) w.rotation.x = 0;
-  const sw = Math.max(1, $('showC').clientWidth), sh = Math.max(1, $('showC').clientHeight); if (SH.w !== sw || SH.h !== sh) { SH.w = sw; SH.h = sh; SH.r.setSize(sw, sh, false); SH.cam.aspect = sw / sh; SH.cam.updateProjectionMatrix(); }
-  SH.r.render(SH.sc, SH.cam);
-}
-$('shPrev').onclick = () => { SH.idx = (SH.idx + SH.list.length - 1) % SH.list.length; };
-$('shNext').onclick = () => { SH.idx = (SH.idx + 1) % SH.list.length; };
-requestAnimationFrame(showLoop);
 function endRace() {
   state = 'over'; document.documentElement.classList.remove('playing'); engine(false, 0);
   for (const k of karts) if (!k.remote) { if (k.drift !== 0) endDrift(k, false); bankDrift(k); }
@@ -1881,17 +1984,19 @@ function endRace() {
   const had = starsOf(STAGE_I), got = online || !me.fin || mine > 3 || !unlocked(STAGE_I) ? 0 : mine > 1 ? 1 : CFG.diff >= 1 && myRow.drift >= starGoal(CFG.laps) ? 3 : 2, wasOpen = STAGE_I + 1 < STAGES.length && unlocked(STAGE_I + 1);
   if (got > had) { SAVE.stars[STAGE.id] = got; pl.push(['新獲得 ' + (got - had) + ' 顆星', (got - had) * (150 + STAGE_I * 40)]); }
   const opened = STAGE_I + 1 < STAGES.length && !wasOpen && unlocked(STAGE_I + 1);
-  const record = myRow.drift > SAVE.st.best, prize = pl.reduce((a, l) => a + l[1], 0), oldT = titleOf(SAVE.st.earned).n; SAVE.coins += prize; SAVE.st.earned += prize; SAVE.hist = [{ t: Date.now(), rank: mine, pts: myRow.pts, drift: myRow.drift, hits: 0, prize, diff: CFG.diff, laps: CFG.laps }].concat(SAVE.hist || []).slice(0, 30); SAVE.st.races++; SAVE.st.drift += myRow.drift; if (record) SAVE.st.best = myRow.drift; if (mine === 1) SAVE.st.wins++; persist(); refreshMenu();
-  const newT = titleOf(SAVE.st.earned).n, przH = '<div class="prz">' + pl.map(l => '<div><span>' + l[0] + '</span><span>$' + l[1] + '</span></div>').join('') + '<div class="tot"><span>本場獎金（可到車庫升級、換塗裝）</span><span>+$' + prize + '</span></div>' + (newT !== oldT ? '<div style="color:var(--mag)"><span>升職了！新職稱</span><span>' + newT + '</span></div>' : '') + '</div>';
+  if (me.coinN) pl.push(['沿路金幣 ×' + me.coinN, me.coinN * COIN_V]);
+  if (me.falls) pl.push(['掉落 ' + me.falls + ' 次', -me.falls * FALL_COST]);
+  const record = myRow.drift > SAVE.st.best, prize = Math.max(0, pl.reduce((a, l) => a + l[1], 0)), oldT = titleOf(SAVE.st.earned).n; SAVE.coins += prize; SAVE.st.earned += prize; SAVE.hist = [{ t: Date.now(), rank: mine, pts: myRow.pts, drift: myRow.drift, hits: 0, prize, diff: CFG.diff, laps: CFG.laps }].concat(SAVE.hist || []).slice(0, 30); SAVE.st.races++; SAVE.st.drift += myRow.drift; if (record) SAVE.st.best = myRow.drift; if (mine === 1) SAVE.st.wins++; persist(); refreshMenu();
+  const newT = titleOf(SAVE.st.earned).n, przH = '<div class="prz">' + pl.map(l => '<div><span>' + l[0] + '</span><span>' + (l[1] < 0 ? '−$' + -l[1] : '$' + l[1]) + '</span></div>').join('') + '<div class="tot"><span>本場獎金（可到車庫升級、換塗裝）</span><span>+$' + prize + '</span></div>' + (newT !== oldT ? '<div style="color:var(--mag)"><span>升職了！新職稱</span><span>' + newT + '</span></div>' : '') + '</div>';
   const resultWho = k => online && NET.roster[k.nid] ? NET.roster[k.nid].who : k === me ? CFG.who : k.name;
-  $('endC').innerHTML = '<header class="result-head"><div><span class="eyebrow">' + (online ? 'MULTIPLAYER' : 'SOLO RACE') + ' / RACE COMPLETE</span><h1>' + (mine === 1 ? '甩尾王，就是你！' : mine <= 3 ? '登上頒獎台！' : '每一個彎，都是突破。') + '</h1><p>第 ' + mine + ' / ' + board.length + ' 名 · 最高 x' + me.maxMult + ' 倍 · 貼牆甩尾 ' + me.wallS.toFixed(1) + ' 秒' + (record ? '<b class="record-tag">刷新個人最高甩尾</b>' : '') + '</p></div><div class="result-score"><small>你的總分</small><strong class="num">' + nf(myRow.pts) + '</strong><span>POINTS</span></div></header>' +
+  $('endC').innerHTML = '<header class="result-head"><div><span class="eyebrow">' + (online ? 'MULTIPLAYER' : 'SOLO RACE') + ' / RACE COMPLETE</span><h1>' + (mine === 1 ? '甩尾王，就是你！' : mine <= 3 ? '登上頒獎台！' : '每一個彎，都是突破。') + '</h1><p>第 ' + mine + ' / ' + board.length + ' 名 · 最高 x' + me.maxMult + ' 倍 · 貼邊甩尾 ' + me.wallS.toFixed(1) + ' 秒' + (record ? '<b class="record-tag">刷新個人最高甩尾</b>' : '') + '</p></div><div class="result-score"><small>你的總分</small><strong class="num">' + nf(myRow.pts) + '</strong><span>POINTS</span></div></header>' +
     '<div class="result-body"><section class="result-rank">' + podiumHTML(board.slice(0, 3).map(r => ({ name: r.k.name, who: resultWho(r.k), score: r.pts, mine: r.k === me }))) + '<div class="board-label"><b>最終排名</b><span>甩尾 ＋ 衝線加分</span></div><div class="result-list" tabindex="0" aria-label="完整完賽排名"><table class="rk"><thead><tr><th scope="col">名次 / 車手</th><th scope="col">甩尾</th><th scope="col">衝線 / 加分</th><th scope="col">總分</th></tr></thead><tbody>' + board.map((r, i) => '<tr class="' + (r.k === me ? 'me' : '') + '"><td><div class="racer-cell">' + mdl(i + 1) + avatarHTML(resultWho(r.k)) + '<span>' + uiText(r.k.name) + (r.k === me ? '<em class="you">你</em>' : '') + (r.k === king ? ' ' + svgI('crown', 16) : '') + '</span></div></td><td>' + nf(r.drift) + '</td><td><b>' + (r.est ? '≈ ' : '') + fmt(r.t) + '</b><small>+' + nf(r.bonus) + '</small></td><td class="num">' + nf(r.pts) + '</td></tr>').join('') + '</tbody></table></div></section><aside class="result-rewards"><span class="eyebrow">RACE REWARDS</span><h2>' + svgI('coin', 24) + '本場收穫</h2><div class="reward-total num">+' + nf(prize) + '<small>遊戲幣</small></div>' + przH + '<p class="reward-tip">把獎金帶回車庫，升級下一場的表現。</p></aside></div>' +
     '<footer class="screen-foot"><span class="finish-note">下一個彎，繼續刷新紀錄。</span><button class="pill" id="menuB" type="button">回選單</button><button class="pill" id="garB2" type="button">' + svgI('wrench', 18) + '車庫</button><button class="go" id="againB" type="button">再來一場</button></footer>';
   paintAvatars($('endC'));
   if (!online) { const nextOk = STAGE_I + 1 < STAGES.length && unlocked(STAGE_I + 1), tip = got === 0 ? '前三名可得 ★ 並解鎖下一關' : got === 1 ? '拿冠軍可得 ★★' : got === 2 ? '★★★：普通以上難度奪冠，且甩尾 ' + nf(starGoal(CFG.laps)) + ' 分' : '本關三星達成';
     const fn = $('endC').querySelector('.finish-note'); if (fn) { fn.className = 'finish-note stage-result' + (opened ? ' new-stage' : ''); fn.innerHTML = '<span class="result-stamps" aria-label="本場獲得 ' + got + ' 顆星">' + [0,1,2].map(i => '<i class="' + (i < got ? 'earned' : '') + '">' + svgI('star',21) + '</i>').join('') + '</span><span><b>第 ' + (STAGE_I + 1) + ' 關 ' + STAGE.n + '</b><small>' + (opened ? '<em>新關卡解鎖</em> ' + STAGES[STAGE_I + 1].n : tip) + '</small></span>'; }
     if (nextOk && fn) { const nb = document.createElement('button'); nb.type = 'button'; nb.id = 'nextB'; nb.className = 'pill' + (opened ? ' on' : ''); nb.innerHTML = svgI('route',18) + (opened ? '前往新關卡' : '下一關'); nb.onclick = () => goStage(STAGE_I + 1); fn.parentNode.insertBefore(nb, $('menuB')); } }
-  $('endO').hidden = false; const myTr = $('endC').querySelector('tr.me'), rl = $('endC').querySelector('.result-list'); if (myTr && rl) rl.scrollTop = Math.max(0, myTr.offsetTop - rl.clientHeight + myTr.offsetHeight + 2); for (const id of ['pos', 'lapb', 'clock', 'mini', 'spd', 'sys', 'stick', 'drift', 'brake', 'score', 'combo', 'nrg', 'itembox']) $(id).hidden = true;
+  $('endO').hidden = false; const myTr = $('endC').querySelector('tr.me'), rl = $('endC').querySelector('.result-list'); if (myTr && rl) rl.scrollTop = Math.max(0, myTr.offsetTop - rl.clientHeight + myTr.offsetHeight + 2); for (const id of ['pos', 'lapb', 'clock', 'mini', 'spd', 'sys', 'stick', 'drift', 'jump', 'coinHud', 'score', 'combo', 'nrg', 'itembox']) $(id).hidden = true;
   $('garB2').onclick = () => { netLeave(); $('endO').hidden = true; $('menu').hidden = false; state = 'menu'; openGarage(); }; if (online) $('againB').textContent = '回房間'; $('againB').onclick = () => { if (!online) { startRace(); return; } if (NET.ws && NET.host) { NET.send({ t: 'open' }); NET.msg = '大家按「回房間」後就能再開跑'; } else if (NET.ws) NET.msg = '等房主開跑'; netShow(); }; $('menuB').onclick = () => { netLeave(); $('endO').hidden = true; $('menu').hidden = false; state = 'menu'; };
 }
 let camRoll = 0, camWY = 0, bnTimer = 0, toastTimer = 0, camShake = 0, camH = 0, camSp = 0;
@@ -1905,10 +2010,10 @@ function sim(dt) {
   if (state === 'countdown') {
     const before = Math.ceil(stT - .9); stT -= dt; const c = Math.ceil(stT - .9);
     if (c !== before && c > 0 && c <= 3) { SFX.beep(); say(['', '一', '二', '三'][c]); }
-    if (stT > .9) banner(String(Math.max(1, Math.ceil(stT - .9))), '準備起跑', 0);
+    if (stT > .9) banner(String(Math.max(1, Math.ceil(stT - .9))), '椅子自動前進・甩尾衝出路緣會掉下去', 0);
     if (stT <= .9) { $('banner').classList.remove('on'); state = 'race'; NET.goAt = Date.now(); SFX.go(); banner('GO!', '', 700); say('出發');
-      // 起跑加速：倒數最後 0.5 秒內按油門
-      const gas = (keys.KeyW || keys.ArrowUp || keys.Space || touch || hold.drift); if (gasEarly < 99 && gasEarly > .9 && gasEarly < 1.5) { me.boost = 1.2; toast('ROCKET START!'); } else if (gasEarly < 99 && gasEarly >= 1.5) { me.spin = .6; toast('起跑打滑'); } void gas;
+      // 起跑加速：倒數最後 0.5 秒內按甩尾鍵
+      if (gasEarly < 99 && gasEarly > .9 && gasEarly < 1.5) { me.boost = 1.2; toast('ROCKET START!'); } else if (gasEarly < 99 && gasEarly >= 1.5) { me.spin = .6; toast('起跑打滑'); } jumpQ = false;
       for (const k of karts) if (k.ai) k.boost = Math.random() < .35 ? 1 : 0; }
     for (const k of karts) { k.vx = k.vz = 0; k.sp = 0; }
     if (NET.racing) netStep(dt);
@@ -1921,10 +2026,11 @@ function sim(dt) {
     for (const k of karts) {
       if (k.remote) continue;
       const inp = k === me && !k.fin && !k.ai ? readMe() : (k.fin ? { st: 0, gas: false, brake: false, drift: false } : aiInput(k, dt));
+      if (k.fin) inp.jump = false;
       if (k === me && k.fin) { const a = aiInput(Object.assign(k, { ai: k.ai || { vm: .9, lane: 0, ph: 0, stuck: 0, vmul: 1, sk: 1 } }), dt); inp.st = a.st; inp.gas = a.gas; inp.brake = a.brake; k.ai = null; }
       stepKart(k, inp, dt); if (!k.fin && k.prog >= CFG.laps * TR.L) finishKart(k);
     }
-    kartBumps(); stepField(dt);
+    kartBumps(); stepField(dt); stepCoins();
     if (NET.racing && karts.some(k => k.fin)) { NET.endT += dt; if (NET.endT > 30) { endRace(); return; } }   // 有人衝線後最多再等 30 秒
     if (state === 'finishing') { finT -= dt; if (finT <= 0 && (!NET.racing || karts.every(k => k.fin))) endRace(); else if (NET.racing && finT <= 0) banner('等待其他人', '最多 ' + Math.max(0, Math.ceil(30 - NET.endT)) + ' 秒', 0); }
     // 全員完賽也結束
@@ -1957,8 +2063,15 @@ function driftFx(k) {
 const ORD = ['st', 'nd', 'rd', 'th', 'th', 'th', 'th', 'th'];
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
 let fxClock = 0;
+function skyStep() {
+  drawCoins(); dome.position.copy(camera.position);
+  const t = performance.now() / 1000; BALLOONS.forEach((b, i) => { b.position.y = b.userData.y + Math.sin(t * .5 + i * 1.7) * 1.8; });
+  const f = state === 'menu' || !me ? COVER : me, fx = f.x, fz = f.z, fy = f.pg || 0; sun.target.position.set(fx, fy, fz); sun.position.copy(sun.target.position).addScaledVector(LIGHTDIR, 110);
+}
 function render(dt) {
-  if (!me) { camera.position.set(0, 50, 0); camera.lookAt(0, 0, 60); renderer.render(scene, camera); return; }
+  if (state === 'menu' || !me) { coverRender(); return; }
+  if (camera.view && camera.view.enabled) camera.clearViewOffset();
+  if (COVER.k) COVER.k.g.visible = COVER.k.shadow.visible = false;
   fxClock = Math.min(fxClock + dt, STEP * 2); const emit = fxClock >= STEP - 1e-4; if (emit) fxClock -= STEP;
   // 車
   for (const k of karts) {
@@ -1966,29 +2079,30 @@ function render(dt) {
     k.g.position.set(k.x, k.wy, k.z); k.body.rotation.order = 'YXZ'; k.body.rotation.y = k.h + k.slip; k.pitch += (Math.atan(k.slF) - k.pitch) * ease(9, dt); k.body.rotation.x = -k.pitch; k.g.rotation.y = 0;
     const toCam = Math.atan2(camera.position.x - k.x, camera.position.z - k.z), rel = wrapA(k.h + k.slip - toCam), col = ((Math.round(rel / (Math.PI * 2) * ANGLES) + ANGLES) % ANGLES) / ANGLES;
     k.spr.material.map.offset.x = col; k.spr.rotation.set(0, toCam, 0);
-    const slide = k.drift !== 0 ? k.drift * -.2 : k.steer * -.07; k.body.rotation.z = slide; k.spr.rotation.z = slide * .75;
+    const slide = k.fall > 0 ? (1.25 - k.fall) * 4.5 * k.driftSign : k.drift !== 0 ? k.drift * -.2 : k.steer * -.07; k.body.rotation.z = slide; k.spr.rotation.z = slide * .75;
     k.body.position.y = k.spin > 0 ? Math.abs(Math.sin(k.spin * 9)) * .5 : 0; k.spr.position.y = 1.42 + k.body.position.y;
     for (const w of k.wheels) w.rotation.x += k.sp * dt * 2.5;
     k.shadow.position.set(k.x, k.pg + .08, k.z); k.shadow.rotation.order = 'YXZ'; k.shadow.rotation.set(-Math.PI / 2 - Math.atan(k.slF), k.h + k.slip, 0);
     { const d = Math.hypot(k.x - camera.position.x, k.z - camera.position.z); k.nm.visible = !k.isMe && d < 30 && d > 6.5; }
     // 漂移火花／加速火焰
-    if (k.drift !== 0 && fxOn) driftFx(k);
-    if (dt > 0) skidMarks(k);
+    if (k.drift !== 0 && !k.air && fxOn) driftFx(k);
+    if (dt > 0) { if (k.air) k.skid = null; else skidMarks(k); }
+    k.shadow.material.opacity = k.fall > 0 ? 0 : clamp(1 - k.y * .22, .35, 1);
     if (k.boost > 0 && fxOn && Math.random() < .8) spawnSpark(k.x - Math.sin(k.h) * 1.6, .8, k.z - Math.cos(k.h) * 1.6, 0xffb02a, .6);
     k.spr.material.color.setHex(k.spin > 0 || k.slow > 0 ? 0xffb0b0 : 0xffffff);
     if (k.slow > 0 && fxOn && Math.random() < .3) spawnSpark(k.x, 3.2, k.z, 0xffd23f, 1);
   }
   for (let i = FX.length - 1; i >= 0; i--) { const f = FX[i]; f.t += dt; f.s.position.x += f.vx * dt; f.s.position.y += f.vy * dt; f.s.position.z += f.vz * dt; f.s.material.opacity = (f.a || 1) * (f.pop ? 1 - clamp((f.t / f.d - .55) / .45, 0, 1) : 1 - f.t / f.d); if (f.g) f.vy -= f.g * dt; if (f.grow) f.s.scale.addScalar(f.grow * dt); if (f.t >= f.d) { scene.remove(f.s); f.s.material.dispose(); FX.splice(i, 1); } }
   // 鏡頭
-  const dh = wrapA(me.h - camH); camH += dh * ease(me.drift !== 0 ? 2.9 : 5.5, dt); camSp += (me.sp - camSp) * ease(4, dt);
+  const falling = me.fall > 0, dh = falling ? 0 : wrapA(me.h - camH); camH += dh * ease(me.drift !== 0 ? 2.9 : 5.5, dt); camSp += (me.sp - camSp) * ease(4, dt);
   camRoll += ((me.drift !== 0 ? me.drift * .065 : 0) - camRoll) * ease(4, dt);
   const back = 8.4 + camSp * .05 + Math.abs(camRoll) * 14, up = 4.3 + camSp * .02; let cbx = me.x - Math.sin(camH) * back, cbz = me.z - Math.cos(camH) * back;
-  { const c = locate(cbx, cbz, me.idx), over = Math.abs(c.d) - (HW - 1.3); if (over > 0) { const q = nearShort(cbx, cbz); if (q && Math.abs(q.d) < SW - .8 && q.u > 0 && q.u < q.sc.L) {} else if (me.sc && q) { const o2 = Math.abs(q.d) - (SW - .8), sg = Math.sign(q.d); if (o2 > 0) { cbx -= q.sc.nx[q.k] * sg * o2; cbz -= q.sc.nz[q.k] * sg * o2; } } else { const sg = Math.sign(c.d); cbx -= TR.nx[c.i] * sg * over; cbz -= TR.nz[c.i] * sg * over; } } }   // 鏡頭留在走道內
   camShake = Math.max(0, camShake - dt * 1.6);
   const jit = camShake * .3 + (me.drift !== 0 ? .035 : 0) + (me.boost > 0 ? .05 : 0);
-  camWY += (me.wy - camWY) * ease(7, dt); camera.position.set(cbx + rand(-1, 1) * jit, Math.max(up + camWY, hAt(cbx, cbz) + 2.4) + rand(-1, 1) * jit, cbz + rand(-1, 1) * jit);
-  camera.lookAt(me.x + Math.sin(camH) * 6, camWY + 1.4, me.z + Math.cos(camH) * 6); camera.rotateZ(camRoll);
-  for (const k of karts) { const near = k !== me && Math.hypot(k.x - camera.position.x, k.z - camera.position.z) < 6; k.g.visible = !near; k.shadow.visible = !near; }   // 貼著鏡頭的對手先不畫，免得擋住視線
+  if (!(me.fall > 0)) camWY += (me.pg + me.y * .45 - camWY) * ease(7, dt); if (!falling) camera.position.set(cbx + rand(-1, 1) * jit, Math.max(up + camWY, hAt(cbx, cbz) + 2.4) + rand(-1, 1) * jit, cbz + rand(-1, 1) * jit);
+  if (falling) camera.lookAt(me.x, Math.max(me.pg - 10, me.wy + 1.2), me.z);   // 掉下去時鏡頭停在原地目送
+  else { camera.lookAt(me.x + Math.sin(camH) * 6, camWY + 1.4, me.z + Math.cos(camH) * 6); camera.rotateZ(camRoll); }
+  for (const k of karts) { const near = k !== me && Math.hypot(k.x - camera.position.x, k.z - camera.position.z) < 6; k.g.visible = !near && !(k.inv > 0 && Math.floor(k.inv * 12) % 2); k.shadow.visible = !near; }   // 貼著鏡頭的對手先不畫，免得擋住視線
   { const f = clamp(Math.abs(me.sp) / (VMAX + 13), 0, 1); camera.fov += ((58 + camSp * .45 + (me.boost > 0 ? 13 : 0) + Math.abs(camRoll) * 70) - camera.fov) * ease(6, dt); camera.updateProjectionMatrix(); $('fxv').style.opacity = clamp((f - .6) * 2.6, 0, 1) * .8 + (me.boost > 0 ? .3 : 0); }
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) $('combo').className = 'hud'; }
   // HUD
@@ -2001,16 +2115,17 @@ function render(dt) {
     $('scoreN').textContent = nf(me.score);
     { const full = me.nrg >= NRG_LV[2], ready = me.nrg >= NRG_LV[0]; $('nrgF').style.width = (me.nrg * 100).toFixed(1) + '%'; $('nrg').className = 'hud' + (full ? ' full' : ready ? ' ready' : ''); $('nrgT').textContent = me.slow > 0 ? '被干擾中…' : full ? '集氣全滿！回正放開噴射' : ready ? '放開甩尾鍵就噴射' : '甩尾集氣'; }
     if (me.shownItem !== me.item) { me.shownItem = me.item; $('itemIc').innerHTML = me.item ? svgI(ITEMS[me.item].i, 46) : ''; $('itemNm').textContent = me.item ? ITEMS[me.item].n : ''; $('itembox').classList.toggle('has', !!me.item); }
+    { const cash = coinCash(me), el = $('hudCoin'); const t = (cash < 0 ? '−$' + -cash : '$' + cash); if (el.textContent !== t) el.textContent = t; $('hudCoinF').textContent = me.coinN + ' 枚' + (me.falls ? '・掉落 ' + me.falls : ''); }
     drawMini(); engine(true, me.sp, me.drift !== 0 ? 1 : 0);
   }
-  renderer.render(scene, camera);
+  skyStep(); renderer.render(scene, camera);
 }
 /* ───────── 固定步長 ─────────
    物理一律以 1/60 秒推進，跟螢幕更新率、掉幀無關；畫面在前後兩步之間內插，高更新率螢幕也順。 */
 const STEP = 1 / 60, MAX_STEPS = 15;   // 低到 4 fps 以下才會變慢動作
 let acc = 0;
 const running = () => state === 'countdown' || state === 'race' || state === 'finishing';
-const POSE = ['x', 'z', 'h', 'slip', 'wy', 'pg'];
+const POSE = ['x', 'z', 'h', 'slip', 'wy', 'pg', 'y'];
 function snapshot() { for (const k of karts) { const p = k.pv || (k.pv = {}); for (const n of POSE) p[n] = k[n]; } }
 function drawBetween(alpha, dt) {
   const keep = [];
@@ -2036,7 +2151,7 @@ function advance(real) {
 
 /* ───────── 自動畫質 ─────────
    比賽中每 2 秒看一次實際幀率：太低就降一級（解析度 → 遠處桌椅 → 特效），穩定順暢一陣子再升回來。 */
-const QUAL = [{ pr: 2, far: 0, fog: [110, 330], fx: 1 }, { pr: 1.5, far: 0, fog: [110, 330], fx: .8 }, { pr: 1.2, far: 210, fog: [90, 215], fx: .5 }, { pr: 1, far: 150, fog: [65, 155], fx: .25 }];
+const QUAL = [{ pr: 2, far: 0, fog: [150, 520], fx: 1, sh: true }, { pr: 1.5, far: 0, fog: [150, 480], fx: .8, sh: true }, { pr: 1.2, far: 230, fog: [110, 330], fx: .5, sh: false }, { pr: 1, far: 160, fog: [80, 250], fx: .25, sh: false }];
 const QKEY = 'kartQualV1';
 const qual = { lv: 0, floor: 0, t: 0, n: 0, skip: 1, good: 0, base: 0, tries: 0, raised: 0, locked: false };
 try { const v = Math.round(+localStorage.getItem(QKEY)); if (v > 0 && v < QUAL.length) qual.lv = v; } catch (e) {}
@@ -2045,6 +2160,7 @@ function applyQual() {
   if (renderer.getPixelRatio() !== pr) { renderer.setPixelRatio(pr); resize(); }
   if (scene.fog) { scene.fog.near = q.fog[0]; scene.fog.far = q.fog[1]; }
   if (!q.far) for (const m of DESKS) m.visible = true;
+  sun.castShadow = q.sh;
 }
 function cullDesks() {
   const far = QUAL[qual.lv].far; if (!far) return;
@@ -2076,7 +2192,7 @@ function frame(now) { requestAnimationFrame(frame); const sec = Math.max(0, (now
 
 // ───────── 選單 ─────────
 function pills(id, opts, get, set) { const box = $(id); box.innerHTML = ''; opts.forEach(([label, val]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pill' + (get() === val ? ' on' : ''); b.textContent = label; b.onclick = () => { set(val); saveCfg(); pills(id, opts, get, set); }; box.appendChild(b); }); }
-function showMine() { $('stMap').innerHTML = stageThumb(STAGE); $('stN').textContent = (STAGE_I + 1) + '. ' + STAGE.n; $('stS').textContent = starText(starsOf(STAGE_I)); SH.idx = 0; SH.key = ''; $('chairD').textContent = chairOf(CFG.chair).d; $('chN').textContent = chairOf(CFG.chair).n; $('chC').textContent = '擁有 ' + SAVE.chairs.length + ' / ' + CHAIRS.length; $('pvT').textContent = KME.name && LOCAL_NAMES.includes(KME.name) ? '登入帳號' : CFG.who === '透明人' ? '未登入' : '測試'; refreshMenu(); }
+function showMine() { $('stMap').innerHTML = stageThumb(STAGE); $('stN').textContent = (STAGE_I + 1) + '. ' + STAGE.n; $('stS').textContent = starText(starsOf(STAGE_I)); SH.idx = 0; SH.key = ''; $('chairD').textContent = chairOf(CFG.chair).d; $('cvStats').innerHTML = statBars(CFG.chair); $('chN').textContent = chairOf(CFG.chair).n; $('chC').textContent = '擁有 ' + SAVE.chairs.length + ' / ' + CHAIRS.length; $('pvT').textContent = KME.name && LOCAL_NAMES.includes(KME.name) ? '登入帳號' : CFG.who === '透明人' ? '未登入' : '測試'; refreshMenu(); }
 function equipChair(id) { if (!SAVE.chairs.includes(id)) return; SAVE.chair = CFG.chair = id; saveCfg(); persist(); showMine(); }
 const stepChair = d => { const own = CHAIRS.filter(c => SAVE.chairs.includes(c.id)).map(c => c.id), i = own.indexOf(CFG.chair); equipChair(own[(i + d + own.length) % own.length]); };
 $('chPrev').onclick = () => stepChair(-1); $('chNext').onclick = () => stepChair(1); $('chShop').onclick = () => openGarage('', 'chair');
@@ -2112,7 +2228,7 @@ $('startB').onclick = () => { netLeave(); startRace(); }; $('netB').onclick = ()
 $('exitB').hidden = false; $('exitB2').hidden = false; $('exitB').onclick = $('exitB2').onclick = leave;
 fogHook = () => { const q = QUAL[qual.lv]; scene.fog.near = q.fog[0]; scene.fog.far = q.fog[1]; };
 resize(); applyQual(); requestAnimationFrame(frame);
-if (Q.get('debug') === '1') window.KART = { HW, SW, STAGES, STAGE_I, goStage, starSum, upCap, unlocked, chairThumb, equipChair, sim, render, advance, qual, judge, watchFps, setQual, cullDesks, renderer, DESKS, get camShake() { return camShake; }, set camShake(v) { camShake = v; }, NET, netShow, SHORTS, BOXES, CARTONS, PROJ, DROPS, useItem, CHAIRS, TR, locate, get karts() { return karts; }, get me() { return me; }, get state() { return state; }, set state(v) { state = v; }, CFG, startRace, endRace, get raceT() { return raceT; }, readMe, aiInput, groundAt, hAt, get SAVE() { return SAVE; }, HW };
+if (Q.get('debug') === '1') window.KART = { COINS, stepCoins, jumpKart, startFall, camera, keys, HW, SW, STAGES, STAGE_I, goStage, starSum, upCap, unlocked, chairThumb, equipChair, sim, render, advance, qual, judge, watchFps, setQual, cullDesks, renderer, DESKS, get camShake() { return camShake; }, set camShake(v) { camShake = v; }, NET, netShow, SHORTS, BOXES, CARTONS, PROJ, DROPS, useItem, CHAIRS, TR, locate, get karts() { return karts; }, get me() { return me; }, get state() { return state; }, set state(v) { state = v; }, CFG, startRace, endRace, get raceT() { return raceT; }, readMe, aiInput, groundAt, hAt, get SAVE() { return SAVE; }, HW };
 })();
 </script>
 </body>
