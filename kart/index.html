@@ -107,6 +107,14 @@ table.rk{width:100%;margin:0;border-collapse:separate;border-spacing:0;font-size
 #windHud.blow{background:linear-gradient(#ff6aa8,#ee3f8d);color:#fff;box-shadow:0 4px 0 #b92a6c,0 8px 22px #b92a6c55;animation:gust .45s ease-in-out infinite alternate}#windHud.toL{--g:-10px}#windHud.toR{--g:10px}
 @keyframes gust{to{margin-left:var(--g)}}
 @media (max-width:700px),(max-height:560px){#windHud{top:64px;font-size:12px;padding:5px 12px}}
+/* 比賽中不要白色膠囊擋視線（2026-12-08 使用者回報）：提示改成上方的描邊字，分數不加底，系統鈕只留圖示 */
+#toast,:root[data-theme=dark] #toast{top:136px;background:none;box-shadow:none;padding:0;color:#fff;font-size:16px;text-shadow:0 1px 2px #2c1f58,0 0 6px #2c1f58cc,0 0 12px #2c1f5899}
+#score,:root[data-theme=dark] #score{background:none;box-shadow:none;padding:0;color:#fff;text-shadow:0 1px 3px #2c1f58aa}#score small{color:#fff}
+.sys .pb,:root[data-theme=dark] .sys .pb{font-size:0;gap:0;min-width:0;width:34px;height:34px;padding:0;justify-content:center;background:#2c1f5840;box-shadow:none;border:0}
+.sys .pb::before{margin:0}
+#itembox:not(.has),:root[data-theme=dark] #itembox:not(.has){background:#2c1f5833;box-shadow:none;color:#fff}#itembox:not(.has) .ic:empty::before,#itembox:not(.has) kbd{color:#fff}
+#windHud:not(.blow){background:#2c1f58b0;color:#fff;box-shadow:none}
+@media (max-width:700px),(max-height:560px){#toast{top:96px;font-size:13px}.sys .pb{width:28px;height:28px}#score{left:14px}}
 </style>
 <script>/* 手機防誤放大 */
 (function(){var p=function(e){e.preventDefault()};['gesturestart','gesturechange','gestureend'].forEach(function(n){document.addEventListener(n,p,{passive:false})});
