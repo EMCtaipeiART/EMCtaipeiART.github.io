@@ -3032,11 +3032,47 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       if(!hh&&!mm){hh='09';mm='00'}else{hh=hh||'09';mm=mm||'00'}
       setScheduleLocal(`${date}T${hh}:${mm}`);
     });
+    /* ---------- 信件自動暫存（只存在這台瀏覽器，14 天）：打字就存，同一封信再打開時帶回，寄出後清掉。
+     * 貼上／備份帶進來的內嵌圖片不暫存（太大），排程信的修改不暫存。 ---------- */
+    const MD_PREFIX='v5MailDraft:',MD_TTL=14*86400000,MD_DYNAMIC=['#v5DrImages','#v5DrNas','#v5DrVideo'];
+    const mdKey=d=>MD_PREFIX+[session().account||session().user||'',d.reply?(d.mode||'reply'):'new',(d.ids||[d.id]).join(','),d.dr?d.dr.round:''].join('|');
+    const mdDrop=d=>{try{localStorage.removeItem(mdKey(d))}catch(e){}};
+    /* 設計師回覆信的圖片／NAS／影片路徑區塊是這次備份即時產生的，用目前的內容蓋掉暫存裡的舊區塊 */
+    function mdMerge(savedHtml,currentHtml){
+      const a=document.createElement('div'),b=document.createElement('div');a.innerHTML=savedHtml;b.innerHTML=currentHtml;
+      for(const sel of MD_DYNAMIC){const to=a.querySelector(sel),from=b.querySelector(sel);if(to&&from)to.replaceWith(from);else if(to)to.remove()}
+      return a.innerHTML;
+    }
+    function mdWrite(){
+      const m=state.mail,ed=$('mBody');if(state.view!=='mail'||!m||!ed)return;
+      const d=m.drafts[m.index];if(!d||ed.__d!==d||d.sent||d.sending||d.editSchedId)return;
+      const box=document.createElement('template');box.innerHTML=ed.innerHTML;
+      box.content.querySelectorAll('img[data-gmail-inline-image-id],img[src^="data:"],img[src^="blob:"],.dr-up').forEach(x=>x.remove());
+      const md=$('mModDate'),sub=$('mSubject');
+      try{localStorage.setItem(mdKey(d),JSON.stringify({t:Date.now(),to:readChips('to').join(', '),cc:readChips('cc').join(', '),subject:sub?sub.value:d.subject,modDate:md?md.value:(d.modDate||''),body:box.innerHTML}))}catch(e){}
+    }
+    function mdRestore(d){
+      if(d.mdChecked||d.editSchedId||d.sent||d.sending)return;d.mdChecked=true;
+      let v=null;try{v=JSON.parse(localStorage.getItem(mdKey(d))||'null')}catch(e){}
+      if(!v||!v.body)return;if(Date.now()-v.t>MD_TTL){mdDrop(d);return}
+      d.mdDefaults={to:d.to,cc:d.cc,subject:d.subject,modDate:d.modDate,body:d.body,sigInserted:d.sigInserted};
+      d.to=v.to||d.to;d.cc=v.cc||d.cc;d.subject=v.subject||d.subject;if(v.modDate)d.modDate=v.modDate;
+      d.body=mdMerge(v.body,d.body);d.sigInserted=d.body.includes('v5-sig');d.mdAt=v.t;
+    }
+    function mdReset(){
+      const m=state.mail,d=m&&m.drafts[m.index],ed=$('mBody');if(!d||!d.mdDefaults||!ed)return;
+      const body=mdMerge(d.mdDefaults.body,ed.innerHTML);
+      Object.assign(d,d.mdDefaults,{body,mdDefaults:null,mdAt:0});mdDrop(d);ed.__d=null;renderMail();toast('已改回預設內容');
+    }
+    document.addEventListener('input',e=>{if(state.view==='mail'&&e.target.closest&&e.target.closest('#stage'))mdWrite()});
+    /* 移除收件人、插入簽名檔等用點的操作不會觸發 input：點完後補存一次（只在這封已經暫存過時） */
+    document.addEventListener('click',e=>{if(state.view!=='mail'||!e.target.closest||!e.target.closest('#stage')||e.target.closest('[data-mail="draft-reset"]'))return;setTimeout(()=>{const m=state.mail,d=m&&m.drafts[m.index];try{if(d&&localStorage.getItem(mdKey(d)))mdWrite()}catch(err){}},0)});
     function renderMail(){
       const m=state.mail,stage=$('stage');if(!m){backToBoard();return;}
       /* 重畫前先把編輯框裡已打的字存回目前這封草稿（背景備份完成等非使用者動作觸發重畫時，不會把文字洗回預設內容） */
       {const o=$('mBody');if(o&&o.__d&&!o.__d.sending&&m.drafts.includes(o.__d)&&!o.__d.sent&&o.getAttribute('contenteditable')==='true')o.__d.body=o.innerHTML}
       setTimeout(()=>{collapseChips('to');collapseChips('cc')},0);
+      mdRestore(m.drafts[m.index]);
       const d=m.drafts[m.index],total=m.drafts.length,g=state.gmail,locked=d.sent||d.sending;
             const gmailNotice=!m.gmailChecked?'<div class="notice">正在確認 Gmail 連線…</div>'
         :!g?.connected?`<div class="notice error" role="alert">${g?.error?`無法確認 Gmail 連線狀態：${esc(g.error)}。`:'您的帳號尚未連接 Gmail，現在無法從系統寄信。'}<button type="button" class="btn primary" data-gmail-connect style="margin-left:6px">串接 Gmail</button>　連接完成後即可寄信；也可以先按「略過，回案件列表」。</div>`:'';
@@ -3078,7 +3114,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
           ${d.editSchedId?'':'<button type="button" class="btn" data-mail="skip">略過，回案件列表</button>'}
         </div>
       </div>`;
-      {const ne=$('mBody');if(ne)ne.__d=d}
+      {const ne=$('mBody');if(ne){ne.__d=d;if(d.mdAt&&!locked)ne.insertAdjacentHTML('beforebegin',`<div class="notice">已還原 ${new Date(d.mdAt).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})} 未寄出的內容（圖片不暫存）。<button type="button" class="btn" data-mail="draft-reset" style="margin-left:8px">改回預設內容</button></div>`)}}
     }
     function prepareBody(d){
       const div=document.createElement('div');div.innerHTML=d.body;const used=[];
@@ -3138,7 +3174,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
             d.scheduledDone=true;
           }else if(d.reply){await api('replyCaseMail',{caseId:d.id,...base});if(d.mode==='modification')inBackground(recordModificationFromReply(d,bodyHtml))}
           else await api('sendCaseMail',{caseId:ids[0],caseIds:ids,...base,subject:d.subject});
-          d.sent=true;m.sentCount++;
+          d.sent=true;m.sentCount++;mdDrop(d);
           if(d.reply&&d.mode==='designer')inBackground(afterDesignerSend(d,inlineImages));
           else if(d.reply&&!d.scheduledDone&&isDesignerSession()){const r0=allRows().find(r=>idKey(r)===d.id),st0=String(r0&&r0['狀態']||'').trim();if(d.mode==='modification'){if(st0&&st0!=='修改中'&&st0!=='暫停中')applyMove(d.id,'修改中')}else if(st0==='執行中'||st0==='修改中'){if(st0==='修改中')inBackground(markLatestRoundDone(d.id));applyMove(d.id,'過稿中')}}
           if(d.scheduledDone){refreshSched(true);toast(schedMsg)}else toast(`已寄出 ${ids.join('、')}`);
@@ -4891,6 +4927,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       if(mail==='sched-open'){saveMailDraft();openSchedPage(state.mail.drafts[state.mail.index].id);return}
       if(mail==='sched-abort'){const sid=state.mail.drafts[state.mail.index].id;state.mail=null;openSchedPage(sid);return}
       const sc=t.closest('[data-sched]');if(sc){const k=sc.dataset.sched;if(k==='edit')editSched(sc.dataset.sid);else if(k==='cancel')cancelSched(sc.dataset.sid);else if(k==='back')backToBoard();return}
+      if(mail==='draft-reset'){mdReset();return}
       if(mail==='dr-cls-ok'){const d=state.mail.drafts[state.mail.index];saveMailDraft();if(d.dr){d.dr.clsOk=true;toast('分類已確認：'+drClassifySummary(d))}renderMail();return}
       if(mail==='dr-track'){const d=state.mail.drafts[state.mail.index];saveMailDraft();nasTrackOpen(d.id,d.dr?d.dr.round:0);return}
       if(mail==='send'){sendCurrent();return}

@@ -6554,3 +6554,4 @@ Google 試算表本身（`1cHxWBed715H0XufNhMOOk3hcZPTSpq5rA64-b5m8vWY`）現在
 - 2026-11-24 設計師回覆信編輯器：任何重畫前先把已打的字存回草稿，背景備份完成不會再把文字洗回預設內容（site.js renderMail）。
 - 2026-11-26 NAS 同步狀態檔改原子寫入＋損毀自動復原（Leona 26110082 備份失敗）。
 - 2026-12-01 補圖（最新一輪）備份完成後狀態改過稿中並標記修改完成（site.js afterSuppBackup）。
+- 2026-12-08 信件編輯器自動暫存（site.js mdWrite/mdRestore，localStorage v5MailDraft:*）。
