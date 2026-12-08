@@ -447,7 +447,9 @@
     /* 重畫看板前記下每欄捲到哪裡，重畫後還原（背景刷新、載入更多都不會讓欄位跳回最上面） */
     function keepBoardScroll(fn,self,args){
       const keep={};document.querySelectorAll('.board.five .column[data-status]').forEach(c=>{const g=c.querySelector('.cards');if(g)keep[c.dataset.status]=g.scrollTop});
+      const listLeft=$('listWrap')?.scrollLeft||0;
       const r=fn.apply(self,args);
+      if(listLeft&&$('listWrap'))queueMicrotask(()=>{const w=$('listWrap');if(w)w.scrollLeft=listLeft});
       document.querySelectorAll('.board.five .column[data-status]').forEach(c=>{const g=c.querySelector('.cards');if(g&&keep[c.dataset.status])g.scrollTop=keep[c.dataset.status]});
       return r;
     }
@@ -941,7 +943,7 @@
       const wOf=k=>Math.max(50,+(state.cols.widths||{})[k]||COL_WIDTH[k]||120),total=defs.reduce((n,c)=>n+wOf(c.key),0);
       const tableHtml=`<div class="list-wrap" id="listWrap"><table class="list-table" style="width:${total}px"><colgroup>${defs.map(c=>`<col data-col-w="${c.key}" style="width:${wOf(c.key)}px">`).join('')}</colgroup><thead><tr>${defs.map(c=>`<th draggable="true" data-col="${c.key}" title="點選排序；拖移可調整欄位順序；拖曳右側邊線可調整寬度">${c.label}${SORT_VAL[c.key]?sortMark(c.key):''}<span class="col-resize" data-resize="${c.key}" draggable="false"></span></th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
       if(state.view!=='projects'||!timelineOn())return tableHtml;
-      setTimeout(syncTl,0);
+      queueMicrotask(syncTl); /* 畫面還沒畫出來前就對齊列高與寬度，重畫時不會先跳一下 */
       return `<div class="case-split" id="caseSplit">${tableHtml}<div class="tl-resizer" id="tlResizer" title="拖曳調整時間軸寬度"></div>${timelineHtml(rows)}</div>`;
     }
     function renderBoard(){
@@ -1709,6 +1711,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       listObs.splice(0).forEach(o=>o.disconnect());
       if(!(state.view==='projects'||state.view==='board')||state.layout!=='list')return;
       const table=document.querySelector('.list-table');if(!table)return;
+      if($('caseSplit')){state.cardEnter=false;return} /* 有時間軸時不做列的進出場動畫：只有表格會位移，跟右側時間軸錯開、捲動時一直跳 */
       if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
       const rows=[...table.querySelectorAll('tbody > tr')];if(!rows.length)return;
       if(state.cardEnter){state.cardEnter=false;rows.slice(0,16).forEach((r,i)=>r.style.setProperty('--ri',String(i)));table.classList.add('is-entering');setTimeout(()=>table.classList.remove('is-entering'),1500)}
