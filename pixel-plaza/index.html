@@ -1819,7 +1819,7 @@ const loadTex = src => new Promise((res, rej) => { const ld = new THREE.TextureL
   t.magFilter = t.minFilter = HD ? THREE.LinearFilter : THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace;
   t.repeat.set(1 / ANGLES, 1 / ROWS); res(t);
 }, undefined, rej); });
-const VIDEO_WALK = {傅思凱:{url:'assets/walk-video/eric.webp?v=2', rows:8, atlas:3}};   // 影片抽格的走路圖；atlas：對應的造型版本
+const VIDEO_WALK = {傅思凱:{url:'assets/walk-video/eric.webp?v=2', rows:8, atlas:3, stand:'assets/walk-video/eric-stand.webp?v=1'}};   // 影片抽格的走路圖；atlas：對應的造型版本
 const shadowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 4, 64, 64, 62); r.addColorStop(0, 'rgba(0,0,0,1)'); r.addColorStop(.55, 'rgba(0,0,0,.65)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; return t; })();
 
 // ---------- 3D 人物（目前只有 Machi）：走路、跑步、坐下都用立體模型；模型載入失敗或本人在角色工坊換了造型就維持 2D ----------
@@ -2009,6 +2009,7 @@ async function addChar(name, i){
   // 影片版走路圖（12 面向 × 多格）：有的人走路／跑步改用它；本人換了造型（雲端版本較新）或聖誕節換裝時照舊
   const vw = VIDEO_WALK[name], videoWalk = Boolean(vw && HD && !PIXEL_MODE && !c.dress && !(cloudChars[name] > vw.atlas));
   if (MODEL3D[name] && !videoWalk && !(cloudChars[name] > MODEL3D[name].atlas) && !PIXEL_MODE) attach3d(c);
+  if (videoWalk && vw.stand) walkLoads.push(loadTex(vw.stand).then(t => { c.tex = t; sprite.material.map = t; }).catch(() => {}));   // 去掉白色毛邊的站姿圖
   if (videoWalk) walkLoads.push(loadTex(vw.url).then(t => { t.repeat.y = 1 / vw.rows; c.walkRows = vw.rows; c.walkTex = t; }).catch(() => {}));
   else if (WALK_NAMES.includes(name) || walkVer[name] || cloudWalks[name]) {
     const staticUrl = (HD ? 'sprites-walk-hd/' + name + '.webp' : 'sprites-walk/' + name + '.png') + (walkVer[name] ? '?v=' + walkVer[name] : '');
@@ -2218,7 +2219,7 @@ function remoteFromState(c, e){
   if (c === player) return;
   c.lv = Number.isFinite(e.lv) ? e.lv : 0; c.streak = Number.isFinite(e.streak) ? e.streak : 0;   // 同事的等級與連續上線天數（名牌顯示用）
   const stale = e.floor4At && Date.now() - e.floor4At >= REMOTE_STALE_MS, away = ['toilet', 'meeting'].includes(c.status) || ['toilet', 'meeting'].includes(e.status);   // 人已離線（久沒回報）但狀態是廁所／會議：不要再用舊位置把人放回座位，交給狀態安排
-  const fresh = e.floor4At && Date.now() - e.floor4At < REMOTE_PARK_MS && Number.isFinite(e.f4x) && Number.isFinite(e.f4y) && !(stale && away);
+  const fresh = e.floor4At && Date.now() - e.floor4At < (c.home ? REMOTE_PARK_MS : REMOTE_STALE_MS) && !(e.floor4At <= (c.freeUntil || 0)) && Number.isFinite(e.f4x) && Number.isFinite(e.f4y) && !(stale && away);
   if (fresh) {
     const f4 = e.f4x >= 3000, tx = (f4 ? e.f4x - 3100 + FX4 : e.f4x) * U, tz = (f4 ? e.f4y - 100 : e.f4y) * U;
     const prev = c.remote, first = !prev, same = prev && prev.at === e.floor4At, buf = prev ? prev.buf : [];
@@ -2235,7 +2236,7 @@ function remoteFromState(c, e){
 const sitSpot = st => { const fw = st.fwd ?? (st.face === 0 ? .06 : .32); return {x:st.x + Math.sin(st.face) * fw, z:st.z + Math.cos(st.face) * fw}; };
 function remoteStep(c, dt){
   const r = c.remote, p = c.holder.position; c.stepD = 0;
-  if (Date.now() - r.at > REMOTE_PARK_MS) { c.remote = null; c.appliedStatus = null; applyStatus(c); return; }
+  if (Date.now() - r.at > (c.home ? REMOTE_PARK_MS : REMOTE_STALE_MS)) { c.remote = null; c.appliedStatus = null; applyStatus(c); return; }
   let dx = r.x - p.x, dz = r.z - p.z, d = Math.hypot(dx, dz);
   if (c.sitting) { const sp = sitSpot(c.sitting); if (Math.hypot(sp.x - r.x, sp.z - r.z) > .35) standUp(c); else { c.moving = 0; return; } dx = r.x - p.x; dz = r.z - p.z; d = Math.hypot(dx, dz); }
   if (d > 14) { p.x = r.x; p.z = r.z; d = 0; }
@@ -2848,7 +2849,7 @@ function sitAt(c, st){ c.holder.position.set(st.x, 0, st.z); sitDown(c); }
 function select(name){
   const prev = player; player = chars[name]; player.remote = null; posSent.t = 0; target = null; player.holder.visible = !AWAY.has(player.status);
   { const p = player.holder.position, o = camOff(); camPos.set(p.x + o.x, o.y, p.z + o.z); look.copy(p); }   // 換人時鏡頭直接跳過去（人物可能在另一層）
-  if (prev && prev !== player) { prev.appliedStatus = null; applyStatus(prev); }
+  if (prev && prev !== player) { if (!prev.home) prev.freeUntil = Date.now() + 5000; prev.appliedStatus = null; applyStatus(prev); }   // 沒座位的人放手後：不要被自己剛回報的位置定住
   for (const c of Object.values(chars)) { c.btn.classList.toggle('on', c === player); c.wander = c !== player && !SEATS[c.name] && !c.sitting; }
 }
 
