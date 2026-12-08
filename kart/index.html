@@ -811,16 +811,16 @@ const tierOf = sum => { let t = 0; for (let i = 0; i < TIERS.length; i++) if (su
    fQ 集氣、fH 抗干擾、fR 甩尾分數是各椅子的個性。 */
 const CHAIRS = [
   { id: 'mesh', n: '網背主管椅', d: '新人配給：中規中矩，甩久了容易衝出去', p: 0, c: 0x5b6cff, fV: 0, fA: 0, fT: 0, fE: 0, fQ: 0, fH: 0 },
-  { id: 'race', n: '電競椅', d: '開始有速度感，過彎稍穩', p: 2500, c: 0xe8307a, fV: .025, fA: .03, fT: .03, fE: .1, fQ: .03, fH: .05 },
-  { id: 'shell', n: '圓背事務椅', d: '起步快、轉向順手', p: 2500, c: 0x19b36b, fV: .018, fA: .09, fT: .06, fE: .12, fQ: .02, fH: .05 },
-  { id: 'folding', n: '摺疊鐵椅', d: '輕巧衝得快，但很怕被干擾', p: 5000, c: 0x9aa7b8, fV: .04, fA: .15, fT: .08, fE: .18, fQ: .06, fH: -.1 },
-  { id: 'stool', n: '吧檯高腳椅', d: '轉向靈活，甩尾好修正', p: 7000, c: 0xff7a1a, fV: .052, fA: .16, fT: .12, fE: .24, fQ: .08, fH: .08 },
-  { id: 'ball', n: '瑜珈球椅', d: '彈性十足超會集氣，一撞就暈', p: 9000, c: 0x2fd0d0, fV: .065, fA: .18, fT: .14, fE: .32, fQ: .2, fH: -.15 },
-  { id: 'wood', n: '實木會議椅', d: '又穩又快，被干擾很快恢復', p: 12000, c: 0xb4763c, fV: .08, fA: .2, fT: .15, fE: .42, fQ: .14, fH: .4 },
-  { id: 'sofa', n: '老闆皮沙發', d: '高速巡航，甩尾貼地不飄', p: 18000, c: 0x7a3b2a, fV: .098, fA: .22, fT: .17, fE: .52, fQ: .18, fH: .45 },
-  { id: 'massage', n: '全自動按摩椅', d: '穩到可以放鬆甩，甩尾分數更高', p: 25000, c: 0x6b4bd6, fV: .115, fA: .25, fT: .19, fE: .65, fQ: .24, fH: .6, fR: .05 },
-  { id: 'rocket', n: '噴射引擎椅', d: '極速與加速猛烈，操控依然俐落', p: 35000, c: 0xff3b30, fV: .145, fA: .34, fT: .21, fE: .75, fQ: .24, fH: .5, fR: .06 },
-  { id: 'throne', n: '黃金王座', d: '最快、最好控、最難摔的傳說之椅', p: 50000, c: 0xffc400, fV: .17, fA: .36, fT: .25, fE: 1, fQ: .3, fH: .7, fR: .09 }
+  { id: 'race', n: '電競椅', d: '開始有速度感，過彎稍穩', p: 100000, c: 0xe8307a, fV: .025, fA: .03, fT: .03, fE: .1, fQ: .03, fH: .05 },
+  { id: 'shell', n: '圓背事務椅', d: '起步快、轉向順手', p: 100000, c: 0x19b36b, fV: .018, fA: .09, fT: .06, fE: .12, fQ: .02, fH: .05 },
+  { id: 'folding', n: '摺疊鐵椅', d: '輕巧衝得快，但很怕被干擾', p: 150000, c: 0x9aa7b8, fV: .04, fA: .15, fT: .08, fE: .18, fQ: .06, fH: -.1 },
+  { id: 'stool', n: '吧檯高腳椅', d: '轉向靈活，甩尾好修正', p: 200000, c: 0xff7a1a, fV: .052, fA: .16, fT: .12, fE: .24, fQ: .08, fH: .08 },
+  { id: 'ball', n: '瑜珈球椅', d: '彈性十足超會集氣，一撞就暈', p: 250000, c: 0x2fd0d0, fV: .065, fA: .18, fT: .14, fE: .32, fQ: .2, fH: -.15 },
+  { id: 'wood', n: '實木會議椅', d: '又穩又快，被干擾很快恢復', p: 300000, c: 0xb4763c, fV: .08, fA: .2, fT: .15, fE: .42, fQ: .14, fH: .4 },
+  { id: 'sofa', n: '老闆皮沙發', d: '高速巡航，甩尾貼地不飄', p: 400000, c: 0x7a3b2a, fV: .098, fA: .22, fT: .17, fE: .52, fQ: .18, fH: .45 },
+  { id: 'massage', n: '全自動按摩椅', d: '穩到可以放鬆甩，甩尾分數更高', p: 500000, c: 0x6b4bd6, fV: .115, fA: .25, fT: .19, fE: .65, fQ: .24, fH: .6, fR: .05 },
+  { id: 'rocket', n: '噴射引擎椅', d: '極速與加速猛烈，操控依然俐落', p: 700000, c: 0xff3b30, fV: .145, fA: .34, fT: .21, fE: .75, fQ: .24, fH: .5, fR: .06 },
+  { id: 'throne', n: '黃金王座', d: '最快、最好控、最難摔的傳說之椅', p: 1000000, c: 0xffc400, fV: .17, fA: .36, fT: .25, fE: 1, fQ: .3, fH: .7, fR: .09 }
 ];
 const BASIC_CHAIRS = CHAIRS.filter(c => !c.p).map(c => c.id);
 const chairOf = id => CHAIRS.find(c => c.id === id) || CHAIRS[0];
@@ -1435,7 +1435,7 @@ function renderGarage(msg) {
   if (GT === 'chair') {
     b = '<div class="grid chair-shop">' + CHAIRS.map(c => {
       const own = SAVE.chairs.includes(c.id), on = CFG.chair === c.id, afford = SAVE.coins >= c.p;
-      const rarity = c.p >= 35000 ? ['legend','傳說'] : c.p >= 18000 ? ['rare','稀有'] : c.p > 0 ? ['fine','精良'] : ['common','一般'];
+      const rarity = c.p >= 700000 ? ['legend','傳說'] : c.p >= 400000 ? ['rare','稀有'] : c.p > 0 ? ['fine','精良'] : ['common','一般'];
       const state = on ? '使用中' : own ? '已擁有' : afford ? '可解鎖' : '金幣不足';
       return '<article class="cd chair-card rarity-' + rarity[0] + (on ? ' on' : '') + (own ? ' own' : '') + (!own && !afford ? ' unaffordable' : '') + '" data-chair="' + c.id + '">' +
         '<div class="card-meta"><span class="rarity-label">' + rarity[1] + '</span><span class="card-state">' + (own ? svgI('chk',12) : '') + state + '</span></div>' +
