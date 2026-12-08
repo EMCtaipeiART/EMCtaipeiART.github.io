@@ -103,6 +103,10 @@ table.rk{width:100%;margin:0;border-collapse:separate;border-spacing:0;font-size
 #banner b{text-shadow:0 3px 0 #3b2d6b,0 6px 26px #2c1f58aa}
 .cv-logo span{display:block;line-height:0}.cv-logo svg{display:block;height:1em;max-width:none;margin:.085em 0;overflow:visible;fill:currentColor;stroke:#fff;stroke-width:150;stroke-linejoin:round;paint-order:stroke;filter:drop-shadow(0 5px 10px #2c1f5840)}
 :root[data-theme=dark] .cv-logo svg{stroke:var(--wash)}
+#windHud{position:absolute;left:50%;top:96px;transform:translateX(-50%);z-index:5;white-space:nowrap;padding:8px 18px;border-radius:99px;background:#fffffff0;color:#3b2d6b;font-size:16px;font-weight:900;box-shadow:0 4px 0 #c9c1ee,0 8px 20px #2c1f5833;pointer-events:none}
+#windHud.blow{background:linear-gradient(#ff6aa8,#ee3f8d);color:#fff;box-shadow:0 4px 0 #b92a6c,0 8px 22px #b92a6c55;animation:gust .45s ease-in-out infinite alternate}#windHud.toL{--g:-10px}#windHud.toR{--g:10px}
+@keyframes gust{to{margin-left:var(--g)}}
+@media (max-width:700px),(max-height:560px){#windHud{top:64px;font-size:12px;padding:5px 12px}}
 </style>
 <script>/* 手機防誤放大 */
 (function(){var p=function(e){e.preventDefault()};['gesturestart','gesturechange','gestureend'].forEach(function(n){document.addEventListener(n,p,{passive:false})});
@@ -124,6 +128,7 @@ document.addEventListener('touchmove',function(e){if(e.touches.length>1&&e.cance
   <div class="hud" id="score" hidden><small>甩尾分數</small><b class="num" id="scoreN">0</b></div>
   <div class="hud" id="combo" hidden><b class="num" id="cbN"></b><span id="cbS"></span></div>
   <div id="toast"></div>
+  <div class="hud" id="windHud" hidden></div>
   <div id="banner"><b id="bnT"></b><small id="bnS"></small></div>
   <div class="sys" id="sys" hidden><button class="pb" id="setB" type="button">設定</button><button class="pb" id="pauseB" type="button">暫停</button><button class="pb" id="exitB2" type="button" hidden>離開</button></div>
   <div id="stick" hidden><i></i></div>
@@ -137,6 +142,8 @@ document.addEventListener('touchmove',function(e){if(e.touches.length>1&&e.cance
       <b>手機：</b>左下搖桿轉向，右下按住「甩尾」、點「跳」，點道具框使用道具。<br>
       <b>玩法：</b>甩尾越多、分數越高！打方向時按住甩尾鍵，分數一直累積；甩越久倍數越高（最高 x5）。放開後 <b>1.7 秒內再甩</b> 就能接續連甩；沒接上就入帳。甩尾會 <b>集氣</b>，回正放開就噴射。<br>
       <b>小心掉下去：</b>跑道懸在雲上。正常行駛會被路緣帶回，但 <b>甩尾衝過頭會掉下去</b>：扣 $40、沒收未入帳分數。貼邊甩尾分數 ×1.6，風險自己抓。<br>
+      <b>機關：</b>撞到斜紋鐵櫃會<b>翻車</b>（跳得過去）；彈簧墊會把你彈上天吃金幣；拳套和大彈力球會把人打飛，靠邊被打中會掉下去。<br>
+      <b>辦公室大風：</b>畫面出現預告後開始吹，<b>往反方向打舵扶住</b>，朝著風甩尾可以完全定住；什麼都不做會被吹下去。<br>
       <b>金幣：</b>沿路吃到的金幣（每枚 $2）直接算進賽後獎金；紙箱上方的要 <b>跳</b> 才吃得到。<br>
       <b>幸運箱：</b>撞開拿道具：咖啡（提速）、公事包（砸前面的人）、文件灑地（陷阱）。紙箱堆撞到會減速（可以跳過）；路緣缺口有 <b>捷徑</b>，比較短但窄。<br>
       <b>車手與椅子：</b>車手就是你登入的帳號（沒登入是透明人）；能力只看椅子，<b>越高級的椅子越快、轉向越跟手、甩尾可以撐越久才掉下去</b>，用遊戲幣在「椅子商店」購買。<br>
@@ -860,7 +867,7 @@ function makeKart(name, color, isMe, tier = 0, style) {
   const nm = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTexOf(name, isMe ? '#ffd23f' : '#fff'), transparent: true, depthTest: false })); nm.scale.set(3.2, .8, 1); nm.position.y = 4.6; g.add(nm);
   body.traverse(o => { if (o.isMesh) o.castShadow = true; });
   scene.add(g);
-  return { fE: 0, fall: 0, safe: 0, vfall: 5, driftSign: 1, coinN: 0, falls: 0, name, isMe, own, g, body, spr, wheels, shadow, nm, ks, color, shownItem: 0, remote: false, nrg: 0, slow: 0, hold: 0, fQ: 1, fH: 0, got: 0, sc: null, score: 0, pend: 0, chain: 0, link: 0, mult: 1, maxMult: 1, slip: 0, wallS: 0, wallT: 0, x5: 0, place: 0, skid: null, x: 0, z: 0, h: 0, sp: 0, vx: 0, vz: 0, steer: 0, boost: 0, spin: 0, drift: 0, driftT: 0, driftLv: 0, item: null, roll: 0, idx: 0, lap: 0, s: 0, prog: 0, fin: false, tFin: 0, rank: 1, inv: 0, ai: null, stuck: 0, lastS: 0, shield: 0, cam: 0, scl: 1, y: 0, wy: 0, pgT: 0, pr: 0, slF: 0, pitch: 0, vy: 0, air: false, jumped: false, pg: 0, tm: 0, kx: 0, kz: 0, ram: 0, ramCd: 0, mega: 0, slick: 0, jCd: 0, fV: 1, fA: 1, fT: 1, fR: 1, fS: 1, hits: 0, hitBy: 0, combo: 0, comboT: -99, cmb: 0, lastBy: null };
+  return { flip: 0, shove: 0, fE: 0, fall: 0, safe: 0, vfall: 5, driftSign: 1, coinN: 0, falls: 0, name, isMe, own, g, body, spr, wheels, shadow, nm, ks, color, shownItem: 0, remote: false, nrg: 0, slow: 0, hold: 0, fQ: 1, fH: 0, got: 0, sc: null, score: 0, pend: 0, chain: 0, link: 0, mult: 1, maxMult: 1, slip: 0, wallS: 0, wallT: 0, x5: 0, place: 0, skid: null, x: 0, z: 0, h: 0, sp: 0, vx: 0, vz: 0, steer: 0, boost: 0, spin: 0, drift: 0, driftT: 0, driftLv: 0, item: null, roll: 0, idx: 0, lap: 0, s: 0, prog: 0, fin: false, tFin: 0, rank: 1, inv: 0, ai: null, stuck: 0, lastS: 0, shield: 0, cam: 0, scl: 1, y: 0, wy: 0, pgT: 0, pr: 0, slF: 0, pitch: 0, vy: 0, air: false, jumped: false, pg: 0, tm: 0, kx: 0, kz: 0, ram: 0, ramCd: 0, mega: 0, slick: 0, jCd: 0, fV: 1, fA: 1, fT: 1, fR: 1, fS: 1, hits: 0, hitBy: 0, combo: 0, comboT: -99, cmb: 0, lastBy: null };
 }
 const FX = [];
 function clearRace() { for (const k of karts) { scene.remove(k.g, k.shadow); for (const g of k.own || []) g.dispose(); k.spr.geometry.dispose(); k.shadow.geometry.dispose(); } karts = []; for (const f of FX) scene.remove(f.s); FX.length = 0; clearSkid(); }
@@ -929,6 +936,7 @@ function endDrift(k, reward) {
 function stepKart(k, inp, dt) {
   const D = k.ai ? k.ai.vmul : 1;
   k.inv = Math.max(0, k.inv - dt); if (k.fall > 0) { stepFall(k, dt); return; }
+  k.flip = Math.max(0, k.flip - dt); k.shove = Math.max(0, k.shove - dt); if (k.flip > 0) inp = { st: 0, gas: false, brake: false, drift: false };
   if (inp.jump) jumpKart(k);
   if (k.air) { k.vy -= 28 * dt; k.y += k.vy * dt; if (k.y <= 0) { k.y = 0; k.vy = 0; k.air = false; if (k === me) { tone(160, .07, 'square', .07); camShake = Math.max(camShake, .18); } } }
   k.boost = Math.max(0, k.boost - dt); k.slow = Math.max(0, k.slow - dt);
@@ -970,9 +978,14 @@ function stepKart(k, inp, dt) {
   k.vx += (tvx - k.vx) * a; k.vz += (tvz - k.vz) * a;
   k.x += (k.vx + k.kx) * dt; k.z += (k.vz + k.kz) * dt; const kd = Math.exp(-3 * dt); k.kx *= kd; k.kz *= kd;
   wallAssist(k, inp, dt);
+  // 辦公室大風：反方向打舵可以扛住大半，朝著風甩尾（往上風處漂）完全吹不動
+  const W = !k.sc && k.inv <= 0 ? gale(raceT) : null; let blown = false;
+  if (W && W.blow) { const l = locate(k.x, k.z, k.idx), counter = clamp(-inp.st * W.dir, 0, 1), braced = k.drift === -W.dir;
+    const push = W.f * (braced ? 0 : 1 - .6 * counter) * (1 - .3 * k.fE) * (k.air ? 1.25 : 1); k.x += TR.nx[l.i] * W.dir * push * dt; k.z += TR.nz[l.i] * W.dir * push * dt;
+    if (braced) k.nrg = Math.min(1, k.nrg + dt * .22); else if (counter < .5 && Math.sign(l.d) === W.dir) blown = true; }
   // 路緣：正常行駛與剛起甩時會被帶回；甩得太久沒收手、衝過路緣就掉下去
   const w = wallAt(k);
-  const loose = k.drift !== 0 && k.driftT > gripT(k) && w.over > 0;
+  const loose = (k.drift !== 0 && k.driftT > gripT(k) || k.shove > 0 || blown) && w.over > 0;
   k.rub = w.over > 0 && !loose ? Math.min(1.5, (k.rub || 0) + dt * 1.5) : Math.max(0, (k.rub || 0) - dt);
   if (loose) {
     const q = w.P === TR ? nearShort(k.x, k.z) : null;
@@ -1074,6 +1087,81 @@ const COINS = [];
   for (const c of CARTONS) { if (Math.abs(locate(c.x, c.z, -1).d) > HW) continue; const l = locate(c.x, c.z, -1); for (const [n, h] of [[-1, 2.2], [0, 3.1], [1, 2.2]]) { const i = l.i + n * 2, p = placeAt(i, l.d); add(p.x, p.z, h); } }
   for (const sc of SHORTS) for (let n = 0; n < 5; n++) { const k = clamp(Math.round(sc.n * .78) + n * 2, 0, sc.n); add(sc.px[k], sc.pz[k], 1.15); }
 }
+/* 機關（2026-12-08 使用者要的難度）：鐵櫃撞到翻車、彈簧墊彈上天、彈簧拳套與大彈力球把人打飛、定時的辦公室大風。
+   位置與時間全部由比賽時間 raceT 算出，連線對戰每台自己算就會一致，不必傳訊息。 */
+const FLIP_T = 1.15, CABS = [], SPRINGS = [], PUNCHERS = [], BALLS = [];
+const stripeTex = canvasTex(128, 64, g => { g.fillStyle = '#ffd23f'; g.fillRect(0, 0, 128, 64); g.fillStyle = '#2b2350'; for (let x = -64; x < 160; x += 32) { g.beginPath(); g.moveTo(x, 64); g.lineTo(x + 16, 64); g.lineTo(x + 60, 0); g.lineTo(x + 44, 0); g.closePath(); g.fill(); } g.strokeStyle = '#2b2350'; g.lineWidth = 6; g.strokeRect(0, 0, 128, 64); });
+const edged = (m, col = 0x2b2350) => { m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: col }))); return m; };
+const putAt = (g, f, lat) => { const i = Math.round(f * TR.N), p = placeAt(i, lat); g.position.set(p.x, groundAt(p.x, p.z, null), p.z); g.rotation.y = p.ang; scene.add(g); return { i: ((i % TR.N) + TR.N) % TR.N, p }; };
+{ // 倒下的鐵櫃：低矮、有警示斜紋，跳得過去；撞上就翻車
+  const body = new THREE.BoxGeometry(3.4, 1.15, 1.35), bm = new THREE.MeshLambertMaterial({ map: stripeTex }), knob = new THREE.BoxGeometry(.75, .18, .12);
+  for (const [f, lat] of [[.135, 3], [.315, -4], [.52, 1], [.705, 5], [.875, -2]]) { const g = new THREE.Group(), m = edged(mk(body, bm)); m.position.y = .58; m.castShadow = true; g.add(m); for (const x of [-.9, .9]) { const h = mk(knob, lam(0xf2f0ff)); h.position.set(x, .62, -.74); g.add(h); } const q = putAt(g, f, lat); CABS.push({ x: q.p.x, z: q.p.z, tx: TR.tx[q.i], tz: TR.tz[q.i], nx: TR.nx[q.i], nz: TR.nz[q.i] }); }
+  // 彈簧坐墊：踩上去彈上天，空中那串金幣就吃得到
+  for (const [f, lat] of [[.21, -3.5], [.55, 4], [.83, 0]]) { const g = new THREE.Group(); for (let n = 0; n < 3; n++) { const r = mk(G.ring(1.35, .17, 8, 28), lam(0xd9d4f5)); r.rotation.x = Math.PI / 2; r.position.y = .12 + n * .22; g.add(r); } const top = edged(mk(G.cyl(2.1, 2.1, .38, 24), lam(0xff4d9a))); top.position.y = .82; top.castShadow = true; g.add(top); const dot = mk(G.cyl(.95, .95, .06, 24), lam(0xffd23f)); dot.position.y = 1.04; g.add(dot); const q = putAt(g, f, lat); SPRINGS.push({ x: q.p.x, z: q.p.z, g, top, dot, t: 0 });
+    for (let n = 1; n <= 4; n++) { const t = n * .2, h = 17 * t - 14 * t * t + 1.15, c = placeAt(q.i + Math.round(t * 30 / DS), lat); COINS.push({ x: c.x, z: c.z, h, y: groundAt(c.x, c.z, null) + h, lap: null }); } }
+  // 彈簧拳套：從路邊突然揮出來
+  [[.265, 1, 0], [.61, -1, 1.3], [.775, 1, 2.2]].forEach(([f, side, ph]) => { const g = new THREE.Group(), i = Math.round(f * TR.N), base = placeAt(i, side * (HW + 1.4)), y = groundAt(base.x, base.z, null);
+    const post = edged(mk(G.box(1.5, 3, 1.5), lam(0x6a56c8))); post.position.y = 1.5; g.add(post); const lamp = mk(G.ball(.42), bas(0xffd23f)); lamp.position.y = 3.4; g.add(lamp); g.position.set(base.x, y, base.z); scene.add(g);
+    const glove = new THREE.Group(), fist = mk(G.ball(1.5, 16, 12), lam(0xff3b4e)); fist.scale.set(1.1, 1, 1); fist.castShadow = true; glove.add(fist); const thumb = mk(G.ball(.62), lam(0xff3b4e)); thumb.position.set(0, .35, 1.25); glove.add(thumb); const cuff = edged(mk(G.box(.7, 1.7, 1.7), lam(0xffffff))); glove.add(cuff); scene.add(glove);
+    const rod = mk(G.cyl(.28, .28, 1, 8), lam(0xd9d4f5)); scene.add(rod);
+    const k = ((i % TR.N) + TR.N) % TR.N; PUNCHERS.push({ side, ph, base, y, nx: TR.nx[k], nz: TR.nz[k], ang: Math.atan2(TR.tx[k], TR.tz[k]), glove, cuff, rod, lamp, x: base.x, z: base.z, ext: 0 }); });
+  // 大彈力球：橫著在跑道上彈來彈去
+  const ballTex = canvasTex(128, 64, g => { ['#ff4d9a', '#ffffff', '#4aa8ff', '#ffffff', '#ffd23f', '#ffffff', '#9a6bff', '#ffffff'].forEach((c, n) => { g.fillStyle = c; g.fillRect(n * 16, 0, 16, 64); }); });
+  [[.39, 0], [.665, 2.1]].forEach(([f, ph]) => { const m = mk(G.ball(1.75, 24, 18), new THREE.MeshPhongMaterial({ map: ballTex, shininess: 80 })); m.castShadow = true; scene.add(m); const i = Math.round(f * TR.N) % TR.N, p = placeAt(i, 0); BALLS.push({ m, ph, cx: p.x, cz: p.z, y0: groundAt(p.x, p.z, null), nx: TR.nx[i], nz: TR.nz[i], x: p.x, z: p.z, h: 1.75, v: 0 }); });
+}
+/** 依比賽時間移動拳套與彈力球 */
+function moveHazards(t) {
+  for (const p of PUNCHERS) { const u = (t + p.ph) % 3.4, ext = u < 1.9 ? 0 : u < 2.12 ? (u - 1.9) / .22 : u < 2.55 ? 1 : 1 - (u - 2.55) / .85, off = -p.side * ext * 12; p.ext = ext; p.hot = u >= 1.9 && u < 2.55;
+    p.x = p.base.x + p.nx * off; p.z = p.base.z + p.nz * off; p.glove.position.set(p.x, p.y + 1.5, p.z); p.glove.rotation.y = p.ang; p.cuff.position.set(p.side * 1.5, 0, 0);
+    p.rod.position.set((p.x + p.base.x) / 2, p.y + 1.5, (p.z + p.base.z) / 2); p.rod.scale.set(1, Math.max(.1, ext * 12), 1); p.rod.rotation.set(0, p.ang, Math.PI / 2);
+    p.lamp.material.color.setHex(u > 1.25 && u < 2.55 && Math.floor(u * 9) % 2 ? 0xff2d55 : 0xffd23f); }
+  for (const b of BALLS) { const w = 1.5, a = t * w + b.ph, off = Math.sin(a) * (HW - 1); b.v = Math.cos(a) * (HW - 1) * w; b.x = b.cx + b.nx * off; b.z = b.cz + b.nz * off; b.h = 1.75 + Math.abs(Math.sin(t * 4.2 + b.ph)) * 1.3; b.m.position.set(b.x, b.y0 + b.h, b.z); b.m.rotation.set(0, Math.atan2(b.nx, b.nz) + Math.PI / 2, -off / 1.75); }
+}
+/** 辦公室大風：定時吹起。dir>0 往行進方向左側吹；warn 預告中、blow 正在吹、f 橫移速度 */
+function gale(t) {
+  const P = [19, 15, 12.5][CFG.diff], t0 = t - 8; if (t0 < 0) return null;
+  const n = Math.floor(t0 / P), u = t0 - n * P; if (u >= 5) return null;
+  const dir = Math.abs(Math.sin((n + 1) * 12.9898 + STAGE_I * 4.1) * 43758.5453) % 1 > .5 ? 1 : -1, blow = u >= 1.8;
+  return { n, dir, blow, warn: !blow, f: blow ? [8, 10.5, 12.5][CFG.diff] * Math.min(1, (u - 1.8) / .45, (5 - u) / .35) : 0 };
+}
+function flipKart(k) {
+  if (k.flip > 0 || k.inv > 0 || k.fall > 0 || k.fin) return;
+  loseDrift(k, '翻車！'); if (k.drift !== 0) endDrift(k, false);
+  k.flip = FLIP_T; k.inv = 1.9; k.nrg *= .5; k.boost = 0; k.air = true; k.vy = 8.5; k.sp *= .28; k.vx *= .28; k.vz *= .28;
+  if (k === me) { SFX.bump(); tone(220, .4, 'square', .1, 70); camShake = Math.max(camShake, 1); toast('翻車了！'); }
+}
+/** 被打飛：往 (dx,dz) 推出去，這段時間路緣拉不住，靠邊就會掉下去 */
+function shoveKart(k, dx, dz, power, label) {
+  if (k.inv > 0 || k.fall > 0 || k.fin) return;
+  if (k.drift !== 0) endDrift(k, false); k.kx += dx * power; k.kz += dz * power; k.air = true; k.vy = 8.5; k.shove = 1; k.inv = 1.1; k.sp *= .75;
+  burst(k.x, 1.6, k.z, 0xffffff, 14, 9); if (k === me) { SFX.bump(); tone(180, .3, 'sawtooth', .1, 600); camShake = Math.max(camShake, .9); toast(label); }
+}
+function stepHazards(dt) {
+  moveHazards(raceT);
+  for (const p of SPRINGS) p.t = Math.max(0, p.t - dt);
+  for (const k of karts) {
+    if (k.remote || k.fall > 0 || k.fin) continue;
+    for (const c of CABS) { const dx = k.x - c.x, dz = k.z - c.z; if (k.y < 1.25 && Math.abs(dx * c.nx + dz * c.nz) < 2.2 && Math.abs(dx * c.tx + dz * c.tz) < 1.35) flipKart(k); }
+    for (const p of SPRINGS) if (k.y < .6 && !k.flip && Math.hypot(k.x - p.x, k.z - p.z) < 2.3) { k.air = true; k.y = .65; k.vy = 17; k.boost = Math.max(k.boost, .55); p.t = .4; if (k === me) { tone(250, .45, 'triangle', .13, 1200); toast('彈飛！'); camShake = Math.max(camShake, .3); } }
+    for (const p of PUNCHERS) if (p.hot && k.y < 2.6 && Math.hypot(k.x - p.x, k.z - p.z) < 2.7) shoveKart(k, -p.side * p.nx, -p.side * p.nz, 30, '吃了一記拳套！');
+    for (const b of BALLS) if (Math.abs(k.y + 1 - b.h) < 2.2 && Math.hypot(k.x - b.x, k.z - b.z) < 2.9) { const sg = Math.sign(b.v) || 1; shoveKart(k, b.nx * sg, b.nz * sg, 26, '被彈力球撞飛！'); }
+  }
+}
+let galeSeen = -1;
+function galeFx(emit) {
+  const W = state === 'race' && me && !me.fin ? gale(raceT) : null, el = $('windHud');
+  el.hidden = !W; if (!W) return;
+  el.className = 'hud ' + (W.dir > 0 ? 'toL' : 'toR') + (W.blow ? ' blow' : '');
+  el.textContent = (W.blow ? '大風！' : '大風要來了　') + (W.dir > 0 ? '◀◀ 往左吹，往右扶住' : '往右吹，往左扶住 ▶▶');
+  if (galeSeen !== W.n) { galeSeen = W.n; tone(520, .5, 'sawtooth', .06, 240); tone(520, .5, 'sawtooth', .06, 240, .6); }
+  if (!W.blow || !emit) return;
+  camShake = Math.max(camShake, .12);
+  const nx = TR.nx[me.idx] * W.dir, nz = TR.nz[me.idx] * W.dir, fx = Math.sin(me.h), fz = Math.cos(me.h);
+  for (let n = 0; n < 3; n++) { const ahead = rand(2, 26), off = rand(-18, 8), paper = Math.random() < .25;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: paper ? dustTex : streakTex, color: 0xffffff, transparent: true, depthWrite: false, rotation: paper ? rand(0, 6) : Math.PI / 2 }));
+    sp.position.set(me.x + fx * ahead + nx * off, me.wy + rand(.4, 6), me.z + fz * ahead + nz * off); sp.scale.set(paper ? .7 : .22, paper ? .7 : rand(2.5, 5.5), 1); scene.add(sp);
+    FX.push({ s: sp, t: 0, d: .4, vx: nx * 46 + fx * me.sp, vy: rand(-1, 1), vz: nz * 46 + fz * me.sp, a: paper ? .95 : .75 }); }
+}
 const coinGeo = (() => { const b = baker(); b.add(G.cyl(.72, .72, .16, 20), 0xeaa329, 0, 0, 0, 1.5708); b.add(G.ring(.62, .085, 8, 24), 0xffe99c); b.add(new THREE.OctahedronGeometry(.34), 0xffd166, 0, 0, .07, 0, 0, 0, 1, 1.15, .45); return b.geo(); })();
 const coinM = new THREE.InstancedMesh(coinGeo, new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 105, specular: 0xfff3ce, emissive: 0x211000 }), Math.max(1, COINS.length)), coinO = new THREE.Object3D();
 coinM.frustumCulled = false; coinM.castShadow = true; scene.add(coinM);
@@ -1100,7 +1188,7 @@ function stepFall(k, dt) {
   k.fall -= dt; k.vy -= 24 * dt; k.y += k.vy * dt; k.x += k.vx * dt * .55; k.z += k.vz * dt * .55; k.h += k.vfall * dt; k.wy = k.pg + k.y;
   if (k.fall > 0) return;
   const i = ((k.safe | 0) % TR.N + TR.N) % TR.N, tx = TR.tx[i], tz = TR.tz[i];
-  k.fall = 0; k.sc = null; k.idx = i; k.x = TR.px[i]; k.z = TR.pz[i]; k.h = Math.atan2(tx, tz); k.sp = 14; k.vx = tx * 14; k.vz = tz * 14; k.kx = k.kz = 0; k.slip = 0; k.y = 3.5; k.vy = 0; k.air = true; k.inv = 1.8; k.pg = groundAt(k.x, k.z, null); k.wy = k.pg + k.y;
+  k.fall = 0; k.flip = 0; k.shove = 0; k.sc = null; k.idx = i; k.x = TR.px[i]; k.z = TR.pz[i]; k.h = Math.atan2(tx, tz); k.sp = 14; k.vx = tx * 14; k.vz = tz * 14; k.kx = k.kz = 0; k.slip = 0; k.y = 3.5; k.vy = 0; k.air = true; k.inv = 1.8; k.pg = groundAt(k.x, k.z, null); k.wy = k.pg + k.y;
   if (k === me) { camH = k.h; camWY = k.pg + 1.5; steerNow = 0; }
 }
 function resetField() {
@@ -1161,7 +1249,7 @@ function stepField(dt) {
     if (hit || d.t > 22) { scene.remove(d.m); DROPS.splice(i, 1); }
   }
   // 電腦拿到道具後，抓時機使用
-  for (const k of karts) if (k.ai && k.item) { k.hold += dt; if (k.hold > 1 && (k.item === 'coffee' ? k.drift === 0 : k.hold > rand(1.2, 6))) useItem(k); }
+  for (const k of karts) if (k.ai && k.item) { k.hold += dt; if (k.hold > .5 && (k.item === 'coffee' ? k.drift === 0 : k.hold > rand(.8, 4))) useItem(k); }
 }
 function netEvent(ev) { if (typeof NET !== 'undefined' && NET.on) NET.send(Object.assign({ t: 'ev' }, ev)); }
 
@@ -1225,16 +1313,18 @@ function podiumHTML(entries) {
 // ───────── 電腦車手 ─────────
 const AIS = [{ vm: .92, lane: -2.5, sk: .8 }, { vm: .95, lane: 3, sk: .95 }, { vm: .97, lane: -4, sk: 1.12 }, { vm: .94, lane: 1.5, sk: .7 }, { vm: .96, lane: -1, sk: 1.0 }, { vm: .93, lane: 4.2, sk: .88 }, { vm: .98, lane: 0, sk: 1.2 }];
 function aiInput(k, dt) {
-  const A = k.ai, D = [.9, .97, 1.02][CFG.diff], N = TR.N;
-  let rb = 1; if (me) { const gap = (k.prog - me.prog) / TR.L; rb = 1 + clamp(-gap * .9, -.05, .07); }   // 橡皮筋
-  A.vmul = A.vm * D * rb * (1 + STAGE_I * .007); A.skill = [.45, .64, .86][CFG.diff] * A.sk * (1 + STAGE_I * .03);
+  const A = k.ai, D = [.95, 1.04, 1.1][CFG.diff], N = TR.N, W = gale(raceT);
+  let rb = 1; if (me) { const gap = (k.prog - me.prog) / TR.L; rb = 1 + clamp(-gap * 1.1, -.02, .12); }   // 橡皮筋
+  A.vmul = A.vm * D * rb * (1 + STAGE_I * .007); A.skill = [.62, .84, 1.02][CFG.diff] * A.sk * (1 + STAGE_I * .03);
   const look = 11 + k.sp * .45, tgtI = (k.idx + Math.round(look / DS)) % N, lane = A.lane * .85 * (.6 + .4 * Math.sin(k.prog * .01 + A.ph));
-  let tx = TR.px[tgtI] + TR.nx[tgtI] * lane, tz = TR.pz[tgtI] + TR.nz[tgtI] * lane, cutting = !!k.sc;
+  const off = W ? -W.dir * 5 + lane * .3 : lane;   // 要起風了就先靠上風側
+  let tx = TR.px[tgtI] + TR.nx[tgtI] * off, tz = TR.pz[tgtI] + TR.nz[tgtI] * off, cutting = !!k.sc;
   // 抄捷徑：每次經過入口前擲一次骰子，越強的對手越常走
   SHORTS.forEach((sc, n) => { const rel = ((sc.ia - k.idx) + N) % N; if (rel > 14 && rel < 22) { if (A.dice !== n + ':' + k.lap) { A.dice = n + ':' + k.lap; A.cut = Math.random() < .12 + A.skill * .3 ? sc : null; } } if (!k.sc && A.cut === sc && (rel < 8 || rel > N - 26)) { const u = scLoc(sc, k.x, k.z).u, p = Math.min(sc.n, Math.max(0, Math.round((Math.max(0, u) + 9) / sc.ds))); tx = sc.px[p]; tz = sc.pz[p]; cutting = true; } });
   if (k.sc) { const u = scLoc(k.sc, k.x, k.z).u, p = Math.min(k.sc.n, Math.round((u + 8 + k.sp * .25) / k.sc.ds)); tx = k.sc.px[p]; tz = k.sc.pz[p]; if (u > k.sc.L - 8) { const q = (k.sc.ib + 5) % N; tx = TR.px[q]; tz = TR.pz[q]; } }
   let err = wrapA(Math.atan2(tx - k.x, tz - k.z) - k.h);
-  for (const c of CARTONS) { if (c.t > 0) continue; const dx = c.x - k.x, dz = c.z - k.z, d = Math.hypot(dx, dz); if (d > 20) continue; const rel = wrapA(Math.atan2(dx, dz) - k.h); if (Math.abs(rel) < Math.atan2(2.6, Math.max(1, d))) { err -= (rel >= 0 ? 1 : -1) * .45 * A.skill; break; } }
+  const walls = CARTONS.filter(c => c.t <= 0).concat(CABS, BALLS, PUNCHERS.filter(p => p.ext > 0));
+  for (const c of walls) { const dx = c.x - k.x, dz = c.z - k.z, d = Math.hypot(dx, dz); if (d > 22) continue; const rel = wrapA(Math.atan2(dx, dz) - k.h); if (Math.abs(rel) < Math.atan2(3, Math.max(1, d))) { err -= (rel >= 0 ? 1 : -1) * .55 * A.skill; break; } }
   const a0 = Math.atan2(TR.tx[k.idx], TR.tz[k.idx]), a1 = Math.atan2(TR.tx[(k.idx + 14) % N], TR.tz[(k.idx + 14) % N]), bendA = wrapA(a1 - a0), curv = Math.abs(bendA);
   A.rest = Math.max(0, (A.rest || 0) - dt);
   let drift = k.drift !== 0;
@@ -1242,9 +1332,11 @@ function aiInput(k, dt) {
   if (!drift && !cutting && A.rest <= 0 && curv > .3 && k.sp > 15) drift = true;
   if (drift && k.drift !== 0 && (curv < .12 && k.driftT > .5 || Math.sign(bendA) === -k.drift && curv > .2 || err * k.drift < -.5 || k.driftT > 3.4)) { drift = false; A.rest = rand(.25, .9) * (1.4 - A.skill * .6); }
   if (drift && !cutting) { const l = locate(k.x, k.z, k.idx), sg = Math.sign(l.d) || 1, out = (k.vx * TR.nx[l.i] + k.vz * TR.nz[l.i]) * sg; if (Math.abs(l.d) + Math.max(0, out) * (.22 + A.skill * .2) > HW - .6) { drift = false; A.rest = Math.max(A.rest, .4); } }
-  let jump = false; if (!k.air) for (const c of CARTONS) { if (c.t > 0) continue; const dx = c.x - k.x, dz = c.z - k.z, d = Math.hypot(dx, dz); if (d < 9 && d > 4 && Math.abs(wrapA(Math.atan2(dx, dz) - k.h)) < .25) { jump = Math.random() < A.skill * dt * 7; break; } }
+  let jump = false; if (!k.air) for (const c of walls) { const dx = c.x - k.x, dz = c.z - k.z, d = Math.hypot(dx, dz); if (d < 9 && d > 4 && Math.abs(wrapA(Math.atan2(dx, dz) - k.h)) < .25) { jump = Math.random() < A.skill * dt * 9; break; } }
+  if (W && W.blow && k.drift !== 0 && k.drift === W.dir) drift = false;
   let st;
   if (k.drift !== 0) { const q = err * 2.8 * k.drift - DR_MID; st = clamp(q / (q > 0 ? DR_IN : DR_OUT), -1, 1) * k.drift; } else if (drift) st = Math.sign(bendA); else st = clamp(err * 2.4, -1, 1);
+  if (W && W.blow && k.drift === 0 && !drift) st = clamp(st - W.dir * .6 * Math.min(1, A.skill), -1, 1);
   const tgtSp = VMAX * A.vmul * clamp(1 - curv * .7, .66, 1) + clamp(-k.slF * 26, -6, 9) * .8, brake = !drift && k.sp > tgtSp + 5;
   if (Math.abs(k.sp) < 2.5 && state === 'race') { A.stuck += dt; if (A.stuck > 2) { const i = (k.idx + 4) % N; k.sc = null; k.idx = i; k.x = TR.px[i]; k.z = TR.pz[i]; k.h = Math.atan2(TR.tx[i], TR.tz[i]); k.vx = k.vz = k.kx = k.kz = 0; k.sp = 0; A.stuck = 0; } } else A.stuck = 0;
   return { st, gas: !brake, brake: brake && k.sp > tgtSp + 10, drift, jump };
@@ -1272,7 +1364,7 @@ function netRecv(m) {
   else if (m.t === 'roster' && m.i === 0) { NET.roster = {}; for (const k in m.list) NET.roster[k] = netClean(m.list[k]); netDraw(); }
   else if (m.t === 'st' && m.i === 0) { NET.roster = {}; for (const k in m.list) NET.roster[k] = netClean(m.list[k]); netStart(m.laps); }
   else if (m.t === 'gone') { const k = karts.find(x => x.nid === m.i); if (NET.racing && k && !k.fin) { toast(k.name + ' 離線了'); scene.remove(k.g, k.shadow); karts.splice(karts.indexOf(k), 1); } delete NET.roster[m.i]; if (NET.host) NET.send({ t: 'roster', list: NET.roster, stage: STAGE_I }); if (m.i === 0) { toast('房主離開了'); NET.msg = '房主離開了'; netLeave(); } netDraw(); }
-  else if (m.t === 's' && NET.racing) { const k = karts.find(x => x.nid === m.i); if (!k || !k.remote) return; const num = v => Number.isFinite(+v) ? +v : 0; k.tg = { x: num(m.x), z: num(m.z), h: num(m.h), vx: num(m.vx), vz: num(m.vz), age: 0 }; k.slip = num(m.slip); k.sp = num(m.sp); k.drift = Math.sign(num(m.d)); k.driftLv = clamp(num(m.lv) | 0, 0, 3); k.boost = m.b ? .2 : 0; k.slow = m.sl ? .2 : 0; k.lap = num(m.lap); k.prog = num(m.prog); k.score = num(m.score); k.pend = num(m.pend); k.sc = SHORTS[m.sc] || null; k.y = clamp(num(m.y), -30, 8); k.fall = m.fl ? .5 : 0; k.maxMult = num(m.mm) || 1; if (m.fin && !k.fin) { k.fin = true; k.tFin = num(m.tf); } }
+  else if (m.t === 's' && NET.racing) { const k = karts.find(x => x.nid === m.i); if (!k || !k.remote) return; const num = v => Number.isFinite(+v) ? +v : 0; k.tg = { x: num(m.x), z: num(m.z), h: num(m.h), vx: num(m.vx), vz: num(m.vz), age: 0 }; k.slip = num(m.slip); k.sp = num(m.sp); k.drift = Math.sign(num(m.d)); k.driftLv = clamp(num(m.lv) | 0, 0, 3); k.boost = m.b ? .2 : 0; k.slow = m.sl ? .2 : 0; k.lap = num(m.lap); k.prog = num(m.prog); k.score = num(m.score); k.pend = num(m.pend); k.sc = SHORTS[m.sc] || null; k.y = clamp(num(m.y), -30, 8); k.fall = m.fl ? .5 : 0; k.flip = m.fp ? k.flip || FLIP_T : 0; k.maxMult = num(m.mm) || 1; if (m.fin && !k.fin) { k.fin = true; k.tFin = num(m.tf); } }
   else if (m.t === 'ev' && NET.racing) { const k = karts.find(x => x.nid === m.i); if (!k) return; const x = +m.x || 0, z = +m.z || 0;
     if (m.e === 'case') { const md = itemModel('case'); PROJ.push({ m: md, owner: k, x, z, h: +m.h || 0, t: 0, sp: clamp(+m.sp || 50, 30, 90), idx: locate(x, z, -1).i }); }
     else if (m.e === 'papers') dropPapers(x, z, k);
@@ -1312,8 +1404,8 @@ function netSetup() {
   ids.forEach((id, i) => { const r = NET.roster[id], isMe = id === NET.id, sk = SKINS.find(x => x.id === r.skin), col = sk && sk.c != null ? sk.c : SEATS[i % SEATS.length]; const k = makeKart(r.who, col, isMe, r.tier, r.chair); k.nid = id; k.name = r.n; if (!isMe) { k.remote = true; k.nm.material.map = nameTexOf(r.n, '#8ff3ec'); } else me = k; placeGrid(k, i); karts.push(k); });
 }
 function netStep(dt) {
-  for (const k of karts) { if (!k.remote) continue; const t = k.tg; if (!t) continue; t.age = Math.min(.35, t.age + dt); const px = t.x + t.vx * t.age, pz = t.z + t.vz * t.age, a = Math.min(1, dt * 12); if (Math.hypot(px - k.x, pz - k.z) > 14) { k.x = px; k.z = pz; } else { k.x += (px - k.x) * a; k.z += (pz - k.z) * a; } k.h += wrapA(t.h - k.h) * a; k.vx = t.vx; k.vz = t.vz; k.idx = locate(k.x, k.z, k.idx).i; k.pg = groundAt(k.x, k.z, null); k.wy = k.pg + k.y; k.slF = 0; }
-  NET.sendT -= dt; if (NET.sendT <= 0) { NET.sendT = .1; const r = v => Math.round(v * 100) / 100, k = me; NET.send({ t: 's', x: r(k.x), z: r(k.z), h: r(k.h), vx: r(k.vx), vz: r(k.vz), slip: r(k.slip), sp: r(k.sp), d: k.drift, lv: k.driftLv, b: k.boost > 0 ? 1 : 0, sl: k.slow > 0 ? 1 : 0, lap: k.lap, prog: r(k.prog), score: Math.round(k.score), pend: Math.round(k.pend), sc: SHORTS.indexOf(k.sc), mm: k.maxMult, y: r(k.y), fl: k.fall > 0 ? 1 : 0, fin: k.fin ? 1 : 0, tf: r(k.tFin || 0) }); }
+  for (const k of karts) { if (!k.remote) continue; const t = k.tg; if (!t) continue; if (k.flip > 0) k.flip = Math.max(.01, k.flip - dt); t.age = Math.min(.35, t.age + dt); const px = t.x + t.vx * t.age, pz = t.z + t.vz * t.age, a = Math.min(1, dt * 12); if (Math.hypot(px - k.x, pz - k.z) > 14) { k.x = px; k.z = pz; } else { k.x += (px - k.x) * a; k.z += (pz - k.z) * a; } k.h += wrapA(t.h - k.h) * a; k.vx = t.vx; k.vz = t.vz; k.idx = locate(k.x, k.z, k.idx).i; k.pg = groundAt(k.x, k.z, null); k.wy = k.pg + k.y; k.slF = 0; }
+  NET.sendT -= dt; if (NET.sendT <= 0) { NET.sendT = .1; const r = v => Math.round(v * 100) / 100, k = me; NET.send({ t: 's', x: r(k.x), z: r(k.z), h: r(k.h), vx: r(k.vx), vz: r(k.vz), slip: r(k.slip), sp: r(k.sp), d: k.drift, lv: k.driftLv, b: k.boost > 0 ? 1 : 0, sl: k.slow > 0 ? 1 : 0, lap: k.lap, prog: r(k.prog), score: Math.round(k.score), pend: Math.round(k.pend), sc: SHORTS.indexOf(k.sc), mm: k.maxMult, y: r(k.y), fl: k.fall > 0 ? 1 : 0, fp: k.flip > 0 ? 1 : 0, fin: k.fin ? 1 : 0, tf: r(k.tFin || 0) }); }
 }
 
 // ───────── 賽事 ─────────
@@ -1555,7 +1647,7 @@ function sim(dt) {
   if (state === 'countdown') {
     const before = Math.ceil(stT - .9); stT -= dt; const c = Math.ceil(stT - .9);
     if (c !== before && c > 0 && c <= 3) { SFX.beep(); say(['', '一', '二', '三'][c]); }
-    if (stT > .9) banner(String(Math.max(1, Math.ceil(stT - .9))), '椅子自動前進・甩尾衝出路緣會掉下去', 0);
+    if (stT > .9) banner(String(Math.max(1, Math.ceil(stT - .9))), '鐵櫃會翻車・拳套彈力球會打飛・大風來了要扶住', 0);
     if (stT <= .9) { $('banner').classList.remove('on'); state = 'race'; NET.goAt = Date.now(); SFX.go(); banner('GO!', '', 700); say('出發');
       // 起跑加速：倒數最後 0.5 秒內按甩尾鍵
       if (gasEarly < 99 && gasEarly > .9 && gasEarly < 1.5) { me.boost = 1.2; toast('ROCKET START!'); } else if (gasEarly < 99 && gasEarly >= 1.5) { me.spin = .6; toast('起跑打滑'); } jumpQ = false;
@@ -1575,7 +1667,7 @@ function sim(dt) {
       if (k === me && k.fin) { const a = aiInput(Object.assign(k, { ai: k.ai || { vm: .9, lane: 0, ph: 0, stuck: 0, vmul: 1, sk: 1 } }), dt); inp.st = a.st; inp.gas = a.gas; inp.brake = a.brake; k.ai = null; }
       stepKart(k, inp, dt); if (!k.fin && k.prog >= CFG.laps * TR.L) finishKart(k);
     }
-    kartBumps(); stepField(dt); stepCoins();
+    kartBumps(); stepField(dt); stepHazards(dt); stepCoins();
     if (NET.racing && karts.some(k => k.fin)) { NET.endT += dt; if (NET.endT > 30) { endRace(); return; } }   // 有人衝線後最多再等 30 秒
     if (state === 'finishing') { finT -= dt; if (finT <= 0 && (!NET.racing || karts.every(k => k.fin))) endRace(); else if (NET.racing && finT <= 0) banner('等待其他人', '最多 ' + Math.max(0, Math.ceil(30 - NET.endT)) + ' 秒', 0); }
     // 全員完賽也結束
@@ -1626,6 +1718,7 @@ function render(dt) {
     k.spr.material.map.offset.x = col; k.spr.rotation.set(0, toCam, 0);
     const slide = k.fall > 0 ? (1.25 - k.fall) * 4.5 * k.driftSign : k.drift !== 0 ? k.drift * -.2 : k.steer * -.07; k.body.rotation.z = slide; k.spr.rotation.z = slide * .75;
     k.body.position.y = k.spin > 0 ? Math.abs(Math.sin(k.spin * 9)) * .5 : 0; k.spr.position.y = 1.42 + k.body.position.y;
+    if (k.flip > 0) { const a = clamp((FLIP_T - k.flip) / .62, 0, 1) * Math.PI * 2, wob = a >= Math.PI * 2 ? Math.sin(k.flip * 22) * k.flip * .35 : 0; k.body.rotation.x += a; k.body.rotation.z += wob; k.spr.rotation.z = a + wob; const c = 1.3, back = -c * Math.sin(a), ang = k.h + k.slip; k.body.position.set(Math.sin(ang) * back, c * (1 - Math.cos(a)), Math.cos(ang) * back); k.spr.position.y = 1.42 + Math.sin(a / 2) * .5; } else k.body.position.x = k.body.position.z = 0;
     for (const w of k.wheels) w.rotation.x += k.sp * dt * 2.5;
     k.shadow.position.set(k.x, k.pg + .08, k.z); k.shadow.rotation.order = 'YXZ'; k.shadow.rotation.set(-Math.PI / 2 - Math.atan(k.slF), k.h + k.slip, 0);
     { const d = Math.hypot(k.x - camera.position.x, k.z - camera.position.z); k.nm.visible = !k.isMe && d < 30 && d > 6.5; }
@@ -1637,6 +1730,8 @@ function render(dt) {
     k.spr.material.color.setHex(k.spin > 0 || k.slow > 0 ? 0xffb0b0 : 0xffffff);
     if (k.slow > 0 && fxOn && Math.random() < .3) spawnSpark(k.x, 3.2, k.z, 0xffd23f, 1);
   }
+  moveHazards(raceT); for (const p of SPRINGS) { const y = p.t > 0 ? Math.sin(p.t / .4 * Math.PI) * .9 : 0; p.top.position.y = .82 + y; p.dot.position.y = 1.04 + y; }
+  galeFx(emit);
   for (let i = FX.length - 1; i >= 0; i--) { const f = FX[i]; f.t += dt; f.s.position.x += f.vx * dt; f.s.position.y += f.vy * dt; f.s.position.z += f.vz * dt; f.s.material.opacity = (f.a || 1) * (f.pop ? 1 - clamp((f.t / f.d - .55) / .45, 0, 1) : 1 - f.t / f.d); if (f.g) f.vy -= f.g * dt; if (f.grow) f.s.scale.addScalar(f.grow * dt); if (f.t >= f.d) { scene.remove(f.s); f.s.material.dispose(); FX.splice(i, 1); } }
   // 鏡頭
   const falling = me.fall > 0, dh = falling ? 0 : wrapA(me.h - camH); camH += dh * ease(me.drift !== 0 ? 2.9 : 5.5, dt); camSp += (me.sp - camSp) * ease(4, dt);
@@ -1647,7 +1742,7 @@ function render(dt) {
   if (!(me.fall > 0)) camWY += (me.pg + me.y * .45 - camWY) * ease(7, dt); if (!falling) camera.position.set(cbx + rand(-1, 1) * jit, Math.max(up + camWY, hAt(cbx, cbz) + 2.4) + rand(-1, 1) * jit, cbz + rand(-1, 1) * jit);
   if (falling) camera.lookAt(me.x, Math.max(me.pg - 10, me.wy + 1.2), me.z);   // 掉下去時鏡頭停在原地目送
   else { camera.lookAt(me.x + Math.sin(camH) * 6, camWY + 1.4, me.z + Math.cos(camH) * 6); camera.rotateZ(camRoll); }
-  for (const k of karts) { const near = k !== me && Math.hypot(k.x - camera.position.x, k.z - camera.position.z) < 6; k.g.visible = !near && !(k.inv > 0 && Math.floor(k.inv * 12) % 2); k.shadow.visible = !near; }   // 貼著鏡頭的對手先不畫，免得擋住視線
+  for (const k of karts) { const near = k !== me && Math.hypot(k.x - camera.position.x, k.z - camera.position.z) < 6; k.g.visible = !near && !(k.inv > 0 && k.flip <= 0 && k.shove <= 0 && Math.floor(k.inv * 12) % 2); k.shadow.visible = !near; }   // 貼著鏡頭的對手先不畫，免得擋住視線
   { const f = clamp(Math.abs(me.sp) / (VMAX + 13), 0, 1); camera.fov += ((58 + camSp * .45 + (me.boost > 0 ? 13 : 0) + Math.abs(camRoll) * 70) - camera.fov) * ease(6, dt); camera.updateProjectionMatrix(); $('fxv').style.opacity = clamp((f - .6) * 2.6, 0, 1) * .8 + (me.boost > 0 ? .3 : 0); }
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) $('combo').className = 'hud'; }
   // HUD
@@ -1773,7 +1868,7 @@ $('startB').onclick = () => { netLeave(); startRace(); }; $('netB').onclick = ()
 $('exitB').hidden = false; $('exitB2').hidden = false; $('exitB').onclick = $('exitB2').onclick = leave;
 fogHook = () => { const q = QUAL[qual.lv]; scene.fog.near = q.fog[0]; scene.fog.far = q.fog[1]; };
 resize(); applyQual(); requestAnimationFrame(frame);
-if (Q.get('debug') === '1') window.KART = { COINS, stepCoins, jumpKart, startFall, camera, keys, HW, SW, STAGES, STAGE_I, goStage, starSum, upCap, unlocked, chairThumb, equipChair, sim, render, advance, qual, judge, watchFps, setQual, cullDesks, renderer, DESKS, get camShake() { return camShake; }, set camShake(v) { camShake = v; }, NET, netShow, SHORTS, BOXES, CARTONS, PROJ, DROPS, useItem, CHAIRS, TR, locate, get karts() { return karts; }, get me() { return me; }, get state() { return state; }, set state(v) { state = v; }, CFG, startRace, endRace, get raceT() { return raceT; }, readMe, aiInput, groundAt, hAt, get SAVE() { return SAVE; }, HW };
+if (Q.get('debug') === '1') window.KART = { CABS, SPRINGS, PUNCHERS, BALLS, gale, moveHazards, get raceT() { return raceT; }, set raceT(v) { raceT = v; }, COINS, stepCoins, jumpKart, startFall, camera, keys, HW, SW, STAGES, STAGE_I, goStage, starSum, upCap, unlocked, chairThumb, equipChair, sim, render, advance, qual, judge, watchFps, setQual, cullDesks, renderer, DESKS, get camShake() { return camShake; }, set camShake(v) { camShake = v; }, NET, netShow, SHORTS, BOXES, CARTONS, PROJ, DROPS, useItem, CHAIRS, TR, locate, get karts() { return karts; }, get me() { return me; }, get state() { return state; }, set state(v) { state = v; }, CFG, startRace, endRace, get raceT() { return raceT; }, readMe, aiInput, groundAt, hAt, get SAVE() { return SAVE; }, HW };
 })();
 </script>
 </body>
