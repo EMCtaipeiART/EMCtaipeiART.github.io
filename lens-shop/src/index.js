@@ -298,7 +298,7 @@ async function handle(req, env, ctx) {
         let sum = 0, reachedAt = '';
         if (cat && cat.linkOnly) { sum = pl.reduce((a, o) => a + (Number(o.total) || 0), 0); if (goal && sum >= goal && mem && mem.at) reachedAt = new Date(typeof mem.at === 'number' ? mem.at : Date.parse(mem.at)).toISOString(); }
         if (!(cat && cat.linkOnly)) for (const o of rs.results) { sum += o.total; if (goal && !reachedAt && sum >= goal) reachedAt = o.created_at; }
-        const names = [...new Set(rs.results.map((o) => o.name).reverse())];
+        const names = cat && cat.linkOnly ? [...new Set(pl.map((o) => o.name))] : [...new Set(rs.results.map((o) => o.name).reverse())];
         const covers = [...new Set(Object.values(pimgs))].filter((u) => typeof u === 'string').slice(0, 4);
         return { id: c.id, name: s.shopName, deadline: s.deadline, ended: isEnded(camps, c.id), closed: closedNow(s, c.id), ready: !!cat,
           goal, sum, count: rs.results.length, names: names.slice(0, 8), nameCount: names.length, reachedAt,
