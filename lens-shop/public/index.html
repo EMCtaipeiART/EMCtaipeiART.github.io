@@ -448,6 +448,8 @@ body:has(>.modalbg) #chb,body:has(>#lb) #chb{display:none!important}
 /* 頁面內已有讀取圖示時不再疊一層讀取畫面 */
 body:has(#app .ld-in) #ldg:not(.send){display:none}
 
+.hero2 .lgwhite{display:inline-flex;align-items:center;gap:10px;margin-top:26px;padding:15px 28px;min-height:52px;border-radius:12px;border:0;background:#fff;color:var(--bd);font-size:17px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.2);transition:transform .15s,box-shadow .15s}.hero2 .lgwhite:hover{background:#fff;color:var(--bd);transform:translateY(-1px);box-shadow:0 8px 22px rgba(0,0,0,.26)}.hero2 .lgsub{margin-top:10px;font-size:12.5px;opacity:.9;max-width:none}
+@media(max-width:800px){.hero2 .lgwhite{width:100%;justify-content:center}.hero2 .lgsub{text-align:center}}
 /* 揪飲料團頁 */
 .lgcta{margin-top:16px;padding:22px}.lgcta-t{display:flex;flex-direction:column;gap:4px}
 .lgsteps{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px}.lgst{display:flex;gap:12px;align-items:flex-start}.lgst i{flex:none;width:28px;height:28px;border-radius:50%;background:var(--bs);color:var(--bd);font-style:normal;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:14px}.lgst b{display:block;font-size:15px}.lgst span{display:block;font-size:13px;color:var(--m);line-height:1.6;margin-top:2px}
@@ -614,10 +616,8 @@ function viewLinkGroup(){const c=st.cat,s=st.set||{},cm=(st.camps||[]).find(x=>x
  $('#app').innerHTML=`${closedBanner()}
  <section class="top"><div class="hero2"><span class="eyebrow">DRINK GROUP</span><h1>${esc(s.shopName||c.store)}</h1>
   <p>${esc(c.store||'')}　點餐與付款都在${pl}進行，這裡會顯示目前的訂單。</p>
+  ${over?'':`<button class="lgwhite" id="lgo"><span>前往${pl}點餐</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><div class="lgsub">點餐後回到這裡，訂單會自動出現</div>`}
   <div class="hcd"><small>${over?'本次飲料團已結單':'飲料團截止時間'}</small><div class="dd">${dlFull()}</div><div class="dsub">${over?'':'距離截止還有'}</div><div class="cdn" id="cdn">${cdHtml()}</div></div></div></section>
- <section class="lgcta card">${over?'<div class="lgcta-t"><b>這個飲料團已截止</b><span class="muted">下方仍可查看最後的訂單</span></div>':`
-  <div class="lgsteps"><div class="lgst"><i>1</i><div><b>到${pl}點你的飲料</b><span>按下方按鈕開啟開團頁，選好品項送出</span></div></div><div class="lgst"><i>2</i><div><b>回來看訂單</b><span>這裡會自動顯示，確認自己的有沒有進去</span></div></div></div>
-  <div class="lgbtns"><button class="lgmain" id="lgo"><span>前往${pl}點餐</span><small>點餐後回到這裡確認</small><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>`}</section>
  <div class="lggrid">${canRead?`<section class="card lgord"><div class="lgordh"><h3>目前訂單<em>來自${pl}，自動更新</em></h3></div><div id="pob"><div class="lgempty">讀取中…</div></div></section>`:''}</div>`;
  const go2=$('#lgo');if(go2)go2.onclick=()=>{try{window.open(c.link,'_blank','noopener')}catch(_){location.href=c.link}};
  if(canRead){const draw=d=>{const el=$('#pob');if(!el)return;const L=d&&d.orders||[];if(!d||!d.at){el.innerHTML='<div class="lgempty">還沒有資料<br><small>正在讀取平台上的訂單，請稍候</small></div>';return}
