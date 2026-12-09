@@ -173,7 +173,8 @@ async function mailDrinkSummary(env, req, cid, camps, opt = {}) {
 const fillKey = (cid) => kk(cid, 'fill');
 const localAlive = async (env, cid) => { const w = await getKV(env, 'fillWatch', null); return !!(w && Date.now() - w.at < 300000 && (w.cids || []).includes(cid)); };
 async function closeNotify(env, req, cid, camps) {
-  const cat = await getCatalog(env, cid); const plat = cat && cat.drink && ['ubereats', 'nidin'].includes(cat.platform);
+  const cat = await getCatalog(env, cid); if (cat && cat.linkOnly) return 'skip'; // 揪飲料團：點單在平台，不代填、不寄明細
+  const plat = cat && cat.drink && ['ubereats', 'nidin'].includes(cat.platform);
   if (!plat) return mailDrinkSummary(env, req, cid, camps);
   const rs = await env.DB.prepare("SELECT id FROM orders WHERE status='active' AND campaign=?").bind(cid).all();
   if (!rs.results.length) return 'skip';
@@ -271,7 +272,7 @@ async function handle(req, env, ctx) {
     const usr = await getUser(req, env);
     const base = await edgeGet('campaigns', 30, async () => {
       const list = await Promise.all(camps.map(async (c) => {
-        const [s, cat, rs, pimgs] = await Promise.all([getSettings(env, c.id), getCatalog(env, c.id), env.DB.prepare("SELECT name,total,created_at FROM orders WHERE campaign=? AND status='active' ORDER BY created_at").bind(c.id).all(), getKV(env, kk(c.id, 'pimgs'), {})]);
+        const [s, cat, rs, pimgs, mem] = await Promise.all([getSettings(env, c.id), getCatalog(env, c.id), env.DB.prepare("SELECT name,total,created_at FROM orders WHERE campaign=? AND status='active' ORDER BY created_at").bind(c.id).all(), getKV(env, kk(c.id, 'pimgs'), {}), getKV(env, kk(c.id, 'members'), [])]);
         const goal = Math.max(0, parseInt(String(s.goal || '0').replace(/[^\d]/g, ''), 10) || 0);
         let sum = 0, reachedAt = '';
         for (const o of rs.results) { sum += o.total; if (goal && !reachedAt && sum >= goal) reachedAt = o.created_at; }
@@ -280,11 +281,11 @@ async function handle(req, env, ctx) {
         return { id: c.id, name: s.shopName, deadline: s.deadline, ended: isEnded(camps, c.id), closed: closedNow(s, c.id), ready: !!cat,
           goal, sum, count: rs.results.length, names: names.slice(0, 8), nameCount: names.length, reachedAt,
           startAt: c.createdAt || (rs.results[0] && rs.results[0].created_at) || '', endedAt: c.endedAt || '', covers,
-          drink: !!(cat && cat.drink), custom: !!(cat && cat.drink && !cat.platform), store: cat && cat.drink ? cat.store : '', link: cat && cat.drink ? cat.link : '', owned: !!c.owner, _o: c.owner || '' };
+          drink: !!(cat && cat.drink), custom: !!(cat && cat.drink && !cat.platform), store: cat && cat.drink ? cat.store : '', link: cat && cat.drink ? cat.link : '', owned: !!c.owner, _o: c.owner || '', linkOnly: !!(cat && cat.linkOnly), platform: cat && cat.linkOnly ? cat.platform : '', members: (mem || []).slice(0, 40).map((m) => m.name), memberCount: (mem || []).length, _e: (mem || []).map((m) => m.email) };
       }));
       return list;
     }, ctx);
-    const list = base.map(({ _o, ...x }) => ({ ...x, mine: !!(usr && _o && _o === usr.email) }));
+    const list = base.map(({ _o, _e, ...x }) => ({ ...x, mine: !!(usr && _o && _o === usr.email), joined: !!(usr && (_e || []).includes(usr.email)) }));
     return json({ campaigns: list }, 200, { 'cache-control': 'no-store' });
   }
 
@@ -368,9 +369,20 @@ async function handle(req, env, ctx) {
     return json(all);
   }
   // 同事：建立訂單
+  // 揪飲料團（點餐在你訂／Uber Eats，這裡只記跟團名單）：按「去下單」自動記入，可手動退出
+  if ((path === '/api/join' || path === '/api/leave') && method === 'POST') {
+    const usr = await getUser(req, env); if (!usr) return err('請先用 Google 登入', 401);
+    const cat = await getCatalog(env, cid); if (!cat || !cat.linkOnly) return err('這個團購沒有跟團功能', 400);
+    const s = await getSettings(env, cid); if (closedNow(s)) return err('已截止', 403);
+    const mem = (await getKV(env, kk(cid, 'members'), [])) || []; const rest = mem.filter((m) => m.email !== usr.email);
+    await setKV(env, kk(cid, 'members'), path === '/api/join' ? [...rest, { email: usr.email, name: String(usr.name || usr.email.split('@')[0]).slice(0, 30), at: now() }] : rest);
+    await edgePurge(cid);
+    return json({ ok: true });
+  }
   if (path === '/api/orders' && method === 'POST') {
     const b = await req.json().catch(() => null); if (!b) return err('資料格式錯誤');
     const s = await getSettings(env, cid); if (closedNow(s)) return err('已截止，無法再下單', 403);
+    { const c0 = await getCatalog(env, cid); if (c0 && c0.linkOnly) return err('這個團購請到 ' + (c0.platform === 'nidin' ? '你訂' : 'Uber Eats') + ' 點餐', 400); }
     const usr = await getUser(req, env);
     const name = String(b.name || (usr && usr.name) || '').trim().slice(0, 30), email = String(b.email || (usr && usr.email) || '').trim().toLowerCase().slice(0, 120);
     if (!name) return err('請填寫姓名'); if (!EMAIL_RE.test(email)) return err('Email 格式不正確');
@@ -508,6 +520,7 @@ async function handle(req, env, ctx) {
       if (camps.some((c) => c.id === id)) return err('這個代號已存在');
       let built = null;
       if (b.menu) { try { built = buildDrinkCatalog(b.menu); } catch (e) { return err('菜單格式不正確：' + e.message); } }
+      else if (b.linkGroup && ['nidin', 'ubereats'].includes(b.linkGroup.platform) && /^https:\/\//.test(String(b.linkGroup.link || ''))) built = { catalog: { drink: true, linkOnly: true, store: String(b.linkGroup.store || name).slice(0, 80), platform: b.linkGroup.platform, link: String(b.linkGroup.link).slice(0, 500), storeUrl: /^https:\/\//.test(String(b.linkGroup.storeUrl || '')) ? String(b.linkGroup.storeUrl).slice(0, 300) : '', items: [], exclusive: [], limited: { title: '', cards: [], note: [] }, specs: null, builtAt: now() }, pimgs: {} };
       else if (b.manual) built = { catalog: { drink: true, store: name, platform: '', link: '', items: [], exclusive: [], limited: { title: '', cards: [], note: [] }, specs: null, builtAt: now() }, pimgs: {} };
       await setKV(env, 'campaigns', [...camps, { id, status: 'open', createdAt: now(), ...(usr ? { owner: usr.email } : {}) }]);
       const init = {}; for (const k of ['goal', 'deadline', 'bankName', 'bankAccount', 'accountName', 'linePay', 'notes']) if (b.settings && b.settings[k] != null) init[k] = String(b.settings[k]).slice(0, 2000);
@@ -530,7 +543,7 @@ async function handle(req, env, ctx) {
       if (!camps.some((c) => c.id === id)) return err('找不到這個團購', 404);
       await env.DB.batch([
         env.DB.prepare('DELETE FROM orders WHERE campaign=?').bind(id),
-        env.DB.prepare('DELETE FROM kv WHERE k IN (?,?,?,?)').bind(kk(id, 'settings'), kk(id, 'pimgs'), kk(id, 'fill'), kk(id, 'filledIds')),
+        env.DB.prepare('DELETE FROM kv WHERE k IN (?,?,?,?,?)').bind(kk(id, 'settings'), kk(id, 'pimgs'), kk(id, 'fill'), kk(id, 'filledIds'), kk(id, 'members')),
         env.DB.prepare('DELETE FROM files WHERE substr(k,1,?)=? OR substr(k,1,?)=?').bind(id.length + 1, id + '/', id.length + 8, 'img/' + id + '_lim'),
       ]);
       for (const t of ['chat', 'chat_presence']) { try { await env.DB.prepare('DELETE FROM ' + t + ' WHERE campaign=?').bind(id).run(); } catch {} }
@@ -688,7 +701,7 @@ export default {
       if (req.method === 'GET') { // 快取命中就不必先查資料庫
         const u = new URL(req.url);
         try {
-          if (u.pathname === '/api/campaigns') { const hit = await caches.default.match(new Request(EDGE + 'campaigns')); if (hit) { const em = req.headers.get('x-user') ? await emailFromToken(hmac, env, req) : ''; return json({ campaigns: (await hit.json()).map(({ _o, ...x }) => ({ ...x, mine: !!(em && _o && _o === em) })) }, 200, { 'cache-control': 'no-store' }); } }
+          if (u.pathname === '/api/campaigns') { const hit = await caches.default.match(new Request(EDGE + 'campaigns')); if (hit) { const em = req.headers.get('x-user') ? await emailFromToken(hmac, env, req) : ''; return json({ campaigns: (await hit.json()).map(({ _o, _e, ...x }) => ({ ...x, mine: !!(em && _o && _o === em), joined: !!(em && (_e || []).includes(em)) })) }, 200, { 'cache-control': 'no-store' }); } }
           else if (u.pathname === '/api/catalog' && /^[a-z0-9-]{1,20}$/.test(u.searchParams.get('c') || 'lens')) { const hit = await caches.default.match(new Request(EDGE + 'catalog/' + (u.searchParams.get('c') || 'lens'))); if (hit) return json(await hit.json(), 200, { 'cache-control': 'no-store' }); }
         } catch {}
       }

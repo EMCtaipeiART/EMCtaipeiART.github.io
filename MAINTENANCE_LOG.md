@@ -5314,3 +5314,11 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 ## 2026-12-09 權限總覽補上新功能欄位
 - 權限總覽原本只列 6 個頁面＋17 項功能。現在最右邊多了 16 個新功能欄位（唯讀）：設計部工具（行事曆、記事本、專案分配、案件進度、作品牆、短網址）、元宇宙與遊戲（元宇宙、小遊戲、角色與平台幣、午餐地圖）、小幫手（使用、教小幫手）、後台細項（設計列表設定、操作紀錄、權限總覽、備份與還原）。
 - 這些功能不在「帳號權限」表，欄位是依前台目前的實際規則推算（`listPermissionOverview` 的 `features`）；新增或調整功能規則時，要同步改 `PERMISSION_FEATURE_LIST` 與推算條件。Worker 需部署才會生效。
+
+## 2026-12-09 lens-shop（shop.emc-art.com）新增「揪飲料團」
+- 使用者要把午餐探險隊的飲料團功能搬進團購站：開團時有飲料店清單、貼開團連結開團，**點餐與付款留在你訂／Uber Eats，團購站不做點單**，只記截止時間與跟團名單。
+- 後端（`lens-shop/src/index.js`）：`POST /api/admin/campaigns` 接受 `linkGroup`（店名、平台、開團連結）建立 `linkOnly` 團購；新增 `POST /api/join`、`/api/leave`（需 Google 登入，名單存 kv `<id>:members`）；`/api/campaigns` 帶回 `linkOnly`、`platform`、`members`、`memberCount`、`joined`；`/api/orders` 對這種團購一律拒絕；結單時不代填、不寄明細信；刪除團購時一併清掉名單。
+- 前端（`lens-shop/public/index.html`）：「我要開團」新增「揪飲料團」→ 飲料店清單（你訂／Uber Eats 分頁、搜尋）→ 開店家頁 → 貼連結＋選截止時間（含 1 小時／3 小時／今天 18:00／明天 12:00／3 天後 17:00）→ 建立；團購頁顯示倒數、「去下單」（自動記入名單）、「退出跟團」、跟團名單；選單隱藏購物車／訂單列表；團購選擇頁卡片顯示「N 人跟團」。
+- 飲料店清單是從 map-emc-art 複製來的 `lens-shop/public/drink-stores.json`、`drink-ue.json`（公開店家資料）；那邊重掃後要再複製一份。
+- 這個 Worker 不在自動部署裡，需在有登入 Cloudflare 的電腦於 `lens-shop/` 執行 `npx wrangler deploy`（不動 D1 資料與 secrets）。
+- 午餐探險隊（地圖）的「想喝飲料」先保留，之後再改成導向團購站。尚未在實機測試。

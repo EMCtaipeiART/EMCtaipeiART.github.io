@@ -499,7 +499,7 @@ function fmtD(d){if(!d)return'';const m=/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d
 function dlText(){const s=st.set;if(!s)return'';if(s.closed)return'<b>已截止／已結單</b>';if(!s.deadline)return'';
  const ms=Date.parse(s.deadline+(s.deadline.length<=16?':00+08:00':''))-Date.now();const d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5);
  return`截止：${fmtD(s.deadline)}（剩 <b>${d>0?d+' 天 ':''}${h} 小時</b>）`}
-function renderNav(){const r=P().page;const L=[...((st.camps||[]).length>1?[['campaigns','全部團購']]:[]),['','開始選購'],...(isDrink()?[]:[['promo','促銷活動'],['spec','規格表']]),['cart','購物車'],['mine','訂單列表'],['admin','管理']];
+function renderNav(){const r=P().page;const L=[...((st.camps||[]).length>1?[['campaigns','全部團購']]:[]),['','開始選購'],...(isDrink()?[]:[['promo','促銷活動'],['spec','規格表']]),...(st.cat?.linkOnly?[]:[['cart','購物車'],['mine','訂單列表']]),['admin','管理']];
  const IC={"":"<path d=\"M3 11 12 4l9 7M5 10v10h14V10\"/>","promo":"<path d=\"M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01\"/>","spec":"<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 10h18M9 4v16\"/>","cart":"<path d=\"M3 3h2.5l2.2 12h10.6l2-8.5H6.4\"/><circle cx=\"9.5\" cy=\"19.5\" r=\"1.3\"/><circle cx=\"17\" cy=\"19.5\" r=\"1.3\"/>","campaigns":"<rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\"/>","mine":"<path d=\"M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01\"/>","admin":"<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7\"/>"};
  $('#nav').innerHTML=L.map(([k,n])=>`<a href="${k==='campaigns'?'/campaigns':H('/'+k)}" title="${n}" aria-label="${n}" class="ni ${r===k||(k==='cart'&&r==='order')?'on':''}"><svg viewBox="0 0 24 24">${IC[k]}</svg><em class="lb">${n}</em>${k==='cart'&&st.cart.length?`<span class="n">${st.cart.reduce((s,l)=>s+l.qty,0)}</span>`:''}</a>`).join('');
  if($('#acct'))$('#acct').onclick=e=>{e.preventDefault();accountDialog()};
@@ -513,6 +513,7 @@ function flowHtml(done=[]){return`<div class="flow">${FLOW.map((x,i)=>`<div clas
 function dkList(list){if(!isDrink())return list;const ord=[...new Set(items().map(i=>i.brand))];const L=[...list].sort((a,b)=>ord.indexOf(a.brand)-ord.indexOf(b.brand));const o=[];let last=null;for(const i of L){if(i.brand!==last){o.push({h:i.brand});last=i.brand}o.push(i)}return o}
 function viewShop(){
  if(!st.cat)return $('#app').innerHTML='<div class="note">目前尚未開放，請稍後再來。</div>';
+ if(st.cat.linkOnly)return viewLinkGroup();
  const brands=['全部',...new Set(items().map(i=>i.brand))];
  const q=st.q.trim().toLowerCase();
  const list=items().filter(i=>(st.brand==='全部'||i.brand===st.brand)&&(!q||(i.brand+i.name+i.no).toLowerCase().includes(q)));
@@ -560,8 +561,52 @@ async function gsiLoad(){if(window.google&&google.accounts&&google.accounts.id)r
 function setUser(d){st.user={token:d.token||(st.user&&st.user.token),...d.user};localStorage.lensUser=JSON.stringify(st.user);st.who={name:st.user.name,email:st.user.email};localStorage.lensWho=JSON.stringify(st.who);localStorage.lensChatName=st.user.name}
 function logoutUser(){st.user=null;localStorage.removeItem('lensUser');renderNav();route&&route()}
 async function googleButton(el,done){el.innerHTML='<span class="muted">載入 Google 登入…</span>';try{const c=await api('/auth/config');if(!c.clientId){el.innerHTML='<span class="muted">管理者尚未設定 Google 登入</span>';return}await gsiLoad();google.accounts.id.initialize({client_id:c.clientId,callback:async r=>{try{const d=await api('/auth/google',{method:'POST',json:{credential:r.credential}});setUser(d);toast('已登入：'+st.user.name);done&&done()}catch(e){alert(e.message)}}});el.innerHTML='';google.accounts.id.renderButton(el,{theme:'outline',size:'large',text:'signin_with',locale:'zh-TW'})}catch(e){el.innerHTML='<span class="muted">'+esc(e.message)+'</span>'}}
+
+// ===== 揪飲料團（2026-12-09）：點餐留在你訂／Uber Eats，這裡只記開團連結、截止時間與跟團名單 =====
+async function openLinkGroup(){
+ if(!st.admin&&!st.user){try{loginDialog()}catch(_){go('/admin')}return}
+ const bg=document.createElement('div');bg.className='modalbg';
+ bg.innerHTML=`<div class="modal" style="max-width:640px;width:94vw;max-height:90vh;overflow:auto"><h3 style="margin-top:0">揪飲料團</h3><div id="lgb"><div class="muted">載入飲料店清單…</div></div></div>`;document.body.appendChild(bg);
+ const box=$('#lgb');let nd=[],ue=[];
+ try{const [a,b]=await Promise.all([fetch('/drink-stores.json').then(r=>r.json()),fetch('/drink-ue.json').then(r=>r.json())]);nd=(a.stores||[]).map(x=>({name:((x.brand||'')+' '+(x.name||'')).trim(),addr:x.address||'',url:'https://order.nidin.shop/menu/'+x.id,p:'nidin'}));ue=(b.stores||[]).map(x=>({name:x.name,addr:'',url:x.url,p:'ubereats'}))}catch(e){box.innerHTML='<div class="note">飲料店清單載入失敗，請稍後再試。</div><div class="acts"><button class="sec" id="lgx">關閉</button></div>';$('#lgx').onclick=()=>bg.remove();return}
+ let tab='all',q='',more=60,sel=null;
+ const plat=p=>p==='nidin'?'你訂':'Uber Eats';
+ const drawList=()=>{const k=q.trim().toLowerCase();const all=[...nd,...ue].filter(x=>(tab==='all'||x.p===tab)&&(!k||x.name.toLowerCase().includes(k)));
+  box.innerHTML=`<p class="muted" style="margin-top:0">選一家店 → 到平台開團、複製開團連結 → 回來貼上。點餐、付款都在平台；這裡只記截止時間與跟團名單。</p><input id="lgq" placeholder="搜尋店名…" value="${esc(q)}" style="width:100%"><div class="chips" style="margin:8px 0"><span class="chip ${tab==='all'?'on':''}" data-t="all">全部</span><span class="chip ${tab==='nidin'?'on':''}" data-t="nidin">你訂 ${nd.length}</span><span class="chip ${tab==='ubereats'?'on':''}" data-t="ubereats">Uber Eats ${ue.length}</span></div>
+   <div id="lgl">${all.slice(0,more).map((x,i)=>`<div class="lgrow" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #e3efe6"><div style="min-width:0"><b>${esc(x.name)}</b><div class="sub">${plat(x.p)}${x.addr?' · '+esc(x.addr):''}</div></div><button data-i="${i}" style="white-space:nowrap">開團</button></div>`).join('')||'<div class="muted">沒有符合的店</div>'}${all.length>more?`<div style="text-align:center;margin-top:8px"><button class="sec" id="lgmore">再看更多（還有 ${all.length-more} 家）</button></div>`:''}</div><div class="acts"><button class="sec" id="lgx">取消</button></div>`;
+  $('#lgx').onclick=()=>bg.remove();$('#lgq').oninput=e=>{q=e.target.value;more=60;const pos=e.target.selectionStart;drawList();const i=$('#lgq');i.focus();i.setSelectionRange(pos,pos)};
+  box.querySelectorAll('.chips .chip').forEach(c=>c.onclick=()=>{tab=c.dataset.t;more=60;drawList()});const m=$('#lgmore');if(m)m.onclick=()=>{more+=60;drawList()};
+  box.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{sel=all[+b.dataset.i];try{window.open(sel.url,'_blank','noopener')}catch(_){}drawForm()})};
+ const drawForm=()=>{const dd=new Date(Date.now()+8*3600e3),md=String(dd.getUTCMonth()+1).padStart(2,'0')+String(dd.getUTCDate()).padStart(2,'0');
+  const dl=h=>new Date(Date.now()+8*3600e3+h*36e5).toISOString().slice(0,16);const dlDay=(d,t)=>new Date(Date.now()+8*3600e3+d*864e5).toISOString().slice(0,10)+'T'+t;
+  box.innerHTML=`<p style="margin:0 0 6px"><b>${esc(sel.name)}</b>（${plat(sel.p)}）</p><ol class="muted" style="margin:0 0 10px;padding-left:20px;line-height:1.7"><li>剛剛已幫你開了店家頁（沒開請按：<a href="${esc(sel.url)}" target="_blank" rel="noopener">開啟${plat(sel.p)}店家頁</a>）</li><li>在${plat(sel.p)}建立「開團／群組訂單」，複製開團連結</li><li>回來貼上連結、選截止時間，送出</li></ol>
+   <div class="form2"><div class="fld" style="grid-column:1/-1"><label class="sub">開團連結</label><div class="tools"><input id="lgl2" placeholder="貼上${plat(sel.p)}的開團連結" style="flex:1;min-width:200px"><button class="sec" id="lgpaste">貼上</button></div><div class="sub" id="lgm"></div></div>
+   <div class="fld"><label class="sub">截止時間</label><input id="lgdl" type="datetime-local" value="${dlDay(1,'12:00')}" style="width:100%"><div class="chips" style="margin-top:6px"><span class="chip" data-v="${dl(1)}">1 小時後</span><span class="chip" data-v="${dl(3)}">3 小時後</span><span class="chip" data-v="${dlDay(0,'18:00')}">今天 18:00</span><span class="chip" data-v="${dlDay(1,'12:00')}">明天 12:00</span><span class="chip" data-v="${dlDay(3,'17:00')}">3 天後 17:00</span></div></div>
+   <div class="fld"><label class="sub">團購名稱</label><input id="lgnm" value="${esc(sel.name)}" style="width:100%"></div></div>
+   <div class="acts"><button class="sec" id="lgback">返回</button><button id="lgok">開團</button></div>`;
+  $('#lgback').onclick=drawList;box.querySelectorAll('.chips .chip').forEach(c=>c.onclick=()=>{$('#lgdl').value=c.dataset.v});
+  const chk=()=>{const v=$('#lgl2').value.trim(),m=$('#lgm');let ok=false,pl='';try{const u=new URL(v);if(u.protocol==='https:'){if(u.hostname==='order.nidin.shop'&&/\/gb\/(menu|login|close|store)\/\d+\//.test(u.pathname))pl='nidin';else if((/(^|\.)ubereats\.com$/.test(u.hostname)||u.hostname==='eats.uber.com')&&/group-orders|\/join/.test(u.pathname))pl='ubereats'}}catch(_){}
+   ok=!!pl;m.style.color=ok?'var(--b)':'#b42323';m.textContent=!v?'':ok?'✔ 辨認為 '+plat(pl)+' 開團連結'+(pl!==sel.p?'（和選的店平台不同）':''):'✘ 看不懂這個連結：需要是你訂或 Uber Eats 的開團連結';return pl};
+  $('#lgl2').oninput=chk;$('#lgpaste').onclick=async()=>{try{$('#lgl2').value=(await navigator.clipboard.readText()).trim();chk()}catch(_){toast('無法讀取剪貼簿，請長按輸入框貼上')}};
+  $('#lgok').onclick=async()=>{const pl=chk(),link=$('#lgl2').value.trim(),dl2=$('#lgdl').value,name=$('#lgnm').value.trim();if(!pl)return alert('請貼上你訂或 Uber Eats 的開團連結');if(!dl2||Date.parse(dl2+':00+08:00')<=Date.now())return alert('截止時間要在現在之後');if(!name)return alert('請填寫團購名稱');
+   const ids=(st.camps||[]).map(c=>c.id);let id='drk'+md,k=0;while(ids.includes(id))id='drk'+md+'abcdefghijklmnopqrstuvwxyz'[k++%26]+(k>26?k:'');
+   try{await api('/admin/campaigns',{method:'POST',admin:1,json:{id,name,link,linkGroup:{store:sel.name,platform:pl,link,storeUrl:sel.url},settings:{goal:'0',deadline:dl2}}});
+    try{await api('/join?c='+encodeURIComponent(id),{method:'POST',json:{}})}catch(_){}
+    bg.remove();await loadCamps();toast('已開團');go('/g/'+id+'/')}catch(e){alert(e.message)}}};
+ drawList()}
+function viewLinkGroup(){const c=st.cat,s=st.set||{},cm=(st.camps||[]).find(x=>x.id===st.cid)||{};const over=cm.ended||cm.closed;const pl=c.platform==='nidin'?'你訂':'Uber Eats';
+ const dlMs=s.deadline?Date.parse(s.deadline+(s.deadline.length<=16?':00+08:00':''))-Date.now():0;
+ const names=cm.members||[];const joined=!!cm.joined;
+ $('#app').innerHTML=`${closedBanner()}<section class="top"><div class="hero2"><span class="eyebrow">DRINK GROUP</span><h1>${esc(s.shopName||c.store)}</h1><p class="muted">${pl}｜點餐、付款都在${pl}，按「去下單」會自動記入跟團名單</p>
+  ${s.deadline?`<div class="cdbox" style="margin:10px 0"><small>${over?'收單狀態':'距離收單'}</small><div class="cdv">${over?'已截止':`<span class="cdl" data-dl="${Date.parse(s.deadline+(s.deadline.length<=16?':00+08:00':''))}">${cdTxt(dlMs)}</span>`}</div></div><div class="sub">截止：${esc(fmtT(s.deadline.length<=16?s.deadline+':00+08:00':s.deadline))}</div>`:''}
+  <div class="acts" style="margin-top:12px">${over?'<span class="muted">這團已截止</span>':`<button id="lgo">去下單（${pl}）</button>${joined?'<button class="sec" id="lgleave">退出跟團</button>':''}`}</div></div></section>
+  <div class="card" style="margin-top:14px"><h3 style="margin-top:0">跟團名單（${cm.memberCount||names.length} 人）</h3>${names.length?`<div class="chips">${names.map(n=>`<span class="chip on">${esc(n)}</span>`).join('')}</div>`:'<div class="muted">還沒有人跟團。按「去下單」就會記入名單。</div>'}</div>`;
+ const go2=$('#lgo');if(go2)go2.onclick=async()=>{if(!st.user){try{loginDialog()}catch(_){}return}
+  try{window.open(c.link,'_blank','noopener')}catch(_){}
+  if(!joined){try{await api('/join?c='+encodeURIComponent(st.cid),{method:'POST',json:{}});await loadCamps();viewLinkGroup();toast('已記入跟團名單')}catch(e){toast(e.message)}}};
+ const lv=$('#lgleave');if(lv)lv.onclick=async()=>{try{await api('/leave?c='+encodeURIComponent(st.cid),{method:'POST',json:{}});await loadCamps();viewLinkGroup();toast('已退出跟團')}catch(e){toast(e.message)}}}
 function openNewCampaign(){const bg=document.createElement('div');bg.className='modalbg';bg.innerHTML=`<div class="modal" style="max-width:780px;width:94vw;max-height:90vh;overflow:auto"><h3 style="margin-top:0">我要開團</h3><p class="muted">選擇團購類型：隱眼團上傳報價 Excel；餐飲團貼上 Uber Eats／你訂揪團連結，系統自動解析店名與菜單。</p><div id="newp">
-   <div class="chips" id="ntype"><span class="chip on" data-t="lens">隱眼團</span><span class="chip" data-t="drink">餐飲團</span><span class="chip" data-t="manual">自訂團</span></div>
+   <div class="chips" id="ntype"><span class="chip on" data-t="lens">隱眼團</span><span class="chip" data-t="drink">餐飲團</span><span class="chip" data-t="manual">自訂團</span><span class="chip" data-t="linkgrp">揪飲料團</span></div>
    <div id="nl-lens" style="margin-top:10px"><label class="sub">報價 Excel（含「報價單／全台獨家活動／期間限定／各品牌度數規格／填寫單1」的 .xlsx）</label><input type="file" id="nxf" accept=".xlsx"></div>
    <div id="nl-manual" class="muted" style="display:none;margin-top:10px">自訂團：任何形式的團購都可以。建立後到後台「商品管理」自己新增品項、價格、圖片與選項。</div>
    <div id="nl-drink" style="display:none;margin-top:10px"><label class="sub">Uber Eats 揪團連結（或你訂開團連結）</label><div class="tools"><input id="nlink" placeholder="https://eats.uber.com/group-orders/…/join" style="flex:1;min-width:240px"><button id="nparse">解析</button></div><div class="sub" id="nmsg" style="margin-top:6px"></div></div>
@@ -577,7 +622,7 @@ function openNewCampaign(){const bg=document.createElement('div');bg.className='
    const ui=()=>{$('#nl-drink').style.display=np.type==='drink'?'block':'none';$('#nl-lens').style.display=np.type==='lens'?'block':'none';$('#nl-manual').style.display=np.type==='manual'?'block':'none';$('#ngo').textContent=np.type==='lens'?'建立隱眼團':np.type==='manual'?'建立自訂團':'開團';$('#ntype').querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c.dataset.t===np.type));fill();showSet()};
    $('#ncancel').onclick=()=>bg.remove();
    $('#ndl').onchange=()=>{document.querySelector('[data-nk=deadline]').style.display=$('#ndl').value==='manual'?'block':'none'};
-   $('#ntype').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{np.type=c.dataset.t;np.menu=null;np.pending=false;$('#nmsg').textContent='';ui()});
+   $('#ntype').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{if(c.dataset.t==='linkgrp'){bg.remove();return openLinkGroup()}np.type=c.dataset.t;np.menu=null;np.pending=false;$('#nmsg').textContent='';ui()});
    $('#nnm').oninput=()=>np.touched.nm=1;$('#nid').oninput=()=>np.touched.id=1;
    $('#nparse').onclick=async()=>{const link=$('#nlink').value.trim(),msg=$('#nmsg'),btn=$('#nparse');if(!link)return alert('請先貼上揪團連結');btn.disabled=true;np.menu=null;np.pending=false;msg.style.color='';
     try{msg.textContent='解析中…讀取店家與品項';const d=await api('/admin/drink-parse',{method:'POST',admin:1,json:{link}});
@@ -999,7 +1044,7 @@ function pcCard(c){const goal=c.goal||0,pct=goal?Math.round(c.sum/goal*100):0,ok
  const rms=ok&&c.reachedAt&&c.startAt?Math.max(0,Date.parse(c.reachedAt)-Date.parse(c.startAt)):-1;const days=rms>=864e5?Math.ceil(rms/864e5):0;const dtxt=rms<0?'':rms<36e5?'<em>'+Math.max(1,Math.round(rms/6e4))+' 分鐘</em>':rms<864e5?'<em>'+Math.round(rms/36e5)+' 小時</em>':'<em>'+Math.max(1,days)+' 天</em>';
  const cv=c.covers&&c.covers.length?`<div class="cv ${c.covers.length<2?'one':''}">${c.covers.slice(0,c.covers.length<2?1:4).map(u=>`<img loading="lazy" src="${esc(u)}" alt="">`).join('')}</div>`:`<div class="cv"><div class="ph ${c.custom?'kc':''}">${esc(c.name)}</div></div>`;
  return`<a class="pcd${over?' off':''}" href="/g/${c.id}/">${cv}<span class="bdg ${st0[1]}">${st0[0]}</span><div class="bd2"><h3 style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span>${esc(c.name)}</span>${res?`<span class="bdg ${res[1]}" style="position:static;flex:none;white-space:nowrap">${res[0]}</span>`:''}</h3><div class="sub kd" style="margin:-6px 0 8px">${kindName(c)}${c.drink&&!c.custom?'｜'+esc(c.store||''):''}</div>
-  <div class="amt"><b>${nt(c.sum)}</b><span><b>${c.count}</b> 人</span></div>
+  <div class="amt">${c.linkOnly?`<b>${c.memberCount||0} 人跟團</b><span>${c.platform==='nidin'?'你訂':'Uber Eats'}</span>`:`<b>${nt(c.sum)}</b><span><b>${c.count}</b> 人</span>`}</div>
   <div class="pgb"><div class="bar2"><i style="width:${Math.min(100,pct)}%"></i></div><span class="pct">${pct.toLocaleString('en-US')}%</span></div><div class="sub gl">${goal?'目標 '+nt(goal)+(ok?'　✓ 已達標':'　還差 '+nt(Math.max(0,goal-c.sum))):'本團不設達標門檻'}</div>
   <div class="cdbox"><small>${over?(dtxt?'達標用時':'收單狀態'):c.deadline?'距離收單':'收單狀態'}</small><div class="cdv">${over&&dtxt?dtxt:left}</div></div>
   ${c.names&&c.names.length?`<div class="who">${c.names.slice(0,2).map(n=>`<span>${esc(n)}</span>`).join('')}${c.nameCount>Math.min(2,c.names.length)?`<span class="more">等 ${c.nameCount} 人</span>`:''}</div>`:'<div class="who none">還沒有人下單，搶頭香！</div>'}</div>${over?'':`<button type="button" class="shr" data-share="${esc(c.id)}" data-nm="${esc(c.name)}" title="複製分享連結" aria-label="複製分享連結"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M8 10H6.5A1.5 1.5 0 0 0 5 11.5v8A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-8a1.5 1.5 0 0 0-1.5-1.5H16"/></svg></button>`}</a>`}
