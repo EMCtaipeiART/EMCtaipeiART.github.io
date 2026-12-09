@@ -5380,3 +5380,7 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 
 ## 2026-12-09 lens-shop：Uber Eats「讀取本團」新增貼上備案
 - 使用者回報書籤讀不到（Uber Eats 的網頁安全設定可能擋掉書籤的 `javascript:` 程式）。新增備案：團購頁「貼上購物車文字」，同事在 Uber Eats 展開購物車、複製文字貼上，用同一套解析（`ueParse`）後進預覽頁確認再送出。解析抽成共用函式，書籤與貼上共用。
+
+## 2026-12-09 lens-shop：Uber Eats「讀取本團」改為直接讀購物車資料
+- 依使用者在自己瀏覽器主控台印出的真實資料改寫：書籤在 Uber Eats 頁面（已加入團購者）以同網域呼叫 `getDraftOrderByUuidV2`，讀 `shoppingCart.groupedItems`（每人的 `name`、品項 `title`／`quantity`／`price`（分）、規格 `customizations`），本人由 `eaterUuid` 判斷；不再解析畫面文字，也不需展開購物車。揪團 UUID 從團購的開團連結帶入。
+- 書籤被 Uber Eats 擋掉時，可「複製書籤程式碼」貼到瀏覽器主控台執行；原本的「貼上購物車文字」保留為最後備案。以使用者提供的資料結構做模擬測試通過；金額假設 `price` 為單杯金額（分），需用真實團確認。
