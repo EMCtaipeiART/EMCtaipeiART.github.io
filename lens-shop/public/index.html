@@ -628,7 +628,7 @@ function viewLinkGroup(){const c=st.cat,s=st.set||{},cm=(st.camps||[]).find(x=>x
   const tk=()=>{if(!$('#pob')){clearInterval(window._lgiv);return}if(!document.hidden)load()};clearInterval(window._lgiv);window._lgiv=setInterval(tk,15000);document.removeEventListener('visibilitychange',window._lgvc||(()=>{}));window._lgvc=()=>{if(!document.hidden&&$('#pob'))load()};document.addEventListener('visibilitychange',window._lgvc)}}
 
 function openNewCampaign(){const bg=document.createElement('div');bg.className='modalbg';bg.innerHTML=`<div class="modal" style="max-width:780px;width:94vw;max-height:90vh;overflow:auto"><h3 style="margin-top:0">我要開團</h3><p class="muted">選擇團購類型：隱眼團上傳報價 Excel；揪飲料團貼上 Uber Eats／你訂揪團連結，系統自動解析店名與菜單。</p><div id="newp">
-   <div class="chips" id="ntype"><span class="chip on" data-t="lens">隱眼團</span><span class="chip" data-t="manual">自訂團</span><span class="chip" data-t="linkgrp">揪飲料團</span></div>
+   <div class="chips" id="ntype"><span class="chip on" data-t="lens">隱眼團</span><span class="chip" data-t="linkgrp">揪飲料團</span><span class="chip" data-t="manual">自訂團</span></div>
    <div id="nl-lens" style="margin-top:10px"><label class="sub">報價 Excel（含「報價單／全台獨家活動／期間限定／各品牌度數規格／填寫單1」的 .xlsx）</label><input type="file" id="nxf" accept=".xlsx"></div>
    <div id="nl-manual" class="muted" style="display:none;margin-top:10px">自訂團：任何形式的團購都可以。建立後到後台「商品管理」自己新增品項、價格、圖片與選項。</div>
    <div id="nl-drink" style="display:none;margin-top:10px"><label class="sub">Uber Eats 揪團連結（或你訂開團連結）</label><div class="tools"><input id="nlink" placeholder="https://eats.uber.com/group-orders/…/join" style="flex:1;min-width:240px"><button id="nparse">解析</button></div><div class="sub" id="nmsg" style="margin-top:6px"></div></div>
