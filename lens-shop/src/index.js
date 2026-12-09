@@ -528,7 +528,7 @@ async function handle(req, env, ctx) {
     if (!adm && !usr) return err('請先登入管理者，或使用有開團權限的帳號登入', 401);
     const own = (id) => adm || (usr && (camps.find((c) => c.id === id) || {}).owner === usr.email);
     if (!adm) {
-      const cp = path.match(/^\/api\/admin\/campaigns\/([a-z0-9-]{1,20})$/); const od = path.match(/^\/api\/admin\/orders\/([0-9A-F]{8})(?:\/payment|\/unavailable)?$/);
+      const cp = path.match(/^\/api\/admin\/campaigns\/([a-z0-9-]{1,20})$/); const od = path.match(/^\/api\/admin\/orders\/([0-9A-F]{8})(?:\/payment|\/unavailable|\/cancel|\/restore)?$/);
       let ok;
       if (path === '/api/admin/accounts' || path.startsWith('/api/admin/accounts/') || path === '/api/admin/auth') ok = false;
       else if ((path === '/api/admin/campaigns' && method === 'POST') || path === '/api/admin/drink-parse') ok = true;
@@ -682,6 +682,16 @@ async function handle(req, env, ctx) {
       await env.FILES.put(fk(cid, 'template.xlsx'), bytes);
       await env.FILES.put(fk(cid, 'catalog.json'), JSON.stringify(built.catalog), { httpMetadata: { contentType: 'application/json' } });
       return json({ ok: true, items: built.catalog.items.length, exclusive: built.catalog.exclusive.length, limited: built.catalog.limited.cards.length, specRows: built.catalog.specs?.grid.length || 0, bytes: bytes.length });
+    }
+    if ((m = path.match(/^\/api\/admin\/orders\/([0-9A-F]{8})\/(cancel|restore)$/)) && method === 'POST') { // 開團者取消／恢復訂單（保留紀錄，取消後不計入彙總與金額；刪除才是永久移除）
+      const b = await req.json().catch(() => ({}));
+      const o = await env.DB.prepare('SELECT * FROM orders WHERE id=?').bind(m[1]).first(); if (!o) return err('找不到訂單', 404);
+      const doCancel = m[2] === 'cancel';
+      if (doCancel && o.status === 'cancelled') return err('這筆訂單已經取消');
+      if (!doCancel && o.status !== 'cancelled') return err('這筆訂單沒有被取消');
+      await env.DB.prepare('UPDATE orders SET status=?,updated_at=? WHERE id=?').bind(doCancel ? 'cancelled' : 'active', now(), o.id).run();
+      const n = await env.DB.prepare('SELECT * FROM orders WHERE id=?').bind(o.id).first();
+      return json({ order: pubOrder(n), mail: doCancel && b.notify ? await mailOrder(env, req, n, 'cancel') : 'skip' });
     }
     if ((m = path.match(/^\/api\/admin\/orders\/([0-9A-F]{8})\/unavailable$/)) && method === 'POST') {
       const b = await req.json().catch(() => ({}));
