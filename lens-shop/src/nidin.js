@@ -45,3 +45,37 @@ export async function parseNidin(url) {
   if (!items.length) throw new Error('菜單沒有任何品項');
   return { store: `${b.brand_name || ''} ${b.store_name || ''}`.trim(), groupName: b.group_buying_name || '', open: b.group_buying_status === 10, items };
 }
+
+// ── 讀取開團單目前的訂單（只讀）：訪客帳號存在 kv，失效才重新註冊 ──
+const UA = H['user-agent'];
+const jj = async (url, opt = {}) => { const r = await fetch(url, { ...opt, headers: { 'user-agent': UA, origin: 'https://order.nidin.shop', referer: 'https://order.nidin.shop/', 'content-type': 'application/json', ...(opt.headers || {}) } }); return r.json(); };
+async function guestLogin(env, fresh) {
+  const cached = fresh ? null : await env.DB.prepare("SELECT v FROM kv WHERE k='nidinGuest'").first().then((r) => r && JSON.parse(r.v)).catch(() => null);
+  if (cached && cached.token) return cached;
+  const dev = 'NIDINShopperWeb_' + Math.random().toString(36).slice(2, 15);
+  const reg = await jj(`${API}/user/registerGuest`, { method: 'POST', body: JSON.stringify({ device_id: dev, is_guest_group_buy: 1, nickname: '團購小幫手' }) }); if (reg.status !== 200) throw new Error('訪客註冊失敗');
+  const lg = await jj(`${API}/user/loginWebGuest`, { method: 'POST', body: JSON.stringify({ account: reg.account, password: reg.password, device_id: dev }) }); if (lg.status !== 200) throw new Error('訪客登入失敗');
+  const g = { token: lg.token, user: String(lg.user_id || reg.user_id) };
+  await env.DB.prepare('INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').bind('nidinGuest', JSON.stringify(g)).run();
+  return g;
+}
+export async function readNidinOrders(env, link) {
+  const { code } = nidinIds(link);
+  let info = null;
+  for (const fresh of [false, true]) {
+    const g = await guestLogin(env, fresh);
+    info = await jj(`${API}/groupBuy/${code}/info`, { headers: { 'mc-api-token': g.token, 'mc-api-user': g.user } });
+    if (info.status === 200) break;
+  }
+  if (!info || info.status !== 200) throw new Error('讀不到團單（' + ((info && info.message) || '') + '）');
+  const first = (o, keys, d = '') => { for (const k of keys) if (o && o[k] != null && o[k] !== '') return o[k]; return d; };
+  const head = info.group_buy_head_order_info; const fol = Array.isArray(info.group_buy_follower_order_list) ? info.group_buy_follower_order_list : [];
+  const people = [...(head && Array.isArray(head.product_simple) && head.product_simple.length ? [{ product_simple: head.product_simple, _head: true }] : []), ...fol];
+  return people.map((f) => {
+    const prods = Array.isArray(f.product_simple) && f.product_simple.length ? f.product_simple : (Array.isArray(f.product) ? f.product : []);
+    const items = prods.filter((p) => !p.is_disabled).map((p) => ({ name: String(first(p, ['name', 'product_name'], '品項')).slice(0, 60), qty: Math.max(1, Number(first(p, ['amount', 'qty'], 1)) || 1), price: Number(first(p, ['price'], 0)) || 0, opts: String(first(p, ['additional_name'], '')).replace(/\//g, '／').slice(0, 80) }));
+    const memo = String(first(prods[0] || {}, ['sticker_memo'], ''));
+    const name = (String(first(f, ['contact_name', 'name', 'nickname'], '')) || memo || (f._head ? '團主' : '未具名')).slice(0, 30);
+    return { name, total: items.reduce((a, l) => a + l.price * l.qty, 0), items };
+  }).filter((o) => o.items.length);
+}

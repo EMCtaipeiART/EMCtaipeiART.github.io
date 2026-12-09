@@ -2,7 +2,7 @@ import { shareMeta, injectShare } from './share.js';
 import { buildCatalog } from './catalog.js';
 import { buildDrinkCatalog, buildManualItems, pickDrink } from './drink.js';
 import { ensureAccounts, signUser, getUser as getUserRaw, emailFromToken, verifyGoogle } from './auth.js';
-import { parseNidin } from './nidin.js';
+import { parseNidin, readNidinOrders } from './nidin.js';
 import { checkLink, parseUberJoin, fetchGroups } from './ubereats.js';
 import { fillForms } from './xlsx.js';
 import { arrivalMail, orderMail, SYSTEM_NOTE, lineLink } from './mail.js';
@@ -190,6 +190,13 @@ async function closeNotify(env, req, cid, camps) {
   }
   if (await localAlive(env, cid)) { await setKV(env, fillKey(cid), { status: 'pending', at: Date.now(), mailed: false, via: 'local', ids }); return 'waiting'; }
   return mailDrinkSummary(env, req, cid, camps);
+}
+// 觸發雲端機器人讀取平台訂單（同一團 60 秒內只觸發一次）
+async function dispatchRead(env, cid) {
+  if (!env.GH_DISPATCH_TOKEN) return false;
+  const last = await getKV(env, kk(cid, 'platAsk'), 0); if (Date.now() - last < 60000) return false;
+  await setKV(env, kk(cid, 'platAsk'), Date.now());
+  try { const r = await fetch('https://api.github.com/repos/EMCtaipeiART/lens-shop-filler/actions/workflows/read-orders.yml/dispatches', { method: 'POST', headers: { authorization: 'Bearer ' + env.GH_DISPATCH_TOKEN, accept: 'application/vnd.github+json', 'user-agent': 'lens-shop', 'content-type': 'application/json' }, body: JSON.stringify({ ref: 'main', inputs: { cid } }) }); return r.status === 204; } catch { return false; }
 }
 const sameKey = (a, b) => { a = String(a || ''); b = String(b || ''); if (!a || a.length !== b.length) return false; let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; };
 
@@ -385,21 +392,24 @@ async function handle(req, env, ctx) {
     const cat = await getCatalog(env, cid); if (!cat || !cat.linkOnly) return err('不是揪飲料團', 400);
     const b = await req.json().catch(() => ({})); const cl = (x, n) => String(x == null ? '' : x).slice(0, n);
     const list = (Array.isArray(b.orders) ? b.orders : []).slice(0, 100).map((o) => ({ name: cl(o.name, 30), total: Math.round(Number(o.total) || 0), items: (Array.isArray(o.items) ? o.items : []).slice(0, 30).map((l) => ({ name: cl(l.name, 60), qty: Math.max(1, Math.round(Number(l.qty) || 1)), opts: cl(l.opts, 80), price: Math.round(Number(l.price) || 0) })) }));
-    await setKV(env, kk(cid, 'platOrders'), { at: now(), ok: b.ok !== false, note: cl(b.note, 120), orders: list });
+    await setKV(env, kk(cid, 'platOrders'), { at: Date.now(), ok: b.ok !== false, note: cl(b.note, 120), orders: list });
     return json({ ok: true, n: list.length });
   }
+  // 讀取目前訂單：你訂由 Worker 直接讀（資料超過 20 秒就即時重讀）；Uber Eats 由機器人讀（資料超過 90 秒且有人在看時觸發）
   if (path === '/api/plat-orders' && method === 'GET') {
     const cat = await getCatalog(env, cid); if (!cat || !cat.linkOnly) return err('不是揪飲料團', 400);
-    return json((await getKV(env, kk(cid, 'platOrders'), null)) || { at: 0, orders: [] });
+    const cur = await getKV(env, kk(cid, 'platOrders'), null); const age = cur && cur.at ? Date.now() - (typeof cur.at === 'number' ? cur.at : Date.parse(cur.at)) : Infinity;
+    if (closedNow(await getSettings(env, cid))) return json(cur || { at: 0, orders: [] });
+    if (cat.platform === 'nidin' && age > 20000) {
+      try { const orders = await readNidinOrders(env, cat.link); const v = { at: Date.now(), ok: true, note: '', orders }; await setKV(env, kk(cid, 'platOrders'), v); return json(v); }
+      catch (e) { const v = { ...(cur || { at: 0, orders: [] }), ok: false, note: String(e.message || e).slice(0, 100) }; return json(v); }
+    }
+    if (cat.platform === 'ubereats' && age > 90000) await dispatchRead(env, cid);
+    return json(cur || { at: 0, orders: [] });
   }
   if (path === '/api/plat-orders/refresh' && method === 'POST') {
     const cat = await getCatalog(env, cid); if (!cat || !cat.linkOnly) return err('不是揪飲料團', 400);
-    if (!['nidin', 'ubereats'].includes(cat.platform)) return err('這個平台不支援自動讀取', 400);
-    const last = await getKV(env, kk(cid, 'platAsk'), 0); if (Date.now() - last < 45000) return json({ ok: true, wait: true });
-    if (!env.GH_DISPATCH_TOKEN) return err('尚未設定自動讀取', 503);
-    const r = await fetch('https://api.github.com/repos/EMCtaipeiART/lens-shop-filler/actions/workflows/read-orders.yml/dispatches', { method: 'POST', headers: { authorization: 'Bearer ' + env.GH_DISPATCH_TOKEN, accept: 'application/vnd.github+json', 'user-agent': 'lens-shop', 'content-type': 'application/json' }, body: JSON.stringify({ ref: 'main', inputs: { cid } }) });
-    if (r.status !== 204) return err('觸發更新失敗（' + r.status + '）', 502);
-    await setKV(env, kk(cid, 'platAsk'), Date.now()); return json({ ok: true });
+    return json({ ok: await dispatchRead(env, cid) });
   }
   if (path === '/api/orders' && method === 'POST') {
     const b = await req.json().catch(() => null); if (!b) return err('資料格式錯誤');
