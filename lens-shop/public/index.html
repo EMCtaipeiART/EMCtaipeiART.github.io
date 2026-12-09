@@ -627,8 +627,8 @@ function viewLinkGroup(){const c=st.cat,s=st.set||{},cm=(st.camps||[]).find(x=>x
   const load=()=>api('/plat-orders?c='+encodeURIComponent(st.cid)).then(draw).catch(e=>{const el=$('#pob');if(el)el.innerHTML='<div class="lgempty">'+esc(e.message)+'</div>'});load();
   const tk=()=>{if(!$('#pob')){clearInterval(window._lgiv);return}if(!document.hidden)load()};clearInterval(window._lgiv);window._lgiv=setInterval(tk,15000);document.removeEventListener('visibilitychange',window._lgvc||(()=>{}));window._lgvc=()=>{if(!document.hidden&&$('#pob'))load()};document.addEventListener('visibilitychange',window._lgvc)}}
 
-function openNewCampaign(){const bg=document.createElement('div');bg.className='modalbg';bg.innerHTML=`<div class="modal" style="max-width:780px;width:94vw;max-height:90vh;overflow:auto"><h3 style="margin-top:0">我要開團</h3><p class="muted">選擇團購類型：隱眼團上傳報價 Excel；餐飲團貼上 Uber Eats／你訂揪團連結，系統自動解析店名與菜單。</p><div id="newp">
-   <div class="chips" id="ntype"><span class="chip on" data-t="lens">隱眼團</span><span class="chip" data-t="drink">餐飲團</span><span class="chip" data-t="manual">自訂團</span><span class="chip" data-t="linkgrp">揪飲料團</span></div>
+function openNewCampaign(){const bg=document.createElement('div');bg.className='modalbg';bg.innerHTML=`<div class="modal" style="max-width:780px;width:94vw;max-height:90vh;overflow:auto"><h3 style="margin-top:0">我要開團</h3><p class="muted">選擇團購類型：隱眼團上傳報價 Excel；揪飲料團貼上 Uber Eats／你訂揪團連結，系統自動解析店名與菜單。</p><div id="newp">
+   <div class="chips" id="ntype"><span class="chip on" data-t="lens">隱眼團</span><span class="chip" data-t="drink">揪飲料團</span><span class="chip" data-t="manual">自訂團</span><span class="chip" data-t="linkgrp">揪飲料團</span></div>
    <div id="nl-lens" style="margin-top:10px"><label class="sub">報價 Excel（含「報價單／全台獨家活動／期間限定／各品牌度數規格／填寫單1」的 .xlsx）</label><input type="file" id="nxf" accept=".xlsx"></div>
    <div id="nl-manual" class="muted" style="display:none;margin-top:10px">自訂團：任何形式的團購都可以。建立後到後台「商品管理」自己新增品項、價格、圖片與選項。</div>
    <div id="nl-drink" style="display:none;margin-top:10px"><label class="sub">Uber Eats 揪團連結（或你訂開團連結）</label><div class="tools"><input id="nlink" placeholder="https://eats.uber.com/group-orders/…/join" style="flex:1;min-width:240px"><button id="nparse">解析</button></div><div class="sub" id="nmsg" style="margin-top:6px"></div></div>
@@ -638,7 +638,7 @@ function openNewCampaign(){const bg=document.createElement('div');bg.className='
 {const np={type:'drink',menu:null,link:'',touched:{nm:0,id:0},pending:false};const ids=(st.camps||[]).map(c=>c.id);
    const dd=new Date(Date.now()+8*3600e3),md=String(dd.getUTCMonth()+1).padStart(2,'0')+String(dd.getUTCDate()).padStart(2,'0');
    const genId=()=>{const base=(np.type==='drink'?'drink':np.type==='manual'?'custom':'lens')+md;let x=base,k=0;while(ids.includes(x)||x.startsWith('lim'))x=base+'abcdefghijklmnopqrstuvwxyz'[k++%26]+(k>26?k:'');return x};
-   const genName=()=>np.type==='manual'?'自訂團 '+(+md.slice(0,2))+'/'+(+md.slice(2)):np.type==='drink'?'餐飲團 '+(+md.slice(0,2))+'/'+(+md.slice(2)):'隱形眼鏡團購 '+(+md.slice(0,2))+'/'+(+md.slice(2));
+   const genName=()=>np.type==='manual'?'自訂團 '+(+md.slice(0,2))+'/'+(+md.slice(2)):np.type==='drink'?'揪飲料團 '+(+md.slice(0,2))+'/'+(+md.slice(2)):'隱形眼鏡團購 '+(+md.slice(0,2))+'/'+(+md.slice(2));
    const fill=()=>{if(!np.touched.id)$('#nid').value=genId();if(!np.touched.nm&&!(np.type==='drink'&&np.menu))$('#nnm').value=genName()};
    const showSet=()=>{$('#nset').style.display=np.type==='lens'||np.type==='manual'||np.menu?'block':'none'};
    const ui=()=>{$('#nl-drink').style.display=np.type==='drink'?'block':'none';$('#nl-lens').style.display=np.type==='lens'?'block':'none';$('#nl-manual').style.display=np.type==='manual'?'block':'none';$('#ngo').textContent=np.type==='lens'?'建立隱眼團':np.type==='manual'?'建立自訂團':'開團';$('#ntype').querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c.dataset.t===np.type));fill();showSet()};
@@ -766,7 +766,7 @@ function toast(t){const d=document.createElement('div');d.textContent=t;d.style.
 
 // ───── 購物車／下單 ─────
 const isDrink=()=>!!st.cat?.drink;const isCustom=()=>!!(st.cat?.drink&&st.cat.platform==='');const unitW=()=>isCustom()?'份':'杯';
-const kindName=c=>c.custom?'自訂團':c.drink?'餐飲團':'隱眼團';
+const kindName=c=>c.custom?'自訂團':c.drink?'揪飲料團':'隱眼團';
 function optText(it,sel){return it.groups.map((g,gi)=>(sel[gi]||[]).map(n=>g.o[n]&&g.o[n][0]).filter(Boolean)).flat().join('／')}
 function lp(l){const it=byNo(l.no);if(!it)return 0;let x=it.price;if(it.groups&&l.sel)it.groups.forEach((g,gi)=>(l.sel[gi]||[]).forEach(n=>{if(g.o[n])x+=g.o[n][1]}));return x}
 const pw=l=>l.opts||(l.sel&&byNo(l.no)?optText(byNo(l.no),l.sel):'')||[l.sph&&'度數 '+l.sph,l.cyl&&'散光 '+l.cyl,l.axis&&'角度 '+l.axis].filter(Boolean).join('／');
@@ -924,7 +924,7 @@ async function viewAdmin(quiet){const path=location.pathname;
   const lite=!isAdm&&!curm;
   const [s,o]=lite?[{shopName:'',goal:'',drinkLink:'',notes:'',closed:false},{count:0,orders:[],tally:[]}]:await Promise.all([api('/admin/settings',{admin:1}),api('/admin/orders',{admin:1})]);const cur=cs.find(c=>c.id===st.cid)||{};
   const f=(k,l,t='text')=>`<div class="fld"><label class="sub">${l}</label><input data-k="${k}" type="${t}" value="${esc(s[k])}" style="width:100%"></div>`;
-  const setHtml=()=>`<div><h3 style="margin:0 0 10px">設定：${esc(cur.name||st.cid||'')}</h3><div class="form2">${f('shopName','團購名稱')}${f('goal','達標金額（NT$，開團成功門檻；留空或 0＝不設門檻）','number')}${f('drinkLink','餐飲團開團連結（貼上Uber Eats ／你訂開團網址）')}${f('deadline','截止日期時間（台北時間）','datetime-local')}${f('bankName','銀行（含代碼）')}${f('bankAccount','匯款帳號')}${f('accountName','戶名')}${f('linePay','LINE Pay （貼 LINE 加好友連結或填 LINE ID）')}${f('siteUrl','網站網址（信件連結用，可留空）')}</div>
+  const setHtml=()=>`<div><h3 style="margin:0 0 10px">設定：${esc(cur.name||st.cid||'')}</h3><div class="form2">${f('shopName','團購名稱')}${f('goal','達標金額（NT$，開團成功門檻；留空或 0＝不設門檻）','number')}${f('drinkLink','揪飲料團開團連結（貼上Uber Eats ／你訂開團網址）')}${f('deadline','截止日期時間（台北時間）','datetime-local')}${f('bankName','銀行（含代碼）')}${f('bankAccount','匯款帳號')}${f('accountName','戶名')}${f('linePay','LINE Pay （貼 LINE 加好友連結或填 LINE ID）')}${f('siteUrl','網站網址（信件連結用，可留空）')}</div>
   <div class="fld" style="margin-top:6px"><label class="sub">信件／頁面附註</label><textarea data-k="notes" rows="2" style="width:100%">${esc(s.notes)}</textarea></div>
   <p><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="closed" style="width:auto" ${s.closed?'checked':''}> 手動結單（勾選後同事無法再下單／修改）</label></p><button id="sv">儲存設定</button>${st.cat?.drink?'<button class="sec" id="rimg" style="margin-left:8px">重新抓取商品圖片</button>':''}${st.cat?.drink?'':'<div style="margin-top:12px"><label class="sub">更新報價 Excel（取代目前價格與範本，訂單保留）</label><div><input type="file" id="xf" accept=".xlsx"> <button class="sec" id="up">上傳並更新</button> <span id="upm" class="muted"></span></div></div>'}</div>`;
   if(quiet===true&&(location.pathname!==path||!canRefresh()))return;
@@ -1081,7 +1081,7 @@ async function viewJoined(){
  $('#app').innerHTML=`<div class="sech"><h2>我參加過的團</h2><span>共 ${os.length} 筆　合計 ${nt(sum)}</span></div>${os.length?os.map(row).join(''):'<div class="card muted" style="margin-top:14px">還沒有用這個帳號下過單。<br>（只有登入後、或用同一個 Email 下的訂單會顯示在這裡）</div>'}`}
 function viewPicker(){st.psig=JSON.stringify(st.camps||[]);
  const cs=st.camps||[];const open=cs.filter(c=>!(c.ended||c.closed)),end=cs.filter(c=>c.ended||c.closed);
- const newCard=`<a class="pcd" href="#" id="newcamp" style="display:flex;align-items:center;justify-content:center;min-height:220px;border:2px dashed #159E31;background:#f4fbf6;color:#159E31;text-align:center"><div><div style="font-size:44px;line-height:1">＋</div><h3 style="margin:8px 0 4px;color:#159E31">我要開團</h3><div class="sub">登入後即可開團<br>隱眼團、餐飲團或自訂團</div></div></a>`;
+ const newCard=`<a class="pcd" href="#" id="newcamp" style="display:flex;align-items:center;justify-content:center;min-height:220px;border:2px dashed #159E31;background:#f4fbf6;color:#159E31;text-align:center"><div><div style="font-size:44px;line-height:1">＋</div><h3 style="margin:8px 0 4px;color:#159E31">我要開團</h3><div class="sub">登入後即可開團<br>隱眼團、揪飲料團或自訂團</div></div></a>`;
  $('#app').innerHTML=`<div class="sech"><h2>團購</h2><span>${st.user?'<a href="/joined" class="jnl">我參加過的團</a>　':''}共 ${cs.length} 團</span></div>${open.length?`<div class="pgrid">${newCard}${open.map(pcCard).join('')}</div>`:`<div class="pgrid">${newCard}</div><div class="card muted" style="margin-top:14px">目前沒有進行中的團購</div>`}${end.length?`<h3 style="margin-top:28px">已結束的團購</h3><div class="pgrid">${end.map(pcCard).join('')}</div>`:''}`}
 document.addEventListener('click',e=>{const a=e.target.closest('#newcamp');if(!a)return;e.preventDefault();if(!st.admin&&!st.user){try{loginDialog()}catch(_){go('/admin')}return}openNewCampaign()});
 const onPicker=()=>{const p=P();return p.cid===null&&p.page==='campaigns'||location.pathname==='/'};

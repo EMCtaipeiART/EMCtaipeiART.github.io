@@ -620,7 +620,7 @@ async function handle(req, env, ctx) {
       return json({ ok: true, nos: r.nos, count: r.items.length });
     }
     if (path === '/api/admin/drink-images' && method === 'POST') { // 重新抓取商品圖片（依品名對應，不動訂單與目錄）
-      const cat = await getCatalog(env, cid); if (!cat || !cat.drink) return err('這不是餐飲團');
+      const cat = await getCatalog(env, cid); if (!cat || !cat.drink) return err('這不是揪飲料團');
       let items; try { const c = checkLink(cat.link); items = c.platform === 'nidin' ? (await parseNidin(c.url)).items : (await parseUberJoin(c.url)).items; } catch (e) { return err(e.message); }
       const byName = new Map(items.map((i) => [i.name, i.img])); const pimgs = {}; let n = 0;
       cat.items.forEach((x, i) => { const u = byName.get(x.name); if (u && /^https:\/\/[^\s]+$/i.test(u)) { pimgs[i + 1] = u; n++; } });
