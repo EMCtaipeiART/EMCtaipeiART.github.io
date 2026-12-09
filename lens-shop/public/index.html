@@ -612,11 +612,11 @@ async function openLinkGroup(){
     bg.remove();await loadCamps();toast('已開團');go('/g/'+id+'/')}catch(e){alert(e.message)}}};
  drawList()}
 function viewLinkGroup(){const c=st.cat,s=st.set||{},cm=(st.camps||[]).find(x=>x.id===st.cid)||{};const over=cm.ended||cm.closed;const nd=c.platform==='nidin',pl=nd?'你訂':'Uber Eats';
- const canRead=nd||c.platform==='ubereats';
+ const canRead=nd; // Uber Eats 會擋自動讀取，只顯示下單按鈕
  $('#app').innerHTML=`${closedBanner()}
  <section class="top"><div class="hero2"><span class="eyebrow">DRINK GROUP</span><h1>${esc(s.shopName||c.store)}</h1>
-  <p>${esc(c.store||'')}　點餐與付款都在${pl}進行，這裡會顯示目前的訂單。</p>
-  ${over?'':`<button class="lgwhite" id="lgo"><span>前往${pl}點餐</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><div class="lgsub">點餐後回到這裡，訂單會自動出現</div>`}
+  <p>${esc(c.store||'')}　${nd?'點餐與付款都在你訂進行，這裡會顯示目前的訂單。':'點餐與付款都在 Uber Eats 進行，訂單請到 Uber Eats 的揪團單查看。'}</p>
+  ${over?'':`<button class="lgwhite" id="lgo"><span>前往${pl}點餐</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><div class="lgsub">${nd?'點餐後回到這裡，訂單會自動出現':'在 Uber Eats 揪團單裡可以看到所有人點的餐'}</div>`}
   <div class="hcd"><small>${over?'本次飲料團已結單':'飲料團截止時間'}</small><div class="dd">${dlFull()}</div><div class="dsub">${over?'':'距離截止還有'}</div><div class="cdn" id="cdn">${cdHtml()}</div></div></div></section>
  <div class="lggrid">${canRead?`<section class="card lgord"><div class="lgordh"><h3>目前訂單<em>來自${pl}，自動更新</em></h3></div><div id="pob"><div class="lgempty">讀取中…</div></div></section>`:''}</div>`;
  const go2=$('#lgo');if(go2)go2.onclick=()=>{try{window.open(c.link,'_blank','noopener')}catch(_){location.href=c.link}};
@@ -1064,7 +1064,7 @@ function pcCard(c){const goal=c.goal||0,pct=goal?Math.round(c.sum/goal*100):0,ok
  const rms=ok&&c.reachedAt&&c.startAt?Math.max(0,Date.parse(c.reachedAt)-Date.parse(c.startAt)):-1;const days=rms>=864e5?Math.ceil(rms/864e5):0;const dtxt=rms<0?'':rms<36e5?'<em>'+Math.max(1,Math.round(rms/6e4))+' 分鐘</em>':rms<864e5?'<em>'+Math.round(rms/36e5)+' 小時</em>':'<em>'+Math.max(1,days)+' 天</em>';
  const cv=c.covers&&c.covers.length?`<div class="cv ${c.covers.length<2?'one':''}">${c.covers.slice(0,c.covers.length<2?1:4).map(u=>`<img loading="lazy" src="${esc(u)}" alt="">`).join('')}</div>`:`<div class="cv"><div class="ph ${c.custom?'kc':''}">${esc(c.name)}</div></div>`;
  return`<a class="pcd${over?' off':''}" href="/g/${c.id}/">${cv}<span class="bdg ${st0[1]}">${st0[0]}</span><div class="bd2"><h3 style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span>${esc(c.name)}</span>${res?`<span class="bdg ${res[1]}" style="position:static;flex:none;white-space:nowrap">${res[0]}</span>`:''}</h3><div class="sub kd" style="margin:-6px 0 8px">${kindName(c)}${c.drink&&!c.custom?'｜'+esc(c.store||''):''}</div>
-  <div class="amt">${c.linkOnly?`<b>${c.memberCount||0} 人點餐</b><span>${c.platform==='nidin'?'你訂':'Uber Eats'}</span>`:`<b>${nt(c.sum)}</b><span><b>${c.count}</b> 人</span>`}</div>
+  <div class="amt">${c.linkOnly?`${c.platform==='nidin'?`<b>${c.memberCount||0} 人點餐</b><span>你訂</span>`:`<b>Uber Eats</b><span>飲料團</span>`}`:`<b>${nt(c.sum)}</b><span><b>${c.count}</b> 人</span>`}</div>
   <div class="pgb"><div class="bar2"><i style="width:${Math.min(100,pct)}%"></i></div><span class="pct">${pct.toLocaleString('en-US')}%</span></div><div class="sub gl">${goal?'目標 '+nt(goal)+(ok?'　✓ 已達標':'　還差 '+nt(Math.max(0,goal-c.sum))):'本團不設達標門檻'}</div>
   <div class="cdbox"><small>${over?(dtxt?'達標用時':'收單狀態'):c.deadline?'距離收單':'收單狀態'}</small><div class="cdv">${over&&dtxt?dtxt:left}</div></div>
   ${c.names&&c.names.length?`<div class="who">${c.names.slice(0,2).map(n=>`<span>${esc(n)}</span>`).join('')}${c.nameCount>Math.min(2,c.names.length)?`<span class="more">等 ${c.nameCount} 人</span>`:''}</div>`:'<div class="who none">還沒有人下單，搶頭香！</div>'}</div>${over?'':`<button type="button" class="shr" data-share="${esc(c.id)}" data-nm="${esc(c.name)}" title="複製分享連結" aria-label="複製分享連結"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M8 10H6.5A1.5 1.5 0 0 0 5 11.5v8A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-8a1.5 1.5 0 0 0-1.5-1.5H16"/></svg></button>`}</a>`}

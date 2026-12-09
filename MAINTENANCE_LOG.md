@@ -5366,3 +5366,8 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 - Worker：新增 `GET /api/fill/read-targets`（`x-fill-key` 驗證），列出進行中的 Uber Eats 揪飲料團；頁面每次讀取會記下「有人在看」（kv `<id>:platSeen`）。Uber Eats 不再觸發 GitHub 機器人。
 - 私有 repo `lens-shop-filler` 新增 `ue-watch/`（`ue-watch.mjs` 背景程式、launchd plist、`INSTALL.md`）：不用 AI；有人在看且資料超過 45 秒才讀；只讀不下單。`read-uber.cjs` 補上 iMac 的 playwright 路徑。
 - 尚待在 iMac 上安裝、用真實 Uber Eats 揪團核對欄位（誰點的、品名、選項、杯數）後才算完成。
+
+## 2026-12-09 lens-shop：Uber Eats 揪飲料團改為只放下單按鈕（不顯示訂單）
+- 公司 iMac 也被 Uber Eats 的 Cloudflare 驗證擋下，無法自動讀取，所以沒有安裝背景服務；不採用偽裝瀏覽器等繞過方式。
+- Uber Eats 的揪飲料團頁面只保留倒數與「前往 Uber Eats 點餐」按鈕，說明改為「訂單請到 Uber Eats 的揪團單查看」；團購選擇頁卡片改顯示「Uber Eats／飲料團」。你訂團維持自動顯示訂單。
+- 之前準備的 `read-targets` 端點與 `lens-shop-filler/ue-watch/` 保留但未啟用；之後若 Uber Eats 的驗證放寬或有其他可行來源再啟用。
