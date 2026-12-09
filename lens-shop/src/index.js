@@ -379,6 +379,30 @@ async function handle(req, env, ctx) {
     await edgePurge(cid);
     return json({ ok: true });
   }
+  // 揪飲料團：機器人讀到的平台訂單列表（kv <id>:platOrders）。機器人用 x-fill-key 回報；同事登入後可讀、可要求更新
+  if (path === '/api/fill/orders' && method === 'POST') {
+    if (!sameKey(req.headers.get('x-fill-key'), env.FILL_KEY)) return err('未授權', 401);
+    const cat = await getCatalog(env, cid); if (!cat || !cat.linkOnly) return err('不是揪飲料團', 400);
+    const b = await req.json().catch(() => ({})); const cl = (x, n) => String(x == null ? '' : x).slice(0, n);
+    const list = (Array.isArray(b.orders) ? b.orders : []).slice(0, 100).map((o) => ({ name: cl(o.name, 30), total: Math.round(Number(o.total) || 0), items: (Array.isArray(o.items) ? o.items : []).slice(0, 30).map((l) => ({ name: cl(l.name, 60), qty: Math.max(1, Math.round(Number(l.qty) || 1)), opts: cl(l.opts, 80), price: Math.round(Number(l.price) || 0) })) }));
+    await setKV(env, kk(cid, 'platOrders'), { at: now(), ok: b.ok !== false, note: cl(b.note, 120), orders: list });
+    return json({ ok: true, n: list.length });
+  }
+  if (path === '/api/plat-orders' && method === 'GET') {
+    const usr = await getUser(req, env); if (!usr) return err('請先用 Google 登入', 401);
+    const cat = await getCatalog(env, cid); if (!cat || !cat.linkOnly) return err('不是揪飲料團', 400);
+    return json((await getKV(env, kk(cid, 'platOrders'), null)) || { at: 0, orders: [] });
+  }
+  if (path === '/api/plat-orders/refresh' && method === 'POST') {
+    const usr = await getUser(req, env); if (!usr) return err('請先用 Google 登入', 401);
+    const cat = await getCatalog(env, cid); if (!cat || !cat.linkOnly) return err('不是揪飲料團', 400);
+    if (cat.platform !== 'nidin') return err('目前只支援你訂', 400);
+    const last = await getKV(env, kk(cid, 'platAsk'), 0); if (Date.now() - last < 45000) return json({ ok: true, wait: true });
+    if (!env.GH_DISPATCH_TOKEN) return err('尚未設定自動讀取', 503);
+    const r = await fetch('https://api.github.com/repos/EMCtaipeiART/lens-shop-filler/actions/workflows/read-orders.yml/dispatches', { method: 'POST', headers: { authorization: 'Bearer ' + env.GH_DISPATCH_TOKEN, accept: 'application/vnd.github+json', 'user-agent': 'lens-shop', 'content-type': 'application/json' }, body: JSON.stringify({ ref: 'main', inputs: { cid } }) });
+    if (r.status !== 204) return err('觸發更新失敗（' + r.status + '）', 502);
+    await setKV(env, kk(cid, 'platAsk'), Date.now()); return json({ ok: true });
+  }
   if (path === '/api/orders' && method === 'POST') {
     const b = await req.json().catch(() => null); if (!b) return err('資料格式錯誤');
     const s = await getSettings(env, cid); if (closedNow(s)) return err('已截止，無法再下單', 403);
@@ -543,7 +567,7 @@ async function handle(req, env, ctx) {
       if (!camps.some((c) => c.id === id)) return err('找不到這個團購', 404);
       await env.DB.batch([
         env.DB.prepare('DELETE FROM orders WHERE campaign=?').bind(id),
-        env.DB.prepare('DELETE FROM kv WHERE k IN (?,?,?,?,?)').bind(kk(id, 'settings'), kk(id, 'pimgs'), kk(id, 'fill'), kk(id, 'filledIds'), kk(id, 'members')),
+        env.DB.prepare('DELETE FROM kv WHERE k IN (?,?,?,?,?,?,?)').bind(kk(id, 'settings'), kk(id, 'pimgs'), kk(id, 'fill'), kk(id, 'filledIds'), kk(id, 'members'), kk(id, 'platOrders'), kk(id, 'platAsk')),
         env.DB.prepare('DELETE FROM files WHERE substr(k,1,?)=? OR substr(k,1,?)=?').bind(id.length + 1, id + '/', id.length + 8, 'img/' + id + '_lim'),
       ]);
       for (const t of ['chat', 'chat_presence']) { try { await env.DB.prepare('DELETE FROM ' + t + ' WHERE campaign=?').bind(id).run(); } catch {} }

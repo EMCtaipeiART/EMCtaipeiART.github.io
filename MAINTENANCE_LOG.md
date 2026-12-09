@@ -5322,3 +5322,9 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 - 飲料店清單是從 map-emc-art 複製來的 `lens-shop/public/drink-stores.json`、`drink-ue.json`（公開店家資料）；那邊重掃後要再複製一份。
 - 這個 Worker 不在自動部署裡，需在有登入 Cloudflare 的電腦於 `lens-shop/` 執行 `npx wrangler deploy`（不動 D1 資料與 secrets）。
 - 午餐探險隊（地圖）的「想喝飲料」先保留，之後再改成導向團購站。尚未在實機測試。
+
+## 2026-12-09 lens-shop：揪飲料團顯示你訂的目前訂單（機器人只讀）
+- 團購頁（你訂的揪飲料團）新增「目前訂單」卡：每位同事點了什麼、金額、合計杯數，附「更新於」時間與「更新訂單」鈕。Uber Eats 之後再接。
+- 做法：按「更新訂單」→ Worker 觸發私有 repo `lens-shop-filler` 的 `read-orders.yml` → `read-nidin.mjs` 以訪客身分只讀你訂的團單（不加入、不送出任何品項）→ 回報 Worker `POST /api/fill/orders`（用 `FILL_KEY`）→ 存在 kv `<id>:platOrders`。同事讀 `GET /api/plat-orders`（需登入），更新有 45 秒冷卻。
+- 平台回傳的品項欄位（品名、杯數、選項）是依網站程式推測的，需用真實團單核對；`node read-nidin.mjs <團代號> --raw` 會印出原始結構。
+- 需要：`lens-shop` 重新 `npx wrangler deploy`（Worker 已有 `GH_DISPATCH_TOKEN`、`FILL_KEY`）。
