@@ -272,7 +272,7 @@ async function handle(req, env, ctx) {
     const usr = await getUser(req, env);
     const base = await edgeGet('campaigns', 30, async () => {
       const list = await Promise.all(camps.map(async (c) => {
-        const [s, cat, rs, pimgs, mem] = await Promise.all([getSettings(env, c.id), getCatalog(env, c.id), env.DB.prepare("SELECT name,total,created_at FROM orders WHERE campaign=? AND status='active' ORDER BY created_at").bind(c.id).all(), getKV(env, kk(c.id, 'pimgs'), {}), getKV(env, kk(c.id, 'members'), [])]);
+        const [s, cat, rs, pimgs, mem] = await Promise.all([getSettings(env, c.id), getCatalog(env, c.id), env.DB.prepare("SELECT name,total,created_at FROM orders WHERE campaign=? AND status='active' ORDER BY created_at").bind(c.id).all(), getKV(env, kk(c.id, 'pimgs'), {}), getKV(env, kk(c.id, 'platOrders'), null)]);
         const goal = Math.max(0, parseInt(String(s.goal || '0').replace(/[^\d]/g, ''), 10) || 0);
         let sum = 0, reachedAt = '';
         for (const o of rs.results) { sum += o.total; if (goal && !reachedAt && sum >= goal) reachedAt = o.created_at; }
@@ -281,7 +281,7 @@ async function handle(req, env, ctx) {
         return { id: c.id, name: s.shopName, deadline: s.deadline, ended: isEnded(camps, c.id), closed: closedNow(s, c.id), ready: !!cat,
           goal, sum, count: rs.results.length, names: names.slice(0, 8), nameCount: names.length, reachedAt,
           startAt: c.createdAt || (rs.results[0] && rs.results[0].created_at) || '', endedAt: c.endedAt || '', covers,
-          drink: !!(cat && cat.drink), custom: !!(cat && cat.drink && !cat.platform), store: cat && cat.drink ? cat.store : '', link: cat && cat.drink ? cat.link : '', owned: !!c.owner, _o: c.owner || '', linkOnly: !!(cat && cat.linkOnly), platform: cat && cat.linkOnly ? cat.platform : '', members: (mem || []).slice(0, 40).map((m) => m.name), memberCount: (mem || []).length, _e: (mem || []).map((m) => m.email) };
+          drink: !!(cat && cat.drink), custom: !!(cat && cat.drink && !cat.platform), store: cat && cat.drink ? cat.store : '', link: cat && cat.drink ? cat.link : '', owned: !!c.owner, _o: c.owner || '', linkOnly: !!(cat && cat.linkOnly), platform: cat && cat.linkOnly ? cat.platform : '', members: [], memberCount: mem && Array.isArray(mem.orders) ? mem.orders.length : 0, _e: [] };
       }));
       return list;
     }, ctx);
@@ -379,7 +379,7 @@ async function handle(req, env, ctx) {
     await edgePurge(cid);
     return json({ ok: true });
   }
-  // 揪飲料團：機器人讀到的平台訂單列表（kv <id>:platOrders）。機器人用 x-fill-key 回報；同事登入後可讀、可要求更新
+  // 揪飲料團：機器人讀到的平台訂單列表（kv <id>:platOrders）。機器人用 x-fill-key 回報；讀取與要求更新不需登入（更新有冷卻）
   if (path === '/api/fill/orders' && method === 'POST') {
     if (!sameKey(req.headers.get('x-fill-key'), env.FILL_KEY)) return err('未授權', 401);
     const cat = await getCatalog(env, cid); if (!cat || !cat.linkOnly) return err('不是揪飲料團', 400);
@@ -389,12 +389,10 @@ async function handle(req, env, ctx) {
     return json({ ok: true, n: list.length });
   }
   if (path === '/api/plat-orders' && method === 'GET') {
-    const usr = await getUser(req, env); if (!usr) return err('請先用 Google 登入', 401);
     const cat = await getCatalog(env, cid); if (!cat || !cat.linkOnly) return err('不是揪飲料團', 400);
     return json((await getKV(env, kk(cid, 'platOrders'), null)) || { at: 0, orders: [] });
   }
   if (path === '/api/plat-orders/refresh' && method === 'POST') {
-    const usr = await getUser(req, env); if (!usr) return err('請先用 Google 登入', 401);
     const cat = await getCatalog(env, cid); if (!cat || !cat.linkOnly) return err('不是揪飲料團', 400);
     if (!['nidin', 'ubereats'].includes(cat.platform)) return err('這個平台不支援自動讀取', 400);
     const last = await getKV(env, kk(cid, 'platAsk'), 0); if (Date.now() - last < 45000) return json({ ok: true, wait: true });
