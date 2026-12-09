@@ -419,6 +419,23 @@ async function handle(req, env, ctx) {
     if (cat.platform === 'ubereats') { const sn = await getKV(env, kk(cid, 'platSeen'), 0); if (Date.now() - sn > 30000) await setKV(env, kk(cid, 'platSeen'), Date.now()); } // 讓公司 iMac 知道有人在看
     return json(cur || { at: 0, orders: [] });
   }
+  // Uber Eats：由已加入團購的同事在自己的瀏覽器用書籤讀購物車，經預覽頁確認後寫回（Uber Eats 會擋機器人，所以不自動讀）
+  if (path === '/api/plat-orders/kit' && method === 'GET') {
+    const cat = await getCatalog(env, cid); if (!cat || !cat.linkOnly || cat.platform !== 'ubereats') return err('這個團不需要書籤', 400);
+    let key = await getKV(env, kk(cid, 'platKey'), ''); if (!key) { key = [...crypto.getRandomValues(new Uint8Array(12))].map((x) => x.toString(16).padStart(2, '0')).join(''); await setKV(env, kk(cid, 'platKey'), key); }
+    return json({ key });
+  }
+  if (path === '/api/plat-orders/report' && method === 'POST') {
+    const cat = await getCatalog(env, cid); if (!cat || !cat.linkOnly || cat.platform !== 'ubereats') return err('這個團不能回報訂單', 400);
+    const b = await req.json().catch(() => ({})); const key = await getKV(env, kk(cid, 'platKey'), '');
+    if (!key || !sameKey(String(b.key || ''), key)) return err('金鑰不正確，請重新取得書籤', 403);
+    if (closedNow(await getSettings(env, cid))) return err('這個團已截止', 403);
+    const cl = (x, n) => String(x == null ? '' : x).slice(0, n);
+    const list = (Array.isArray(b.orders) ? b.orders : []).slice(0, 100).map((o) => ({ name: cl(o.name, 30), total: 0, items: (Array.isArray(o.items) ? o.items : []).slice(0, 30).map((l) => ({ name: cl(l.name, 60), qty: Math.min(99, Math.max(1, Math.round(Number(l.qty) || 1))), opts: cl(l.opts, 80), price: Math.max(0, Math.round(Number(l.price) || 0)) })) })).filter((o) => o.items.length);
+    for (const o of list) o.total = o.items.reduce((a, l) => a + l.price * l.qty, 0);
+    await setKV(env, kk(cid, 'platOrders'), { at: Date.now(), ok: true, note: '', by: cl(b.who, 30), orders: list });
+    return json({ ok: true, n: list.length });
+  }
   if (path === '/api/plat-orders/refresh' && method === 'POST') {
     const cat = await getCatalog(env, cid); if (!cat || !cat.linkOnly) return err('不是揪飲料團', 400);
     return json({ ok: await dispatchRead(env, cid) });

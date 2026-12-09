@@ -5371,3 +5371,9 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 - 公司 iMac 也被 Uber Eats 的 Cloudflare 驗證擋下，無法自動讀取，所以沒有安裝背景服務；不採用偽裝瀏覽器等繞過方式。
 - Uber Eats 的揪飲料團頁面只保留倒數與「前往 Uber Eats 點餐」按鈕，說明改為「訂單請到 Uber Eats 的揪團單查看」；團購選擇頁卡片改顯示「Uber Eats／飲料團」。你訂團維持自動顯示訂單。
 - 之前準備的 `read-targets` 端點與 `lens-shop-filler/ue-watch/` 保留但未啟用；之後若 Uber Eats 的驗證放寬或有其他可行來源再啟用。
+
+## 2026-12-09 lens-shop：Uber Eats 揪飲料團「讀取本團」書籤
+- 做法改為真人操作（Uber Eats 會擋機器人，不繞過）：已加入 Uber Eats 團購的同事把團購頁的「讀取本團」書籤存起來，在 Uber Eats 點開購物車（團購訂單）後按書籤，書籤會展開「群組中的其他人」，讀姓名、品項、規格、數量與金額，開啟團購站的預覽頁 `/g/<團>/import`；確認後按「確認送出」才寫回，頁面標示由誰讀取與時間。
+- Worker：`GET /api/plat-orders/kit`（每團一組寫入金鑰，kv `<id>:platKey`）、`POST /api/plat-orders/report`（金鑰驗證、只收 Uber Eats 揪飲料團、截止後拒收）。Uber Eats 團頁面改回顯示「目前訂單」卡與書籤說明。
+- 解析依實際截圖的文字結構寫成，用模擬畫面測試通過；尚未在真實 Uber Eats 頁面上跑過，欄位若對不上需依實際內容調整（`index.html` 的 `ueReaderFn`）。
+- iMac 讀取程式（`lens-shop-filler/ue-watch`）與 `read-targets` 端點維持未啟用。
