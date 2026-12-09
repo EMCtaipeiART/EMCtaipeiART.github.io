@@ -289,7 +289,7 @@ async function handle(req, env, ctx) {
 
   if (path === '/api/campaigns' && method === 'GET') {
     const usr = await getUser(req, env);
-    const base = await edgeGet('campaigns', 30, async () => {
+    const base = await edgeGet('campaigns', 10, async () => {
       const list = await Promise.all(camps.map(async (c) => {
         const [s, cat, rs, pimgs, mem] = await Promise.all([getSettings(env, c.id), getCatalog(env, c.id), env.DB.prepare("SELECT name,total,created_at FROM orders WHERE campaign=? AND status='active' ORDER BY created_at").bind(c.id).all(), getKV(env, kk(c.id, 'pimgs'), {}), getKV(env, kk(c.id, 'platOrders'), null)]);
         let goal = Math.max(0, parseInt(String(s.goal || '0').replace(/[^\d]/g, ''), 10) || 0);
@@ -307,6 +307,8 @@ async function handle(req, env, ctx) {
       }));
       return list;
     }, ctx);
+    // 有人開著團購列表就視為「正在看」進行中的 Uber Eats 團，讓機器人持續讀取訂單（每團最多每 30 秒記一次）
+    await Promise.all(base.filter((x) => x.platform === 'ubereats' && !x.ended && !x.closed).map(async (x) => { const sn = await getKV(env, kk(x.id, 'platSeen'), 0); if (Date.now() - sn > 30000) await setKV(env, kk(x.id, 'platSeen'), Date.now()); }));
     const list = base.map(({ _o, _e, ...x }) => ({ ...x, mine: !!(usr && _o && _o === usr.email), joined: !!(usr && (_e || []).includes(usr.email)) }));
     return json({ campaigns: list }, 200, { 'cache-control': 'no-store' });
   }
