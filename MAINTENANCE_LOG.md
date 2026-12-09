@@ -5433,3 +5433,7 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 
 ## 2026-12-09 團購列表頁上方導覽只留「全部團購」「管理」
 - /campaigns 原本顯示隱眼團專用的開始選購、促銷活動、規格表等按鈕，現在移除。
+## 2026-12-09 午餐探險隊的飲料團同步到團購平台
+- 在午餐探險隊（map.emc-art.com）開飲料團（你訂／Uber Eats）時，團購平台（shop.emc-art.com）會自動多出一個對應的團（代號 `m-<揪團代碼>`，團名＝店名、截止時間＝午餐探險隊設定的截止、備註註明主揪）；結單時團購平台那團跟著結束，取消則整團刪除。
+- 做法：團購站新增 `POST /api/map/group`（標頭 `x-map-key`，secret `MAP_SERVICE_KEY`）；午餐探險隊（repo map-emc-art）新增 `lib/shop-sync.ts`，在開團／結單／取消後通知團購站，失敗不影響揪團。
+- **要生效需兩邊各設一次同一個值**：團購站資料夾 `npx wrangler secret put MAP_SERVICE_KEY`，午餐探險隊 `wrangler secret put MAP_SERVICE_KEY`（值自己產生，不要寫進檔案）；沒設定時兩邊都安靜略過。既有的團不會補同步，只對之後新開的團。

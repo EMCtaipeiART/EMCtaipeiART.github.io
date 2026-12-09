@@ -220,6 +220,38 @@ async function handle(req, env, ctx) {
     if (url.searchParams.get('t') !== (await sumToken(env, cid))) return err('連結無效', 403);
     return json(await summaryData(env, cid), 200, { 'cache-control': 'no-store' });
   }
+  // ── 午餐探險隊（map.emc-art.com）的飲料團同步（需 x-map-key＝secret MAP_SERVICE_KEY；沒設定就一律拒絕）──
+  if (path === '/api/map/group' && method === 'POST') {
+    if (!env.MAP_SERVICE_KEY || !sameKey(req.headers.get('x-map-key'), env.MAP_SERVICE_KEY)) return err('未授權', 401);
+    const b = await req.json().catch(() => ({})); const code = String(b.code || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12);
+    if (!code) return err('缺少代號'); const id = 'm-' + code;
+    const list = await getCamps(env); const has = list.some((c) => c.id === id);
+    if (b.action === 'create') {
+      if (has) return json({ ok: true, id, existed: true });
+      const platform = String(b.platform || ''); const link = String(b.link || '');
+      if (!['nidin', 'ubereats'].includes(platform) || !/^https:\/\//.test(link)) return err('平台或連結不正確');
+      const name = String(b.name || '').trim().slice(0, 60) || '飲料團'; const dl = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(b.deadline || '')) ? b.deadline : '';
+      const email = String(b.owner || '').trim().toLowerCase();
+      await setKV(env, 'campaigns', [...list, { id, status: 'open', createdAt: now(), source: 'map', ...(/^[^@\s]+@[^@\s]+$/.test(email) ? { owner: email } : {}) }]);
+      await setKV(env, kk(id, 'settings'), { ...DEFAULTS, shopName: name, goal: '0', deadline: dl, drinkLink: link, notes: b.host ? '主揪：' + String(b.host).slice(0, 30) + '（從午餐探險隊開的團）' : '' });
+      const storeUrl = /^https:\/\//.test(String(b.storeUrl || '')) ? String(b.storeUrl).slice(0, 300) : '';
+      await env.FILES.put(fk(id, 'catalog.json'), JSON.stringify({ drink: true, linkOnly: true, store: name, platform, link: link.slice(0, 500), storeUrl, items: [], exclusive: [], limited: { title: '', cards: [], note: [] }, specs: null, builtAt: now() }), { httpMetadata: { contentType: 'application/json' } });
+      await setKV(env, kk(id, 'pimgs'), {}); await edgePurge(id);
+      return json({ ok: true, id });
+    }
+    if (!has) return json({ ok: true, id, missing: true });
+    if (b.action === 'close') { await setKV(env, 'campaigns', list.map((c) => (c.id === id ? { ...c, status: 'ended', endedAt: now() } : c))); await edgePurge(id); return json({ ok: true, id }); }
+    if (b.action === 'cancel') {
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM orders WHERE campaign=?').bind(id),
+        env.DB.prepare('DELETE FROM kv WHERE k IN (?,?,?,?,?,?,?)').bind(kk(id, 'settings'), kk(id, 'pimgs'), kk(id, 'fill'), kk(id, 'filledIds'), kk(id, 'members'), kk(id, 'platOrders'), kk(id, 'platAsk')),
+        env.DB.prepare('DELETE FROM files WHERE substr(k,1,?)=?').bind(id.length + 1, id + '/'),
+      ]);
+      await setKV(env, 'campaigns', list.filter((c) => c.id !== id)); await edgePurge(id);
+      return json({ ok: true, id });
+    }
+    return err('不認得的動作');
+  }
   // ── 本機填單監看程式回報（需 x-fill-key）──
   if (path === '/api/fill/ping' && method === 'POST') {
     if (!sameKey(req.headers.get('x-fill-key'), env.FILL_KEY)) return err('未授權', 401);
