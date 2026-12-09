@@ -619,8 +619,9 @@ function viewLinkGroup(){const c=st.cat,s=st.set||{},cm=(st.camps||[]).find(x=>x
   <p>${esc(c.store||'')}　${nd?'點餐與付款都在你訂進行，這裡會顯示目前的訂單。':'點餐與付款都在 Uber Eats 進行，訂單由已加入團購的同事用下方書籤讀取。'}</p>
   ${over?'':`<button class="lgwhite" id="lgo"><span>前往${pl}點餐</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><div class="lgsub">${nd?'點餐後回到這裡，訂單會自動出現':'點餐後可用下方「讀取本團」把訂單帶回這裡'}</div>`}
   <div class="hcd"><small>${over?'本次飲料團已結單':'飲料團截止時間'}</small><div class="dd">${dlFull()}</div><div class="dsub">${over?'':'距離截止還有'}</div><div class="cdn" id="cdn">${cdHtml()}</div></div></div></section>
- <div class="lggrid">${canRead?`<section class="card lgord"><div class="lgordh"><h3>目前訂單<em>${nd?'來自你訂，自動更新':'來自 Uber Eats，由同事讀取'}</em></h3></div><div id="pob"><div class="lgempty">讀取中…</div></div></section>`:''}</div>${nd||over?'':`<section class="card lgkit"><h3>讀取本團<em>已加入 Uber Eats 團購的人才能做</em></h3><ol><li>把這顆按鈕<b>拖到瀏覽器的書籤列</b>：<a class="lgbm" id="lgbm" href="#">讀取本團</a>（沒有書籤列：<a href="#" id="lgbmc">複製書籤程式碼</a>，新增書籤時貼在網址欄位）</li><li>在 Uber Eats 的揪團頁，<b>點開購物車（團購訂單）</b>；就算圖示顯示空的，也要點開</li><li>按一下書籤「讀取本團」，會跳出預覽，確認內容正確再按「確認送出」</li></ol><div class="muted" style="font-size:12.5px">電腦版瀏覽器最順；手機瀏覽器不易使用書籤。</div></section>`}`;
+ <div class="lggrid">${canRead?`<section class="card lgord"><div class="lgordh"><h3>目前訂單<em>${nd?'來自你訂，自動更新':'來自 Uber Eats，由同事讀取'}</em></h3></div><div id="pob"><div class="lgempty">讀取中…</div></div></section>`:''}</div>${nd||over?'':`<section class="card lgkit"><h3>讀取本團<em>已加入 Uber Eats 團購的人才能做</em></h3><ol><li>把這顆按鈕<b>拖到瀏覽器的書籤列</b>：<a class="lgbm" id="lgbm" href="#">讀取本團</a>（沒有書籤列：<a href="#" id="lgbmc">複製書籤程式碼</a>，新增書籤時貼在網址欄位）</li><li>在 Uber Eats 的揪團頁，<b>點開購物車（團購訂單）</b>；就算圖示顯示空的，也要點開</li><li>按一下書籤「讀取本團」，會跳出預覽，確認內容正確再按「確認送出」</li></ol><div class="muted" style="font-size:12.5px">電腦版瀏覽器最順；手機瀏覽器不易使用書籤。</div><div style="margin-top:12px;padding-top:12px;border-top:1px dashed var(--l)"><b>書籤按了沒反應？</b><span class="muted">　改用貼上：在 Uber Eats 點開購物車並展開其他人，選取購物車裡的文字複製，貼到這裡。</span><div class="acts" style="justify-content:flex-start;margin-top:8px"><button class="sec" id="uepaste">貼上購物車文字</button></div></div></section>`}`;
  if(!nd&&!over)api('/plat-orders/kit?c='+encodeURIComponent(st.cid)).then(k=>{const code=ueBookmark(k.key);const a=$('#lgbm');if(a){a.href=code;a.onclick=e=>{e.preventDefault();toast('請用拖曳的方式，把這顆按鈕拖到書籤列')}}const cc=$('#lgbmc');if(cc)cc.onclick=e=>{e.preventDefault();try{navigator.clipboard.writeText(code);toast('已複製書籤程式碼')}catch(_){prompt('複製這段，新增書籤時貼在網址欄位',code)}}}).catch(()=>{});
+ {const pb=$('#uepaste');if(pb)pb.onclick=()=>{const bg=document.createElement('div');bg.className='modalbg';bg.innerHTML='<div class="modal" style="max-width:560px;width:94vw"><h3 style="margin-top:0">貼上購物車文字</h3><p class="muted">在 Uber Eats 點開購物車（團購訂單）、展開其他人，選取裡面的文字（可整塊拖曳選取），複製後貼在下面。</p><textarea id="uetx" rows="10" style="width:100%" placeholder="貼在這裡…"></textarea><div class="acts"><button class="sec" id="uec">取消</button><button id="uego">解析並預覽</button></div></div>';document.body.appendChild(bg);$('#uec').onclick=()=>bg.remove();$('#uego').onclick=async()=>{const L=$('#uetx').value.split('\n').map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean);const r=ueParse(L);if(!r.orders.length){toast('讀不到任何已點的餐點，請確認有複製到購物車裡的文字');return}let key='';try{key=(await api('/plat-orders/kit?c='+encodeURIComponent(st.cid))).key}catch(e){}window._ueImp={k:key,who:r.me||'同事',o:r.orders};bg.remove();go('/g/'+st.cid+'/import')}}}
  const go2=$('#lgo');if(go2)go2.onclick=()=>{try{window.open(c.link,'_blank','noopener')}catch(_){location.href=c.link}};
  if(canRead){const draw=d=>{const el=$('#pob');if(!el)return;const L=d&&d.orders||[];if(!d||!d.at){el.innerHTML='<div class="lgempty">還沒有資料<br><small>'+(nd?'正在讀取平台上的訂單，請稍候':'已加入團購的同事，請用下方「讀取本團」帶回訂單')+'</small></div>';return}
    const tot=L.reduce((a,o)=>a+(o.total||0),0),cups=L.reduce((a,o)=>a+o.items.reduce((b,l)=>b+l.qty,0),0);
@@ -629,14 +630,7 @@ function viewLinkGroup(){const c=st.cat,s=st.set||{},cm=(st.camps||[]).find(x=>x
   const tk=()=>{if(!$('#pob')){clearInterval(window._lgiv);return}if(!document.hidden)load()};clearInterval(window._lgiv);window._lgiv=setInterval(tk,15000)}}
 
 // ===== Uber Eats「讀取本團」書籤（2026-12-09）：已加入團購的人在自己的瀏覽器點一下，讀已展開的購物車，帶到預覽頁確認後才寫回 =====
-function ueReaderFn(SHOP,CID,KEY){
- var findPanel=function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),n,hit=null;while((n=w.nextNode())){if(n.nodeValue&&n.nodeValue.trim()==='您的餐點'){hit=n.parentElement;break}}
-  while(hit&&hit!==document.body){var t=hit.innerText||'';if(t.indexOf('小計')>-1&&t.indexOf('團購訂單')>-1)return hit;hit=hit.parentElement}return null};
- var panel=findPanel();
- if(!panel){alert('找不到購物車。請先加入團購，並點開右上角的購物車（團購訂單）後再按「讀取本團」。');return}
- var ex=panel.querySelectorAll('[aria-expanded="false"]');for(var i=0;i<ex.length;i++){if(!ex[i].getAttribute('aria-haspopup')){try{ex[i].click()}catch(e){}}}
- setTimeout(function(){
-  var L=(panel.innerText||'').split('\n').map(function(x){return x.replace(/\s+/g,' ').trim()}).filter(Boolean);
+function ueParse(L){
   var isCnt=function(x){return /^\d+\s*份餐點$/.test(x)},isPrice=function(x){return /^(NT)?\$\s?[\d,]+(\.\d+)?$/.test(x)},isNum=function(x){return /^\d+$/.test(x)};
   var isTitle=function(x){return /[（(][^）)]*[）)]\s*$/.test(x)&&/[A-Za-z]{3,}/.test(x)};
   var cn=function(x){var t=x.replace(/\s+[A-Za-z].*$/,'').trim();return /[\u4e00-\u9fff]/.test(t)?t:x};
@@ -647,17 +641,27 @@ function ueReaderFn(SHOP,CID,KEY){
    var q=+x,j=a+1;while(j<L.length&&isNum(L[j]))j++;var name=L[j],price=L[j+1];if(!name||!isPrice(price||''))continue;
    var opts=[],k=j+2;for(;k<L.length;k++){var t=L[k];if(t==='小計'||isNum(t)||t==='群組中的其他人'||(k+1<L.length&&isCnt(L[k+1])))break;if(!isTitle(t)&&!/^[.…·•\-–—]+$/.test(t))opts.push(cn(t))}
    var tot=parseFloat(price.replace(/[^0-9.]/g,''));cur.items.push({name:cn(name),qty:q,price:Math.round(tot/q),opts:opts.join('／')});a=k-1}
-  var orders=people.filter(function(o){return o.items.length});
+  var orders=people.filter(function(o){return o.items.length});return {orders:orders,me:me};
+}
+function ueReaderFn(SHOP,CID,KEY){
+ var findPanel=function(){var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),n,hit=null;while((n=w.nextNode())){if(n.nodeValue&&n.nodeValue.trim()==='您的餐點'){hit=n.parentElement;break}}
+  while(hit&&hit!==document.body){var t=hit.innerText||'';if(t.indexOf('小計')>-1&&t.indexOf('團購訂單')>-1)return hit;hit=hit.parentElement}return null};
+ var panel=findPanel();
+ if(!panel){alert('找不到購物車。請先加入團購，並點開右上角的購物車（團購訂單）後再按「讀取本團」。');return}
+ var ex=panel.querySelectorAll('[aria-expanded="false"]');for(var i=0;i<ex.length;i++){if(!ex[i].getAttribute('aria-haspopup')){try{ex[i].click()}catch(e){}}}
+ setTimeout(function(){
+  var L=(panel.innerText||'').split('\n').map(function(x){return x.replace(/\s+/g,' ').trim()}).filter(Boolean);
+  var r=ueParse(L),orders=r.orders,me=r.me;
   if(!orders.length){alert('讀不到任何已點的餐點。請確認購物車已展開，且裡面有人已新增餐點。');return}
   var data=encodeURIComponent(JSON.stringify({k:KEY,who:me||'同事',o:orders}));
   if(!window.open(SHOP+'/g/'+CID+'/import#'+data,'_blank'))alert('預覽視窗被瀏覽器擋下，請允許彈出視窗後再按一次。');
  },900);
 }
-function ueBookmark(key){return 'javascript:('+ueReaderFn.toString().replace(/\s*\n\s*/g,' ')+')('+JSON.stringify(location.origin)+','+JSON.stringify(st.cid)+','+JSON.stringify(key)+');void 0'}
+function ueBookmark(key){return 'javascript:(function(){var ueParse='+ueParse.toString().replace(/\s*\n\s*/g,' ')+';('+ueReaderFn.toString().replace(/\s*\n\s*/g,' ')+')('+JSON.stringify(location.origin)+','+JSON.stringify(st.cid)+','+JSON.stringify(key)+')})();void 0'}
 function lgOrdersHtml(L){const tot=L.reduce((a,o)=>a+(o.total||o.items.reduce((b,l)=>b+l.price*l.qty,0)),0),cups=L.reduce((a,o)=>a+o.items.reduce((b,l)=>b+l.qty,0),0);
  return `<div class="lgsum"><div><b>${L.length}</b><span>人點餐</span></div><div><b>${cups}</b><span>杯</span></div><div><b>${tot?'$'+tot:'—'}</b><span>合計</span></div></div><div class="lglist">${L.map(o=>`<div class="lgrow"><div class="lgwho"><i>${esc(String(o.name).slice(0,1))}</i><b>${esc(o.name)}</b><em>NT$ ${o.total||o.items.reduce((b,l)=>b+l.price*l.qty,0)}</em></div><ul>${o.items.map(l=>`<li><span>${esc(l.name)}${l.opts?`<small>${esc(l.opts)}</small>`:''}</span><b>×${l.qty}</b></li>`).join('')}</ul></div>`).join('')}</div>`}
 async function viewUeImport(){
- let d=null;try{d=JSON.parse(decodeURIComponent(location.hash.slice(1)))}catch(e){}
+ let d=window._ueImp||null;window._ueImp=null;if(!d){try{d=JSON.parse(decodeURIComponent(location.hash.slice(1)))}catch(e){}}
  const back='/g/'+st.cid+'/';
  if(!d||!Array.isArray(d.o)||!d.o.length){$('#app').innerHTML=`<div class="card" style="margin-top:18px"><h3 style="margin-top:0">沒有讀到資料</h3><p class="muted">請回到 Uber Eats 的揪團頁，點開購物車後按書籤「讀取本團」。</p><div class="acts"><a class="btn" href="${back}">回到團購頁</a></div></div>`;return}
  history.replaceState(null,'',location.pathname);

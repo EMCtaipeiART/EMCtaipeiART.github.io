@@ -5377,3 +5377,6 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 - Worker：`GET /api/plat-orders/kit`（每團一組寫入金鑰，kv `<id>:platKey`）、`POST /api/plat-orders/report`（金鑰驗證、只收 Uber Eats 揪飲料團、截止後拒收）。Uber Eats 團頁面改回顯示「目前訂單」卡與書籤說明。
 - 解析依實際截圖的文字結構寫成，用模擬畫面測試通過；尚未在真實 Uber Eats 頁面上跑過，欄位若對不上需依實際內容調整（`index.html` 的 `ueReaderFn`）。
 - iMac 讀取程式（`lens-shop-filler/ue-watch`）與 `read-targets` 端點維持未啟用。
+
+## 2026-12-09 lens-shop：Uber Eats「讀取本團」新增貼上備案
+- 使用者回報書籤讀不到（Uber Eats 的網頁安全設定可能擋掉書籤的 `javascript:` 程式）。新增備案：團購頁「貼上購物車文字」，同事在 Uber Eats 展開購物車、複製文字貼上，用同一套解析（`ueParse`）後進預覽頁確認再送出。解析抽成共用函式，書籤與貼上共用。
