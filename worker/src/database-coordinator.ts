@@ -468,6 +468,13 @@ const LOGIN_WINDOW_MS = 10 * 60 * 1000;
 const LOCAL_PASSWORD_ITERATIONS = 100_000;
 const LOCAL_PASSWORD_PREFIX = 'pbkdf2-sha256';
 /** 帳號設定勾了「隱藏人物」的人（測試人員）：不出現在元宇宙、填單與寄件名單。 */
+/** 權限總覽額外列出的新功能（唯讀、依實際規則推算）。key 要和 listPermissionOverview 的 features 對應。 */
+const PERMISSION_FEATURE_LIST: Array<{ key: string; label: string; group: string }> = [
+  { key: 'calendar', label: '設計部行事曆', group: '設計部工具' }, { key: 'notes', label: '記事本', group: '設計部工具' }, { key: 'assign', label: '專案分配', group: '設計部工具' }, { key: 'owner', label: '案件進度', group: '設計部工具' }, { key: 'wall', label: '作品牆', group: '設計部工具' }, { key: 'links', label: '短網址', group: '設計部工具' },
+  { key: 'plaza', label: '元宇宙', group: '元宇宙與遊戲' }, { key: 'games', label: '小遊戲', group: '元宇宙與遊戲' }, { key: 'outfit', label: '角色與平台幣', group: '元宇宙與遊戲' }, { key: 'lunch', label: '午餐地圖', group: '元宇宙與遊戲' },
+  { key: 'assistant', label: '小幫手', group: '小幫手' }, { key: 'assistant_teach', label: '教小幫手', group: '小幫手' },
+  { key: 'designer_list', label: '設計列表設定', group: '後台細項' }, { key: 'audit', label: '操作紀錄', group: '後台細項' }, { key: 'perm_overview', label: '權限總覽', group: '後台細項' }, { key: 'backup', label: '備份與還原', group: '後台細項' }
+];
 const hiddenPeopleNames = (database: DatabaseSnapshot): string[] => (database.tables['設定']?.rows || []).filter(row => /^(x|v|true|1|隱藏)$/i.test(text(row['隱藏人物']))).flatMap(row => [text(row['名字']), text(row['顯示名'])]).filter(Boolean);
 const ADMIN_TABLE_ORDER = ['database', '系統公告欄', '加權計分標準', '短連結', '補充資料連結', '修改統計表', '設定', '角色權限範本', '客戶別', '帳號權限', '組織選項', 'reels', 'bug_report'];
 
@@ -6861,9 +6868,25 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         }
         const rows = accounts.map(item => {
           const profile = accessProfile(database, { user: item.name || item.account, account: item.account, provider: 'google', expiresAt: 0 });
-          return { ...item, role: text(profile.role), status: text(profile.status), pages: profile.pages, capabilities: profile.capabilities, explicit: Boolean(profile.explicit) };
+          const role = text(profile.role), active = text(profile.status) !== '停用', isAdmin = role === '管理者' || item.group === '管理者';
+          const settingsRow = (database.tables['設定']?.rows || []).find(r => canonicalAccount(r['帳號']) === item.account);
+          const isDesigner = role === '設計師' || isAdmin || item.group === '平面' || item.group === '影音';
+          const isDesignDept = isDesigner || /設計/.test(item.dept) || /設計/.test(item.group);
+          const isMachi = item.name === 'Machi';
+          // 新功能不在「帳號權限」表裡，這裡依前台目前的實際規則推算（唯讀，與 site.js 的判斷一致）
+          const features: Record<string, boolean> = {
+            calendar: active && isDesignDept,
+            notes: active && (isDesigner || isMachi),
+            assign: active && (isDesigner || isMachi),
+            owner: active && (isAdmin || !isDesignDept),
+            wall: active, links: active, outfit: active, lunch: active, plaza: active, games: active,
+            assistant: active && text(settingsRow?.['小幫手']) !== '關',
+            assistant_teach: active && isAdmin,
+            designer_list: active && isAdmin, audit: active && isAdmin, perm_overview: active && isAdmin, backup: active && isAdmin
+          };
+          return { ...item, role, status: text(profile.status), pages: profile.pages, capabilities: profile.capabilities, features, explicit: Boolean(profile.explicit) };
         });
-        return { ok: true, action, rows, pages: ACCESS_PAGES, capabilities: ACCESS_CAPABILITIES };
+        return { ok: true, action, rows, pages: ACCESS_PAGES, capabilities: ACCESS_CAPABILITIES, featureList: PERMISSION_FEATURE_LIST };
       }
       if (action === 'listAuditLog') {
         this.requireAccess(database, session, 'database.manage');

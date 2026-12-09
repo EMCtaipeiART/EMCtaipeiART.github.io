@@ -1745,10 +1745,10 @@
       const q=$('search').value.trim().toLocaleLowerCase(),d=permData||{rows:[],pages:[],capabilities:[]};
       const rows=d.rows.filter(r=>!q||[r.account,r.name,r.dept,r.group,r.role].some(v=>String(v||'').toLocaleLowerCase().includes(q)));
       $('count').textContent=rows.length.toLocaleString('zh-TW')+' 個帳號';$('totalRows').textContent=d.rows.length.toLocaleString('zh-TW');
-      const cols=d.pages.map(p=>['p',p,PERM_PAGE_LABEL[p]||p]).concat(d.capabilities.map(c=>['c',c,PERM_CAP_LABEL[c]||c]));
+      const cols=d.pages.map(p=>['p',p,PERM_PAGE_LABEL[p]||p]).concat(d.capabilities.map(c=>['c',c,PERM_CAP_LABEL[c]||c])).concat((d.featureList||[]).map(f=>['f',f.key,f.label+'（'+f.group+'）']));
       const head='<tr><th>帳號</th><th>名字</th><th>部門／組別</th><th>角色</th><th>狀態</th><th>來源</th>'+cols.map(c=>'<th class="perm-col" title="'+esc(c[1])+'"><span>'+esc(c[2])+'</span></th>').join('')+'</tr>';
-      const body=rows.map(r=>'<tr'+(r.status==='停用'?' class="perm-off"':'')+'><td>'+esc(r.account)+'</td><td>'+esc(r.name)+'</td><td>'+esc([r.dept,r.group].filter(Boolean).join('／'))+'</td><td><span class="audit-kind">'+esc(r.role)+'</span></td><td>'+esc(r.status)+'</td><td>'+(r.explicit?'帳號權限表':'角色預設')+'</td>'+cols.map(c=>'<td class="perm-cell">'+((c[0]==='p'?r.pages:r.capabilities).includes(c[1])?'<b>✓</b>':'')+'</td>').join('')+'</tr>').join('');
-      $('view').innerHTML='<div class="table-wrap"><table class="perm-table"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div><p class="notice" style="margin-top:10px;display:block">這裡是每個帳號「實際生效」的權限：有在帳號權限表設定的以設定為準，沒設定的依角色（管理者／設計師／一般使用者）預設。管理者擁有全部權限。要修改請到「帳號權限」表。</p>';
+      const body=rows.map(r=>'<tr'+(r.status==='停用'?' class="perm-off"':'')+'><td>'+esc(r.account)+'</td><td>'+esc(r.name)+'</td><td>'+esc([r.dept,r.group].filter(Boolean).join('／'))+'</td><td><span class="audit-kind">'+esc(r.role)+'</span></td><td>'+esc(r.status)+'</td><td>'+(r.explicit?'帳號權限表':'角色預設')+'</td>'+cols.map(c=>'<td class="perm-cell">'+((c[0]==='f'?!!(r.features&&r.features[c[1]]):(c[0]==='p'?r.pages:r.capabilities).includes(c[1]))?'<b>✓</b>':'')+'</td>').join('')+'</tr>').join('');
+      $('view').innerHTML='<div class="table-wrap"><table class="perm-table"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div><p class="notice" style="margin-top:10px;display:block">這裡是每個帳號「實際生效」的權限：有在帳號權限表設定的以設定為準，沒設定的依角色（管理者／設計師／一般使用者）預設。管理者擁有全部權限。要修改請到「帳號權限」表。最右邊標「設計部工具／元宇宙與遊戲／小幫手／後台細項」的欄位是新功能，依目前實際規則推算（唯讀，不能在這裡改）。</p>';
     }
     var diagData=null;
     const DIAG_STATUS={present:'在座',meeting:'會議',leave:'休假',offwork:'下班',lunch:'用餐',away:'離開',overtime:'加班',trip:'公出',abroad:'出國',toilet:'廁所'};
