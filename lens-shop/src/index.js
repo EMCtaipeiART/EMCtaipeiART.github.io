@@ -396,7 +396,7 @@ async function handle(req, env, ctx) {
   if (path === '/api/plat-orders/refresh' && method === 'POST') {
     const usr = await getUser(req, env); if (!usr) return err('請先用 Google 登入', 401);
     const cat = await getCatalog(env, cid); if (!cat || !cat.linkOnly) return err('不是揪飲料團', 400);
-    if (cat.platform !== 'nidin') return err('目前只支援你訂', 400);
+    if (!['nidin', 'ubereats'].includes(cat.platform)) return err('這個平台不支援自動讀取', 400);
     const last = await getKV(env, kk(cid, 'platAsk'), 0); if (Date.now() - last < 45000) return json({ ok: true, wait: true });
     if (!env.GH_DISPATCH_TOKEN) return err('尚未設定自動讀取', 503);
     const r = await fetch('https://api.github.com/repos/EMCtaipeiART/lens-shop-filler/actions/workflows/read-orders.yml/dispatches', { method: 'POST', headers: { authorization: 'Bearer ' + env.GH_DISPATCH_TOKEN, accept: 'application/vnd.github+json', 'user-agent': 'lens-shop', 'content-type': 'application/json' }, body: JSON.stringify({ ref: 'main', inputs: { cid } }) });

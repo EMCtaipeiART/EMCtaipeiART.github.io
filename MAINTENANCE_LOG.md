@@ -5336,3 +5336,7 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 ## 2026-12-09 你訂「目前訂單」欄位核對
 - 用真實你訂團單核對：訂單在 `group_buy_head_order_info`（團主自己）與 `group_buy_follower_order_list`（跟團者）的 `product_simple`；品名 `name`、選項 `additional_name`（如「去冰/無糖」）、杯數 `amount`、單價 `price`、訂購人備註 `sticker_memo`。機器人（`lens-shop-filler/read-nidin.mjs`）已改成這些欄位並納入團主訂單。
 - 跟團者的欄位只確認了團主那一筆，跟團者應為同樣結構，仍待有人跟團時再核對。
+
+## 2026-12-09 lens-shop：揪飲料團「目前訂單」加入 Uber Eats
+- 機器人新增 `lens-shop-filler/read-uber.cjs`：無頭瀏覽器以訪客加入揪團單（不加品項、不送單），呼叫 `getDraftOrderByUuidV2` 讀購物車再回報；`read-orders.yml` 依團購平台自動選你訂或 Uber Eats。Worker 的更新端點與前台「目前訂單」卡不再限你訂。
+- Uber Eats 的欄位（誰點的、品項、選項）是推測的，尚未用真實揪團核對；`read-orders.yml` 可手動帶 `link`＋`raw=true` 印出原始結構。
