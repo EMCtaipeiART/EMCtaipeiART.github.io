@@ -5328,3 +5328,7 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 - 做法：按「更新訂單」→ Worker 觸發私有 repo `lens-shop-filler` 的 `read-orders.yml` → `read-nidin.mjs` 以訪客身分只讀你訂的團單（不加入、不送出任何品項）→ 回報 Worker `POST /api/fill/orders`（用 `FILL_KEY`）→ 存在 kv `<id>:platOrders`。同事讀 `GET /api/plat-orders`（需登入），更新有 45 秒冷卻。
 - 平台回傳的品項欄位（品名、杯數、選項）是依網站程式推測的，需用真實團單核對；`node read-nidin.mjs <團代號> --raw` 會印出原始結構。
 - 需要：`lens-shop` 重新 `npx wrangler deploy`（Worker 已有 `GH_DISPATCH_TOKEN`、`FILL_KEY`）。
+
+## 2026-12-09 lens-shop 改為推到 main 自動部署
+- 新增 `.github/workflows/deploy-lens-shop.yml`：`lens-shop/` 有變動就語法檢查後 `wrangler deploy`（也可在 Actions 頁手動觸發）。沿用 `worker/` 那組 GitHub Secrets `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`。
+- 沒有跑 `npm test`：它讀 iMac 桌面上的 Excel 檔，在雲端一定失敗。
