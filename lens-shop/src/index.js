@@ -292,9 +292,12 @@ async function handle(req, env, ctx) {
     const base = await edgeGet('campaigns', 30, async () => {
       const list = await Promise.all(camps.map(async (c) => {
         const [s, cat, rs, pimgs, mem] = await Promise.all([getSettings(env, c.id), getCatalog(env, c.id), env.DB.prepare("SELECT name,total,created_at FROM orders WHERE campaign=? AND status='active' ORDER BY created_at").bind(c.id).all(), getKV(env, kk(c.id, 'pimgs'), {}), getKV(env, kk(c.id, 'platOrders'), null)]);
-        const goal = Math.max(0, parseInt(String(s.goal || '0').replace(/[^\d]/g, ''), 10) || 0);
+        let goal = Math.max(0, parseInt(String(s.goal || '0').replace(/[^\d]/g, ''), 10) || 0);
+        const pl = mem && Array.isArray(mem.orders) ? mem.orders : [];
+        if (cat && cat.linkOnly) goal = cat.platform === 'ubereats' ? 199 : 0; // Uber Eats 揪團滿 199 元開團成功；你訂沒有門檻
         let sum = 0, reachedAt = '';
-        for (const o of rs.results) { sum += o.total; if (goal && !reachedAt && sum >= goal) reachedAt = o.created_at; }
+        if (cat && cat.linkOnly) { sum = pl.reduce((a, o) => a + (Number(o.total) || 0), 0); if (goal && sum >= goal && mem && mem.at) reachedAt = new Date(typeof mem.at === 'number' ? mem.at : Date.parse(mem.at)).toISOString(); }
+        if (!(cat && cat.linkOnly)) for (const o of rs.results) { sum += o.total; if (goal && !reachedAt && sum >= goal) reachedAt = o.created_at; }
         const names = [...new Set(rs.results.map((o) => o.name).reverse())];
         const covers = [...new Set(Object.values(pimgs))].filter((u) => typeof u === 'string').slice(0, 4);
         return { id: c.id, name: s.shopName, deadline: s.deadline, ended: isEnded(camps, c.id), closed: closedNow(s, c.id), ready: !!cat,
