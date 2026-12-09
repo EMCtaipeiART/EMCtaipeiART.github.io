@@ -145,6 +145,8 @@ async function sendMailBatch(env, items) {
   return out;
 }
 
+// ── 團購平台開的飲料團同步到午餐探險隊（map.emc-art.com）：開團／結單／刪除；與 MAP_SERVICE_KEY 同一組密鑰，沒設定或失敗都略過 ──
+const pushMap = async (env, body) => { try { if (!env.MAP_SERVICE_KEY) return; const r = await fetch('https://map.emc-art.com/api/groups/shop', { method: 'POST', headers: { 'content-type': 'application/json', 'x-map-key': env.MAP_SERVICE_KEY }, body: JSON.stringify(body), signal: AbortSignal.timeout(6000) }); if (!r.ok) console.error('map sync', r.status); } catch (e) { console.error('map sync', e); } };
 // ── 餐飲團結單：寄訂單明細信給開團者（含可存成 PDF 的明細頁連結）──
 const sumToken = async (env, cid) => (await hmac(env, 'sum:' + cid)).slice(0, 24);
 async function summaryData(env, cid) {
@@ -620,10 +622,12 @@ async function handle(req, env, ctx) {
       if (b.menu) { try { built = buildDrinkCatalog(b.menu); } catch (e) { return err('菜單格式不正確：' + e.message); } }
       else if (b.linkGroup && ['nidin', 'ubereats'].includes(b.linkGroup.platform) && /^https:\/\//.test(String(b.linkGroup.link || ''))) built = { catalog: { drink: true, linkOnly: true, store: String(b.linkGroup.store || name).slice(0, 80), platform: b.linkGroup.platform, link: String(b.linkGroup.link).slice(0, 500), storeUrl: /^https:\/\//.test(String(b.linkGroup.storeUrl || '')) ? String(b.linkGroup.storeUrl).slice(0, 300) : '', items: [], exclusive: [], limited: { title: '', cards: [], note: [] }, specs: null, builtAt: now() }, pimgs: {} };
       else if (b.manual) built = { catalog: { drink: true, store: name, platform: '', link: '', items: [], exclusive: [], limited: { title: '', cards: [], note: [] }, specs: null, builtAt: now() }, pimgs: {} };
-      await setKV(env, 'campaigns', [...camps, { id, status: 'open', createdAt: now(), ...(usr ? { owner: usr.email } : {}) }]);
+      const syncMap = !!(b.linkGroup && built && built.catalog && built.catalog.linkOnly);
+      await setKV(env, 'campaigns', [...camps, { id, status: 'open', createdAt: now(), ...(usr ? { owner: usr.email } : {}), ...(syncMap ? { mapSync: 1 } : {}) }]);
       const init = {}; for (const k of ['goal', 'deadline', 'bankName', 'bankAccount', 'accountName', 'linePay', 'notes']) if (b.settings && b.settings[k] != null) init[k] = String(b.settings[k]).slice(0, 2000);
       await setKV(env, kk(id, 'settings'), { ...DEFAULTS, ...init, shopName: name, drinkLink: /^https:\/\//.test(b.link || '') ? String(b.link).slice(0, 500) : '' });
       if (built) { await env.FILES.put(fk(id, 'catalog.json'), JSON.stringify(built.catalog), { httpMetadata: { contentType: 'application/json' } }); await setKV(env, kk(id, 'pimgs'), built.pimgs); }
+      if (syncMap) await pushMap(env, { action: 'create', cid: id, name, store: built.catalog.store, platform: built.catalog.platform, link: built.catalog.link, storeUrl: built.catalog.storeUrl || '', deadline: (b.settings && b.settings.deadline) || '', host: (usr && usr.name) || '團購平台', owner: usr ? usr.email : '' });
       return json({ ok: true, id });
     }
     if ((m = path.match(/^\/api\/admin\/campaigns\/([a-z0-9-]{1,20})$/)) && method === 'PUT') {
@@ -634,6 +638,7 @@ async function handle(req, env, ctx) {
       if (st === 'open') { const cs0 = await getSettings(env, m[1]); if (cs0.closed) { await setKV(env, kk(m[1], 'settings'), { ...cs0, closed: false }); await setKV(env, fillKey(m[1]), null); } }
       await edgePurge(m[1]);
       const mail = st === 'ended' && was !== 'ended' ? await closeNotify(env, req, m[1], camps) : 'skip';
+      if (st === 'ended' && was !== 'ended' && (camps.find((c) => c.id === m[1]) || {}).mapSync) await pushMap(env, { action: 'close', cid: m[1] });
       return json({ ok: true, mail });
     }
     if ((m = path.match(/^\/api\/admin\/campaigns\/([a-z0-9-]{1,20})$/)) && method === 'DELETE') { // 永久刪除團購（含訂單、聊天室、設定與檔案）
@@ -645,8 +650,10 @@ async function handle(req, env, ctx) {
         env.DB.prepare('DELETE FROM files WHERE substr(k,1,?)=? OR substr(k,1,?)=?').bind(id.length + 1, id + '/', id.length + 8, 'img/' + id + '_lim'),
       ]);
       for (const t of ['chat', 'chat_presence']) { try { await env.DB.prepare('DELETE FROM ' + t + ' WHERE campaign=?').bind(id).run(); } catch {} }
+      const hadSync = (camps.find((c) => c.id === id) || {}).mapSync;
       await setKV(env, 'campaigns', camps.filter((c) => c.id !== id));
       await edgePurge(id);
+      if (hadSync) await pushMap(env, { action: 'cancel', cid: id });
       return json({ ok: true });
     }
     if (path === '/api/admin/manual-items' && method === 'POST') { // 自訂團：開團者手動維護商品（品名、價格、選項；圖片另用 product-image）
