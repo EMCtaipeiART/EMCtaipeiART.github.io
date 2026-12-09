@@ -5332,3 +5332,7 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 ## 2026-12-09 lens-shop 改為推到 main 自動部署
 - 新增 `.github/workflows/deploy-lens-shop.yml`：`lens-shop/` 有變動就語法檢查後 `wrangler deploy`（也可在 Actions 頁手動觸發）。沿用 `worker/` 那組 GitHub Secrets `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`。
 - 沒有跑 `npm test`：它讀 iMac 桌面上的 Excel 檔，在雲端一定失敗。
+
+## 2026-12-09 你訂「目前訂單」欄位核對
+- 用真實你訂團單核對：訂單在 `group_buy_head_order_info`（團主自己）與 `group_buy_follower_order_list`（跟團者）的 `product_simple`；品名 `name`、選項 `additional_name`（如「去冰/無糖」）、杯數 `amount`、單價 `price`、訂購人備註 `sticker_memo`。機器人（`lens-shop-filler/read-nidin.mjs`）已改成這些欄位並納入團主訂單。
+- 跟團者的欄位只確認了團主那一筆，跟團者應為同樣結構，仍待有人跟團時再核對。
