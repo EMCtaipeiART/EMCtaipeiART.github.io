@@ -173,7 +173,7 @@ async function mailDrinkSummary(env, req, cid, camps, opt = {}) {
 const fillKey = (cid) => kk(cid, 'fill');
 const localAlive = async (env, cid) => { const w = await getKV(env, 'fillWatch', null); return !!(w && Date.now() - w.at < 300000 && (w.cids || []).includes(cid)); };
 async function closeNotify(env, req, cid, camps) {
-  const cat = await getCatalog(env, cid); if (cat && cat.linkOnly) return 'skip'; // 揪飲料團：點單在平台，不代填、不寄明細
+  const cat = await getCatalog(env, cid); if (cat && cat.linkOnly) return 'skip'; // 飲料團：點單在平台，不代填、不寄明細
   const plat = cat && cat.drink && ['ubereats', 'nidin'].includes(cat.platform);
   if (!plat) return mailDrinkSummary(env, req, cid, camps);
   const rs = await env.DB.prepare("SELECT id FROM orders WHERE status='active' AND campaign=?").bind(cid).all();
@@ -228,7 +228,7 @@ async function handle(req, env, ctx) {
     const pending = []; for (const c of cids) { const f = await getKV(env, fillKey(c), null); if (f && (f.status === 'pending' || f.status === 'filling')) pending.push({ cid: c, status: f.status, via: f.via || 'local', age: Math.round((Date.now() - f.at) / 1000), ids: f.ids || [] }); }
     return json({ ok: true, pending });
   }
-  // 公司 iMac 的 Uber Eats 讀取程式：列出需要讀取的進行中 Uber Eats 揪飲料團（Uber Eats 會擋機房，只有 iMac 讀得到）
+  // 公司 iMac 的 Uber Eats 讀取程式：列出需要讀取的進行中 Uber Eats 飲料團（Uber Eats 會擋機房，只有 iMac 讀得到）
   if (path === '/api/fill/read-targets' && method === 'GET') {
     if (!sameKey(req.headers.get('x-fill-key'), env.FILL_KEY)) return err('未授權', 401);
     const out = [];
@@ -391,7 +391,7 @@ async function handle(req, env, ctx) {
     return json(all);
   }
   // 同事：建立訂單
-  // 揪飲料團（點餐在你訂／Uber Eats，這裡只記跟團名單）：按「去下單」自動記入，可手動退出
+  // 飲料團（點餐在你訂／Uber Eats，這裡只記跟團名單）：按「去下單」自動記入，可手動退出
   if ((path === '/api/join' || path === '/api/leave') && method === 'POST') {
     const usr = await getUser(req, env); if (!usr) return err('請先用 Google 登入', 401);
     const cat = await getCatalog(env, cid); if (!cat || !cat.linkOnly) return err('這個團購沒有跟團功能', 400);
@@ -401,10 +401,10 @@ async function handle(req, env, ctx) {
     await edgePurge(cid);
     return json({ ok: true });
   }
-  // 揪飲料團：機器人讀到的平台訂單列表（kv <id>:platOrders）。機器人用 x-fill-key 回報；讀取與要求更新不需登入（更新有冷卻）
+  // 飲料團：機器人讀到的平台訂單列表（kv <id>:platOrders）。機器人用 x-fill-key 回報；讀取與要求更新不需登入（更新有冷卻）
   if (path === '/api/fill/orders' && method === 'POST') {
     if (!sameKey(req.headers.get('x-fill-key'), env.FILL_KEY)) return err('未授權', 401);
-    const cat = await getCatalog(env, cid); if (!cat || !cat.linkOnly) return err('不是揪飲料團', 400);
+    const cat = await getCatalog(env, cid); if (!cat || !cat.linkOnly) return err('不是飲料團', 400);
     const b = await req.json().catch(() => ({})); const cl = (x, n) => String(x == null ? '' : x).slice(0, n);
     const list = (Array.isArray(b.orders) ? b.orders : []).slice(0, 100).map((o) => ({ name: cl(o.name, 30), total: Math.round(Number(o.total) || 0), items: (Array.isArray(o.items) ? o.items : []).slice(0, 30).map((l) => ({ name: cl(l.name, 60), qty: Math.max(1, Math.round(Number(l.qty) || 1)), opts: cl(l.opts, 80), price: Math.round(Number(l.price) || 0) })) }));
     await setKV(env, kk(cid, 'platOrders'), { at: Date.now(), ok: b.ok !== false, note: cl(b.note, 120), orders: list });
@@ -412,7 +412,7 @@ async function handle(req, env, ctx) {
   }
   // 讀取目前訂單：你訂由 Worker 直接讀（資料超過 20 秒就即時重讀）；Uber Eats 會擋機房，由公司 iMac 的讀取程式讀（有人在看才讀）
   if (path === '/api/plat-orders' && method === 'GET') {
-    const cat = await getCatalog(env, cid); if (!cat || !cat.linkOnly) return err('不是揪飲料團', 400);
+    const cat = await getCatalog(env, cid); if (!cat || !cat.linkOnly) return err('不是飲料團', 400);
     const cur = await getKV(env, kk(cid, 'platOrders'), null); const age = cur && cur.at ? Date.now() - (typeof cur.at === 'number' ? cur.at : Date.parse(cur.at)) : Infinity;
     if (closedNow(await getSettings(env, cid))) return json(cur || { at: 0, orders: [] });
     if (cat.platform === 'nidin' && age > 20000) {
@@ -440,7 +440,7 @@ async function handle(req, env, ctx) {
     return json({ ok: true, n: list.length });
   }
   if (path === '/api/plat-orders/refresh' && method === 'POST') {
-    const cat = await getCatalog(env, cid); if (!cat || !cat.linkOnly) return err('不是揪飲料團', 400);
+    const cat = await getCatalog(env, cid); if (!cat || !cat.linkOnly) return err('不是飲料團', 400);
     return json({ ok: await dispatchRead(env, cid) });
   }
   if (path === '/api/orders' && method === 'POST') {
@@ -623,7 +623,7 @@ async function handle(req, env, ctx) {
       return json({ ok: true, nos: r.nos, count: r.items.length });
     }
     if (path === '/api/admin/drink-images' && method === 'POST') { // 重新抓取商品圖片（依品名對應，不動訂單與目錄）
-      const cat = await getCatalog(env, cid); if (!cat || !cat.drink) return err('這不是揪飲料團');
+      const cat = await getCatalog(env, cid); if (!cat || !cat.drink) return err('這不是飲料團');
       let items; try { const c = checkLink(cat.link); items = c.platform === 'nidin' ? (await parseNidin(c.url)).items : (await parseUberJoin(c.url)).items; } catch (e) { return err(e.message); }
       const byName = new Map(items.map((i) => [i.name, i.img])); const pimgs = {}; let n = 0;
       cat.items.forEach((x, i) => { const u = byName.get(x.name); if (u && /^https:\/\/[^\s]+$/i.test(u)) { pimgs[i + 1] = u; n++; } });
