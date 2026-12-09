@@ -5360,3 +5360,9 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 
 ## 2026-12-09 lens-shop：修正揪飲料團搜尋框無法用輸入法
 - 原因：每輸入一個字就把整個視窗（含輸入框）重新畫，輸入法組字被打斷。改成只更新下方店家列表，輸入框不動，並在組字中（`isComposing`）暫不篩選、組字完成才篩選。用 Chromium 模擬輸入法組字實測焦點不丟、篩選正確。
+
+## 2026-12-09 lens-shop：Uber Eats 訂單改由公司 iMac 讀取（準備階段）
+- 雲端機器人（GitHub Actions）連 Uber Eats 會被 Cloudflare 擋在「Just a moment…」驗證頁，讀不到揪團單；不採用偽裝瀏覽器等繞過方式，改由公司 iMac（一般辦公室網路）讀。
+- Worker：新增 `GET /api/fill/read-targets`（`x-fill-key` 驗證），列出進行中的 Uber Eats 揪飲料團；頁面每次讀取會記下「有人在看」（kv `<id>:platSeen`）。Uber Eats 不再觸發 GitHub 機器人。
+- 私有 repo `lens-shop-filler` 新增 `ue-watch/`（`ue-watch.mjs` 背景程式、launchd plist、`INSTALL.md`）：不用 AI；有人在看且資料超過 45 秒才讀；只讀不下單。`read-uber.cjs` 補上 iMac 的 playwright 路徑。
+- 尚待在 iMac 上安裝、用真實 Uber Eats 揪團核對欄位（誰點的、品名、選項、杯數）後才算完成。

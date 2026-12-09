@@ -228,6 +228,18 @@ async function handle(req, env, ctx) {
     const pending = []; for (const c of cids) { const f = await getKV(env, fillKey(c), null); if (f && (f.status === 'pending' || f.status === 'filling')) pending.push({ cid: c, status: f.status, via: f.via || 'local', age: Math.round((Date.now() - f.at) / 1000), ids: f.ids || [] }); }
     return json({ ok: true, pending });
   }
+  // 公司 iMac 的 Uber Eats 讀取程式：列出需要讀取的進行中 Uber Eats 揪飲料團（Uber Eats 會擋機房，只有 iMac 讀得到）
+  if (path === '/api/fill/read-targets' && method === 'GET') {
+    if (!sameKey(req.headers.get('x-fill-key'), env.FILL_KEY)) return err('未授權', 401);
+    const out = [];
+    for (const c of camps.filter((x) => x.status !== 'ended').slice(0, 60)) {
+      const cat = await getCatalog(env, c.id); if (!cat || !cat.linkOnly || cat.platform !== 'ubereats') continue;
+      if (closedNow(await getSettings(env, c.id), c.id)) continue;
+      const po = await getKV(env, kk(c.id, 'platOrders'), null); const seen = await getKV(env, kk(c.id, 'platSeen'), 0);
+      out.push({ cid: c.id, link: cat.link, at: po && po.at ? (typeof po.at === 'number' ? po.at : Date.parse(po.at)) : 0, seen });
+    }
+    return json({ now: Date.now(), targets: out });
+  }
   if (path === '/api/fill/filled' && method === 'POST') { // 把已在別處填過的訂單編號記入（避免重複填）
     if (!sameKey(req.headers.get('x-fill-key'), env.FILL_KEY)) return err('未授權', 401);
     const b = await req.json().catch(() => ({})); const add = (Array.isArray(b.ids) ? b.ids : []).filter((x) => /^[0-9A-F]{8}$/.test(String(x)));
@@ -395,7 +407,7 @@ async function handle(req, env, ctx) {
     await setKV(env, kk(cid, 'platOrders'), { at: Date.now(), ok: b.ok !== false, note: cl(b.note, 120), orders: list });
     return json({ ok: true, n: list.length });
   }
-  // 讀取目前訂單：你訂由 Worker 直接讀（資料超過 20 秒就即時重讀）；Uber Eats 由機器人讀（資料超過 90 秒且有人在看時觸發）
+  // 讀取目前訂單：你訂由 Worker 直接讀（資料超過 20 秒就即時重讀）；Uber Eats 會擋機房，由公司 iMac 的讀取程式讀（有人在看才讀）
   if (path === '/api/plat-orders' && method === 'GET') {
     const cat = await getCatalog(env, cid); if (!cat || !cat.linkOnly) return err('不是揪飲料團', 400);
     const cur = await getKV(env, kk(cid, 'platOrders'), null); const age = cur && cur.at ? Date.now() - (typeof cur.at === 'number' ? cur.at : Date.parse(cur.at)) : Infinity;
@@ -404,7 +416,7 @@ async function handle(req, env, ctx) {
       try { const orders = await readNidinOrders(env, cat.link); const v = { at: Date.now(), ok: true, note: '', orders }; await setKV(env, kk(cid, 'platOrders'), v); return json(v); }
       catch (e) { const v = { ...(cur || { at: 0, orders: [] }), ok: false, note: String(e.message || e).slice(0, 100) }; return json(v); }
     }
-    if (cat.platform === 'ubereats' && age > 90000) await dispatchRead(env, cid);
+    if (cat.platform === 'ubereats') { const sn = await getKV(env, kk(cid, 'platSeen'), 0); if (Date.now() - sn > 30000) await setKV(env, kk(cid, 'platSeen'), Date.now()); } // 讓公司 iMac 知道有人在看
     return json(cur || { at: 0, orders: [] });
   }
   if (path === '/api/plat-orders/refresh' && method === 'POST') {
