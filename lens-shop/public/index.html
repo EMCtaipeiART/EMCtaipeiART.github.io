@@ -522,7 +522,7 @@ function renderNav(){const r=P().page;const pk=(P().cid===null&&r!=='order')||(r
  const IC={"":"<path d=\"M3 11 12 4l9 7M5 10v10h14V10\"/>","promo":"<path d=\"M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01\"/>","spec":"<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 10h18M9 4v16\"/>","cart":"<path d=\"M3 3h2.5l2.2 12h10.6l2-8.5H6.4\"/><circle cx=\"9.5\" cy=\"19.5\" r=\"1.3\"/><circle cx=\"17\" cy=\"19.5\" r=\"1.3\"/>","campaigns":"<rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\"/>","mine":"<path d=\"M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01\"/>","admin":"<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7\"/>"};
  $('#nav').innerHTML=L.map(([k,n])=>`<a href="${k==='campaigns'?'/campaigns':(pk&&k==='admin')?'/admin':H('/'+k)}" title="${n}" aria-label="${n}" class="ni ${r===k||(k==='cart'&&r==='order')?'on':''}"><svg viewBox="0 0 24 24">${IC[k]}</svg><em class="lb">${n}</em>${k==='cart'&&st.cart.length?`<span class="n">${st.cart.reduce((s,l)=>s+l.qty,0)}</span>`:''}</a>`).join('');
  if($('#acct'))$('#acct').onclick=e=>{e.preventDefault();accountDialog()};
- $('#dl').innerHTML=dlText();{const nm=P().cid===null?'凱曜團購平台':(st.set?.shopName||'凱曜團購平台');$('#logo').textContent=nm;document.title=nm}cartBar();chatInit()}
+ $('#dl').innerHTML=dlText();{const nm=(P().cid===null||(P().page==='admin'&&!st.admin&&!(st.user&&st.user.canCreate)))?'凱曜團購平台':(st.set?.shopName||'凱曜團購平台');$('#logo').textContent=nm;document.title=nm}cartBar();chatInit()}
 const thumb=i=>st.pimgs[i.no]?`<img class="th" loading="lazy" src="${esc(st.pimgs[i.no])}" alt="">`:`<div class="th ph">${esc(i.brand.slice(0,6))}</div>`;
 const items=()=>st.cat?.items||[];const byNo=n=>items().find(i=>i.no===n);
 
@@ -681,7 +681,7 @@ const chCol=n=>{let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))%360;return`hsl
 const chTime=iso=>{const d=new Date(Date.parse(iso)+8*36e5);return d.toISOString().slice(11,16)};
 const chDay=iso=>{const d=new Date(Date.parse(iso)+8*36e5),t=new Date(Date.now()+8*36e5),k=x=>x.toISOString().slice(0,10);if(k(d)===k(t))return'今天';if(k(d)===k(new Date(t-864e5)))return'昨天';return(d.getUTCMonth()+1)+'月'+d.getUTCDate()+'日 週'+'日一二三四五六'[d.getUTCDay()]};
 function chatInit(){
- const show=st.cid&&P().page!=='admin';let b=document.getElementById('chb');
+ const show=st.cid&&P().cid!==null&&P().page!=='admin';let b=document.getElementById('chb');
  if(!show){if(b)b.style.display='none';return}
  if(!b){b=document.createElement('button');b.id='chb';b.onclick=chatToggle;document.body.appendChild(b);const pn=document.createElement('div');pn.id='chp';document.body.appendChild(pn)}
  b.style.display='';
@@ -918,7 +918,7 @@ function bindTally(o){const all=[...document.querySelectorAll('.tg')],b=document
  if(b)b.onclick=()=>{const v=!all.every(x=>x.open);all.forEach(x=>x.open=v)};
  const c=document.getElementById('tcp');if(c)c.onclick=async()=>{try{await navigator.clipboard.writeText(tallyText(o));toast('已複製叫貨清單')}catch(e){alert('無法複製，請改用電腦瀏覽器再試一次')}}}
 async function viewAdmin(quiet){const path=location.pathname;
- if(!st.admin&&!(st.user&&st.user.canCreate)){$('#app').innerHTML=`<div class="lgp"><div class="lg-h"><div class="lg-ic"><svg viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg></div><h3>登入</h3><p class="muted">用 Google 帳號登入即可開團並管理自己的團購。</p></div><div id="lbx"></div></div>`;loginBox($('#lbx'),()=>{renderNav();viewAdmin()});return}
+ if(!st.admin&&!(st.user&&st.user.canCreate)){$('#app').innerHTML=`<div class="lgp"><div class="lg-h"><div class="lg-ic"><svg viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg></div><h3>登入</h3><p class="muted">用 Google 帳號登入即可開團並管理自己的團購。</p></div><div id="lbx"></div></div>`;loginBox($('#lbx'),()=>{renderNav();if(P().cid===null)go('/g/'+newestCid()+'/admin');else viewAdmin()});return}
  try{const isAdm=!!st.admin;const cs0=await loadCamps();const cs=isAdm?cs0:cs0.filter(c=>c.mine);const curm=cs.find(c=>c.id===st.cid);
   if(!isAdm&&!curm&&cs.length&&st.cid!==cs[0].id){return go('/g/'+cs[0].id+'/admin')}
   const lite=!isAdm&&!curm;
@@ -1061,6 +1061,7 @@ async function route(){
  if(p.page==='order'&&p.cid===null)return p.arg&&viewOrder(p.arg);
  if(p.cid===null&&p.page==='campaigns'){renderNav();return viewPicker()}
  if(p.cid===null&&p.page==='joined'){renderNav();return viewJoined()}
+ if(p.cid===null&&p.page==='admin'&&!st.admin&&!(st.user&&st.user.canCreate)){st.cid=null;st.set=null;st.cat=null;renderNav();return viewAdmin()} // 未登入的 /admin：只顯示登入，不帶入任何團購
  if(p.cid===null){ // 根目錄與舊網址
   if(location.pathname==='/'){renderNav();return viewPicker()}
   history.replaceState(null,'','/g/'+newestCid()+'/'+p.page+(p.arg?'/'+p.arg:''));return route()}
