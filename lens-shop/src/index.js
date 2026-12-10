@@ -651,7 +651,7 @@ async function handle(req, env, ctx) {
       if (st === 'open') { const cs0 = await getSettings(env, m[1]); if (cs0.closed) { await setKV(env, kk(m[1], 'settings'), { ...cs0, closed: false }); await setKV(env, fillKey(m[1]), null); } }
       await edgePurge(m[1]);
       const mail = st === 'ended' && was !== 'ended' ? await closeNotify(env, req, m[1], camps) : 'skip';
-      if (st === 'ended' && was !== 'ended' && (camps.find((c) => c.id === m[1]) || {}).mapSync) await pushMap(env, { action: 'close', cid: m[1] });
+      if (st === 'ended' && was !== 'ended' && ((camps.find((c) => c.id === m[1]) || {}).mapSync || m[1].startsWith('m-'))) await pushMap(env, { action: 'close', cid: m[1] });
       return json({ ok: true, mail });
     }
     if ((m = path.match(/^\/api\/admin\/campaigns\/([a-z0-9-]{1,20})$/)) && method === 'DELETE') { // 永久刪除團購（含訂單、聊天室、設定與檔案）
@@ -663,7 +663,7 @@ async function handle(req, env, ctx) {
         env.DB.prepare('DELETE FROM files WHERE substr(k,1,?)=? OR substr(k,1,?)=?').bind(id.length + 1, id + '/', id.length + 8, 'img/' + id + '_lim'),
       ]);
       for (const t of ['chat', 'chat_presence']) { try { await env.DB.prepare('DELETE FROM ' + t + ' WHERE campaign=?').bind(id).run(); } catch {} }
-      const hadSync = (camps.find((c) => c.id === id) || {}).mapSync;
+      const hadSync = (camps.find((c) => c.id === id) || {}).mapSync || id.startsWith('m-');
       await setKV(env, 'campaigns', camps.filter((c) => c.id !== id));
       await edgePurge(id);
       if (hadSync) await pushMap(env, { action: 'cancel', cid: id });
