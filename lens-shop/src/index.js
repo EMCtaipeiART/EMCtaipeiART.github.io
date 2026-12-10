@@ -147,6 +147,13 @@ async function sendMailBatch(env, items) {
 
 // ── 團購平台開的飲料團同步到午餐探險隊（map.emc-art.com）：開團／結單／刪除；與 MAP_SERVICE_KEY 同一組密鑰，沒設定或失敗都略過 ──
 const pushMap = async (env, body) => { try { if (!env.MAP_SERVICE_KEY) return; const r = await fetch('https://map.emc-art.com/api/groups/shop', { method: 'POST', headers: { 'content-type': 'application/json', 'x-map-key': env.MAP_SERVICE_KEY }, body: JSON.stringify(body), signal: AbortSignal.timeout(6000) }); if (!r.ok) console.error('map sync', r.status); } catch (e) { console.error('map sync', e); } };
+// 地圖上有對應的飲料團時，把目前的截止時間與開關狀態傳過去（延長、重新開團）
+const syncMapState = async (env, cid) => {
+  const c = (await getCamps(env)).find((x) => x.id === cid);
+  if (!c || !(c.mapSync || cid.startsWith('m-'))) return;
+  const s = await getSettings(env, cid);
+  await pushMap(env, { action: 'update', cid, deadline: s.deadline || '', open: c.status !== 'ended' && !s.closed });
+};
 // 比對店名用：只看中文（略過英文品牌名與符號），忽略「台北」與結尾的「店」
 const storeKey = (n) => { const s = String(n || '').toLowerCase().replace(/臺/g, '台'); const zh = (s.match(/[\u4e00-\u9fff]/g) || []).join(''); return (zh.length >= 3 ? zh : s.replace(/[^a-z0-9\u4e00-\u9fff]/g, '')).replace(/台北市?/g, '').replace(/店$/, ''); };
 // ── 餐飲團結單：寄訂單明細信給開團者（含可存成 PDF 的明細頁連結）──
@@ -621,6 +628,7 @@ async function handle(req, env, ctx) {
         // 結單＝團購狀態自動改為已結束；重新開單則恢復進行中
         if (next.closed !== !!cur.closed) await setKV(env, 'campaigns', camps.map((c) => (c.id === cid ? { ...c, status: next.closed ? 'ended' : 'open', endedAt: next.closed ? now() : undefined } : c)));
         await edgePurge(cid);
+        if (next.deadline !== cur.deadline || next.closed !== !!cur.closed) await syncMapState(env, cid);
         return json(next);
       }
     }
@@ -651,6 +659,7 @@ async function handle(req, env, ctx) {
       if (st === 'open') { const cs0 = await getSettings(env, m[1]); if (cs0.closed) { await setKV(env, kk(m[1], 'settings'), { ...cs0, closed: false }); await setKV(env, fillKey(m[1]), null); } }
       await edgePurge(m[1]);
       const mail = st === 'ended' && was !== 'ended' ? await closeNotify(env, req, m[1], camps) : 'skip';
+      if (st === 'open') await syncMapState(env, m[1]);
       if (st === 'ended' && was !== 'ended' && ((camps.find((c) => c.id === m[1]) || {}).mapSync || m[1].startsWith('m-'))) await pushMap(env, { action: 'close', cid: m[1] });
       return json({ ok: true, mail });
     }
