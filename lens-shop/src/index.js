@@ -147,6 +147,8 @@ async function sendMailBatch(env, items) {
 
 // ── 團購平台開的飲料團同步到午餐探險隊（map.emc-art.com）：開團／結單／刪除；與 MAP_SERVICE_KEY 同一組密鑰，沒設定或失敗都略過 ──
 const pushMap = async (env, body) => { try { if (!env.MAP_SERVICE_KEY) return; const r = await fetch('https://map.emc-art.com/api/groups/shop', { method: 'POST', headers: { 'content-type': 'application/json', 'x-map-key': env.MAP_SERVICE_KEY }, body: JSON.stringify(body), signal: AbortSignal.timeout(6000) }); if (!r.ok) console.error('map sync', r.status); } catch (e) { console.error('map sync', e); } };
+// 比對店名用：只看中文（略過英文品牌名與符號），忽略「台北」與結尾的「店」
+const storeKey = (n) => { const s = String(n || '').toLowerCase().replace(/臺/g, '台'); const zh = (s.match(/[\u4e00-\u9fff]/g) || []).join(''); return (zh.length >= 3 ? zh : s.replace(/[^a-z0-9\u4e00-\u9fff]/g, '')).replace(/台北市?/g, '').replace(/店$/, ''); };
 // ── 餐飲團結單：寄訂單明細信給開團者（含可存成 PDF 的明細頁連結）──
 const sumToken = async (env, cid) => (await hmac(env, 'sum:' + cid)).slice(0, 24);
 async function summaryData(env, cid) {
@@ -443,7 +445,16 @@ async function handle(req, env, ctx) {
     const cat = await getCatalog(env, cid); if (!cat || !cat.linkOnly) return err('不是飲料團', 400);
     const b = await req.json().catch(() => ({})); const cl = (x, n) => String(x == null ? '' : x).slice(0, n);
     const list = (Array.isArray(b.orders) ? b.orders : []).slice(0, 100).map((o) => ({ name: cl(o.name, 30), total: Math.round(Number(o.total) || 0), items: (Array.isArray(o.items) ? o.items : []).slice(0, 30).map((l) => ({ name: cl(l.name, 60), qty: Math.max(1, Math.round(Number(l.qty) || 1)), opts: cl(l.opts, 80), price: Math.round(Number(l.price) || 0) })) }));
-    await setKV(env, kk(cid, 'platOrders'), { at: Date.now(), ok: b.ok !== false, note: cl(b.note, 120), orders: list });
+    // 開團時選錯店（例如點龜記卻貼迷客夏的連結）：以機器人從連結讀到的店名為準，自動更正團名
+    const prev = await getKV(env, kk(cid, 'platOrders'), null);
+    let store = cl(b.store, 60).trim() || (prev && prev.store) || '';
+    if (store && cat.store && storeKey(store) && storeKey(store) !== storeKey(cat.store)) {
+      const s0 = await getSettings(env, cid);
+      if (storeKey(s0.shopName) === storeKey(cat.store)) await setKV(env, kk(cid, 'settings'), { ...s0, shopName: store });
+      await env.FILES.put(fk(cid, 'catalog.json'), JSON.stringify({ ...cat, store, wrongStore: cat.wrongStore || cat.store }), { httpMetadata: { contentType: 'application/json' } });
+      await edgePurge(cid);
+    }
+    await setKV(env, kk(cid, 'platOrders'), { at: Date.now(), ok: b.ok !== false, note: cl(b.note, 120), orders: list, ...(store ? { store } : {}) });
     return json({ ok: true, n: list.length });
   }
   // 讀取目前訂單：你訂由 Worker 直接讀（資料超過 20 秒就即時重讀）；Uber Eats 會擋機房，由公司 iMac 的讀取程式讀（有人在看才讀）
@@ -622,12 +633,14 @@ async function handle(req, env, ctx) {
       if (b.menu) { try { built = buildDrinkCatalog(b.menu); } catch (e) { return err('菜單格式不正確：' + e.message); } }
       else if (b.linkGroup && ['nidin', 'ubereats'].includes(b.linkGroup.platform) && /^https:\/\//.test(String(b.linkGroup.link || ''))) built = { catalog: { drink: true, linkOnly: true, store: String(b.linkGroup.store || name).slice(0, 80), platform: b.linkGroup.platform, link: String(b.linkGroup.link).slice(0, 500), storeUrl: /^https:\/\//.test(String(b.linkGroup.storeUrl || '')) ? String(b.linkGroup.storeUrl).slice(0, 300) : '', items: [], exclusive: [], limited: { title: '', cards: [], note: [] }, specs: null, builtAt: now() }, pimgs: {} };
       else if (b.manual) built = { catalog: { drink: true, store: name, platform: '', link: '', items: [], exclusive: [], limited: { title: '', cards: [], note: [] }, specs: null, builtAt: now() }, pimgs: {} };
+      let fixedName = name;
+      if (b.linkGroup && built && built.catalog && built.catalog.platform === 'nidin') { try { const real = (await parseNidin(built.catalog.link)).store; if (real && storeKey(real) !== storeKey(built.catalog.store)) { if (storeKey(name) === storeKey(built.catalog.store)) fixedName = real; built.catalog.store = real; } } catch {} }
       const syncMap = !!(b.linkGroup && built && built.catalog && built.catalog.linkOnly);
       await setKV(env, 'campaigns', [...camps, { id, status: 'open', createdAt: now(), ...(usr ? { owner: usr.email } : {}), ...(syncMap ? { mapSync: 1 } : {}) }]);
       const init = {}; for (const k of ['goal', 'deadline', 'bankName', 'bankAccount', 'accountName', 'linePay', 'notes']) if (b.settings && b.settings[k] != null) init[k] = String(b.settings[k]).slice(0, 2000);
-      await setKV(env, kk(id, 'settings'), { ...DEFAULTS, ...init, shopName: name, drinkLink: /^https:\/\//.test(b.link || '') ? String(b.link).slice(0, 500) : '' });
+      await setKV(env, kk(id, 'settings'), { ...DEFAULTS, ...init, shopName: fixedName, drinkLink: /^https:\/\//.test(b.link || '') ? String(b.link).slice(0, 500) : '' });
       if (built) { await env.FILES.put(fk(id, 'catalog.json'), JSON.stringify(built.catalog), { httpMetadata: { contentType: 'application/json' } }); await setKV(env, kk(id, 'pimgs'), built.pimgs); }
-      if (syncMap) await pushMap(env, { action: 'create', cid: id, name, store: built.catalog.store, platform: built.catalog.platform, link: built.catalog.link, storeUrl: built.catalog.storeUrl || '', deadline: (b.settings && b.settings.deadline) || '', host: (usr && usr.name) || '團購平台', owner: usr ? usr.email : '' });
+      if (syncMap) await pushMap(env, { action: 'create', cid: id, name: fixedName, store: built.catalog.store, platform: built.catalog.platform, link: built.catalog.link, storeUrl: built.catalog.storeUrl || '', deadline: (b.settings && b.settings.deadline) || '', host: (usr && usr.name) || '團購平台', owner: usr ? usr.email : '' });
       return json({ ok: true, id });
     }
     if ((m = path.match(/^\/api\/admin\/campaigns\/([a-z0-9-]{1,20})$/)) && method === 'PUT') {
