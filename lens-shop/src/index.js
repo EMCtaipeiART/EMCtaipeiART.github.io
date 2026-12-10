@@ -363,7 +363,7 @@ async function handle(req, env, ctx) {
         return { id: c.id, name: s.shopName, deadline: s.deadline, ended: isEnded(camps, c.id), closed: closedNow(s, c.id), ready: !!cat,
           goal, sum, count: rs.results.length, names: names.slice(0, 8), nameCount: names.length, reachedAt,
           startAt: c.createdAt || (rs.results[0] && rs.results[0].created_at) || '', endedAt: c.endedAt || '', covers,
-          drink: !!(cat && cat.drink), custom: !!(cat && cat.drink && !cat.platform), store: cat && cat.drink ? cat.store : '', link: cat && cat.drink ? cat.link : '', owned: !!c.owner, _o: c.owner || '', linkOnly: !!(cat && cat.linkOnly), platform: cat && cat.linkOnly ? cat.platform : '', members: [], memberCount: mem && Array.isArray(mem.orders) ? mem.orders.length : 0, _e: joinedList.map((x) => x.email) };
+          drink: !!(cat && cat.drink), custom: !!(cat && cat.drink && !cat.platform), store: cat && cat.drink ? cat.store : '', link: cat && cat.drink ? cat.link : '', owned: !!c.owner, _o: c.owner || '', linkOnly: !!(cat && cat.linkOnly), platform: cat && cat.linkOnly ? cat.platform : '', welfare: !!(cat && cat.linkOnly && cat.welfare), host: cat && cat.linkOnly ? cat.host || (String(s.notes || '').match(/主揪：([^（\n]{1,30})/) || [])[1] || '' : '', members: [], memberCount: mem && Array.isArray(mem.orders) ? mem.orders.length : 0, _e: joinedList.map((x) => x.email) };
       }));
       return list;
     }, ctx);
@@ -660,6 +660,7 @@ async function handle(req, env, ctx) {
       else if (b.linkGroup && ['nidin', 'ubereats'].includes(b.linkGroup.platform) && /^https:\/\//.test(String(b.linkGroup.link || ''))) built = { catalog: { drink: true, linkOnly: true, store: String(b.linkGroup.store || name).slice(0, 80), welfare: b.linkGroup.welfare !== false, platform: b.linkGroup.platform, link: String(b.linkGroup.link).slice(0, 500), storeUrl: /^https:\/\//.test(String(b.linkGroup.storeUrl || '')) ? String(b.linkGroup.storeUrl).slice(0, 300) : '', items: [], exclusive: [], limited: { title: '', cards: [], note: [] }, specs: null, builtAt: now() }, pimgs: {} };
       else if (b.manual) built = { catalog: { drink: true, store: name, platform: '', link: '', items: [], exclusive: [], limited: { title: '', cards: [], note: [] }, specs: null, builtAt: now() }, pimgs: {} };
       let fixedName = name;
+      if (b.linkGroup && built && built.catalog && usr && usr.name) built.catalog.host = String(usr.name).slice(0, 30); // 分享文字要帶主揪名字
       if (b.linkGroup && built && built.catalog && built.catalog.platform === 'nidin') { try { const real = (await parseNidin(built.catalog.link)).store; if (real && storeKey(real) !== storeKey(built.catalog.store)) { if (storeKey(name) === storeKey(built.catalog.store)) fixedName = real; built.catalog.store = real; } } catch {} }
       const syncMap = !!(b.linkGroup && built && built.catalog && built.catalog.linkOnly);
       await setKV(env, 'campaigns', [...camps, { id, status: 'open', createdAt: now(), ...(usr ? { owner: usr.email } : {}), ...(syncMap ? { mapSync: 1 } : {}) }]);
