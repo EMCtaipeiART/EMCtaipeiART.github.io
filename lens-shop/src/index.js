@@ -325,7 +325,14 @@ async function handle(req, env, ctx) {
     if (path === '/api/auth/orders' && method === 'GET') {
       const rs = await env.DB.prepare("SELECT * FROM orders WHERE email=? ORDER BY created_at DESC LIMIT 200").bind(me.email).all();
       const orders = rs.results.map((o) => { const p = pubOrder(o); const c = camps.find((x) => x.id === o.campaign); return { id: o.id, token: o.token, campaign: o.campaign, campaignName: c ? c.name : o.campaign, ended: c ? c.status === 'ended' : true, total: o.total, status: o.status, createdAt: o.created_at, paid: !!p.pay, items: p.items.map((l) => ({ name: l.name, qty: l.qty, opts: l.opts })) }; });
-      return json({ orders }, 200, { 'cache-control': 'no-store' });
+      // 飲料團點餐在你訂／Uber Eats，本站沒有訂單；以按過「去下單」的跟團名單認定
+      const drinks = (await Promise.all(camps.map(async (c) => {
+        const mine = ((await getKV(env, kk(c.id, 'members'), [])) || []).find((x) => x.email === me.email);
+        if (!mine) return null;
+        const s = await getSettings(env, c.id);
+        return { campaign: c.id, campaignName: s.shopName, ended: c.status === 'ended' || !!isClosed(s), joinedAt: mine.at };
+      }))).filter(Boolean).sort((a, b) => String(b.joinedAt).localeCompare(String(a.joinedAt)));
+      return json({ orders, drinks }, 200, { 'cache-control': 'no-store' });
     }
     return err('找不到', 404);
   }
@@ -334,6 +341,7 @@ async function handle(req, env, ctx) {
     const usr = await getUser(req, env);
     const base = await edgeGet('campaigns', 10, async () => {
       const list = await Promise.all(camps.map(async (c) => {
+        const joinedList = (await getKV(env, kk(c.id, 'members'), [])) || [];
         const [s, cat, rs, pimgs, mem] = await Promise.all([getSettings(env, c.id), getCatalog(env, c.id), env.DB.prepare("SELECT name,total,created_at FROM orders WHERE campaign=? AND status='active' ORDER BY created_at").bind(c.id).all(), getKV(env, kk(c.id, 'pimgs'), {}), getKV(env, kk(c.id, 'platOrders'), null)]);
         let goal = Math.max(0, parseInt(String(s.goal || '0').replace(/[^\d]/g, ''), 10) || 0);
         const pl = mem && Array.isArray(mem.orders) ? mem.orders : [];
@@ -346,7 +354,7 @@ async function handle(req, env, ctx) {
         return { id: c.id, name: s.shopName, deadline: s.deadline, ended: isEnded(camps, c.id), closed: closedNow(s, c.id), ready: !!cat,
           goal, sum, count: rs.results.length, names: names.slice(0, 8), nameCount: names.length, reachedAt,
           startAt: c.createdAt || (rs.results[0] && rs.results[0].created_at) || '', endedAt: c.endedAt || '', covers,
-          drink: !!(cat && cat.drink), custom: !!(cat && cat.drink && !cat.platform), store: cat && cat.drink ? cat.store : '', link: cat && cat.drink ? cat.link : '', owned: !!c.owner, _o: c.owner || '', linkOnly: !!(cat && cat.linkOnly), platform: cat && cat.linkOnly ? cat.platform : '', members: [], memberCount: mem && Array.isArray(mem.orders) ? mem.orders.length : 0, _e: [] };
+          drink: !!(cat && cat.drink), custom: !!(cat && cat.drink && !cat.platform), store: cat && cat.drink ? cat.store : '', link: cat && cat.drink ? cat.link : '', owned: !!c.owner, _o: c.owner || '', linkOnly: !!(cat && cat.linkOnly), platform: cat && cat.linkOnly ? cat.platform : '', members: [], memberCount: mem && Array.isArray(mem.orders) ? mem.orders.length : 0, _e: joinedList.map((x) => x.email) };
       }));
       return list;
     }, ctx);
