@@ -362,7 +362,7 @@ async function handle(req, env, ctx) {
         const covers = [...new Set(Object.values(pimgs))].filter((u) => typeof u === 'string').slice(0, 4);
         return { id: c.id, name: s.shopName, deadline: s.deadline, ended: isEnded(camps, c.id), closed: closedNow(s, c.id), ready: !!cat,
           goal, sum, count: rs.results.length, names: names.slice(0, 8), nameCount: names.length, reachedAt,
-          startAt: c.createdAt || (rs.results[0] && rs.results[0].created_at) || '', endedAt: c.endedAt || '', covers,
+          startAt: c.createdAt || (rs.results[0] && rs.results[0].created_at) || '', endedAt: c.endedAt || (deadlineMs(s) < Date.now() ? new Date(deadlineMs(s)).toISOString() : ''), covers, // 時間截止就算結單
           drink: !!(cat && cat.drink), custom: !!(cat && cat.drink && !cat.platform), store: cat && cat.drink ? cat.store : '', link: cat && cat.drink ? cat.link : '', owned: !!c.owner, _o: c.owner || '', linkOnly: !!(cat && cat.linkOnly), platform: cat && cat.linkOnly ? cat.platform : '', welfare: !!(cat && cat.linkOnly && cat.welfare), host: cat && cat.linkOnly ? cat.host || (String(s.notes || '').match(/主揪：([^（\n]{1,30})/) || [])[1] || '' : '', members: [], memberCount: mem && Array.isArray(mem.orders) ? mem.orders.length : 0, _e: joinedList.map((x) => x.email) };
       }));
       return list;
