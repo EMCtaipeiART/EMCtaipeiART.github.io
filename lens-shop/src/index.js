@@ -471,7 +471,8 @@ async function handle(req, env, ctx) {
     const list = (Array.isArray(b.orders) ? b.orders : []).slice(0, 100).map((o) => ({ name: cl(o.name, 30), total: Math.round(Number(o.total) || 0), items: (Array.isArray(o.items) ? o.items : []).slice(0, 30).map((l) => ({ name: cl(l.name, 60), qty: Math.max(1, Math.round(Number(l.qty) || 1)), opts: cl(l.opts, 80), price: Math.round(Number(l.price) || 0) })) }));
     // 開團時選錯店（例如點龜記卻貼迷客夏的連結）：以機器人從連結讀到的店名為準，自動更正團名
     const prev = await getKV(env, kk(cid, 'platOrders'), null);
-    let store = cl(b.store, 60).trim() || (prev && prev.store) || '';
+    // 只採信 storeChecked 的店名：舊版擴充功能重複使用分頁時，會把上一團的店名回報過來
+    let store = (b.storeChecked ? cl(b.store, 60).trim() : '') || (prev && prev.store) || '';
     if (store && cat.store && storeKey(store) && storeKey(store) !== storeKey(cat.store)) {
       const s0 = await getSettings(env, cid);
       if (storeKey(s0.shopName) === storeKey(cat.store)) await setKV(env, kk(cid, 'settings'), { ...s0, shopName: store });
