@@ -318,6 +318,15 @@ async function handle(req, env, ctx) {
     const me = await getUser(req, env);
     if (!me) return err('請先登入', 401);
     if (path === '/api/auth/me' && method === 'GET') return json({ user: { email: me.email, name: me.name, canCreate: true } }, 200, { 'cache-control': 'no-store' });
+    // 開團者的收款資料：綁在帳號上，下次開團自動帶入
+    if (path === '/api/auth/pay') {
+      if (method === 'GET') return json({ pay: await getKV(env, 'pay:' + me.email, {}) }, 200, { 'cache-control': 'no-store' });
+      if (method === 'PUT') {
+        const b = await req.json().catch(() => ({}));
+        const pay = Object.fromEntries(['bankName', 'bankAccount', 'accountName', 'linePay'].map((k) => [k, String(b[k] || '').trim().slice(0, 300)]));
+        await setKV(env, 'pay:' + me.email, pay); return json({ pay });
+      }
+    }
     if (path === '/api/auth/me' && method === 'PUT') {
       const b = await req.json().catch(() => ({})); const name = String(b.name || '').trim().slice(0, 30); if (!name) return err('請填寫姓名');
       await env.DB.prepare('UPDATE accounts SET name=? WHERE email=?').bind(name, me.email).run(); return json({ user: { email: me.email, name, canCreate: true } });
@@ -647,7 +656,7 @@ async function handle(req, env, ctx) {
       if (camps.some((c) => c.id === id)) return err('這個代號已存在');
       let built = null;
       if (b.menu) { try { built = buildDrinkCatalog(b.menu); } catch (e) { return err('菜單格式不正確：' + e.message); } }
-      else if (b.linkGroup && ['nidin', 'ubereats'].includes(b.linkGroup.platform) && /^https:\/\//.test(String(b.linkGroup.link || ''))) built = { catalog: { drink: true, linkOnly: true, store: String(b.linkGroup.store || name).slice(0, 80), platform: b.linkGroup.platform, link: String(b.linkGroup.link).slice(0, 500), storeUrl: /^https:\/\//.test(String(b.linkGroup.storeUrl || '')) ? String(b.linkGroup.storeUrl).slice(0, 300) : '', items: [], exclusive: [], limited: { title: '', cards: [], note: [] }, specs: null, builtAt: now() }, pimgs: {} };
+      else if (b.linkGroup && ['nidin', 'ubereats'].includes(b.linkGroup.platform) && /^https:\/\//.test(String(b.linkGroup.link || ''))) built = { catalog: { drink: true, linkOnly: true, store: String(b.linkGroup.store || name).slice(0, 80), welfare: b.linkGroup.welfare !== false, platform: b.linkGroup.platform, link: String(b.linkGroup.link).slice(0, 500), storeUrl: /^https:\/\//.test(String(b.linkGroup.storeUrl || '')) ? String(b.linkGroup.storeUrl).slice(0, 300) : '', items: [], exclusive: [], limited: { title: '', cards: [], note: [] }, specs: null, builtAt: now() }, pimgs: {} };
       else if (b.manual) built = { catalog: { drink: true, store: name, platform: '', link: '', items: [], exclusive: [], limited: { title: '', cards: [], note: [] }, specs: null, builtAt: now() }, pimgs: {} };
       let fixedName = name;
       if (b.linkGroup && built && built.catalog && built.catalog.platform === 'nidin') { try { const real = (await parseNidin(built.catalog.link)).store; if (real && storeKey(real) !== storeKey(built.catalog.store)) { if (storeKey(name) === storeKey(built.catalog.store)) fixedName = real; built.catalog.store = real; } } catch {} }
@@ -656,7 +665,7 @@ async function handle(req, env, ctx) {
       const init = {}; for (const k of ['goal', 'deadline', 'bankName', 'bankAccount', 'accountName', 'linePay', 'notes']) if (b.settings && b.settings[k] != null) init[k] = String(b.settings[k]).slice(0, 2000);
       await setKV(env, kk(id, 'settings'), { ...DEFAULTS, ...init, shopName: fixedName, drinkLink: /^https:\/\//.test(b.link || '') ? String(b.link).slice(0, 500) : '' });
       if (built) { await env.FILES.put(fk(id, 'catalog.json'), JSON.stringify(built.catalog), { httpMetadata: { contentType: 'application/json' } }); await setKV(env, kk(id, 'pimgs'), built.pimgs); }
-      if (syncMap) await pushMap(env, { action: 'create', cid: id, name: fixedName, store: built.catalog.store, platform: built.catalog.platform, link: built.catalog.link, storeUrl: built.catalog.storeUrl || '', deadline: (b.settings && b.settings.deadline) || '', host: (usr && usr.name) || '團購平台', owner: usr ? usr.email : '' });
+      if (syncMap) await pushMap(env, { action: 'create', cid: id, name: fixedName, store: built.catalog.store, platform: built.catalog.platform, link: built.catalog.link, storeUrl: built.catalog.storeUrl || '', deadline: (b.settings && b.settings.deadline) || '', host: (usr && usr.name) || '團購平台', owner: usr ? usr.email : '', welfare: built.catalog.welfare });
       return json({ ok: true, id });
     }
     if ((m = path.match(/^\/api\/admin\/campaigns\/([a-z0-9-]{1,20})$/)) && method === 'PUT') {

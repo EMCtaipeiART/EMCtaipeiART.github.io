@@ -597,19 +597,33 @@ async function openLinkGroup(){
   $('#lgx').onclick=()=>bg.remove();{const qi=$('#lgq');const run=e=>{q=e.target.value;more=60;drawRows()};qi.oninput=e=>{if(e.isComposing)return;run(e)};qi.addEventListener('compositionend',run)}drawRows();
   box.querySelectorAll('.chips .chip').forEach(c=>c.onclick=()=>{tab=c.dataset.t;more=60;drawList()});};
  const drawForm=()=>{const dd=new Date(Date.now()+8*3600e3),md=String(dd.getUTCMonth()+1).padStart(2,'0')+String(dd.getUTCDate()).padStart(2,'0');
-  const dl=h=>new Date(Date.now()+8*3600e3+h*36e5).toISOString().slice(0,16);const dlDay=(d,t)=>new Date(Date.now()+8*3600e3+d*864e5).toISOString().slice(0,10)+'T'+t;
+  const nowT=new Date(Date.now()+8*3600e3).toISOString().slice(11,16),times=[];for(let m=480;m<=1130;m+=10){const t=String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0');if(t>nowT)times.push(t)}
+  const dlDay=(d,t)=>new Date(Date.now()+8*3600e3+d*864e5).toISOString().slice(0,10)+'T'+t;
   box.innerHTML=`<p style="margin:0 0 6px"><b>${esc(sel.name)}</b>（${plat(sel.p)}）</p><ol class="muted" style="margin:0 0 10px;padding-left:20px;line-height:1.7"><li>剛剛已幫你開了店家頁（沒開請按：<a href="${esc(sel.url)}" target="_blank" rel="noopener">開啟${plat(sel.p)}店家頁</a>）</li><li>在${plat(sel.p)}建立「開團／群組訂單」，複製開團連結</li><li>回來貼上連結、選截止時間，送出</li></ol>
    <div class="form2"><div class="fld" style="grid-column:1/-1"><label class="sub">開團連結</label><div class="tools"><input id="lgl2" placeholder="貼上${plat(sel.p)}的開團連結" style="flex:1;min-width:200px"><button class="sec" id="lgpaste">貼上</button></div><div class="sub" id="lgm"></div></div>
-   <div class="fld"><label class="sub">截止時間</label><input id="lgdl" type="datetime-local" value="${dlDay(1,'12:00')}" style="width:100%"><div class="chips" style="margin-top:6px"><span class="chip" data-v="${dl(1)}">1 小時後</span><span class="chip" data-v="${dl(3)}">3 小時後</span><span class="chip" data-v="${dlDay(0,'18:00')}">今天 18:00</span><span class="chip" data-v="${dlDay(1,'12:00')}">明天 12:00</span><span class="chip" data-v="${dlDay(3,'17:00')}">3 天後 17:00</span></div></div>
+   <div class="fld" style="grid-column:1/-1"><label class="sub">團的類型</label><div class="chips" id="lgtype"><span class="chip" data-w="0">個人團</span><span class="chip" data-w="1">福委團</span></div><div class="sub" id="lgth"></div></div>
+   <div class="fld" id="lgp1"><label class="sub">截止下單時間（今天）</label><select id="lgt" style="width:100%">${times.map((t,i)=>`<option ${i===Math.min(2,times.length-1)?'selected':''}>${t}</option>`).join('')}</select></div>
+   <div class="fld" id="lgp2"><label class="sub">截止日期時間（最長 30 天）</label><input id="lgdl" type="datetime-local" value="${dlDay(3,'17:00')}" max="${dlDay(30,'23:50')}" style="width:100%"><div class="chips" style="margin-top:6px"><span class="chip" data-v="${dlDay(1,'12:00')}">明天 12:00</span><span class="chip" data-v="${dlDay(3,'17:00')}">3 天後 17:00</span><span class="chip" data-v="${dlDay(7,'17:00')}">一週後 17:00</span></div></div>
    <div class="fld"><label class="sub">團購名稱</label><input id="lgnm" value="${esc(sel.name)}" style="width:100%"></div></div>
+   <details id="lgpay" style="margin-top:10px;border:1px solid #dfe8e2;border-radius:12px;padding:10px 14px"><summary style="cursor:pointer;font-weight:600">收款資料（選填）<span class="sub" id="lgpst" style="margin-left:6px;font-weight:400">匯款帳號、LINE，會顯示在團購頁</span></summary>
+    <div class="form2" style="margin-top:10px"><div class="fld"><label class="sub">銀行（含代碼）</label><input id="pay-bankName" style="width:100%"></div><div class="fld"><label class="sub">匯款帳號</label><input id="pay-bankAccount" inputmode="numeric" style="width:100%"></div><div class="fld"><label class="sub">戶名</label><input id="pay-accountName" style="width:100%"></div><div class="fld"><label class="sub">LINE ID 或加好友連結</label><input id="pay-linePay" style="width:100%"></div></div>
+    ${st.user?'<label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="lgsave" checked style="width:auto">記在我的帳號，下次開團自動帶入</label>':''}</details>
    <div class="acts"><button class="sec" id="lgback">返回</button><button id="lgok">開團</button></div>`;
-  $('#lgback').onclick=drawList;box.querySelectorAll('.chips .chip').forEach(c=>c.onclick=()=>{$('#lgdl').value=c.dataset.v});
+  $('#lgback').onclick=drawList;box.querySelectorAll('.chip[data-v]').forEach(c=>c.onclick=()=>{$('#lgdl').value=c.dataset.v});
+  // 個人團：今天截止（08:00～18:50）；福委團：指定日期。今天已過 18:50 只能開福委團（和午餐探險隊一樣）
+  let welfare=!times.length;
+  const drawType=()=>{box.querySelectorAll('.chip[data-w]').forEach(c=>{c.classList.toggle('on',(c.dataset.w==='1')===welfare);if(c.dataset.w==='0'&&!times.length){c.style.opacity=.4;c.style.cursor='not-allowed'}});$('#lgp1').style.display=welfare?'none':'';$('#lgp2').style.display=welfare?'':'none';$('#lgth').textContent=welfare?'福委團：可以指定截止日期，適合揪好幾天的團':times.length?'個人團：今天下單、今天截止':'今天已過 18:50，個人團請明天再開'};
+  box.querySelectorAll('.chip[data-w]').forEach(c=>c.onclick=()=>{if(c.dataset.w==='0'&&!times.length)return;welfare=c.dataset.w==='1';drawType()});drawType();
+  const PAY=['bankName','bankAccount','accountName','linePay'];
+  if(st.user)api('/auth/pay').then(d=>{const p=d.pay||{};if(!PAY.some(k=>p[k])||!$('#lgpay'))return;PAY.forEach(k=>{const e=$('#pay-'+k);if(e&&!e.value)e.value=p[k]||''});$('#lgpst').textContent='已帶入你上次的資料'}).catch(()=>{});
   const chk=()=>{const v=$('#lgl2').value.trim(),m=$('#lgm');let ok=false,pl='';try{const u=new URL(v);if(u.protocol==='https:'){if(u.hostname==='order.nidin.shop'&&/\/gb\/(menu|login|close|store)\/\d+\//.test(u.pathname))pl='nidin';else if((/(^|\.)ubereats\.com$/.test(u.hostname)||u.hostname==='eats.uber.com')&&/group-orders|\/join/.test(u.pathname))pl='ubereats'}}catch(_){}
    ok=!!pl;m.style.color=ok?'var(--b)':'#b42323';m.textContent=!v?'':ok?'✔ 辨認為 '+plat(pl)+' 開團連結'+(pl!==sel.p?'（和選的店平台不同）':''):'✘ 看不懂這個連結：需要是你訂或 Uber Eats 的開團連結';return pl};
   $('#lgl2').oninput=chk;$('#lgpaste').onclick=async()=>{try{$('#lgl2').value=(await navigator.clipboard.readText()).trim();chk()}catch(_){toast('無法讀取剪貼簿，請長按輸入框貼上')}};
-  $('#lgok').onclick=async()=>{const pl=chk(),link=$('#lgl2').value.trim(),dl2=$('#lgdl').value,name=$('#lgnm').value.trim();if(!pl)return alert('請貼上你訂或 Uber Eats 的開團連結');if(!dl2||Date.parse(dl2+':00+08:00')<=Date.now())return alert('截止時間要在現在之後');if(!name)return alert('請填寫團購名稱');
+  $('#lgok').onclick=async()=>{const pl=chk(),link=$('#lgl2').value.trim(),dl2=welfare?$('#lgdl').value:dlDay(0,$('#lgt').value),pay=Object.fromEntries(PAY.map(k=>[k,$('#pay-'+k).value.trim()])),name=$('#lgnm').value.trim();if(!pl)return alert('請貼上你訂或 Uber Eats 的開團連結');if(!dl2||Date.parse(dl2+':00+08:00')<=Date.now())return alert('截止時間要在現在之後');if(!name)return alert('請填寫團購名稱');
+   if(welfare&&Date.parse(dl2+':00+08:00')>Date.now()+30*864e5+864e5)return alert('截止日期最多 30 天內');
    const ids=(st.camps||[]).map(c=>c.id);let id='drk'+md,k=0;while(ids.includes(id))id='drk'+md+'abcdefghijklmnopqrstuvwxyz'[k++%26]+(k>26?k:'');
-   try{await api('/admin/campaigns',{method:'POST',admin:1,json:{id,name,link,linkGroup:{store:sel.name,platform:pl,link,storeUrl:sel.url},settings:{goal:'0',deadline:dl2}}});
+   try{await api('/admin/campaigns',{method:'POST',admin:1,json:{id,name,link,linkGroup:{store:sel.name,platform:pl,link,storeUrl:sel.url,welfare},settings:{goal:'0',deadline:dl2,...pay}}});
+    if(st.user&&$('#lgsave')&&$('#lgsave').checked&&PAY.some(k=>pay[k]))await api('/auth/pay',{method:'PUT',json:pay}).catch(()=>{});
     bg.remove();await loadCamps();toast('已開團');go('/g/'+id+'/')}catch(e){alert(e.message)}}};
  drawList()}
 // 塑膠袋／提袋不是飲料，不算杯數（金額照算）
@@ -617,11 +631,11 @@ const isBag=n=>/(塑膠袋|朔膠袋|購物袋|背心袋|提袋|紙袋|環保袋
 function viewLinkGroup(){const c=st.cat,s=st.set||{},cm=(st.camps||[]).find(x=>x.id===st.cid)||{};const over=cm.ended||cm.closed;const nd=c.platform==='nidin',pl=nd?'你訂':'Uber Eats';
  const canRead=true; // 你訂與 Uber Eats 都由系統自動讀取
  $('#app').innerHTML=`${closedBanner()}
- <section class="top"><div class="hero2"><span class="eyebrow">DRINK GROUP</span><h1>${esc(s.shopName||c.store)}</h1>
+ <section class="top"><div class="hero2"><span class="eyebrow">DRINK GROUP${c.welfare===true?' · 福委團':c.welfare===false?' · 個人團':''}</span><h1>${esc(s.shopName||c.store)}</h1>
   <p>${esc(c.store||'')}　${nd?'點餐與付款都在你訂進行，這裡會顯示目前的訂單。':'點餐與付款都在 Uber Eats 進行，這裡會自動顯示目前的訂單。'}</p>
   ${over?'':`<button class="lgwhite" id="lgo"><span>前往${pl}點餐</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><div class="lgsub">${nd?'點餐後回到這裡，訂單會自動出現':'點餐後回到這裡，訂單會自動出現'}</div>`}
   <div class="hcd"><small>${over?'本次飲料團已結單':'飲料團截止時間'}</small><div class="dd">${dlFull()}</div><div class="dsub">${over?'':'距離截止還有'}</div><div class="cdn" id="cdn">${cdHtml()}</div></div></div></section>
- <div class="lggrid">${canRead?`<section class="card lgord"><div class="lgordh"><h3>目前訂單<em>${nd?'來自你訂，自動更新':'來自 Uber Eats，自動更新'}</em></h3></div><div id="pob"><div class="lgempty">讀取中…</div></div></section>`:''}</div>${(!nd&&bankHtml())?`<section class="card" style="margin-top:12px"><h3 style="margin:0 0 8px">匯款資訊</h3><p style="margin:0">${bankHtml()}</p></section>`:''}`;
+ <div class="lggrid">${canRead?`<section class="card lgord"><div class="lgordh"><h3>目前訂單<em>${nd?'來自你訂，自動更新':'來自 Uber Eats，自動更新'}</em></h3></div><div id="pob"><div class="lgempty">讀取中…</div></div></section>`:''}</div>${bankHtml()?`<section class="card" style="margin-top:12px"><h3 style="margin:0 0 8px">匯款資訊</h3><p style="margin:0">${bankHtml()}</p></section>`:''}`;
  const go2=$('#lgo');if(go2)go2.onclick=()=>{if(st.user)api('/join',{method:'POST'}).catch(()=>{});/* 記進「我參加過的團」 */try{window.open(c.link,'_blank','noopener')}catch(_){location.href=c.link}};
  if(canRead){const draw=d=>{const el=$('#pob');if(!el)return;const L=d&&d.orders||[];if(!d||!d.at){el.innerHTML='<div class="lgempty">還沒有資料<br><small>'+(nd?'正在讀取平台上的訂單，請稍候':'正在讀取 Uber Eats 的訂單，請稍候（有人開著這個頁面就會自動更新）')+'</small></div>';return}
    const tot=L.reduce((a,o)=>a+(o.total||0),0),cups=L.reduce((a,o)=>a+o.items.reduce((b,l)=>b+(isBag(l.name)?0:l.qty),0),0);
