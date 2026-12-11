@@ -508,7 +508,8 @@ const PETS = {
 ## 14. 便便、叼禮物、洗澡、打扮、日記（2026-12-11）
 
 - 便便：餵飼料時若沒有待清的便便，後端設 `office.poopAt`＝20～50 分鐘後；到時間才出現在碗附近（位置用 `rng(id+poopAt)`，各人一致）。`care kind:'clean'` 清掉。超過 2 小時心情 −15。
-- 叼禮物：信任等級 ≥2、`daily.gift` 還沒用過、人在附近時觸發（`catGiftTick`），道具走 `dexAdd('d', k)`。
+- 叼禮物：信任等級 ≥2、`daily.gift` 還沒用過、人在附近時觸發（`catGiftTick`），道具走 `dexAdd('d', k)`。後端發獎勵（`PIXEL_PET_GIFT`：撿拾 +5、能量 +10，需信任 ≥25）。
+- 爭寵：某人信任度上升時，同一隻寵物其他人各 −1，每人每天最多 −3（`PIXEL_PET_JEALOUS_CAP`）。
 - 洗澡：`care kind:'bath'`，`office.bathAt` 起 6 天內不能再洗；超過 14 天心情 −8。動畫是 `catLocal.mode === 'bath'`。
 - 打扮：道具歸個人（紀錄＝帳本 kind `pet_shop` 的 ref `petwear:<人>:<品項>`，每人每件只收一次，四隻寵物通用、顏色免費換）。`op:'wardrobe'` 查自己的道具、`op:'buy'` 購買並戴上、`op:'wear'` 換上／拿掉（`item:''`）；寵物身上的狀態在 `office.wear{head,neck,headColor,neckColor,headBy,neckBy}`。品項與顏色在後端 `PIXEL_PET_WEAR`／`PIXEL_PET_COLORS`、前端 `PET_WEAR`／`PET_COLORS`（要一致），小圖 `petIcon()`，模型 `xmas-pets.js` 的 `dressPet(..., wear)`。有戴配件時蓋過聖誕裝；12/21～12/25 只穿聖誕裝。只有生成版立體模型能穿。
 - 日記：`office.log`／`office.prevLog` 記當天各人做過的互動次數，前端 `catDiary()` 依此組句子。

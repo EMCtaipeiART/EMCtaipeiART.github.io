@@ -238,6 +238,10 @@ export function pixelLevelOf(name: string, total: number): number {
 const PIXEL_PET_DECAY_FROM = Date.parse('2026-12-11T00:00:00+08:00');
 const PIXEL_PET_TRUST_DECAY = 3;
 const PIXEL_PET_BELONG_DECAY = 4;
+/** 寵物叼禮物：信任度到「熟悉」才有，每人每隻每天一次。四隻都養熟＝一天最多 20 次撿拾、40 能量。 */
+const PIXEL_PET_GIFT = { trust: 25, found: 5, energy: 10 };
+/** 爭寵：有人的信任度上升時，其他同事對同一隻寵物各少 1，每人每隻每天最多少 3。 */
+const PIXEL_PET_JEALOUS_CAP = 3;
 const PIXEL_PET_BATH_MS = 6 * 86_400_000;   // 洗澡一週一次
 /** 寵物打扮商店：品項 → 部位與價格（平台幣）。道具歸購買的人（紀錄就是帳本）。前端 PET_WEAR、PET_COLORS 要一致。 */
 const PIXEL_PET_COLORS = ['red', 'pink', 'orange', 'gold', 'green', 'blue', 'purple', 'white', 'black'];
@@ -3350,6 +3354,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     trust = pixelPetDecay(trust, trustAt, now, PIXEL_PET_TRUST_DECAY); belong = pixelPetDecay(belong, careAt, now, PIXEL_PET_BELONG_DECAY);
     const storedBelong = Math.max(0, Math.floor(Number(officeRaw.belong) || 0));
     let bowlAt = Math.floor(Number(officeRaw.bowlAt) || 0), waterAt = Math.floor(Number(officeRaw.waterAt) || 0), gained = false;
+    let reward: { found: number; energy: number } | null = null;
     if (text(payload.op) === 'act') {
       const kind = text(payload.kind);
       if (!['pet', 'treat', 'play', 'company', 'call', 'greet'].includes(kind)) return { ok: false, action: 'pixelOfficeCat', error: 'invalid kind' } as ApiResult;
@@ -3371,12 +3376,29 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       const act = kind === 'feed' && (effect === 'food' || effect === 'water') ? effect : kind;   // 日記要分得出加飼料和換水
       by[name] = { ...mine, [act]: (Number(mine[act]) || 0) + 1 }; log.by = by;
       officeRaw.poopAt = poopAt; officeRaw.bathAt = bathAt; officeRaw.log = log; officeRaw.prevLog = prevLog;
+      const trustBefore = trust;
+      if (kind === 'gift' && trust < PIXEL_PET_GIFT.trust) return { ok: true, action: 'pixelOfficeCat', gained: false, cat: { trust, day, daily }, office: { belong, bowlAt, waterAt, ...pixelPetExtra(officeRaw) } } as ApiResult;
       if ((daily[kind] || 0) < rule.cap) { daily[kind] = (daily[kind] || 0) + 1; trust = Math.min(100, trust + rule.trust); belong += rule.belong; gained = true; }
+      if (kind === 'gift' && gained) {
+        reward = { found: PIXEL_PET_GIFT.found, energy: 0 };
+        if (OFFICE_MERGE_NAMES.includes(name)) {
+          const record = this.officeMergeEnergyRead(name);
+          record.pending += PIXEL_PET_GIFT.energy; reward.energy = PIXEL_PET_GIFT.energy;
+          this.officeMergeEnergyWrite(name, record);
+        }
+      }
+      if (trust > trustBefore) {
+        for (const row of sql.exec<{ key: string }>('SELECT key FROM pixel_office_settings WHERE key LIKE ?', pk + ':%').toArray()) {
+          if (row.key === pk + ':office' || row.key === pk + ':name' || row.key === pk + ':' + name) continue;
+          const other = read(row.key), value = Math.floor(Number(other.trust) || 0), lost = other.lostDay === day ? Number(other.lost) || 0 : 0;
+          if (value > 0 && lost < PIXEL_PET_JEALOUS_CAP) write(row.key, { ...other, trust: value - 1, lostDay: day, lost: lost + 1 });
+        }
+      }
       if (effect === 'food') bowlAt = now; else if (effect === 'water') waterAt = now;
       trustAt = now; careAt = now;
-      write(pk + ':' + name, { trust, day, daily, at: trustAt }); write(pk + ':office', { ...officeRaw, belong, careAt, bowlAt, waterAt });
+      write(pk + ':' + name, { ...meRaw, trust, day, daily, at: trustAt }); write(pk + ':office', { ...officeRaw, belong, careAt, bowlAt, waterAt });
     }
-    return { ok: true, action: 'pixelOfficeCat', gained, cat: { trust, day, daily }, office: { belong, bowlAt, waterAt, ...pixelPetExtra(officeRaw) } } as ApiResult;
+    return { ok: true, action: 'pixelOfficeCat', gained, ...(reward ? { reward } : {}), cat: { trust, day, daily }, office: { belong, bowlAt, waterAt, ...pixelPetExtra(officeRaw) } } as ApiResult;
   }
 
   /** 寵物打扮。op:'wardrobe' 我有哪些道具；'buy' 用自己的平台幣買（同一件每人只收一次）並幫這隻戴上；'wear' 換上自己的道具（item 空字串＝拿掉該部位）。 */

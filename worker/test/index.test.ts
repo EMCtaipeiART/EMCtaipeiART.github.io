@@ -4367,6 +4367,20 @@ describe('Pixel Office shared state', () => {
     expect(await api({ action: 'pixelOfficeCat', op: 'wear', name: 'Machi', pet: 'dog2', slot: 'neck', item: 'scarf' }, token)).toMatchObject({ ok: false });
   });
 
+  it('寵物：叼禮物給撿拾與能量且一天一次；有人信任度上升，別人少一點（一天最多 3）', async () => {
+    const care = (name: string, kind: string) => pixelApi({ action: 'pixelOfficeCat', op: 'care', name, pet: 'cat2', kind }) as Promise<{ gained: boolean; reward?: object; cat: { trust: number } }>;
+    expect((await care('Anna', 'gift')).gained).toBe(false);   // 還不熟
+    for (let i = 0; i < 3; i++) await care('Anna', 'treat');
+    for (let i = 0; i < 3; i++) await care('Anna', 'play');
+    for (let i = 0; i < 2; i++) await care('Anna', 'company');
+    const gift = await care('Anna', 'gift');
+    expect(gift).toMatchObject({ gained: true, reward: { found: 5, energy: 10 }, cat: { trust: 25 } });
+    expect((await care('Anna', 'gift')).reward).toBeUndefined();
+    for (let i = 0; i < 3; i++) await care('Noise', 'treat');
+    await care('Noise', 'play');
+    expect((await care('Anna', 'gift')).cat.trust).toBe(22);   // Noise 加了 4 次，Anna 最多少 3
+  });
+
   it('officeMergeRank：闖關榜只往上記、擋掉不認識的名字與錯誤數值', async () => {
     const save = (name: string, done: unknown, xp: unknown) => pixelApi({ action: 'officeMergeRank', op: 'save', name, done, xp });
     expect(await save('余采馨', 12, 300)).toMatchObject({ ok: true, ranks: { 余采馨: { done: 12, xp: 300 } } });

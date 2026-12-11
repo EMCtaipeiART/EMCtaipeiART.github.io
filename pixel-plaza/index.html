@@ -4087,8 +4087,12 @@ function catApplyCloud(r){   // 雲端回傳：信任與次數取較大值，歸
 }
 async function catCloud(op, kind, effect){
   const name = meName(); if (op === 'care' && !activeToken()) { setTimeout(() => showQuote('', '請先登入'), 0); return; } if (!name || !live.ok || catCloudOk === false) return;
-  try { const r = await post({action:'pixelOfficeCat', pet:DEF.pet, name, op, kind, effect}); catCloudOk = true; catApplyCloud(r); }
+  try { const r = await post({action:'pixelOfficeCat', pet:DEF.pet, name, op, kind, effect}); catCloudOk = true; catApplyCloud(r); if (r.reward) catReward(r.reward); }
   catch (e) { if (e.reason === 'TOKEN_EXPIRED' && op === 'care') showQuote('', '請先登入'); if (catCloudOk === null && e.reason !== 'TOKEN_EXPIRED') catCloudOk = false; }   // Worker 還沒部署：先暫存在這台電腦
+}
+function catReward(w){   // 寵物叼來的禮物：撿拾次數＋翻身記能量（能量由後端發）
+  stat.found = (stat.found || 0) + w.found; saveStat();
+  setTimeout(() => showQuote('', '禮物獎勵：撿拾次數 +' + w.found + (w.energy ? '、翻身記能量 +' + w.energy : '')), 3200);
 }
 function catCheckLevel(){   // 歸屬感升級：第一次達到才說一次
   const lv = belongLv(), key = DEF.lvKey + (meName() || ''); let seen = 0; try { seen = +localStorage.getItem(key) || 0; } catch (e) {}
@@ -4523,7 +4527,7 @@ function catRender(){
     '<details class="cat-fold" data-k="diary"' + (petFold.diary ? ' open' : '') + '><summary>寵物日記</summary>' + (d => '<div class="cat-diary"><b>' + d.when + '</b>' + d.text.map(t => '<p>' + catEsc(t) + '</p>').join('') + (d.list.length ? '<ul>' + d.list.map(o => '<li><b>' + catEsc(o.name) + '</b>：' + o.did + '</li>').join('') + '</ul>' : '') + '</div>')(catDiary()) + '</details>' +
     '<details class="cat-fold" data-k="shop"' + (petFold.shop ? ' open' : '') + '><summary>打扮（用平台幣，大家都看得到）</summary>' + petShopHtml(catOffice.wear) + '</details>' +
     catNameHtml() +
-    '<p class="fr-note">今天還能增加：點心 ' + left('treat') + '　' + (DOG ? '丟球 ' : '逗貓 ') + left('play') + '　摸摸 ' + left('pet') + '　陪伴 ' + left('company') + '　餵食 ' + left('feed') + '。' + (DOG ? '狗' : '貓') + '太久沒人照顧，信任度和歸屬感會慢慢下降（週末不算）。' + (catCloudOk === false ? '（雲端存檔尚未啟用，先暫存在這台電腦）' : '') + '</p>';
+    '<p class="fr-note">今天還能增加：點心 ' + left('treat') + '　' + (DOG ? '丟球 ' : '逗貓 ') + left('play') + '　摸摸 ' + left('pet') + '　陪伴 ' + left('company') + '　餵食 ' + left('feed') + '。' + (DOG ? '狗' : '貓') + '太久沒人照顧，信任度和歸屬感會慢慢下降（週末不算）。別人跟牠變親近時，你的信任度也會少一點（一天最多 3）。' + (catCloudOk === false ? '（雲端存檔尚未啟用，先暫存在這台電腦）' : '') + '</p>';
   catPanel.querySelector('#catX').onclick = catClose; catNameBind(); catPanel.querySelectorAll('.cat-act button').forEach(b => b.onclick = () => catAct(b.dataset.a)); catPanel.querySelectorAll('.cat-bowls button').forEach(b => b.onclick = () => catFeed(b.dataset.f));
   { const c = catPanel.querySelector('.cat-clean'); if (c) c.onclick = () => { catClean(); catRender(); }; }
   catPanel.querySelectorAll('.cat-shop button').forEach(b => b.onclick = () => { const id = b.dataset.w, slot = PET_WEAR[id][0], w = catSafeWear().cur; petPick.item = id; petPick.color = w[slot] === id && w[slot + 'Color'] ? w[slot + 'Color'] : id === 'crown' ? 'gold' : 'red'; catRender(); });
