@@ -3849,11 +3849,21 @@ const HIDDEN_TITLES = [
   ['h_dex', '圖鑑大滿貫', '圖鑑收集 100%', s => [s.dex, Math.ceil(s.dexAll * 1.0)], '圖鑑']];
 const titleName = id => { if (!id) return ''; if (id[0] === 'l') { const t = LV_TITLES.find(x => 'l' + x[0] === id); return t ? t[1] : ''; } const h = HIDDEN_TITLES.find(x => x[0] === id); return h ? h[1] : ''; };
 const myTitleStat = () => ({snackMax:stat.snackMax || 0, rush:stat.rush || 0, snack:stat.snack || 0, pet:stat.pet || 0, flush:stat.flush, found:stat.found, notes:stat.notes, best:Math.max(streak, (player && player.best) || 0), dex:dex.d.length + dex.n.length, dexAll:DROP_IDS.length + NOTE_IDS.length});
-// 等級：500 級以前撿 5 次升 1 級，之後撿 10 次。LV_KEEP＝改制時已超過 500 級的人，改制前撿的照舊算，不倒扣（後端 pixelLevelOf 要一致）
-const LV_KEEP = {廖秦葦:2995};
-const lvKeepAt = () => LV_KEEP[progScope.slice(1) || (player && player.name)] || 2495;
-const lvOf = total => { const k = lvKeepAt(); return total < k + 10 ? 1 + Math.floor(Math.min(total, k) / 5) : 1 + Math.floor(k / 5) + Math.floor((total - k) / 10); };
-const lvProgress = total => { const k = lvKeepAt(); return total < k ? (total % 5) / 5 : ((total - k) % 10) / 10; };
+// 等級：500 級以前撿 5 次升 1 級，之後難度等比加倍（LV_STEPS：[到幾級為止, 每級要撿幾次]）。
+// LV_KEEP＝改制時已超過 500 級的人，改制前撿的照舊算，不倒扣（後端 pixelLevelOf 要一致）
+const LV_KEEP = {廖秦葦:2995}, LV_STEPS = [[800, 10], [1100, 20], [1500, 40], [Infinity, 80]];
+function lvCalc(total){   // 回傳 [等級, 這一級的進度 0～1]
+  const k = LV_KEEP[progScope.slice(1) || (player && player.name)] || 2495;
+  if (total < k) return [1 + Math.floor(total / 5), (total % 5) / 5];
+  let lv = 1 + Math.floor(k / 5), left = total - k;
+  for (const [to, cost] of LV_STEPS) {
+    if (lv >= to) continue;
+    const up = Math.min(to - lv, Math.floor(left / cost)); lv += up; left -= up * cost;
+    if (lv < to) return [lv, left / cost];
+  }
+  return [lv, 0];
+}
+const lvOf = total => lvCalc(total)[0], lvProgress = total => lvCalc(total)[1];
 const myLv = () => lvOf(stat.found + stat.notes + stat.flush);
 const BOSS_TITLES = {傅思凱:'發薪大魔王'};   // 公司老闆的專屬稱號：固定顯示，不受等級與自選稱號影響
 const myTitle = () => (player && BOSS_TITLES[player.name]) || (player && titleName(player.title)) || (streak >= 10 ? '全勤・' : '') + lvTitle(myLv());

@@ -219,11 +219,20 @@ function pixelSnackFromServer(extra: { snack?: number; snackMax?: number; rush?:
   for (const [key, n] of [['snack', real.took], ['snackMax', real.max], ['rush', real.rush]] as const) { if (n > 0) extra[key] = n; else delete extra[key]; }
 }
 
-/** 元宇宙等級：500 級以前撿 5 次升 1 級，之後撿 10 次。KEEP＝改制時已超過 500 級的人，改制前撿的照舊算（前端 lvOf 要一致）。 */
+/** 元宇宙等級：500 級以前撿 5 次升 1 級，之後難度等比加倍（[到幾級為止, 每級要撿幾次]）。
+ *  KEEP＝改制時已超過 500 級的人，改制前撿的照舊算（前端 lvCalc 要一致）。 */
 const PIXEL_LEVEL_KEEP: Record<string, number> = { '廖秦葦': 2995 };
+const PIXEL_LEVEL_STEPS: Array<[number, number]> = [[800, 10], [1100, 20], [1500, 40], [Infinity, 80]];
 export function pixelLevelOf(name: string, total: number): number {
   const keep = PIXEL_LEVEL_KEEP[name] || 2495;
-  return total < keep + 10 ? 1 + Math.floor(Math.min(total, keep) / 5) : 1 + Math.floor(keep / 5) + Math.floor((total - keep) / 10);
+  if (total < keep) return 1 + Math.floor(total / 5);
+  let lv = 1 + Math.floor(keep / 5), left = total - keep;
+  for (const [to, cost] of PIXEL_LEVEL_STEPS) {
+    if (lv >= to) continue;
+    const up = Math.min(to - lv, Math.floor(left / cost)); lv += up; left -= up * cost;
+    if (lv < to) break;
+  }
+  return lv;
 }
 const PIXEL_LEVEL_STEP = 10;         // 每升幾級算一個里程碑
 const PIXEL_LEVEL_COINS = 5;         // 每個里程碑發幾點平台幣
