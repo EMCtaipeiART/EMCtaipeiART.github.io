@@ -7,7 +7,8 @@ import * as THREE from 'three';
 
 const C = {red:0xd8383f, darkRed:0xa8242e, green:0x1f8a45, lime:0x35b862, gold:0xffc733, white:0xfbfdff, brown:0x8a5a2c, cream:0xf2dcb4, coal:0x232830, blue:0x3f7fd8};
 
-export function dressPet(id, group, HULL_LAYER){
+export function dressPet(id, group, HULL_LAYER, wear){   // wear＝{head, neck}：改成戴商店配件（回傳加上去的零件，換裝時移除）
+  const made = [];
   let skin = null; group.traverse(o => { if (o.isSkinnedMesh && !skin && !o.layers.isEnabled(HULL_LAYER)) skin = o; });
   if (!skin) return;
   const pos = skin.geometry.attributes.position, si = skin.geometry.attributes.skinIndex, sw = skin.geometry.attributes.skinWeight;
@@ -25,7 +26,7 @@ export function dressPet(id, group, HULL_LAYER){
     const n = geo.attributes.normal, p = geo.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color(), v = new THREE.Vector3(), at = new THREE.Vector3();
     for (let i = 0; i < p.count; i++) { at.fromBufferAttribute(p, i); c.set(typeof color === 'function' ? color(at) : color).multiplyScalar(.86 + .18 * Math.max(0, v.fromBufferAttribute(n, i).dot(light))); c.toArray(col, i * 3); }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    const to = toBone(name), add = (g, m, hull) => { g.applyMatrix4(to); const mesh = new THREE.Mesh(g, m); if (hull) mesh.layers.set(HULL_LAYER); mesh.frustumCulled = false; mesh.raycast = () => {}; bone(name).add(mesh); };
+    const to = toBone(name), add = (g, m, hull) => { g.applyMatrix4(to); const mesh = new THREE.Mesh(g, m); if (hull) mesh.layers.set(HULL_LAYER); mesh.frustumCulled = false; mesh.raycast = () => {}; bone(name).add(mesh); made.push(mesh); };
     if (edge) { const h = geo.clone(), hp = h.attributes.position; for (let i = 0; i < hp.count; i++) hp.setXYZ(i, hp.getX(i) + n.getX(i) * edge, hp.getY(i) + n.getY(i) * edge, hp.getZ(i) + n.getZ(i) * edge); add(h, ink, true); }
     add(geo, flat, false);
   }
@@ -77,6 +78,18 @@ export function dressPet(id, group, HULL_LAYER){
   }
   const front = ring => ring.reduce((a, b) => b.z > a.z ? b : a);
 
+  if (wear) {
+    const NECK = {cat:[1.3, .33, .42], cat2:[1.21, .52, .36], dog1:[1.0, .55, .5], dog2:[1.18, .5, .3]}[id];
+    if (wear.neck === 'scarf') { const n = neckRing(NECK, .05); tube('head', n, .075, C.red, true, 60); const f = front(n); const g = new THREE.ConeGeometry(.22, .36, 4); g.rotateX(Math.PI); g.scale(1, 1, .3); g.translate(f.x, f.y - .2, f.z + .09); put('head', g, C.red); ball('head', f.x + .07, f.y - .13, f.z + .16, .03, C.white, 0); }
+    if (wear.neck === 'bell') { const n = neckRing(NECK, .04); tube('head', n, .055, C.blue, true, 60); const f = front(n); ball('head', f.x, f.y - .11, f.z + .1, .12, C.gold); ball('head', f.x, f.y - .17, f.z + .2, .03, C.coal, 0); }
+    if (wear.head) { const top = crown(), y = top.y, z = top.z - .02;
+      if (wear.head === 'party') { const g = new THREE.ConeGeometry(.2, .46, 20); g.translate(0, y + .19, z); put('head', g, p => [0xff5fa2, 0xffe14d, 0x3dc8ff][Math.floor((p.y + 4) / .085) % 3]); ball('head', 0, y + .45, z, .075, C.white); }
+      if (wear.head === 'bow') { const x = .2; for (const d of [-1, 1]) { const g = new THREE.ConeGeometry(.13, .22, 4); g.rotateZ(d * Math.PI / 2); g.scale(1, 1, .55); g.translate(x + d * .11, y + .02, z + .12); put('head', g, 0xff5fa2); } ball('head', x, y + .02, z + .13, .065, 0xff2f7e); }
+      if (wear.head === 'crown') { const band = new THREE.CylinderGeometry(.2, .18, .13, 24, 1, true); band.translate(0, y + .07, z); put('head', band, C.gold);
+        for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, px = Math.sin(a) * .185, pz = z + Math.cos(a) * .185; const g = new THREE.ConeGeometry(.065, .17, 4); g.translate(px, y + .21, pz); put('head', g, C.gold); ball('head', px, y + .31, pz, .035, i % 2 ? 0xff2a5a : 0x3dc8ff, .012); } }
+    }
+    return made;
+  }
   if (id === 'cat') {   // 聖誕老貓
     const top = crown(); softHat(new THREE.Vector3(0, top.y - .04, top.z - .02), .25, .55, -1, C.red, C.white, C.white);
     const cape = shell(-.55, .3, 1.5, .05, C.red);

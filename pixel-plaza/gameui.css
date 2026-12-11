@@ -498,3 +498,10 @@ html.embed #gMenuBtn,html.embed #gMenu,html.embed #gMask,html.embed #gWipe{displ
 @media(max-width:480px){#profPanel .pf-head .cp-av{width:100px;height:100px}.pf-name{font-size:26px}.pf-head{gap:14px}}
 .pf-head .cp-lv{font-size:16px;line-height:26px;padding:0 14px;bottom:-12px}
 @media(max-width:480px){.pf-head .cp-lv{font-size:12px;line-height:20px;padding:0 9px;bottom:-8px}}
+.cat-clean{display:block;width:100%;height:38px;margin-top:6px;border-radius:12px;border:2px solid #fff;background:linear-gradient(180deg,#b98a52,#8a5a2c);color:#fff;font:700 14px 'Fredoka','Noto Sans TC',sans-serif;cursor:pointer}
+.cat-fold{margin-top:6px;border:2px solid var(--line);border-radius:12px;padding:6px 10px}.cat-fold summary{cursor:pointer;font-weight:700;font-size:13px}
+.cat-diary{margin-top:6px;background:#fff8e6;color:#4a3418;border-radius:10px;padding:8px 12px;font-size:13px;line-height:1.7}.cat-diary p{margin:2px 0}
+.cat-shop{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}
+.cat-shop button{border-radius:10px;border:2px solid var(--line);background:rgba(255,255,255,.1);color:#fff;font:700 12px 'Fredoka','Noto Sans TC',sans-serif;padding:6px 2px;cursor:pointer}.cat-shop button small{display:block;color:#ffd166;font-size:11px;margin-top:2px}
+.cat-shop button.on{border-color:#ffd166;background:rgba(255,209,102,.22)}
+@media (max-width:640px){.cat-shop{grid-template-columns:repeat(3,1fr)}}

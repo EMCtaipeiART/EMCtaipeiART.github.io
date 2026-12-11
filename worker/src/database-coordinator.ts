@@ -238,12 +238,28 @@ export function pixelLevelOf(name: string, total: number): number {
 const PIXEL_PET_DECAY_FROM = Date.parse('2026-12-11T00:00:00+08:00');
 const PIXEL_PET_TRUST_DECAY = 3;
 const PIXEL_PET_BELONG_DECAY = 4;
+const PIXEL_PET_BATH_MS = 6 * 86_400_000;   // 洗澡一週一次
+/** 寵物打扮商店：品項 → 部位與價格（平台幣）。前端 PET_WEAR 要一致。 */
+const PIXEL_PET_WEAR: Record<string, { slot: 'head' | 'neck'; price: number; name: string }> = {
+  scarf: { slot: 'neck', price: 10, name: '紅領巾' }, bell: { slot: 'neck', price: 15, name: '金鈴鐺項圈' },
+  bow: { slot: 'head', price: 10, name: '蝴蝶結' }, party: { slot: 'head', price: 15, name: '派對帽' }, crown: { slot: 'head', price: 40, name: '小皇冠' }
+};
 export function pixelPetDecay(value: number, lastAt: number, now: number, perDay: number): number {
   const dayOf = (ms: number) => Math.floor((ms + 8 * 3_600_000) / 86_400_000);
   const from = dayOf(Math.max(lastAt || 0, PIXEL_PET_DECAY_FROM)), to = dayOf(now);
   let idle = 0;
   for (let d = from + 1; d <= Math.min(to, from + 400); d++) { const dow = (d + 4) % 7; if (dow !== 0 && dow !== 6) idle++; }
   return Math.max(0, value - Math.max(0, idle - 1) * perDay);
+}
+/** 寵物的便便、洗澡、打扮、日記紀錄（回給前端的部分）。 */
+function pixelPetExtra(o: Record<string, unknown>) {
+  const wear = (o.wear || {}) as Record<string, unknown>;
+  return {
+    poopAt: Math.floor(Number(o.poopAt) || 0), bathAt: Math.floor(Number(o.bathAt) || 0),
+    owned: Array.isArray(o.owned) ? o.owned.map(String) : [],
+    wear: { head: String(wear.head || ''), neck: String(wear.neck || '') },
+    log: o.log || null, prevLog: o.prevLog || null
+  };
 }
 const PIXEL_LEVEL_STEP = 10;         // 每升幾級算一個里程碑
 const PIXEL_LEVEL_COINS = 5;         // 每個里程碑發幾點平台幣
@@ -2962,7 +2978,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     this.pixelOfficeApplyOffline(Date.now());
     const version = this.pixelOfficeVersion();
     // 全員共用的貓（歸屬感、貓碗）與伺服器時間：每個人（含訪客）每次輪詢都帶回，貓的行程才會在每個人畫面上一致（不依賴各人本機存檔與電腦時鐘）
-    const catOfficeOf = (key: string) => { let o: Row = {}; try { const row = this.ctx.storage.sql.exec<{ value: string }>('SELECT value FROM pixel_office_settings WHERE key = ?', key).toArray()[0]; o = asRow(JSON.parse(row?.value || '{}')); } catch { o = {}; } return { belong: pixelPetDecay(Math.max(0, Math.floor(Number(o.belong) || 0)), Math.floor(Number(o.careAt) || 0), Date.now(), PIXEL_PET_BELONG_DECAY), bowlAt: Math.floor(Number(o.bowlAt) || 0), waterAt: Math.floor(Number(o.waterAt) || 0), act: this.pixelOfficeCatAct(o.act) }; };
+    const catOfficeOf = (key: string) => { let o: Row = {}; try { const row = this.ctx.storage.sql.exec<{ value: string }>('SELECT value FROM pixel_office_settings WHERE key = ?', key).toArray()[0]; o = asRow(JSON.parse(row?.value || '{}')); } catch { o = {}; } return { belong: pixelPetDecay(Math.max(0, Math.floor(Number(o.belong) || 0)), Math.floor(Number(o.careAt) || 0), Date.now(), PIXEL_PET_BELONG_DECAY), bowlAt: Math.floor(Number(o.bowlAt) || 0), waterAt: Math.floor(Number(o.waterAt) || 0), ...pixelPetExtra(o), act: this.pixelOfficeCatAct(o.act) }; };
     const office = catOfficeOf('cat:office'), office2 = catOfficeOf('cat2:office'), dog1Office = catOfficeOf('dog1:office'), dog2Office = catOfficeOf('dog2:office');
     if (Number(payload.since) === version && version > 0) return { ok: true, action: 'pixelOfficeState', version, unchanged: true, workday: pixelOfficeIsWorkday(Date.now()), streakCal: pixelOfficeStreakCalendar(Date.now()), serverNow: Date.now(), xmas: this.pixelOfficeXmasOn(), catOffice: office, cat2Office: office2, dog1Office, dog2Office };   // 國定假日要在不換版本時也傳到畫面
     const rows = this.ctx.storage.sql.exec<{ name: string; state: string; photo_version: number; updated_at: number }>(
@@ -3325,7 +3341,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     const sql = this.ctx.storage.sql, now = Date.now(), day = new Date(now + 8 * 3_600_000).toISOString().slice(0, 10);
     const read = (key: string): Row => { const row = sql.exec<{ value: string }>('SELECT value FROM pixel_office_settings WHERE key = ?', key).toArray()[0]; try { return asRow(JSON.parse(row?.value || '{}')); } catch { return {}; } };
     const write = (key: string, value: unknown) => sql.exec('INSERT INTO pixel_office_settings(key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', key, JSON.stringify(value), now);
-    const CAT_CARE: Record<string, { trust: number; belong: number; cap: number }> = { feed: { trust: 1, belong: 3, cap: 2 }, treat: { trust: 4, belong: 1, cap: 3 }, play: { trust: 3, belong: 1, cap: 3 }, company: { trust: 2, belong: 0, cap: 2 }, pet: { trust: 1, belong: 0, cap: 3 } };
+    const CAT_CARE: Record<string, { trust: number; belong: number; cap: number }> = { clean: { trust: 1, belong: 2, cap: 5 }, bath: { trust: 2, belong: 4, cap: 1 }, gift: { trust: 0, belong: 0, cap: 1 }, feed: { trust: 1, belong: 3, cap: 2 }, treat: { trust: 4, belong: 1, cap: 3 }, play: { trust: 3, belong: 1, cap: 3 }, company: { trust: 2, belong: 0, cap: 2 }, pet: { trust: 1, belong: 0, cap: 3 } };
     const meRaw = read(pk + ':' + name), officeRaw = read(pk + ':office');
     let trust = Math.max(0, Math.min(100, Math.floor(Number(meRaw.trust) || 0)));
     let daily: Record<string, number> = meRaw.day === day ? Object.fromEntries(Object.entries(asRow(meRaw.daily)).map(([k, v]) => [k, Math.max(0, Math.floor(Number(v) || 0))])) : {};
@@ -3337,18 +3353,61 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     if (text(payload.op) === 'act') {
       const kind = text(payload.kind);
       if (!['pet', 'treat', 'play', 'company', 'call', 'greet'].includes(kind)) return { ok: false, action: 'pixelOfficeCat', error: 'invalid kind' } as ApiResult;
-      write(pk + ':office', { belong: storedBelong, careAt, bowlAt, waterAt, act: { name, kind, at: now } });
+      write(pk + ':office', { ...officeRaw, belong: storedBelong, careAt, bowlAt, waterAt, act: { name, kind, at: now } });
       return { ok: true, action: 'pixelOfficeCat' } as ApiResult;
     }
     if (text(payload.op) === 'care') {
       const kind = text(payload.kind), rule = CAT_CARE[kind], effect = text(payload.effect);
       if (!rule) return { ok: false, action: 'pixelOfficeCat', error: 'invalid kind' } as ApiResult;
+      let poopAt = Math.floor(Number(officeRaw.poopAt) || 0), bathAt = Math.floor(Number(officeRaw.bathAt) || 0);
+      // 沒有便便可清、或還不到洗澡時間：什麼都不改（別人先做掉了）
+      if ((kind === 'clean' && !(poopAt && now >= poopAt)) || (kind === 'bath' && now - bathAt < PIXEL_PET_BATH_MS)) return { ok: true, action: 'pixelOfficeCat', gained: false, cat: { trust, day, daily }, office: { belong, bowlAt, waterAt, ...pixelPetExtra(officeRaw) } } as ApiResult;
+      if (kind === 'clean') poopAt = 0;
+      if (kind === 'bath') bathAt = now;
+      if (effect === 'food' && !poopAt) poopAt = now + (20 + Math.floor(Math.random() * 30)) * 60_000;   // 吃飽 20～50 分鐘後會大便
+      let log = asRow(officeRaw.log), prevLog: unknown = officeRaw.prevLog;
+      if (log.day !== day) { if (log.day) prevLog = log; log = { day, by: {} }; }
+      const by = asRow(log.by), mine = asRow(by[name]);
+      by[name] = { ...mine, [kind]: (Number(mine[kind]) || 0) + 1 }; log.by = by;
+      officeRaw.poopAt = poopAt; officeRaw.bathAt = bathAt; officeRaw.log = log; officeRaw.prevLog = prevLog;
       if ((daily[kind] || 0) < rule.cap) { daily[kind] = (daily[kind] || 0) + 1; trust = Math.min(100, trust + rule.trust); belong += rule.belong; gained = true; }
       if (effect === 'food') bowlAt = now; else if (effect === 'water') waterAt = now;
       trustAt = now; careAt = now;
-      write(pk + ':' + name, { trust, day, daily, at: trustAt }); write(pk + ':office', { belong, careAt, bowlAt, waterAt, act: officeRaw.act });
+      write(pk + ':' + name, { trust, day, daily, at: trustAt }); write(pk + ':office', { ...officeRaw, belong, careAt, bowlAt, waterAt });
     }
-    return { ok: true, action: 'pixelOfficeCat', gained, cat: { trust, day, daily }, office: { belong, bowlAt, waterAt } } as ApiResult;
+    if (text(payload.op) === 'wear') {   // 換上／脫下已經買過的配件
+      const slot = text(payload.slot) === 'head' ? 'head' : 'neck', item = text(payload.item), owned = pixelPetExtra(officeRaw).owned;
+      if (item && !(owned.includes(item) && PIXEL_PET_WEAR[item]?.slot === slot)) return { ok: false, action: 'pixelOfficeCat', error: '還沒有這個配件' } as ApiResult;
+      officeRaw.wear = { ...pixelPetExtra(officeRaw).wear, [slot]: item };
+      write(pk + ':office', officeRaw);
+    }
+    return { ok: true, action: 'pixelOfficeCat', gained, cat: { trust, day, daily }, office: { belong, bowlAt, waterAt, ...pixelPetExtra(officeRaw) } } as ApiResult;
+  }
+
+  /** 用自己的平台幣幫寵物買配件：全辦公室共用，同一隻寵物的同一件只會收一次錢。 */
+  private async pixelPetBuy(payload: ApiPayload): Promise<ApiResult> {
+    const session = await this.sessionFor(payload);
+    const database = (await this.snapshot()).database;
+    const holder = this.coinHolderName(database, this.requireSession(session));
+    if (!holder || !this.isCoinHolder(database, holder)) return { ok: false, action: 'pixelOfficeCat', error: '這個帳號沒有平台幣' } as ApiResult;
+    const pk = ['cat2', 'dog1', 'dog2'].includes(text(payload.pet)) ? text(payload.pet) : 'cat', item = text(payload.item), goods = PIXEL_PET_WEAR[item];
+    if (!goods) return { ok: false, action: 'pixelOfficeCat', error: '沒有這個商品' } as ApiResult;
+    const sql = this.ctx.storage.sql, key = pk + ':office', ref = `petwear:${pk}:${item}`, cost = goods.price * COIN_TENTHS;
+    const read = (): Row => { try { return asRow(JSON.parse(sql.exec<{ value: string }>('SELECT value FROM pixel_office_settings WHERE key = ?', key).toArray()[0]?.value || '{}')); } catch { return {}; } };
+    if (!sql.exec('SELECT 1 FROM coin_ledger WHERE kind = ? AND ref = ?', 'pet_shop', ref).toArray().length) {
+      try {
+        await this.coinAppend([{ kind: 'pet_shop', holder, amount: -cost, ref, memo: `幫寵物買${goods.name}`, actor: session!.account }], () => {
+          const balance = this.coinBalance(holder);
+          if (balance < cost) throw new Error(`平台幣不足：目前 ${tenthsToCoins(balance)} 點，需要 ${goods.price} 點`);
+        });
+      } catch (error) { return { ok: false, action: 'pixelOfficeCat', error: error instanceof Error ? error.message : '購買失敗' } as ApiResult; }
+    }
+    const office = read(), extra = pixelPetExtra(office);
+    office.owned = [...new Set([...extra.owned, item])];
+    office.wear = { ...extra.wear, [goods.slot]: item };
+    sql.exec('INSERT INTO pixel_office_settings(key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', key, JSON.stringify(office), Date.now());
+    this.pixelVersionMemo = null;
+    return { ok: true, action: 'pixelOfficeCat', office: pixelPetExtra(office), balance: tenthsToCoins(this.coinBalance(holder)) } as ApiResult;
   }
 
   /** 貓的取名投票（cat:name）：op = nameGet／namePropose（text）／nameVote（id）／nameClose／nameRemove（id）。
@@ -6273,7 +6332,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     setPixelForceMode(await this.ctx.storage.get<string>('pixelForceMode'));
     const result = await this.handleCore(actionValue, payload, context);
     const action = text(actionValue || payload.action || '');
-    if (action.startsWith('pixelOffice') && !['pixelOfficeStoryImage', 'pixelOfficeCalendarStatus', 'pixelOfficeLeaderboard'].includes(action) && !(action === 'pixelOfficeCat' && !['act', 'care'].includes(text(payload.op)) && (!text(payload.op).startsWith('name') || text(payload.op) === 'nameGet'))) {
+    if (action.startsWith('pixelOffice') && !['pixelOfficeStoryImage', 'pixelOfficeCalendarStatus', 'pixelOfficeLeaderboard'].includes(action) && !(action === 'pixelOfficeCat' && !['act', 'care', 'buy', 'wear'].includes(text(payload.op)) && (!text(payload.op).startsWith('name') || text(payload.op) === 'nameGet'))) {
       // 夜間：電腦心跳（每台每分鐘一次）不立刻比對版本，交給每 5 分鐘的排程；其他操作（改狀態、貼動態…）照舊即時推送。
       if (!['pixelOfficeState'].includes(action)) this.pixelVersionMemo = null;
       if (!(action === 'pixelOfficeHeartbeat' && isQuietHours(Date.now()))) {
@@ -6392,7 +6451,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       if (action === 'getHeroConfig') return { ok: true, action, config: (await this.ctx.storage.get<HeroConfig>('heroConfig')) || null };
       if (action === 'releaseInfo') return { ok: true, action: 'releaseInfo', release: Number(await this.ctx.storage.get('appRelease')) || 0 };
       if (action === 'pixelOfficeState') { let hidden: string[] = []; try { hidden = hiddenPeopleNames((await this.snapshot()).database); } catch { /* 讀不到就不隱藏 */ } return { ...this.pixelOfficeState(payload), hidden }; }
-      const catRead = action === 'pixelOfficeCat' && !['act', 'care'].includes(text(payload.op)) && (!text(payload.op).startsWith('name') || text(payload.op) === 'nameGet');
+      const catRead = action === 'pixelOfficeCat' && !['act', 'care', 'buy', 'wear'].includes(text(payload.op)) && (!text(payload.op).startsWith('name') || text(payload.op) === 'nameGet');
       const ownActions = ['pixelOfficeUpdate', 'pixelOfficeStaffBack', 'pixelOfficeStoryAdd', 'pixelOfficeStoryRemove', 'pixelOfficeProgress'];
       const needsActor = ownActions.includes(action) || action === 'pixelOfficeFun' || action === 'pixelOfficeLevelTitlesUpdate'
         || (action === 'officeMergeRank' && text(payload.op) === 'save') || (action === 'pixelOfficeCat' && !catRead);
@@ -6421,6 +6480,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       if (action === 'pixelOfficeLeaderboard') { let hidden: string[] = []; try { hidden = hiddenPeopleNames((await this.snapshot()).database); } catch { /* 讀不到就不隱藏 */ } return this.pixelOfficeLeaderboard(hidden, await this.pixelFridgeTotals()); }
       if (action === 'officeMergeRank') return this.officeMergeRank(payload);
       if (action === 'pixelOfficeCat') {
+        if (text(payload.op) === 'buy') return await this.pixelPetBuy(payload);
         if (catRead && text(payload.op) === 'nameGet' && sessionToken(payload)) actor = await this.pixelActor(payload);
         const name = text(payload.name);
         return this.pixelOfficeCat(catRead && text(payload.op) === 'nameGet' && !actor?.owns(name) ? { ...payload, name: '' } : payload, actor?.admin || false);

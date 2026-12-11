@@ -4354,6 +4354,19 @@ describe('Pixel Office shared state', () => {
     expect(await api({ action: 'pixelOfficeLevelTitlesUpdate' }, noise)).toMatchObject({ ok: false, reason: 'FORBIDDEN' });
   });
 
+  it('寵物：便便要先吃飯才有、洗澡一週一次、打扮扣自己的平台幣且只扣一次', async () => {
+    const care = (kind: string, effect = '') => pixelApi({ action: 'pixelOfficeCat', op: 'care', name: 'Machi', pet: 'dog2', kind, effect });
+    expect(await care('clean')).toMatchObject({ ok: true, gained: false });
+    const fed = await care('feed', 'food') as { office: { poopAt: number } };
+    expect(fed.office.poopAt).toBeGreaterThan(Date.now());
+    expect(await care('clean')).toMatchObject({ gained: false });   // 還沒大出來
+    expect(await care('bath')).toMatchObject({ gained: true });
+    expect(await care('bath')).toMatchObject({ gained: false });
+    const token = await seedSession('machi.chen@emctaipei.com', 'Machi');
+    expect(await api({ action: 'pixelOfficeCat', op: 'buy', name: 'Machi', pet: 'dog2', item: 'scarf' })).toMatchObject({ ok: false });
+    expect(await api({ action: 'pixelOfficeCat', op: 'wear', name: 'Machi', pet: 'dog2', slot: 'neck', item: 'scarf' }, token)).toMatchObject({ ok: false });
+  });
+
   it('officeMergeRank：闖關榜只往上記、擋掉不認識的名字與錯誤數值', async () => {
     const save = (name: string, done: unknown, xp: unknown) => pixelApi({ action: 'officeMergeRank', op: 'save', name, done, xp });
     expect(await save('余采馨', 12, 300)).toMatchObject({ ok: true, ranks: { 余采馨: { done: 12, xp: 300 } } });
@@ -5603,6 +5616,13 @@ describe('平台幣', () => {
     expect(await api({ action: 'officeMergeEnergy', op: 'status' }, who)).toMatchObject({ balance: 20, price: 15, amount: 100 });
     expect(await api({ action: 'officeMergeEnergy', op: 'buy', requestId: request }, who)).toMatchObject({ ok: true, balance: 5, pending: 100 });
     expect(await api({ action: 'officeMergeEnergy', op: 'buy', requestId: request }, who)).toMatchObject({ ok: true, balance: 5, pending: 100 });   // 重送不重扣
+    // 寵物打扮：餘額不夠買不了；補點後扣一次，重按不重扣
+    const buy = (item: string) => api({ action: 'pixelOfficeCat', op: 'buy', name: 'Amber', pet: 'dog2', item }, who);
+    expect(await buy('scarf')).toMatchObject({ ok: false });
+    await api({ action: 'coinAdjust', holder: 'Amber', amount: 10, reason: '測試加點數' }, admin);
+    expect(await buy('scarf')).toMatchObject({ ok: true, balance: 5, office: { owned: ['scarf'], wear: { neck: 'scarf' } } });
+    expect(await buy('scarf')).toMatchObject({ ok: true, balance: 5 });
+    expect(await api({ action: 'pixelOfficeCat', op: 'wear', name: 'Amber', pet: 'dog2', slot: 'neck', item: '' }, who)).toMatchObject({ ok: true, office: { wear: { neck: '' } } });
     expect(await api({ action: 'officeMergeEnergy', op: 'buy', requestId: uuid() }, who)).toMatchObject({ ok: false });
     expect(await api({ action: 'officeMergeEnergy', op: 'claim', claimId: uuid() }, who)).toMatchObject({ claimed: 100, pending: 0 });
     const cool = uuid();   // 解除冷卻：扣 5 點、不給能量、重送不重扣

@@ -496,7 +496,7 @@ button,summary,select,label[for],input[type=file],.cui-story,.mplay,.cp-story .t
   .hp-info{min-width:0;overflow:hidden}
   .hp-name,.hp-st{max-width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
-</style><link rel="stylesheet" href="gameui.css?v=20261211d"></head><body>
+</style><link rel="stylesheet" href="gameui.css?v=20261211g"></head><body>
 <script>if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed')</script>
 <div id="title">
   <div class="t-inner">
@@ -543,7 +543,7 @@ import * as THREE from 'three';
 import {mergeGeometries, mergeVertices} from '../character-studio/vendor/BufferGeometryUtils.js';
 import {makePet} from './pets3d.js?v=10';
 import {createXmas, santaSuit} from './xmas.js?v=5';
-import {dressPet} from './xmas-pets.js?v=1';
+import {dressPet} from './xmas-pets.js?v=2';
 import {makePet as makeGenPet, hasPet as hasGenPet} from './pets3d-gen.js?v=19';   // 兩隻貓和兩隻狗都用生成版模型
 import {RoundedBoxGeometry} from '../character-studio/vendor/RoundedBoxGeometry.js';
 import {LineSegments2} from '../character-studio/vendor/lines/LineSegments2.js';
@@ -2988,7 +2988,7 @@ function onPick(e){
     const far = ray.intersectObjects(pickables, true).find(h => { const r = h.object.userData.pickRoot || h.object, pk = r.userData.pick; return r.visible !== false && pk && (pk.kind === 'drop' || pk.kind === 'note') && !pickInRange(h, pk); });
     if (far) { showQuote('', rnd(['離太遠啦～走過去一點才撿得到，別偷懶！', '手伸不了那麼長，走近一點再撿吧 🚶', '想撿就親自走過去，隔空撿不到喔！', '這件寶貝有點遠，邁開腳步靠近它吧～'])); return; }
   }
-  if (hit) { const root = hit.object.userData.pickRoot || hit.object, pk = (root.userData.pick); if (pk) { if (pk.kind === 'drop') collectDrop(pk.d); else if (pk.kind === 'note') collectNote(pk.n); else if (pk.kind === 'proj') toggleProjector(pk.p); else if (pk.kind === 'char') { clickChar = pk.c; clickUntil = performance.now() + 3000; wheelClose(); profOpen(pk.c); if (false) { const c = pk.c, st = STATUS[c.status] || STATUS.present; showQuote(c.name + '・' + st[1] + ' ' + st[0], [c.mood ? '心情：' + (MOOD[c.mood] || c.mood) : '', c.message ? '留言：' + c.message : ''].filter(Boolean).join('　') || (live.ok ? '（即時資料）' : '（模擬資料）')); } } else if (pk.kind === 'poop') flushPoop(pk.p); else if (pk.kind === 'fridge') fridgeInteract(); else if (pk.kind === 'cat') CATS.find(c => c.id === pk.id).click(); else if (pk.kind === 'catbowl') CATS.find(c => c.id === pk.id).bowlClick(); else if (pk.kind === 'portal') expEnter(); else if (pk.kind === 'arcade') expEnter('deadline'); else if (pk.kind === 'hoopsbin') expEnter('hoops'); else if (pk.kind === 'duelrack') expEnter('duel'); else if (pk.kind === 'soccerball') expEnter('soccer'); else if (pk.kind === 'kartchair') expEnter('kart'); else if (pk.kind === 'tosstarget') expEnter('toss'); else if (pk.kind === 'elev') elevInteract(); else if (pk.kind === 'seat') { const st = pk.seat || chairSeats.filter(q => q.kind === 'toilet').sort((a, b) => Math.hypot(a.x - pk.at.x, a.z - pk.at.z) - Math.hypot(b.x - pk.at.x, b.z - pk.at.z))[0]; if (st && player && !st.by && !st.hidden) { wantSeat = st; target = new THREE.Vector3(st.x, 0, st.z); } } return; } }
+  if (hit) { const root = hit.object.userData.pickRoot || hit.object, pk = (root.userData.pick); if (pk) { if (pk.kind === 'drop') collectDrop(pk.d); else if (pk.kind === 'note') collectNote(pk.n); else if (pk.kind === 'proj') toggleProjector(pk.p); else if (pk.kind === 'char') { clickChar = pk.c; clickUntil = performance.now() + 3000; wheelClose(); profOpen(pk.c); if (false) { const c = pk.c, st = STATUS[c.status] || STATUS.present; showQuote(c.name + '・' + st[1] + ' ' + st[0], [c.mood ? '心情：' + (MOOD[c.mood] || c.mood) : '', c.message ? '留言：' + c.message : ''].filter(Boolean).join('　') || (live.ok ? '（即時資料）' : '（模擬資料）')); } } else if (pk.kind === 'poop') flushPoop(pk.p); else if (pk.kind === 'fridge') fridgeInteract(); else if (pk.kind === 'cat') CATS.find(c => c.id === pk.id).click(); else if (pk.kind === 'catbowl') CATS.find(c => c.id === pk.id).bowlClick(); else if (pk.kind === 'petpoop') CATS.find(c => c.id === pk.id).poopClick(); else if (pk.kind === 'portal') expEnter(); else if (pk.kind === 'arcade') expEnter('deadline'); else if (pk.kind === 'hoopsbin') expEnter('hoops'); else if (pk.kind === 'duelrack') expEnter('duel'); else if (pk.kind === 'soccerball') expEnter('soccer'); else if (pk.kind === 'kartchair') expEnter('kart'); else if (pk.kind === 'tosstarget') expEnter('toss'); else if (pk.kind === 'elev') elevInteract(); else if (pk.kind === 'seat') { const st = pk.seat || chairSeats.filter(q => q.kind === 'toilet').sort((a, b) => Math.hypot(a.x - pk.at.x, a.z - pk.at.z) - Math.hypot(b.x - pk.at.x, b.z - pk.at.z))[0]; if (st && player && !st.by && !st.hidden) { wantSeat = st; target = new THREE.Vector3(st.x, 0, st.z); } } return; } }
   radialClose(); wantSeat = null; fridgeWant = false; wantElev = false; wheelClose();
   const p = new THREE.Vector3();
   if (e.pointerType === 'mouse') return;   // 桌面版：點地面不再自動走過去（用 WASD／方向鍵），只有點可點物件（椅子、馬桶、電梯…）才會走；手機（觸控）維持點地面走過去
@@ -3184,7 +3184,7 @@ const adminToken = () => { try { if (localStorage.getItem('designRequestEditorLo
 const activeToken = () => { const t = adminToken(); return t && t !== expiredToken ? t : ''; };
 const isAdmin = () => Boolean(handoff && handoff.monitor && activeToken());
 const ownPlayer = c => Boolean(c && meName() && c.name === meName());
-const guarded = p => ['pixelOfficeUpdate','pixelOfficeStaffBack','pixelOfficeStoryAdd','pixelOfficeStoryRemove','pixelOfficeProgress','pixelOfficeFun','pixelOfficeLevelTitlesUpdate'].includes(p.action) || (p.action === 'officeMergeRank' && p.op === 'save') || (p.action === 'pixelOfficeCat' && (['act','care'].includes(p.op) || (String(p.op || '').startsWith('name') && p.op !== 'nameGet')));
+const guarded = p => ['pixelOfficeUpdate','pixelOfficeStaffBack','pixelOfficeStoryAdd','pixelOfficeStoryRemove','pixelOfficeProgress','pixelOfficeFun','pixelOfficeLevelTitlesUpdate'].includes(p.action) || (p.action === 'officeMergeRank' && p.op === 'save') || (p.action === 'pixelOfficeCat' && (['act','care','buy','wear'].includes(p.op) || (String(p.op || '').startsWith('name') && p.op !== 'nameGet')));
 function loginError(){ return Object.assign(new Error('請先登入'), {reason:'TOKEN_EXPIRED'}); }
 const radial = document.createElement('div'); radial.id = 'cpage'; radial.hidden = true; document.body.appendChild(radial);   // 舊名 radial 沿用，指向角色頁面
 let hoursCfg = null, hoursForce = '', pageChar = null;
@@ -3928,6 +3928,8 @@ const SKY_NAME = {sunny:'晴天', normal:'陰天', rain:'下雨', storm:'打雷'
 const SKY_MOOD = {   // [心情加減, 心情說明]
   cat:{sunny:[15, '曬太陽曬得很滿足'], normal:[0, ''], rain:[-15, '下雨天懶洋洋的'], storm:[-30, '被雷聲嚇到，毛都炸了'], hot:[-12, '熱到攤成一片貓餅'], cold:[-5, '冷得縮成一顆球，想靠著你']},
   dog:{sunny:[20, '天氣好，超想出去跑'], normal:[0, ''], rain:[-20, '下雨不能出門，一臉哀怨'], storm:[-35, '打雷好可怕，需要你陪'], hot:[-15, '熱到一直吐舌頭'], cold:[8, '天冷毛正暖，精神很好']}};
+const PET_WEAR = {scarf:['neck', 10, '紅領巾'], bell:['neck', 15, '金鈴鐺項圈'], bow:['head', 10, '蝴蝶結'], party:['head', 15, '派對帽'], crown:['head', 40, '小皇冠']};   // [部位, 平台幣, 名稱]（後端 PIXEL_PET_WEAR 要一致）
+const petFold = {shop:false, diary:false};   // 面板裡「打扮」「日記」有沒有展開
 const petSites = [];   // 已經被某隻寵物的碗／窩／門口占走的位置，後面的寵物會避開（最多 2.6 單位）
 // 每隻寵物各自的對話與氣泡（個性不同；缺的鍵用 cat 的）。{N}＝寵物名字，n＝信任度增加量
 const PET_SAY = {
@@ -4039,7 +4041,7 @@ function makeCat(DEF){
 const CAT = {name:DEF.name, walk:DEF.walk || 1.7, run:DEF.run || 7.5, slot:75000}, DOG = DEF.species === 'dog', NOUN = DEF.noun || '貓', SAY = PET_SAY[DEF.id] || PET_SAY.cat;
 const sy = (k, a) => { let v = SAY[k] !== undefined ? SAY[k] : PET_SAY.cat[k]; if (Array.isArray(v)) v = v[Math.floor(Math.random() * v.length)]; return typeof v === 'function' ? v(a) : v; };
 const CAT_LV = DEF.species === 'dog' ? ['路過', '常客', '室友', '家犬'] : ['路過', '常客', '室友', '家貓'], CAT_LV_AT = [0, 30, 80, 160], TRUST_LV = ['陌生', '好奇', '熟悉', '親近'], TRUST_AT = [0, 10, 25, 50];
-const CAT_GAIN = {feed:{trust:1, belong:3, cap:2}, treat:{trust:4, belong:1, cap:3}, play:{trust:3, belong:1, cap:3}, company:{trust:2, belong:0, cap:2}, pet:{trust:1, belong:0, cap:3}};   // 每天前幾次有效互動拿滿，之後不再增加（和 Worker 的 pixelOfficeCat 同一張表）
+const CAT_GAIN = {clean:{trust:1, belong:2, cap:5}, bath:{trust:2, belong:4, cap:1}, gift:{trust:0, belong:0, cap:1}, feed:{trust:1, belong:3, cap:2}, treat:{trust:4, belong:1, cap:3}, play:{trust:3, belong:1, cap:3}, company:{trust:2, belong:0, cap:2}, pet:{trust:1, belong:0, cap:3}};   // 每天前幾次有效互動拿滿，之後不再增加（和 Worker 的 pixelOfficeCat 同一張表）
 const catDay = () => new Date(Date.now() + 288e5).toISOString().slice(0, 10);
 const catLvOf = (v, at) => { let l = 0; at.forEach((t, i) => { if (v >= t) l = i; }); return l; };
 let catState = {trust:0, day:'', daily:{}, total:{}}, catOffice = {belong:0, bowlAt:0, waterAt:0}, catInv = {food:0, treat:0, toy:false};
@@ -4054,7 +4056,8 @@ function catApplyCloud(r){   // 雲端回傳：信任與次數取較大值，歸
   if (!r) return; const c = r.cat || {}, o = r.office || {};
   if (c.day === catDay()) { for (const k of Object.keys(c.daily || {})) catState.daily[k] = Math.max(catState.daily[k] | 0, c.daily[k] | 0); }
   if (c.trust != null) catState.trust = c.trust | 0;   // 信任度與歸屬感以伺服器為準：太久沒照顧會下降
-  if (o.belong != null) catOffice.belong = o.belong | 0; catOffice.bowlAt = Math.max(catOffice.bowlAt, o.bowlAt | 0); catOffice.waterAt = Math.max(catOffice.waterAt, o.waterAt | 0);
+  if (o.belong != null) catOffice.belong = o.belong | 0;
+  catExtra(o); catOffice.bowlAt = Math.max(catOffice.bowlAt, o.bowlAt | 0); catOffice.waterAt = Math.max(catOffice.waterAt, o.waterAt | 0);
   catSave(); catCheckLevel();
 }
 async function catCloud(op, kind, effect){
@@ -4111,7 +4114,7 @@ function catBuild(){
   m.userData.pickRoot = g; m.visible = false; g.add(m); P.sprite = m; P.tex = tex;
   if (!PIXEL_MODE) try {   // 立體模型（pets3d.js）；失敗就維持 2D。平面圖保留當點選範圍，只是不畫出來
     const gen = hasGenPet(DEF.id);   // 生成版模型是載入完才掛上網格，所以 pickRoot 在 ready 再標一次
-    const pet = (gen ? makeGenPet : makePet)(THREE, {mergeGeometries, mergeVertices}, DEF.id, HULL_LAYER, {scale:{dog1:.54, dog2:.62}[DEF.id] || .485, outline:{dog1:.062, dog2:.054}[DEF.id] || .055, ready:() => { m.material.visible = false; if (gen && XMAS_ON) try { dressPet(DEF.id, pet.group, HULL_LAYER); } catch (e) { console.warn('寵物聖誕裝失敗', DEF.id, e); } pet.group.traverse(o => { o.userData.pickRoot = g; }); }, fail:() => { g.remove(blob, pet.group); P.m3d = null; }}); pet.group.traverse(o => { o.userData.pickRoot = g; });
+    const pet = (gen ? makeGenPet : makePet)(THREE, {mergeGeometries, mergeVertices}, DEF.id, HULL_LAYER, {scale:{dog1:.54, dog2:.62}[DEF.id] || .485, outline:{dog1:.062, dog2:.054}[DEF.id] || .055, ready:() => { m.material.visible = false; if (gen && XMAS_ON) try { dressPet(DEF.id, pet.group, HULL_LAYER); } catch (e) { console.warn('寵物聖誕裝失敗', DEF.id, e); } P.dressReady = gen; pet.group.traverse(o => { o.userData.pickRoot = g; }); }, fail:() => { g.remove(blob, pet.group); P.m3d = null; }}); pet.group.traverse(o => { o.userData.pickRoot = g; });
     const blob = new THREE.Mesh(new THREE.PlaneGeometry(.95, .8), new THREE.MeshBasicMaterial({map:shadowTex, transparent:true, opacity:.3, depthWrite:false})); blob.rotation.x = -Math.PI / 2; blob.position.y = .02; blob.raycast = () => {};
     g.add(blob, pet.group); P.m3d = pet; P.ready = true;
   } catch (e) { console.warn('3D 寵物建立失敗，維持 2D', DEF.id, e); }
@@ -4121,7 +4124,8 @@ function catBowlBuild(x, z, dog){   // 共用貓碗（飼料碗＋水碗）
   const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
   const R = dog ? 1.3 : 1, mk = (px, c) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(.21 * R, .17 * R, .14, 24), new THREE.MeshLambertMaterial({color:dog ? 0xd0503a : 0x3a8fd0})); b.position.set(px, .07, 0); b.userData.pickRoot = g; g.add(b); { const h = new THREE.Mesh(new THREE.CylinderGeometry(.21 * R + .02, .17 * R + .02, .14 + .04, 24), outlineMat); h.position.set(px, .07, 0); h.layers.set(HULL_LAYER); g.add(h); } const f = new THREE.Mesh(new THREE.CylinderGeometry(.17 * R, .17 * R, .03, 24), new THREE.MeshLambertMaterial({color:c})); f.position.set(px, .15, 0); f.userData.pickRoot = g; g.add(f); return f; };
   const food = mk(dog ? -.4 : -.3, 0x9b6a3c), water = mk(dog ? .4 : .3, 0x7fd0f2);
-  { const hit = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, .9, 12), new THREE.MeshBasicMaterial({transparent:true, opacity:0, depthWrite:false})); hit.position.y = .45; hit.userData.pickRoot = g; hit.userData.noMask = true; g.add(hit); }   // 看不見的大範圍：點碗附近就算點到 g.userData.pick = {kind:'catbowl', id:DEF.id}; pickables.push(g); return {g, food, water, x, z};
+  { const hit = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, .9, 12), new THREE.MeshBasicMaterial({transparent:true, opacity:0, depthWrite:false})); hit.position.y = .45; hit.userData.pickRoot = g; hit.userData.noMask = true; g.add(hit); }   // 看不見的大範圍：點碗附近就算點到
+  g.userData.pick = {kind:'catbowl', id:DEF.id}; pickables.push(g); return {g, food, water, x, z};
 }
 function catBoxBuild(x, z, dog){   // 貓：紙箱；狗：藍色格紋大狗床（較大、有軟墊）
   if (dog) {   // 圓形軟墊狗床：外圈藍色厚邊＋奶油色軟墊
@@ -4169,7 +4173,7 @@ function catInit(){
   if (meN) { catCloud('get'); setInterval(() => catCloud('get'), 90000); }
   catNameLoad(); setInterval(catNameLoad, 90000);
   petReg[DEF.id] = {ready:true, base:catBase, route:catRoute, along:alongPath, run:CAT.run, tp:catTP, lv:belongLv, spots:catSpots};
-  window[DEF.dbg] = {actIn:catActIn, now:syncNow, naming:() => catNaming, nameLoad:catNameLoad, click:catClick, act:catAct, bowlClick:catBowlClick, care:catCare, get spots(){ return catSpots; }, at:catAt, plan:catPlan, state:() => ({catState, catOffice, catInv}), local:() => catLocal, startLocal:catLocalStart, pos:() => catG.position.clone(), set(o){ Object.assign(catOffice, o); catPlans.clear(); }, force(o){ catForce = o; }, give(k, n){ catInv[k] = n; }};
+  window[DEF.dbg] = {actIn:catActIn, now:syncNow, naming:() => catNaming, nameLoad:catNameLoad, click:catClick, act:catAct, bowlClick:catBowlClick, care:catCare, get spots(){ return catSpots; }, at:catAt, plan:catPlan, state:() => ({catState, catOffice, catInv}), local:() => catLocal, startLocal:catLocalStart, pos:() => catG.position.clone(), set(o){ Object.assign(catOffice, o); catPlans.clear(); }, trust(v){ catState.trust = v; }, giftNow(){ catGiftAt = 1; }, poop:() => ({out:catPoopOut(), at:catOffice.poopAt, now:syncNow(), bowl:!!catBowl, p:catPoop && {x:catPoop.x, z:catPoop.z, v:catPoop.g.visible}}), force(o){ catForce = o; }, give(k, n){ catInv[k] = n; }};
 }
 // 這個時段貓在哪、做什麼（所有人算出來一樣）
 function catTP(ms){ const d = new Date(ms + 288e5); return {h:d.getUTCHours() + d.getUTCMinutes() / 60, dow:d.getUTCDay()}; }
@@ -4341,6 +4345,14 @@ function catStep(dt, now){   // 回傳這一格的位置與姿勢（本機覆蓋
     if (now > L.until) catReturn();
     return {pose:L.mode === 'spin' ? 'walk' : L.mode === 'butt' ? 'crouch' : L.mode, y:L.mode === 'spin' ? Math.abs(Math.sin(el * 8)) * .15 : 0, face:L.mode === 'butt' ? face + Math.sin(el * 14) * .12 : face};
   }
+  if (L.mode === 'bath') {   // 前 3 秒搓泡泡；狗接著大甩水，貓接著落跑
+    if (!L.c) L.c = {x:pos.x, z:pos.z};
+    if (el < 3) { pose = 'sit'; if (pp) face = Math.atan2(pp.x - pos.x, pp.z - pos.z); if (!L.f || now > L.f) { L.f = now + 260; catBurst(pos.x + (Math.random() - .5), .5 + Math.random() * .8, pos.z + (Math.random() - .5), '#ffffff', 3); } }
+    else if (DOG && el < 5.2) { pose = 'wag'; face += Math.sin(el * 38) * .55; if (!L.said) { L.said = 1; catSay('甩甩甩！', '#7fd0ff'); } if (!L.g || now > L.g) { L.g = now + 160; catBurst(pos.x, .9, pos.z, '#5cc8ff', 9); } }
+    else if (!DOG && el < 6.6) { if (!L.said) { L.said = 1; catSay('喵啊啊啊！', '#ff7a7a'); } const ang = (el - 3) * 5.5, tx = L.c.x + Math.sin(ang) * 1.4, tz = L.c.z + (1 - Math.cos(ang)) * .8; if (!blocked(tx, tz)) { face = Math.atan2(tx - pos.x, tz - pos.z); pos.x = tx; pos.z = tz; } pose = 'run'; if (!L.g || now > L.g) { L.g = now + 220; catBurst(pos.x, .6, pos.z, '#5cc8ff', 4); } }
+    else { pose = DOG ? 'wag' : 'groom'; if (L.said !== 2) { L.said = 2; catSay(DOG ? '香噴噴～' : '…哼', DOG ? '#ffd23f' : '#fff'); if (DOG) catHearts(4); } }
+    if (now > L.until) catReturn(); return {pose, y:0, face};
+  }
   if (L.mode === 'follow') {   // 散步：跟在玩家後面，停下來就坐著搖尾巴
     if (!pp || now > L.until || (player && floorOf(player) !== DEF.floor)) { catSay('汪～', '#ffd23f'); catReturn(); return {pose:'stand', y:0, face}; }
     const dx = pp.x - pos.x, dz = pp.z - pos.z, d = Math.hypot(dx, dz);
@@ -4426,6 +4438,8 @@ function updateCat(dt){
   if (catOwns() && pp && near > 7) catClose();   // 走遠了就自動收起來
   if (!catLocal && pp && near < 3.2 && a.speed === 0 && a.pose !== 'loaf' && catAnnoyed < now) { const lv = trustLv(); let df = Math.atan2(pp.x - catG.position.x, pp.z - catG.position.z) - catG.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); catG.rotation.y += df * Math.min(1, dt * 3); if (!DOG && lv === 0 && near < 1.4 && Math.random() < dt * .25) { catLocal = null; const away = catSpots.walk.length ? catSpots.walk.reduce((b, q) => Math.hypot(q.x - pp.x, q.z - pp.z) > Math.hypot(b.x - pp.x, b.z - pp.z) && Math.hypot(q.x - catG.position.x, q.z - catG.position.z) < 9 ? q : b, catSpots.walk[0]) : null; if (away) { catGo([away], 3.2, catReturn); } } }
   catFxTick(dt, now);
+  catPoopSync(); catDressSync(); catGiftTick(now, a, near);
+  if (catPoopWalk) { if (now > catPoopWalk) catPoopWalk = 0; else if (catPoop && player && Math.hypot(player.holder.position.x - catPoop.x, player.holder.position.z - catPoop.z) < 4) { catPoopWalk = 0; catClean(); } }
   if (catFeedWalk) { if (now > catFeedWalk) catFeedWalk = 0; else if (catBowl && player && Math.hypot(player.holder.position.x - catBowl.x, player.holder.position.z - catBowl.z) < 4) { catFeedWalk = 0; catBowlFill(); } }
   if (near < 6 && !catLocal && a.pose !== 'loaf' && now > catChatAt) { if (catChatAt) { const sky = petSky.kind, bad = sky === 'rain' || sky === 'storm'; catSay(!catBowlFull() ? (DOG ? '汪…餓' : '喵！飯呢') : bad ? (DOG ? '嗚嗚…' : '喵嗚…') : DOG ? ['汪！', '汪汪！', '嘿嘿'][Math.floor(Math.random() * 3)] : ['喵～', '呼嚕', '…喵'][Math.floor(Math.random() * 3)], DOG ? '#ffd23f' : '#ffc2dc'); } catChatAt = now + 9000 + Math.random() * 12000; }
   if (catCompany) { const moved = Math.hypot(pp.x - catCompany.x, pp.z - catCompany.z); if (moved > 1.2 || near > 4.5 || (catLocal && !['return', 'go', 'stay'].includes(catLocal.mode))) { catCompany = null; if (catLocal && catLocal.mode === 'stay') catReturn(); showQuote('', '陪伴中斷了'); catRender(); } else { catCompany.t += dt; if (catCompany.t >= 20) { catCompany = null; catHearts(3); catReturn(); catCare('company'); } } }
@@ -4436,6 +4450,7 @@ function updateCat(dt){
   catTagEl.style.display = vis ? 'inline-flex' : 'none'; if (catTagEl.textContent !== html) catTagEl.textContent = html; if (vis) catTagEl.style.transform = 'translate(-50%,-100%) translate(' + ((p.x * .5 + .5) * innerWidth) + 'px,' + ((-p.y * .5 + .5) * innerHeight) + 'px)';
   // 碗：飼料與水的顏色
   if (catBowl) { catBowl.food.visible = catBowlFull(); catBowl.water.visible = catWaterFull(); }
+  if (catPoop) catPoop.g.visible = catG.visible;
 }
 // ---- 互動 ----
 const catOwns = () => !catPanel.hidden && catPanel.dataset.cat === DEF.id;
@@ -4458,17 +4473,26 @@ function catRender(){
     '<button type="button" data-a="treat"' + (left('treat') ? '' : ' class="no"') + '>餵點心<u>' + left('treat') + '</u></button>' +
     '<button type="button" data-a="play"' + (left('play') ? '' : ' class="no"') + '>' + (DOG ? '丟球' : '逗貓棒') + '<u>' + left('play') + '</u></button>' +
     '<button type="button" data-a="company">' + (catCompany ? '陪伴中 ' + Math.floor(catCompany.t) + '/20' : '安靜陪伴') + '</button>' +
-    (DOG ? '<button type="button" data-a="paw">握手</button><button type="button" data-a="spin">轉圈圈</button><button type="button" data-a="walkies">跟我散步</button>' : '<button type="button" data-a="butt">拍屁屁</button>') + '</div>' +
+    (DOG ? '<button type="button" data-a="paw">握手</button><button type="button" data-a="spin">轉圈圈</button><button type="button" data-a="walkies">跟我散步</button>' : '<button type="button" data-a="butt">拍屁屁</button>') + '<button type="button" data-a="bath"' + (catBathLeft() > 0 ? ' class="no"' : '') + '>' + (catBathLeft() > 0 ? '洗澡(' + catBathLeft() + '天後)' : '洗澡') + '</button></div>' +
+    (catPoopOut() ? '<button type="button" class="cat-clean">清便便</button>' : '') +
+    '<details class="cat-fold" data-k="diary"' + (petFold.diary ? ' open' : '') + '><summary>寵物日記</summary>' + (d => '<div class="cat-diary"><b>' + d.when + '</b>' + d.text.map(t => '<p>' + catEsc(t) + '</p>').join('') + '</div>')(catDiary()) + '</details>' +
+    '<details class="cat-fold" data-k="shop"' + (petFold.shop ? ' open' : '') + '><summary>打扮（用平台幣，大家都看得到）</summary><div class="cat-shop">' + Object.entries(PET_WEAR).map(([id, w]) => { const own = (catOffice.owned || []).includes(id), on = (catOffice.wear || {})[w[0]] === id; return '<button type="button" data-w="' + id + '"' + (on ? ' class="on"' : '') + '>' + w[2] + '<small>' + (on ? '穿戴中' : own ? '戴上' : w[1] + ' 幣') + '</small></button>'; }).join('') + '</div></details>' +
     catNameHtml() +
     '<p class="fr-note">今天還能增加：點心 ' + left('treat') + '　' + (DOG ? '丟球 ' : '逗貓 ') + left('play') + '　摸摸 ' + left('pet') + '　陪伴 ' + left('company') + '　餵食 ' + left('feed') + '。' + (DOG ? '狗' : '貓') + '太久沒人照顧，信任度和歸屬感會慢慢下降（週末不算）。' + (catCloudOk === false ? '（雲端存檔尚未啟用，先暫存在這台電腦）' : '') + '</p>';
   catPanel.querySelector('#catX').onclick = catClose; catNameBind(); catPanel.querySelectorAll('.cat-act button').forEach(b => b.onclick = () => catAct(b.dataset.a)); catPanel.querySelectorAll('.cat-bowls button').forEach(b => b.onclick = () => catFeed(b.dataset.f));
+  { const c = catPanel.querySelector('.cat-clean'); if (c) c.onclick = () => { catClean(); catRender(); }; }
+  catPanel.querySelectorAll('.cat-shop button').forEach(b => b.onclick = () => catShop(b.dataset.w));
+  catPanel.querySelectorAll('.cat-fold').forEach(f => f.ontoggle = () => { petFold[f.dataset.k] = f.open; });
 }
 function catClick(){ if (!catG) return; catPanel.dataset.cat = DEF.id; catRender(); catPanel.hidden = false; }
 function catCare(kind, effect){   // 一次有效互動：每天前幾次增加進度，之後不再增加
   if (!meName()) { showQuote('', '登入後才會累積和' + CAT.name + '的感情'); return false; }
   catRollDay(); const g = CAT_GAIN[kind], n = catState.daily[kind] | 0; catState.total[kind] = (catState.total[kind] | 0) + 1; let gained = false;
   if (n < g.cap) { catState.daily[kind] = n + 1; catState.trust = Math.min(100, catState.trust + g.trust); catOffice.belong += g.belong; gained = true; stat.pet = (stat.pet || 0) + 1; saveStat(); }
-  if (effect === 'food') catOffice.bowlAt = Date.now(); if (effect === 'water') catOffice.waterAt = Date.now();
+  if (effect === 'food') catOffice.bowlAt = Date.now(); if (kind === 'clean') catOffice.poopAt = 0; if (kind === 'bath') catOffice.bathAt = Date.now();
+  if (effect === 'food' && !catOffice.poopAt) catOffice.poopAt = Date.now() + 30 * 60000;
+  { const day = catDay(); if (!catOffice.log || catOffice.log.day !== day) { if (catOffice.log) catOffice.prevLog = catOffice.log; catOffice.log = {day, by:{}}; } const me = catOffice.log.by[meName()] || (catOffice.log.by[meName()] = {}); me[kind] = (me[kind] | 0) + 1; }
+  if (effect === 'water') catOffice.waterAt = Date.now();
   catSave(); catCheckLevel(); catCloud('care', kind, effect); catRender(); return gained;
 }
 function catNeed(dist){ const pp = catPlayerPos(); if (!pp || !catG) return false; if (Math.hypot(pp.x - catG.position.x, pp.z - catG.position.z) > dist) { showQuote('', '走近一點再試試'); return false; } return true; }
@@ -4485,6 +4509,7 @@ function catAct(a){
     catClose(); return;
   }
   if (!catNeed(4.5)) return;
+  if (a === 'bath') { if (sleeping) { showQuote(CAT.name, sy('playSleep')); return; } catBath(); return; }
   if (a === 'paw' || a === 'spin' || a === 'walkies' || a === 'butt') {
     if (sleeping) { showQuote(CAT.name, sy('playSleep')); return; }
     if (!DOG && trustLv() === 0) { showQuote(CAT.name, '牠不讓你碰屁股（先培養感情）'); catLocalStart('look', 2, {}); return; }
@@ -4525,7 +4550,8 @@ function catAct(a){
     setTimeout(catToyHide, 10600); return;
   }
 }
-function catApplyState(d){ const o = d[DEF.officeKey]; if (!o) return; catOffice.belong = Math.max(0, o.belong | 0); catOffice.bowlAt = Math.max(catOffice.bowlAt, o.bowlAt | 0); catOffice.waterAt = Math.max(catOffice.waterAt, o.waterAt | 0); if (o.act) catActIn(o.act, d.serverNow); }
+function catExtra(o){ for (const k of ['poopAt', 'bathAt', 'owned', 'wear', 'log', 'prevLog']) if (o[k] !== undefined) catOffice[k] = o[k]; }
+function catApplyState(d){ const o = d[DEF.officeKey]; if (!o) return; catExtra(o); catOffice.belong = Math.max(0, o.belong | 0); catOffice.bowlAt = Math.max(catOffice.bowlAt, o.bowlAt | 0); catOffice.waterAt = Math.max(catOffice.waterAt, o.waterAt | 0); if (o.act) catActIn(o.act, d.serverNow); }
 let catFeedWalk = 0, catChatAt = 0;
 function catFeed(effect){   // 加飼料／換水（面板按鈕或點碗）：寵物在附近就跑去吃
   if ((effect === 'food' && catBowlFull()) || (effect === 'water' && catWaterFull())) { showQuote(CAT.name, sy('bowlFull')); return; }
@@ -4539,15 +4565,93 @@ function catBowlClick(){
   if (Math.hypot(pp.x - b.x, pp.z - b.z) > 4) { target = new THREE.Vector3(b.x, 0, b.z + 1.3); catFeedWalk = performance.now() + 15000; showQuote('', '走過去幫牠加飼料和水…'); return; }
   catBowlFill();
 }
+// ---- 便便：吃飽一陣子後會在碗附近大一坨，點它（或面板按鈕）清掉 ----
+let catPoop = null, catPoopWalk = 0;
+const catPoopOut = () => catOffice.poopAt > 0 && syncNow() >= catOffice.poopAt;
+function catPoopSync(){
+  const want = catPoopOut() && catBowl ? catOffice.poopAt : 0;
+  if (catPoop && catPoop.at !== want) { scene.remove(catPoop.g); const i = pickables.indexOf(catPoop.g); if (i >= 0) pickables.splice(i, 1); catPoop = null; }
+  if (!want || catPoop) return;
+  const r = rng(DEF.id + ':poop:' + want); let q = null;
+  for (let i = 0; i < 30 && !q; i++) { const a = r() * 6.28, d = 1.8 + r() * 2.2, c = {x:catBowl.x + Math.cos(a) * d, z:catBowl.z + Math.sin(a) * d}; if (!blocked(c.x, c.z) && !blocked(c.x + .5, c.z) && !blocked(c.x - .5, c.z)) q = c; }
+  q = q || {x:catBowl.x, z:catBowl.z + 1.4};
+  const g = makePoop({x:q.x, z:q.z}, DOG ? 2 : 1); g.position.y = .02; g.scale.setScalar(DOG ? .95 : .75);
+  { const hit = new THREE.Mesh(new THREE.CylinderGeometry(.8, .8, 1, 10), new THREE.MeshBasicMaterial({transparent:true, opacity:0, depthWrite:false})); hit.position.y = .5; hit.userData.pickRoot = g; hit.userData.noMask = true; g.add(hit); }
+  g.userData.pick = {kind:'petpoop', id:DEF.id}; pickables.push(g); catPoop = {g, at:want, x:q.x, z:q.z};
+}
+function catClean(){
+  if (!catPoopOut()) return; if (catPoop) catBurst(catPoop.x, .5, catPoop.z, '#9ae6ff', 14);
+  catCare('clean'); catPoopSync(); showQuote(CAT.name, DOG ? '清乾淨了！牠搖著尾巴好像很不好意思' : '清乾淨了！牠假裝那不是牠的');
+}
+function catPoopClick(){
+  if (!player || AWAY.has(player.status) || !catPoop) return; const pp = player.holder.position;
+  if (Math.hypot(pp.x - catPoop.x, pp.z - catPoop.z) > 4) { target = new THREE.Vector3(catPoop.x, 0, catPoop.z + 1.1); catPoopWalk = performance.now() + 15000; showQuote('', '走過去清便便…'); return; }
+  catClean();
+}
+// ---- 叼禮物：信任度到「熟悉」以上，每天一次叼一個圖鑑道具給你 ----
+let catGiftAt = 0, catGiftItem = null;
+function catGiftTick(now, a, near){
+  if (!catGiftAt) catGiftAt = now + 20000 + Math.random() * 60000;
+  if (now < catGiftAt || catLocal || catCompany || !catPanel.hidden || !player || player.sitting || AWAY.has(player.status) || !meName() || trustLv() < 2 || (catState.daily.gift | 0) || a.pose === 'loaf' || near > 12 || near < 2 || floorOf(player) !== DEF.floor) return;
+  catGiftAt = now + 600000; catSay('等等！', '#ffd23f');
+  catGo([catBeside(player.holder.position)], CAT.run * .7, () => {
+    const pool = weekPool(FLOOR_DROP_N, 'd'), unseen = pool.filter(k => !dex.d.includes(k)), k = (unseen.length ? unseen : pool)[Math.floor(Math.random() * (unseen.length || pool.length))], pp = player.holder.position;
+    const cv = spriteCanvas(DROP_IDS[k]) || emojiCanvas(ITEMS[k][0]), m = pixelSprite(cv, (pp.x + catG.position.x) / 2, .1, (pp.z + catG.position.z) / 2 + .2, .021 * (cv.ks || 1)); catGiftItem = m; setTimeout(() => removeMesh(m), 7000);
+    const fresh = dexAdd('d', k); catCare('gift'); catHearts(4); catSay('送你！', '#ff9ac4'); catLocalStart(DOG ? 'sit' : 'sit', 4, {});
+    showQuote(CAT.name + ' 叼了禮物給你', (fresh ? '🆕 圖鑑新增：' : '') + ITEMS[k][1]);
+  });
+}
+// ---- 洗澡：一週一次 ----
+const catBathLeft = () => catOffice.bathAt ? Math.ceil((catOffice.bathAt + 6 * 86400e3 - syncNow()) / 86400e3) : 0;
+function catBath(){
+  if (catBathLeft() > 0) { showQuote(CAT.name, '才剛洗過，' + catBathLeft() + ' 天後再洗'); return; }
+  catClose(); catFaceCat(4000); catGo([catBeside(player.holder.position)], CAT.walk * 2.2, () => { catLocalStart('bath', DOG ? 7 : 8, {}); catCare('bath'); showQuote(CAT.name, DOG ? '搓搓搓…注意！牠快要甩水了' : '牠的眼神寫著「你敢」'); });
+}
+// ---- 打扮：用自己的平台幣買，大家都看得到 ----
+async function catShop(item){
+  if (!activeToken()) { showQuote('', '請先登入'); return; }
+  const [slot, price, name] = PET_WEAR[item], owned = (catOffice.owned || []).includes(item), on = (catOffice.wear || {})[slot] === item;
+  if (!owned && !await emcUI.confirm('花 ' + price + ' 平台幣幫' + CAT.name + '買「' + name + '」？買了大家都看得到。', {okText:'購買'})) return;
+  try {
+    const r = await post(owned ? {action:'pixelOfficeCat', pet:DEF.pet, name:meName(), op:'wear', slot, item:on ? '' : item} : {action:'pixelOfficeCat', pet:DEF.pet, name:meName(), op:'buy', item});
+    if (r.office) catExtra(r.office); if (!owned) { catHearts(5); showQuote(CAT.name, '戴上' + name + '了！剩 ' + r.balance + ' 平台幣'); }
+  } catch (e) { showQuote('', e.message || '沒有成功，請再試一次'); }
+  catRender();
+}
+let catWorn = '', catWornMeshes = [];
+function catDressSync(){
+  const w = catOffice.wear || {}, key = (w.head || '') + '|' + (w.neck || ''); if (key === catWorn || XMAS_ON || !catParts || !catParts.m3d || !catParts.dressReady) return;
+  catWorn = key; catWornMeshes.forEach(m => { m.removeFromParent(); m.geometry.dispose(); }); catWornMeshes = [];
+  if (key !== '|') try { catWornMeshes = dressPet(DEF.id, catParts.m3d.group, HULL_LAYER, w) || []; catWornMeshes.forEach(m => { m.userData.pickRoot = catG; }); } catch (e) { console.warn('寵物配件失敗', DEF.id, e); }
+}
+// ---- 日記：依今天（沒有就用最近一天）大家做了什麼，寫一段牠的心聲 ----
+function catDiary(){
+  const log = catOffice.log && catOffice.log.day === catDay() ? catOffice.log : null, last = log || catOffice.log || null, r = rng(DEF.id + ':diary:' + catDay()), pick = a => a[Math.floor(r() * a.length)];
+  const by = (last && last.by) || {}, names = Object.keys(by), sum = k => names.reduce((t, n) => t + (by[n][k] | 0), 0), top = k => names.filter(n => by[n][k]).sort((a, b) => by[b][k] - by[a][k])[0];
+  const lines = [];
+  if (!names.length) lines.push(DOG ? pick(['今天都沒有人理我。我在門口等了好久。', '我把球放在大家看得到的地方了。沒有人撿。']) : pick(['今天沒有人打擾我。很好。（有一點點無聊）', '本喵今天自己睡了一整天。人類是不是很忙。']));
+  const fav = names.slice().sort((a, b) => Object.values(by[b]).reduce((t, v) => t + v, 0) - Object.values(by[a]).reduce((t, v) => t + v, 0))[0];
+  if (fav) lines.push(DOG ? pick(['今天最喜歡 ' + fav + '！最喜歡！', fav + ' 一直陪我，我決定跟定這個人了。']) : pick([fav + ' 今天一直來煩我。勉強給過。', '觀察紀錄：' + fav + ' 很需要我。']));
+  if (sum('treat')) lines.push(DOG ? top('treat') + ' 給的點心超好吃，我可以再吃一百個。' : top('treat') + ' 上貢了點心，這次先收下。');
+  if (sum('play')) lines.push(DOG ? '球丟出去，我撿回來，球又丟出去。這是世界上最棒的工作。' : '那根羽毛很可惡。下次我一定一次抓到。');
+  if (sum('bath')) lines.push(DOG ? top('bath') + ' 幫我洗澡，我甩了他一身水，開心。' : top('bath') + ' 把我弄濕了。這筆帳我記下了。');
+  if (sum('clean')) lines.push(top('clean') + (DOG ? ' 幫我清便便，好人。' : ' 清了我的作品。下次做更大的。'));
+  if (petSky.kind === 'rain' || petSky.kind === 'storm') lines.push(DOG ? '外面在下雨，散步取消，心碎。' : '下雨天適合睡覺。晴天也適合。');
+  else if (petSky.kind === 'sunny') lines.push(DOG ? '太陽好大！誰要帶我去跑步！' : '窗邊那塊太陽是我的。');
+  if (!catBowlFull()) lines.push(DOG ? '碗是空的。我盯著它看很久了。' : '碗．是．空．的。');
+  return {when:log ? '今天' : last ? last.day.slice(5).replace('-', '/') : '今天', text:lines.slice(0, 3)};
+}
 // ---- 心情：天氣＋有沒有吃飽喝足＋今天有沒有人陪 ----
 function catMood(){
   const sky = SKY_MOOD[DOG ? 'dog' : 'cat'][petSky.kind] || [0, ''], why = []; let v = 65 + sky[0]; if (sky[1]) why.push(sky[1]);
   if (!catBowlFull()) { v -= 20; why.push('肚子餓'); } if (!catWaterFull()) { v -= 12; why.push('沒水喝'); }
   const n = ['pet', 'treat', 'play', 'company'].reduce((t, k) => t + (catState.daily[k] | 0), 0); v += Math.min(20, n * 4); if (n >= 3) why.push('今天有被好好疼愛');
+  if (catPoopOut() && syncNow() - catOffice.poopAt > 2 * 3600e3) { v -= 15; why.push('便便放很久沒人清'); }
+  if (catOffice.bathAt && syncNow() - catOffice.bathAt > 14 * 86400e3) { v -= 8; why.push('身上有點臭臭的'); }
   v = Math.max(5, Math.min(100, v));
   return {v, label:v >= 80 ? '超開心' : v >= 55 ? '不錯' : v >= 35 ? '有點悶' : '很差', why:why.join('、')};
 }
-return {id:DEF.id, at:catAt, init:catInit, update:updateCat, click:catClick, bowlClick:catBowlClick, applyState:catApplyState};
+return {id:DEF.id, poopClick:catPoopClick, at:catAt, init:catInit, update:updateCat, click:catClick, bowlClick:catBowlClick, applyState:catApplyState};
 }
 const CATS = CAT_DEFS.map(makeCat);
 /* ?cinema=1：辦公室劇場（服裝頁開場）。cinema.js 接手幾位演員與鏡頭，演出有分鏡、有腳本的短劇；沒有這個參數時下面的兩個接點都不會動 */
