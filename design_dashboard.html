@@ -1500,7 +1500,7 @@ function renderCollabPage(year,month,designer){
   const all=designer==='所有設計師'||designer==='全部';
   const rows=raw.filter(r=>keys.has(yearOf(r)*12+monthOf(r))&&(all||r['設計負責人']===designer)&&matchesDashboardSearch(r,query));
   buildCollabPeople();
-  const names=DESIGNERS.filter(name=>rows.some(r=>r['設計負責人']===name)),groupOf=collabGroupOf;
+  const names=collabViewerFirst(collabGrouped(rows,r=>r['設計負責人'])).map(p=>p.name),groupOf=collabGroupOf;
   const label=({y,m})=>`${y}-${String(m).padStart(2,'0')}`;
   $('collabPeriod').textContent=`${label(list[0]).replace('-','/')} – ${label(list[11]).replace('-','/')}`;
   document.querySelectorAll('#collabRangeControls button').forEach(button=>{const active=button.dataset.range===collabRange;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active))});
