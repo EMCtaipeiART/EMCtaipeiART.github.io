@@ -1437,7 +1437,7 @@ async function exportQuarterPdf(){
 // 季度切換（按鈕、長條圖、品牌點選）後，整頁一起更新：圖表、設計師表現與季度紀錄表。
 /* ---- 合作統計：設計師分數大表（月份／客戶／企劃組別／合作明細），全部由目前資料即時計算 ---- */
 let collabRange='12',collabData=null;
-const collabSort={months:null,clients:{col:1,dir:-1},groups:null};
+const collabSort={months:{col:0,dir:-1},clients:{col:1,dir:-1},groups:null};
 try{if(localStorage.getItem('designDashboardCollabRange')==='year')collabRange='year'}catch(error){}
 function collabNum(value){const rounded=Math.round(value*10)/10;return analysisNumber(rounded,Number.isInteger(rounded)?0:1)}
 function collabColor(name){return ANALYSIS_COLORS[Math.max(0,DESIGNERS.indexOf(name))%ANALYSIS_COLORS.length]}
