@@ -492,7 +492,8 @@ html.embed #gMenuBtn,html.embed #gMenu,html.embed #gMask,html.embed #gWipe{displ
 .cat-bowls{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}
 .cat-bowls button{height:40px;border-radius:12px;border:2px solid #fff;background:linear-gradient(180deg,#ffb648,#f07f1d);color:#fff;font:700 14px 'Fredoka','Noto Sans TC',sans-serif;cursor:pointer;text-shadow:0 1px 2px rgba(0,0,0,.35)}
 .cat-bowls button[data-f=water]{background:linear-gradient(180deg,#5cc8ff,#2287e0)}
-.cat-bowls button.full{background:rgba(255,255,255,.1);border-color:var(--line);opacity:.7;cursor:default}
+.cat-bowls button.full,.cat-bowls button[data-f=water].full{background:linear-gradient(90deg,rgba(255,170,60,.55) var(--fill),rgba(255,255,255,.1) var(--fill));border-color:var(--line);cursor:default}
+.cat-bowls button[data-f=water].full{background:linear-gradient(90deg,rgba(75,180,255,.55) var(--fill),rgba(255,255,255,.1) var(--fill))}
 #catP{max-height:calc(100vh - 110px);overflow-y:auto}
 
 @media(max-width:480px){#profPanel .pf-head .cp-av{width:84px!important;height:84px!important}.pf-name{font-size:26px}.pf-head{gap:14px}}
