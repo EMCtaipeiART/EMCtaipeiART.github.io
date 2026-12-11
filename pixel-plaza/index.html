@@ -259,12 +259,17 @@ button{font-family:inherit}
 #spotifyDock{position:fixed;right:12px;bottom:12px;width:min(340px,86vw);z-index:25;border-radius:14px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.4)}#spotifyDock[hidden]{display:none}#spotifyDock .dock-x{position:absolute;top:4px;right:4px;z-index:2}
 /* 限時動態檢視器 */
 #sv{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:rgba(0,0,0,.72);font-family:'Fredoka','Noto Sans TC',sans-serif;color:#fff}#sv[hidden]{display:none}
-.sv-box{position:relative;width:min(420px,96vw);max-height:96vh;display:grid;gap:8px;grid-template-rows:auto auto 1fr auto auto;padding:12px;box-sizing:border-box;border-radius:20px;background:rgba(7,40,22,.96);border:2px solid var(--line)}
+.sv-box{position:relative;width:min(420px,96vw);max-height:96vh;display:flex;flex-direction:column;gap:8px;padding:12px;box-sizing:border-box;border-radius:20px;background:rgba(7,40,22,.96);border:2px solid var(--line)}
 .sv-prog{display:flex;gap:4px}.sv-prog i{flex:1;height:4px;border-radius:4px;background:rgba(255,255,255,.25);overflow:hidden}.sv-prog b{display:block;height:100%;width:0;background:#fff}
 .sv-top{display:flex;gap:8px;align-items:center}.sv-top b{flex:1;font-size:16px}.sv-top button{font:700 12px 'Fredoka','Noto Sans TC',sans-serif;color:#fff;background:rgba(255,255,255,.12);border:1px solid var(--line);border-radius:999px;padding:4px 12px;cursor:pointer}
-.sv-media{position:relative;min-height:0;background:#000;border-radius:14px;overflow:hidden;display:grid;place-items:center;height:min(62vh,560px)}
+.sv-media{position:relative;min-height:0;background:#000;border-radius:14px;overflow:hidden;display:grid;place-items:center;height:min(62vh,560px);flex-shrink:1;cursor:pointer}
 .sv-media img,.sv-media video{max-width:100%;max-height:100%;object-fit:contain;display:block}
 .sv-nav{position:absolute;top:0;bottom:0;width:30%;border:0;background:none;color:rgba(255,255,255,.0);font-size:36px;cursor:pointer}.sv-nav.l{left:0}.sv-nav.r{right:0}.sv-nav:hover{color:rgba(255,255,255,.7)}
+.sv-load{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;background:linear-gradient(160deg,#17442f,#0b1d15);font-size:13px;pointer-events:none}.sv-load[hidden],.sv-paused[hidden]{display:none}
+.sv-load i{width:38px;height:38px;border-radius:50%;border:4px solid rgba(255,255,255,.2);border-top-color:#5fe08a;animation:svSpin .8s linear infinite}.sv-load.err i{display:none}@keyframes svSpin{to{transform:rotate(360deg)}}
+.sv-paused{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px;border-radius:50%;background:rgba(0,0,0,.55);pointer-events:none}.sv-paused::after{content:"";position:absolute;left:25px;top:19px;border-style:solid;border-width:13px 0 13px 20px;border-color:transparent transparent transparent #fff}
+.sv-ctl{display:flex;align-items:center;gap:6px}.sv-ctl button{flex:none;font:700 12px 'Fredoka','Noto Sans TC',sans-serif;color:#fff;background:rgba(255,255,255,.12);border:1px solid var(--line);border-radius:999px;padding:5px 10px;cursor:pointer}
+.sv-ctl input{flex:1;min-width:0;accent-color:#5fe08a}.sv-ctl span{flex:none;font-size:11px;opacity:.85}
 .sv-comments{max-height:90px;overflow:auto;font-size:13px;display:grid;gap:2px}.sv-comments p{margin:0}.sv-comments strong{color:var(--yellow);margin-right:4px}
 .sv-bar{display:flex;gap:8px;align-items:center}
 .sv-bar #svLike{font:700 14px 'Fredoka',sans-serif;color:#fff;background:rgba(255,255,255,.1);border:2px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer}.sv-bar #svLike.on{background:#e8486a;border-color:#fff}
@@ -528,7 +533,8 @@ button,summary,select,label[for],input[type=file],.cui-story,.mplay,.cp-story .t
 <div id="quote"><b></b><span></span></div>
 <div id="net">連線中…</div>
 <div id="sv" hidden><div class="sv-box"><div class="sv-prog" id="svProg"></div><div class="sv-top"><b id="svName"></b><button type="button" id="svMute">開聲音</button><button type="button" id="svClose">✕</button></div>
-  <div class="sv-media" id="svMedia"><img id="svImg" alt=""><video id="svVid" playsinline loop></video><button type="button" class="sv-nav l" id="svPrev">‹</button><button type="button" class="sv-nav r" id="svNext">›</button></div>
+  <div class="sv-media" id="svMedia"><img id="svImg" alt=""><video id="svVid" playsinline preload="auto"></video><div class="sv-load" id="svLoad" hidden><i></i><span id="svLoadText">載入中…</span></div><div class="sv-paused" id="svPausedTag" hidden></div><button type="button" class="sv-nav l" id="svPrev">‹</button><button type="button" class="sv-nav r" id="svNext">›</button></div>
+  <div class="sv-ctl"><button type="button" id="svBack" title="倒退 5 秒">−5秒</button><button type="button" id="svPlay" title="播放／暫停">暫停</button><button type="button" id="svFwd" title="快轉 5 秒">+5秒</button><input type="range" id="svSeek" min="0" max="1000" value="0" aria-label="播放進度"><span id="svTime">0:00</span></div>
   <div class="sv-comments" id="svComments" hidden></div>
   <form class="sv-bar" id="svForm"><button type="button" id="svLike" title="按讚">❤ <span id="svLikeN">0</span></button><input id="svInput" type="text" maxlength="80" placeholder="留言給對方…" autocomplete="off"><button type="submit" class="send">➤</button></form></div></div>
 <div id="drawer" hidden><div class="dr-head"><span>選擇角色</span><button class="px-x" type="button" title="關閉">✕</button></div><div id="roster"></div></div>
@@ -3329,27 +3335,34 @@ async function postStory(file){
     const d = await post({action:'pixelOfficeStoryAdd', name:c.name, media, token:adminToken()}); applyStories(d.stories); showQuote('', '限時動態已貼出，24 小時後自動下架'); radialClose();
   } catch (e) { showQuote('', e && e.message ? e.message : '貼出失敗'); } finally { URL.revokeObjectURL(url); }
 }
-let sv = {name:'', id:'', elapsed:0, paused:false, timer:0, last:0, muted:true};
+let sv = {name:'', id:'', elapsed:0, paused:false, loading:false, failed:false, timer:0, last:0, muted:true};
 const curStory = () => storiesOf(sv.name).find(s => s.id === sv.id) || null;
 function openStory(name){
   const list = storiesOf(name); if (!list.length) return; keys && Object.keys(keys).forEach(k => keys[k] = false);
-  sv = {name, id:(list.find(s => !storySeen.has(s.id)) || list[0]).id, elapsed:0, paused:false, timer:0, last:performance.now(), muted:true};
+  sv = {name, id:(list.find(s => !storySeen.has(s.id)) || list[0]).id, elapsed:0, paused:false, loading:true, failed:false, timer:0, last:performance.now(), muted:true};
   $('sv').hidden = false; showStory(); clearInterval(sv.timer); sv.timer = setInterval(tickStory, 100);
 }
 function closeStory(){ clearInterval(sv.timer); $('sv').hidden = true; const v = $('svVid'); v.pause(); v.removeAttribute('src'); }
 function showStory(){
   const list = storiesOf(sv.name), s = curStory(); if (!s) { closeStory(); return; }
-  sv.elapsed = 0; $('svName').textContent = sv.name; const img = $('svImg'), vid = $('svVid'), isVid = s.mediaType === 'video';
-  img.hidden = isVid; vid.hidden = !isVid; $('svMute').hidden = !isVid;
-  if (isVid) { vid.muted = sv.muted; $('svMute').textContent = sv.muted ? '開聲音' : '靜音'; vid.src = mediaUrl(s.imageUrl); vid.currentTime = 0; vid.play().catch(() => {}); img.removeAttribute('src'); }
+  sv.elapsed = 0; sv.paused = false; storyPlayUI(); storyLoading(true); $('svName').textContent = sv.name; const img = $('svImg'), vid = $('svVid'), isVid = s.mediaType === 'video';
+  img.hidden = true; img.removeAttribute('src'); vid.hidden = !isVid; $('svMute').hidden = !isVid;
+  if (isVid) { vid.muted = sv.muted; $('svMute').textContent = sv.muted ? '開聲音' : '靜音'; vid.src = mediaUrl(s.imageUrl); storyPlay(); }
   else { vid.pause(); vid.removeAttribute('src'); img.src = mediaUrl(s.imageUrl); }
   $('svProg').replaceChildren(...list.map(it => { const seg = document.createElement('i'); seg.dataset.id = it.id; seg.append(document.createElement('b')); return seg; }));
   renderStoryProg(); refreshStory(); if (!storySeen.has(s.id)) { storySeen.add(s.id); try { localStorage.setItem('pixel-story-seen', JSON.stringify([...storySeen])); } catch (e) {} }
   post({action:'pixelOfficeStoryView', id:s.id, token:adminToken()}).catch(() => {});
 }
 function storyDuration(){ const vid = $('svVid'); if (vid.hidden) return STORY_SECONDS; return Number.isFinite(vid.duration) && vid.duration > 0 ? Math.min(vid.duration, STORY_VIDEO_SECONDS) : STORY_VIDEO_SECONDS; }
-function renderStoryProg(){ const list = storiesOf(sv.name), idx = list.findIndex(s => s.id === sv.id), dur = storyDuration(); $('svProg').querySelectorAll('i').forEach((seg, i) => { seg.firstChild.style.width = (i < idx ? 100 : i === idx ? Math.min(100, sv.elapsed / dur * 100) : 0) + '%'; }); }
-function tickStory(){ const now = performance.now(), dt = (now - sv.last) / 1000; sv.last = now; if (sv.paused || $('sv').matches(':hover') && false) return; sv.elapsed += dt; renderStoryProg(); if (sv.elapsed >= storyDuration()) stepStory(1); }
+// 載入中顯示轉圈（不是整片黑）；載入完才開始計時
+function storyLoading(on, failed){ sv.loading = on; sv.failed = !!failed; $('svLoad').hidden = !on && !failed; $('svLoad').classList.toggle('err', !!failed); $('svLoadText').textContent = failed ? '載入失敗，點一下重試' : '載入中…'; }
+function storyPlayUI(){ $('svPlay').textContent = sv.paused ? '播放' : '暫停'; $('svPausedTag').hidden = !sv.paused; }
+function storyPlay(){ const vid = $('svVid'); vid.play().catch(e => { if (e && e.name === 'NotAllowedError') { sv.paused = true; storyLoading(false); storyPlayUI(); } }); }
+function storyToggle(){ if (sv.failed) { showStory(); return; } sv.paused = !sv.paused; sv.last = performance.now(); const vid = $('svVid'); if (!vid.hidden) { if (sv.paused) vid.pause(); else storyPlay(); } storyPlayUI(); }
+function storySeek(t){ const dur = storyDuration(), vid = $('svVid'); sv.elapsed = Math.max(0, Math.min(t, dur - .05)); if (!vid.hidden) vid.currentTime = sv.elapsed; sv.last = performance.now(); renderStoryProg(); }
+const storyClock = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+function renderStoryProg(){ const list = storiesOf(sv.name), idx = list.findIndex(s => s.id === sv.id), dur = storyDuration(); if (!sv.seeking) $('svSeek').value = Math.round(Math.min(1, sv.elapsed / dur) * 1000); $('svSeek').style.setProperty('--p', Math.min(100, sv.elapsed / dur * 100) + '%'); $('svTime').textContent = storyClock(sv.elapsed) + ' / ' + storyClock(dur); $('svProg').querySelectorAll('i').forEach((seg, i) => { seg.firstChild.style.width = (i < idx ? 100 : i === idx ? Math.min(100, sv.elapsed / dur * 100) : 0) + '%'; }); }
+function tickStory(){ const now = performance.now(), dt = (now - sv.last) / 1000; sv.last = now; if (sv.paused || sv.loading || sv.failed || sv.seeking) return; const vid = $('svVid'); sv.elapsed = vid.hidden ? sv.elapsed + dt : vid.currentTime; renderStoryProg(); if (sv.elapsed >= storyDuration() - (vid.hidden ? 0 : .1)) stepStory(1); }
 function stepStory(dir){ const list = storiesOf(sv.name), i = list.findIndex(s => s.id === sv.id) + dir; if (i < 0) { showStory(); return; } if (i >= list.length) { closeStory(); return; } sv.id = list[i].id; showStory(); }
 function refreshStory(){
   const s = curStory(); if (!s) { if (!$('sv').hidden) { const l = storiesOf(sv.name); if (l.length) { sv.id = l[0].id; showStory(); } else closeStory(); } return; }
@@ -3360,7 +3373,16 @@ function refreshStory(){
 $('svClose').onclick = closeStory; $('svPrev').onclick = () => stepStory(-1); $('svNext').onclick = () => stepStory(1);
 $('svMute').onclick = () => { sv.muted = !sv.muted; $('svVid').muted = sv.muted; $('svMute').textContent = sv.muted ? '開聲音' : '靜音'; };
 $('sv').addEventListener('pointerdown', e => { if (e.target === $('sv')) closeStory(); });
-$('svMedia').addEventListener('pointerenter', () => { sv.paused = true; }); $('svMedia').addEventListener('pointerleave', () => { sv.paused = false; sv.last = performance.now(); });
+$('svMedia').addEventListener('click', e => { if (!e.target.closest('.sv-nav')) storyToggle(); });
+$('svPlay').onclick = storyToggle; $('svBack').onclick = () => storySeek(sv.elapsed - 5); $('svFwd').onclick = () => { if (sv.elapsed + 5 >= storyDuration()) stepStory(1); else storySeek(sv.elapsed + 5); };
+$('svSeek').addEventListener('input', e => { sv.seeking = true; storySeek(e.target.value / 1000 * storyDuration()); });
+for (const ev of ['change', 'pointerup', 'pointercancel']) $('svSeek').addEventListener(ev, () => { sv.seeking = false; sv.last = performance.now(); });
+$('svImg').onload = () => { if (!$('svVid').hidden) return; $('svImg').hidden = false; storyLoading(false); sv.last = performance.now(); };
+$('svImg').onerror = () => { if ($('svVid').hidden && $('svImg').getAttribute('src')) storyLoading(false, true); };
+for (const ev of ['loadeddata', 'canplay', 'playing', 'seeked']) $('svVid').addEventListener(ev, () => { storyLoading(false); });
+$('svVid').addEventListener('waiting', () => storyLoading(true));
+$('svVid').addEventListener('error', () => { if ($('svVid').getAttribute('src')) storyLoading(false, true); });
+$('svVid').addEventListener('ended', () => { if (!sv.paused && !sv.seeking) stepStory(1); });
 $('svLike').onclick = async () => { const s = curStory(); if (!s) return; try { applyStories((await post({action:'pixelOfficeStoryReact', id:s.id, token:adminToken()})).stories); } catch (e) { showQuote('', '按讚失敗：' + e.message); } };
 $('svForm').onsubmit = async e => { e.preventDefault(); const s = curStory(), inp = $('svInput'), body = inp.value.trim(); if (!s || !body) return; inp.disabled = true; try { applyStories((await post({action:'pixelOfficeStoryComment', id:s.id, text:body, token:adminToken()})).stories); inp.value = ''; } catch (err) { showQuote('', '留言失敗：' + err.message); } finally { inp.disabled = false; } };
 async function removeStory(id){ try { applyStories((await post({action:'pixelOfficeStoryRemove', id})).stories); showQuote('', '已下架'); } catch (e) { showQuote('', '下架失敗：' + e.message); } }
