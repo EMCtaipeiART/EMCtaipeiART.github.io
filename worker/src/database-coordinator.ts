@@ -234,6 +234,17 @@ export function pixelLevelOf(name: string, total: number): number {
   }
   return lv;
 }
+/** 寵物感情會下降：超過 1 個上班日沒照顧，之後每個上班日扣 perDay（週末不算）。沒有紀錄時間的舊資料從 PIXEL_PET_DECAY_FROM 起算。 */
+const PIXEL_PET_DECAY_FROM = Date.parse('2026-12-11T00:00:00+08:00');
+const PIXEL_PET_TRUST_DECAY = 3;
+const PIXEL_PET_BELONG_DECAY = 4;
+export function pixelPetDecay(value: number, lastAt: number, now: number, perDay: number): number {
+  const dayOf = (ms: number) => Math.floor((ms + 8 * 3_600_000) / 86_400_000);
+  const from = dayOf(Math.max(lastAt || 0, PIXEL_PET_DECAY_FROM)), to = dayOf(now);
+  let idle = 0;
+  for (let d = from + 1; d <= Math.min(to, from + 400); d++) { const dow = (d + 4) % 7; if (dow !== 0 && dow !== 6) idle++; }
+  return Math.max(0, value - Math.max(0, idle - 1) * perDay);
+}
 const PIXEL_LEVEL_STEP = 10;         // 每升幾級算一個里程碑
 const PIXEL_LEVEL_COINS = 5;         // 每個里程碑發幾點平台幣
 const PIXEL_LEVEL_DAILY_CAP = 100;   // 每天最多認列幾次撿拾（＝20 級）
@@ -2951,7 +2962,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     this.pixelOfficeApplyOffline(Date.now());
     const version = this.pixelOfficeVersion();
     // 全員共用的貓（歸屬感、貓碗）與伺服器時間：每個人（含訪客）每次輪詢都帶回，貓的行程才會在每個人畫面上一致（不依賴各人本機存檔與電腦時鐘）
-    const catOfficeOf = (key: string) => { let o: Row = {}; try { const row = this.ctx.storage.sql.exec<{ value: string }>('SELECT value FROM pixel_office_settings WHERE key = ?', key).toArray()[0]; o = asRow(JSON.parse(row?.value || '{}')); } catch { o = {}; } return { belong: Math.max(0, Math.floor(Number(o.belong) || 0)), bowlAt: Math.floor(Number(o.bowlAt) || 0), waterAt: Math.floor(Number(o.waterAt) || 0), act: this.pixelOfficeCatAct(o.act) }; };
+    const catOfficeOf = (key: string) => { let o: Row = {}; try { const row = this.ctx.storage.sql.exec<{ value: string }>('SELECT value FROM pixel_office_settings WHERE key = ?', key).toArray()[0]; o = asRow(JSON.parse(row?.value || '{}')); } catch { o = {}; } return { belong: pixelPetDecay(Math.max(0, Math.floor(Number(o.belong) || 0)), Math.floor(Number(o.careAt) || 0), Date.now(), PIXEL_PET_BELONG_DECAY), bowlAt: Math.floor(Number(o.bowlAt) || 0), waterAt: Math.floor(Number(o.waterAt) || 0), act: this.pixelOfficeCatAct(o.act) }; };
     const office = catOfficeOf('cat:office'), office2 = catOfficeOf('cat2:office'), dog1Office = catOfficeOf('dog1:office'), dog2Office = catOfficeOf('dog2:office');
     if (Number(payload.since) === version && version > 0) return { ok: true, action: 'pixelOfficeState', version, unchanged: true, workday: pixelOfficeIsWorkday(Date.now()), streakCal: pixelOfficeStreakCalendar(Date.now()), serverNow: Date.now(), xmas: this.pixelOfficeXmasOn(), catOffice: office, cat2Office: office2, dog1Office, dog2Office };   // 國定假日要在不換版本時也傳到畫面
     const rows = this.ctx.storage.sql.exec<{ name: string; state: string; photo_version: number; updated_at: number }>(
@@ -3300,7 +3311,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
 
   /** 3D 辦公室的流浪貓：辦公室歸屬感（全員共用，cat:office）與每人的信任度（cat:<名字>）。
    *  op:'get' 讀取；op:'care' 記一次有效互動（kind: feed／treat／play／company／pet），每人每天每種互動只有前幾次會增加進度（上限在 CAT_CARE）。
-   *  effect:'food'／'water' 會更新共用貓碗的補充時間。不寫 GitHub；信任度與歸屬感只增不減。 */
+   *  effect:'food'／'water' 會更新共用貓碗的補充時間。不寫 GitHub；太久沒照顧信任度與歸屬感會下降（pixelPetDecay）。 */
   /** 最近一次有人和貓互動（讓其他人的畫面也播同樣動作）。只留 5 分鐘內的。 */
   private pixelOfficeCatAct(raw: unknown): { name: string; kind: string; at: number } | null {
     const a = asRow(raw), at = Math.floor(Number(a.at) || 0), kind = text(a.kind), name = text(a.name);
@@ -3319,11 +3330,14 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     let trust = Math.max(0, Math.min(100, Math.floor(Number(meRaw.trust) || 0)));
     let daily: Record<string, number> = meRaw.day === day ? Object.fromEntries(Object.entries(asRow(meRaw.daily)).map(([k, v]) => [k, Math.max(0, Math.floor(Number(v) || 0))])) : {};
     let belong = Math.max(0, Math.min(1_000_000, Math.floor(Number(officeRaw.belong) || 0)));
+    let trustAt = Math.floor(Number(meRaw.at) || 0), careAt = Math.floor(Number(officeRaw.careAt) || 0);
+    trust = pixelPetDecay(trust, trustAt, now, PIXEL_PET_TRUST_DECAY); belong = pixelPetDecay(belong, careAt, now, PIXEL_PET_BELONG_DECAY);
+    const storedBelong = Math.max(0, Math.floor(Number(officeRaw.belong) || 0));
     let bowlAt = Math.floor(Number(officeRaw.bowlAt) || 0), waterAt = Math.floor(Number(officeRaw.waterAt) || 0), gained = false;
     if (text(payload.op) === 'act') {
       const kind = text(payload.kind);
       if (!['pet', 'treat', 'play', 'company', 'call', 'greet'].includes(kind)) return { ok: false, action: 'pixelOfficeCat', error: 'invalid kind' } as ApiResult;
-      write(pk + ':office', { belong, bowlAt, waterAt, act: { name, kind, at: now } });
+      write(pk + ':office', { belong: storedBelong, careAt, bowlAt, waterAt, act: { name, kind, at: now } });
       return { ok: true, action: 'pixelOfficeCat' } as ApiResult;
     }
     if (text(payload.op) === 'care') {
@@ -3331,7 +3345,8 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       if (!rule) return { ok: false, action: 'pixelOfficeCat', error: 'invalid kind' } as ApiResult;
       if ((daily[kind] || 0) < rule.cap) { daily[kind] = (daily[kind] || 0) + 1; trust = Math.min(100, trust + rule.trust); belong += rule.belong; gained = true; }
       if (effect === 'food') bowlAt = now; else if (effect === 'water') waterAt = now;
-      write(pk + ':' + name, { trust, day, daily }); write(pk + ':office', { belong, bowlAt, waterAt, act: officeRaw.act });
+      trustAt = now; careAt = now;
+      write(pk + ':' + name, { trust, day, daily, at: trustAt }); write(pk + ':office', { belong, careAt, bowlAt, waterAt, act: officeRaw.act });
     }
     return { ok: true, action: 'pixelOfficeCat', gained, cat: { trust, day, daily }, office: { belong, bowlAt, waterAt } } as ApiResult;
   }

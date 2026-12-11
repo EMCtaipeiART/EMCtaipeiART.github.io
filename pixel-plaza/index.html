@@ -496,7 +496,7 @@ button,summary,select,label[for],input[type=file],.cui-story,.mplay,.cp-story .t
   .hp-info{min-width:0;overflow:hidden}
   .hp-name,.hp-st{max-width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
-</style><link rel="stylesheet" href="gameui.css?v=20261211c"></head><body>
+</style><link rel="stylesheet" href="gameui.css?v=20261211d"></head><body>
 <script>if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed')</script>
 <div id="title">
   <div class="t-inner">
@@ -3917,6 +3917,17 @@ setInterval(updateHud, 500);
 const catPanel = document.createElement('div'); catPanel.id = 'catP'; catPanel.hidden = true; document.body.appendChild(catPanel);
 addEventListener('pointerdown', e => { if (!catPanel.hidden && !catPanel.contains(e.target)) catPanel.hidden = true; }, true);   // 點面板外面就收起來
 addEventListener('keydown', e => { if (e.key === 'Escape' && !catPanel.hidden) catPanel.hidden = true; });
+// 台北天氣（open-meteo，免金鑰，每 30 分鐘更新）：影響寵物心情。抓不到就當一般天氣
+let petSky = {kind:'normal', temp:null};
+async function petSkyLoad(){
+  try { const r = await (await fetch('https://api.open-meteo.com/v1/forecast?latitude=25.04&longitude=121.56&current=temperature_2m,weather_code')).json(), c = r.current, w = c.weather_code, t = c.temperature_2m;
+    petSky = {temp:Math.round(t), kind:w >= 95 ? 'storm' : (w >= 51 && w <= 86) ? 'rain' : t >= 31 ? 'hot' : t <= 16 ? 'cold' : w <= 1 ? 'sunny' : 'normal'}; } catch (e) {}
+}
+petSkyLoad(); setInterval(petSkyLoad, 1800000);
+const SKY_NAME = {sunny:'晴天', normal:'陰天', rain:'下雨', storm:'打雷', hot:'很熱', cold:'很冷'};
+const SKY_MOOD = {   // [心情加減, 心情說明]
+  cat:{sunny:[15, '曬太陽曬得很滿足'], normal:[0, ''], rain:[-15, '下雨天懶洋洋的'], storm:[-30, '被雷聲嚇到，毛都炸了'], hot:[-12, '熱到攤成一片貓餅'], cold:[-5, '冷得縮成一顆球，想靠著你']},
+  dog:{sunny:[20, '天氣好，超想出去跑'], normal:[0, ''], rain:[-20, '下雨不能出門，一臉哀怨'], storm:[-35, '打雷好可怕，需要你陪'], hot:[-15, '熱到一直吐舌頭'], cold:[8, '天冷毛正暖，精神很好']}};
 const petSites = [];   // 已經被某隻寵物的碗／窩／門口占走的位置，後面的寵物會避開（最多 2.6 單位）
 // 每隻寵物各自的對話與氣泡（個性不同；缺的鍵用 cat 的）。{N}＝寵物名字，n＝信任度增加量
 const PET_SAY = {
@@ -4041,9 +4052,9 @@ function catRollDay(){ if (catState.day !== catDay()) { catState.day = catDay();
 function catLoadLocal(){ try { const d = JSON.parse(localStorage.getItem(catKey()) || 'null'); if (d) { Object.assign(catState, d.state || {}); Object.assign(catOffice, d.office || {}); Object.assign(catInv, d.inv || {}); } } catch (e) {} catRollDay(); }
 function catApplyCloud(r){   // 雲端回傳：信任與次數取較大值，歸屬感取較大值
   if (!r) return; const c = r.cat || {}, o = r.office || {};
-  if (c.day === catDay()) { catState.trust = Math.max(catState.trust, c.trust | 0); for (const k of Object.keys(c.daily || {})) catState.daily[k] = Math.max(catState.daily[k] | 0, c.daily[k] | 0); }
-  else catState.trust = Math.max(catState.trust, c.trust | 0);
-  catOffice.belong = Math.max(catOffice.belong, o.belong | 0); catOffice.bowlAt = Math.max(catOffice.bowlAt, o.bowlAt | 0); catOffice.waterAt = Math.max(catOffice.waterAt, o.waterAt | 0);
+  if (c.day === catDay()) { for (const k of Object.keys(c.daily || {})) catState.daily[k] = Math.max(catState.daily[k] | 0, c.daily[k] | 0); }
+  if (c.trust != null) catState.trust = c.trust | 0;   // 信任度與歸屬感以伺服器為準：太久沒照顧會下降
+  if (o.belong != null) catOffice.belong = o.belong | 0; catOffice.bowlAt = Math.max(catOffice.bowlAt, o.bowlAt | 0); catOffice.waterAt = Math.max(catOffice.waterAt, o.waterAt | 0);
   catSave(); catCheckLevel();
 }
 async function catCloud(op, kind, effect){
@@ -4109,7 +4120,8 @@ function catBuild(){
 function catBowlBuild(x, z, dog){   // 共用貓碗（飼料碗＋水碗）
   const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
   const R = dog ? 1.3 : 1, mk = (px, c) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(.21 * R, .17 * R, .14, 24), new THREE.MeshLambertMaterial({color:dog ? 0xd0503a : 0x3a8fd0})); b.position.set(px, .07, 0); b.userData.pickRoot = g; g.add(b); { const h = new THREE.Mesh(new THREE.CylinderGeometry(.21 * R + .02, .17 * R + .02, .14 + .04, 24), outlineMat); h.position.set(px, .07, 0); h.layers.set(HULL_LAYER); g.add(h); } const f = new THREE.Mesh(new THREE.CylinderGeometry(.17 * R, .17 * R, .03, 24), new THREE.MeshLambertMaterial({color:c})); f.position.set(px, .15, 0); f.userData.pickRoot = g; g.add(f); return f; };
-  const food = mk(dog ? -.4 : -.3, 0x9b6a3c), water = mk(dog ? .4 : .3, 0x7fd0f2); g.userData.pick = {kind:'catbowl', id:DEF.id}; pickables.push(g); return {g, food, water, x, z};
+  const food = mk(dog ? -.4 : -.3, 0x9b6a3c), water = mk(dog ? .4 : .3, 0x7fd0f2);
+  { const hit = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, .9, 12), new THREE.MeshBasicMaterial({transparent:true, opacity:0, depthWrite:false})); hit.position.y = .45; hit.userData.pickRoot = g; hit.userData.noMask = true; g.add(hit); }   // 看不見的大範圍：點碗附近就算點到 g.userData.pick = {kind:'catbowl', id:DEF.id}; pickables.push(g); return {g, food, water, x, z};
 }
 function catBoxBuild(x, z, dog){   // 貓：紙箱；狗：藍色格紋大狗床（較大、有軟墊）
   if (dog) {   // 圓形軟墊狗床：外圈藍色厚邊＋奶油色軟墊
@@ -4229,7 +4241,7 @@ function catPose(a, now){
   const rel = Math.atan2(Math.sin(catG.rotation.y - toCam), Math.cos(catG.rotation.y - toCam)), sn = Math.sin(rel), view = Math.round(Math.atan2(Math.abs(sn), Math.cos(rel)) / (Math.PI / 4));   // 0 正面、1 前斜 45°、2 側面、3 後斜 45°、4 背面（sn>0 是朝畫面右邊，sn<0 左右翻轉）
   const row = Math.max(0, POSES.indexOf(name)); P.tex.offset.set(view / 5, 1 - (row + 1) / POSES.length);
   sp.rotation.y = toCam - catG.rotation.y; sp.scale.set(view >= 1 && view <= 3 && sn < 0 ? -1 : 1, STRETCH * sy, 1); sp.position.y = bob; sp.visible = true;
-  if (P.m3d) { const p = catG.position, d = P.last ? Math.hypot(p.x - P.last.x, p.z - P.last.z) : 0; P.last = {x:p.x, z:p.z}; P.m3d.update(a.pose === 'walk' || a.pose === 'rub' ? 'walk' : name, now, d > 1 ? 0 : d); }
+  if (P.m3d) { const p = catG.position, d = P.last ? Math.hypot(p.x - P.last.x, p.z - P.last.z) : 0; P.last = {x:p.x, z:p.z}; P.m3d.update(a.pose === 'walk' || a.pose === 'rub' ? 'walk' : (a.pose === 'crouch' || a.pose === 'pounce' || a.pose === 'paw') ? a.pose : name, now, d > 1 ? 0 : d); }
 }
 // 本機互動動作（只有做互動的人看得到：貓走向你、蹭腳、吃點心、玩逗貓棒…做完走回大家看到的位置）
 let catPartner = null, catPartnerUntil = 0, catActSeen = 0;
@@ -4285,19 +4297,65 @@ function catStep(dt, now){   // 回傳這一格的位置與姿勢（本機覆蓋
     }
     return {pose, y, face};
   }
-  if (L.mode === 'play') {   // 逗貓棒：貓追著玩具點撲三下，最後翻肚
-    const k = el / 6; if (k >= 1) { catLocal = null; catLocalStart('belly', 2.2, {}); return {pose:'belly', y:0, face}; }
-    const ti = Math.min(2, Math.floor(k * 3)), tp = L.pts[ti], dx = tp.x - pos.x, dz = tp.z - pos.z, d = Math.hypot(dx, dz);
-    if (d > .25) { const s = Math.min(d, 4.2 * dt); pos.x += dx / d * s; pos.z += dz / d * s; face = Math.atan2(dx, dz); pose = 'run'; } else { pose = 'stand'; y = Math.abs(Math.sin(el * 8)) * .35; face = Math.atan2(dx, dz); }
-    if (L.toy && pp) { const ang = el * 2.1, tip = {x:pp.x + Math.cos(ang) * 1.7, z:pp.z + Math.sin(ang) * 1.5}, ty = .45 + Math.abs(Math.sin(el * 5)) * .3;
-      let t2 = tip; for (let i = 0; i < 6 && blocked(t2.x, t2.z); i++) { const aa = ang + (i + 1) * 1.05; t2 = {x:pp.x + Math.cos(aa) * 1.5, z:pp.z + Math.sin(aa) * 1.3}; } if (blocked(t2.x, t2.z)) t2 = {x:pp.x + Math.sin(player.face) * .9, z:pp.z + Math.cos(player.face) * .9};
-      L.pts[0] = L.pts[1] = L.pts[2] = t2; L.toy.position.set(t2.x, ty, t2.z); catWandUpdate(pp, t2, ty);
-      if (player && !player.sitting && !(catPartner && catPartnerUntil > now)) player.face = Math.atan2(catG.position.x - pp.x, catG.position.z - pp.z); }
-    return {pose, y, face};
+  if (L.mode === 'play') {   // 逗貓棒：羽毛晃 → 貓壓低扭屁股瞄準 → 高高飛撲（羽毛閃開）×3，最後一撲抓到、抱著翻肚
+    const ROUND = 3.2, n = Math.floor(el / ROUND), u = el - n * ROUND;
+    if (n >= 3) { catLocal = null; catLocalStart('belly', 2.8, {}); catHearts(5); return {pose:'belly', y:0, face}; }
+    const src = pp || L.src || {x:pos.x, z:pos.z - 2};
+    if (L.n !== n) { L.n = n; const side = n % 2 ? -1 : 1, base = Math.atan2(pos.x - src.x, pos.z - src.z) + side * 1.3; let q = null;
+      for (let i = 0; i < 8 && !q; i++) { const ang = base + side * i * .8, c = {x:src.x + Math.sin(ang) * 1.8, z:src.z + Math.cos(ang) * 1.8}; if (!blocked(c.x, c.z)) q = c; }
+      L.tip = q || {x:src.x, z:src.z + 1.5}; L.jump = null; L.said = 0; }
+    const T = L.tip, dx = T.x - pos.x, dz = T.z - pos.z, d = Math.hypot(dx, dz) || .01;
+    let tx = T.x, tz = T.z, ty = .55 + Math.abs(Math.sin(el * 7)) * .45, roll = 0;
+    tx += Math.sin(el * 11) * .22; tz += Math.cos(el * 8) * .18; face = Math.atan2(dx, dz);
+    if (u < .9) {   // 盯著看、靠近一點
+      if (d > 1.9) { const st = Math.min(d - 1.9, 3.2 * dt); pos.x += dx / d * st; pos.z += dz / d * st; pose = 'walk'; } else pose = 'sit';
+    } else if (u < 1.9) {   // 壓低、扭屁股
+      pose = 'crouch'; face += Math.sin(u * 22) * .16; ty = .22 + Math.abs(Math.sin(el * 16)) * .12;
+      if (!L.said) { L.said = 1; catSay(n === 2 ? '這次一定要…' : '盯——', '#fff'); }
+    } else if (u < 2.55) {   // 飛撲
+      if (!L.jump) { L.jump = {x:pos.x, z:pos.z, tx:blocked(T.x, T.z) ? pos.x : T.x, tz:blocked(T.x, T.z) ? pos.z : T.z}; catSay('撲！', '#ffd23f'); }
+      const k = (u - 1.9) / .65, J = L.jump; pos.x = J.x + (J.tx - J.x) * k; pos.z = J.z + (J.tz - J.z) * k; y = Math.sin(k * Math.PI) * 1.5; pose = 'pounce';
+      if (n < 2) { const up = Math.max(0, Math.sin(k * Math.PI * .9)); ty = .7 + up * 1.7; tx += (n ? -1 : 1) * up * .6; } else { ty = .3 + y; tx = pos.x + Math.sin(face) * .4; tz = pos.z + Math.cos(face) * .4; }
+    } else {   // 落地：沒抓到（羽毛在頭上晃）或抓到了
+      if (L.said !== 2) { L.said = 2; if (n < 2) catSay(n ? '又跑掉了！' : '差一點！', '#9ae6ff'); else { catSay('抓到了！', '#ff9ac4'); catHearts(4); } catBurst(pos.x, .6, pos.z, n < 2 ? '#fff' : '#ffd23f', n < 2 ? 6 : 14); }
+      if (n < 2) { pose = 'stand'; ty = 1.5 + Math.sin(el * 9) * .2; tx = pos.x + Math.sin(el * 6) * .5; tz = pos.z; }
+      else { pose = 'groom'; tx = pos.x + Math.sin(face) * .35; tz = pos.z + Math.cos(face) * .35; ty = .35; }
+    }
+    if (L.toy) { L.toy.position.set(tx, ty, tz); if (pp) { catWandUpdate(pp, {x:tx, z:tz}, ty); if (player && !player.sitting && !(catPartner && catPartnerUntil > now)) player.face = Math.atan2(tx - pp.x, tz - pp.z); } }
+    return {pose, y, face, roll};
+  }
+  if (L.mode === 'paw' || L.mode === 'butt' || L.mode === 'sit' || L.mode === 'spin') {
+    if (pp) face = Math.atan2(pp.x - pos.x, pp.z - pos.z);
+    if (L.mode === 'spin') face = el * 9;
+    if (L.mode === 'butt' && pp) face += Math.PI;   // 屁股朝你
+    if (now > L.until) catReturn();
+    return {pose:L.mode === 'spin' ? 'walk' : L.mode === 'butt' ? 'crouch' : L.mode, y:L.mode === 'spin' ? Math.abs(Math.sin(el * 8)) * .15 : 0, face:L.mode === 'butt' ? face + Math.sin(el * 14) * .12 : face};
+  }
+  if (L.mode === 'follow') {   // 散步：跟在玩家後面，停下來就坐著搖尾巴
+    if (!pp || now > L.until || (player && floorOf(player) !== DEF.floor)) { catSay('汪～', '#ffd23f'); catReturn(); return {pose:'stand', y:0, face}; }
+    const dx = pp.x - pos.x, dz = pp.z - pos.z, d = Math.hypot(dx, dz);
+    if (d > 1.5) { if (!L.path || now - L.pathAt > 450) { L.path = catRoute({x:pos.x, z:pos.z}, [{x:pp.x, z:pp.z}]).pts.slice(1); L.pathAt = now; } L.speed = d > 4 ? CAT.run : CAT.walk * 2.4; walkTo(); }
+    else { face = Math.atan2(dx, dz); pose = 'groom'; }
+    if (!L.bark || now > L.bark) { L.bark = now + 6000 + Math.random() * 5000; catSay(['汪！', '走走走～', '等我！'][Math.floor(Math.random() * 3)], '#ffd23f'); }
+    return {pose, y:0, face};
   }
   catLocal = null; return {pose:'stand', y:0, face};
 }
-function catToyShow(on, p){ if (!catToyShow.m) { const m = new THREE.Mesh(new THREE.BoxGeometry(.18, .18, .18), new THREE.MeshLambertMaterial({color:0xff5a6e})); m.userData.noMask = true; scene.add(m); catToyShow.m = m; } catToyShow.m.visible = on; if (on && p) catToyShow.m.position.set(p.x, .5, p.z); return catToyShow.m; }
+function catToyShow(on, p){   // 逗貓棒前端的羽毛球（三根彩色羽毛＋金色鈴鐺）
+  if (!catToyShow.m) { const m = new THREE.Group(), mat = c => new THREE.MeshBasicMaterial({color:c});
+    const bell = new THREE.Mesh(new THREE.SphereGeometry(.09, 12, 10), mat(0xffd23f)); m.add(bell);
+    const ol = new THREE.Mesh(new THREE.SphereGeometry(.115, 12, 10), new THREE.MeshBasicMaterial({color:0x14100c, side:THREE.BackSide})); m.add(ol);
+    [[0xff4f7e, -.7], [0x3dd6ff, 0], [0xb06cff, .7]].forEach(([c, a]) => { const f = new THREE.Group(); const leaf = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), mat(c)); leaf.scale.set(.085, .24, .035); leaf.position.y = -.27; const edge = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({color:0x14100c, side:THREE.BackSide})); edge.scale.set(.11, .265, .055); edge.position.y = -.27; f.add(leaf, edge); f.rotation.z = a; m.add(f); });
+    m.traverse(o => { o.userData.noMask = true; }); scene.add(m); catToyShow.m = m; }
+  const m = catToyShow.m; m.scale.setScalar(1.35); m.visible = on; if (on && p) m.position.set(p.x, .5, p.z); return m;
+}
+function catSay(text, color){   // 寵物頭上跳出的漫畫字
+  if (!catG) return; const c = document.createElement('canvas'); c.width = 320; c.height = 96; const g = c.getContext('2d'); g.font = '900 52px "Noto Sans TC",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 12; g.strokeStyle = '#14100c'; g.strokeText(text, 160, 50); g.fillStyle = color; g.fillText(text, 160, 50);
+  const m = new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c), transparent:true, depthTest:false})); m.scale.set(2.1, .63, 1); m.position.set(catG.position.x, 2.05, catG.position.z); m.renderOrder = 60; m.userData.noMask = true; scene.add(m); catFx.push({m, t0:performance.now(), x0:m.position.x, still:true});
+}
+function catBurst(x, y, z, color, n){   // 撲到時噴出的小羽毛／星星
+  for (let i = 0; i < n; i++) { const m = new THREE.Sprite(new THREE.SpriteMaterial({color, transparent:true, depthTest:false, rotation:Math.random() * 6})); m.scale.set(.13, .13, 1); m.position.set(x, y, z); m.renderOrder = 55; m.userData.noMask = true; scene.add(m); const a = i / n * 6.28; catFx.push({m, t0:performance.now(), v:[Math.cos(a) * 2.2, 1.2 + Math.random() * 1.6, Math.sin(a) * 2.2]}); }
+}
 let catFx = [], catFace = 0, catHeartTex = null, catTreat = null;
 function catHeart(x, y, z){   // 飄起來的小愛心
   if (!catHeartTex) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.font = '700 54px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 6; g.strokeStyle = '#1a1410'; g.strokeText('♥', 32, 36); g.fillStyle = '#ff5a7a'; g.fillText('♥', 32, 36); catHeartTex = new THREE.CanvasTexture(c); }
@@ -4307,7 +4365,8 @@ function catHearts(n){ if (!catG) return; for (let i = 0; i < n; i++) setTimeout
 function catFaceCat(ms){ catFace = performance.now() + ms; }
 function catTreatShow(on, x, y, z){ if (!catTreat) { catTreat = new THREE.Mesh(new THREE.SphereGeometry(.09, 10, 8), new THREE.MeshLambertMaterial({color:0xffc23a})); catTreat.userData.noMask = true; scene.add(catTreat); } catTreat.visible = on; if (on) catTreat.position.set(x, y, z); }
 function catFxTick(dt, now){
-  for (let i = catFx.length - 1; i >= 0; i--) { const f = catFx[i], k = (now - f.t0) / 1100; if (k >= 1) { scene.remove(f.m); f.m.material.dispose(); catFx.splice(i, 1); continue; } f.m.position.y += dt * .9; f.m.position.x = f.x0 + Math.sin(k * 6) * .12; f.m.material.opacity = k > .6 ? 1 - (k - .6) / .4 : 1; }
+  for (let i = catFx.length - 1; i >= 0; i--) { const f = catFx[i], k = (now - f.t0) / 1100; if (k >= 1) { scene.remove(f.m); if (f.m.material.map && f.m.material.map !== catHeartTex) f.m.material.map.dispose(); f.m.material.dispose(); catFx.splice(i, 1); continue; }
+    if (f.v) { f.v[1] -= dt * 6; f.m.position.x += f.v[0] * dt; f.m.position.y += f.v[1] * dt; f.m.position.z += f.v[2] * dt; } else if (f.still) f.m.position.y += dt * .35; else { f.m.position.y += dt * .9; f.m.position.x = f.x0 + Math.sin(k * 6) * .12; } f.m.material.opacity = k > .6 ? 1 - (k - .6) / .4 : 1; }
   if (catFace > now && player && !player.sitting && catG) { const pp = player.holder.position; player.face = Math.atan2(catG.position.x - pp.x, catG.position.z - pp.z); }
   if (catCompany && catLocal && catLocal.mode === 'stay') { catCompany.h = (catCompany.h || 0) + dt; if (catCompany.h > 3.2) { catCompany.h = 0; catHearts(1); } catFace = now + 300; }
 }
@@ -4317,28 +4376,35 @@ function catActIn(a, srvNow){   // 別人和貓互動：在我的畫面也播同
   if (first || a.name === meName() || !catG || !catG.visible || catLocal || (srvNow || Date.now()) - a.at > 6000) return;
   const ch = chars[a.name]; if (!ch || ch.holder.visible === false) return; const pp = ch.holder.position, now = performance.now();
   if (Math.hypot(pp.x - catG.position.x, pp.z - catG.position.z) > 14) return;
-  const dur = {pet:6, treat:9, play:9, company:21, call:6, greet:6}[a.kind] || 6; catPartner = ch; catPartnerUntil = now + dur * 1000;
+  const dur = {pet:6, treat:9, play:13, company:21, call:6, greet:6}[a.kind] || 6; catPartner = ch; catPartnerUntil = now + dur * 1000;
   if (a.kind === 'pet') catGo([{x:pp.x + .35, z:pp.z + .85}], CAT.walk * 2.2, () => { catLocalStart('rub', 3, {a:0}); catHeld = '♥'; catHearts(4); setTimeout(() => { catHeld = ''; }, 3000); });
   else if (a.kind === 'treat') catGo([{x:pp.x + .6, z:pp.z + .8}], CAT.walk * 2, () => { const c = catG.position, dx = c.x - pp.x, dz = c.z - pp.z, d = Math.hypot(dx, dz) || 1; catTreatShow(true, pp.x + dx / d * .45, .95, pp.z + dz / d * .45); catLocalStart('sniff', 2.2, {after:() => { catTreatShow(false); catLocalStart('eat', 3.2, {}); catHearts(2); }}); });
   else if (a.kind === 'play' && DOG) catGo([{x:pp.x + 1.2, z:pp.z + 1.2}], CAT.walk * 2, () => { catLocalStart('fetch', 40, {src:{x:pp.x, z:pp.z}}); });
-  else if (a.kind === 'play') catGo([{x:pp.x + 1.2, z:pp.z + 1.2}], CAT.walk * 2, () => { const pts = [0, 1, 2].map(() => ({x:pp.x + 1.5, z:pp.z})); const toy = catToyShow(true, pts[0]); catLocalStart('play', 6, {pts, toy}); catLocal.t0 = performance.now(); setTimeout(catToyHide, 6200); });
+  else if (a.kind === 'play') catGo([{x:pp.x + 1.2, z:pp.z + 1.2}], CAT.walk * 2, () => { const pts = [0, 1, 2].map(() => ({x:pp.x + 1.5, z:pp.z})); const toy = catToyShow(true, pts[0]); catLocalStart('play', 10.5, {pts, toy}); catLocal.t0 = performance.now(); setTimeout(catToyHide, 10600); });
   else if (a.kind === 'company') catGo([{x:pp.x + .9, z:pp.z + .5}], CAT.walk * 2, () => catLocalStart('stay', 20, {}));
   else if (a.kind === 'call') catGo([{x:pp.x, z:pp.z + 1.0}], CAT.run * .8, () => { catLocalStart('look', 3, {}); catHeld = '♥'; setTimeout(() => { catHeld = ''; }, 3000); });
   else if (a.kind === 'greet') catGo([{x:pp.x, z:pp.z + .9}], CAT.run * .8, () => { catLocalStart('rub', 3.6, {}); catHeld = '♥'; setTimeout(() => { catHeld = ''; }, 3600); });
 }
 function catBallShow(){ if (!catBallShow.m) { const m = new THREE.Mesh(new THREE.SphereGeometry(.14, 14, 10), new THREE.MeshLambertMaterial({color:0xe8503a})); m.userData.noMask = true; scene.add(m); catBallShow.m = m; } catBallShow.m.visible = true; return catBallShow.m; }
 function catToyHide(){ if (catBallShow.m) catBallShow.m.visible = false; if (catToyShow.m) catToyShow.m.visible = false; if (catToyShow.s) catToyShow.s.visible = false; }
-function catWandUpdate(pp, tip, y){   // 玩家手上的逗貓棒：棒子從手伸到球
-  if (!catToyShow.s) { const g = new THREE.CylinderGeometry(.025, .025, 1, 6); g.rotateX(Math.PI / 2); g.translate(0, 0, .5); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({color:0x8a5a2b})); m.userData.noMask = true; scene.add(m); catToyShow.s = m; }
-  const m = catToyShow.s, hx = pp.x + (tip.x - pp.x) * .25, hz = pp.z + (tip.z - pp.z) * .25, hy = 1.1; m.visible = true; m.position.set(hx, hy, hz);
-  const L = Math.hypot(tip.x - hx, y - hy, tip.z - hz) || 1; m.scale.set(1, 1, L); m.lookAt(tip.x, y, tip.z);
+function catWandUpdate(pp, tip, y){   // 玩家手上的逗貓棒：短棒子＋會下垂擺動的線
+  if (!catToyShow.s) { const g = new THREE.Group();
+    const stick = new THREE.CylinderGeometry(.035, .045, 1, 8); stick.rotateX(Math.PI / 2); stick.translate(0, 0, .5); const rod = new THREE.Mesh(stick, new THREE.MeshBasicMaterial({color:0xff6f9c}));
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({length:13}, () => new THREE.Vector3())), new THREE.LineBasicMaterial({color:0x2a2420})); line.frustumCulled = false;
+    g.add(rod, line); g.traverse(o => { o.userData.noMask = true; }); scene.add(g); g.userData = {rod, line}; catToyShow.s = g; }
+  const g = catToyShow.s, {rod, line} = g.userData; g.visible = true;
+  const hx = pp.x + (tip.x - pp.x) * .15, hz = pp.z + (tip.z - pp.z) * .15, hy = 1.15, ex = pp.x + (tip.x - pp.x) * .55, ez = pp.z + (tip.z - pp.z) * .55, ey = Math.max(1.75, y + .55);
+  rod.position.set(hx, hy, hz); rod.scale.set(1, 1, Math.hypot(ex - hx, ey - hy, ez - hz) || 1); rod.lookAt(ex, ey, ez);
+  const a = line.geometry.attributes.position, sway = Math.sin(performance.now() / 90) * .12;
+  for (let i = 0; i < a.count; i++) { const k = i / (a.count - 1), bow = Math.sin(k * Math.PI); a.setXYZ(i, ex + (tip.x - ex) * k + bow * sway, ey + (y - ey) * k - bow * .28, ez + (tip.z - ez) * k + bow * sway * .6); }
+  a.needsUpdate = true;
 }
 let catLast = 0, catOffSync = 0;
 function updateCat(dt){
   if (!catG) return; const now = performance.now(), vx = player ? player.holder.position.x : guestAt.x, on5 = (vx < (FX4 - 100) * U) === (DEF.floor === 5); catG.visible = on5;
   if (!on5 || performance.now() - catT0 < 600) { catTagEl.style.display = 'none'; if (!on5 && now - catOffSync > 400) { catOffSync = now; catGreeted = false; const b = catAt(syncNow()); catG.position.set(b.x, 0, b.z); catG.rotation.y = b.face; catLocal = null; catLast = 0; } return; }   // 玩家不在這層時貓照時間表悄悄移動，人回來時不會從舊位置滑過去
   let a;
-  if (catLocal) { const s = catStep(dt, now); a = {x:catG.position.x, z:catG.position.z, y:s.y, face:s.face, pose:s.pose, kind:'local'}; if (catLocal && (catLocal.mode === 'play' || catLocal.mode === 'fetch')) {} else catToyHide(); }
+  if (catLocal) { const s = catStep(dt, now); a = {x:catG.position.x, z:catG.position.z, y:s.y, face:s.face, pose:s.pose, kind:'local'}; if (catLocal && (catLocal.mode === 'play' || catLocal.mode === 'fetch')) {} else catToyHide(); if (catToyShow.m && catToyShow.m.visible && catLocal && catLocal.mode === 'play') catToyShow.m.rotation.set(Math.sin(now / 110) * .5, now / 260, Math.sin(now / 140) * .4); }
   else { a = catAt(syncNow()); }
   if (!catLocal) { const k = Math.min(1, dt * 12); if (!catLast) { catG.position.set(a.x, 0, a.z); } else { catG.position.x += (a.x - catG.position.x) * k; catG.position.z += (a.z - catG.position.z) * k; } let df = a.face - catG.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); catG.rotation.y += df * Math.min(1, dt * 9); }
   else { let df = a.face - catG.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); catG.rotation.y += df * Math.min(1, dt * 12); }
@@ -4350,6 +4416,8 @@ function updateCat(dt){
   if (catOwns() && pp && near > 7) catClose();   // 走遠了就自動收起來
   if (!catLocal && pp && near < 3.2 && a.speed === 0 && a.pose !== 'loaf' && catAnnoyed < now) { const lv = trustLv(); let df = Math.atan2(pp.x - catG.position.x, pp.z - catG.position.z) - catG.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); catG.rotation.y += df * Math.min(1, dt * 3); if (!DOG && lv === 0 && near < 1.4 && Math.random() < dt * .25) { catLocal = null; const away = catSpots.walk.length ? catSpots.walk.reduce((b, q) => Math.hypot(q.x - pp.x, q.z - pp.z) > Math.hypot(b.x - pp.x, b.z - pp.z) && Math.hypot(q.x - catG.position.x, q.z - catG.position.z) < 9 ? q : b, catSpots.walk[0]) : null; if (away) { catGo([away], 3.2, catReturn); } } }
   catFxTick(dt, now);
+  if (catFeedWalk) { if (now > catFeedWalk) catFeedWalk = 0; else if (catBowl && player && Math.hypot(player.holder.position.x - catBowl.x, player.holder.position.z - catBowl.z) < 4) { catFeedWalk = 0; catBowlFill(); } }
+  if (near < 6 && !catLocal && a.pose !== 'loaf' && now > catChatAt) { if (catChatAt) { const sky = petSky.kind, bad = sky === 'rain' || sky === 'storm'; catSay(!catBowlFull() ? (DOG ? '汪…餓' : '喵！飯呢') : bad ? (DOG ? '嗚嗚…' : '喵嗚…') : DOG ? ['汪！', '汪汪！', '嘿嘿'][Math.floor(Math.random() * 3)] : ['喵～', '呼嚕', '…喵'][Math.floor(Math.random() * 3)], DOG ? '#ffd23f' : '#ffc2dc'); } catChatAt = now + 9000 + Math.random() * 12000; }
   if (catCompany) { const moved = Math.hypot(pp.x - catCompany.x, pp.z - catCompany.z); if (moved > 1.2 || near > 4.5 || (catLocal && !['return', 'go', 'stay'].includes(catLocal.mode))) { catCompany = null; if (catLocal && catLocal.mode === 'stay') catReturn(); showQuote('', '陪伴中斷了'); catRender(); } else { catCompany.t += dt; if (catCompany.t >= 20) { catCompany = null; catHearts(3); catReturn(); catCare('company'); } } }
   if (!catGreeted && player && !AWAY.has(player.status) && now - catT0 > 5000 && !catLocal && (DOG || trustLv() >= 2 && (catState.total.feed | 0) + (catState.total.treat | 0) >= 3) && a.pose !== 'loaf' && floorOf(player) === DEF.floor && near > 6) { catGreeted = true; catActOut('greet'); catGo([{x:pp.x, z:pp.z + .9}], CAT.run * .8, () => { catLocalStart('rub', 3.6, {}); catHeld = '♥'; setTimeout(() => { catHeld = ''; }, 3600); }); }
   // 名牌：靠近時顯示心情
@@ -4373,14 +4441,17 @@ function catRender(){
   const d = catState.daily, left = k => Math.max(0, CAT_GAIN[k].cap - (d[k] | 0));
   catPanel.innerHTML = '<div class="fr-head"><span>' + CAT.name + '・' + DEF.title + '</span><button type="button" class="px-x fr-x" id="catX" title="關閉">✕</button></div>' +
     '<div class="cat-bars"><div><b>辦公室歸屬感</b><span>' + CAT_LV[bl] + '　' + catOffice.belong + '</span><i><u style="width:' + Math.max(4, bPct) + '%"></u></i></div><div><b>你的信任度</b><span>' + TRUST_LV[tl] + '</span><i><u style="width:' + Math.max(4, tPct) + '%"></u></i></div></div>' +
-    '<p class="cat-mood">牠現在：' + catMoodText() + '</p><div class="cat-act">' +
+    (m => '<div class="cat-heart"><b>心情：' + m.label + '</b><i><u class="' + (m.v < 35 ? 'low' : m.v < 55 ? 'mid' : '') + '" style="width:' + m.v + '%"></u></i><span>台北' + SKY_NAME[petSky.kind] + (petSky.temp != null ? ' ' + petSky.temp + '°C' : '') + (m.why ? '・' + m.why : '') + '</span></div>')(catMood()) +
+    '<p class="cat-mood">牠現在：' + catMoodText() + '</p><div class="cat-bowls">' +
+    [['food', '飼料', catBowlFull(), '加飼料'], ['water', '水', catWaterFull(), '換水']].map(x => '<button type="button" data-f="' + x[0] + '"' + (x[2] ? ' class="full" disabled' : '') + '>' + (x[2] ? x[1] + '碗是滿的' : x[3]) + '</button>').join('') + '</div><div class="cat-act">' +
     '<button type="button" data-a="call">叫牠過來</button><button type="button" data-a="pet">摸摸</button>' +
     '<button type="button" data-a="treat"' + (left('treat') ? '' : ' class="no"') + '>餵點心<u>' + left('treat') + '</u></button>' +
     '<button type="button" data-a="play"' + (left('play') ? '' : ' class="no"') + '>' + (DOG ? '丟球' : '逗貓棒') + '<u>' + left('play') + '</u></button>' +
-    '<button type="button" data-a="company">' + (catCompany ? '陪伴中 ' + Math.floor(catCompany.t) + '/20' : '安靜陪伴') + '</button></div>' +
+    '<button type="button" data-a="company">' + (catCompany ? '陪伴中 ' + Math.floor(catCompany.t) + '/20' : '安靜陪伴') + '</button>' +
+    (DOG ? '<button type="button" data-a="paw">握手</button><button type="button" data-a="spin">轉圈圈</button><button type="button" data-a="walkies">跟我散步</button>' : '<button type="button" data-a="butt">拍屁屁</button>') + '</div>' +
     catNameHtml() +
-    '<p class="fr-note">今天還能增加：點心 ' + left('treat') + '　' + (DOG ? '丟球 ' : '逗貓 ') + left('play') + '　摸摸 ' + left('pet') + '　陪伴 ' + left('company') + '　餵食 ' + left('feed') + '。' + (DOG ? '狗' : '貓') + '碗在茶水間旁，點碗就會加飼料和換水。' + (catCloudOk === false ? '（雲端存檔尚未啟用，先暫存在這台電腦）' : '') + '</p>';
-  catPanel.querySelector('#catX').onclick = catClose; catNameBind(); catPanel.querySelectorAll('.cat-act button').forEach(b => b.onclick = () => catAct(b.dataset.a));
+    '<p class="fr-note">今天還能增加：點心 ' + left('treat') + '　' + (DOG ? '丟球 ' : '逗貓 ') + left('play') + '　摸摸 ' + left('pet') + '　陪伴 ' + left('company') + '　餵食 ' + left('feed') + '。' + (DOG ? '狗' : '貓') + '太久沒人照顧，信任度和歸屬感會慢慢下降（週末不算）。' + (catCloudOk === false ? '（雲端存檔尚未啟用，先暫存在這台電腦）' : '') + '</p>';
+  catPanel.querySelector('#catX').onclick = catClose; catNameBind(); catPanel.querySelectorAll('.cat-act button').forEach(b => b.onclick = () => catAct(b.dataset.a)); catPanel.querySelectorAll('.cat-bowls button').forEach(b => b.onclick = () => catFeed(b.dataset.f));
 }
 function catClick(){ if (!catG) return; catPanel.dataset.cat = DEF.id; catRender(); catPanel.hidden = false; }
 function catCare(kind, effect){   // 一次有效互動：每天前幾次增加進度，之後不再增加
@@ -4404,6 +4475,19 @@ function catAct(a){
     catClose(); return;
   }
   if (!catNeed(4.5)) return;
+  if (a === 'paw' || a === 'spin' || a === 'walkies' || a === 'butt') {
+    if (sleeping) { showQuote(CAT.name, sy('playSleep')); return; }
+    if (!DOG && trustLv() === 0) { showQuote(CAT.name, '牠不讓你碰屁股（先培養感情）'); catLocalStart('look', 2, {}); return; }
+    catClose(); catFaceCat(4000);
+    if (a === 'walkies') { if (catMood().v < 35) { showQuote(CAT.name, '「嗚…」牠今天提不起勁出門'); catLocalStart('sit', 3, {}); return; } showQuote(CAT.name, '「汪！」牠興奮地跟在你後面（40 秒）'); catHearts(2); catLocalStart('follow', 40, {}); catCare('pet'); return; }
+    catGo([{x:pp.x + .3, z:pp.z + 1}], CAT.walk * 2.2, () => {
+      if (a === 'paw') { catLocalStart('paw', 3, {}); catSay('握手！', '#ffd23f'); setTimeout(() => catHearts(3), 900); showQuote(CAT.name, trustLv() >= 1 ? '牠把前腳搭到你手上' : '牠歪頭想了一下，伸出前腳'); }
+      else if (a === 'spin') { catLocalStart('spin', 2.4, {}); catSay('轉～', '#7fd0ff'); setTimeout(() => { catHearts(3); catSay('汪！', '#ffd23f'); }, 2000); showQuote(CAT.name, '牠原地轉了好幾圈，等你稱讚'); }
+      else { catLocalStart('butt', 3.4, {}); catSay('呼嚕～', '#ff9ac4'); catHearts(5); showQuote(CAT.name, '屁股越翹越高，呼嚕聲超大'); }
+      catCare('pet');
+    });
+    return;
+  }
   if (a === 'pet') {
     if (sleeping) { catAnnoyed = now + 60000; const away = catSpots.walk.length ? catSpots.walk[Math.floor(Math.random() * catSpots.walk.length)] : null; catHeld = SAY.held.sleepTouch; setTimeout(() => { catHeld = ''; }, 3000); if (away) catGo([away], 3, () => catLocalStart('look', 1, {after:catReturn})); showQuote(CAT.name, sy('petSleep')); catClose(); return; }
     if (!DOG && trustLv() === 0 && Math.random() < .5) { catAnnoyed = now + 20000; catGo([catSpots.walk[Math.floor(Math.random() * catSpots.walk.length)] || {x:pp.x + 3, z:pp.z}], 3.2, catReturn); showQuote(CAT.name, sy('petFlee')); catClose(); return; }
@@ -4427,17 +4511,31 @@ function catAct(a){
     if (!DOG && trustLv() === 0) { catLocalStart('look', 2.5, {}); showQuote(CAT.name, sy('playShy')); return; }
     if (DOG) { catLocalStart('fetch', 40, {}); catCare('play'); catActOut('play'); showQuote(CAT.name, sy('playGo')); catClose(); return; }
     const pts = [0, 1, 2].map(() => { const ang = Math.random() * 6.28, r = 1.4 + Math.random() * 1.4; let q = {x:pp.x + Math.cos(ang) * r, z:pp.z + Math.sin(ang) * r}; if (blocked(q.x, q.z)) q = {x:pp.x, z:pp.z + 1.4}; return q; });
-    const toy = catToyShow(true, pts[0]); catLocalStart('play', 6, {pts, toy}); catLocal.t0 = performance.now(); catCare('play'); catActOut('play'); showQuote(CAT.name, sy('playGo')); catClose();
-    setTimeout(catToyHide, 6200); return;
+    const toy = catToyShow(true, pts[0]); catLocalStart('play', 10.5, {pts, toy}); catLocal.t0 = performance.now(); catCare('play'); catActOut('play'); showQuote(CAT.name, sy('playGo')); catClose();
+    setTimeout(catToyHide, 10600); return;
   }
 }
 function catApplyState(d){ const o = d[DEF.officeKey]; if (!o) return; catOffice.belong = Math.max(0, o.belong | 0); catOffice.bowlAt = Math.max(catOffice.bowlAt, o.bowlAt | 0); catOffice.waterAt = Math.max(catOffice.waterAt, o.waterAt | 0); if (o.act) catActIn(o.act, d.serverNow); }
+let catFeedWalk = 0, catChatAt = 0;
+function catFeed(effect){   // 加飼料／換水（面板按鈕或點碗）：寵物在附近就跑去吃
+  if ((effect === 'food' && catBowlFull()) || (effect === 'water' && catWaterFull())) { showQuote(CAT.name, sy('bowlFull')); return; }
+  catCare('feed', effect); showQuote(CAT.name, sy(effect === 'food' ? 'bowlFood' : 'bowlWater'));
+  const b = catBowl; if (b && catG && catAt(syncNow()).pose !== 'loaf' && !catCompany && !catLocal && Math.hypot(catG.position.x - b.x, catG.position.z - b.z) < 16) catGo([{x:b.x + (effect === 'food' ? -.35 : .35), z:b.z + .75}], CAT.run * .6, () => { catLocalStart('eat', 4, {}); catHearts(2); });
+}
+function catBowlFill(){ if (!catBowlFull()) catFeed('food'); if (!catWaterFull()) catCare('feed', 'water'); }
 function catBowlClick(){
   if (!player || AWAY.has(player.status)) return; const b = catBowl; if (!b) return; const pp = player.holder.position;
-  if (Math.hypot(pp.x - b.x, pp.z - b.z) > 3.2) { target = new THREE.Vector3(b.x, 0, b.z + 1.3); showQuote('', '走到碗邊再點一次'); return; }
-  if (!catBowlFull()) { catCare('feed', 'food'); showQuote(CAT.name, sy('bowlFood')); }
-  else if (!catWaterFull()) { catCare('feed', 'water'); showQuote(CAT.name, sy('bowlWater')); }
-  else showQuote(CAT.name, sy('bowlFull'));
+  if (catBowlFull() && catWaterFull()) { showQuote(CAT.name, sy('bowlFull')); return; }
+  if (Math.hypot(pp.x - b.x, pp.z - b.z) > 4) { target = new THREE.Vector3(b.x, 0, b.z + 1.3); catFeedWalk = performance.now() + 15000; showQuote('', '走過去幫牠加飼料和水…'); return; }
+  catBowlFill();
+}
+// ---- 心情：天氣＋有沒有吃飽喝足＋今天有沒有人陪 ----
+function catMood(){
+  const sky = SKY_MOOD[DOG ? 'dog' : 'cat'][petSky.kind] || [0, ''], why = []; let v = 65 + sky[0]; if (sky[1]) why.push(sky[1]);
+  if (!catBowlFull()) { v -= 20; why.push('肚子餓'); } if (!catWaterFull()) { v -= 12; why.push('沒水喝'); }
+  const n = ['pet', 'treat', 'play', 'company'].reduce((t, k) => t + (catState.daily[k] | 0), 0); v += Math.min(20, n * 4); if (n >= 3) why.push('今天有被好好疼愛');
+  v = Math.max(5, Math.min(100, v));
+  return {v, label:v >= 80 ? '超開心' : v >= 55 ? '不錯' : v >= 35 ? '有點悶' : '很差', why:why.join('、')};
 }
 return {id:DEF.id, at:catAt, init:catInit, update:updateCat, click:catClick, bowlClick:catBowlClick, applyState:catApplyState};
 }

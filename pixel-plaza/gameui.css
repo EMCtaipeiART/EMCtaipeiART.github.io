@@ -484,3 +484,13 @@ html.embed #gMenuBtn,html.embed #gMenu,html.embed #gMask,html.embed #gWipe{displ
 @keyframes fxBurst{0%{opacity:0;transform:translate(0,0) scale(.2)}35%{opacity:1;transform:translate(0,-18px) scale(1.2) rotate(60deg)}100%{opacity:0;transform:translate(0,-46px) scale(.3) rotate(180deg)}}
 @media (prefers-reduced-motion:reduce){.frfx::after,.frfx .halo{animation:none!important}.frfx .halo{display:none!important}}
 :is(.hp-avwrap,.cp-av).fr10.fx6 .frfx .halo{opacity:.55}:is(.hp-avwrap,.cp-av).fr10.fx6 .frfx .rays{opacity:.8}
+
+
+/* 寵物面板：心情條與餵食按鈕 */
+.cat-heart{margin:8px 0 2px;font-size:13px}.cat-heart b{margin-right:8px}.cat-heart i{display:block;height:9px;margin:4px 0;border-radius:999px;background:rgba(0,0,0,.35);overflow:hidden}
+.cat-heart u{display:block;height:100%;background:linear-gradient(90deg,#ff7ab0,#ffd23f)}.cat-heart u.mid{background:#f0a83c}.cat-heart u.low{background:#7d9ad6}.cat-heart span{font-size:11px;opacity:.85}
+.cat-bowls{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}
+.cat-bowls button{height:40px;border-radius:12px;border:2px solid #fff;background:linear-gradient(180deg,#ffb648,#f07f1d);color:#fff;font:700 14px 'Fredoka','Noto Sans TC',sans-serif;cursor:pointer;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+.cat-bowls button[data-f=water]{background:linear-gradient(180deg,#5cc8ff,#2287e0)}
+.cat-bowls button.full{background:rgba(255,255,255,.1);border-color:var(--line);opacity:.7;cursor:default}
+#catP{max-height:calc(100vh - 110px);overflow-y:auto}

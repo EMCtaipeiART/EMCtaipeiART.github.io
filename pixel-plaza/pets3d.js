@@ -321,6 +321,19 @@ export function makePet(THREE, utils, id, hullLayer, {ready = null, fail = null}
       for (const k of ['FL', 'FR']) set(k, [0, lift + .04, .04, -.25 - s * .95 + (k === 'FL' ? .12 : -.12)]);
       for (const k of ['BL', 'BR']) set(k, [0, lift + .04, -.04, .25 + s * .95 + (k === 'BL' ? .12 : -.12)]);
       set('tail', [0, 0, 0, -.45 + c * .15]); tongueOut = isCat ? 0 : 1;
+    } else if (pose === 'crouch') {   // 前身壓低、屁股翹高扭動
+      const w = Math.sin(t * 17), drop = low * .55;
+      set('torso', [w * .05, -drop * .5, 0, .24, w * .07]); set('head', [0, -drop * .25, .08, -.2]);
+      for (const k of ['FL', 'FR']) { set(k, [0, -drop * .15, .2, -1.1]); o[k][6] = .8; }
+      for (const k of ['BL', 'BR']) set(k, [0, drop * .1, -.02, .1 + w * .1 * (k === 'BL' ? 1 : -1)]);
+      set('tail', [0, 0, 0, -.75, w * .55]); tongueOut = 0;
+    } else if (pose === 'pounce') {   // 整隻伸展開來撲出去
+      set('torso', [0, .12, 0, -.3]); set('head', [0, .04, .04, .1]);
+      for (const k of ['FL', 'FR']) set(k, [(k === 'FL' ? 1 : -1) * .06, .22, .22, -1.75]);
+      for (const k of ['BL', 'BR']) set(k, [0, .06, -.12, 1.05]);
+      set('tail', [0, 0, 0, -.2, Math.sin(t * 20) * .2]); tongueOut = 0;
+    } else if (pose === 'paw') {   // 坐著舉起一隻前腳
+      sit(); const w = Math.sin(t * 8) * .14; set('FR', [.05, .34, .36, -1.6 + w]); o.FR[6] = .95; set('head', [0, 0, 0, -.12, .08, .16]); tongueOut = isCat ? 0 : 1;
     } else if (pose === 'sit') sit();
     else if (pose === 'groom') {
       sit(); eyes = 0; tongueOut = 1; const lick = Math.sin(t * 9) * .09;
