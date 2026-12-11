@@ -6520,7 +6520,7 @@ describe('protected reads', () => {
     expect(await api({ action: 'createCollabShare', client: '甲客戶', days: 7 }, other)).toMatchObject({ ok: false });
     expect(await api({ action: 'collabShareData', share: 'nope' })).toMatchObject({ ok: false });
     const admin = await login();
-    const created = await api({ action: 'createCollabShare', client: '甲客戶', days: 7 }, admin);
+    const created = await api({ action: 'createCollabShare', clients: ['甲客戶', '丙客戶'], days: 7 }, admin);
     expect(created).toMatchObject({ ok: true, token: expect.any(String) });
     const view = await api({ action: 'collabShareData', share: created.token });
     expect(view.ok).toBe(true);

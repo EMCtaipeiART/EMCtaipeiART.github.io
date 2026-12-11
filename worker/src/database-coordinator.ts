@@ -6548,7 +6548,8 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         }
         const archive = (cached.data || {}) as { rows?: Row[]; dashboardData?: { modifications?: Row[] } };
         const data = collabShareData({
-          client: share.client,
+          // 舊連結只有 client（單一客戶），新連結用 clients；兩者都空代表全部客戶
+          clients: share.clients || (share.client ? [share.client] : []),
           history: archive.rows || [],
           current: database.tables.database?.rows || [],
           settings: database.tables['設定']?.rows || [],
@@ -6562,11 +6563,12 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         if (failure) return failure;
         const current = this.requireAccess(database, session, 'database.manage');
         if (action === 'createCollabShare') {
-          const client = text(payload.client), days = Number(payload.days);
+          const clients = [...new Set((Array.isArray(payload.clients) ? payload.clients : [payload.client]).map(text).filter(Boolean))], days = Number(payload.days);
           if (!Number.isInteger(days) || days < 1 || days > 365) throw new Error('有效天數需為 1～365 天');
-          if (client.length > 100) throw new Error('客戶名稱太長');
+          if (clients.length > 300 || clients.some(name => name.length > 100)) throw new Error('客戶清單不正確');
+          const client = clients.length > 3 ? `${clients.slice(0, 3).join('、')} 等 ${clients.length} 個客戶` : clients.join('、');
           const token = randomToken(), hash = await sha256Base64Url(token);
-          const share: CollabShare = { id: hash.slice(0, 16), label: text(payload.label).slice(0, 60) || client || '全部客戶', client, createdAt: nowTaipei(), createdBy: text(current.user), expiresAt: Date.now() + days * 86_400_000 };
+          const share: CollabShare = { id: hash.slice(0, 16), label: text(payload.label).slice(0, 60) || client || '全部客戶', client, clients, createdAt: nowTaipei(), createdBy: text(current.user), expiresAt: Date.now() + days * 86_400_000 };
           await this.ctx.storage.put(COLLAB_SHARE_PREFIX + hash, share);
           return { ok: true, action, token, share };
         }

@@ -2,7 +2,7 @@
 // 限定客戶的連結在這裡就把其他客戶濾掉，前端拿不到。
 type Row = Record<string, unknown>;
 
-export type CollabShare = { id: string; label: string; client: string; createdAt: string; createdBy: string; expiresAt: number };
+export type CollabShare = { id: string; label: string; client: string; clients?: string[]; createdAt: string; createdBy: string; expiresAt: number };
 
 export const COLLAB_SHARE_PREFIX = 'collabShare:';
 
@@ -46,10 +46,11 @@ function sentImages(value: unknown): string {
   } catch { return '[]'; }
 }
 
-export function collabShareData(options: { client: string; history: Row[]; current: Row[]; settings: Row[]; modifications: Row[]; minYear: number }) {
-  const { client, minYear } = options;
+export function collabShareData(options: { clients: string[]; history: Row[]; current: Row[]; settings: Row[]; modifications: Row[]; minYear: number }) {
+  const { minYear } = options;
+  const allowed = new Set(options.clients);
   const rows = mergeCases(options.history, options.current)
-    .filter(row => !client || str(row['客戶別']) === client)
+    .filter(row => !allowed.size || allowed.has(str(row['客戶別'])))
     .filter(row => {
       const year = Number(str(row['開始日期'] || row['填單時間'] || row['時間標記']).match(/\d{4}/)?.[0] || 0);
       return year >= minYear;

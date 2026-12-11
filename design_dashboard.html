@@ -181,8 +181,12 @@ body.share-mode .main{grid-column:1/-1}
 .collab-share{width:min(460px,calc(100vw - 24px));border:0;border-radius:14px;padding:20px;background:var(--surface);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.3)}.collab-share::backdrop{background:rgba(6,12,10,.5)}
 .collab-share header{display:flex;justify-content:space-between;align-items:center}.collab-share h3{margin:0;font-size:17px}.collab-share header button{border:0;background:none;color:inherit;font-size:22px;cursor:pointer}
 .collab-share p{color:var(--muted);font-size:12.5px;line-height:1.6}.collab-share h4{margin:18px 0 8px;font-size:13px}
-.collab-share form{display:grid;gap:10px}.collab-share label{display:grid;gap:4px;font-size:12px;font-weight:800}
-.collab-share input,.collab-share select{min-height:36px;border:1px solid #cfdad5;border-radius:8px;padding:6px 10px;font:inherit;font-weight:400;background:var(--surface);color:var(--ink);min-width:0}
+.collab-share form{display:grid;gap:10px}.collab-share form>label,.collab-share-field{display:grid;gap:4px;font-size:12px;font-weight:800}
+.collab-share form>label>input,.collab-share form>label>select,.collab-share summary{box-sizing:border-box;width:100%;height:38px;font-size:13px}
+.collab-share summary{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid #cfdad5;border-radius:8px;padding:0 10px;font-weight:400;cursor:pointer;list-style:none;white-space:nowrap;overflow:hidden}.collab-share summary::-webkit-details-marker{display:none}.collab-share summary::after{content:'▾';color:var(--muted)}
+.collab-share-options{margin-top:4px;max-height:200px;overflow-y:auto;border:1px solid #cfdad5;border-radius:8px;padding:4px 10px}
+.collab-share-options label{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:13px;font-weight:400;cursor:pointer}.collab-share-options input{width:16px;height:16px;margin:0;accent-color:#12805c}
+.collab-share form>label>input,.collab-share form>label>select,.collab-share-result input{min-height:36px;border:1px solid #cfdad5;border-radius:8px;padding:6px 10px;font:inherit;font-weight:400;background:var(--surface);color:var(--ink);min-width:0}
 .collab-share form button,.collab-share-result button{min-height:36px;border:0;border-radius:8px;background:#12805c;color:#fff;font-weight:800;padding:0 14px;cursor:pointer}
 .collab-share-result{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-top:12px}.collab-share-result[hidden]{display:none}.collab-share-result small{grid-column:1/-1;color:var(--muted)}
 .collab-share-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #e6ece9;font-size:13px}.collab-share-item small{display:block;color:var(--muted)}.collab-share-item button{border:1px solid #d9a1a1;border-radius:7px;background:none;color:#c93636;padding:5px 10px;cursor:pointer}
@@ -602,7 +606,7 @@ body.enterprise{background:#f6f8fb;color:#101828;font-size:13px;overflow:hidden}
   <p>拿到連結的人不用登入，只能看「合作統計」。給客戶時請選該客戶，其他客戶的資料不會傳過去。</p>
   <form id="collabShareForm">
     <label>給誰看（備註）<input id="collabShareLabel" maxlength="60" placeholder="例如：王經理、某某客戶窗口"></label>
-    <label>開放範圍<select id="collabShareClient"></select></label>
+    <div class="collab-share-field">開放範圍<details id="collabShareClients"><summary id="collabShareSummary">全部客戶</summary><div class="collab-share-options"><label><input type="checkbox" id="collabShareAll" checked><b>全選（全部客戶，給主管）</b></label><div id="collabShareClientList"></div></div></details></div>
     <label>有效期限<select id="collabShareDays"><option value="7">7 天</option><option value="30" selected>30 天</option><option value="90">90 天</option><option value="365">1 年</option></select></label>
     <button type="submit">產生連結</button>
   </form>
@@ -1713,6 +1717,13 @@ document.addEventListener('click',event=>{
   if(!event.target.closest('.collab-projects,#collabWorkDialog'))clearCollabPick()
 });
 /* ---- 分享連結管理（管理者） ---- */
+function collabShareBoxes(){return [...$('collabShareClientList').querySelectorAll('input')]}
+function syncCollabShareClients(){
+  const boxes=collabShareBoxes(),picked=boxes.filter(box=>box.checked),all=picked.length===boxes.length;
+  $('collabShareAll').checked=all;$('collabShareAll').indeterminate=!all&&picked.length>0;
+  $('collabShareSummary').textContent=all?'全部客戶':!picked.length?'請選擇客戶':picked.length<=2?picked.map(box=>box.value).join('、'):`已選 ${picked.length} 個客戶`
+}
+$('collabShareClients').addEventListener('change',event=>{if(event.target===$('collabShareAll'))collabShareBoxes().forEach(box=>box.checked=event.target.checked);syncCollabShareClients()});
 async function refreshCollabShares(){
   const box=$('collabShareList');box.textContent='讀取中…';
   try{
@@ -1722,14 +1733,18 @@ async function refreshCollabShares(){
 }
 $('collabShareBtn').addEventListener('click',()=>{
   const clients=uniq(raw.map(r=>String(r['客戶別']||'').trim()).filter(Boolean)).sort((a,b)=>String(a).localeCompare(String(b),'zh-Hant'));
-  $('collabShareClient').innerHTML='<option value="">全部客戶（給主管）</option>'+clients.map(name=>`<option value="${escapeHtml(name)}">只看 ${escapeHtml(name)}</option>`).join('');
+  $('collabShareClientList').innerHTML=clients.map(name=>`<label><input type="checkbox" value="${escapeHtml(name)}" checked><span>${escapeHtml(name)}</span></label>`).join('');
+  $('collabShareClients').open=false;syncCollabShareClients();
   $('collabShareLabel').value='';$('collabShareResult').hidden=true;
   $('collabShareDialog').showModal();refreshCollabShares()
 });
 $('collabShareForm').addEventListener('submit',async event=>{
-  event.preventDefault();const button=event.currentTarget.querySelector('[type="submit"]');button.disabled=true;button.textContent='產生中…';
+  event.preventDefault();
+  const boxes=collabShareBoxes(),picked=boxes.filter(box=>box.checked).map(box=>box.value),all=$('collabShareAll').checked;
+  if(!all&&!picked.length){emcUI.alert('請至少選一個客戶');return}
+  const button=event.currentTarget.querySelector('[type="submit"]');button.disabled=true;button.textContent='產生中…';
   try{
-    const data=await dashboardRead('createCollabShare',{client:$('collabShareClient').value,days:Number($('collabShareDays').value),label:$('collabShareLabel').value.trim()});
+    const data=await dashboardRead('createCollabShare',{clients:all?[]:picked,days:Number($('collabShareDays').value),label:$('collabShareLabel').value.trim()});
     $('collabShareUrl').value=`${location.origin}${location.pathname}#share=${data.token}`;$('collabShareResult').hidden=false;$('collabShareCopy').textContent='複製';refreshCollabShares()
   }catch(error){emcUI.alert(`產生失敗：${error.message}`)}
   finally{button.disabled=false;button.textContent='產生連結'}
