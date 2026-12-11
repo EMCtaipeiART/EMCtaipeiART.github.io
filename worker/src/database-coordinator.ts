@@ -3368,7 +3368,8 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       let log = asRow(officeRaw.log), prevLog: unknown = officeRaw.prevLog;
       if (log.day !== day) { if (log.day) prevLog = log; log = { day, by: {} }; }
       const by = asRow(log.by), mine = asRow(by[name]);
-      by[name] = { ...mine, [kind]: (Number(mine[kind]) || 0) + 1 }; log.by = by;
+      const act = kind === 'feed' && (effect === 'food' || effect === 'water') ? effect : kind;   // 日記要分得出加飼料和換水
+      by[name] = { ...mine, [act]: (Number(mine[act]) || 0) + 1 }; log.by = by;
       officeRaw.poopAt = poopAt; officeRaw.bathAt = bathAt; officeRaw.log = log; officeRaw.prevLog = prevLog;
       if ((daily[kind] || 0) < rule.cap) { daily[kind] = (daily[kind] || 0) + 1; trust = Math.min(100, trust + rule.trust); belong += rule.belong; gained = true; }
       if (effect === 'food') bowlAt = now; else if (effect === 'water') waterAt = now;

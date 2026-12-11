@@ -496,7 +496,7 @@ button,summary,select,label[for],input[type=file],.cui-story,.mplay,.cp-story .t
   .hp-info{min-width:0;overflow:hidden}
   .hp-name,.hp-st{max-width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
-</style><link rel="stylesheet" href="gameui.css?v=20261211r"></head><body>
+</style><link rel="stylesheet" href="gameui.css?v=20261211t"></head><body>
 <script>if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed')</script>
 <div id="title">
   <div class="t-inner">
@@ -4520,7 +4520,7 @@ function catRender(){
     '<button type="button" data-a="company">' + (catCompany ? '陪伴中 ' + Math.floor(catCompany.t) + '/20' : '安靜陪伴') + '</button>' +
     (DOG ? '<button type="button" data-a="paw">握手</button><button type="button" data-a="spin">轉圈圈</button><button type="button" data-a="walkies">跟我散步</button>' : '<button type="button" data-a="butt">拍屁屁</button>') + '<button type="button" data-a="bath"' + (catBathLeft() > 0 ? ' class="no"' : '') + '>' + (catBathLeft() > 0 ? '洗澡(' + catBathLeft() + '天後)' : '洗澡') + '</button></div>' +
     (catPoopOut() ? '<button type="button" class="cat-clean">清便便</button>' : '') +
-    '<details class="cat-fold" data-k="diary"' + (petFold.diary ? ' open' : '') + '><summary>寵物日記</summary>' + (d => '<div class="cat-diary"><b>' + d.when + '</b>' + d.text.map(t => '<p>' + catEsc(t) + '</p>').join('') + '</div>')(catDiary()) + '</details>' +
+    '<details class="cat-fold" data-k="diary"' + (petFold.diary ? ' open' : '') + '><summary>寵物日記</summary>' + (d => '<div class="cat-diary"><b>' + d.when + '</b>' + d.text.map(t => '<p>' + catEsc(t) + '</p>').join('') + (d.list.length ? '<ul>' + d.list.map(o => '<li><b>' + catEsc(o.name) + '</b>：' + o.did + '</li>').join('') + '</ul>' : '') + '</div>')(catDiary()) + '</details>' +
     '<details class="cat-fold" data-k="shop"' + (petFold.shop ? ' open' : '') + '><summary>打扮（用平台幣，大家都看得到）</summary>' + petShopHtml(catOffice.wear) + '</details>' +
     catNameHtml() +
     '<p class="fr-note">今天還能增加：點心 ' + left('treat') + '　' + (DOG ? '丟球 ' : '逗貓 ') + left('play') + '　摸摸 ' + left('pet') + '　陪伴 ' + left('company') + '　餵食 ' + left('feed') + '。' + (DOG ? '狗' : '貓') + '太久沒人照顧，信任度和歸屬感會慢慢下降（週末不算）。' + (catCloudOk === false ? '（雲端存檔尚未啟用，先暫存在這台電腦）' : '') + '</p>';
@@ -4539,7 +4539,7 @@ function catCare(kind, effect){   // 一次有效互動：每天前幾次增加�
   if (n < g.cap) { catState.daily[kind] = n + 1; catState.trust = Math.min(100, catState.trust + g.trust); catOffice.belong += g.belong; gained = true; stat.pet = (stat.pet || 0) + 1; saveStat(); }
   if (effect === 'food') catOffice.bowlAt = Date.now(); if (kind === 'clean') catOffice.poopAt = 0; if (kind === 'bath') catOffice.bathAt = Date.now();
   if (effect === 'food' && !catOffice.poopAt) catOffice.poopAt = Date.now() + 30 * 60000;
-  { const day = catDay(); if (!catOffice.log || catOffice.log.day !== day) { if (catOffice.log) catOffice.prevLog = catOffice.log; catOffice.log = {day, by:{}}; } const me = catOffice.log.by[meName()] || (catOffice.log.by[meName()] = {}); me[kind] = (me[kind] | 0) + 1; }
+  { const day = catDay(); if (!catOffice.log || catOffice.log.day !== day) { if (catOffice.log) catOffice.prevLog = catOffice.log; catOffice.log = {day, by:{}}; } const me = catOffice.log.by[meName()] || (catOffice.log.by[meName()] = {}); const act = kind === 'feed' && effect ? effect : kind; me[act] = (me[act] | 0) + 1; }
   if (effect === 'water') catOffice.waterAt = Date.now();
   catSave(); catCheckLevel(); catCloud('care', kind, effect); catRender(); return gained;
 }
@@ -4690,6 +4690,8 @@ function catDiary(){
   if (!names.length) lines.push(DOG ? pick(['今天都沒有人理我。我在門口等了好久。', '我把球放在大家看得到的地方了。沒有人撿。']) : pick(['今天沒有人打擾我。很好。（有一點點無聊）', '本喵今天自己睡了一整天。人類是不是很忙。']));
   const fav = names.slice().sort((a, b) => Object.values(by[b]).reduce((t, v) => t + v, 0) - Object.values(by[a]).reduce((t, v) => t + v, 0))[0];
   if (fav) lines.push(DOG ? pick(['今天最喜歡 ' + fav + '！最喜歡！', fav + ' 一直陪我，我決定跟定這個人了。']) : pick([fav + ' 今天一直來煩我。勉強給過。', '觀察紀錄：' + fav + ' 很需要我。']));
+  if (sum('food')) lines.push(DOG ? top('food') + ' 幫我加飯！我吃得超香。' : top('food') + ' 補了飼料。這是應該的。');
+  if (sum('water')) lines.push(DOG ? top('water') + ' 幫我換了水，咕嚕咕嚕。' : top('water') + ' 換了水，勉強可以喝。');
   if (sum('treat')) lines.push(DOG ? top('treat') + ' 給的點心超好吃，我可以再吃一百個。' : top('treat') + ' 上貢了點心，這次先收下。');
   if (sum('play')) lines.push(DOG ? '球丟出去，我撿回來，球又丟出去。這是世界上最棒的工作。' : '那根羽毛很可惡。下次我一定一次抓到。');
   if (sum('bath')) lines.push(DOG ? top('bath') + ' 幫我洗澡，我甩了他一身水，開心。' : top('bath') + ' 把我弄濕了。這筆帳我記下了。');
@@ -4697,7 +4699,9 @@ function catDiary(){
   if (petSky.kind === 'rain' || petSky.kind === 'storm') lines.push(DOG ? '外面在下雨，散步取消，心碎。' : '下雨天適合睡覺。晴天也適合。');
   else if (petSky.kind === 'sunny') lines.push(DOG ? '太陽好大！誰要帶我去跑步！' : '窗邊那塊太陽是我的。');
   if (!catBowlFull()) lines.push(DOG ? '碗是空的。我盯著它看很久了。' : '碗．是．空．的。');
-  return {when:log ? '今天' : last ? last.day.slice(5).replace('-', '/') : '今天', text:lines.slice(0, 3)};
+  const LABEL = {food:'加飼料', water:'換水', feed:'餵食', pet:'摸摸', treat:'餵點心', play:DOG ? '丟球' : '逗貓棒', company:'陪伴', clean:'清便便', bath:'洗澡', gift:'收到牠的禮物'};
+  const list = names.map(n => ({name:n, did:Object.keys(LABEL).filter(k => by[n][k]).map(k => LABEL[k] + (by[n][k] > 1 ? '×' + by[n][k] : '')).join('、')})).filter(o => o.did);
+  return {when:log ? '今天' : last ? last.day.slice(5).replace('-', '/') : '今天', list, text:lines.slice(0, 4)};
 }
 // ---- 心情：天氣＋有沒有吃飽喝足＋今天有沒有人陪 ----
 function catMood(){
