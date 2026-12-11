@@ -172,6 +172,9 @@
 .collab-work-cases span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.collab-work-cases small{color:var(--muted)}
 .collab-work-close{position:absolute;top:12px;right:12px;width:32px;height:32px;border:0;border-radius:50%;background:color-mix(in srgb,var(--muted) 16%,transparent);color:inherit;font-size:18px;cursor:pointer;z-index:2}
 @media(max-width:760px){.collab-work{width:calc(100vw - 16px);height:calc(100dvh - 16px)}.collab-work[open]{grid-template-columns:minmax(0,1fr);grid-template-rows:55% minmax(0,1fr)}.collab-work-strip button{flex-basis:52px;height:52px}}
+.collab-pick{cursor:pointer}.collab-pick button{border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.collab-pick:hover td{background:color-mix(in srgb,var(--c) 10%,transparent)}.collab-pick[aria-selected="true"] td{background:color-mix(in srgb,var(--c) 22%,transparent);font-weight:900}
+.collab-project-row[hidden]{display:none}
 </style>
 <style>
 :root{--side:224px;--top:68px;--card-radius:8px}
@@ -1583,8 +1586,8 @@ function fillCollabClient(el){
   body.innerHTML=collabViewerFirst(collabGrouped(client.rows,r=>r['設計負責人'])).map(d=>{
     const projects=collabGrouped(d.rows,r=>`${r['專案名稱']}\u0000${collabOwner(r)}`);
     projects.forEach(p=>{p.first=p.rows.map(r=>normDate(r['開始日期'])).filter(Boolean).sort((a,b)=>a-b)[0]||null});projects.sort((a,b)=>(b.first||0)-(a.first||0));
-    const lines=projects.map(p=>{const [project,owner]=p.name.split('\u0000'),revisions=p.rows.reduce((n,r)=>n+(Number(r['修改次數'])||0),0),first=p.first;const at=collabProjects.push({client:client.name,project,owner,designer:d.name,rows:p.rows})-1,hasWork=p.rows.some(r=>collabImages.has(String(r['案件編號']||'').trim()));return `<tr class="collab-project-row" data-collab-project="${at}"><td><button type="button" class="collab-link">${escapeHtml(project||'未填專案')}</button>${hasWork?'<span class="collab-has-work">有圖</span>':''}</td><td>${escapeHtml(owner)}</td><td>${p.cases}</td><td>${collabNum(p.qty)}</td><td class="total">${collabNum(p.score)}</td><td class="${revisions?'':'zero'}">${revisions}</td><td>${first?`${first.getFullYear()}/${String(first.getMonth()+1).padStart(2,'0')}/${String(first.getDate()).padStart(2,'0')}`:'—'}</td></tr>`}).join('');
-    return `<section class="collab-designer" style="--c:${collabColor(d.name)}"><div class="collab-designer-head">${escapeHtml(d.name)}　${collabNum(d.score)} 分<span>${d.cases} 件・數量 ${collabNum(d.qty)}</span></div><table class="collab-mini"><thead><tr><th>配合企劃</th><th>案數</th><th>分數</th></tr></thead><tbody>${collabGrouped(d.rows,collabOwner).map(o=>`<tr><td>${escapeHtml(o.name)}</td><td>${o.cases}</td><td><b>${collabNum(o.score)}</b></td></tr>`).join('')}</tbody></table><details class="collab-projects"><summary>專案明細（${projects.length} 個）</summary><div class="collab-table-wrap"><table class="collab-table"><thead><tr><th>專案名稱</th><th>企劃</th><th>案數</th><th>數量</th><th>分數</th><th>修改</th><th>最早開始</th></tr></thead><tbody>${lines}</tbody></table></div></details></section>`
+    const lines=projects.map(p=>{const [project,owner]=p.name.split('\u0000'),revisions=p.rows.reduce((n,r)=>n+(Number(r['修改次數'])||0),0),first=p.first;const at=collabProjects.push({client:client.name,project,owner,designer:d.name,rows:p.rows})-1,hasWork=p.rows.some(r=>collabImages.has(String(r['案件編號']||'').trim()));return `<tr class="collab-project-row" data-collab-project="${at}" data-owner="${escapeHtml(owner)}"><td><button type="button" class="collab-link">${escapeHtml(project||'未填專案')}</button>${hasWork?'<span class="collab-has-work">有圖</span>':''}</td><td>${escapeHtml(owner)}</td><td>${p.cases}</td><td>${collabNum(p.qty)}</td><td class="total">${collabNum(p.score)}</td><td class="${revisions?'':'zero'}">${revisions}</td><td>${first?`${first.getFullYear()}/${String(first.getMonth()+1).padStart(2,'0')}/${String(first.getDate()).padStart(2,'0')}`:'—'}</td></tr>`}).join('');
+    return `<section class="collab-designer" style="--c:${collabColor(d.name)}"><div class="collab-designer-head">${escapeHtml(d.name)}　${collabNum(d.score)} 分<span>${d.cases} 件・數量 ${collabNum(d.qty)}</span></div><table class="collab-mini"><thead><tr><th>配合企劃</th><th>案數</th><th>分數</th></tr></thead><tbody>${collabGrouped(d.rows,collabOwner).map(o=>`<tr class="collab-pick" data-collab-owner="${escapeHtml(o.name)}" aria-selected="false" title="只看與 ${escapeHtml(o.name)} 配合的專案"><td><button type="button">${escapeHtml(o.name)}</button></td><td>${o.cases}</td><td><b>${collabNum(o.score)}</b></td></tr>`).join('')}</tbody></table><details class="collab-projects"><summary>專案明細（${projects.length} 個）</summary><div class="collab-table-wrap"><table class="collab-table"><thead><tr><th>專案名稱</th><th>企劃</th><th>案數</th><th>數量</th><th>分數</th><th>修改</th><th>最早開始</th></tr></thead><tbody>${lines}</tbody></table></div></details></section>`
   }).join('')
 }
 $('collabRangeControls').addEventListener('click',event=>{const button=event.target.closest('[data-range]');if(!button)return;collabRange=button.dataset.range;try{localStorage.setItem('designDashboardCollabRange',collabRange)}catch(error){}if(raw.length)renderCollabPage(+$('yearFilter').value,+$('monthFilter').value,$('designerFilter').value)});
@@ -1657,6 +1660,28 @@ $('collabWorkDialog').addEventListener('keydown',event=>{if(event.key==='ArrowLe
 let collabTouchX=null;
 $('collabWorkStage').addEventListener('touchstart',event=>{collabTouchX=event.touches[0].clientX},{passive:true});
 $('collabWorkStage').addEventListener('touchend',event=>{if(collabTouchX===null)return;const moved=event.changedTouches[0].clientX-collabTouchX;collabTouchX=null;if(Math.abs(moved)>50)stepCollabWork(moved<0?1:-1)},{passive:true});
+/* 點配合企劃：該設計師的專案明細只顯示和這位企劃配合的；點別處解除 */
+function clearCollabPick(){
+  document.querySelectorAll('#collabDetails .collab-designer.is-picked').forEach(card=>{
+    card.classList.remove('is-picked');
+    card.querySelectorAll('.collab-pick').forEach(row=>row.setAttribute('aria-selected','false'));
+    const rows=card.querySelectorAll('.collab-project-row');rows.forEach(row=>row.hidden=false);
+    card.querySelector('.collab-projects>summary').textContent=`專案明細（${rows.length} 個）`
+  })
+}
+document.addEventListener('click',event=>{
+  const pick=event.target.closest('#collabDetails .collab-pick');
+  if(pick){
+    const card=pick.closest('.collab-designer'),owner=pick.dataset.collabOwner,again=pick.getAttribute('aria-selected')==='true';
+    clearCollabPick();if(again)return;
+    card.classList.add('is-picked');pick.setAttribute('aria-selected','true');
+    let shown=0;card.querySelectorAll('.collab-project-row').forEach(row=>{row.hidden=row.dataset.owner!==owner;if(!row.hidden)shown++});
+    const details=card.querySelector('.collab-projects');details.open=true;details.querySelector('summary').textContent=`專案明細（${owner}・${shown} 個）`;
+    return
+  }
+  /* 在專案明細裡操作、或看作品視窗時保留選取 */
+  if(!event.target.closest('.collab-projects,#collabWorkDialog'))clearCollabPick()
+});
 function refreshQuarterView(y,designer,{full=false}={}){
   saveViewState();
   if(full)renderAnalysisQuarter(y,designer);else renderAnalysisQuarterDetail(y,designer);
