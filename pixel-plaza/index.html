@@ -4620,8 +4620,8 @@ async function catShop(item){
 }
 let catWorn = '', catWornMeshes = [];
 function catDressSync(){
-  // 聖誕節當天（12/24、12/25）只穿聖誕裝；其他日子有戴配件就蓋過聖誕裝，沒配件時聖誕佈置期間穿聖誕裝
-  const w = catOffice.wear || {}, day = /-12-2[45]$/.test(catDay()), acc = !day && (w.head || w.neck), xmas = !acc && (day || XMAS_ON), key = acc ? (w.head || '') + '|' + (w.neck || '') : xmas ? 'xmas' : '';
+  // 聖誕週（12/21～12/25）只穿聖誕裝；其他日子有戴配件就蓋過聖誕裝，沒配件時聖誕佈置期間穿聖誕裝
+  const w = catOffice.wear || {}, day = /-12-2[1-5]$/.test(catDay()), acc = !day && (w.head || w.neck), xmas = !acc && (day || XMAS_ON), key = acc ? (w.head || '') + '|' + (w.neck || '') : xmas ? 'xmas' : '';
   if (key === catWorn || !catParts || !catParts.m3d || !catParts.dressReady) return;
   catWorn = key; catWornMeshes.forEach(m => { m.removeFromParent(); m.geometry.dispose(); }); catWornMeshes = [];
   if (key) try { catWornMeshes = dressPet(DEF.id, catParts.m3d.group, HULL_LAYER, acc ? w : undefined) || []; catWornMeshes.forEach(m => { m.userData.pickRoot = catG; }); } catch (e) { console.warn('寵物配件失敗', DEF.id, e); }
