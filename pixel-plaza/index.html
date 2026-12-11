@@ -4288,6 +4288,8 @@ function catBeside(pp){
 function catGo(pts, speed, then){ const here = catG.position; const route = catRoute({x:here.x, z:here.z}, pts); catLocal = {mode:'go', path:route.pts.slice(1), speed, then, t:performance.now()}; }
 function catLocalStart(mode, dur, extra){ catLocal = Object.assign({mode, until:performance.now() + dur * 1000, t0:performance.now(), a:0}, extra || {}); }
 function catReturn(){ const b = catAt(syncNow()); const here = catG.position; const route = catRoute({x:here.x, z:here.z}, [{x:b.x, z:b.z}]); catLocal = {mode:'return', path:route.pts.slice(1), speed:2.4, tries:0}; }
+// 黏著人搖的動作（stick）：人走開才回去
+const catLeft = (L, pp) => L.stick && (!pp || Math.hypot(pp.x - catG.position.x, pp.z - catG.position.z) > 3.5);
 function catStep(dt, now){   // 回傳這一格的位置與姿勢（本機覆蓋時）
   const L = catLocal, pos = catG.position; let pose = 'stand', y = 0, face = catG.rotation.y;
   const walkTo = () => { const wp = L.path[0]; if (!wp) return true; const dx = wp.x - pos.x, dz = wp.z - pos.z, d = Math.hypot(dx, dz); if (d < .15) { L.path.shift(); return !L.path.length; } const s = Math.min(d, L.speed * dt); pos.x += dx / d * s; pos.z += dz / d * s; face = Math.atan2(dx, dz); pose = L.speed > 5 ? 'run' : 'walk'; return false; };
@@ -4311,7 +4313,7 @@ function catStep(dt, now){   // 回傳這一格的位置與姿勢（本機覆蓋
   if (L.mode === 'front') {   // 停在人面前左右搖
     if (!L.c) L.c = {x:pos.x, z:pos.z};
     if (pp) { face = Math.atan2(pp.x - pos.x, pp.z - pos.z); const sway = Math.sin(el * 5) * (DOG ? .05 : .14); pos.x = L.c.x + Math.cos(face) * sway; pos.z = L.c.z - Math.sin(face) * sway; face += Math.sin(el * 5) * (DOG ? .1 : .28); }
-    if (now > L.until) catReturn(); return {pose:'wag', y:0, face};
+    if (now > L.until || catLeft(L, pp)) catReturn(); return {pose:'wag', y:0, face};
   }
   if (L.mode === 'rub') {   // 繞著腳邊八字形蹭
     L.a += dt * 2.4; if (!L.c) L.c = {x:pos.x, z:pos.z}; pos.x = L.c.x + Math.sin(L.a) * .28; pos.z = L.c.z + Math.sin(L.a * 2) * .16; face = (pp ? Math.atan2(pp.x - pos.x, pp.z - pos.z) : face) + Math.sin(L.a * 2) * .5;
@@ -4378,7 +4380,7 @@ function catStep(dt, now){   // 回傳這一格的位置與姿勢（本機覆蓋
     if (pp) face = Math.atan2(pp.x - pos.x, pp.z - pos.z);
     if (L.mode === 'spin') face = el * 9;
     if (L.mode === 'butt' && pp) face += Math.PI;   // 屁股朝你
-    if (now > L.until) catReturn();
+    if (now > L.until || catLeft(L, pp)) catReturn();
     return {pose:L.mode === 'spin' ? 'walk' : L.mode === 'butt' ? 'crouch' : L.mode, y:L.mode === 'spin' ? Math.abs(Math.sin(el * 8)) * .15 : 0, face:L.mode === 'butt' ? face + Math.sin(el * 14) * .12 : face};
   }
   if (L.mode === 'bath') {   // 前 3 秒搓泡泡；狗接著大甩水，貓接著落跑
@@ -4448,7 +4450,7 @@ function catWelcome(pp){
   catHeld = '♥'; setTimeout(() => { catHeld = ''; }, 6500);
   if (DOG) { catGo([catBeside(pp)], CAT.run * .8, () => { catLocalStart('circle', 4.6, {a:Math.atan2(catG.position.x - pp.x, catG.position.z - pp.z)}); catSay('你回來了！', '#ffd23f'); }); return; }
   let cx = camera.position.x - pp.x, cz = camera.position.z - pp.z; const n = Math.hypot(cx, cz) || 1, f = {x:pp.x + cx / n * 1.35, z:pp.z + cz / n * 1.35};
-  catGo([blocked(f.x, f.z) ? catBeside(pp) : f], CAT.run * .8, () => { catLocalStart('front', 5, {}); catSay('喵～', '#ff9ac4'); catHearts(4); });
+  catGo([blocked(f.x, f.z) ? catBeside(pp) : f], CAT.run * .8, () => { catLocalStart('front', 60, {stick:1}); catSay('喵～', '#ff9ac4'); catHearts(4); });
 }
 function catBallShow(){ if (!catBallShow.m) { const m = new THREE.Mesh(new THREE.SphereGeometry(.14, 14, 10), new THREE.MeshLambertMaterial({color:0xe8503a})); m.userData.noMask = true; scene.add(m); catBallShow.m = m; } catBallShow.m.visible = true; return catBallShow.m; }
 function catToyHide(){ if (catBallShow.m) catBallShow.m.visible = false; if (catToyShow.m) catToyShow.m.visible = false; if (catToyShow.s) catToyShow.s.visible = false; }
@@ -4564,7 +4566,7 @@ function catAct(a){
     catGo([catBeside(pp)], CAT.walk * 2.2, () => {
       if (a === 'paw') { catLocalStart('paw', 3, {}); catSay('握手！', '#ffd23f'); setTimeout(() => catHearts(3), 900); showQuote(CAT.name, trustLv() >= 1 ? '牠把前腳搭到你手上' : '牠歪頭想了一下，伸出前腳'); }
       else if (a === 'spin') { catLocalStart('spin', 2.4, {}); catSay('轉～', '#7fd0ff'); setTimeout(() => { catHearts(3); catSay('汪！', '#ffd23f'); }, 2000); showQuote(CAT.name, '牠原地轉了好幾圈，等你稱讚'); }
-      else { catLocalStart('butt', 3.4, {}); catSay('呼嚕～', '#ff9ac4'); catHearts(5); showQuote(CAT.name, '屁股越翹越高，呼嚕聲超大'); }
+      else { catLocalStart('butt', DOG ? 3.4 : 60, {stick:!DOG}); catSay('呼嚕～', '#ff9ac4'); catHearts(5); showQuote(CAT.name, '屁股越翹越高，呼嚕聲超大'); }
       catCare('pet');
     });
     return;
