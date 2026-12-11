@@ -1454,18 +1454,18 @@ function collabOwner(row){
   const names=[person['名字'],person['顯示名']].map(value=>String(value||'').trim()).filter(Boolean);
   return names.find(value=>/[\u4e00-\u9fff]/.test(value))||names[0]||text
 }
-/* 企劃名字 → 組別。依設定表的部門／組別；找不到的歸「其他組」，設計部／負責人／未填歸「非企劃負責人」。 */
+/* 企劃名字 → 組別。依設定表的部門／組別；找不到的、設計部／負責人、未填寫的都歸「其他」。 */
 function collabGroupOf(owner){
-  if(owner==='未填寫')return '非企劃負責人';
+  if(owner==='未填寫')return '其他';
   const row=collabPeople.get(collabPersonKey(owner));
-  if(DESIGNERS.some(name=>name.toLowerCase()===owner.toLowerCase()))return '非企劃負責人';
-  if(!row)return '其他組';
+  if(DESIGNERS.some(name=>name.toLowerCase()===owner.toLowerCase()))return '其他';
+  if(!row)return '其他';
   const department=String(row['部門']||'').trim(),team=String(row['組別']||'').trim();
-  if(/設計部|負責人|管理者/.test(department))return '非企劃負責人';
+  if(/設計部|負責人|管理者/.test(department))return '其他';
   if(department==='企劃部')return '企劃部';
-  return /組$/.test(team)?team:'其他組'
+  return /組$/.test(team)?team:'其他'
 }
-function collabGroupOrder(a,b){const rank=name=>name==='企劃部'?0:name==='其他組'?2:name==='非企劃負責人'?3:1;return rank(a)-rank(b)||a.localeCompare(b,'zh-Hant')}
+function collabGroupOrder(a,b){const rank=name=>name==='企劃部'?0:name==='其他'?2:1;return rank(a)-rank(b)||a.localeCompare(b,'zh-Hant')}
 function collabMonthList(year,month){
   if(collabRange==='year')return Array.from({length:12},(_,i)=>({y:year,m:i+1}));
   return Array.from({length:12},(_,i)=>{const d=new Date(year,month-12+i,1);return {y:d.getFullYear(),m:d.getMonth()+1}})
