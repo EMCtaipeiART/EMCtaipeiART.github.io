@@ -430,3 +430,57 @@ html.embed #gMenuBtn,html.embed #gMenu,html.embed #gMask,html.embed #gWipe{displ
 #hud .hp-avwrap:is(.fr9,.fr10){margin:12px 28px 16px 26px}
 .cp-av:is(.fr9,.fr10){margin:30px 38px 26px}
 @media (max-width:640px){#hud .hp-avwrap:is(.fr9,.fr10){margin:2px 18px 4px 16px}#hud .hp-avwrap:is(.fr9,.fr10) .hp-badge{bottom:-12px}.cp-av:is(.fr9,.fr10){margin:22px 27px 20px}}
+
+
+/* ===== 圖片外框的專屬動態特效（每個階段不一樣） =====
+   .halo＝只在外框圖案上流動的光（用外框圖當遮罩）；.rays／.orbit＝外框後方的光芒與波紋；i＝粒子 */
+:is(.hp-avwrap,.cp-av):is(.fr9,.fr10) .frfx .halo{display:none!important;position:absolute;inset:-46%;border-radius:0;-webkit-mask:var(--frimg) center/contain no-repeat;mask:var(--frimg) center/contain no-repeat;z-index:4;background-repeat:no-repeat;mix-blend-mode:screen;animation:none;opacity:1}
+:is(.hp-avwrap,.cp-av):is(.fr9,.fr10) .frfx :is(.rays,.orbit){z-index:1;-webkit-mask:radial-gradient(closest-side,transparent 52%,#000 62%,#000 78%,transparent 100%);mask:radial-gradient(closest-side,transparent 52%,#000 62%,#000 78%,transparent 100%)}
+:is(.hp-avwrap,.cp-av):is(.fr9,.fr10) .frfx i{z-index:5}
+/* 400 冰晶：冷光掃過、星芒一閃一閃 */
+:is(.hp-avwrap,.cp-av).fr9 .frfx .halo{display:block!important;background-image:linear-gradient(115deg,transparent 40%,#fff 50%,transparent 60%);background-size:300% 100%;animation:fxSweep 2.8s ease-in-out infinite}
+:is(.hp-avwrap,.cp-av).fr9 .frfx i{background:radial-gradient(circle,#fff 0 35%,#8fe4ff 60%,transparent 75%);clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);animation-name:fxTwinkle;width:17%;height:17%}
+/* 500 多元宇宙：彩虹流光、兩顆行星繞著轉 */
+:is(.hp-avwrap,.cp-av).fr10:not([class*=" fx"]) .frfx .halo{display:block!important;background:conic-gradient(from var(--fa),#ff3d7f,#ffe03d,#3dffa0,#3dc8ff,#b45cff,#ff3d7f);mix-blend-mode:overlay;animation:frSpin 3s linear infinite}
+:is(.hp-avwrap,.cp-av).fr10:not([class*=" fx"]) .frfx .planet{display:block!important;z-index:5}
+:is(.hp-avwrap,.cp-av).fr10:not([class*=" fx"]) .frfx .planet.b{display:block!important;z-index:5}
+:is(.hp-avwrap,.cp-av).fr10:not([class*=" fx"]) .frfx i{clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);animation-name:fxTwinkle;width:13%;height:13%}
+/* 600 熔岩：外框像火一樣閃動、火星往上竄 */
+:is(.hp-avwrap,.cp-av).fr10.fx1 .frfx::after{animation:fxFlame .55s steps(5) infinite alternate}
+:is(.hp-avwrap,.cp-av).fr10.fx1 .frfx .rays{display:block!important;inset:-52%;background:repeating-conic-gradient(from var(--fa),rgba(255,120,20,.95) 0 4deg,transparent 7deg 14deg,rgba(255,210,60,.8) 17deg,transparent 21deg 30deg);animation:frSpin 7s linear infinite,fxFlick .4s ease-in-out infinite alternate}
+:is(.hp-avwrap,.cp-av).fr10.fx1 .frfx i{background:radial-gradient(circle,#fff6c0 0 25%,#ff9a1f 50%,#ff3d12 68%,transparent 72%);clip-path:none;border-radius:50%;animation-name:fxEmber;width:12%;height:12%}
+/* 800 極光：青藍紫光帶在羽翼上流動、向外擴散的波紋 */
+:is(.hp-avwrap,.cp-av).fr10.fx2 .frfx .halo{display:block!important;background:conic-gradient(from var(--fa),#00ffb0,#00b4ff,#9a5cff,#00ffe0,#00ffb0);mix-blend-mode:overlay;animation:frSpin 2.2s linear infinite}
+:is(.hp-avwrap,.cp-av).fr10.fx2 .frfx .orbit{display:block!important;inset:-30%;background:none;border:3px solid #6fffd8;box-shadow:0 0 12px #3dffc0,inset 0 0 12px #3dc8ff;-webkit-mask:none;mask:none;animation:fxRipple 2.2s ease-out infinite}
+:is(.hp-avwrap,.cp-av).fr10.fx2 .frfx i{background:linear-gradient(transparent,#8affd8,#fff,#6fd0ff,transparent);clip-path:none;border-radius:50%;animation-name:fxRise;width:4%;height:22%}
+/* 1000 黃金帝王：背後金色太陽光芒旋轉、金屬反光掃過 */
+:is(.hp-avwrap,.cp-av).fr10.fx3 .frfx .rays{display:block!important;inset:-58%;background:repeating-conic-gradient(from var(--fa),rgba(255,226,90,.95) 0 6deg,transparent 8deg 20deg);animation:frSpin 10s linear infinite}
+:is(.hp-avwrap,.cp-av).fr10.fx3 .frfx .halo{display:block!important;background-image:linear-gradient(115deg,transparent 40%,#fffbe0 50%,transparent 60%);background-size:300% 100%;animation:fxSweep 1.9s ease-in-out infinite}
+:is(.hp-avwrap,.cp-av).fr10.fx3 .frfx i{background:radial-gradient(circle,#fff 0 30%,#ffe14d 58%,transparent 75%);clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);animation-name:fxTwinkle;width:20%;height:20%}
+/* 1250 櫻花星河：花瓣飄落 */
+:is(.hp-avwrap,.cp-av).fr10.fx4 .frfx .halo{display:block!important;background-image:linear-gradient(115deg,transparent 40%,#ffe4f3 50%,transparent 60%);background-size:300% 100%;animation:fxSweep 3.6s ease-in-out infinite}
+:is(.hp-avwrap,.cp-av).fr10.fx4 .frfx i{background:linear-gradient(135deg,#fff,#ffb3d9 45%,#ff6fb5);clip-path:none;border-radius:100% 0 100% 0;border:1px solid #fff;animation-name:fxPetal;animation-timing-function:linear;width:14%;height:14%}
+/* 1500 蒼穹聖光：聖光脈動、雙重光環擴散、白羽飄落 */
+:is(.hp-avwrap,.cp-av).fr10.fx5 .frfx .rays{display:block!important;inset:-60%;background:repeating-conic-gradient(from var(--fa),rgba(255,255,255,.95) 0 2deg,transparent 5deg 15deg,rgba(130,190,255,.85) 17deg,transparent 21deg 30deg);animation:frSpin 14s linear infinite,fxBreath 2.4s ease-in-out infinite}
+:is(.hp-avwrap,.cp-av).fr10.fx5 .frfx .orbit{display:block!important;inset:-30%;background:none;border:2px solid #fff;box-shadow:0 0 14px #8cc4ff,inset 0 0 14px #fff;-webkit-mask:none;mask:none;animation:fxRipple 2.8s ease-out infinite}
+:is(.hp-avwrap,.cp-av).fr10.fx5 .frfx .halo{display:block!important;background-image:linear-gradient(115deg,transparent 40%,#fff 50%,transparent 60%);background-size:300% 100%;animation:fxSweep 3s ease-in-out infinite}
+:is(.hp-avwrap,.cp-av).fr10.fx5 .frfx i{background:linear-gradient(90deg,transparent,#fff 45%,#bcdcff,transparent);clip-path:none;border-radius:100% 0 100% 0;animation-name:fxPetal;animation-timing-function:linear;width:9%;height:22%;filter:drop-shadow(0 0 3px #8cc4ff)}
+/* 2000 創世神：彩虹神光、彩虹流光、星爆向外噴、整個框呼吸 */
+:is(.hp-avwrap,.cp-av).fr10.fx6 .frfx .rays{display:block!important;inset:-70%;background:conic-gradient(from var(--fa),#ff6b8a,#ffe96b,#5ff0a0,#5ac8ff,#a78bfa,#ff7ad9,#ff6b8a);-webkit-mask:repeating-conic-gradient(from var(--fa),#000 0 5deg,transparent 9deg 18deg),radial-gradient(closest-side,transparent 45%,#000 55%,transparent 100%);-webkit-mask-composite:source-in;mask:repeating-conic-gradient(from var(--fa),#000 0 5deg,transparent 9deg 18deg),radial-gradient(closest-side,transparent 45%,#000 55%,transparent 100%);mask-composite:intersect;animation:frSpin 6s linear infinite}
+:is(.hp-avwrap,.cp-av).fr10.fx6 .frfx .halo{display:block!important;background:conic-gradient(from var(--fa),#fff,#ff5fc8,#fff,#3dd6ff,#fff,#ffe03d,#fff);mix-blend-mode:overlay;animation:frSpin 1.4s linear infinite}
+:is(.hp-avwrap,.cp-av).fr10.fx6 .frfx .orbit{display:block!important;inset:-34%;background:none;border:3px solid #fff;box-shadow:0 0 16px #ff9ae0,inset 0 0 16px #7fe6ff;-webkit-mask:none;mask:none;animation:fxRipple 1.8s ease-out infinite}
+:is(.hp-avwrap,.cp-av).fr10.fx6 .frfx::after{animation:fxPulse 1.8s ease-in-out infinite}
+:is(.hp-avwrap,.cp-av).fr10.fx6 .frfx i{clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);animation-name:fxBurst;width:19%;height:19%}
+@keyframes fxSweep{0%{background-position:100% 0}60%,100%{background-position:0 0}}
+@keyframes fxTwinkle{0%,100%{opacity:0;transform:scale(.2) rotate(0)}50%{opacity:1;transform:scale(1.15) rotate(45deg)}}
+@keyframes fxFlame{0%{filter:drop-shadow(0 0 3px #ffb21f) brightness(1);transform:scale(1)}100%{filter:drop-shadow(0 -3px 9px #ff4a12) brightness(1.18);transform:scale(1.025,1.04)}}
+@keyframes fxFlick{from{opacity:.45}to{opacity:1}}
+@keyframes fxEmber{0%{opacity:0;transform:translate(0,0) scale(1.1)}15%{opacity:1}60%{transform:translate(8px,-38px) scale(.8)}100%{opacity:0;transform:translate(-5px,-70px) scale(.2)}}
+@keyframes fxRise{0%{opacity:0;transform:translateY(8px) scaleY(.4)}40%{opacity:1}100%{opacity:0;transform:translateY(-52px) scaleY(1.2)}}
+@keyframes fxRipple{0%{opacity:.95;transform:scale(.72)}100%{opacity:0;transform:scale(1.25)}}
+@keyframes fxPetal{0%{opacity:0;transform:translate(0,-80px) rotate(0)}15%{opacity:1}50%{transform:translate(14px,-40px) rotate(170deg)}85%{opacity:1}100%{opacity:0;transform:translate(-8px,14px) rotate(340deg)}}
+@keyframes fxBreath{0%,100%{opacity:.45}50%{opacity:1}}
+@keyframes fxPulse{0%,100%{transform:scale(1);filter:drop-shadow(0 0 4px #fff)}50%{transform:scale(1.045);filter:drop-shadow(0 0 11px #ffb0ee) brightness(1.1)}}
+@keyframes fxBurst{0%{opacity:0;transform:translate(0,0) scale(.2)}35%{opacity:1;transform:translate(0,-18px) scale(1.2) rotate(60deg)}100%{opacity:0;transform:translate(0,-46px) scale(.3) rotate(180deg)}}
+@media (prefers-reduced-motion:reduce){.frfx::after,.frfx .halo{animation:none!important}.frfx .halo{display:none!important}}
+:is(.hp-avwrap,.cp-av).fr10.fx6 .frfx .halo{opacity:.55}:is(.hp-avwrap,.cp-av).fr10.fx6 .frfx .rays{opacity:.8}
