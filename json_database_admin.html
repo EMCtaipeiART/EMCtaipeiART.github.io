@@ -160,15 +160,27 @@
     .mod-empty-history{padding:14px;border:1px dashed var(--line);border-radius:8px;color:var(--muted);text-align:center;font-size:11.5px}
     @media(max-width:640px){.mod-round{grid-template-columns:26px 1fr}.mod-round-dot{width:26px;height:26px;font-size:10.5px}.mod-round::before{left:12px}}
 
-    /* Kanban (bug reports) */
-    .kanban{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);gap:12px;overflow-x:auto;padding-bottom:6px}
-    .kanban-col{background:var(--soft);border-radius:9px;padding:11px}
-    .kanban-col h4{margin:0 0 9px;font-size:12.5px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
-    .kanban-col h4 span{color:var(--muted);font-weight:700;background:#fff;border-radius:999px;padding:1px 8px;font-size:11px}
-    .kanban-card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:11px;margin-bottom:9px;font-size:12px}
-    .kanban-card b{display:block;margin-bottom:3px;font-weight:600}
-    .kanban-card p{margin:6px 0}
-    .kanban-card .meta{color:var(--muted);font-size:11px}
+    /* Bug reports */
+    .bug-list{display:grid;gap:12px;max-width:880px}
+    .bug-filters{display:flex;flex-wrap:wrap;gap:7px}
+    .bug-filters button{border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);padding:7px 14px;font-size:13px;font-weight:600;cursor:pointer}
+    .bug-filters button.active{background:var(--green);border-color:var(--green);color:#fff}
+    .bug-filters button span{margin-left:6px;opacity:.7}
+    .bug-card{background:#fff;border:1px solid var(--line);border-left:4px solid var(--bug-color,#999);border-radius:10px;padding:15px 17px;display:grid;gap:11px;box-shadow:var(--shadow)}
+    .bug-card[data-status="回報中"]{--bug-color:#d9534f}.bug-card[data-status="評估中"]{--bug-color:#d99a1c}.bug-card[data-status="處理中"]{--bug-color:#3b74d6}.bug-card[data-status="已完成"]{--bug-color:#1c9a52}.bug-card[data-status="已否決"]{--bug-color:#9aa39f}
+    .bug-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .bug-head b{font-size:14px}.bug-head time{color:var(--muted);font-size:12px}
+    .bug-head select{margin-left:auto;height:32px;border:1px solid var(--bug-color,var(--line));border-radius:7px;background:#fff;color:var(--ink);padding:0 8px;font-size:12.5px;font-weight:700}
+    .bug-text{margin:0;font-size:14px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+    .bug-suggest{margin:0;background:var(--soft);border-radius:8px;padding:9px 12px;font-size:13px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+    .bug-reply{background:var(--green2);border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+    .bug-reply small{display:block;color:var(--muted);font-size:11.5px;font-weight:700;margin-bottom:3px}
+    .bug-reply-form{display:grid;gap:8px}
+    .bug-reply-form textarea{width:100%;min-height:84px;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:inherit;font-size:13.5px;line-height:1.6;resize:vertical;color:var(--ink);background:#fff}
+    .bug-reply-form div{display:flex;gap:8px;justify-content:flex-end;align-items:center}
+    .bug-reply-form small{margin-right:auto;color:var(--muted);font-size:11.5px}
+    .bug-actions{display:flex;gap:8px;flex-wrap:wrap}
+    .bug-actions .delete{margin-left:auto}
 
     /* Reels */
     .reel-media{width:100%;max-width:220px;border-radius:9px;overflow:hidden;background:#111;margin-bottom:10px}
@@ -658,14 +670,48 @@
         </article>`;
       }).join('')}</div>`;
     }
+    let bugFilter='待處理';const bugDrafts=new Map();
+    const BUG_OPEN_STATUSES=['回報中','評估中','處理中'];
+    function bugStatusOf(row){const status=String(row['狀態']||'').trim();return BUG_STATUSES.includes(status)?status:'回報中'}
+    function bugCardHtml(row){
+      const key=rowKeyFor(row),status=bugStatusOf(row),reply=String(row['管理者回覆']||''),writing=bugDrafts.has(key);
+      return `<article class="bug-card" data-key="${esc(key)}" data-status="${status}">
+        <div class="bug-head"><b>${esc(row['姓名']||'未登入')}</b><time>${esc(row['時間'])}</time><select data-bug-status aria-label="處理狀態">${BUG_STATUSES.map(item=>`<option ${item===status?'selected':''}>${item}</option>`).join('')}</select></div>
+        <p class="bug-text">${esc(row['內容'])}</p>
+        ${row['修改建議']?`<p class="bug-suggest">建議：${esc(row['修改建議'])}</p>`:''}
+        ${writing?`<div class="bug-reply-form"><textarea data-bug-draft maxlength="500" placeholder="輸入回覆內容，回報人看得到">${esc(bugDrafts.get(key))}</textarea><div><small>最多 500 字</small><button class="btn" type="button" data-bug-cancel>取消</button><button class="btn primary" type="button" data-bug-send>送出回覆</button></div></div>`
+          :reply?`<div class="bug-reply"><small>管理者回覆　${esc(row['回覆時間']||'')}</small>${esc(reply)}</div>`:''}
+        <div class="bug-actions">${writing?'':`<button class="btn${reply?'':' primary'}" type="button" data-bug-reply>${reply?'修改回覆':'回覆'}</button>${reply?'<button class="btn" type="button" data-bug-reply-clear>刪除回覆</button>':''}`}<button class="btn" type="button" data-edit>編輯內容</button><button class="btn danger delete" type="button" data-delete>刪除回報</button></div>
+      </article>`;
+    }
     function bugBoardHtml(rows){
       if(!rows.length)return '<div class="notice">沒有符合條件的資料</div>';
-      const columns=new Map(BUG_STATUSES.map(status=>[status,[]]));columns.set('其他',[]);
-      for(const row of rows){const status=row['狀態']||'';(columns.has(status)?columns.get(status):columns.get('其他')).push(row)}
-      return `<div class="kanban">${[...columns.entries()].filter(([status,items])=>items.length||status!=='其他').map(([status,items])=>`
-        <div class="kanban-col"><h4>${esc(status)}<span>${items.length}</span></h4>
-          ${items.map(row=>`<div class="kanban-card" data-key="${esc(rowKeyFor(row))}"><b>${esc(row['姓名'])}</b><span class="meta">${esc(row['時間'])}</span><p>${esc(row['內容'])}</p>${row['修改建議']?`<p class="quote-line">建議：${esc(row['修改建議'])}</p>`:''}<div class="meta">狀態更新：${esc(row['狀態更改時間']||'—')}</div>${actionButtons()}</div>`).join('')}
-        </div>`).join('')}</div>`;
+      const match=(row,filter)=>filter==='全部'||(filter==='待處理'?BUG_OPEN_STATUSES.includes(bugStatusOf(row)):bugStatusOf(row)===filter);
+      const list=rows.filter(row=>match(row,bugFilter)).sort((a,b)=>String(b['時間']||'').localeCompare(String(a['時間']||''))||Number(b._rowNumber)-Number(a._rowNumber));
+      return `<div class="bug-list"><div class="bug-filters">${['待處理',...BUG_STATUSES,'全部'].map(filter=>`<button type="button" class="${filter===bugFilter?'active':''}" data-bug-filter="${filter}">${filter}<span>${rows.filter(row=>match(row,filter)).length}</span></button>`).join('')}</div>${list.length?list.map(bugCardHtml).join(''):'<div class="notice">這個分類目前沒有回報</div>'}</div>`;
+    }
+    function writeBugReport(row,action,payload,changes,done){
+      const previous=Object.fromEntries(Object.keys(changes).map(name=>[name,row[name]])),rowNumber=Number(row._rowNumber);
+      Object.assign(row,changes);repaintCurrentTable();note('儲存中…');
+      enqueueAdminWrite(async()=>{
+        try{
+          const body={...payload,rowNumber},data=APPS_SCRIPT_MODE?await appsScriptRequest(action,body):await request('',{method:'POST',body:JSON.stringify({action,...body})});
+          if(!APPS_SCRIPT_MODE)publishDatabaseRefresh(action,data);
+          const cached=directDatabase?.tables?.bug_report?.rows?.[rowNumber-2];if(cached)Object.assign(cached,changes);
+          if(data?.jsonRevision){appliedRevision=Math.max(appliedRevision,Number(data.jsonRevision)||0);$('revision').textContent=String(data.jsonRevision)}
+          note(done,'ok');
+        }catch(error){Object.assign(row,previous);if(action==='replyIssueReport'&&payload.reply)bugDrafts.set(rowKeyFor(row),payload.reply);repaintCurrentTable();note(`儲存失敗，已還原：${error.message}`,'error')}
+      });
+    }
+    function bugTimeNow(){return new Date().toLocaleString('sv-SE',{timeZone:'Asia/Taipei'}).slice(0,16)}
+    async function handleBugClick(event,row){
+      const key=rowKeyFor(row),hit=selector=>event.target.closest(selector);
+      if(hit('[data-bug-reply]')){bugDrafts.set(key,String(row['管理者回覆']||''));repaintCurrentTable();$('view').querySelector(`[data-key="${CSS.escape(key)}"] [data-bug-draft]`)?.focus();return}
+      if(hit('[data-bug-cancel]')){bugDrafts.delete(key);repaintCurrentTable();return}
+      if(hit('[data-bug-send]')){const reply=String(bugDrafts.get(key)||'').trim();if(!reply){note('請先輸入回覆內容','error');return}bugDrafts.delete(key);writeBugReport(row,'replyIssueReport',{reply},{'管理者回覆':reply,'回覆時間':bugTimeNow()},'回覆已送出。');return}
+      if(hit('[data-bug-reply-clear]')){if(await emcUI.confirm('確定刪除這則回覆？回報本身會保留。',{danger:true,okText:'刪除回覆'}))writeBugReport(row,'replyIssueReport',{reply:''},{'管理者回覆':'','回覆時間':''},'回覆已刪除。');return}
+      // 刪除後後面幾筆的列號會往前遞補，重新讀取一次，避免下一個回覆寫到別筆。
+      if(hit('[data-delete]')){await deleteRow(row);bugDrafts.clear();await loadMetadata({fresh:true})}
     }
 
     function permissionCheckbox(key,label,checked,type,disabled=false){return `<label class="permission-check"><input type="checkbox" data-permission-${type}="${esc(key)}" ${checked?'checked':''} ${disabled?'disabled':''}><span>${esc(label)}</span></label>`}
@@ -2089,6 +2135,7 @@
       }
       const container=event.target.closest('[data-key]');if(!container)return;
       const row=rowsByKey.get(container.dataset.key);if(!row)return;
+      if(tableName==='bug_report'&&event.target.closest('[data-bug-reply],[data-bug-cancel],[data-bug-send],[data-bug-reply-clear],[data-delete]')){handleBugClick(event,row);return}
       const announcementToggle=event.target.closest('[data-announcement-toggle]');if(announcementToggle){toggleSystemAnnouncement(row,announcementToggle);return}
       if(event.target.closest('[data-weight-save]')){saveInlineWeight(row,container);return}
       if(event.target.closest('[data-edit]'))openEditor(row);
@@ -2096,6 +2143,9 @@
     });
     $('view').addEventListener('change',event=>{if(event.target.matches('[data-customer-owner],[data-customer-designer],[data-customer-department]')){syncCustomerPeopleChips(event.target.closest('[data-customer-people]'));return}const role=event.target.closest('[data-permission-role]');if(role){syncAccountEditorState({applyRole:true});return}if(event.target.matches('[data-account-login-method]')){syncAccountEditorState();return}if(event.target.matches('[data-account-column]')){refreshAccountColumnOrder();return}if(event.target.matches('[data-account-field="組別"]')){syncAccountEditorState();return}if(event.target.matches('[data-permission-page],[data-permission-capability]')){const select=permissionEditorElement()?.querySelector('[data-permission-role]');if(select&&!select.disabled)select.value='自訂';syncAccountEditorState()}});
     $('view').addEventListener('input',event=>{if(event.target.matches('.customer-people-search')){filterCustomerPeopleList(event.target);return}if(event.target.matches('[data-account-field="顯示名"],[data-account-field="名字"],[data-account-field="頭像連結"]'))syncAccountEditorState();if(event.target.matches('[data-designer-field="avatar"]')){const preview=event.target.closest('[data-designer-card]')?.querySelector('[data-designer-avatar-preview]');if(preview)preview.src=event.target.value||initialsAvatar(event.target.closest('[data-designer-card]')?.dataset.designerCard||'?')}});
+    $('view').addEventListener('click',event=>{const filter=event.target.closest('[data-bug-filter]');if(filter){bugFilter=filter.dataset.bugFilter;repaintCurrentTable()}});
+    $('view').addEventListener('input',event=>{if(event.target.matches('[data-bug-draft]'))bugDrafts.set(event.target.closest('[data-key]').dataset.key,event.target.value)});
+    $('view').addEventListener('change',event=>{if(!event.target.matches('[data-bug-status]'))return;const row=rowsByKey.get(event.target.closest('[data-key]').dataset.key),status=event.target.value;if(row)writeBugReport(row,'updateIssueReportStatus',{status},{'狀態':status,'狀態更改時間':bugTimeNow(),[status]:bugTimeNow()},`狀態已改為「${status}」。`)});
     $('view').addEventListener('mousedown',event=>{if(event.target.closest('.designer-sig-toolbar button'))event.preventDefault()});
     $('view').addEventListener('change',event=>{const t=event.target,row=t.closest?.('[data-designer-sig-row]');if(!row||!t.closest('.designer-sig-toolbar'))return;const ed=row.querySelector('[data-designer-sig-content]');if(!ed)return;if(t.matches('[data-sig-size]')){if(t.value){ed.focus();document.execCommand('fontSize',false,t.value)}t.value='';return}if(t.matches('[data-sig-color]')){ed.focus();const c=t.dataset.sigColor;if(c==='hiliteColor'){if(!document.execCommand('hiliteColor',false,t.value))document.execCommand('backColor',false,t.value)}else document.execCommand(c,false,t.value)}});
     $('view').addEventListener('toggle',event=>{const group=event.target.closest?.('[data-account-group]');if(group)accountGroupOpenState.set(group.dataset.accountGroup,group.open)},true);
