@@ -253,9 +253,10 @@ button{font-family:inherit}
 @keyframes mshake{0%,100%{transform:translateX(0) rotate(0)}25%{transform:translateX(-3px) rotate(-8deg)}75%{transform:translateX(3px) rotate(8deg)}}
 @keyframes mdrip{0%{transform:translateY(-4px)}70%,100%{transform:translateY(6px);opacity:.6}}
 @keyframes mbeat{0%,100%{transform:scale(1)}40%{transform:scale(1.28)}}
-.cui-story{position:relative;width:32px;height:24px;padding:0;border:0;background:none;cursor:pointer;animation:mpop 2.2s ease-in-out infinite}
+.cui-story{position:relative;width:60px;height:44px;padding:0;border:0;background:none;cursor:pointer;animation:mpop 2.2s ease-in-out infinite}
 .cui-story img{width:100%;height:100%;image-rendering:pixelated}
-.cui-story b{position:absolute;right:-2px;top:-2px;width:10px;height:10px;border-radius:50%;background:#2fdc5a;border:2px solid #fff}
+@media(max-width:700px){.cui-story{width:50px;height:36px}}
+.cui-story b{position:absolute;right:-4px;top:-4px;width:15px;height:15px;border-radius:50%;background:#2fdc5a;border:2px solid #fff}
 #spotifyDock{position:fixed;right:12px;bottom:12px;width:min(340px,86vw);z-index:25;border-radius:14px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.4)}#spotifyDock[hidden]{display:none}#spotifyDock .dock-x{position:absolute;top:4px;right:4px;z-index:2}
 /* 限時動態檢視器 */
 #sv{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:rgba(0,0,0,.72);font-family:'Fredoka','Noto Sans TC',sans-serif;color:#fff}#sv[hidden]{display:none}
