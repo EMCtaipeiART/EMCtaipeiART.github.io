@@ -478,7 +478,7 @@
           toast('請先選擇客戶別，馬上開始填寫「新專案」需求');return;
         }
         const sb=e.target.closest('[data-story]');
-        if(sb){const br=document.getElementById('avatarBridge');if(br&&br.contentWindow){br.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;opacity:1;pointer-events:auto;z-index:300';br.contentWindow.postMessage({type:'pixelOfficeOpenStory',name:sb.dataset.story},location.origin)}return}
+        if(sb){storyOpen(sb.dataset.story);return}
         const mu=e.target.closest('[data-music]');
         if(mu&&e.target.closest('.mm-win')&&(mu.classList.contains('is-playing')||(mu.dataset.armed&&Date.now()-Number(mu.dataset.armed)<15000))){mu.dataset.armed='';window.open(mu.dataset.musicUrl,'_blank','noopener');return}
         if(mu&&e.target.closest('.mm-win'))mu.dataset.armed=String(Date.now());
@@ -5110,6 +5110,71 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     const snapUrl=name=>{const v=state.avatarSnap&&state.avatarSnap[name];return v?API.replace(/\/api\/?$/,'')+'/avatar/'+encodeURIComponent(name)+'?v='+v:''};
     function applySnapshots(){if(!state.pixAvatars)state.pixAvatars={};for(const name of Object.keys(state.avatarSnap||{})){const u=snapUrl(name);if(!u)continue;const e=state.pixAvatars[name]||(state.pixAvatars[name]={img:'',message:'',music:null,status:'',story:{count:0,unread:false}});e.img=u}}/* 有快照就一律用快照（不再被遊戲即時畫的頭像蓋掉，否則大頭會在快照與即時圖之間跳來跳去） */
     try{const m=JSON.parse(localStorage.getItem('v5AvSnapMap')||'null');if(m&&typeof m==='object'&&!state.avatarSnap){state.avatarSnap=m;applySnapshots()}}catch(err){}/* 上次的快照版本清單：一進站就能用快照圖，不用等網路 */
+    /* ---------- 限時動態播放器：首頁點頭像上的氣泡直接看（原本靠隱藏的 2D 元宇宙播放，那個視窗停用後就點不開了） ---------- */
+    let sty=null;
+    const storySeenSet=()=>{try{return new Set(JSON.parse(localStorage.getItem('pixel-story-seen')||'[]'))}catch(e){return new Set()}};
+    const storyList=()=>(state.stories||[]).filter(x=>x.name===sty.name&&(!x.expiresAt||x.expiresAt>Date.now()));
+    function storyOpen(name){
+      const list=(state.stories||[]).filter(x=>x.name===name&&(!x.expiresAt||x.expiresAt>Date.now()));
+      if(!list.length){toast('這則限時動態已經下架了');return}
+      storyClose();
+      const seen=storySeenSet(),el=document.createElement('div');el.id='storyView';el.className='sty';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label',name+' 的限時動態');
+      el.innerHTML='<div class="sty-box"><div class="sty-prog"></div><div class="sty-top"><b>'+esc(name)+'</b><button type="button" data-sty="mute" hidden>開聲音</button><button type="button" data-sty="close" aria-label="關閉">✕</button></div><div class="sty-media" data-sty="pause"></div><button type="button" class="sty-nav is-prev" data-sty="prev" aria-label="上一則">‹</button><button type="button" class="sty-nav is-next" data-sty="next" aria-label="下一則">›</button><div class="sty-comments"></div><form class="sty-bar"><button type="button" data-sty="like">❤ <span>0</span></button><input type="text" maxlength="80" placeholder="留言給對方…" aria-label="留言" autocomplete="off"><button type="submit">送出</button></form></div>';
+      document.body.appendChild(el);
+      sty={el,name,id:(list.find(x=>!seen.has(x.id))||list[0]).id,elapsed:0,paused:false,ready:false,muted:true,last:Date.now(),timer:setInterval(storyTick,100)};
+      el.addEventListener('click',e=>{
+        if(e.target===el){storyClose();return}
+        const act=e.target.closest('[data-sty]')?.dataset.sty;if(!act)return;
+        if(act==='close')storyClose();else if(act==='prev')storyStep(-1);else if(act==='next')storyStep(1);
+        else if(act==='pause'){sty.paused=!sty.paused;const v=el.querySelector('video');if(v){if(sty.paused)v.pause();else v.play().catch(()=>{})}}
+        else if(act==='mute'){sty.muted=!sty.muted;const v=el.querySelector('video');if(v)v.muted=sty.muted;e.target.textContent=sty.muted?'開聲音':'靜音'}
+        else if(act==='like')storySend('pixelOfficeStoryReact',{});
+      });
+      el.querySelector('form').addEventListener('submit',e=>{e.preventDefault();const input=el.querySelector('input'),body=input.value.trim();if(!body)return;input.value='';storySend('pixelOfficeStoryComment',{text:body}).then(ok=>{if(!ok)input.value=body})});
+      storyShow();
+    }
+    function storyShow(){
+      const list=storyList(),item=list.find(x=>x.id===sty.id);if(!item){storyClose();return}
+      const isVid=item.mediaType==='video',box=sty.el.querySelector('.sty-media'),media=document.createElement(isVid?'video':'img'),mine=sty;
+      sty.elapsed=0;sty.paused=false;sty.ready=false;
+      const ready=()=>{mine.ready=true;mine.last=Date.now();box.classList.remove('is-loading')};
+      box.className='sty-media is-loading';
+      if(isVid){media.playsInline=true;media.muted=sty.muted;media.addEventListener('playing',ready);media.addEventListener('ended',()=>{if(sty===mine)storyStep(1)})}else{media.alt='';media.onload=ready}
+      media.onerror=()=>{box.classList.remove('is-loading');box.textContent='載入失敗'};
+      media.src=new URL(item.imageUrl,API).href;box.replaceChildren(media);if(isVid)media.play().catch(()=>{});
+      sty.el.querySelector('[data-sty="mute"]').hidden=!isVid;
+      sty.el.querySelector('.sty-prog').innerHTML=list.map(x=>'<i data-id="'+esc(x.id)+'"><b></b></i>').join('');
+      storyRefresh();
+      const seen=storySeenSet();seen.add(item.id);try{localStorage.setItem('pixel-story-seen',JSON.stringify([...seen].slice(-200)))}catch(e){}
+      api('pixelOfficeStoryView',{id:item.id},{quiet:true}).catch(()=>{});
+    }
+    function storyRefresh(){
+      const item=storyList().find(x=>x.id===sty.id);if(!item)return;
+      const me=String(session().user||String(session().account||'').split('@')[0]),likes=item.likes||[],like=sty.el.querySelector('[data-sty="like"]');
+      like.classList.toggle('on',likes.includes(me));like.title=likes.length?'按讚：'+likes.join('、'):'按讚';like.querySelector('span').textContent=likes.length;
+      sty.el.querySelector('.sty-comments').innerHTML=(item.comments||[]).map(c=>'<p><strong>'+esc(c.name)+'</strong> '+esc(c.text)+'</p>').join('');
+    }
+    async function storySend(action,payload){
+      try{const data=await api(action,{id:sty.id,...payload},{quiet:true});if(Array.isArray(data.stories))state.stories=data.stories;if(sty)storyRefresh();return true}
+      catch(err){toast(err.message||'送出失敗',true);return false}
+    }
+    function storyTick(){
+      if(!sty)return;const now=Date.now(),dt=(now-sty.last)/1000;sty.last=now;
+      const v=sty.el.querySelector('video'),typing=document.activeElement===sty.el.querySelector('input');
+      if(sty.ready&&!sty.paused&&!v&&!typing)sty.elapsed+=dt;
+      const ratio=v?(v.duration?v.currentTime/v.duration:0):sty.elapsed/6;
+      let past=true;sty.el.querySelectorAll('.sty-prog i').forEach(seg=>{const cur=seg.dataset.id===sty.id;if(cur)past=false;seg.firstChild.style.width=(cur?Math.min(1,ratio)*100:past?100:0)+'%'});
+      if(!v&&ratio>=1)storyStep(1);
+    }
+    function storyStep(dir){const list=storyList(),i=list.findIndex(x=>x.id===sty.id)+dir;if(i>=list.length){storyClose();return}sty.id=list[Math.max(0,i)].id;storyShow()}
+    function storyClose(){
+      if(!sty)return;clearInterval(sty.timer);sty.el.remove();const name=sty.name;sty=null;
+      const seen=storySeenSet(),e=state.pixAvatars&&state.pixAvatars[name];if(e&&e.story){e.story.unread=(state.stories||[]).some(x=>x.name===name&&!seen.has(x.id));renderTeam()}
+    }
+    document.addEventListener('keydown',e=>{
+      if(sty){if(e.key==='Escape')storyClose();else if(e.target.tagName!=='INPUT'&&e.key==='ArrowRight')storyStep(1);else if(e.target.tagName!=='INPUT'&&e.key==='ArrowLeft')storyStep(-1);return}
+      if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('.story-badge[data-story]')){e.preventDefault();storyOpen(e.target.dataset.story)}
+    });
     function mergeOfficeIntoAvatars(data){
       try{
         state.pixAvatars=state.pixAvatars||{};let seen=new Set();try{seen=new Set(JSON.parse(localStorage.getItem('pixel-story-seen')||'[]'))}catch(e){}
@@ -5119,6 +5184,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
           e.message=p.message||'';e.music=p.music&&p.music.url?{url:p.music.url,title:p.music.title||''}:null;e.status=p.status||'';
           e.story={count:mine.length,unread:mine.some(x=>!seen.has(x.id))};
         });
+        state.stories=st;
         applySnapshots();
       }catch(err){}
     }
