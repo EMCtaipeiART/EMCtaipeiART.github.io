@@ -1,4 +1,5 @@
 import { codeGithubSource } from './code-github-source';
+import { COLLAB_SHARE_PREFIX, collabShareData, type CollabShare } from './collab-share';
 import { pixelFrame, sessionMatchesName, type PixelGate } from './pixel-ws';
 import { DurableObject } from 'cloudflare:workers';
 import { getNewsTicker } from './assistant-news';
@@ -6535,6 +6536,48 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       const database = stored.database;
       const session = await this.sessionFor(payload);
       const baseUrl = text(payload.supplementBaseUrl) || context.baseUrl;
+
+      if (action === 'collabShareData') {
+        const token = text(payload.share);
+        const share = token ? await this.ctx.storage.get<CollabShare>(COLLAB_SHARE_PREFIX + await sha256Base64Url(token)) : undefined;
+        if (!share || share.expiresAt <= Date.now()) return { ok: false, action, error: '這個分享連結已失效，請向提供連結的人索取新的' };
+        let cached = this.dataFileCache.get('database_archive');
+        if (!cached || cached.expiresAt <= Date.now()) {
+          cached = { data: await loadGitHubDataFile(this.env, 'database_archive'), expiresAt: Date.now() + 10 * 60_000 };
+          this.dataFileCache.set('database_archive', cached);
+        }
+        const archive = (cached.data || {}) as { rows?: Row[]; dashboardData?: { modifications?: Row[] } };
+        const data = collabShareData({
+          client: share.client,
+          history: archive.rows || [],
+          current: database.tables.database?.rows || [],
+          settings: database.tables['設定']?.rows || [],
+          modifications: [...(archive.dashboardData?.modifications || []), ...(database.tables['修改統計表']?.rows || [])],
+          minYear: Number(nowTaipei().slice(0, 4)) - 2
+        });
+        return { ok: true, action, label: share.label, client: share.client, expiresAt: share.expiresAt, updatedAt: database.updatedAt, ...data };
+      }
+      if (action === 'createCollabShare' || action === 'listCollabShares' || action === 'revokeCollabShare') {
+        const failure = this.sessionReadFailure(database, session, action);
+        if (failure) return failure;
+        const current = this.requireAccess(database, session, 'database.manage');
+        if (action === 'createCollabShare') {
+          const client = text(payload.client), days = Number(payload.days);
+          if (!Number.isInteger(days) || days < 1 || days > 365) throw new Error('有效天數需為 1～365 天');
+          if (client.length > 100) throw new Error('客戶名稱太長');
+          const token = randomToken(), hash = await sha256Base64Url(token);
+          const share: CollabShare = { id: hash.slice(0, 16), label: text(payload.label).slice(0, 60) || client || '全部客戶', client, createdAt: nowTaipei(), createdBy: text(current.user), expiresAt: Date.now() + days * 86_400_000 };
+          await this.ctx.storage.put(COLLAB_SHARE_PREFIX + hash, share);
+          return { ok: true, action, token, share };
+        }
+        const entries = [...(await this.ctx.storage.list<CollabShare>({ prefix: COLLAB_SHARE_PREFIX })).entries()];
+        if (action === 'revokeCollabShare') {
+          const found = entries.find(([, share]) => share.id === text(payload.id));
+          if (found) await this.ctx.storage.delete(found[0]);
+          return { ok: true, action, id: text(payload.id) };
+        }
+        return { ok: true, action, shares: entries.map(([, share]) => share).filter(share => share.expiresAt > Date.now()).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) };
+      }
 
       if (action === 'dataRepoWriteCheck') {
         const failure = this.sessionReadFailure(database, session, action);

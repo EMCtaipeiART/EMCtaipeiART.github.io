@@ -175,6 +175,17 @@
 .collab-pick{cursor:pointer}.collab-pick button{border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
 .collab-pick:hover td{background:color-mix(in srgb,var(--c) 10%,transparent)}.collab-pick[aria-selected="true"] td{background:color-mix(in srgb,var(--c) 22%,transparent);font-weight:900}
 .collab-project-row[hidden]{display:none}
+body.share-mode .nav-side,body.share-mode .top-tools,body.share-mode .menu-btn{display:none!important}
+body.share-mode .main{grid-column:1/-1}
+.collab-share-btn{border:1px solid #12805c;border-radius:8px;background:#12805c;color:#fff;font-weight:800;font-size:12px;padding:7px 14px;cursor:pointer}.collab-share-btn[hidden]{display:none}
+.collab-share{width:min(460px,calc(100vw - 24px));border:0;border-radius:14px;padding:20px;background:var(--surface);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.3)}.collab-share::backdrop{background:rgba(6,12,10,.5)}
+.collab-share header{display:flex;justify-content:space-between;align-items:center}.collab-share h3{margin:0;font-size:17px}.collab-share header button{border:0;background:none;color:inherit;font-size:22px;cursor:pointer}
+.collab-share p{color:var(--muted);font-size:12.5px;line-height:1.6}.collab-share h4{margin:18px 0 8px;font-size:13px}
+.collab-share form{display:grid;gap:10px}.collab-share label{display:grid;gap:4px;font-size:12px;font-weight:800}
+.collab-share input,.collab-share select{min-height:36px;border:1px solid #cfdad5;border-radius:8px;padding:6px 10px;font:inherit;font-weight:400;background:var(--surface);color:var(--ink);min-width:0}
+.collab-share form button,.collab-share-result button{min-height:36px;border:0;border-radius:8px;background:#12805c;color:#fff;font-weight:800;padding:0 14px;cursor:pointer}
+.collab-share-result{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-top:12px}.collab-share-result[hidden]{display:none}.collab-share-result small{grid-column:1/-1;color:var(--muted)}
+.collab-share-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #e6ece9;font-size:13px}.collab-share-item small{display:block;color:var(--muted)}.collab-share-item button{border:1px solid #d9a1a1;border-radius:7px;background:none;color:#c93636;padding:5px 10px;cursor:pointer}
 </style>
 <style>
 :root{--side:224px;--top:68px;--card-radius:8px}
@@ -498,7 +509,7 @@ body.enterprise{background:#f6f8fb;color:#101828;font-size:13px;overflow:hidden}
       <footer class="analysis-footer">© 2026 EMC Design Team. All rights reserved.</footer>
     </section>
     <section class="page analysis-page collab-page" id="page-collab">
-      <div class="analysis-heading"><div><h1>合作統計</h1><p>設計師分數大表：月份、客戶、企劃組別與合作明細</p></div><div class="analysis-heading-tools"><span class="quarter-year" id="collabPeriod">讀取中</span><div class="quarter-controls" id="collabRangeControls"><button type="button" data-range="12">近 12 個月</button><button type="button" data-range="year">整年度</button></div></div></div>
+      <div class="analysis-heading"><div><h1>合作統計</h1><p>設計師分數大表：月份、客戶、企劃組別與合作明細</p></div><div class="analysis-heading-tools"><button type="button" class="collab-share-btn" id="collabShareBtn" hidden>分享連結</button><span class="quarter-year" id="collabPeriod">讀取中</span><div class="quarter-controls" id="collabRangeControls"><button type="button" data-range="12">近 12 個月</button><button type="button" data-range="year">整年度</button></div></div></div>
       <section class="collab-cards" id="collabCards" aria-label="設計師總覽"></section>
       <section class="analysis-block"><header class="analysis-section-head"><h2>月份分布</h2><p>各月份的設計師加權分數，點欄位標題可排序</p></header><article class="analysis-pane collab-pane"><div class="collab-table-wrap" id="collabMonths"></div></article></section>
       <section class="analysis-block"><header class="analysis-section-head"><h2>客戶排行</h2><p>點欄位標題可排序，點客戶名稱跳到下方明細</p></header><article class="analysis-pane collab-pane"><div class="collab-table-wrap is-tall" id="collabClients"></div></article></section>
@@ -586,6 +597,19 @@ body.enterprise{background:#f6f8fb;color:#101828;font-size:13px;overflow:hidden}
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></symbol>
   <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="M19.4 15a1.8 1.8 0 0 0 .36 2l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.8 1.8 0 0 0-2-.36 1.8 1.8 0 0 0-1 1.64V21a2 2 0 1 1-4 0v-.09a1.8 1.8 0 0 0-1-1.64 1.8 1.8 0 0 0-2 .36l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.8 1.8 0 0 0 .36-2 1.8 1.8 0 0 0-1.64-1H3a2 2 0 1 1 0-4h.09a1.8 1.8 0 0 0 1.64-1 1.8 1.8 0 0 0-.36-2l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.8 1.8 0 0 0 2 .36 1.8 1.8 0 0 0 1-1.64V3a2 2 0 1 1 4 0v.09a1.8 1.8 0 0 0 1 1.64 1.8 1.8 0 0 0 2-.36l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.8 1.8 0 0 0-.36 2 1.8 1.8 0 0 0 1.64 1H21a2 2 0 1 1 0 4h-.09a1.8 1.8 0 0 0-1.51 1z"/></symbol>
 </svg>
+<dialog class="collab-share" id="collabShareDialog" aria-label="分享合作統計">
+  <header><h3>分享合作統計</h3><button type="button" data-share-close aria-label="關閉">×</button></header>
+  <p>拿到連結的人不用登入，只能看「合作統計」。給客戶時請選該客戶，其他客戶的資料不會傳過去。</p>
+  <form id="collabShareForm">
+    <label>給誰看（備註）<input id="collabShareLabel" maxlength="60" placeholder="例如：王經理、某某客戶窗口"></label>
+    <label>開放範圍<select id="collabShareClient"></select></label>
+    <label>有效期限<select id="collabShareDays"><option value="7">7 天</option><option value="30" selected>30 天</option><option value="90">90 天</option><option value="365">1 年</option></select></label>
+    <button type="submit">產生連結</button>
+  </form>
+  <div class="collab-share-result" id="collabShareResult" hidden><input id="collabShareUrl" readonly aria-label="分享連結"><button type="button" id="collabShareCopy">複製</button><small>連結只顯示這一次，請先複製。</small></div>
+  <h4>使用中的連結</h4>
+  <div id="collabShareList"></div>
+</dialog>
 <dialog class="collab-work" id="collabWorkDialog" aria-label="專案作品">
   <div class="collab-work-main">
     <div class="collab-work-stage" id="collabWorkStage">
@@ -652,6 +676,9 @@ function dashboardIdentity(){
   return {designer:name,account:savedDesigner===name?String(saved.account||'').trim():'',group:savedDesigner===name?String(saved.group||'').trim():'',authToken:savedDesigner===name?String(saved.authToken||'').trim():'',returnUrl:returnUrl||new URL('index.html',location.href).href}
 }
 const ACCOUNT_IDENTITY=dashboardIdentity();
+/* 唯讀分享連結（#share=…）：不用登入，只顯示合作統計 */
+const SHARE_TOKEN=new URLSearchParams(location.hash.replace(/^#/,'')).get('share')||'';
+if(SHARE_TOKEN)document.body.classList.add('share-mode');
 function syncDashboardIdentityWithDirectory(){
   if(ACCOUNT_IDENTITY.designer==='管理者')return;
   let saved={};try{saved=JSON.parse(localStorage.getItem('designDashboardIdentityV1')||'{}')||{}}catch(error){}
@@ -810,7 +837,7 @@ function dueInSevenDays(arr,baseDate){
   return arr.filter(r=>{const d=normDate(r['結束日期']);const left=d?(strip(d)-baseDate)/864e5:null;return d&&!DUE_EXCLUDED_STATUS.has(r['案件狀態'])&&left>=0&&left<=7}).length
 }
 function dashboardApiUrl(){let saved='';try{saved=localStorage.getItem('designRequestApiUrl')||''}catch(error){}return saved||((['emctaipeiart.github.io','emc-art.com'].includes(location.hostname)||location.protocol==='file:')?CLOUDFLARE_WORKER_API:new URL('/api',location.origin).href)}
-function dashboardToken(){try{if(localStorage.getItem('designRequestEditorLoggedOut')==='1'||sessionStorage.getItem('designRequestEditorLoggedOut')==='1')return '';return localStorage.getItem('designRequestEditorToken')||sessionStorage.getItem('designRequestEditorToken')||ACCOUNT_IDENTITY.authToken||''}catch(error){return ''}}
+function dashboardToken(){if(typeof SHARE_TOKEN!=='undefined'&&SHARE_TOKEN)return 'share';try{if(localStorage.getItem('designRequestEditorLoggedOut')==='1'||sessionStorage.getItem('designRequestEditorLoggedOut')==='1')return '';return localStorage.getItem('designRequestEditorToken')||sessionStorage.getItem('designRequestEditorToken')||ACCOUNT_IDENTITY.authToken||''}catch(error){return ''}}
 function clearDashboardSession(){try{['designRequestEditorToken','designRequestEditorUser','designRequestEditorDisplayName','designRequestEditorAccount','designRequestEditorGroup','designRequestEditorDepartment','designDashboardIdentityV1','v5SessionBackup'].forEach(key=>{localStorage.removeItem(key);sessionStorage.removeItem(key)});localStorage.setItem('designRequestEditorLoggedOut','1');sessionStorage.setItem('designRequestEditorLoggedOut','1')}catch(error){}ACCOUNT_IDENTITY.authToken='';location.reload()}
 async function dashboardRead(action,payload={}){const editorToken=dashboardToken();if(!editorToken)throw new Error('請先登入');const response=await fetch(dashboardApiUrl(),{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action,...payload,editorToken}),cache:'no-store'});const data=await response.json();if(editorToken!==dashboardToken())throw new Error('登入狀態已變更');if(!response.ok||!data?.ok){if(['TOKEN_EXPIRED','ACCOUNT_DISABLED'].includes(data?.reason))clearDashboardSession();throw Object.assign(new Error(data?.error||'讀取失敗'),{reason:data?.reason})}return data}
 async function fetchGithubJsonDatabase(){return (await dashboardRead('sessionDatabase')).database}
@@ -850,6 +877,7 @@ function parseViewState(){
 let viewState=parseViewState();
 function currentPageName(){return VIEW_PAGES.find(name=>$(`page-${name}`)?.classList.contains('active'))||'dashboard'}
 function saveViewState(){
+  if(SHARE_TOKEN)return;
   if(!$('yearFilter')?.value)return;
   viewState={page:currentPageName(),year:$('yearFilter').value,month:$('monthFilter').value,designer:$('designerFilter').value,quarter:currentPageName()==='quarterly'?(analysisQuarter||0):0};
   const params=new URLSearchParams({p:viewState.page,y:viewState.year,m:viewState.month,d:viewState.designer});if(viewState.quarter)params.set('q',String(viewState.quarter));
@@ -876,6 +904,7 @@ function applyFilter(){
 }
 function updateProfile(){
   $('dashboardArchiveManager').hidden=!isDashboardAdmin();
+  $('collabShareBtn').hidden=Boolean(SHARE_TOKEN)||!isDashboardAdmin();
   if(isDashboardAdmin()){
     $('currentDesignerName').textContent='管理者';
     $('currentDesignerType').textContent='系統管理';
@@ -1683,6 +1712,34 @@ document.addEventListener('click',event=>{
   /* 在專案明細裡操作、或看作品視窗時保留選取 */
   if(!event.target.closest('.collab-projects,#collabWorkDialog'))clearCollabPick()
 });
+/* ---- 分享連結管理（管理者） ---- */
+async function refreshCollabShares(){
+  const box=$('collabShareList');box.textContent='讀取中…';
+  try{
+    const {shares}=await dashboardRead('listCollabShares');
+    box.innerHTML=shares.length?shares.map(item=>`<div class="collab-share-item"><div><b>${escapeHtml(item.label)}</b><small>${escapeHtml(item.client||'全部客戶')}・到 ${new Date(item.expiresAt).toLocaleDateString('zh-TW')}</small></div><button type="button" data-share-revoke="${escapeHtml(item.id)}">停用</button></div>`).join(''):'<small>目前沒有使用中的連結</small>'
+  }catch(error){box.textContent=`讀取失敗：${error.message}`}
+}
+$('collabShareBtn').addEventListener('click',()=>{
+  const clients=uniq(raw.map(r=>String(r['客戶別']||'').trim()).filter(Boolean)).sort((a,b)=>String(a).localeCompare(String(b),'zh-Hant'));
+  $('collabShareClient').innerHTML='<option value="">全部客戶（給主管）</option>'+clients.map(name=>`<option value="${escapeHtml(name)}">只看 ${escapeHtml(name)}</option>`).join('');
+  $('collabShareLabel').value='';$('collabShareResult').hidden=true;
+  $('collabShareDialog').showModal();refreshCollabShares()
+});
+$('collabShareForm').addEventListener('submit',async event=>{
+  event.preventDefault();const button=event.currentTarget.querySelector('[type="submit"]');button.disabled=true;button.textContent='產生中…';
+  try{
+    const data=await dashboardRead('createCollabShare',{client:$('collabShareClient').value,days:Number($('collabShareDays').value),label:$('collabShareLabel').value.trim()});
+    $('collabShareUrl').value=`${location.origin}${location.pathname}#share=${data.token}`;$('collabShareResult').hidden=false;$('collabShareCopy').textContent='複製';refreshCollabShares()
+  }catch(error){emcUI.alert(`產生失敗：${error.message}`)}
+  finally{button.disabled=false;button.textContent='產生連結'}
+});
+$('collabShareDialog').addEventListener('click',async event=>{
+  if(event.target.closest('[data-share-close]')){$('collabShareDialog').close();return}
+  if(event.target.closest('#collabShareCopy')){const input=$('collabShareUrl');input.select();try{await navigator.clipboard.writeText(input.value)}catch(error){document.execCommand('copy')}$('collabShareCopy').textContent='已複製';return}
+  const revoke=event.target.closest('[data-share-revoke]');
+  if(revoke){revoke.disabled=true;revoke.textContent='停用中…';try{await dashboardRead('revokeCollabShare',{id:revoke.dataset.shareRevoke})}catch(error){emcUI.alert(`停用失敗：${error.message}`)}refreshCollabShares()}
+});
 function refreshQuarterView(y,designer,{full=false}={}){
   saveViewState();
   if(full)renderAnalysisQuarter(y,designer);else renderAnalysisQuarterDetail(y,designer);
@@ -1724,7 +1781,18 @@ function loadDashboardModifications(){
   const records=archiveDashboardData.modifications.map(normalizeModificationRecord),byCase=new Map();records.forEach(record=>{if(!record.caseId)return;if(!byCase.has(record.caseId))byCase.set(record.caseId,[]);byCase.get(record.caseId).push(record)});dashboardModificationRecords=byCase;
   renderDashboardNotifications()
 }
+async function fetchShareSnapshot(){
+  const response=await fetch(dashboardApiUrl(),{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action:'collabShareData',share:SHARE_TOKEN}),cache:'no-store'}),data=await response.json();
+  if(!data?.ok)throw new Error(data?.error||'讀取失敗');
+  configureDesignerDirectory(data.settings);
+  archiveSnapshotMeta={rowCount:data.rows.length,generatedAt:data.updatedAt};
+  archiveDashboardData={settings:data.settings,modifications:[]};
+  collabImages=buildCollabImages(data.images);
+  const note=document.querySelector('#page-collab .analysis-heading p');if(note)note.textContent=`${data.client||'全部客戶'}｜唯讀檢視，連結有效到 ${new Date(data.expiresAt).toLocaleDateString('zh-TW')}`;
+  return normalizeRows(data.rows)
+}
 async function fetchArchiveSnapshot(forceFresh=false){
+  if(SHARE_TOKEN)return fetchShareSnapshot();
   const token=dashboardToken();if(!token)throw new Error('請先登入');
   const [history,current]=await Promise.all([dashboardRead('sessionDataFile',{file:'database_archive'}),dashboardRead('sessionDatabase')]);
   if(token!==dashboardToken())throw new Error('登入狀態已變更');
@@ -1749,7 +1817,7 @@ async function fetchCSV(forceFresh){
 async function load(forceFresh=false){
   if(!dashboardToken())return;const token=dashboardToken(),loading=$('loading'),err=$('errorBox');loading.classList.add('show');err.classList.remove('show');
   try{raw=await fetchCSV(forceFresh===true);analysisRowsCache=new Map();quarterRowsCache=new WeakMap();normalizeSettings(archiveDashboardData.settings);syncDashboardIdentityWithDirectory();const snapshotDate=archiveSnapshotMeta?.generatedAt?new Date(archiveSnapshotMeta.generatedAt):null,updated=snapshotDate&&!Number.isNaN(snapshotDate.getTime())?snapshotDate:new Date();$('lastUpdated').textContent='最後更新：'+updated.toLocaleString('zh-TW',{hour12:false});$('sourceNote').textContent=`資料來源：歷史 JSON 資料庫，已與目前 database 對齊，並同步設計列表與加權規則（${archiveSnapshotMeta?.rowCount||raw.length} 筆）`;}
-  catch(e){if(token!==dashboardToken())return;raw=[];archiveDashboardData={settings:[],modifications:[]};err.textContent='目前無法讀取資料庫：'+(e.message||e);err.classList.add('show')}
+  catch(e){if(token!==dashboardToken())return;raw=[];archiveDashboardData={settings:[],modifications:[]};err.textContent='目前無法讀取資料庫：'+(e.message||e);err.classList.add('show');if(SHARE_TOKEN){const note=document.querySelector('#page-collab .analysis-heading p');if(note)note.textContent=e.message||String(e)}}
   finally{if(token===dashboardToken()){populateFilters();applyViewState();applyFilter();loadDashboardModifications();loading.classList.remove('show')}}
 }
 function shiftMonth(step){
@@ -1837,7 +1905,7 @@ document.addEventListener('click',event=>{if(!event.target.closest('.analysis-sw
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('dashboardLoginModal').hidden)hideDashboardLogin()});
 window.addEventListener('storage',event=>{if(event.key===notificationReadKey())renderDashboardNotifications()});
 window.addEventListener('storage',event=>{if(!['designRequestEditorToken','designRequestEditorLoggedOut'].includes(event.key))return;if(event.key==='designRequestEditorLoggedOut'&&event.newValue!=='1')return;if(event.key==='designRequestEditorToken'&&event.newValue&&localStorage.getItem('designRequestEditorLoggedOut')!=='1')sessionStorage.removeItem('designRequestEditorLoggedOut');if(!event.newValue||event.key==='designRequestEditorLoggedOut'){clearDashboardSession();return}ACCOUNT_IDENTITY.authToken=event.newValue;hideDashboardLogin();refreshDashboardAccess(event.newValue).catch(()=>{});load()});
-if(dashboardToken()){refreshDashboardAccess(dashboardToken()).catch(error=>console.warn('[儀表板權限] Cloudflare Worker 驗證失敗',error));load()}else{$('loading').classList.remove('show');showDashboardLogin()}
+if(SHARE_TOKEN){showPage('collab',{render:false});load()}else if(dashboardToken()){refreshDashboardAccess(dashboardToken()).catch(error=>console.warn('[儀表板權限] Cloudflare Worker 驗證失敗',error));load()}else{$('loading').classList.remove('show');showDashboardLogin()}
 </script>
 </body>
 </html>

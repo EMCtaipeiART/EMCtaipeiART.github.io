@@ -6508,6 +6508,29 @@ describe('protected reads', () => {
     expect(result.database).not.toHaveProperty('internal');
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+  it('shares collaboration stats through a revocable link limited to one client', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({
+      rows: [
+        { '案件編號': 'A1', '客戶別': '甲客戶', '開始日期': '2099/01/01', '專案負責人': '王 <a@b.com>', '其他說明': '內部備註' },
+        { '案件編號': 'B1', '客戶別': '乙客戶', '開始日期': '2099/01/01' }
+      ],
+      dashboardData: { modifications: [{ '案件編號': 'B1', '圖片連結': '[{"url":"https://x/1"}]' }] }
+    }));
+    const other = await seedSession('test.user@emctaipei.com');
+    expect(await api({ action: 'createCollabShare', client: '甲客戶', days: 7 }, other)).toMatchObject({ ok: false });
+    expect(await api({ action: 'collabShareData', share: 'nope' })).toMatchObject({ ok: false });
+    const admin = await login();
+    const created = await api({ action: 'createCollabShare', client: '甲客戶', days: 7 }, admin);
+    expect(created).toMatchObject({ ok: true, token: expect.any(String) });
+    const view = await api({ action: 'collabShareData', share: created.token });
+    expect(view.ok).toBe(true);
+    const body = JSON.stringify(view);
+    expect(body).toContain('A1');
+    for (const secret of ['B1', '乙客戶', '內部備註', 'a@b.com', 'https://x/1']) expect(body).not.toContain(secret);
+    const share = created.share as { id: string };
+    expect(await api({ action: 'revokeCollabShare', id: share.id }, admin)).toMatchObject({ ok: true });
+    expect(await api({ action: 'collabShareData', share: created.token })).toMatchObject({ ok: false });
+  });
   it('rejects anonymous, expired and disabled sessions', async () => {
     const token = await seedSession('test.user@emctaipei.com');
     const stub = env.DATABASE_COORDINATOR.getByName('primary') as DurableObjectStub<DatabaseCoordinator>;
