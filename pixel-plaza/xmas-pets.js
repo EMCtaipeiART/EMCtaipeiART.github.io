@@ -132,4 +132,5 @@ export function dressPet(id, group, HULL_LAYER, wear){   // wearÔºù{head, neck}Ô
     ball('head', hang[2].x, hang[2].y, hang[2].z, .105, C.red);
     ball('head', k.x, k.y, k.z + .08, .13, C.red);
   }
+  return made;
 }

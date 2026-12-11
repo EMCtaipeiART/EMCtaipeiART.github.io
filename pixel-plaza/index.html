@@ -543,7 +543,7 @@ import * as THREE from 'three';
 import {mergeGeometries, mergeVertices} from '../character-studio/vendor/BufferGeometryUtils.js';
 import {makePet} from './pets3d.js?v=10';
 import {createXmas, santaSuit} from './xmas.js?v=5';
-import {dressPet} from './xmas-pets.js?v=2';
+import {dressPet} from './xmas-pets.js?v=3';
 import {makePet as makeGenPet, hasPet as hasGenPet} from './pets3d-gen.js?v=19';   // 兩隻貓和兩隻狗都用生成版模型
 import {RoundedBoxGeometry} from '../character-studio/vendor/RoundedBoxGeometry.js';
 import {LineSegments2} from '../character-studio/vendor/lines/LineSegments2.js';
@@ -4114,7 +4114,7 @@ function catBuild(){
   m.userData.pickRoot = g; m.visible = false; g.add(m); P.sprite = m; P.tex = tex;
   if (!PIXEL_MODE) try {   // 立體模型（pets3d.js）；失敗就維持 2D。平面圖保留當點選範圍，只是不畫出來
     const gen = hasGenPet(DEF.id);   // 生成版模型是載入完才掛上網格，所以 pickRoot 在 ready 再標一次
-    const pet = (gen ? makeGenPet : makePet)(THREE, {mergeGeometries, mergeVertices}, DEF.id, HULL_LAYER, {scale:{dog1:.54, dog2:.62}[DEF.id] || .485, outline:{dog1:.062, dog2:.054}[DEF.id] || .055, ready:() => { m.material.visible = false; if (gen && XMAS_ON) try { dressPet(DEF.id, pet.group, HULL_LAYER); } catch (e) { console.warn('寵物聖誕裝失敗', DEF.id, e); } P.dressReady = gen; pet.group.traverse(o => { o.userData.pickRoot = g; }); }, fail:() => { g.remove(blob, pet.group); P.m3d = null; }}); pet.group.traverse(o => { o.userData.pickRoot = g; });
+    const pet = (gen ? makeGenPet : makePet)(THREE, {mergeGeometries, mergeVertices}, DEF.id, HULL_LAYER, {scale:{dog1:.54, dog2:.62}[DEF.id] || .485, outline:{dog1:.062, dog2:.054}[DEF.id] || .055, ready:() => { m.material.visible = false; P.dressReady = gen; pet.group.traverse(o => { o.userData.pickRoot = g; }); }, fail:() => { g.remove(blob, pet.group); P.m3d = null; }}); pet.group.traverse(o => { o.userData.pickRoot = g; });
     const blob = new THREE.Mesh(new THREE.PlaneGeometry(.95, .8), new THREE.MeshBasicMaterial({map:shadowTex, transparent:true, opacity:.3, depthWrite:false})); blob.rotation.x = -Math.PI / 2; blob.position.y = .02; blob.raycast = () => {};
     g.add(blob, pet.group); P.m3d = pet; P.ready = true;
   } catch (e) { console.warn('3D 寵物建立失敗，維持 2D', DEF.id, e); }
@@ -4620,9 +4620,11 @@ async function catShop(item){
 }
 let catWorn = '', catWornMeshes = [];
 function catDressSync(){
-  const w = catOffice.wear || {}, key = (w.head || '') + '|' + (w.neck || ''); if (key === catWorn || XMAS_ON || !catParts || !catParts.m3d || !catParts.dressReady) return;
+  // 聖誕節當天（12/24、12/25）只穿聖誕裝；其他日子有戴配件就蓋過聖誕裝，沒配件時聖誕佈置期間穿聖誕裝
+  const w = catOffice.wear || {}, day = /-12-2[45]$/.test(catDay()), acc = !day && (w.head || w.neck), xmas = !acc && (day || XMAS_ON), key = acc ? (w.head || '') + '|' + (w.neck || '') : xmas ? 'xmas' : '';
+  if (key === catWorn || !catParts || !catParts.m3d || !catParts.dressReady) return;
   catWorn = key; catWornMeshes.forEach(m => { m.removeFromParent(); m.geometry.dispose(); }); catWornMeshes = [];
-  if (key !== '|') try { catWornMeshes = dressPet(DEF.id, catParts.m3d.group, HULL_LAYER, w) || []; catWornMeshes.forEach(m => { m.userData.pickRoot = catG; }); } catch (e) { console.warn('寵物配件失敗', DEF.id, e); }
+  if (key) try { catWornMeshes = dressPet(DEF.id, catParts.m3d.group, HULL_LAYER, acc ? w : undefined) || []; catWornMeshes.forEach(m => { m.userData.pickRoot = catG; }); } catch (e) { console.warn('寵物配件失敗', DEF.id, e); }
 }
 // ---- 日記：依今天（沒有就用最近一天）大家做了什麼，寫一段牠的心聲 ----
 function catDiary(){
