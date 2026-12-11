@@ -411,3 +411,22 @@ html.embed #gMenuBtn,html.embed #gMenu,html.embed #gMask,html.embed #gWipe{displ
 .cui-tag.fr10.fx6{background:linear-gradient(#fff,#fff) padding-box,conic-gradient(from var(--fa),#ffffff,#ffe27a,#ffffff,#ff9ae0,#ffffff,#7fe6ff,#ffffff,#ffe27a,#ffffff) border-box;box-shadow:0 0 12px #fff2a8,0 0 4px #ffb0ee}
 #hud .hp-avwrap.fr10.fx6::after,.cp-av.fr10.fx6::after{width:54px;height:37px;top:-30px}
 @media (max-width:640px){#hud .hp-avwrap.fr10.fx6::after{width:36px;height:25px;top:-20px}}
+
+
+/* ===== Lv.400 以上：圖片外框（assets/frames，ChatGPT 生成；圓洞＝圖寬一半） ===== */
+:is(.hp-avwrap,.cp-av):is(.fr9,.fr10) .frfx :is(.rays,.halo,.wing,.wing.two,.planet,.planet.b,.orbit){display:none!important}
+#hud .hp-avwrap:is(.fr9,.fr10)::after,.cp-av:is(.fr9,.fr10)::after{display:none!important}
+:is(.hp-avwrap,.cp-av):is(.fr9,.fr10) .frfx::after{content:'';position:absolute;left:-46%;top:-46%;width:192%;height:192%;background:var(--frimg) center/contain no-repeat;filter:drop-shadow(0 0 4px var(--fx2));z-index:3}
+:is(.hp-avwrap,.cp-av):is(.fr9,.fr10) .frfx i{z-index:4}
+#hud .hp-avwrap:is(.fr9,.fr10) .hp-badge,.cp-av:is(.fr9,.fr10) .cp-lv{z-index:6;bottom:calc(-14% - 10px);white-space:nowrap}
+.fr9{--frimg:url(assets/frames/f400.webp)}
+.fr10{--frimg:url(assets/frames/f500.webp)}
+.fr10.fx1{--frimg:url(assets/frames/f600.webp)}
+.fr10.fx2{--frimg:url(assets/frames/f800.webp)}
+.fr10.fx3{--frimg:url(assets/frames/f1000.webp)}
+.fr10.fx4{--frimg:url(assets/frames/f1250.webp)}
+.fr10.fx5{--frimg:url(assets/frames/f1500.webp)}
+.fr10.fx6{--frimg:url(assets/frames/f2000.webp)}
+#hud .hp-avwrap:is(.fr9,.fr10){margin:12px 28px 16px 26px}
+.cp-av:is(.fr9,.fr10){margin:30px 38px 26px}
+@media (max-width:640px){#hud .hp-avwrap:is(.fr9,.fr10){margin:2px 18px 4px 16px}#hud .hp-avwrap:is(.fr9,.fr10) .hp-badge{bottom:-12px}.cp-av:is(.fr9,.fr10){margin:22px 27px 20px}}
