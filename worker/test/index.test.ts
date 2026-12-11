@@ -5620,8 +5620,11 @@ describe('平台幣', () => {
     const buy = (item: string) => api({ action: 'pixelOfficeCat', op: 'buy', name: 'Amber', pet: 'dog2', item }, who);
     expect(await buy('scarf')).toMatchObject({ ok: false });
     await api({ action: 'coinAdjust', holder: 'Amber', amount: 10, reason: '測試加點數' }, admin);
-    expect(await buy('scarf')).toMatchObject({ ok: true, balance: 5, office: { owned: ['scarf'], wear: { neck: 'scarf' } } });
+    expect(await buy('scarf')).toMatchObject({ ok: true, balance: 5, owned: ['scarf'], office: { wear: { neck: 'scarf', neckBy: 'Amber' } } });
     expect(await buy('scarf')).toMatchObject({ ok: true, balance: 5 });
+    // 道具歸個人：別隻寵物也能戴、可換色
+    expect(await api({ action: 'pixelOfficeCat', op: 'wear', name: 'Amber', pet: 'cat', item: 'scarf', color: 'blue' }, who)).toMatchObject({ ok: true, balance: 5, office: { wear: { neck: 'scarf', neckColor: 'blue' } } });
+    expect(await api({ action: 'pixelOfficeCat', op: 'wardrobe', name: 'Amber' }, who)).toMatchObject({ ok: true, owned: ['scarf'] });
     expect(await api({ action: 'pixelOfficeCat', op: 'wear', name: 'Amber', pet: 'dog2', slot: 'neck', item: '' }, who)).toMatchObject({ ok: true, office: { wear: { neck: '' } } });
     expect(await api({ action: 'officeMergeEnergy', op: 'buy', requestId: uuid() }, who)).toMatchObject({ ok: false });
     expect(await api({ action: 'officeMergeEnergy', op: 'claim', claimId: uuid() }, who)).toMatchObject({ claimed: 100, pending: 0 });

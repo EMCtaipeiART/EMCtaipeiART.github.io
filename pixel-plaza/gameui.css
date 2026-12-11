@@ -502,8 +502,13 @@ html.embed #gMenuBtn,html.embed #gMenu,html.embed #gMask,html.embed #gWipe{displ
 .cat-fold{margin-top:6px;border:2px solid var(--line);border-radius:12px;padding:6px 10px}.cat-fold summary{cursor:pointer;font-weight:700;font-size:13px}
 .cat-diary{margin-top:6px;background:#fff8e6;color:#4a3418;border-radius:10px;padding:8px 12px;font-size:13px;line-height:1.7}.cat-diary p{margin:2px 0}
 .cat-shop{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}
-.cat-shop button{border-radius:10px;border:2px solid var(--line);background:rgba(255,255,255,.1);color:#fff;font:700 12px 'Fredoka','Noto Sans TC',sans-serif;padding:6px 2px;cursor:pointer}.cat-shop button small{display:block;color:#ffd166;font-size:11px;margin-top:2px}
-.cat-shop button.on{border-color:#ffd166;background:rgba(255,209,102,.22)}
+.cat-shop button{display:flex;flex-direction:column;align-items:center;gap:2px;border-radius:10px;border:2px solid var(--line);background:rgba(255,255,255,.1);color:#fff;font:700 11px 'Fredoka','Noto Sans TC',sans-serif;padding:6px 2px;cursor:pointer}
+.cat-shop svg{width:40px;height:40px;background:#eef6f1;border-radius:9px;padding:3px;box-sizing:border-box}.cat-shop small{color:#ffd166;font-size:11px}
+.cat-shop button.on{border-color:#5fe08a}.cat-shop button.sel{border-color:#ffd166;background:rgba(255,209,102,.22)}
+.cat-colors{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:8px}
+.cat-colors button{width:26px;height:26px;border-radius:50%;border:2px solid #10151c;cursor:pointer;padding:0}.cat-colors button.sel{outline:3px solid #fff;outline-offset:1px}
+.cat-buy{display:block;width:100%;height:36px;margin-top:8px;border-radius:12px;border:2px solid #fff;background:linear-gradient(180deg,#ffc233,#f08a0c);color:#fff;font:700 14px 'Fredoka','Noto Sans TC',sans-serif;cursor:pointer}
+.cat-shop-tip{margin:6px 0 0;font-size:11px;opacity:.85}
 @media (max-width:640px){.cat-shop{grid-template-columns:repeat(3,1fr)}}
 .pf-head .cp-lv{font-size:16px!important;line-height:26px!important;bottom:calc(-14% - 12px)!important}
 @media(max-width:480px){.pf-head .cp-lv{font-size:12px!important;line-height:20px!important}}

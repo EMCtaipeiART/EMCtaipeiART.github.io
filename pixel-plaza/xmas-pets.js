@@ -79,14 +79,15 @@ export function dressPet(id, group, HULL_LAYER, wear){   // wearï¼{head, neck}ï
   const front = ring => ring.reduce((a, b) => b.z > a.z ? b : a);
 
   if (wear) {
+    const nc = wear.neckColor ?? C.red, hc = wear.headColor ?? C.red;
     const NECK = {cat:[1.3, .33, .42], cat2:[1.21, .52, .36], dog1:[1.0, .55, .5], dog2:[1.18, .5, .3]}[id];
-    if (wear.neck === 'scarf') { const n = neckRing(NECK, .05); tube('head', n, .075, C.red, true, 60); const f = front(n); const g = new THREE.ConeGeometry(.22, .36, 4); g.rotateX(Math.PI); g.scale(1, 1, .3); g.translate(f.x, f.y - .2, f.z + .09); put('head', g, C.red); ball('head', f.x + .07, f.y - .13, f.z + .16, .03, C.white, 0); }
-    if (wear.neck === 'bell') { const n = neckRing(NECK, .04); tube('head', n, .055, C.blue, true, 60); const f = front(n); ball('head', f.x, f.y - .11, f.z + .1, .12, C.gold); ball('head', f.x, f.y - .17, f.z + .2, .03, C.coal, 0); }
+    if (wear.neck === 'scarf') { const n = neckRing(NECK, .05); tube('head', n, .075, nc, true, 60); const f = front(n); const g = new THREE.ConeGeometry(.22, .36, 4); g.rotateX(Math.PI); g.scale(1, 1, .3); g.translate(f.x, f.y - .2, f.z + .09); put('head', g, nc); ball('head', f.x + .07, f.y - .13, f.z + .16, .03, C.white, 0); }
+    if (wear.neck === 'bell') { const n = neckRing(NECK, .04); tube('head', n, .055, nc, true, 60); const f = front(n); ball('head', f.x, f.y - .11, f.z + .1, .12, C.gold); ball('head', f.x, f.y - .17, f.z + .2, .03, C.coal, 0); }
     if (wear.head) { const top = crown(), y = top.y, z = top.z - .02;
-      if (wear.head === 'party') { const g = new THREE.ConeGeometry(.2, .46, 20); g.translate(0, y + .19, z); put('head', g, p => [0xff5fa2, 0xffe14d, 0x3dc8ff][Math.floor((p.y + 4) / .085) % 3]); ball('head', 0, y + .45, z, .075, C.white); }
-      if (wear.head === 'bow') { const x = .2; for (const d of [-1, 1]) { const g = new THREE.ConeGeometry(.13, .22, 4); g.rotateZ(d * Math.PI / 2); g.scale(1, 1, .55); g.translate(x + d * .11, y + .02, z + .12); put('head', g, 0xff5fa2); } ball('head', x, y + .02, z + .13, .065, 0xff2f7e); }
-      if (wear.head === 'crown') { const band = new THREE.CylinderGeometry(.2, .18, .13, 24, 1, true); band.translate(0, y + .07, z); put('head', band, C.gold);
-        for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, px = Math.sin(a) * .185, pz = z + Math.cos(a) * .185; const g = new THREE.ConeGeometry(.065, .17, 4); g.translate(px, y + .21, pz); put('head', g, C.gold); ball('head', px, y + .31, pz, .035, i % 2 ? 0xff2a5a : 0x3dc8ff, .012); } }
+      if (wear.head === 'party') { const g = new THREE.ConeGeometry(.2, .46, 20); g.translate(0, y + .19, z); put('head', g, p => [hc, C.white, 0xffe14d][Math.floor((p.y + 4) / .085) % 3]); ball('head', 0, y + .45, z, .075, C.white); }
+      if (wear.head === 'bow') { const x = .2; for (const d of [-1, 1]) { const g = new THREE.ConeGeometry(.13, .22, 4); g.rotateZ(d * Math.PI / 2); g.scale(1, 1, .55); g.translate(x + d * .11, y + .02, z + .12); put('head', g, hc); } ball('head', x, y + .02, z + .13, .065, hc); }
+      if (wear.head === 'crown') { const band = new THREE.CylinderGeometry(.2, .18, .13, 24, 1, true); band.translate(0, y + .07, z); put('head', band, hc);
+        for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, px = Math.sin(a) * .185, pz = z + Math.cos(a) * .185; const g = new THREE.ConeGeometry(.065, .17, 4); g.translate(px, y + .21, pz); put('head', g, hc); ball('head', px, y + .31, pz, .035, i % 2 ? 0xff2a5a : 0xffffff, .012); } }
     }
     return made;
   }

@@ -510,6 +510,6 @@ const PETS = {
 - 便便：餵飼料時若沒有待清的便便，後端設 `office.poopAt`＝20～50 分鐘後；到時間才出現在碗附近（位置用 `rng(id+poopAt)`，各人一致）。`care kind:'clean'` 清掉。超過 2 小時心情 −15。
 - 叼禮物：信任等級 ≥2、`daily.gift` 還沒用過、人在附近時觸發（`catGiftTick`），道具走 `dexAdd('d', k)`。
 - 洗澡：`care kind:'bath'`，`office.bathAt` 起 6 天內不能再洗；超過 14 天心情 −8。動畫是 `catLocal.mode === 'bath'`。
-- 打扮：`op:'buy'`（扣購買者平台幣，帳本 kind `pet_shop`，ref `petwear:<寵物>:<品項>`，同件只收一次）、`op:'wear'`（換上／脫下已擁有的）。品項在後端 `PIXEL_PET_WEAR` 與前端 `PET_WEAR`，兩邊要一致；模型在 `xmas-pets.js` 的 `dressPet(id, group, layer, wear)`。有戴配件時蓋過聖誕裝；沒配件且 `XMAS_ON` 穿聖誕裝；12/21～12/25 只穿聖誕裝（`catDressSync`）。只有生成版立體模型能穿。
+- 打扮：道具歸個人（紀錄＝帳本 kind `pet_shop` 的 ref `petwear:<人>:<品項>`，每人每件只收一次，四隻寵物通用、顏色免費換）。`op:'wardrobe'` 查自己的道具、`op:'buy'` 購買並戴上、`op:'wear'` 換上／拿掉（`item:''`）；寵物身上的狀態在 `office.wear{head,neck,headColor,neckColor,headBy,neckBy}`。品項與顏色在後端 `PIXEL_PET_WEAR`／`PIXEL_PET_COLORS`、前端 `PET_WEAR`／`PET_COLORS`（要一致），小圖 `petIcon()`，模型 `xmas-pets.js` 的 `dressPet(..., wear)`。有戴配件時蓋過聖誕裝；12/21～12/25 只穿聖誕裝。只有生成版立體模型能穿。
 - 日記：`office.log`／`office.prevLog` 記當天各人做過的互動次數，前端 `catDiary()` 依此組句子。
-- 新增寫入類 `op` 時，後端兩處 `!['act', 'care', 'buy', 'wear']` 與前端 `guarded` 都要加，否則會被當成不用登入的讀取。
+- 新增寫入類 `op` 時，後端兩處 `!['act', 'care', 'buy', 'wear', 'wardrobe']` 與前端 `guarded` 都要加，否則會被當成不用登入的讀取。
