@@ -3372,7 +3372,7 @@ function renderCharPage(force){
     const sig = JSON.stringify([c0.name, c0.status, c0.mood, c0.message, c0.music, c0.avatar, stat.found + stat.notes + stat.flush, floorOf(c0), roomOf(c0), live.ok, c0 !== player, adminHome, storiesOf(c0.name).map(x => x.id + (x.likes || '') + (x.comments ? x.comments.length : 0))]);
     if (!force && radial.dataset.sig === sig && radial.querySelector('.cp-wrap')) return; radial.dataset.sig = sig; }   // 內容沒變就不重畫：輸入框、捲動位置都不會被洗掉
   const restoreFocus = keepFocus(radial);
-  const c = pageChar || player; if (!c) return; const st = STATUS[c.status] || STATUS.present, total = stat.found + stat.notes + stat.flush, lv = 1 + Math.floor(total / 5);
+  const c = pageChar || player; if (!c) return; const st = STATUS[c.status] || STATUS.present, total = stat.found + stat.notes + stat.flush, lv = lvOf(total);
   const moodPct = {happy:90, joy:100, sad:35, angry:20}[c.mood] ?? 60, moodTxt = c.mood ? (iconImg(moodSym[c.mood], 18) + ' ' + ({happy:'喜', angry:'怒', sad:'哀', joy:'樂'})[c.mood]) : '— 未設定';
   const keepMsg = radial.querySelector('#cpMsg') ? radial.querySelector('#cpMsg').value : null, keepMusic = radial.querySelector('#cpMusic') ? radial.querySelector('#cpMusic').value : '';
   const mine = storiesOf(c.name), m = c.music;
@@ -3426,7 +3426,7 @@ function renderAdmin(){   // 班長工具：上下班（切換＋時段設定合
     '<section class="cp-panel pa3"><header><h3>班長：處罰</h3></header><label class="cp-f col"><span>對象</span><select id="pnWho">' + [...NAMES, ...extraNames.filter(n => n !== '設計測試組')].map(n => '<option>' + n + '</option>').join('') + '</select></label><label class="cp-f col"><span>原因（最多 30 字）</span><input type="text" id="pnWhy" maxlength="30" placeholder="例如：上班時間遲到"></label>' +
       '<label class="cp-f col"><span>天數</span><select id="pnDays">' + [1, 2, 3, 5, 7, 14, 30].map(n => '<option value="' + n + '">' + n + ' 天</option>').join('') + '</select></label><div class="cp-chips"><button type="button" class="primary" id="pnGo">處罰</button><button type="button" id="pnOff">解除處罰</button></div></section>' +
     '<section class="cp-panel pa4"><header><h3>升級特效（測試）</h3></header><div class="cp-chips"><button type="button" class="primary" id="adLv">播放升級特效</button></div></section></div>';
-  box.querySelector('#adLv').onclick = () => { const c = pageChar || player; if (!c) return; levelUpFx(c); if (c === player) lvBroadcast(1 + Math.floor((stat.found + stat.notes + stat.flush) / 5), true); };
+  box.querySelector('#adLv').onclick = () => { const c = pageChar || player; if (!c) return; levelUpFx(c); if (c === player) lvBroadcast(myLv(), true); };
   box.querySelector('#adXmas').onclick = async () => { const on = !XMAS_ON; try { await adminCall('pixelOfficeXmas', {on}); radialClose(); xmasSync(on); } catch (e) { showQuote('', '切換失敗：' + e.message); } };
   box.querySelector('#adWork').onclick = async () => { const mode = hoursForce === 'work' ? 'off' : 'work'; try { await adminCall('pixelOfficeAllWork', {mode}); hoursForce = mode; applyForce(); live.version = 0; showQuote('', mode === 'work' ? '已切換：全員上班' : '已切換：全員下班'); radialClose(); } catch (e) { showQuote('', '切換失敗：' + e.message); } };
   box.querySelector('#fhSave').onclick = async () => { const body = {enabled:box.querySelector('#fhOn').checked, meetingRooms:box.querySelector('#fhRooms').checked}; rows.forEach(r => { body[r[0]] = Number(box.querySelector('#fh_' + r[0]).value); }); try { await adminCall('savePixelHours', body); hoursCfg = {...cfg, ...body}; showQuote('', '已儲存上下班時段'); radialClose(); } catch (e) { showQuote('', '儲存失敗：' + e.message); } };
@@ -3458,7 +3458,7 @@ function wheelOpen(c){   // 點自己的人物：在人物旁邊展開小卡（�
   const inp = wheel.querySelector('#qcMsg'); inp.value = c.message || '';
   wheel.querySelectorAll('.qc-s[data-id]').forEach(b => b.onclick = () => { const id = b.dataset.id; wheelClose(); if (id === 'present') setOwnAuto(); else setOwnStatus(id); });
   wheel.querySelectorAll('.qc-m').forEach(b => b.onclick = () => { wheelClose(); setOwnMood(b.dataset.m); });
-  { const lb = wheel.querySelector('#qcLv'); if (lb) lb.onclick = () => { levelUpFx(c); lvBroadcast(1 + Math.floor((stat.found + stat.notes + stat.flush) / 5), true); }; }
+  { const lb = wheel.querySelector('#qcLv'); if (lb) lb.onclick = () => { levelUpFx(c); lvBroadcast(myLv(), true); }; }
   wheel.querySelector('#qcMore').onclick = () => { const x = wheel.querySelector('#qcExtra'); x.hidden = !x.hidden; wheel.querySelector('#qcMore').classList.toggle('on', !x.hidden); };
   wheel.querySelector('#qcForm').onsubmit = e => { e.preventDefault(); const t = inp.value.trim(); wheelClose(); setOwnMessage(t); };
   requestAnimationFrame(() => requestAnimationFrame(() => wheel.classList.add('open')));
@@ -3743,7 +3743,7 @@ function renderProf(){
     $('profPanel').querySelectorAll('.pf-opt').forEach(b => b.onclick = () => { const v = b.dataset.v; profClose(); if (b.dataset.k === 'st') { if (v === 'present') setOwnAuto(); else setOwnStatus(v); } else setOwnMood(v); });   // 選完就收合
     q('#pfForm').onsubmit = e => { e.preventDefault(); const t = inp.value.trim(); profClose(); setOwnMessage(t); };   // 送出後收合
     q('#pfSet').onclick = () => { profClose(); radialOpen(); };
-    if (q('#pfLv')) q('#pfLv').onclick = () => { levelUpFx(c); lvBroadcast(1 + Math.floor((stat.found + stat.notes + stat.flush) / 5), true); };
+    if (q('#pfLv')) q('#pfLv').onclick = () => { levelUpFx(c); lvBroadcast(myLv(), true); };
   }
 }
 setInterval(renderProf, 1000);
@@ -3849,7 +3849,12 @@ const HIDDEN_TITLES = [
   ['h_dex', '圖鑑大滿貫', '圖鑑收集 100%', s => [s.dex, Math.ceil(s.dexAll * 1.0)], '圖鑑']];
 const titleName = id => { if (!id) return ''; if (id[0] === 'l') { const t = LV_TITLES.find(x => 'l' + x[0] === id); return t ? t[1] : ''; } const h = HIDDEN_TITLES.find(x => x[0] === id); return h ? h[1] : ''; };
 const myTitleStat = () => ({snackMax:stat.snackMax || 0, rush:stat.rush || 0, snack:stat.snack || 0, pet:stat.pet || 0, flush:stat.flush, found:stat.found, notes:stat.notes, best:Math.max(streak, (player && player.best) || 0), dex:dex.d.length + dex.n.length, dexAll:DROP_IDS.length + NOTE_IDS.length});
-const myLv = () => 1 + Math.floor((stat.found + stat.notes + stat.flush) / 5);
+// 等級：500 級以前撿 5 次升 1 級，之後撿 10 次。LV_KEEP＝改制時已超過 500 級的人，改制前撿的照舊算，不倒扣（後端 pixelLevelOf 要一致）
+const LV_KEEP = {廖秦葦:2995};
+const lvKeepAt = () => LV_KEEP[progScope.slice(1) || (player && player.name)] || 2495;
+const lvOf = total => { const k = lvKeepAt(); return total < k + 10 ? 1 + Math.floor(Math.min(total, k) / 5) : 1 + Math.floor(k / 5) + Math.floor((total - k) / 10); };
+const lvProgress = total => { const k = lvKeepAt(); return total < k ? (total % 5) / 5 : ((total - k) % 10) / 10; };
+const myLv = () => lvOf(stat.found + stat.notes + stat.flush);
 const BOSS_TITLES = {傅思凱:'發薪大魔王'};   // 公司老闆的專屬稱號：固定顯示，不受等級與自選稱號影響
 const myTitle = () => (player && BOSS_TITLES[player.name]) || (player && titleName(player.title)) || (streak >= 10 ? '全勤・' : '') + lvTitle(myLv());
 let streak = 0, streakCal = null;   // 連續上線天數（只存本機，依帳號分開）。只算上班日：週末與國定假日不累加、沒上線也不中斷
@@ -3885,11 +3890,11 @@ let streakDone = false, lvSeen = null;   // 上一次看到的等級；登入後
 function updateHud(){
   const c = player;
   if (!c) { $('pName').textContent = '訪客'; $('pSt').textContent = '👀 參觀中（登入後才能操作人物）'; $('pAv').innerHTML = ''; $('pExp').style.width = '0%'; $('pLv').textContent = ''; $('pBadge').hidden = true; $('pClock').textContent = '🕒 ' + fmtTime.format(new Date()).replace(/^(\S+)\s+(\S+)$/, '$2 $1') + '（台北）'; updateTitleNet(); return; }
-  const st = STATUS[c.status] || STATUS.present, total = stat.found + stat.notes + stat.flush, lv = 1 + Math.floor(total / 5);
+  const st = STATUS[c.status] || STATUS.present, total = stat.found + stat.notes + stat.flush, lv = lvOf(total);
   if ($('pName').textContent !== c.name) { $('pName').textContent = c.name; if (c.avatar) $('pAv').innerHTML = '<img alt="" src="' + c.avatar + '">'; }
   $('pSt').innerHTML = (statusLabel(c) ? iconImg(symOf[c.status] || 'person', 18) + ' ' + statusLabel(c) : '') + (c.mood ? (statusLabel(c) ? '　' : '') + iconImg(moodSym[c.mood], 16) : '');
   if (progCloud !== null) { if (lvSeen == null) lvSeen = lv; else if (lv > lvSeen) { lvSeen = lv; levelUpFx(c); lvBroadcast(lv); } }
-  $('pExp').style.width = ((total % 5) / 5 * 100) + '%'; if (progCloud !== null && live.ok && !streakDone) { streakDone = true; streakTouch(); }
+  $('pExp').style.width = (lvProgress(total) * 100) + '%'; if (progCloud !== null && live.ok && !streakDone) { streakDone = true; streakTouch(); }
   lvSync(lv);
   const ttl = myTitle(), av = $('pAv'); av.className = 'hp-av fr' + lvFrame(lv) + (streak >= 5 ? ' hot' : ''); av.parentNode.className = 'hp-avwrap fr' + lvFrame(lv);
   $('pBadge').hidden = false; if ($('pBadge').textContent !== 'Lv.' + lv) $('pBadge').textContent = 'Lv.' + lv;

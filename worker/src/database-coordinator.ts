@@ -219,6 +219,12 @@ function pixelSnackFromServer(extra: { snack?: number; snackMax?: number; rush?:
   for (const [key, n] of [['snack', real.took], ['snackMax', real.max], ['rush', real.rush]] as const) { if (n > 0) extra[key] = n; else delete extra[key]; }
 }
 
+/** 元宇宙等級：500 級以前撿 5 次升 1 級，之後撿 10 次。KEEP＝改制時已超過 500 級的人，改制前撿的照舊算（前端 lvOf 要一致）。 */
+const PIXEL_LEVEL_KEEP: Record<string, number> = { '廖秦葦': 2995 };
+export function pixelLevelOf(name: string, total: number): number {
+  const keep = PIXEL_LEVEL_KEEP[name] || 2495;
+  return total < keep + 10 ? 1 + Math.floor(Math.min(total, keep) / 5) : 1 + Math.floor(keep / 5) + Math.floor((total - keep) / 10);
+}
 const PIXEL_LEVEL_STEP = 10;         // 每升幾級算一個里程碑
 const PIXEL_LEVEL_COINS = 5;         // 每個里程碑發幾點平台幣
 const PIXEL_LEVEL_DAILY_CAP = 100;   // 每天最多認列幾次撿拾（＝20 級）
@@ -3036,7 +3042,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     const wAdd = !old && before === 0 ? 0 : Math.max(0, Math.min(after - before, PIXEL_LEVEL_DAILY_CAP - record.wToday));   // 第一次建檔（整包舊紀錄搬上雲端）不算本週
     record.wToday += wAdd; record.wN += wAdd;
     this.pixelLevelSave(name, record);
-    const reached = Math.floor((1 + Math.floor(record.credit / 5)) / PIXEL_LEVEL_STEP);
+    const reached = Math.floor(pixelLevelOf(name, record.credit) / PIXEL_LEVEL_STEP);
     if (reached <= record.paid) return 0;
     try {
       const database = (await this.snapshot()).database;
@@ -3078,7 +3084,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       const total = (Number(stat.found) || 0) + (Number(stat.notes) || 0) + (Number(stat.flush) || 0);
       const streakAt = text(state.streakAt).replace(/-/g, ''), stale = streakAt !== '' && streakAt < prev.replace(/-/g, '');   // 上一個上班日起都沒上線：連續天數已經斷了（日期格式統一成 YYYYMMDD 再比）
       rows.push({
-        name, lv: 1 + Math.floor(total / 5), total, dex: (Array.isArray(dex.d) ? dex.d.length : 0) + (Array.isArray(dex.n) ? dex.n.length : 0),
+        name, lv: pixelLevelOf(name, total), total, dex: (Array.isArray(dex.d) ? dex.d.length : 0) + (Array.isArray(dex.n) ? dex.n.length : 0),
         snack: fridge ? fridge[name]?.took || 0 : Number(stat.snack) || 0, pet: Number(stat.pet) || 0,
         streak: stale ? 0 : Number(state.streak) || 0, week: record && record.wWeek === week ? record.wN : 0, title: text(state.title)
       });
