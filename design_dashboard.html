@@ -356,6 +356,54 @@ body.enterprise{background:#f6f8fb;color:#101828;font-size:13px;overflow:hidden}
 </style>
   <script src="assets/ui-dialog.js"></script>
   <script src="assets/access-control.js?v=20260811-worker-auth-4"></script>
+<style>
+/* 合作統計 */
+.collab-page .analysis-heading-tools .quarter-controls button{min-width:84px}
+.collab-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
+.collab-card{padding:18px 20px;border-top:3px solid var(--c)}
+.collab-card-name{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:900;color:#344054}
+.collab-dot{width:9px;height:9px;border-radius:3px;background:var(--c);flex:0 0 auto}
+.collab-card-score{margin:8px 0 10px;font-size:30px;font-weight:900;line-height:1.1;color:#17211c;font-variant-numeric:tabular-nums}
+.collab-card-score small,.collab-person-score small{margin-left:4px;font-size:12px;color:#98a2b3}
+.collab-card dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:5px 10px;font-size:12px;color:#667085;font-weight:700}
+.collab-card dd{margin:0;color:#344054;font-weight:900;text-align:right;font-variant-numeric:tabular-nums}
+.collab-bar{height:6px;margin-top:12px;border-radius:99px;background:#eef2f0;overflow:hidden}.collab-bar i{display:block;height:100%;border-radius:99px;background:var(--c)}
+.analysis-block .analysis-pane.collab-pane{padding:18px 20px;min-width:0}
+.collab-table-wrap{overflow:auto;border:1px solid #e7ece9;border-radius:9px;scrollbar-width:thin}.collab-table-wrap.is-tall{max-height:430px}
+.collab-table{width:100%;border-collapse:separate;border-spacing:0;font-size:12px;color:#344054;font-variant-numeric:tabular-nums;white-space:nowrap}
+.collab-table th,.collab-table td{padding:8px 12px;text-align:right;border-bottom:1px solid #eef2f0}
+.collab-table th{background:#f6f9f8;color:#475467;font-weight:900}
+.collab-table th:first-child,.collab-table td:first-child{text-align:left;position:sticky;left:0;background:#fff;font-weight:900;z-index:1}
+.collab-table thead th{position:sticky;top:0;z-index:2}.collab-table thead th:first-child{background:#f6f9f8;z-index:3}
+.collab-table th button{border:0;background:transparent;padding:0;font:inherit;color:inherit;cursor:pointer}
+.collab-table th[aria-sort] button{color:#067647}
+.collab-table tbody tr:hover td{background:#f4fbf7}
+.collab-table tfoot td,.collab-table tfoot td:first-child{background:#ecfdf3;font-weight:900;border-bottom:0;position:sticky;bottom:0}
+.collab-table td.zero{color:#c3cad3}.collab-table td.total{font-weight:900;color:#17211c}
+.collab-link{border:0;background:transparent;padding:0;font:inherit;font-weight:900;color:#067647;cursor:pointer;text-align:left}.collab-link:hover{text-decoration:underline}
+.collab-people{display:grid;grid-template-columns:repeat(auto-fit,minmax(255px,1fr));gap:14px;align-items:start}.collab-people>article{min-width:0}.collab-people .collab-mini td{padding:5px 4px}
+.analysis-block .collab-people .analysis-pane{padding:16px;border-top:3px solid var(--c)}
+.collab-person-score{margin:6px 0 2px;font-size:24px;font-weight:900;color:#17211c}
+.collab-person-meta{font-size:11px;color:#667085;font-weight:700}
+.collab-group-head{display:flex;justify-content:space-between;gap:8px;margin-top:12px;padding:6px 9px;border-radius:7px;background:#f6f9f8;font-size:12px;font-weight:900;color:#344054}.collab-group-head span:last-child{color:#667085;font-size:11px}
+.collab-mini{width:100%;border-collapse:collapse;font-size:12px;color:#344054;font-variant-numeric:tabular-nums}
+.collab-mini th{font-size:11px;color:#98a2b3;font-weight:800;text-align:right;padding:4px 9px}.collab-mini td{padding:5px 9px;text-align:right;border-bottom:1px solid #f0f3f2}
+.collab-mini th,.collab-mini td{white-space:nowrap}.collab-mini th:first-child,.collab-mini td:first-child{text-align:left;white-space:normal;overflow-wrap:anywhere}
+.collab-detail-tools{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;font-size:12px;font-weight:800;color:#667085}
+.collab-detail-tools button{height:30px;margin-left:6px;padding:0 11px;border:1px solid #d0d5dd;border-radius:7px;background:#fff;font:inherit;font-size:11px;font-weight:900;color:#344054;cursor:pointer}.collab-detail-tools button:hover{border-color:#079455;color:#067647}
+.collab-client{border:1px solid #e7ece9;border-radius:9px;margin-top:8px;scroll-margin-top:90px}
+.collab-client>summary{display:flex;justify-content:space-between;gap:12px;padding:11px 14px;cursor:pointer;font-size:13px;font-weight:900;color:#17211c}
+.collab-client>summary span:last-child{color:#667085;font-size:12px;white-space:nowrap}
+.collab-client[open]>summary{border-bottom:1px solid #eef2f0;background:#f6f9f8}
+.collab-client-body{padding:12px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.collab-designer{border:1px solid #eef2f0;border-left:3px solid var(--c);border-radius:8px;padding:10px 12px;min-width:0}
+.collab-designer-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;font-size:13px;font-weight:900;margin-bottom:6px}.collab-designer-head span{font-size:11px;color:#667085}
+.collab-designer>.collab-mini{max-width:380px}
+.collab-projects{margin-top:8px}.collab-projects>summary{cursor:pointer;font-size:12px;font-weight:900;color:#067647}
+.collab-projects .collab-table-wrap{margin-top:8px;max-height:360px}.collab-projects .collab-table td:first-child{white-space:normal;min-width:220px;font-weight:700}
+.collab-empty{padding:24px;text-align:center;color:#98a2b3;font-size:12px;font-weight:800}
+@media(max-width:620px){.collab-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.collab-card{padding:13px}.collab-card-score{font-size:23px}.analysis-block .analysis-pane.collab-pane{padding:11px}.collab-table th,.collab-table td{padding:7px 8px}.collab-table th:first-child,.collab-table td:first-child{max-width:150px;overflow:hidden;text-overflow:ellipsis}.collab-client-body{padding:8px}.collab-projects .collab-table td:first-child{min-width:150px}}
+</style>
 </head>
 <body class="enterprise">
 <div class="app">
@@ -373,7 +421,7 @@ body.enterprise{background:#f6f8fb;color:#101828;font-size:13px;overflow:hidden}
       <div class="notification-popover" id="dashboardNotificationPopover" hidden role="menu" aria-label="設計師提醒"><div class="notification-head"><b>提醒</b><span id="dashboardNotificationSummary">目前沒有提醒</span></div><div class="notification-list" id="dashboardNotificationList"></div></div>
     </div>
   </header>
-  <aside class="nav-side" aria-label="側邊選單"><div class="side-nav"><nav class="topnav" aria-label="主選單"><a class="active" href="#" data-page="dashboard"><svg class="icon"><use href="#i-dashboard"/></svg>設計總覽</a><a href="#" data-page="analysis"><svg class="icon"><use href="#i-chart"/></svg>分析中心</a><a href="#" data-page="quarterly"><svg class="icon"><use href="#i-calendar"/></svg>季度分析</a><a href="#" data-page="cases"><svg class="icon"><use href="#i-folder"/></svg>案件中心</a></nav><a class="side-settings" href="#"><svg class="icon"><use href="#i-settings"/></svg>系統設定</a></div></aside>
+  <aside class="nav-side" aria-label="側邊選單"><div class="side-nav"><nav class="topnav" aria-label="主選單"><a class="active" href="#" data-page="dashboard"><svg class="icon"><use href="#i-dashboard"/></svg>設計總覽</a><a href="#" data-page="analysis"><svg class="icon"><use href="#i-chart"/></svg>分析中心</a><a href="#" data-page="quarterly"><svg class="icon"><use href="#i-calendar"/></svg>季度分析</a><a href="#" data-page="collab"><svg class="icon"><use href="#i-users"/></svg>合作統計</a><a href="#" data-page="cases"><svg class="icon"><use href="#i-folder"/></svg>案件中心</a></nav><a class="side-settings" href="#"><svg class="icon"><use href="#i-settings"/></svg>系統設定</a></div></aside>
   <div class="hidden-controls" aria-hidden="true"><select id="yearFilter"></select><select id="monthFilter"></select><div id="sourceNote">資料來源：歷史 JSON 資料庫</div></div>
   <main class="main">
     <section class="page active" id="page-dashboard">
@@ -411,6 +459,16 @@ body.enterprise{background:#f6f8fb;color:#101828;font-size:13px;overflow:hidden}
       <section class="analysis-block"><header class="analysis-section-head"><h2>季度工作分布</h2><p>依季度比較客戶別與項目細節</p></header><div class="analysis-split"><article class="analysis-pane"><div class="analysis-pane-head"><div><h3>季度工作量</h3><small>柱狀圖各季 5% 以下的品牌合併為「其他」</small></div></div><div class="quarter-workload-layout"><div class="analysis-chart compact"><canvas id="analysisQuarterChart"></canvas></div><div class="analysis-quarter-hover" id="analysisQuarterHover" role="region" aria-live="polite" aria-label="季度品牌完整明細"></div></div></article><article class="analysis-pane"><div class="analysis-pane-head"><div><h3>季度項目占比</h3><small id="analysisQuarterSubtitle">所選季度、品牌的項目細節</small></div></div><div class="analysis-donut-layout"><div class="analysis-donut-wrap"><canvas id="analysisQuarterDetailChart"></canvas></div><div class="analysis-data-column"><div class="analysis-center-control"><div class="analysis-switch-wrap"><div class="analysis-switch"><button id="analysisQuarterBrandPrev" type="button" aria-label="上一個品牌">‹</button><button class="analysis-switch-label" id="analysisQuarterBrandName" type="button" aria-haspopup="listbox" aria-expanded="false">全部品牌</button><button id="analysisQuarterBrandNext" type="button" aria-label="下一個品牌">›</button></div><div class="analysis-option-menu" id="analysisQuarterBrandMenu" role="listbox" hidden></div></div></div><div class="analysis-legend" id="analysisQuarterDetailLegend"></div></div></div></article></div></section>
       <section class="analysis-block"><header class="analysis-section-head"><h2>設計師季度表現</h2><p>目前選擇季度以彩色呈現，其餘季度灰階顯示</p></header><div class="analysis-split"><article class="analysis-pane"><div class="analysis-pane-head"><div><h3>平面季度表現</h3><small id="analysisGraphicQuarterSubtitle">所選季度加權分數占比與排名</small></div></div><div class="quarter-performance-layout"><div class="quarter-performance-chart"><canvas id="analysisGraphicQuarterChart"></canvas></div><div class="quarter-performance-legend" id="analysisGraphicQuarterLegend"></div></div></article><article class="analysis-pane"><div class="analysis-pane-head"><div><h3>影音季度表現</h3><small id="analysisVideoQuarterSubtitle">所選季度加權分數占比與排名</small></div></div><div class="quarter-performance-layout"><div class="quarter-performance-chart"><canvas id="analysisVideoQuarterChart"></canvas></div><div class="quarter-performance-legend" id="analysisVideoQuarterLegend"></div></div></article></div></section>
       <section class="analysis-block"><header class="analysis-section-head"><h2>季度紀錄表</h2><p>依所選月份所在季度，統計平面／影音項目細節的設計師數量與加權分數</p></header><article class="analysis-pane quarter-record-pane"><div class="analysis-pane-head"><div><h3 id="quarterRecordTitle">季度紀錄</h3><small>儲存格為各項目細節的數量；急件不另列欄位，其加權倍率已計入項目加權分數</small></div><div class="quarter-record-key"><span><i class="graphic"></i>平面</span><span><i class="video"></i>影音</span></div></div><div class="quarter-record-wrap" id="quarterRecordWrap" tabindex="0" role="region" aria-label="季度紀錄表，可左右捲動"></div></article></section>
+      <footer class="analysis-footer">© 2026 EMC Design Team. All rights reserved.</footer>
+    </section>
+    <section class="page analysis-page collab-page" id="page-collab">
+      <div class="analysis-heading"><div><h1>合作統計</h1><p>設計師分數大表：月份、客戶、企劃組別與合作明細</p></div><div class="analysis-heading-tools"><span class="quarter-year" id="collabPeriod">讀取中</span><div class="quarter-controls" id="collabRangeControls"><button type="button" data-range="12">近 12 個月</button><button type="button" data-range="year">整年度</button></div></div></div>
+      <section class="collab-cards" id="collabCards" aria-label="設計師總覽"></section>
+      <section class="analysis-block"><header class="analysis-section-head"><h2>月份分布</h2><p>各月份的設計師加權分數，點欄位標題可排序</p></header><article class="analysis-pane collab-pane"><div class="collab-table-wrap" id="collabMonths"></div></article></section>
+      <section class="analysis-block"><header class="analysis-section-head"><h2>客戶排行</h2><p>點欄位標題可排序，點客戶名稱跳到下方明細</p></header><article class="analysis-pane collab-pane"><div class="collab-table-wrap is-tall" id="collabClients"></div></article></section>
+      <section class="analysis-block"><header class="analysis-section-head"><h2>企劃組別 × 設計師分數</h2><p>依案件的專案負責人在設定表的部門／組別歸類</p></header><article class="analysis-pane collab-pane"><div class="collab-table-wrap" id="collabGroups"></div></article></section>
+      <section class="analysis-block"><header class="analysis-section-head"><h2>設計師合作統計</h2><p>每位設計師合作過的企劃（案數／分數），依組別排列</p></header><div class="collab-people" id="collabPeople"></div></section>
+      <section class="analysis-block"><header class="analysis-section-head"><h2>客戶明細</h2><p>展開客戶查看各設計師的配合企劃與專案</p></header><article class="analysis-pane collab-pane"><div class="collab-detail-tools"><span id="collabDetailCount"></span><span><button type="button" id="collabExpandAll">全部展開</button><button type="button" id="collabCollapseAll">全部收合</button></span></div><div id="collabDetails"></div></article></section>
       <footer class="analysis-footer">© 2026 EMC Design Team. All rights reserved.</footer>
     </section>
     <section class="page case-center-page" id="page-cases">
@@ -732,7 +790,7 @@ function populateFilters(){
   $('periodFilter').value=`${defaultYear}-${defaultMonth}`;
 }
 // 檢視狀態（分頁、年、月、設計師、季度）記在網址 # 後面：重新整理或分享連結都會回到同一個畫面。
-const VIEW_PAGES=['dashboard','analysis','quarterly','cases'];
+const VIEW_PAGES=['dashboard','analysis','quarterly','cases','collab'];
 function parseViewState(){
   try{const params=new URLSearchParams(location.hash.replace(/^#/,'')),page=params.get('p');return {page:VIEW_PAGES.includes(page)?page:'',year:params.get('y')||'',month:params.get('m')||'',designer:params.get('d')||'',quarter:Number(params.get('q'))||0}}
   catch(error){return {page:'',year:'',month:'',designer:'',quarter:0}}
@@ -760,6 +818,7 @@ function applyFilter(){
   if($('page-analysis')?.classList.contains('active'))renderAnalysis(y,m,des);
   else if($('page-quarterly')?.classList.contains('active'))renderQuarterPage(y,m,des);
   else if($('page-cases')?.classList.contains('active'))renderCaseCenter(y,m,des);
+  else if($('page-collab')?.classList.contains('active'))renderCollabPage(y,m,des);
   else render(y,m,des,cli);
   saveViewState()
 }
@@ -1376,6 +1435,115 @@ async function exportQuarterPdf(){
   finally{button.disabled=false;label.textContent='一鍵打包'}
 }
 // 季度切換（按鈕、長條圖、品牌點選）後，整頁一起更新：圖表、設計師表現與季度紀錄表。
+/* ---- 合作統計：設計師分數大表（月份／客戶／企劃組別／合作明細），全部由目前資料即時計算 ---- */
+let collabRange='12',collabData=null;
+const collabSort={months:null,clients:{col:1,dir:-1},groups:null};
+try{if(localStorage.getItem('designDashboardCollabRange')==='year')collabRange='year'}catch(error){}
+function collabNum(value){const rounded=Math.round(value*10)/10;return analysisNumber(rounded,Number.isInteger(rounded)?0:1)}
+function collabColor(name){return ANALYSIS_COLORS[Math.max(0,DESIGNERS.indexOf(name))%ANALYSIS_COLORS.length]}
+/* 同一位企劃在案件裡可能寫中文名、英文名或信箱：用設定表的姓名／顯示名／帳號比對成同一人。 */
+let collabPeople=new Map();
+function collabPersonKey(value){return String(value||'').trim().toLowerCase().replace(/@.*$/,'').replace(/[\s._-]+/g,'')}
+function buildCollabPeople(){
+  collabPeople=new Map();
+  (archiveDashboardData.settings||[]).forEach(row=>['原始名字','名字','顯示名','帳號'].forEach(field=>{const key=collabPersonKey(row[field]);if(key&&!collabPeople.has(key))collabPeople.set(key,row)}))
+}
+function collabOwner(row){
+  const text=String(row['專案負責人']||'').replace(/<[^>]*>/g,'').trim();if(!text)return '未填寫';
+  const person=collabPeople.get(collabPersonKey(text));if(!person)return text;
+  const names=[person['名字'],person['顯示名']].map(value=>String(value||'').trim()).filter(Boolean);
+  return names.find(value=>/[\u4e00-\u9fff]/.test(value))||names[0]||text
+}
+/* 企劃名字 → 組別。依設定表的部門／組別；找不到的歸「其他組」，設計部／負責人／未填歸「非企劃負責人」。 */
+function collabGroupOf(owner){
+  if(owner==='未填寫')return '非企劃負責人';
+  const row=collabPeople.get(collabPersonKey(owner));
+  if(DESIGNERS.some(name=>name.toLowerCase()===owner.toLowerCase()))return '非企劃負責人';
+  if(!row)return '其他組';
+  const department=String(row['部門']||'').trim(),team=String(row['組別']||'').trim();
+  if(/設計部|負責人|管理者/.test(department))return '非企劃負責人';
+  if(department==='企劃部')return '企劃部';
+  return /組$/.test(team)?team:'其他組'
+}
+function collabGroupOrder(a,b){const rank=name=>name==='企劃部'?0:name==='其他組'?2:name==='非企劃負責人'?3:1;return rank(a)-rank(b)||a.localeCompare(b,'zh-Hant')}
+function collabMonthList(year,month){
+  if(collabRange==='year')return Array.from({length:12},(_,i)=>({y:year,m:i+1}));
+  return Array.from({length:12},(_,i)=>{const d=new Date(year,month-12+i,1);return {y:d.getFullYear(),m:d.getMonth()+1}})
+}
+function collabSum(map,key,row){
+  let item=map.get(key);if(!item){item={name:key,score:0,cases:0,qty:0,done:0,rows:[],by:{}};map.set(key,item)}
+  const value=score(row);item.score+=value;item.cases++;item.qty+=qty(row);if(row['案件狀態']==='已完成')item.done++;item.rows.push(row);item.by[row['設計負責人']]=(item.by[row['設計負責人']]||0)+value;return item
+}
+function collabGrouped(rows,keyFn){const map=new Map();rows.forEach(row=>collabSum(map,keyFn(row),row));return [...map.values()].sort((a,b)=>b.score-a.score||b.cases-a.cases)}
+/* columns：[{label,value(item),html(item)}]；第一欄是名稱，其餘是數字 */
+function collabTable(key,columns,items,total){
+  const sort=collabSort[key],list=[...items];
+  if(sort&&columns[sort.col])list.sort((a,b)=>{const x=columns[sort.col].value(a),y=columns[sort.col].value(b);return (typeof x==='number'?x-y:String(x).localeCompare(String(y),'zh-Hant'))*sort.dir});
+  const cell=(column,item,index)=>{const value=column.value(item);if(!index)return `<td title="${escapeHtml(value)}">${column.html?column.html(item):escapeHtml(value)}</td>`;return `<td class="${value?(column.strong?'total':''):'zero'}">${collabNum(value)}</td>`};
+  const head=columns.map((column,i)=>`<th scope="col"${sort&&sort.col===i?` aria-sort="${sort.dir>0?'ascending':'descending'}"`:''}><button type="button" data-collab-sort="${key}" data-col="${i}">${escapeHtml(column.label)}${sort&&sort.col===i?(sort.dir>0?' ▲':' ▼'):''}</button></th>`).join('');
+  const foot=total?`<tfoot><tr>${columns.map((column,i)=>`<td>${i?collabNum(column.value(total)):'總計'}</td>`).join('')}</tr></tfoot>`:'';
+  return `<table class="collab-table"><thead><tr>${head}</tr></thead><tbody>${list.map(item=>`<tr>${columns.map((column,i)=>cell(column,item,i)).join('')}</tr>`).join('')}</tbody>${foot}</table>`
+}
+function renderCollabTables(){
+  const data=collabData;if(!data)return;
+  const designerColumns=data.names.map(name=>({label:name,value:item=>item.by[name]||0}));
+  const scoreColumn={label:'合計分數',value:item=>item.score,strong:true},caseColumn={label:'案數',value:item=>item.cases};
+  $('collabMonths').innerHTML=collabTable('months',[{label:'月份',value:item=>item.name},...designerColumns,scoreColumn,caseColumn,{label:'已完成',value:item=>item.done}],data.months,data.total);
+  $('collabClients').innerHTML=collabTable('clients',[{label:'客戶別',value:item=>item.name,html:item=>`<button type="button" class="collab-link" data-collab-client="${escapeHtml(item.name)}">${escapeHtml(item.name)}</button>`},{label:'總分',value:item=>item.score,strong:true},caseColumn,...designerColumns],data.clients);
+  $('collabGroups').innerHTML=collabTable('groups',[{label:'企劃組別',value:item=>item.name},...designerColumns,scoreColumn,caseColumn],data.groups,data.total)
+}
+function renderCollabPage(year,month,designer){
+  if(!$('page-collab'))return;
+  const list=collabMonthList(year,month),keys=new Set(list.map(({y,m})=>y*12+m)),query=dashboardSearchQuery();
+  const all=designer==='所有設計師'||designer==='全部';
+  const rows=raw.filter(r=>keys.has(yearOf(r)*12+monthOf(r))&&(all||r['設計負責人']===designer)&&matchesDashboardSearch(r,query));
+  buildCollabPeople();
+  const names=DESIGNERS.filter(name=>rows.some(r=>r['設計負責人']===name)),groupOf=collabGroupOf;
+  const label=({y,m})=>`${y}-${String(m).padStart(2,'0')}`;
+  $('collabPeriod').textContent=`${label(list[0]).replace('-','/')} – ${label(list[11]).replace('-','/')}`;
+  document.querySelectorAll('#collabRangeControls button').forEach(button=>{const active=button.dataset.range===collabRange;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active))});
+  if(!rows.length){
+    collabData=null;
+    $('collabCards').innerHTML='<article class="card collab-empty">這個期間沒有符合條件的案件</article>';
+    ['collabMonths','collabClients','collabGroups','collabPeople','collabDetails'].forEach(id=>$(id).innerHTML='');$('collabDetailCount').textContent='';return
+  }
+  const monthMap=new Map();rows.forEach(r=>collabSum(monthMap,label({y:yearOf(r),m:monthOf(r)}),r));
+  const months=list.map(entry=>monthMap.get(label(entry))||{name:label(entry),score:0,cases:0,done:0,by:{}});
+  const total=months.reduce((sum,item)=>{sum.score+=item.score;sum.cases+=item.cases;sum.done+=item.done;Object.entries(item.by).forEach(([name,value])=>sum.by[name]=(sum.by[name]||0)+value);return sum},{name:'總計',score:0,cases:0,done:0,by:{}});
+  collabData={names,months,total,clients:collabGrouped(rows,r=>String(r['客戶別']||'').trim()||'未分類'),groups:collabGrouped(rows,r=>groupOf(collabOwner(r))).sort((a,b)=>collabGroupOrder(a.name,b.name))};
+  const people=collabGrouped(rows,r=>r['設計負責人']).sort((a,b)=>DESIGNERS.indexOf(a.name)-DESIGNERS.indexOf(b.name)),top=Math.max(1,...people.map(p=>p.score));
+  $('collabCards').innerHTML=people.map(p=>`<article class="card collab-card" style="--c:${collabColor(p.name)}"><div class="collab-card-name"><i class="collab-dot"></i>${escapeHtml(p.name)}</div><div class="collab-card-score">${collabNum(p.score)}<small>分</small></div><dl><dt>案數</dt><dd>${collabNum(p.cases)}</dd><dt>總數量</dt><dd>${collabNum(p.qty)}</dd><dt>平均分／案</dt><dd>${collabNum(p.score/p.cases)}</dd></dl><div class="collab-bar"><i style="width:${(Math.max(0,p.score)/top*100).toFixed(1)}%"></i></div></article>`).join('');
+  renderCollabTables();
+  $('collabPeople').innerHTML=people.map(p=>{
+    const owners=collabGrouped(p.rows,collabOwner),groups=collabGrouped(p.rows,r=>groupOf(collabOwner(r))).sort((a,b)=>collabGroupOrder(a.name,b.name));
+    const projects=new Set(p.rows.map(r=>`${r['客戶別']}\u0000${r['專案名稱']}`)).size,clients=new Set(p.rows.map(r=>r['客戶別'])).size;
+    return `<article class="analysis-pane" style="--c:${collabColor(p.name)}"><div class="collab-card-name"><i class="collab-dot"></i>${escapeHtml(p.name)}</div><div class="collab-person-score">${collabNum(p.score)}<small>分</small></div><div class="collab-person-meta">合作企劃 ${owners.filter(o=>o.name!=='未填寫').length} 位・專案 ${projects} 個・客戶 ${clients} 個</div>${groups.map(g=>`<div class="collab-group-head"><span>${escapeHtml(g.name)}</span><span>${collabNum(g.score)} 分・${g.cases} 件</span></div><table class="collab-mini"><tbody>${collabGrouped(g.rows,collabOwner).map(o=>`<tr><td>${escapeHtml(o.name)}</td><td>${o.cases} 件</td><td><b>${collabNum(o.score)}</b> 分</td></tr>`).join('')}</tbody></table>`).join('')}</article>`
+  }).join('');
+  const openClients=new Set([...document.querySelectorAll('#collabDetails .collab-client[open]')].map(el=>el.dataset.client));
+  $('collabDetailCount').textContent=`共 ${collabData.clients.length} 個客戶`;
+  $('collabDetails').innerHTML=collabData.clients.map((c,i)=>`<details class="collab-client" data-client="${escapeHtml(c.name)}" data-index="${i}"><summary><span>${escapeHtml(c.name)}</span><span>${collabNum(c.score)} 分・${c.cases} 件</span></summary><div class="collab-client-body"></div></details>`).join('');
+  document.querySelectorAll('#collabDetails .collab-client').forEach(el=>{if(openClients.has(el.dataset.client)){fillCollabClient(el);el.open=true}})
+}
+/* 客戶明細內容在展開時才產生，避免一次塞入上千列 */
+function fillCollabClient(el){
+  const body=el.querySelector('.collab-client-body'),client=collabData?.clients[Number(el.dataset.index)];
+  if(!client||body.childElementCount)return;
+  body.innerHTML=collabGrouped(client.rows,r=>r['設計負責人']).map(d=>{
+    const projects=collabGrouped(d.rows,r=>`${r['專案名稱']}\u0000${collabOwner(r)}`);
+    const lines=projects.map(p=>{const [project,owner]=p.name.split('\u0000'),revisions=p.rows.reduce((n,r)=>n+(Number(r['修改次數'])||0),0),first=p.rows.map(r=>normDate(r['開始日期'])).filter(Boolean).sort((a,b)=>a-b)[0];return `<tr><td>${escapeHtml(project)}</td><td>${escapeHtml(owner)}</td><td>${p.cases}</td><td>${collabNum(p.qty)}</td><td class="total">${collabNum(p.score)}</td><td class="${revisions?'':'zero'}">${revisions}</td><td>${first?`${first.getFullYear()}/${String(first.getMonth()+1).padStart(2,'0')}/${String(first.getDate()).padStart(2,'0')}`:'—'}</td></tr>`}).join('');
+    return `<section class="collab-designer" style="--c:${collabColor(d.name)}"><div class="collab-designer-head">${escapeHtml(d.name)}　${collabNum(d.score)} 分<span>${d.cases} 件・數量 ${collabNum(d.qty)}</span></div><table class="collab-mini"><thead><tr><th>配合企劃</th><th>案數</th><th>分數</th></tr></thead><tbody>${collabGrouped(d.rows,collabOwner).map(o=>`<tr><td>${escapeHtml(o.name)}</td><td>${o.cases}</td><td><b>${collabNum(o.score)}</b></td></tr>`).join('')}</tbody></table><details class="collab-projects"><summary>專案明細（${projects.length} 個）</summary><div class="collab-table-wrap"><table class="collab-table"><thead><tr><th>專案名稱</th><th>企劃</th><th>案數</th><th>數量</th><th>分數</th><th>修改</th><th>最早開始</th></tr></thead><tbody>${lines}</tbody></table></div></details></section>`
+  }).join('')
+}
+$('collabRangeControls').addEventListener('click',event=>{const button=event.target.closest('[data-range]');if(!button)return;collabRange=button.dataset.range;try{localStorage.setItem('designDashboardCollabRange',collabRange)}catch(error){}if(raw.length)renderCollabPage(+$('yearFilter').value,+$('monthFilter').value,$('designerFilter').value)});
+$('page-collab').addEventListener('click',event=>{
+  const sortButton=event.target.closest('[data-collab-sort]');
+  if(sortButton){const key=sortButton.dataset.collabSort,col=Number(sortButton.dataset.col),current=collabSort[key];collabSort[key]={col,dir:current&&current.col===col?-current.dir:(col?-1:1)};renderCollabTables();return}
+  const link=event.target.closest('[data-collab-client]');
+  if(link){const el=[...document.querySelectorAll('#collabDetails .collab-client')].find(item=>item.dataset.client===link.dataset.collabClient);if(el){fillCollabClient(el);el.open=true;el.scrollIntoView({behavior:'smooth',block:'start'})}}
+});
+$('collabDetails').addEventListener('toggle',event=>{if(event.target.classList?.contains('collab-client')&&event.target.open)fillCollabClient(event.target)},true);
+$('collabExpandAll').addEventListener('click',()=>document.querySelectorAll('#collabDetails .collab-client').forEach(el=>{fillCollabClient(el);el.open=true}));
+$('collabCollapseAll').addEventListener('click',()=>document.querySelectorAll('#collabDetails .collab-client').forEach(el=>el.open=false));
 function refreshQuarterView(y,designer,{full=false}={}){
   saveViewState();
   if(full)renderAnalysisQuarter(y,designer);else renderAnalysisQuarterDetail(y,designer);
@@ -1472,6 +1640,7 @@ function showPage(name,{render:shouldRender=true}={}){
     if(name==='analysis')renderAnalysis(y,m,designer);
     else if(name==='quarterly')renderQuarterPage(y,m,designer);
     else if(name==='cases')renderCaseCenter(y,m,designer);
+    else if(name==='collab')renderCollabPage(y,m,designer);
     else if(name==='dashboard')render(y,m,designer,'全部')
   })
 }
