@@ -3402,7 +3402,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       state.message = message;
     }
     // 元宇宙等級與連續上線天數（只顯示用，由前端算好送來；限制範圍避免亂值）
-    if ('lv' in patch) { const lv = Math.floor(Number(patch.lv)); if (!Number.isFinite(lv) || lv < 1 || lv > 999) throw new Error('等級不正確'); state.lv = lv; }
+    if ('lv' in patch) { const lv = Math.floor(Number(patch.lv)); if (!Number.isFinite(lv) || lv < 1 || lv > 9999) throw new Error('等級不正確'); state.lv = lv; }
     if ('streak' in patch) { const streak = Math.floor(Number(patch.streak)); if (!Number.isFinite(streak) || streak < 0 || streak > 9999) throw new Error('連續天數不正確'); Object.assign(state, pixelOfficeMergeStreak(state, streak, Date.now())); }
     // 自選稱號：只存代號（l50、h_flush…），文字在前端；空字串＝跟著目前等級
     if ('title' in patch) { const title = text(patch.title); if (!/^[a-z0-9_]{0,16}$/.test(title)) throw new Error('稱號不正確'); state.title = title; }

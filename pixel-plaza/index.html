@@ -496,7 +496,7 @@ button,summary,select,label[for],input[type=file],.cui-story,.mplay,.cp-story .t
   .hp-info{min-width:0;overflow:hidden}
   .hp-name,.hp-st{max-width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
-</style><link rel="stylesheet" href="gameui.css?v=20261202g"></head><body>
+</style><link rel="stylesheet" href="gameui.css?v=20261211a"></head><body>
 <script>if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed')</script>
 <div id="title">
   <div class="t-inner">
@@ -3796,10 +3796,16 @@ const LV_TITLES = [   // Lv.10 起每 10 級一個
   [280, '一稿過都市傳說'], [290, '掃地機器人轉世'], [300, '時空拾荒者'], [310, 'WiFi通靈師'], [320, '老闆腳步聲偵測器'], [330, '靈感資源回收業'],
   [340, '假裝很忙宗師'], [350, '螢幕亮度戰神'], [360, '週一症候群代言人'], [370, '復原鍵時間魔法師'], [380, '垃圾桶深潛員'], [390, '行事曆塞爆大師'],
   [400, '公司傳家寶'], [410, '地板包漿鑑定師'], [420, '零食櫃共同持有人'], [430, '退休金精算師'], [440, '走廊競速紀錄保持人'], [450, '撿到老闆都怕'],
-  [460, '宇宙級清道夫'], [470, '建築物本體'], [480, '比人資還資深'], [490, '神之一撿'], [500, '多元宇宙之神']];
+  [460, '宇宙級清道夫'], [470, '建築物本體'], [480, '比人資還資深'], [490, '神之一撿'], [500, '多元宇宙之神'],
+  // 500 級以上每 50 級一個（600／800／1000／1250／1500／2000 同時換新外框）
+  [550, '神明的加班申請書'], [600, '熔岩撿拾王'], [650, '連神都想請假'], [700, '時間軸清潔工'], [750, '宇宙失物總管'], [800, '極光巡樓使'],
+  [850, '平行時空打卡者'], [900, '黑洞資源回收員'], [950, '差一點就成仙'], [1000, '黃金撿帝'], [1050, '千級老妖怪'], [1100, '董事會都要起立'],
+  [1150, '傳說中的原始住戶'], [1200, '銀河系總務長'], [1250, '櫻花星河領主'], [1300, '撿到時間的盡頭'], [1350, '因果律沖水師'], [1400, '多重宇宙房東'],
+  [1450, '維度清潔協會理事長'], [1500, '蒼穹守護者'], [1550, '大爆炸目擊證人'], [1600, '熵的天敵'], [1650, '萬物歸位真君'], [1700, '造物主的助理'],
+  [1750, '造物主的主管'], [1800, '宇宙重開機鍵'], [1850, '概念本身'], [1900, '請收下我的膝蓋'], [1950, '最後一件失物'], [2000, '創世撿神']];
 const lvTitle = lv => { let t = LV_TITLES[0][1]; for (const [n, name] of LV_TITLES) if (lv >= n) t = name; return t; };
 const FR_FX = '<span class="frfx" aria-hidden="true"><s class="rays"></s><s class="wing l"></s><s class="wing r"></s><s class="halo"></s><s class="wing two l"></s><s class="wing two r"></s><s class="orbit"></s><s class="planet"></s><s class="planet b"></s><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>';   // 100 級以上的頭像特效層（逐級增加）（樣式在 gameui.css）
-const lvFrame = lv => lv >= 500 ? 10 : lv >= 400 ? 9 : lv >= 300 ? 8 : lv >= 200 ? 7 : lv >= 100 ? 6 : lv >= 50 ? 5 : lv >= 18 ? 4 : lv >= 12 ? 3 : lv >= 8 ? 2 : lv >= 5 ? 1 : 0;   // 頭像外框等級 .fr1～.fr10：100 銅、200 銀、300 金、400 白金、500 彩虹（樣式在 gameui.css）
+const lvFrame = lv => lv >= 2000 ? '10 fx6' : lv >= 1500 ? '10 fx5' : lv >= 1250 ? '10 fx4' : lv >= 1000 ? '10 fx3' : lv >= 800 ? '10 fx2' : lv >= 600 ? '10 fx1' : lv >= 500 ? 10 : lv >= 400 ? 9 : lv >= 300 ? 8 : lv >= 200 ? 7 : lv >= 100 ? 6 : lv >= 50 ? 5 : lv >= 18 ? 4 : lv >= 12 ? 3 : lv >= 8 ? 2 : lv >= 5 ? 1 : 0;   // 頭像外框等級 .fr1～.fr10：100 銅、200 銀、300 金、400 白金、500 彩虹（樣式在 gameui.css）
 // 稱號收藏：等級稱號到了就永久擁有；隱藏稱號（沖馬桶、撿東西、出勤、零食、毛孩、圖鑑）靠累積解鎖。自己挑一個掛名牌，沒挑就跟著目前等級
 const HIDDEN_TITLES = [
   ['h_flush1', '初次沖水', '沖馬桶 1 次', s => [s.flush, 1], '沖馬桶'],
