@@ -5170,6 +5170,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       flash.className='sty-flash';flash.hidden=true;
       box.className='sty-media'+(sty.ready?'':' is-loading');box.replaceChildren(media,flash);
       if(isVid){media.muted=sty.muted;if(media.currentTime)media.currentTime=0;media.play().catch(()=>{})}
+      {const next=list[list.findIndex(x=>x.id===item.id)+1];if(next)storyMedia(next)}
       sty.el.querySelector('[data-sty="prev"]').hidden=!storyHas(-1);sty.el.querySelector('[data-sty="next"]').hidden=!storyHas(1);
       sty.el.querySelector('[data-sty="mute"]').hidden=!isVid;
       sty.el.querySelector('.sty-prog').innerHTML=list.map(x=>'<i data-id="'+esc(x.id)+'"><b></b></i>').join('');
@@ -5200,6 +5201,8 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       if(!sty)return;clearInterval(sty.timer);if(sty.media&&sty.media.pause)sty.media.pause();sty.el.remove();const name=sty.name;sty=null;
       const seen=storySeenSet(),e=state.pixAvatars&&state.pixAvatars[name];if(e&&e.story){e.story.unread=(state.stories||[]).some(x=>x.name===name&&!seen.has(x.id));renderTeam()}
     }
+    /* 滑鼠移到（或手指碰到）頭像上的限動圖示就先開始載，點開時比較不用等 */
+    ['pointerover','pointerdown'].forEach(ev=>document.addEventListener(ev,e=>{const b=e.target.closest?.('.story-badge[data-story]');if(!b)return;const list=(state.stories||[]).filter(x=>x.name===b.dataset.story&&(!x.expiresAt||x.expiresAt>Date.now()));if(!list.length)return;const seen=storySeenSet();storyMedia(list.find(x=>!seen.has(x.id))||list[0])},{passive:true}));
     document.addEventListener('keydown',e=>{
       if(sty){if(e.key==='Escape')storyClose();else if(e.target.tagName!=='INPUT'&&e.key==='ArrowRight'){if(storyHas(1))storyStep(1)}else if(e.target.tagName!=='INPUT'&&e.key==='ArrowLeft'){if(storyHas(-1))storyStep(-1)}return}
       if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('.story-badge[data-story]')){e.preventDefault();storyOpen(e.target.dataset.story)}

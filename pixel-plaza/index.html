@@ -264,7 +264,7 @@ button{font-family:inherit}
 .sv-prog{display:flex;gap:4px;padding:4px 0;margin:-4px 0;cursor:pointer;touch-action:none}.sv-prog i{flex:1;height:8px;border-radius:8px;background:rgba(255,255,255,.25);overflow:hidden}.sv-prog b{display:block;height:100%;width:0;background:#fff}
 .sv-top{display:flex;gap:8px;align-items:center}.sv-top b{flex:1;font-size:16px}.sv-top button{font:700 12px 'Fredoka','Noto Sans TC',sans-serif;color:#fff;background:rgba(255,255,255,.12);border:1px solid var(--line);border-radius:999px;padding:4px 12px;cursor:pointer}
 .sv-media{position:relative;min-height:0;background:#000;border-radius:14px;overflow:hidden;display:grid;place-items:center;height:min(62vh,560px);flex-shrink:1;cursor:pointer}
-.sv-media img,.sv-media video{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.sv-media img,.sv-media video{max-width:100%;max-height:100%;object-fit:contain;display:block}.sv-media img[hidden],.sv-media video[hidden]{display:none}
 .sv-nav{position:absolute;top:0;bottom:0;width:13%;border:0;background:none;color:rgba(255,255,255,.75);text-shadow:0 1px 6px rgba(0,0,0,.8);font-size:36px;cursor:pointer;padding:0}.sv-nav.l{left:0}.sv-nav.r{right:0}.sv-nav:hover{color:#fff}.sv-nav[hidden]{display:none}
 .sv-load{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;background:linear-gradient(160deg,#17442f,#0b1d15);font-size:13px;pointer-events:none}.sv-load[hidden],.sv-paused[hidden]{display:none}
 .sv-load i{width:38px;height:38px;border-radius:50%;border:4px solid rgba(255,255,255,.2);border-top-color:#5fe08a;animation:svSpin .8s linear infinite}.sv-load.err i{display:none}@keyframes svSpin{to{transform:rotate(360deg)}}
@@ -3309,7 +3309,7 @@ const STORY_SECONDS = 6, STORY_MAX_ACTIVE = 5, STORY_GIF_MAX = 5 * 1024 * 1024, 
 let stories = [], storySeen = new Set(); try { storySeen = new Set(JSON.parse(localStorage.getItem('pixel-story-seen') || '[]')); } catch (e) {}
 const storiesOf = name => stories.filter(s => s.name === name), storyUnread = name => storiesOf(name).some(s => !storySeen.has(s.id));
 const mediaUrl = u => { try { return new URL(u, API).href; } catch (e) { return u; } };
-function applyStories(list){ if (Array.isArray(list)) { stories = list; try { localStorage.setItem('pixel-story-seen', JSON.stringify([...storySeen].filter(id => stories.some(s => s.id === id)))); } catch (e) {} if (!$('sv').hidden) refreshStory(); if (!radial.hidden) renderCharPage(); } }
+function applyStories(list){ if (Array.isArray(list)) { stories = list; clearTimeout(applyStories.warm); applyStories.warm = setTimeout(storyWarm, 6000); try { localStorage.setItem('pixel-story-seen', JSON.stringify([...storySeen].filter(id => stories.some(s => s.id === id)))); } catch (e) {} if (!$('sv').hidden) refreshStory(); if (!radial.hidden) renderCharPage(); } }
 const STORY_SPRITE = ['...############...', '..#wwwwwwwwwwww#..', '.#wwwwwwwwwwwwww#.', '#wwwwwwwwwwwwwwww#', '#wwwwwwwwwwwwwwww#', '#wwggwwwggwwwggww#', '#wwggwwwggwwwggww#', '#wwwwwwwwwwwwwwww#', '.#wwwwwwwwwwwwww#.', '..#wwwwwwwwwwww#..', '...#ww#########...', '..#w#.............', '..##..............'].map(r => r.padEnd(18, '.'));
 const storyIconURL = (() => { const c = document.createElement('canvas'), k = 2; c.width = 18 * k; c.height = 13 * k; const g = c.getContext('2d'); STORY_SPRITE.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '.') return; g.fillStyle = ch === '#' ? '#3b4350' : ch === 'g' ? '#008214' : '#fff'; g.fillRect(x * k, y * k, k, k); })); return c.toDataURL(); })();
 const readDataURL = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(Error('無法讀取這個檔案')); r.readAsDataURL(f); });
@@ -3341,13 +3341,38 @@ function openStory(name){
   sv = {name, id:(list.find(s => !storySeen.has(s.id)) || list[0]).id, elapsed:0, paused:false, loading:true, failed:false, timer:0, last:performance.now(), muted:true};
   $('sv').hidden = false; showStory(); clearInterval(sv.timer); sv.timer = setInterval(tickStory, 100);
 }
-function closeStory(){ clearInterval(sv.timer); $('sv').hidden = true; const v = $('svVid'); v.pause(); v.removeAttribute('src'); }
+function closeStory(){ clearInterval(sv.timer); $('sv').hidden = true; $('svVid').pause(); }
+// 看過的圖片／影片整個元素留著，再點同一則不用重新載入（最多留 12 則）
+const storyCache = new Map();
+function storyMedia(s){
+  let m = storyCache.get(s.id);
+  if (m && !m.dataset.failed) { storyCache.delete(s.id); storyCache.set(s.id, m); return m; }
+  const isVid = s.mediaType === 'video'; m = document.createElement(isVid ? 'video' : 'img');
+  const current = () => !$('sv').hidden && sv.id === s.id && (m.id === 'svVid' || m.id === 'svImg');
+  const ready = () => { m.dataset.ready = '1'; if (!current()) return; if (!isVid) { m.hidden = false; sv.last = performance.now(); } storyLoading(false); };
+  if (isVid) {
+    m.playsInline = true; m.preload = 'auto'; m.muted = true;
+    for (const ev of ['loadeddata', 'canplay', 'playing', 'seeked']) m.addEventListener(ev, ready);
+    m.addEventListener('waiting', () => { if (current()) storyLoading(true); });
+    m.addEventListener('ended', () => { if (current() && !sv.paused && !sv.seeking) stepStory(1); });
+  } else { m.alt = ''; m.onload = ready; }
+  m.onerror = () => { m.dataset.failed = '1'; if (current()) storyLoading(false, true); };
+  m.src = mediaUrl(s.imageUrl); storyCache.set(s.id, m);
+  if (storyCache.size > 12) storyCache.delete(storyCache.keys().next().value);
+  return m;
+}
+// 把畫面上的元素換成快取裡的那一個
+function storyMount(id, m){ const old = $(id); if (old !== m) { old.removeAttribute('id'); m.id = id; old.replaceWith(m); } return m; }
+// 提前載：沒開播放器時先抓最多兩則還沒看過的（開省流量模式就不抓）
+function storyWarm(){ if (navigator.connection && navigator.connection.saveData) return; stories.filter(s => !storySeen.has(s.id)).slice(0, 2).forEach(storyMedia); }
 function showStory(){
   const list = storiesOf(sv.name), s = curStory(); if (!s) { closeStory(); return; }
-  sv.elapsed = 0; sv.paused = false; storyPlayUI(); storyLoading(true); $('svName').textContent = sv.name; const img = $('svImg'), vid = $('svVid'), isVid = s.mediaType === 'video';
-  img.hidden = true; img.removeAttribute('src'); vid.hidden = !isVid; $('svMute').hidden = !isVid;
-  if (isVid) { vid.muted = sv.muted; $('svMute').textContent = sv.muted ? '開聲音' : '靜音'; vid.src = mediaUrl(s.imageUrl); storyPlay(); }
-  else { vid.pause(); vid.removeAttribute('src'); img.src = mediaUrl(s.imageUrl); }
+  sv.elapsed = 0; sv.paused = false; storyPlayUI(); $('svName').textContent = sv.name; const isVid = s.mediaType === 'video', media = storyMedia(s), seen = media.dataset.ready === '1';
+  $('svVid').pause(); const vid = isVid ? storyMount('svVid', media) : $('svVid'), img = isVid ? $('svImg') : storyMount('svImg', media);
+  storyLoading(!seen);
+  img.hidden = isVid || !seen; vid.hidden = !isVid; $('svMute').hidden = !isVid;
+  if (isVid) { vid.muted = sv.muted; $('svMute').textContent = sv.muted ? '開聲音' : '靜音'; if (vid.currentTime) vid.currentTime = 0; storyPlay(); }
+  { const next = list[list.findIndex(it => it.id === s.id) + 1]; if (next) storyMedia(next); }
   $('svProg').replaceChildren(...list.map(it => { const seg = document.createElement('i'); seg.dataset.id = it.id; seg.append(document.createElement('b')); return seg; }));
   $('svPrev').hidden = !storyHas(-1); $('svNext').hidden = !storyHas(1);
   renderStoryProg(); refreshStory(); if (!storySeen.has(s.id)) { storySeen.add(s.id); try { localStorage.setItem('pixel-story-seen', JSON.stringify([...storySeen])); } catch (e) {} }
@@ -3381,12 +3406,6 @@ const storyDrag = e => { const seg = [...$('svProg').children].find(i => i.datas
 $('svProg').addEventListener('pointerdown', e => { const hit = e.target.closest('i'); if (hit && hit.dataset.id !== sv.id) { sv.id = hit.dataset.id; showStory(); return; } sv.seeking = true; $('svProg').setPointerCapture(e.pointerId); storyDrag(e); });
 $('svProg').addEventListener('pointermove', e => { if (sv.seeking) storyDrag(e); });
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) $('svProg').addEventListener(ev, () => { if (sv.seeking) { sv.seeking = false; sv.last = performance.now(); } });
-$('svImg').onload = () => { if (!$('svVid').hidden) return; $('svImg').hidden = false; storyLoading(false); sv.last = performance.now(); };
-$('svImg').onerror = () => { if ($('svVid').hidden && $('svImg').getAttribute('src')) storyLoading(false, true); };
-for (const ev of ['loadeddata', 'canplay', 'playing', 'seeked']) $('svVid').addEventListener(ev, () => { storyLoading(false); });
-$('svVid').addEventListener('waiting', () => storyLoading(true));
-$('svVid').addEventListener('error', () => { if ($('svVid').getAttribute('src')) storyLoading(false, true); });
-$('svVid').addEventListener('ended', () => { if (!sv.paused && !sv.seeking) stepStory(1); });
 $('svLike').onclick = async () => { const s = curStory(); if (!s) return; try { applyStories((await post({action:'pixelOfficeStoryReact', id:s.id, token:adminToken()})).stories); } catch (e) { showQuote('', '按讚失敗：' + e.message); } };
 $('svForm').onsubmit = async e => { e.preventDefault(); const s = curStory(), inp = $('svInput'), body = inp.value.trim(); if (!s || !body) return; inp.disabled = true; try { applyStories((await post({action:'pixelOfficeStoryComment', id:s.id, text:body, token:adminToken()})).stories); inp.value = ''; } catch (err) { showQuote('', '留言失敗：' + err.message); } finally { inp.disabled = false; } };
 async function removeStory(id){ try { applyStories((await post({action:'pixelOfficeStoryRemove', id})).stories); showQuote('', '已下架'); } catch (e) { showQuote('', '下架失敗：' + e.message); } }
