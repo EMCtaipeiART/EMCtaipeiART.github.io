@@ -144,7 +144,7 @@
 @media(max-width:620px){.quarter-performance-layout{grid-template-columns:1fr}.quarterly-page .analysis-quarter-hover{height:220px;min-height:220px}.quarter-performance-chart{height:230px}.quarter-performance-legend{max-height:none}}
 .collab-project-row{cursor:pointer}.collab-project-row:hover td{background:color-mix(in srgb,var(--c,#12805c) 10%,transparent)}
 .collab-has-work{margin-left:6px;padding:0 6px;border:1px solid currentColor;border-radius:999px;font-size:10px;color:var(--muted);white-space:nowrap}
-.collab-work{width:min(1180px,calc(100vw - 32px));height:min(760px,calc(100vh - 32px));max-width:none;max-height:none;padding:0;border:0;border-radius:14px;background:var(--surface);color:var(--ink);overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.collab-work{width:min(1180px,calc(100vw - 168px));height:min(760px,calc(100vh - 32px));max-width:none;max-height:none;padding:0;border:0;border-radius:14px;background:var(--surface);color:var(--ink);overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.35)}
 .collab-work::backdrop{background:rgba(6,12,10,.65)}
 .collab-work[open]{display:grid;grid-template-columns:minmax(0,1fr) 320px;grid-template-rows:minmax(0,1fr)}
 .collab-work-main{display:flex;flex-direction:column;min-width:0;min-height:0;background:#101413}
@@ -190,6 +190,11 @@ body.share-mode .main{grid-column:1/-1}
 .collab-share form button,.collab-share-result button{min-height:36px;border:0;border-radius:8px;background:#12805c;color:#fff;font-weight:800;padding:0 14px;cursor:pointer}
 .collab-share-result{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-top:12px}.collab-share-result[hidden]{display:none}.collab-share-result small{grid-column:1/-1;color:var(--muted)}
 .collab-share-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #e6ece9;font-size:13px}.collab-share-item small{display:block;color:var(--muted)}.collab-share-item button{border:1px solid #d9a1a1;border-radius:7px;background:none;color:#c93636;padding:5px 10px;cursor:pointer}
+.collab-work-post{position:fixed;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;width:60px;padding:12px 0;border:0;border-radius:12px;background:rgba(255,255,255,.92);color:#101413;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.collab-work-post b{font-size:22px;line-height:1}.collab-work-post.is-next{flex-direction:column-reverse}.collab-work-post:disabled{opacity:.35;cursor:default}
+.collab-work-post.is-prev{left:max(12px,calc((100vw - 1180px)/2 - 74px))}.collab-work-post.is-next{right:max(12px,calc((100vw - 1180px)/2 - 74px))}
+@media(max-width:760px){.collab-work{margin-top:8px}.collab-work-post,.collab-work-post.is-next{top:auto;bottom:8px;transform:none;flex-direction:row;justify-content:center;width:calc(50vw - 12px);height:42px;padding:0;font-size:14px}.collab-work-post.is-prev{left:8px}.collab-work-post.is-next{right:8px}}
+@media(max-width:760px){.collab-work[open]{height:calc(100dvh - 70px)}}
 </style>
 <style>
 :root{--side:224px;--top:68px;--card-radius:8px}
@@ -625,6 +630,8 @@ body.enterprise{background:#f6f8fb;color:#101828;font-size:13px;overflow:hidden}
     <div class="collab-work-count" id="collabWorkCount"></div>
     <div class="collab-work-strip" id="collabWorkStrip"></div>
   </div>
+  <button type="button" class="collab-work-post is-prev" id="collabPostPrev" data-work-post="-1"><b aria-hidden="true">«</b><span>上一篇</span></button>
+  <button type="button" class="collab-work-post is-next" id="collabPostNext" data-work-post="1"><span>下一篇</span><b aria-hidden="true">»</b></button>
   <aside class="collab-work-side">
     <button type="button" class="collab-work-close" data-work-close aria-label="關閉">×</button>
     <div id="collabWorkInfo"></div>
@@ -1659,8 +1666,22 @@ function openCollabWork(project){
   cases.forEach(row=>(collabImages.get(String(row['案件編號']||'').trim())||[]).forEach(image=>slides.push({...image,row})));
   collabWork={project,cases,slides,index:0,row:slides[0]?.row||cases[0]};
   $('collabWorkStrip').innerHTML=slides.map((slide,i)=>`<button type="button" data-work-slide="${i}" aria-label="第 ${i+1} 張"><img src="${escapeHtml(collabThumb(slide.url))}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join('');
-  $('collabWorkDialog').showModal();
+  if(!$('collabWorkDialog').open)$('collabWorkDialog').showModal();
+  syncCollabPosts();
   renderCollabWork()
+}
+/* 上一篇／下一篇：照畫面上同一個客戶的專案順序（有點選企劃時只在篩選結果裡切換） */
+function collabPostList(){
+  const current=document.querySelector(`#collabDetails [data-collab-project="${collabProjects.indexOf(collabWork.project)}"]`);
+  return current?[...current.closest('.collab-client').querySelectorAll('[data-collab-project]:not([hidden])')].map(row=>collabProjects[Number(row.dataset.collabProject)]):[]
+}
+function syncCollabPosts(){
+  const list=collabPostList(),at=list.indexOf(collabWork.project);
+  $('collabPostPrev').disabled=at<=0;$('collabPostNext').disabled=at<0||at>=list.length-1
+}
+function stepCollabPost(step){
+  const list=collabPostList(),next=list[list.indexOf(collabWork.project)+step];
+  if(next){openCollabWork(next);document.querySelector('.collab-work-side').scrollTop=0}
 }
 function renderCollabWork(){
   const {project,cases,slides,index,row}=collabWork,slide=slides[index]&&slides[index].row===row?slides[index]:null,many=slides.length>1;
@@ -1683,6 +1704,8 @@ $('collabDetails').addEventListener('click',event=>{const row=event.target.close
 $('collabWorkDialog').addEventListener('click',event=>{
   const dialog=$('collabWorkDialog');
   if(event.target===dialog||event.target.closest('[data-work-close]')){dialog.close();return}
+  const post=event.target.closest('[data-work-post]');
+  if(post){stepCollabPost(Number(post.dataset.workPost));return}
   if(event.target.closest('#collabWorkPrev')){stepCollabWork(-1);return}
   if(event.target.closest('#collabWorkNext')){stepCollabWork(1);return}
   const slide=event.target.closest('[data-work-slide]');
