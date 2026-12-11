@@ -5119,29 +5119,58 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       if(!list.length){toast('這則限時動態已經下架了');return}
       storyClose();
       const seen=storySeenSet(),el=document.createElement('div');el.id='storyView';el.className='sty';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label',name+' 的限時動態');
-      el.innerHTML='<div class="sty-box"><div class="sty-prog"></div><div class="sty-top"><b>'+esc(name)+'</b><button type="button" data-sty="mute" hidden>開聲音</button><button type="button" data-sty="close" aria-label="關閉">✕</button></div><div class="sty-media" data-sty="pause"></div><button type="button" class="sty-nav is-prev" data-sty="prev" aria-label="上一則">‹</button><button type="button" class="sty-nav is-next" data-sty="next" aria-label="下一則">›</button><div class="sty-comments"></div><form class="sty-bar"><button type="button" data-sty="like">❤ <span>0</span></button><input type="text" maxlength="80" placeholder="留言給對方…" aria-label="留言" autocomplete="off"><button type="submit">送出</button></form></div>';
+      el.innerHTML='<div class="sty-box"><div class="sty-prog"></div><div class="sty-top"><b>'+esc(name)+'</b><button type="button" data-sty="mute" hidden>開聲音</button><button type="button" data-sty="close" aria-label="關閉">✕</button></div><div class="sty-media"></div><button type="button" class="sty-nav is-prev" data-sty="prev" aria-label="上一則">‹</button><button type="button" class="sty-nav is-next" data-sty="next" aria-label="下一則">›</button><div class="sty-comments"></div><form class="sty-bar"><button type="button" data-sty="like">❤ <span>0</span></button><input type="text" maxlength="80" placeholder="留言給對方…" aria-label="留言" autocomplete="off"><button type="submit">送出</button></form></div>';
       document.body.appendChild(el);
       sty={el,name,id:(list.find(x=>!seen.has(x.id))||list[0]).id,elapsed:0,paused:false,ready:false,muted:true,last:Date.now(),timer:setInterval(storyTick,100)};
       el.addEventListener('click',e=>{
         if(e.target===el){storyClose();return}
+        /* 點畫面：左半 −5 秒、右半 +5 秒、中間暫停／播放；最左右兩側不動作（那裡是換上下一則的箭頭） */
+        const box=e.target.closest('.sty-media');
+        if(box){const r=box.getBoundingClientRect(),x=(e.clientX-r.left)/r.width;if(sty.paused)storyToggle();else if(x<.13||x>.87)return;else if(x<.38)storySkip(-5);else if(x>.62)storySkip(5);else storyToggle();return}
         const act=e.target.closest('[data-sty]')?.dataset.sty;if(!act)return;
-        if(act==='close')storyClose();else if(act==='prev')storyStep(-1);else if(act==='next')storyStep(1);
-        else if(act==='pause'){sty.paused=!sty.paused;const v=el.querySelector('video');if(v){if(sty.paused)v.pause();else v.play().catch(()=>{})}}
+        if(act==='close')storyClose();else if(act==='prev'){if(storyHas(-1))storyStep(-1)}else if(act==='next'){if(storyHas(1))storyStep(1)}
         else if(act==='mute'){sty.muted=!sty.muted;const v=el.querySelector('video');if(v)v.muted=sty.muted;e.target.textContent=sty.muted?'開聲音':'靜音'}
         else if(act==='like')storySend('pixelOfficeStoryReact',{});
       });
       el.querySelector('form').addEventListener('submit',e=>{e.preventDefault();const input=el.querySelector('input'),body=input.value.trim();if(!body)return;input.value='';storySend('pixelOfficeStoryComment',{text:body}).then(ok=>{if(!ok)input.value=body})});
+      /* 上方進度條：按住拖拉調整進度；點到別則的那一格就切過去 */
+      const prog=el.querySelector('.sty-prog'),drag=e=>{const seg=[...prog.children].find(i=>i.dataset.id===sty.id);if(!seg)return;const r=seg.getBoundingClientRect();storySeek(Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*storyDuration())};
+      prog.addEventListener('pointerdown',e=>{const hit=e.target.closest('i');if(hit&&hit.dataset.id!==sty.id){sty.id=hit.dataset.id;storyShow();return}sty.seeking=true;prog.setPointerCapture(e.pointerId);drag(e)});
+      prog.addEventListener('pointermove',e=>{if(sty&&sty.seeking)drag(e)});
+      ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>prog.addEventListener(ev,()=>{if(sty&&sty.seeking){sty.seeking=false;sty.last=Date.now()}}));
       storyShow();
+    }
+    /* 看過的圖片／影片整個元素留著，再點同一則不用重新載入（最多留 12 則） */
+    const storyCache=new Map();
+    function storyMedia(item){
+      let m=storyCache.get(item.id);
+      if(m&&!m.dataset.failed){storyCache.delete(item.id);storyCache.set(item.id,m);return m}
+      const isVid=item.mediaType==='video';m=document.createElement(isVid?'video':'img');
+      const current=()=>sty&&sty.media===m,ready=()=>{m.dataset.ready='1';if(current()){sty.ready=true;sty.last=Date.now();m.parentNode&&m.parentNode.classList.remove('is-loading')}};
+      if(isVid){m.playsInline=true;m.preload='auto';['loadeddata','canplay','playing','seeked'].forEach(ev=>m.addEventListener(ev,ready));m.addEventListener('waiting',()=>{if(current())m.parentNode.classList.add('is-loading')});m.addEventListener('ended',()=>{if(current()&&!sty.paused&&!sty.seeking)storyStep(1)})}else{m.alt='';m.onload=ready}
+      m.onerror=()=>{m.dataset.failed='1';if(current()){const box=m.parentNode;box.classList.remove('is-loading');box.textContent='載入失敗'}};
+      m.src=new URL(item.imageUrl,API).href;storyCache.set(item.id,m);
+      if(storyCache.size>12){const old=storyCache.keys().next().value;storyCache.delete(old)}
+      return m;
+    }
+    function storyDuration(){const v=sty.media;return v&&v.tagName==='VIDEO'?(v.duration&&isFinite(v.duration)?v.duration:30):6}
+    function storySeek(t){const d=storyDuration(),v=sty.media;sty.elapsed=Math.max(0,Math.min(t,d-.05));if(v.tagName==='VIDEO')v.currentTime=sty.elapsed;sty.last=Date.now();storyProgress()}
+    function storySkip(sec){storySeek((sty.media.tagName==='VIDEO'?sty.media.currentTime:sty.elapsed)+sec);const f=sty.el.querySelector('.sty-flash');if(!f)return;f.textContent=(sec>0?'+':'−')+Math.abs(sec)+' 秒';f.className='sty-flash '+(sec>0?'r':'l');f.hidden=false;clearTimeout(storySkip.t);storySkip.t=setTimeout(()=>{f.hidden=true},600)}
+    function storyToggle(){sty.paused=!sty.paused;sty.last=Date.now();const v=sty.media;if(v.tagName==='VIDEO'){if(sty.paused)v.pause();else v.play().catch(()=>{})}sty.el.querySelector('.sty-media').classList.toggle('is-paused',sty.paused)}
+    function storyHas(dir){const list=storyList(),i=list.findIndex(x=>x.id===sty.id)+dir;return i>=0&&i<list.length}
+    function storyProgress(){
+      const ratio=sty.elapsed/storyDuration();let past=true;
+      sty.el.querySelectorAll('.sty-prog i').forEach(seg=>{const cur=seg.dataset.id===sty.id;if(cur)past=false;seg.firstChild.style.width=(cur?Math.min(1,ratio)*100:past?100:0)+'%'});
     }
     function storyShow(){
       const list=storyList(),item=list.find(x=>x.id===sty.id);if(!item){storyClose();return}
-      const isVid=item.mediaType==='video',box=sty.el.querySelector('.sty-media'),media=document.createElement(isVid?'video':'img'),mine=sty;
-      sty.elapsed=0;sty.paused=false;sty.ready=false;
-      const ready=()=>{mine.ready=true;mine.last=Date.now();box.classList.remove('is-loading')};
-      box.className='sty-media is-loading';
-      if(isVid){media.playsInline=true;media.muted=sty.muted;media.addEventListener('playing',ready);media.addEventListener('ended',()=>{if(sty===mine)storyStep(1)})}else{media.alt='';media.onload=ready}
-      media.onerror=()=>{box.classList.remove('is-loading');box.textContent='載入失敗'};
-      media.src=new URL(item.imageUrl,API).href;box.replaceChildren(media);if(isVid)media.play().catch(()=>{});
+      if(sty.media&&sty.media.pause)sty.media.pause();
+      const isVid=item.mediaType==='video',box=sty.el.querySelector('.sty-media'),media=storyMedia(item),flash=document.createElement('span');
+      sty.media=media;sty.elapsed=0;sty.paused=false;sty.seeking=false;sty.ready=media.dataset.ready==='1';sty.last=Date.now();
+      flash.className='sty-flash';flash.hidden=true;
+      box.className='sty-media'+(sty.ready?'':' is-loading');box.replaceChildren(media,flash);
+      if(isVid){media.muted=sty.muted;if(media.currentTime)media.currentTime=0;media.play().catch(()=>{})}
+      sty.el.querySelector('[data-sty="prev"]').hidden=!storyHas(-1);sty.el.querySelector('[data-sty="next"]').hidden=!storyHas(1);
       sty.el.querySelector('[data-sty="mute"]').hidden=!isVid;
       sty.el.querySelector('.sty-prog').innerHTML=list.map(x=>'<i data-id="'+esc(x.id)+'"><b></b></i>').join('');
       storyRefresh();
@@ -5160,19 +5189,19 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     }
     function storyTick(){
       if(!sty)return;const now=Date.now(),dt=(now-sty.last)/1000;sty.last=now;
-      const v=sty.el.querySelector('video'),typing=document.activeElement===sty.el.querySelector('input');
-      if(sty.ready&&!sty.paused&&!v&&!typing)sty.elapsed+=dt;
-      const ratio=v?(v.duration?v.currentTime/v.duration:0):sty.elapsed/6;
-      let past=true;sty.el.querySelectorAll('.sty-prog i').forEach(seg=>{const cur=seg.dataset.id===sty.id;if(cur)past=false;seg.firstChild.style.width=(cur?Math.min(1,ratio)*100:past?100:0)+'%'});
-      if(!v&&ratio>=1)storyStep(1);
+      const v=sty.media,isVid=v&&v.tagName==='VIDEO',typing=document.activeElement===sty.el.querySelector('input');
+      if(sty.seeking)return;
+      if(isVid)sty.elapsed=v.currentTime;else if(sty.ready&&!sty.paused&&!typing)sty.elapsed+=dt;
+      storyProgress();
+      if(!isVid&&sty.elapsed>=6)storyStep(1);
     }
     function storyStep(dir){const list=storyList(),i=list.findIndex(x=>x.id===sty.id)+dir;if(i>=list.length){storyClose();return}sty.id=list[Math.max(0,i)].id;storyShow()}
     function storyClose(){
-      if(!sty)return;clearInterval(sty.timer);sty.el.remove();const name=sty.name;sty=null;
+      if(!sty)return;clearInterval(sty.timer);if(sty.media&&sty.media.pause)sty.media.pause();sty.el.remove();const name=sty.name;sty=null;
       const seen=storySeenSet(),e=state.pixAvatars&&state.pixAvatars[name];if(e&&e.story){e.story.unread=(state.stories||[]).some(x=>x.name===name&&!seen.has(x.id));renderTeam()}
     }
     document.addEventListener('keydown',e=>{
-      if(sty){if(e.key==='Escape')storyClose();else if(e.target.tagName!=='INPUT'&&e.key==='ArrowRight')storyStep(1);else if(e.target.tagName!=='INPUT'&&e.key==='ArrowLeft')storyStep(-1);return}
+      if(sty){if(e.key==='Escape')storyClose();else if(e.target.tagName!=='INPUT'&&e.key==='ArrowRight'){if(storyHas(1))storyStep(1)}else if(e.target.tagName!=='INPUT'&&e.key==='ArrowLeft'){if(storyHas(-1))storyStep(-1)}return}
       if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('.story-badge[data-story]')){e.preventDefault();storyOpen(e.target.dataset.story)}
     });
     function mergeOfficeIntoAvatars(data){
