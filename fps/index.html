@@ -15,7 +15,8 @@ document.addEventListener('touchmove',function(e){if(e.touches.length>1&&e.cance
 <script>/* 深淺色跟網站的按鈕 */
 try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <script type="importmap">{"imports":{"three":"../character-studio/vendor/three.module.js"}}</script>
-<link rel="stylesheet" href="tps.css?v=2">
+<link rel="stylesheet" href="tps.css?v=3">
+<script src="../assets/game-gold.js?v=1"></script>
 </head>
 <body>
 <div id="view"></div>
@@ -46,41 +47,65 @@ try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark
   <div class="menuBox">
     <h1>辦公室槍戰<small>椅戰到底</small></h1>
     <p class="sub">坐上辦公椅，從 3 樓一路殺到大廳。每層撐過 3 分半，打倒魔王搭電梯下樓。</p>
-    <h3>選角色</h3>
-    <div id="chars" class="cards"></div>
+    <div class="rank"><b id="rankName">職級 1・實習生</b><span id="rankExp"></span><div class="bar"><i id="rankBar"></i></div></div>
     <h3>主武器</h3>
     <div id="weps" class="chips"></div>
+    <h3>椅子<small>（被動與大絕跟著椅子）</small></h3>
+    <div id="chairs" class="cards"></div>
     <h3>椅子技能</h3>
     <div id="skills" class="chips"></div>
+    <div id="otLine" class="otLine"></div>
     <div id="perkLine" class="perkLine"></div>
     <div class="row">
       <button type="button" class="pri" id="go">開始上班</button>
+      <button type="button" id="coopBtn">多人合作</button>
       <button type="button" id="shopBtn">椅子工坊 <span class="coin" id="menuCoins">0</span></button>
-      <button type="button" id="helpBtn">操作說明</button>
+      <button type="button" id="helpBtn">說明與音量</button>
       <button type="button" id="gfxBtn" title="切換畫質（會重新載入）">畫質：高</button>
     </div>
-    <p class="foot"><span id="who"></span>・<a href="classic.html">舊版槍戰</a>・<a href="../pixel-plaza/" id="backLink">回元宇宙</a></p>
+    <p class="foot"><span id="who"></span>・<a href="../pixel-plaza/" id="backLink">回元宇宙</a></p>
   </div>
 </div>
 
 <div class="over" id="shop" hidden>
   <div class="card wide">
-    <div class="head"><h2>椅子工坊</h2><span class="coin" id="shopCoins">0</span><button type="button" class="x" id="shopX" aria-label="關閉"></button></div>
-    <div class="tabs" id="shopTabs"><button type="button" data-t="up" class="on">椅子升級</button><button type="button" data-t="wep">武器</button><button type="button" data-t="skill">椅子技能</button><button type="button" data-t="perk">Perk</button></div>
+    <div class="head"><h2>椅子工坊</h2><span class="shopRank" id="shopRank"></span><span class="coin" id="shopCoins">0</span><button type="button" class="x" id="shopX" aria-label="關閉"></button></div>
+    <div class="tabs" id="shopTabs"><button type="button" data-t="up" class="on">零件</button><button type="button" data-t="chair">椅子</button><button type="button" data-t="wep">武器</button><button type="button" data-t="skill">技能</button><button type="button" data-t="perk">Perk</button></div>
     <div id="shopList"></div>
+  </div>
+</div>
+
+<div class="over" id="coop" hidden>
+  <div class="card">
+    <div class="head"><h2>多人合作闖關</h2><button type="button" class="x" id="coopX" aria-label="關閉"></button></div>
+    <div id="coopIdle" class="coopBody">
+      <p>2～4 人一起從 3 樓打到大廳。人越多，怪物越多、越硬，魔王血量也會提高；有人倒下，撐到下一層樓就會被救回來。</p>
+      <div class="row col"><button type="button" class="pri" id="coopQuick">快速配對</button><button type="button" id="coopCreate">建立房間（給朋友房號）</button></div>
+      <div class="joinRow"><input id="coopInput" maxlength="6" placeholder="輸入 6 碼房號" autocomplete="off" autocapitalize="characters"><button type="button" id="coopJoin">加入</button></div>
+    </div>
+    <div id="coopRoom" class="coopBody" hidden>
+      <p class="code">房號 <b id="coopCode"></b></p>
+      <ul id="coopList" class="mates"></ul>
+      <p class="muted" id="coopScale"></p>
+      <div class="row col"><button type="button" class="pri" id="coopGo">開始（用房主的加班難度）</button><p class="muted" id="coopWait">等房主按開始…（武器、椅子在主選單換）</p><button type="button" id="coopLeave">離開房間</button></div>
+    </div>
+    <p class="status" id="coopStatus"></p>
   </div>
 </div>
 
 <div class="over" id="help" hidden>
   <div class="card">
-    <div class="head"><h2>操作說明</h2><button type="button" class="x" id="helpX" aria-label="關閉"></button></div>
+    <div class="head"><h2>說明與音量</h2><button type="button" class="x" id="helpX" aria-label="關閉"></button></div>
     <div class="helpBody">
       <p><b>電腦</b>：WASD 移動、滑鼠轉向（先點一下畫面鎖定）、按住左鍵射擊、Space 跳、Shift 衝刺閃避、E 椅子技能、Q 大絕、F 切換自動射擊、Esc 暫停。</p>
       <p><b>手機</b>（建議橫拿）：左半邊拖曳移動、右半邊拖曳轉向；有怪在準心附近會自動瞄準開火。右下按鈕是跳、衝刺、椅子技能與大絕。</p>
       <p><b>玩法</b>：打倒的怪會掉綠色光球，撿滿經驗就升級三選一。每層樓撐過 3 分 30 秒魔王出現，中途還有小魔王。打倒魔王後走進電梯到下一層，一共 3 層。</p>
       <p><b>支線</b>：打爛紙箱送一次升級、撿垃圾回血、死亡圈逼近時要躲進安全圈。</p>
       <p><b>跳躍</b>可以越過矮家具和地上的紙團攻擊。主武器的「火力加強」和「連射改裝」都升滿會進化。</p>
-      <p>局內拿到的金幣，回來在「椅子工坊」升級椅子、解鎖武器與 Perk，會一直保留。</p>
+      <p><b>人物</b>會自動套用你登入的帳號（元宇宙的 3D 人物），只要選武器與椅子；被動與大絕跟著椅子走。</p>
+      <p><b>遊戲幣</b>：局內賺的是小遊戲共用的遊戲幣（和其他小遊戲同一個錢包，每日上限和賽車一起算）。回來在「椅子工坊」升級零件、解鎖椅子與武器、練武器熟練度、買 Perk。</p>
+      <p><b>職級</b>：每局依表現累積年資，職級越高，工坊能解鎖的東西與升級上限越高。打通 3 層樓後開放加班難度。</p>
+      <div class="vol"><label>背景音樂<input type="range" id="volMusic" min="0" max="100"></label><label>音效<input type="range" id="volSfx" min="0" max="100"></label></div>
     </div>
   </div>
 </div>
@@ -97,6 +122,7 @@ try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark
   <div class="card small">
     <div class="head"><h2>暫停</h2></div>
     <div id="pauseBuild" class="build"></div>
+    <p class="muted" id="pauseCoop" hidden>多人合作時遊戲不會暫停，怪物還在動。</p>
     <div class="row col"><button type="button" class="pri" id="resume">繼續</button><button type="button" id="quit">放棄這局</button></div>
   </div>
 </div>
@@ -111,6 +137,6 @@ try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark
 
 <div id="loading"><div><b>辦公室槍戰</b><span id="loadText">載入中…</span></div></div>
 <div id="fade"></div>
-<script type="module" src="tps/game.js?v=3"></script>
+<script type="module" src="tps/game.js?v=4"></script>
 </body>
 </html>

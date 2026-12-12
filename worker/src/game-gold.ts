@@ -52,10 +52,10 @@ export const MERGE_DAILY_SANITY = 100_000;      // 翻身記一天正常約 1 �
 const MIGRATE_LIMIT = 5_000_000;
 
 /**
- * 翻身記與賽車把自己的金幣併入錢包。遊戲端把「這一批賺了多少、花了多少」累計著送上來：
- * 同一批重送只補差額；舊餘額（first）每個帳號每款只併入一次。賽車賺的算在每日上限裡。直接改傳入的錢包。
+ * 翻身記、賽車、椅戰到底把自己的金幣併入錢包。遊戲端把「這一批賺了多少、花了多少」累計著送上來：
+ * 同一批重送只補差額；舊餘額（first）每個帳號每款只併入一次。賽車與椅戰到底賺的算在每日上限裡。直接改傳入的錢包。
  */
-export function syncGold(wallet: GameGoldWallet, game: 'merge' | 'kart', batch: { id: string; earn: number; spend: number; first: number }, now: number) {
+export function syncGold(wallet: GameGoldWallet, game: 'merge' | 'kart' | 'chair', batch: { id: string; earn: number; spend: number; first: number }, now: number) {
   const whole = (v: number) => clamp(Math.floor(Number(v)) || 0, 0, 100_000_000);
   const migrated = { ...(wallet.migrated || {}) };
   if (!migrated[game]) {
@@ -67,9 +67,10 @@ export function syncGold(wallet: GameGoldWallet, game: 'merge' | 'kart', batch: 
   const key = `${game}:${batch.id}`, batches = wallet.batches || [];
   const done = batches.find(item => item[0] === key) || [key, 0, 0];
   const earn = Math.max(0, whole(batch.earn) - done[1]), spend = Math.max(0, whole(batch.spend) - done[2]);
-  const room = game === 'kart' ? GAME_GOLD_DAILY_CAP - wallet.today : MERGE_DAILY_SANITY - (wallet.mergeToday || 0);
+  const daily = game !== 'merge';
+  const room = daily ? GAME_GOLD_DAILY_CAP - wallet.today : MERGE_DAILY_SANITY - (wallet.mergeToday || 0);
   const awarded = Math.min(earn, Math.max(0, room));
-  if (game === 'kart') wallet.today += awarded; else wallet.mergeToday = (wallet.mergeToday || 0) + awarded;
+  if (daily) wallet.today += awarded; else wallet.mergeToday = (wallet.mergeToday || 0) + awarded;
   wallet.total += awarded;
   wallet.balance = Math.max(0, wallet.balance + awarded - spend);
   if (awarded) wallet.log = [...wallet.log, { at: now, game, amount: awarded }].slice(-50);

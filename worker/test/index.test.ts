@@ -6310,6 +6310,9 @@ describe('遊戲幣', () => {
     expect(await sync('kart', 'bbbbbb2', 6000, 0)).toMatchObject({ balance: 25500, awarded: 0 });
     expect(await sync('kart', 'bbbbbb3', 0, 99999)).toMatchObject({ balance: 0 });
     expect(await sync('fps', 'cccccc1', 1, 0)).toMatchObject({ ok: false });
+    expect(await sync('chair', 'dddddd1', 0, 0, 300)).toMatchObject({ ok: true, balance: 300 });
+    expect(await sync('chair', 'dddddd2', 900, 100)).toMatchObject({ balance: 200, awarded: 0, capped: true, today: 5000 });
+    expect(await sync('chair', 'dddddd2', 900, 100)).toMatchObject({ balance: 200, awarded: 0 });
   });
 
   it('stops at the daily cap', () => {

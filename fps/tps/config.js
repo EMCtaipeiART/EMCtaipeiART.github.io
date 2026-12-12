@@ -5,34 +5,41 @@ export const FLOOR_TIME = 210;    // 每層樓撐幾秒魔王才出現
 export const MINIBOSS_AT = 105;   // 第幾秒出小魔王
 export const MAX_ALIVE = 45;
 
-// ───────── 角色：6 位同事（模型在 pixel-plaza 的 3D 人物）─────────
-// pivot 和 pixel-plaza/index.html 的 MODEL3D 一致；傅思凱沒有寫，用 PIVOT3D。
+// ───────── 人物模型：自動套用登入帳號（pixel-plaza 有 3D 模型的 6 位同事）─────────
+// pivot 和 pixel-plaza/index.html 的 MODEL3D 一致；傅思凱沒有寫，用 PIVOT3D。沒有模型的帳號與訪客坐「代班假人」（借 Noise 的身形、灰色、不畫臉）。
 export const PIVOT3D = { hips: [0, 1.5, .18], legL: [.52, 1.52, .18], legR: [-.52, 1.52, .18], armL: [.62, 2.78, .13], armR: [-.62, 2.78, .13], head: [0, 3.1, .2] };
 export const CHARS = {
-  Noise: { url: '../pixel-plaza/assets/people3d/noise.glb?v=5', color: 0xff8a3d, pivot: { hips: [0, 1.208, -0.235], legL: [0.466, 1.148, -0.235], legR: [-0.466, 1.148, -0.235], armL: [0.679, 2.506, -0.217], armR: [-0.679, 2.506, -0.195], head: [0, 2.793, -0.235] },
-    passive: '射速 +12%', ult: { n: '截稿狂暴', d: '8 秒內射速 ×1.6、傷害 ×1.4' } },
-  Machi: { url: '../pixel-plaza/assets/machi3d/machi.glb?v=3', color: 0x3fa7ff, pivot: { hips: [0, 1.329, -0.06], legL: [0.453, 1.208, -0.06], legR: [-0.453, 1.208, -0.06], armL: [0.709, 2.37, 0.273], armR: [-0.709, 2.37, 0.273], head: [0, 3.2, -0.06] },
-    passive: '最大血量 +25%', ult: { n: '震地', d: '周圍 8 公尺重創並暈眩 2 秒' } },
-  Anna: { url: '../pixel-plaza/assets/people3d/anna.glb?v=6', color: 0xff6fa8, pivot: { hips: [0, 1.269, 0.301], legL: [0.606, 1.209, 0.301], legR: [-0.606, 1.209, 0.301], armL: [0.664, 2.536, 0.166], armR: [-0.664, 2.536, 0.166], head: [0, 2.959, 0.301] },
-    passive: '暴擊率 +10%', ult: { n: '鎖頭', d: '7 秒內自動鎖定、傷害 ×1.8' } },
-  Amber: { url: '../pixel-plaza/assets/people3d/amber.glb?v=5', color: 0x5fe08a, pivot: { hips: [0, 1.57, 0.124], legL: [0.28, 1.51, 0.124], legR: [-0.28, 1.51, 0.124], armL: [0.634, 2.656, 0.11], armR: [-0.634, 2.656, 0.11], head: [0, 3.26, 0.124] },
-    passive: '每秒回血 +2', ult: { n: '茶歇回復', d: '回滿血，再加一層大護盾' } },
-  Leona: { url: '../pixel-plaza/assets/people3d/leona.glb?v=7', color: 0xc78bff, pivot: { hips: [0, 1.481, 0.444], legL: [0.632, 1.421, 0.444], legR: [-0.632, 1.421, 0.444], armL: [0.558, 2.99, 0.619], armR: [-0.664, 2.99, 0.619], head: [0, 3.171, 0.444] },
-    passive: '拾取範圍 +40%', ult: { n: '全頻道廣播', d: '全場怪物暈眩 2.5 秒，自己得到護盾' } },
-  傅思凱: { url: '../pixel-plaza/assets/people3d/eric.glb?v=1', color: 0xffd166, pivot: null,
-    passive: '砲台傷害 +30%', ult: { n: '工程支援', d: '身邊放下 2 座投影砲台，持續 12 秒' } },
+  Noise: { url: '../pixel-plaza/assets/people3d/noise.glb?v=5', pivot: { hips: [0, 1.208, -0.235], legL: [0.466, 1.148, -0.235], legR: [-0.466, 1.148, -0.235], armL: [0.679, 2.506, -0.217], armR: [-0.679, 2.506, -0.195], head: [0, 2.793, -0.235] } },
+  Machi: { url: '../pixel-plaza/assets/machi3d/machi.glb?v=3', pivot: { hips: [0, 1.329, -0.06], legL: [0.453, 1.208, -0.06], legR: [-0.453, 1.208, -0.06], armL: [0.709, 2.37, 0.273], armR: [-0.709, 2.37, 0.273], head: [0, 3.2, -0.06] } },
+  Anna: { url: '../pixel-plaza/assets/people3d/anna.glb?v=6', pivot: { hips: [0, 1.269, 0.301], legL: [0.606, 1.209, 0.301], legR: [-0.606, 1.209, 0.301], armL: [0.664, 2.536, 0.166], armR: [-0.664, 2.536, 0.166], head: [0, 2.959, 0.301] } },
+  Amber: { url: '../pixel-plaza/assets/people3d/amber.glb?v=5', pivot: { hips: [0, 1.57, 0.124], legL: [0.28, 1.51, 0.124], legR: [-0.28, 1.51, 0.124], armL: [0.634, 2.656, 0.11], armR: [-0.634, 2.656, 0.11], head: [0, 3.26, 0.124] } },
+  Leona: { url: '../pixel-plaza/assets/people3d/leona.glb?v=7', pivot: { hips: [0, 1.481, 0.444], legL: [0.632, 1.421, 0.444], legR: [-0.632, 1.421, 0.444], armL: [0.558, 2.99, 0.619], armR: [-0.664, 2.99, 0.619], head: [0, 3.171, 0.444] } },
+  傅思凱: { url: '../pixel-plaza/assets/people3d/eric.glb?v=1', pivot: null },
 };
+export const MANNEQUIN = 'Noise';   // 代班假人借用的身形
+
+// ───────── 椅子：取代原本的角色選擇；每張椅子有自己的被動與大絕（kit 決定效果）─────────
+// rank＝要幾等職級才能買；price＝遊戲幣
+export const CHAIRS = {
+  std: { name: '標準辦公椅', color: 0x2fae6a, kit: 'frenzy', rank: 1, price: 0, passive: '射速 +12%', ult: { n: '截稿狂暴', d: '8 秒內射速 ×1.6、傷害 ×1.4' } },
+  exec: { name: '主管皮椅', color: 0x5a3a2a, kit: 'quake', rank: 3, price: 600, passive: '最大血量 +25%', ult: { n: '震地', d: '周圍 8 公尺重創並暈眩 2 秒' } },
+  gamer: { name: '電競賽車椅', color: 0xff3d6e, kit: 'lock', rank: 6, price: 1200, passive: '暴擊率 +10%', ult: { n: '鎖頭', d: '7 秒內傷害 ×1.8、暴擊率大增' } },
+  sofa: { name: '茶水間沙發椅', color: 0x4fb87a, kit: 'tea', rank: 10, price: 2000, passive: '每秒回血 +2', ult: { n: '茶歇回復', d: '回滿血，再加一層大護盾（多人時隊友也回血）' } },
+  mesh: { name: '人體工學網椅', color: 0x7a6cff, kit: 'broadcast', rank: 15, price: 3000, passive: '拾取範圍 +40%', ult: { n: '全頻道廣播', d: '全場怪物暈眩 2.5 秒，自己得到護盾' } },
+  stool: { name: '工程師高腳椅', color: 0xffb000, kit: 'engineer', rank: 20, price: 4500, passive: '砲台傷害 +30%', ult: { n: '工程支援', d: '身邊放下 2 座投影砲台，持續 12 秒' } },
+};
+export const CHAIR_IDS = Object.keys(CHAIRS);
 export const CHAR_IDS = Object.keys(CHARS);
 
 // ───────── 武器：我們原本的 6 把（造型在 fps/guns.js）─────────
 // dmg 每發傷害、rate 每秒發數、speed 子彈速度、range 射程
 export const WEAPONS = {
-  stapler: { name: '訂書機機槍', kind: 'bullet', dmg: 11, rate: 8, speed: 60, range: 34, spread: .025, color: 0xffd24a, price: 0, desc: '起始機槍，穩定連射' },
-  shotgun: { name: '鍵盤霰彈槍', kind: 'shotgun', dmg: 9, rate: 1.7, speed: 48, range: 15, pellets: 7, cone: .3, knock: 5, color: 0xffffff, price: 180, desc: '近距離扇形轟一片，還會震退' },
-  ruler: { name: '直尺穿透槍', kind: 'pierce', dmg: 46, rate: 1.4, speed: 95, range: 42, pierce: 5, color: 0xffb000, price: 220, desc: '一發貫穿一整排' },
-  phone: { name: '電話榴彈砲', kind: 'rocket', dmg: 38, rate: 1.1, speed: 28, range: 30, splash: 3.2, color: 0x6ff0c0, price: 260, desc: '像煙火一樣炸開一大片' },
-  laser: { name: '簡報雷射筆', kind: 'beam', dmg: 5.5, rate: 14, range: 19, color: 0xff4fd8, price: 300, desc: '持續光束，貫穿路上所有怪' },
-  mouse: { name: '滑鼠雙槍', kind: 'bullet', dmg: 7, rate: 13, speed: 55, range: 28, spread: .05, homing: 5, color: 0x7fe3ff, price: 240, desc: '射速超快，子彈會追附近的怪' },
+  stapler: { name: '訂書機機槍', kind: 'bullet', dmg: 11, rate: 8, speed: 60, range: 34, spread: .025, color: 0xffd24a, rank: 1, price: 0, desc: '起始機槍，穩定連射' },
+  shotgun: { name: '鍵盤霰彈槍', kind: 'shotgun', dmg: 9, rate: 1.7, speed: 48, range: 15, pellets: 7, cone: .3, knock: 5, color: 0xffffff, rank: 2, price: 400, desc: '近距離扇形轟一片，還會震退' },
+  ruler: { name: '直尺穿透槍', kind: 'pierce', dmg: 46, rate: 1.4, speed: 95, range: 42, pierce: 5, color: 0xffb000, rank: 4, price: 700, desc: '一發貫穿一整排' },
+  phone: { name: '電話榴彈砲', kind: 'rocket', dmg: 38, rate: 1.1, speed: 28, range: 30, splash: 3.2, color: 0x6ff0c0, rank: 7, price: 1100, desc: '像煙火一樣炸開一大片' },
+  laser: { name: '簡報雷射筆', kind: 'beam', dmg: 5.5, rate: 14, range: 19, color: 0xff4fd8, rank: 11, price: 1600, desc: '持續光束，貫穿路上所有怪' },
+  mouse: { name: '滑鼠雙槍', kind: 'bullet', dmg: 7, rate: 13, speed: 55, range: 28, spread: .05, homing: 5, color: 0x7fe3ff, rank: 16, price: 2200, desc: '射速超快，子彈會追附近的怪' },
 };
 export const WEAPON_IDS = Object.keys(WEAPONS);
 /** 副武器的火力（主武器的幾成）；每升一級 +25% */
@@ -40,30 +47,70 @@ export const SIDE_MUL = .55, SIDE_LV = .25;
 
 // ───────── 椅子技能（E）─────────
 export const CHAIR_SKILLS = {
-  spin: { name: '旋轉攻擊', cd: 8, price: 0, desc: '原地狂轉 2 秒，周圍持續傷害並擊退' },
-  rocket: { name: '火箭椅', cd: 9, price: 300, desc: '向前噴射衝撞，撞到怪或停下時爆炸' },
-  slam: { name: '砸地衝擊波', cd: 8, price: 300, desc: '跳到半空砸下，衝擊波暈眩一圈怪' },
+  spin: { name: '旋轉攻擊', cd: 8, rank: 1, price: 0, desc: '原地狂轉 2 秒，周圍持續傷害並擊退' },
+  rocket: { name: '火箭椅', cd: 9, rank: 5, price: 900, desc: '向前噴射衝撞，撞到怪或停下時爆炸' },
+  slam: { name: '砸地衝擊波', cd: 8, rank: 9, price: 1300, desc: '跳到半空砸下，衝擊波暈眩一圈怪' },
 };
 
 // ───────── 玩家基本值 ─────────
 export const PLAYER = { hp: 120, speed: 7.2, accel: 34, drag: 4.2, radius: .55, regen: .6, jump: 7.6, gravity: 22, dash: 19, dashTime: .26, dashCd: 1.8, iframe: .4, magnet: 3.4, ultMax: 100, ultPerKill: 1.1 };
 
-// ───────── 跨局永久升級：椅子零件 ─────────
+// ───────── 職級（年資）：只能靠玩這款累積，決定工坊能解鎖與升到多高 ─────────
+// 一年份的估算寫在 fps/README.md「一年養成估算」：一天 4 局 × 平均約 200 年資 ≈ 800／天，升到 60 級約 354 天。
+export const RANK_MAX = 60;
+export const rankNeed = r => 300 + 150 * r;   // 第 r 級升到 r+1 要多少年資
+export function rankOf(exp) {
+  let r = 1, e = Math.max(0, Math.floor(exp || 0));
+  while (r < RANK_MAX && e >= rankNeed(r)) { e -= rankNeed(r); r++; }
+  return { rank: r, into: e, need: r < RANK_MAX ? rankNeed(r) : 0 };
+}
+export const totalExpTo = rank => { let t = 0; for (let r = 1; r < rank; r++) t += rankNeed(r); return t; };
+const TITLES = [[1, '實習生'], [5, '助理'], [10, '專員'], [15, '資深專員'], [20, '組長'], [25, '副理'], [30, '經理'], [35, '資深經理'], [40, '協理'], [45, '處長'], [50, '副總'], [55, '總經理'], [60, '董事長']];
+export const rankTitle = r => TITLES.filter(t => r >= t[0]).pop()[1];
+/** 一局的年資：擊倒、樓層、魔王、支線、通關；加班難度每級 +10% */
+export function runExp(r, ot = 0) {
+  const e = Math.floor(r.kills / 8) + r.floors * 25 + r.minis * 10 + r.bosses * 40 + r.quests * 8 + (r.win ? 80 : 0);
+  return Math.round(e * (1 + .1 * ot));
+}
+
+// ───────── 跨局永久升級：椅子零件（8 種，各 30 級；能升到幾級看職級）─────────
 export const CHAIR_UP = {
-  seat: { name: '加厚坐墊', max: 10, per: .08, label: '最大血量' },
-  wheel: { name: '靜音滾輪', max: 10, per: .03, label: '移動速度' },
-  lift: { name: '氣壓桿', max: 10, per: .05, label: '衝刺與椅子技能冷卻縮短' },
-  back: { name: '人體工學椅背', max: 10, per: .08, label: '椅子技能傷害' },
+  seat: { name: '加厚坐墊', max: 30, per: .03, label: '最大血量' },
+  wheel: { name: '靜音滾輪', max: 30, per: .01, label: '移動速度' },
+  lift: { name: '氣壓桿', max: 30, per: .012, label: '衝刺與椅子技能冷卻縮短' },
+  back: { name: '人體工學椅背', max: 30, per: .04, label: '椅子技能與大絕傷害' },
+  arm: { name: '可調扶手', max: 30, per: .02, label: '所有武器傷害' },
+  head: { name: '護頸頭枕', max: 30, per: .005, label: '暴擊率' },
+  base: { name: '鋁合金五爪腳', max: 30, per: .008, label: '受到的傷害減少' },
+  pouch: { name: '椅背置物袋', max: 30, per: .01, label: '局內經驗值' },
 };
-export const upCost = lv => Math.round(40 * 1.38 ** lv / 5) * 5;
+/** 職級 r 時，零件最多升到幾級（職級 54 才能全滿） */
+export const partCap = r => Math.min(30, 3 + Math.floor(r / 2));
+export const upCost = lv => Math.round(60 * 1.12 ** lv / 10) * 10;
+// 武器熟練度：每把 20 級、每級傷害 +4%；能升到幾級看職級
+export const MASTERY = { max: 20, per: .04 };
+export const mastCap = r => Math.min(20, 1 + Math.floor(r / 3));
+export const mastCost = lv => Math.round(80 * 1.15 ** lv / 10) * 10;
 export const PERKS = {
-  reroll: { name: '多一次重抽', price: 200, desc: '升級選項每局可多重抽 2 次' },
-  study: { name: '在職進修', price: 250, desc: '經驗值 +15%' },
-  headstart: { name: '提早上工', price: 250, desc: '開局直接升 2 級' },
-  revive: { name: '代理人', price: 400, desc: '倒下時復活一次（回一半血）' },
-  greed: { name: '年終獎金', price: 300, desc: '這局拿到的金幣 +25%' },
+  reroll: { name: '多一次重抽', rank: 3, price: 300, desc: '升級選項每局可多重抽 2 次' },
+  study: { name: '在職進修', rank: 4, price: 400, desc: '局內經驗值 +15%' },
+  tidy: { name: '整理控', rank: 6, price: 450, desc: '拾取範圍 +30%' },
+  thick: { name: '厚臉皮', rank: 8, price: 700, desc: '受到的傷害 -10%' },
+  headstart: { name: '提早上工', rank: 10, price: 800, desc: '開局直接升 2 級' },
+  refill: { name: '續杯咖啡', rank: 12, price: 900, desc: '開局大絕就充好一半' },
+  mentor: { name: '帶新人', rank: 14, price: 1000, desc: '多人時自己與隊友都拿到經驗 +10%' },
+  otpay: { name: '加班費', rank: 18, price: 1400, desc: '每過一層樓多回 20% 血' },
+  revive: { name: '代理人', rank: 22, price: 1800, desc: '倒下時復活一次（回一半血）' },
+  greed: { name: '年終獎金', rank: 26, price: 2200, desc: '這局拿到的遊戲幣 +25%' },
+  lucky: { name: '抽籤王', rank: 30, price: 3500, desc: '升級時多一張卡可以選（四選一）' },
+  senior: { name: '老鳥', rank: 40, price: 6000, desc: '年資 +15%' },
 };
-export const SLOT_PRICE = 500;   // 第二格 Perk 欄位
+export const SLOTS = [{ rank: 1, price: 0 }, { rank: 12, price: 800 }, { rank: 35, price: 2500 }];   // Perk 欄位
+// 加班難度：第一次通關後開放，每打贏一級開下一級（最多 20）
+export const OT_MAX = 20;
+export const overtime = ot => ({ hp: 1 + .18 * ot, dmg: 1 + .08 * ot, rate: 1 + .04 * ot, coin: 1 + .08 * ot });
+// 多人合作：人越多，怪越多、越硬，魔王血量另外加
+export const coop = n => { const k = Math.max(0, Math.min(3, (n || 1) - 1)); return { hp: 1 + .45 * k, alive: 1 + .35 * k, rate: 1 + .55 * k, boss: 1 + .9 * k }; };
 
 // ───────── 局內升級（三選一）─────────
 // 每項最多 max 級；kind 用來分類與上色
@@ -119,24 +166,25 @@ export const FLOORS = [
   { id: 'canteen', name: '2F 員工餐廳', short: '2F', mobs: { grunt: 4, runner: 5, chair: 4, trash: 2, cactus: 1.5, spitter: 1 }, late: { brute: 1.2, cabinet: 1 }, mini: 'spitter', boss: 'hydra', hp: 2.6, bg: [0x4a3320, 0xf3e3cf] },
   { id: 'lobby', name: '1F 接待大廳', short: '1F', mobs: { grunt: 3, runner: 4, chair: 3, trash: 2, cactus: 2.5, spitter: 2 }, late: { brute: 1.5, cabinet: 1.4 }, mini: 'cabinet', boss: 'hydra', hp: 6, bg: [0x23324a, 0xdde6f2], bossPhases: 3 },
 ];
-/** 某層樓第 t 秒的難度 */
-export function pace(floor, t) {
-  const f = FLOORS[floor];
+/** 某層樓第 t 秒的難度；ot＝加班難度、n＝多人合作人數 */
+export function pace(floor, t, ot = 0, n = 1) {
+  const f = FLOORS[floor], o = overtime(ot), c = coop(n);
   return {
-    hpMul: f.hp * (1 + t / 80),
-    dmgMul: (1 + floor * .35) * (1 + t / 260),
-    perSec: (.9 + t / 38) * (1 + floor * .2),
-    alive: Math.min(MAX_ALIVE, Math.round(16 + t / 7 + floor * 6)),
-    eliteChance: t < 40 ? 0 : Math.min(.06, .01 + t / 6000 + floor * .01),
+    hpMul: f.hp * (1 + t / 80) * o.hp * c.hp,
+    dmgMul: (1 + floor * .35) * (1 + t / 260) * o.dmg,
+    perSec: (.9 + t / 38) * (1 + floor * .2) * o.rate * c.rate,
+    alive: Math.min(Math.round(MAX_ALIVE * c.alive), Math.round((16 + t / 7 + floor * 6) * c.alive)),
+    eliteChance: t < 40 ? 0 : Math.min(.06 + ot * .004, .01 + t / 6000 + floor * .01 + ot * .002),
     late: t > 70,
   };
 }
 
 // ───────── 金幣（局外貨幣）─────────
+// 局內賺到的就是小遊戲共用的遊戲幣（和賽車一起算每日上限）
 export const COIN = { kill: .25, elite: 4, mini: 25, boss: 60, floor: 40, quest: 20, win: 120 };
-export function runCoins(r, greed = false) {
+export function runCoins(r, greed = false, ot = 0) {
   const c = Math.floor(r.kills * COIN.kill) + r.elites * COIN.elite + r.minis * COIN.mini + r.bosses * COIN.boss + r.floors * COIN.floor + r.quests * COIN.quest + (r.win ? COIN.win : 0);
-  return Math.round(c * (greed ? 1.25 : 1));
+  return Math.round(c * (greed ? 1.25 : 1) * overtime(ot).coin);
 }
 
 // ───────── 支線任務 ─────────
