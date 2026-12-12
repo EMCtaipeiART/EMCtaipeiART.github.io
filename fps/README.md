@@ -10,6 +10,14 @@
 - 檔案：`tps/config.js` 全部數值；`game.js` 主程式；`ui.js` 選單／工坊／三選一；`world.js` 三層樓場景與碰撞；`furniture-mobs.js` 家具怪、影印機魔王、辦公椅與道具；`save.js` 跨局存檔（鍵 `emcChairSaveV1:<名字>`，和舊版分開，只存本機）。
 - 測試：`node fps/tps-test.mjs`。本機預覽：專案根目錄 `python3 -m http.server 8787`，開 `http://localhost:8787/fps/?debug=1`；`window.TPS` 可 `skip(秒)`、`lv(n)`、`boss()`、`floor()`、`quest('crates'|'litter'|'zone')`、`ult()`，`TPS.bot = true` 是自動玩家（轉向最近的怪、繞圈撿光球、自動選第一張卡），拿來看難度與畫面。`?touch=1` 模擬手機操作。
 - 鏡頭：肩後第三人稱（距離 8、俯角約 0.3），擋在鏡頭與玩家之間的怪會變半透明，高柱子擋住時鏡頭拉近，鏡頭不出場地。子彈大致水平飛，準心標在正前方 14 公尺胸口高度；手機與「自動射擊」（F 鍵）會吸附準心附近的怪。
+- **寫實畫質（2026-12-12 第二輪）**：使用者覺得畫面廉價，要「3D 光影真實物件的高級遊戲感」並指定用 Higgsfield 製作。
+  - 素材（都是 Higgsfield 生成）：`tps/tex/` 8 張材質（地毯、大理石、水磨石、橡木、牆面、隔板布、天花板、窗外夕陽城市；GPT Image 2.6 high，已處理成無縫並附 `_n` 凹凸貼圖）；`tps/models/` 6 件家具 GLB（辦公桌、龜背芋盆栽、影印機、販賣機、沙發、檔案櫃；先生參考圖再用 image_to_3d 轉 3D，貼圖縮成 1024 webp）。共花約 200 點。
+  - `tps/gfx.js`：ACES 色調映射、程式產生的室內環境反射（RoomEnvironment）、跟著玩家的即時陰影、槍口與爆炸閃光燈、後製（GTAO 環境遮蔽、泛光、MSAA）。後製用 `tps/vendor/`（three r170 的 examples，MIT）。
+  - 畫質分級 `tps/gfx-level.js`：高（電腦預設）／中（手機預設，沒有環境遮蔽、陰影 1024）／低（沒陰影沒後製、維持卡通材質）。選單「畫質」鈕切換（存 localStorage `emcChairGfx`，會重新載入）；網址 `?gfx=high|mid|low` 可強制。太慢會先關環境遮蔽再降解析度。
+  - `tps/shim.js` 在中／高畫質把舊模組的 `MeshToonMaterial` 換成 PBR 材質，怪物、槍、椅子不用改就吃得到燈光陰影；人物（`people.js`）也改用 PBR。
+  - `tps/world.js` 重寫成寫實場景：牆高 5.2 公尺、北牆與西牆是落地窗（窗外城市景）、天花板只朝下顯示（鏡頭拉高時自動看穿）、嵌燈。**碰撞方塊和舊版一樣**（只有結構柱變成頂到天花板）。`tps/props.js` 放 GLB 家具，`MODELS.fit` 是放好後的外框尺寸，對齊碰撞方塊；沒有模型或低畫質時用程式建模的家具。
+  - 發光特效：`game.js` 的 `glow()` 把顏色調亮超過 1 讓泛光抓得到；一般材質不要超過泛光門檻（2.2），不然整片地板會發白。
+  - Higgsfield 取檔：雲端連不到它的 CDN，流程記在專案記憶（sandbox 打包 zip → 使用者電腦下載 → 拉回雲端）。
 - 尚未做（見企劃 M4／M5）：邊緣滑軌、護送任務、雲端存檔與排行、合作／PvP、真手機實測與數值細調。
 
 ---
