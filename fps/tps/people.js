@@ -23,7 +23,9 @@ function solidPart(g, uv, img) {   // 髮殼外框只保留貼圖上不透明的
 
 async function loadParts(name) {
   if (!cache.has(name)) cache.set(name, (async () => {
-    const gltf = await new GLTFLoader().loadAsync(CHARS[name].url);
+    const url = CHARS[name].url, loader = new GLTFLoader();
+    // 預覽站不能放 .glb 時，模型改成 base64 的 .js 模組（export default '…'）
+    const gltf = /\.js(\?|$)/.test(url) ? await loader.parseAsync(Uint8Array.from(atob((await import(new URL(url, document.baseURI).href)).default), c => c.charCodeAt(0)).buffer, '') : await loader.loadAsync(url);
     gltf.scene.updateMatrixWorld(true);
     const light = new T.Vector3(-.4, .75, .55).normalize(), parts = {}, extraMats = [];
     gltf.scene.traverse(o => {

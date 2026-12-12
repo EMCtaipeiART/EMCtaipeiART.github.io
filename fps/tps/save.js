@@ -33,7 +33,8 @@ export function cleanSave(raw) {
   return s;
 }
 
-export function createStore(storage = globalThis.localStorage) {
+const safeStorage = () => { try { return globalThis.localStorage; } catch (e) { return null; } };
+export function createStore(storage = safeStorage()) {
   const who = (typeof location !== 'undefined' && whoAmI()) || '_guest', KEY = 'emcChairSaveV1:' + who;
   let save; try { save = cleanSave(JSON.parse(storage?.getItem(KEY) || 'null')); } catch (e) { save = newSave(); }
   return {

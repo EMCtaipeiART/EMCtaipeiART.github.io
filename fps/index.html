@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
-<script>/* 辦公室槍戰仍在下架中：3D 新版先用 ?beta=1 測試（記在這台裝置），本機開發不受影響。恢復上架時刪掉這段，並把入口加回 pixel-plaza 的 EXP_GAMES */
-(function(){var ok=/^(localhost|127[.]0[.]0[.]1)$/.test(location.hostname);try{if(/[?&]beta=1/.test(location.search))localStorage.setItem('emcChairBeta','1');ok=ok||localStorage.getItem('emcChairBeta')==='1'}catch(e){}
+<script>/* 辦公室槍戰仍在下架中：正式網站上 3D 新版先用 ?beta=1 測試（記在這台裝置），本機與預覽網址不受影響。恢復上架時刪掉這段，並把入口加回 pixel-plaza 的 EXP_GAMES */
+(function(){var site=/(^|[.])emc-art[.]com$|github[.]io$/.test(location.hostname),ok=!site||/[?&]beta=1/.test(location.search);try{if(ok&&site)localStorage.setItem('emcChairBeta','1');ok=ok||localStorage.getItem('emcChairBeta')==='1'}catch(e){}
 if(!ok)location.replace('offline.html'+location.search)})();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
