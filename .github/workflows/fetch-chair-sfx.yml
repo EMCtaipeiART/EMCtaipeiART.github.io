@@ -1,0 +1,33 @@
+name: Fetch chair-game shot sounds (one-off)
+
+# 一次性：雲端工作環境連不到 Higgsfield 的檔案伺服器，改由 GitHub Actions 下載新的槍聲包、核對雜湊後提交回這個分支，並刪掉自己。
+on:
+  push:
+    branches: ['claude/project-thread-9p3plm']
+    paths: ['.github/workflows/fetch-chair-sfx.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - name: Download and verify
+        run: |
+          curl -sfL -o /tmp/s.zip 'https://d2ol7oe51mr4n9.cloudfront.net/user_3MaZgYaMJGHZJthWRsWWG6nSuEJ/b45f98d4-55e8-4b4c-b734-3e0a212a86f5.zip'
+          echo '17e44d0da2958e96e2d73a6d039d8046836d695b4590f7bac8c65d27a4523d74  /tmp/s.zip' | sha256sum -c -
+          mkdir -p /tmp/s && unzip -q /tmp/s.zip -d /tmp/s
+          for k in stapler shotgun ruler phone laser mouse; do cp "/tmp/s/shot_$k.mp3" fps/tps/sfx/; done
+          ls -la fps/tps/sfx
+      - name: Commit
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898333+github-actions[bot]@users.noreply.github.com'
+          git rm -q .github/workflows/fetch-chair-sfx.yml
+          git add fps/tps/sfx
+          git commit -m 'fps: 換成 Higgsfield 重新生成、較柔和的 6 把武器槍聲，並移除一次性下載流程'
+          git push

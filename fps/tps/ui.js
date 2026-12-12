@@ -1,7 +1,7 @@
 // 介面：主選單（主武器、椅子、椅子技能、加班難度）、椅子工坊（零件、椅子、武器與熟練、技能、Perk）、升級三選一、暫停、結算。
 // 人物會自動套用登入帳號，所以選單不再選角色。花費都是小遊戲共用的遊戲幣，解鎖與升級上限看職級。
 import * as C from './config.js';
-import { sfx } from './sfx.js';
+import { sfx } from './sfx.js?v=2';
 const $ = id => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 const KIND_NAME = { weapon: '武器', element: '元素', orbit: '環繞', chair: '椅子', body: '生存', side: '副武器', evolve: '進化' };
