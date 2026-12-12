@@ -1,0 +1,8 @@
+# emc-art.com 是公司內部系統，不希望被搜尋引擎收錄。
+# 每個頁面都已加上 <meta name="robots" content="noindex, nofollow">。
+# 這裡刻意先不擋爬蟲（不寫 Disallow: /），Google 要能讀到頁面才看得到 noindex，
+# 已收錄的頁面才會被移除。等 Google Search Console 確認都移除後，可改成：
+#   User-agent: *
+#   Disallow: /
+User-agent: *
+Allow: /
