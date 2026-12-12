@@ -1,6 +1,6 @@
 // 跨局存檔（存在這台裝置）：職級年資、椅子、零件、武器熟練、Perk、加班難度。
 // 遊戲幣（coins）是小遊戲共用錢包的鏡像：gold 記著還沒送上伺服器的這一批（見 assets/game-gold.js），由 game.js 同步。
-import { CHAIR_UP, WEAPONS, CHAIR_SKILLS, PERKS, CHAIRS, CHARS, SLOTS, OT_MAX, MASTERY } from './config.js';
+import { CHAIR_UP, WEAPONS, CHAIR_SKILLS, PERKS, CHAIRS, CHARS, SLOTS, OT_MAX, MASTERY } from './config.js?v=2';
 
 const clean = s => String(s || '').replace(/[<>&"]/g, '').trim().slice(0, 12);
 const get = k => { try { return localStorage.getItem(k) || sessionStorage.getItem(k) || ''; } catch (e) { return ''; } };

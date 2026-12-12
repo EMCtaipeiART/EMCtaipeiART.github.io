@@ -2,7 +2,7 @@
 // 切關節的做法照 pixel-plaza/index.html 的 attach3d（節點名 machi_<部位>__<材質>[_n]，_n＝模型自帶外框不另外描）。
 import { GLTFLoader } from '../../character-studio/vendor/GLTFLoader.js';
 import { mergeGeometries } from '../../character-studio/vendor/BufferGeometryUtils.js';
-import { CHARS, PIVOT3D, MANNEQUIN } from './config.js';
+import { CHARS, PIVOT3D, MANNEQUIN } from './config.js?v=2';
 import { gfxLevel } from './gfx-level.js';
 const PBR = gfxLevel() !== 'low';   // 中／高畫質：人物也吃燈光與陰影
 const T = window.THREE;

@@ -15,7 +15,7 @@ try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
 <link rel="stylesheet" href="tps.css?v=3">
-<link rel="stylesheet" href="tps-kart.css?v=3">
+<link rel="stylesheet" href="tps-kart.css?v=4">
 <script src="../assets/game-gold.js?v=1"></script>
 </head>
 <body>
@@ -24,7 +24,7 @@ try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark
 <div id="hud" hidden>
   <div id="xp"><i></i><b id="lv">Lv 1</b></div>
   <div id="hpbox"><em class="hpTag">HP</em><div class="bar"><i id="hpFill"></i><i id="shFill"></i><u></u></div><span id="hpText">120</span></div>
-  <div id="clock"><span id="floorName">3F 開放式隔間</span><b id="time">3:30</b></div>
+  <div id="clock"><span id="floorName">3F 開放式隔間</span><b id="time">46m</b><small id="goalTag">距離小魔王區</small></div>
   <div id="bossbar" hidden><span id="bossName">暴走影印機</span><div class="bar"><i id="bossFill"></i></div></div>
   <div id="quest" hidden><b id="questName"></b><span id="questText"></span><i id="questTime"></i></div>
   <div id="kills">擊倒 <b id="killN">0</b></div>
@@ -47,7 +47,7 @@ try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark
   <a href="../pixel-plaza/" id="backLink" class="exitTop" aria-label="離開，回元宇宙"><svg viewBox="0 0 24 24"><path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/></svg>離開</a>
   <div class="menuBox">
     <h1>辦公室槍戰<small>椅戰到底</small></h1>
-    <p class="sub">坐上辦公椅，從 3 樓一路殺到大廳。每層撐過 3 分半，打倒魔王搭電梯下樓。</p>
+    <p class="sub">坐上辦公椅，穿過一間間辦公室往前殺。走進戰區門會關上，打倒小魔王才開門，盡頭打倒魔王搭電梯下樓。</p>
     <div class="rank"><b id="rankName">職級 1・實習生</b><span id="rankExp"></span><div class="bar"><i id="rankBar"></i></div></div>
     <h3>主武器</h3>
     <div id="weps" class="chips"></div>
@@ -80,7 +80,7 @@ try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark
   <div class="card">
     <div class="head"><h2>多人合作闖關</h2><button type="button" class="x" id="coopX" aria-label="關閉"></button></div>
     <div id="coopIdle" class="coopBody">
-      <p>2～4 人一起從 3 樓打到大廳。人越多，怪物越多、越硬，魔王血量也會提高；有人倒下，撐到下一層樓就會被救回來。</p>
+      <p>2～4 人一起從 3 樓打到大廳。大家一起穿過辦公室往前推進，有人走進戰區時，還在外面的隊友會被拉進來一起打。人越多，怪物越多、越硬，魔王血量也會提高；有人倒下，撐到下一層樓就會被救回來。</p>
       <div class="row col"><button type="button" class="pri" id="coopQuick">快速配對</button><button type="button" id="coopCreate">建立房間（給朋友房號）</button></div>
       <div class="joinRow"><input id="coopInput" maxlength="6" placeholder="輸入 6 碼房號" autocomplete="off" autocapitalize="characters"><button type="button" id="coopJoin">加入</button></div>
     </div>
@@ -100,8 +100,8 @@ try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark
     <div class="helpBody">
       <p><b>電腦</b>：WASD 移動、滑鼠轉向（先點一下畫面鎖定）、按住左鍵射擊、Space 跳、Shift 衝刺閃避、E 椅子技能、Q 大絕、F 切換自動射擊、Esc 暫停。</p>
       <p><b>手機</b>（建議橫拿）：左半邊拖曳移動、右半邊拖曳轉向；有怪在準心附近會自動瞄準開火。右下按鈕是跳、衝刺、椅子技能與大絕。</p>
-      <p><b>玩法</b>：打倒的怪會掉綠色光球，撿滿經驗就升級三選一。每層樓撐過 3 分 30 秒魔王出現，中途還有小魔王。打倒魔王後走進電梯到下一層，一共 3 層。</p>
-      <p><b>支線</b>：打爛紙箱送一次升級、撿垃圾回血、死亡圈逼近時要躲進安全圈。</p>
+      <p><b>玩法</b>：每層樓是一整層有隔間的辦公室，要一間一間往前推進：隔間牆上的自動門走近就會打開（開了就不再關），怪物也會找門繞過來；有些房間中間有長隔板，分成左右兩條路。沿路的紙箱打破有機會掉粉紅十字補包，走過去就回一點血。打倒的怪會掉綠色光球，撿滿經驗就升級三選一。走到中段的小魔王區，入口安全門會關上，打倒小魔王才開門；樓層盡頭是魔王區，打倒魔王後走進電梯到下一層，一共 3 層。畫面上方會顯示離下一個戰區還有幾公尺。</p>
+      <p><b>支線</b>：路上會出現紙箱（打爛送一次升級）或紙團（撿完回血），都在前方的路上。</p>
       <p><b>跳躍</b>可以越過矮家具和地上的紙團攻擊。主武器的「火力加強」和「連射改裝」都升滿會進化。</p>
       <p><b>人物</b>會自動套用你登入的帳號（元宇宙的 3D 人物），只要選武器與椅子；被動與大絕跟著椅子走。</p>
       <p><b>遊戲幣</b>：局內賺的是小遊戲共用的遊戲幣（和其他小遊戲同一個錢包，每日上限和賽車一起算）。回來在「椅子工坊」升級零件、解鎖椅子與武器、練武器熟練度、買 Perk。</p>
@@ -138,6 +138,6 @@ try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark
 
 <div id="loading"><div><b>辦公室槍戰</b><span id="loadText">載入中…</span></div></div>
 <div id="fade"></div>
-<script type="module" src="tps/game.js?v=5"></script>
+<script type="module" src="tps/game.js?v=6"></script>
 </body>
 </html>

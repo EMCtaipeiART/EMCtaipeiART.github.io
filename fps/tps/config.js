@@ -1,8 +1,33 @@
 // 椅戰到底（辦公室槍戰 3D 版）的所有數值。調平衡只改這個檔案；瀏覽器與 node 測試共用（不可 import three）。
 
-export const ARENA = 22;          // 場地半寬（公尺）
-export const FLOOR_TIME = 210;    // 每層樓撐幾秒魔王才出現
-export const MINIBOSS_AT = 105;   // 第幾秒出小魔王
+export const ARENA = 22;          // 舊版方形場地半寬（只剩舊測試與一些尺寸參考在用）
+// 道路關（2026-12-12 使用者定的）：每層樓是一條往前（-z）推進的長走廊。
+// 道路段沿路刷怪；走進戰區入口關門，打倒小魔王／魔王才開門；魔王打完電梯出現在盡頭。
+export const ROAD = {
+  hw: 11,                          // 走廊半寬
+  z1: 14, z0: -146,                // 起點後牆、終點牆
+  start: 6,                        // 出生點 z
+  gates: [-40, -66, -118],         // 安全門：小魔王區入口、出口、魔王區入口
+  mini: [-40, -66], boss: [-118, -146],   // 兩個戰區的範圍（z 由大到小）
+  ahead: [13, 26],                 // 道路段怪物出生在玩家前方幾公尺
+  despawn: 34,                     // 小怪落後所有玩家這麼遠就回收
+  miniT: 100, bossT: 190,
+  // 隔間牆（2026-12-12 使用者要「有隔間、要過門」）：doors＝門的 x（寬 DOOR_W），spine＝門後房間被長隔板分成左右兩條路的 z 範圍。
+  // 奇數樓層左右鏡像。門是自動門：有人走近就開，開了不再關。
+  walls: [
+    { z: -4, doors: [-6.5] },
+    { z: -22, doors: [-7, 7], spine: [-24.5, -36.5] },
+    { z: -83, doors: [6.5] },
+    { z: -100, doors: [-7, 7], spine: [-102.5, -114.5] },
+  ],
+  doorW: 3.4,          // 小魔王血量至少照這個秒數的難度算（避免一路衝過去太好打）
+};
+/** 目前走到哪一段：0 道路一、1 小魔王戰、2 道路二、3 魔王戰、4 魔王倒下 */
+export const STAGE = ['road1', 'mini', 'road2', 'boss', 'done'];
+/** 某層樓的隔間牆（套用左右鏡像） */
+export const wallsOf = floor => ROAD.walls.map(w => ({ ...w, doors: w.doors.map(x => floor % 2 ? -x : x) }));
+export const FLOOR_TIME = 210;    // 舊版：每層撐幾秒魔王才出現（道路關不用，保留給舊數值估算）
+export const MINIBOSS_AT = 105;
 export const MAX_ALIVE = 45;
 
 // ───────── 人物模型：自動套用登入帳號（pixel-plaza 有 3D 模型的 6 位同事）─────────
@@ -191,7 +216,6 @@ export function runCoins(r, greed = false, ot = 0) {
 export const QUESTS = {
   crates: { name: '打爛紙箱', d: n => `打爛 5 個紙箱（${n}/5）`, goal: 5, time: 60, reward: '免費升一級' },
   litter: { name: '撿垃圾', d: n => `撿起地上的紙團（${n}/8）`, goal: 8, time: 80, reward: '回一半血' },
-  zone: { name: '死亡圈逼近', d: n => `待在安全圈裡（剩 ${n} 秒）`, goal: 22, time: 34, reward: '大量經驗' },
 };
 
 /** 抽三個升級選項：純函式（rand 可注入，測試用） */
