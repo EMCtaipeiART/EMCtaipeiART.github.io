@@ -187,3 +187,6 @@ h3::after{display:none}
   #hpbox{padding:5px 10px}
   .exitTop{top:calc(10px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));min-height:34px;padding:6px 12px 6px 10px;font-size:12px}
 }
+/* 多人選卡提示（選卡期間無敵） */
+.luCoop{margin:10px 0 0;font-size:13px;font-weight:700;color:#7a3cff;text-align:center}
+[data-theme="dark"] .luCoop{color:#c9b6ff}
