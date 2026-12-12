@@ -78,7 +78,7 @@ export const CHAIR_SKILLS = {
 };
 
 // ───────── 玩家基本值 ─────────
-export const PLAYER = { hp: 120, speed: 7.2, accel: 34, drag: 4.2, radius: .55, regen: .6, jump: 7.6, gravity: 22, dash: 19, dashTime: .26, dashCd: 1.8, iframe: .4, magnet: 3.4, ultMax: 100, ultPerKill: 1.1 };
+export const PLAYER = { hp: 150, speed: 7.2, accel: 34, drag: 4.2, radius: .55, regen: 1, jump: 7.6, gravity: 22, dash: 19, dashTime: .26, dashCd: 1.8, iframe: .5, magnet: 3.4, ultMax: 100, ultPerKill: 1.1 };
 
 // ───────── 職級（年資）：只能靠玩這款累積，決定工坊能解鎖與升到多高 ─────────
 // 一年份的估算寫在 fps/README.md「一年養成估算」：一天 4 局 × 平均約 200 年資 ≈ 800／天，升到 60 級約 354 天。
@@ -165,7 +165,7 @@ export const SIDE_MAX = 2;
 export const KIND_COLOR = { weapon: '#ffd166', element: '#ff8fe0', orbit: '#7fe3ff', chair: '#ffb070', body: '#5fe08a', side: '#c78bff', evolve: '#ffe066' };
 
 /** 第 lv 級升到下一級要多少經驗 */
-export const xpNeed = lv => Math.round(3 + 2.2 * lv + .08 * lv * lv);
+export const xpNeed = lv => Math.round(3 + 1.9 * lv + .08 * lv * lv);
 
 // ───────── 怪物 ─────────
 // model：mob＝舊版立體怪（mobs3d.js 的檔名清單），furn＝新做的家具怪（furniture-mobs.js）
@@ -182,25 +182,28 @@ export const MOBS = {
   copier: { name: '暴走影印機', model: 'furn', files: ['copier'], hp: 3200, speed: 1.9, dmg: 22, r: 1.6, size: 2.6, xp: 60, ai: 'boss', boss: true },
   hydra: { name: '九頭奧客', model: 'mob', files: ['hydra'], hp: 4200, speed: 1.7, dmg: 26, r: 1.7, size: 4.6, xp: 80, ai: 'boss', boss: true },
 };
-export const ELITE = { hp: 14, size: 1.55, dmg: 1.6, xp: 15 };
+// 小魔王：血量＝FLOORS[].miniHp ×時間／加班／人數成長（約 t=100 時 ×1.6），傷害×MINI_DMG，傷害×MINI_DMG（不再疊菁英倍率）
+export const MINI_DMG = 1.25;
+export const ELITE = { hp: 8, size: 1.55, dmg: 1.6, xp: 15 };
 export const WINDUP = .5;   // 近戰出手前的蓄力秒數（腳下紅圈）
 
 // ───────── 樓層 ─────────
 export const FLOORS = [
-  { id: 'cubicle', name: '3F 開放式隔間', short: '3F', mobs: { grunt: 6, runner: 3, chair: 3, trash: 1.5, spitter: 1 }, late: { brute: 1, cabinet: .6 }, mini: 'brute', boss: 'copier', hp: 1, bg: [0x1f4a35, 0xcfeadb] },
-  { id: 'canteen', name: '2F 員工餐廳', short: '2F', mobs: { grunt: 4, runner: 5, chair: 4, trash: 2, cactus: 1.5, spitter: 1 }, late: { brute: 1.2, cabinet: 1 }, mini: 'spitter', boss: 'hydra', hp: 2.6, bg: [0x4a3320, 0xf3e3cf] },
-  { id: 'lobby', name: '1F 接待大廳', short: '1F', mobs: { grunt: 3, runner: 4, chair: 3, trash: 2, cactus: 2.5, spitter: 2 }, late: { brute: 1.5, cabinet: 1.4 }, mini: 'cabinet', boss: 'hydra', hp: 6, bg: [0x23324a, 0xdde6f2], bossPhases: 3 },
+  { id: 'cubicle', name: '3F 開放式隔間', short: '3F', mobs: { grunt: 6, runner: 3, chair: 3, trash: 1.5, spitter: 1 }, late: { brute: 1, cabinet: .6 }, mini: 'brute', boss: 'copier', hp: .8, dmg: .8, rate: .75, miniHp: 1000, bossHp: .9, bg: [0x1f4a35, 0xcfeadb] },
+  { id: 'canteen', name: '2F 員工餐廳', short: '2F', mobs: { grunt: 4, runner: 5, chair: 4, trash: 2, cactus: 1.5, spitter: 1 }, late: { brute: 1.2, cabinet: 1 }, mini: 'spitter', boss: 'hydra', hp: 2.6, dmg: 1.1, rate: 1.05, miniHp: 1900, bossHp: 1.5, bg: [0x4a3320, 0xf3e3cf] },
+  { id: 'lobby', name: '1F 接待大廳', short: '1F', mobs: { grunt: 3, runner: 4, chair: 3, trash: 2, cactus: 2.5, spitter: 2 }, late: { brute: 1.5, cabinet: 1.4 }, mini: 'cabinet', boss: 'hydra', hp: 6, dmg: 1.45, rate: 1.25, miniHp: 3400, bossHp: 2.6, bg: [0x23324a, 0xdde6f2], bossPhases: 3 },
 ];
 /** 某層樓第 t 秒的難度；ot＝加班難度、n＝多人合作人數 */
 export function pace(floor, t, ot = 0, n = 1) {
   const f = FLOORS[floor], o = overtime(ot), c = coop(n);
   return {
-    hpMul: f.hp * (1 + t / 80) * o.hp * c.hp,
-    dmgMul: (1 + floor * .35) * (1 + t / 260) * o.dmg,
-    perSec: (.9 + t / 38) * (1 + floor * .2) * o.rate * c.rate,
-    alive: Math.min(Math.round(MAX_ALIVE * c.alive), Math.round((16 + t / 7 + floor * 6) * c.alive)),
-    eliteChance: t < 40 ? 0 : Math.min(.06 + ot * .004, .01 + t / 6000 + floor * .01 + ot * .002),
-    late: t > 70,
+    // 2026-12-12 使用者說第一關都過不了：時間成長放慢、第一層怪少又弱，後面樓層再逐層加難
+    hpMul: f.hp * (1 + t / 160) * o.hp * c.hp,
+    dmgMul: f.dmg * (1 + t / 420) * o.dmg,
+    perSec: (.7 + t / 60) * f.rate * o.rate * c.rate,
+    alive: Math.min(Math.round(MAX_ALIVE * c.alive), Math.round((11 + t / 10 + floor * 7) * c.alive)),
+    eliteChance: t < (floor ? 50 : 90) ? 0 : Math.min(.06 + ot * .004, .005 + t / 8000 + floor * .012 + ot * .002),
+    late: t > (floor ? 70 : 110),
   };
 }
 

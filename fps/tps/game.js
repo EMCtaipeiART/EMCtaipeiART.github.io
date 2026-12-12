@@ -6,12 +6,12 @@ import { createGun } from '../guns.js?v=10';
 import { music } from '../audio.js?v=10';
 import { sfx, unlock, sfxVolume, setSfxVolume } from './sfx.js?v=2';
 import { createCoop } from './coop.js';
-import * as C from './config.js?v=2';
+import * as C from './config.js?v=3';
 import { createFurn, createChair, createCrate, createLitter, createTurret, createDrone, createStaple, createElevator } from './furniture-mobs.js';
-import { buildFloor, collide, blocked, outside } from './world.js?v=5';
-import { createPerson } from './people.js?v=3';
-import { createStore, myModel } from './save.js?v=2';
-import { createUI } from './ui.js?v=4';
+import { buildFloor, collide, blocked, outside } from './world.js?v=6';
+import { createPerson } from './people.js?v=4';
+import { createStore, myModel } from './save.js?v=3';
+import { createUI } from './ui.js?v=5';
 import { createGfx } from './gfx.js?v=1';
 import { GFX_LEVELS, GFX_NAMES, gfxLevel, setGfxLevel } from './gfx-level.js';
 
@@ -262,13 +262,13 @@ function spawnMob(kind, x, z, o = {}) {
   const def = C.MOBS[kind], pc = C.pace(S.floor, Math.max(S.t, o.tMin || 0), S.ot, S.n);
   const look = def.model === 'mob' ? createMob(pick(def.files)) : createFurn(pick(def.files));
   const elite = !!o.elite, mini = !!o.mini, boss = !!def.boss;
-  let hp = def.hp * pc.hpMul * (elite ? C.ELITE.hp : 1) * (mini ? 1.8 : 1);
-  if (boss) hp = def.hp * C.FLOORS[S.floor].hp * (S.floor === 2 ? 1.4 : 1) * C.overtime(S.ot).hp * C.coop(S.n).boss;
+  let hp = (mini ? C.FLOORS[S.floor].miniHp * pc.hpMul / C.FLOORS[S.floor].hp : def.hp * pc.hpMul * (elite ? C.ELITE.hp : 1));
+  if (boss) hp = def.hp * C.FLOORS[S.floor].bossHp * C.overtime(S.ot).hp * C.coop(S.n).boss;
   const size = def.size * (elite ? C.ELITE.size : 1) * (mini ? 1.25 : 1);
   look.root.scale.setScalar(size); look.root.position.set(x, 0, z);
   const sh = blob(def.r * (elite || mini ? 1.5 : 1.15)); sh.position.set(x, .02, z);
   scene.add(shade(look.root), sh);
-  const m = { kind, def, look, sh, x, z, y: 0, vy: 0, kx: 0, kz: 0, hp, max: hp, r: def.r * (elite ? 1.35 : 1) * (mini ? 1.25 : 1), size, speed: def.speed * Math.min(1.3, 1 + S.t / 900) * rnd(.92, 1.08), dmg: def.dmg * pc.dmgMul * (elite ? C.ELITE.dmg : 1) * (mini ? 1.3 : 1),
+  const m = { kind, def, look, sh, x, z, y: 0, vy: 0, kx: 0, kz: 0, hp, max: hp, r: def.r * (elite ? 1.35 : 1) * (mini ? 1.25 : 1), size, speed: def.speed * Math.min(1.3, 1 + S.t / 900) * rnd(.92, 1.08), dmg: def.dmg * pc.dmgMul * (mini ? C.MINI_DMG : elite ? C.ELITE.dmg : 1),
     elite, mini, boss, atk: rnd(.5, 1.5), wind: 0, warn: null, chargeT: 0, cdir: [0, 0], yaw: 0, ph: Math.random() * 6, flash: 0,
     poison: 0, poisonT: 0, poisonDps: 0, burnT: 0, burnDps: 0, chill: 0, frozen: 0, stun: 0, orbitHit: 0, spikeHit: 0, dashHit: -1, crate: false, pattern: 0, patT: 3, phase: 1 };
   if (elite || mini) { m.look.mats[0].emissive?.setHex(0x3a2600); }
@@ -293,6 +293,8 @@ function removeMob(m) {
 function openRange() {
   let hi = R.z1 - 1.5, lo = R.z0 + 1.5;
   for (const g of world.gates) { if (g.open) continue; if (g.z < P.z || g.z < frontZ()) lo = Math.max(lo, g.z + 1.2); else hi = Math.min(hi, g.z - 1.2); }
+  // 隔間門還沒開的房間不生怪（不然怪會堆在門後，一開門整群衝出來）
+  const fz = frontZ(); for (const w of world.walls) if (w.z < fz && w.doors.every(d => !d.open)) lo = Math.max(lo, w.z + 1.2);
   return [lo, hi];
 }
 const frontZ = () => Math.min(...players().map(p => p.z), P.z);   // 走最前面的人（z 越小越前面）
@@ -301,6 +303,7 @@ function free(x, z) { return !world.boxes.some(b => x > b.x0 - 1 && x < b.x1 + 1
 /** 找一個空位：z 在 [z0, z1] 之間、離玩家至少 minDist */
 function freeSpot(minDist = 8, z0, z1) {
   const [lo, hi] = openRange(); z0 = Math.max(lo, z0 ?? lo); z1 = Math.min(hi, z1 ?? hi);
+  if (z1 < z0) z1 = Math.min(hi, z0 + 8);   // 前面那段被關著的門擋住：改在門這一側生
   for (let i = 0; i < 30; i++) {
     const x = rnd(-R.hw + 1.5, R.hw - 1.5), z = rnd(Math.min(z0, z1), Math.max(z0, z1));
     if (players().some(p => Math.hypot(x - p.x, z - p.z) < minDist)) continue;
@@ -543,7 +546,7 @@ function placeRoadCrates() {
   }
 }
 function dropPack(m) {
-  if (((m.id * 37) % 100) >= 55) return;
+  if (((m.id * 37) % 100) >= 70) return;
   const g = new T.Group(); g.add(new T.Mesh(packGeo, basic(0xffffff)), new T.Mesh(crossA, glow(0xff3d6e)), new T.Mesh(crossB, glow(0xff3d6e)));
   g.position.set(m.x, .35, m.z); scene.add(g); packs.push({ g, x: m.x, z: m.z, t: 0 });
 }
@@ -552,7 +555,7 @@ function stepPacks(dt) {
     const k = packs[i]; k.t += dt; k.g.rotation.y += dt * 2; k.g.position.y = .35 + Math.sin(k.t * 3) * .08;
     if (!P.dead && Math.hypot(k.x - P.x, k.z - P.z) < 1.3) {
       scene.remove(k.g); packs.splice(i, 1);
-      const before = P.hp; P.hp = Math.min(P.max, P.hp + P.max * .12); num(P.x, 1.8, P.z, '+' + Math.round(P.hp - before), 'dot'); sfx.orb();
+      const before = P.hp; P.hp = Math.min(P.max, P.hp + P.max * .18); num(P.x, 1.8, P.z, '+' + Math.round(P.hp - before), 'dot'); sfx.orb();
     }
   }
 }
@@ -703,8 +706,14 @@ function moveInput() {
     const o = orbs.reduce((b, x) => { const d = Math.hypot(x.x - P.x, x.z - P.z); return d < b.d ? { d, x } : b; }, { d: 12, x: null }).x;
     const fight = S.stage === 1 || S.stage === 3, ar = S.stage === 1 ? R.mini : R.boss, cz = (ar[0] + ar[1]) / 2;   // 道路上往前走，戰區裡繞圈
     let vx = ax * 6 + (fight ? -(P.z - cz) * .03 : 0) + (o ? (o.x - P.x) * .08 : 0), vz = az * 6 + (fight ? P.x * .03 : -.9) + (o ? (o.z - P.z) * .08 : 0);
+    if (S.elevator && !orbs.length) { const ex = S.elevator.x - P.x, ez = S.elevator.z - P.z, el = Math.hypot(ex, ez) || 1; return [ex / el, ez / el]; }
     if (fight) { vx -= P.x * .02; vz -= (P.z - cz) * .02; }
-    else { const [tx, tz] = via(P.x, P.z, 0, P.z - 12), dl = Math.hypot(tx - P.x, tz - P.z) || 1; vx += (tx - P.x) / dl * 1.2; vz += (tz - P.z) / dl * 1.2 + .9; }
+    else {
+      const [tx, tz] = via(P.x, P.z, 0, P.z - 12), dl = Math.hypot(tx - P.x, tz - P.z) || 1; vx += (tx - P.x) / dl * 1.2; vz += (tz - P.z) / dl * 1.2 + .9;
+      const B = window.TPS.botS ||= { z: P.z, t: 0, side: 0, sideT: 0 };   // 卡住（被家具擋）就往旁邊繞一下
+      if (P.z < B.z - .8) { B.z = P.z; B.t = 0; } else if ((B.t += 1 / 60) > 1.2 && B.sideT <= 0) { B.side = Math.random() < .5 ? -1 : 1; B.sideT = 1.3; B.t = 0; B.z = P.z; }
+      if (B.sideT > 0) { B.sideT -= 1 / 60; vx += B.side * 3; vz += 1.2; }
+    }
     const L = Math.hypot(vx, vz) || 1; return [vx / L, vz / L];
   }
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), rx = -Math.cos(P.yaw), rz = Math.sin(P.yaw);
