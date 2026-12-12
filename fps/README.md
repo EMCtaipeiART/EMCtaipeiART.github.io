@@ -8,7 +8,13 @@
 - three.js 用 `character-studio/vendor/three.module.js`（r170，importmap）。`tps/shim.js` 先把 r170 掛到 `window.THREE`（補 `LuminanceFormat`），舊的 `kit.js`／`guns.js`／`mobs3d.js` 不用改就能用；**這三個檔案現在新舊兩版共用，改它們兩邊都要看**。
 - 人物：`tps/people.js` 載入元宇宙的 3D 模型（`pixel-plaza/assets/machi3d`、`people3d`），切關節方式照 `pixel-plaza/index.html` 的 `attach3d`，關節位置抄 `MODEL3D` 的 pivot（在 `tps/config.js` 的 `CHARS`）。元宇宙換模型或 pivot 時這裡要一起改。
 - 檔案：`tps/config.js` 全部數值；`game.js` 主程式；`ui.js` 選單／工坊／三選一；`world.js` 三層樓場景與碰撞；`furniture-mobs.js` 家具怪、影印機魔王、辦公椅與道具；`save.js` 跨局存檔（鍵 `emcChairSaveV1:<名字>`，和舊版分開，只存本機）。
-- 測試：`node fps/tps-test.mjs`。本機預覽：專案根目錄 `python3 -m http.server 8787`，開 `http://localhost:8787/fps/?debug=1`；`window.TPS` 可 `skip(秒)`、`lv(n)`、`boss()`、`floor()`、`quest('crates'|'litter'|'zone')`、`ult()`，`TPS.bot = true` 是自動玩家（轉向最近的怪、繞圈撿光球、自動選第一張卡），拿來看難度與畫面。`?touch=1` 模擬手機操作。
+- **關卡＝往前推進的隔間樓面（2026-12-12 第 4 輪）**：使用者說「關卡要是辦公室往前的道路關，小王或大 boss 才停在一個範圍打」「沿路的紙箱有一些小補包」「不要是長廊而已，希望是一層樓面有隔間過門」。
+  - `config.js` 的 `ROAD`：樓面寬 22（`hw:11`）、z 從 14 往 -146 推進；`gates` 三道閘門、`mini`／`boss` 兩個戰區；`walls` 四道隔間牆（門的 x 位置、`spine` 長隔板範圍），`wallsOf(樓層)` 在奇數樓層把門左右鏡射。
+  - `world.js`：`buildFloor(kind, 樓層)` 蓋樓面、閘門（`world.gates[i].set(開關)`）、隔間牆與玻璃自動門（`world.walls[].doors[]`，`setOpen()` 拿掉碰撞、`step()` 播開門動畫）。家具不擺在閘門、隔間牆與戰區裡。
+  - `game.js`：`S.stage` 0 道路→1 小魔王→2 道路→3 魔王→4 電梯；`stepStage()` 看最前面的玩家位置推進。`stepDoors()` 有人在 5 公尺內就開門（每台用玩家位置自己算，不用連線同步）；`via()` 讓怪物（和測試用 bot）隔著牆就先走到最近的門、在長隔板兩側就繞到隔板盡頭。道路上生怪在玩家前方，落後太遠的普通怪會被收掉。
+  - 沿路紙箱：`placeRoadCrates()`（房主放，id 從 900000 起），打破時 `(id×37)%100<55` 才掉補包，所以總量固定、不會無限補；補包回 12% 最大血量。
+  - 驗證：`TPS.world`、`TPS.via(x,z,tx,tz)` 可在 `?debug=1` 用；三層樓都用格點 BFS 確認從起點走得到電梯。
+- 測試：`node fps/tps-test.mjs`。本機預覽：專案根目錄 `python3 -m http.server 8787`，開 `http://localhost:8787/fps/?debug=1`；`window.TPS` 可 `skip(秒)`、`lv(n)`、`boss()`、`floor()`、`quest('crates'|'litter')`、`mini()`、`killAll()`、`killBoss()`、`ult()`，`TPS.bot = true` 是自動玩家（轉向最近的怪、繞圈撿光球、自動選第一張卡），拿來看難度與畫面。`?touch=1` 模擬手機操作。
 - 鏡頭：肩後第三人稱（距離 8、俯角約 0.3），擋在鏡頭與玩家之間的怪會變半透明，高柱子擋住時鏡頭拉近，鏡頭不出場地。子彈大致水平飛，準心標在正前方 14 公尺胸口高度；手機與「自動射擊」（F 鍵）會吸附準心附近的怪。
 - **寫實畫質（2026-12-12 第二輪）**：使用者覺得畫面廉價，要「3D 光影真實物件的高級遊戲感」並指定用 Higgsfield 製作。
   - 素材（都是 Higgsfield 生成）：`tps/tex/` 8 張材質（地毯、大理石、水磨石、橡木、牆面、隔板布、天花板、窗外夕陽城市；GPT Image 2.6 high，已處理成無縫並附 `_n` 凹凸貼圖）；`tps/models/` 6 件家具 GLB（辦公桌、龜背芋盆栽、影印機、販賣機、沙發、檔案櫃；先生參考圖再用 image_to_3d 轉 3D，貼圖縮成 1024 webp）。共花約 200 點。

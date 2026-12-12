@@ -4,7 +4,6 @@ import { GLTFLoader } from '../../character-studio/vendor/GLTFLoader.js';
 import { gfxLevel } from './gfx-level.js';
 const T = window.THREE;
 
-const H = Math.PI / 2, PI = Math.PI;
 /** id → { file, fit: 放好後的外框尺寸 [寬 x, 高 y, 深 z]（公尺，對齊碰撞方塊）} ；模型正面朝 +z */
 export const MODELS = {
   desk: { file: 'desk.glb?v=1', fit: [2.5, 1.22, 1.2] },        // 桌面高約 .75
@@ -15,15 +14,7 @@ export const MODELS = {
   sofa: { file: 'sofa.glb?v=1', fit: [3.4, .95, 1.15] },
 };
 export const hasModel = id => gfxLevel() !== 'low' && !!MODELS[id];
-/** 每層樓要放的模型：[id, x, z, 轉向(rad)] */
-export const PLACES = { cubicle: [], canteen: [], lobby: [] };
-{ // 開放式隔間：每組四張桌（螢幕靠中間隔板）、角落兩台影印機兩個檔案櫃、兩盆植物
-  for (const [cx, cz] of [[-10, -9], [10, -9], [-10, 9], [10, 9], [0, 0]]) for (const sx of [-1, 1]) for (const sz of [-1, 1]) PLACES.cubicle.push(['desk', cx + sx * 1.6, cz + sz * 1.3, sz > 0 ? 0 : PI]);
-  PLACES.cubicle.push(['copier', -18, -18, 0], ['copier', 18, 18, PI], ['cabinet', 18, -18, 0], ['cabinet', -18, 18, PI], ['plant', -4, 17, 0], ['plant', 4, -17, 2]);
-  for (const x of [-17, -15, 15, 17]) PLACES.canteen.push(['vending', x, 22 - 1.2, PI]);
-  PLACES.lobby.push(['sofa', -5, 8, PI], ['sofa', 5, 8, PI], ['sofa', 0, 15, H]);
-  for (const [x, z] of [[-19, 0], [19, 0], [0, 19.5], [-12, 19], [12, 19]]) PLACES.lobby.push(['plant', x, z, x]);
-}
+/** 擺放位置由 world.js 建走廊時一起算好，傳 [id, x, z, 轉向(rad)] 清單進來 */
 
 const cache = new Map(), loader = new GLTFLoader();
 function load(id) {
@@ -49,9 +40,9 @@ function load(id) {
   return cache.get(id);
 }
 
-export function placeProps(kind, group) {
+export function placeProps(list, group) {
   if (gfxLevel() === 'low') return;
-  for (const [id, x, z, ry] of PLACES[kind] || []) {
+  for (const [id, x, z, ry] of list) {
     if (!MODELS[id]) continue;
     load(id).then(t => { if (!t || !group.parent) return; const o = t.clone(); o.position.set(x, 0, z); o.rotation.y = ry; group.add(o); });
   }

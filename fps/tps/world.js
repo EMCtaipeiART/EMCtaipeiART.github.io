@@ -1,15 +1,16 @@
-// 三層樓的場景（寫實版）：Higgsfield 生成的材質貼圖（地毯、大理石、水磨石、橡木、牆面、隔板布、天花板、窗外城市）
+// 三層樓的場景（寫實版；2026-12-12 改成往前推進的道路關長走廊）：Higgsfield 生成的材質貼圖（地毯、大理石、水磨石、橡木、牆面、隔板布、天花板、窗外城市）
 // ＋ PBR 材質。同一種材質的零件併成一個網格；碰撞用 AABB（和舊版完全一樣，玩法不變）。
 // 天花板只朝下顯示：鏡頭拉高到天花板上方時會自動看穿。
 import { G, Decals, label } from '../kit.js?v=10';
 import { mergeGeometries } from '../../character-studio/vendor/BufferGeometryUtils.js';
-import { ARENA } from './config.js';
+import { ROAD, wallsOf } from './config.js?v=2';
 import { gfxLevel } from './gfx-level.js';
-import { placeProps, hasModel } from './props.js?v=3';
+import { placeProps, hasModel } from './props.js?v=4';
 const T = window.THREE;
 const H = Math.PI / 2;
 export const WALL_H = 5.2;
 const LOW = gfxLevel() === 'low';
+let BND = { x: ROAD.hw, z0: ROAD.z0, z1: ROAD.z1 };   // 目前樓層的走廊範圍（碰撞夾邊用）
 
 // ───────── 貼圖 ─────────
 const loader = new T.TextureLoader(), texCache = new Map();
@@ -99,156 +100,206 @@ function planarUV(g, s) {
   U.needsUpdate = true;
 }
 
-/** 建立一層樓。回傳 { group, boxes, doors, dispose } */
-export function buildFloor(kind) {
-  const group = new T.Group(), boxes = [], M = makeMats(kind), B = new Builder(M), D = new Decals(1024);
-  const A = ARENA, WH = WALL_H;
+/** 建立一層樓（道路關：往 -z 推進的長走廊）。回傳 { group, boxes, doors, gates, bounds, dispose } */
+export function buildFloor(kind, floorIdx = 0) {
+  const group = new T.Group(), boxes = [], M = makeMats(kind), B = new Builder(M), D = new Decals(1024), places = [];
+  const R = ROAD, HW = R.hw, WH = WALL_H, Z1 = R.z1, Z0 = R.z0, L = Z1 - Z0, ZM = (Z1 + Z0) / 2;
+  BND = { x: HW, z0: Z0, z1: Z1 };
   const solid = (x, z, w, d, h, tall) => boxes.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, h, tall: tall ?? h > 2 });
+  const inArena = z => (z <= R.mini[0] + 1 && z >= R.mini[1] - 1) || z <= R.boss[0] + 1;
+  const WALLS = wallsOf(floorIdx);
+  const nearGate = z => R.gates.some(g => Math.abs(z - g) < 4.5) || WALLS.some(w => Math.abs(z - w.z) < 4.5) || z > R.start - 4;
+  const inSpine = z => WALLS.some(w => w.spine && z <= w.spine[0] + 1 && z >= w.spine[1] - 1);
 
-  // 地板
+  // 地板、天花板、嵌燈
   const floorKey = kind === 'cubicle' ? 'carpet' : kind === 'canteen' ? 'terrazzo' : 'marble';
-  const fg = new T.PlaneGeometry(A * 2 + 8, A * 2 + 8, 1, 1).rotateX(-H);
+  const fg = new T.PlaneGeometry(HW * 2 + 6, L + 6, 1, 1).rotateX(-H); fg.translate(0, 0, ZM);
   planarUV(fg, M[floorKey].userData.s);
   const floor = new T.Mesh(fg, M[floorKey]); floor.receiveShadow = true; group.add(floor);
-  // 天花板（只朝下）＋嵌燈
-  const cg = new T.PlaneGeometry(A * 2 + 2, A * 2 + 2).rotateX(H); planarUV(cg, M.ceiling.userData.s);
+  const cg = new T.PlaneGeometry(HW * 2 + 2, L + 2).rotateX(H); cg.translate(0, 0, ZM); planarUV(cg, M.ceiling.userData.s);
   const ceil = new T.Mesh(cg, M.ceiling); ceil.position.y = WH; group.add(ceil);
-  for (let x = -A + 4; x <= A - 4; x += 6) for (let z = -A + 4; z <= A - 4; z += 6) B.box('lamp', x, WH - .03, z, 1.8, .05, .5, { r: .01 });
+  for (let x = -HW + 3; x <= HW - 3; x += 5.3) for (let z = Z1 - 3; z >= Z0 + 2; z -= 6) B.box('lamp', x, WH - .03, z, 1.8, .05, .5, { r: .01 });
 
-  // 外牆：腰牆＋落地窗（北牆、西牆看得到窗外城市）＋上緣牆；另外兩面是實牆加踢腳板
-  const winWalls = [[0, -A - .4, A * 2 + 1.6, .8, 'z'], [-A - .4, 0, .8, A * 2, 'x']];
-  const solidWalls = [[0, A + .4, A * 2 + 1.6, .8], [A + .4, 0, .8, A * 2]];
-  for (const [x, z, w, d] of solidWalls) {
+  // 牆：西邊落地窗看得到城市，東邊實牆；起點與終點是實牆
+  for (const [x, z, w, d] of [[HW + .4, ZM, .8, L + 1.6], [0, Z1 + .4, HW * 2 + 1.6, .8], [0, Z0 - .4, HW * 2 + 1.6, .8]]) {
     B.box('wall', x, WH / 2, z, w, WH, d, { r: .02 });
-    B.box('dark', x, .09, z, w + .02, .18, d + .08, { r: .01 });
+    B.box('dark', x, .09, z, w + .08, .18, d + .02, { r: .01 });
   }
-  const WIN0 = .85, WIN1 = 4.3;
-  for (const [x, z, w, d, ax] of winWalls) {
-    B.box('wall', x, WIN0 / 2, z, w, WIN0, d, { r: .02 });
-    B.box('wall', x, (WIN1 + WH) / 2, z, w, WH - WIN1, d, { r: .02 });
-    B.box('dark', x, .09, z, w + .02, .18, d + .08, { r: .01 });
-    B.box('alu', x, WIN0 + .03, z, ax === 'z' ? w : d + .2, .06, ax === 'z' ? d + .2 : w, { r: .01 });
-    const len = ax === 'z' ? w : d;
-    for (let t = -len / 2; t <= len / 2 + .01; t += 3) {   // 窗框直料
-      const mx = ax === 'z' ? x + t : x, mz = ax === 'z' ? z : z + t;
-      B.box('alu', mx, (WIN0 + WIN1) / 2, mz, ax === 'z' ? .1 : .3, WIN1 - WIN0, ax === 'z' ? .3 : .1, { r: .01 });
-    }
-    B.box('alu', x, WIN1 - .04, z, ax === 'z' ? w : d + .2, .08, ax === 'z' ? d + .2 : w, { r: .01 });
+  { const WIN0 = .85, WIN1 = 4.3, x = -HW - .4, z = ZM, d = L + 1.6;
+    B.box('wall', x, WIN0 / 2, z, .8, WIN0, d, { r: .02 });
+    B.box('wall', x, (WIN1 + WH) / 2, z, .8, WH - WIN1, d, { r: .02 });
+    B.box('dark', x, .09, z, .88, .18, d, { r: .01 });
+    B.box('alu', x, WIN0 + .03, z, 1, .06, d, { r: .01 });
+    for (let t = -d / 2; t <= d / 2 + .01; t += 3) B.box('alu', x, (WIN0 + WIN1) / 2, z + t, .3, WIN1 - WIN0, .1, { r: .01 });
+    B.box('alu', x, WIN1 - .04, z, 1, .08, d, { r: .01 });
   }
-  // 窗外城市（Higgsfield 生成的夕陽城市景）
   const sky = tex('skyline'); sky.wrapS = T.ClampToEdgeWrapping;
   const skyMat = new T.MeshBasicMaterial({ map: sky, fog: false, toneMapped: !LOW, color: LOW ? 0xffffff : 0xf2f2f2 });
-  for (const [x, z, ry] of [[0, -A - 7, 0], [-A - 7, 0, H]]) {
-    const pl = new T.Mesh(new T.PlaneGeometry(64, 27.5), skyMat); pl.position.set(x, 6, z); pl.rotation.y = ry; group.add(pl);
-  }
+  for (let z = Z1 - 30; z > Z0 - 30; z -= 62) { const pl = new T.Mesh(new T.PlaneGeometry(64, 27.5), skyMat); pl.position.set(-HW - 9, 6, z); pl.rotation.y = H; group.add(pl); }
 
-  // 門（怪物出生點）：深色金屬門框＋暗玻璃門＋上方黃色指示燈
+  // 東牆的門（裝飾＋戰區裡的怪物出生點）
   const doors = [];
-  for (const [x, z] of [[0, -A], [0, A], [-A, 0], [A, 0], [-A * .6, -A], [A * .6, A], [-A, A * .6], [A, -A * .6]]) {
-    const inX = Math.abs(x) >= A - .01, w = 2.4, X = x * 1.005, Z = z * 1.005;
-    B.box('dark', X, 1.35, Z, inX ? .95 : w + .3, 2.7, inX ? w + .3 : .95, { r: .03 });
-    B.box('plastic', X * .999, 1.25, Z * .999, inX ? 1.0 : w - .1, 2.4, inX ? w - .1 : 1.0, { r: .02 });
-    B.box('gold', X, 2.82, Z, inX ? 1.0 : w + .3, .12, inX ? w + .3 : 1.0, { r: .03 });
-    doors.push([x * .94, z * .94]);
+  for (let z = Z1 - 12; z > Z0 + 4; z -= 17) {
+    const X = HW * 1.005, w = 2.4;
+    B.box('dark', X, 1.35, z, .95, 2.7, w + .3, { r: .03 });
+    B.box('plastic', X - .01, 1.25, z, 1.0, 2.4, w - .1, { r: .02 });
+    B.box('gold', X, 2.82, z, 1.0, .12, w + .3, { r: .03 });
+    doors.push([HW - 1.2, z]);
+  }
+  for (const [a, b] of [R.mini, R.boss]) for (const f of [.3, .7]) doors.push([-HW + 1.2, a + (b - a) * f]);
+
+  // 安全門：兩側門柱＋黃黑警示地線（固定）；紅色光柵（可開關，關上時擋路也擋子彈）
+  const gates = [];
+  for (const gz of R.gates) {
+    for (const s of [-1, 1]) { B.box('dark', s * (HW - .3), WH / 2, gz, .6, WH, .9, { r: .03 }); B.box('gold', s * (HW - .62), 2.2, gz, .06, 3.6, .16, { r: .02 }); }
+    for (let x = -HW + .6; x < HW - .6; x += 1.2) B.box(Math.round((x + HW) / 1.2) % 2 ? 'gold' : 'plastic', x + .3, .012, gz + .6, .6, .02, .35, { r: .002 });
+    const g = new T.Group(); g.position.set(0, 0, gz);
+    const bars = new T.MeshBasicMaterial({ color: 0xff3d6e, transparent: true, opacity: .85, toneMapped: false }); if (!LOW) bars.color.multiplyScalar(3);
+    const glassM = new T.MeshBasicMaterial({ color: 0xff6b8a, transparent: true, opacity: .16, depthWrite: false, side: T.DoubleSide });
+    const panel = new T.Mesh(new T.PlaneGeometry(HW * 2 - 1.2, 3.4), glassM); panel.position.y = 1.7; g.add(panel);
+    for (const y of [.5, 1.2, 1.9, 2.6, 3.3]) { const b = new T.Mesh(new T.BoxGeometry(HW * 2 - 1.2, .05, .05), bars); b.position.y = y; g.add(b); }
+    group.add(g);
+    const box = { x0: -HW, x1: HW, z0: gz - .25, z1: gz + .25, h: 9, tall: true, gate: true };
+    const gate = { z: gz, open: true, g, box,
+      set(open) { if (this.open === open) return; this.open = open; g.visible = !open; const i = boxes.indexOf(box); if (open && i >= 0) boxes.splice(i, 1); if (!open && i < 0) boxes.push(box); } };
+    g.visible = false; gates.push(gate);
   }
 
-  // ───────── 各樓層家具（碰撞和舊版一樣）─────────
+  // 隔間牆＋自動門（門後可能有長隔板分出左右兩條路）
+  const walls = [], DW = R.doorW, DH = 2.8;
+  const glassM = new T.MeshStandardMaterial({ color: 0xbfe6ff, transparent: true, opacity: .38, roughness: .05, metalness: .3, depthWrite: false });
+  const panelGeo = new T.BoxGeometry(DW / 2 - .05, DH - .1, .06), stripGeo = new T.BoxGeometry(DW / 2 - .05, .08, .07);
+  const stripM = new T.MeshBasicMaterial({ color: 0x8561dc, toneMapped: false }); if (!LOW) stripM.color.multiplyScalar(2.2);
+  for (const w of WALLS) {
+    const xs = [...w.doors].sort((a, b) => a - b); let x0 = -HW;
+    const piece = (a, b) => { if (b - a < .05) return; const c = (a + b) / 2, len = b - a;
+      B.box('wall', c, WH / 2, w.z, len, WH, .3, { r: .02 }); B.box('dark', c, .09, w.z, len, .18, .36, { r: .01 }); solid(c, w.z, len, .3, WH, true); };
+    const ws = { z: w.z, doors: [], spine: w.spine || null };
+    for (const dx of xs) {
+      piece(x0, dx - DW / 2); x0 = dx + DW / 2;
+      B.box('wall', dx, (DH + WH) / 2, w.z, DW, WH - DH, .3, { r: .02 });   // 門楣
+      for (const s2 of [-1, 1]) B.box('dark', dx + s2 * (DW / 2 + .06), DH / 2, w.z, .14, DH, .4, { r: .02 });
+      B.box('dark', dx, DH + .06, w.z, DW + .26, .12, .4, { r: .02 });
+      const g = new T.Group(); g.position.set(dx, 0, w.z); group.add(g);
+      const panels = [-1, 1].map(s2 => { const p = new T.Group(); const gl = new T.Mesh(panelGeo, glassM); gl.position.y = DH / 2; const st = new T.Mesh(stripGeo, stripM); st.position.y = 1.15; p.add(gl, st); p.position.x = s2 * DW / 4; g.add(p); return p; });
+      const box = { x0: dx - DW / 2, x1: dx + DW / 2, z0: w.z - .2, z1: w.z + .2, h: 9, tall: true, door: true }; boxes.push(box);
+      ws.doors.push({ x: dx, z: w.z, open: false, k: 0, panels,
+        setOpen() { if (this.open) return; this.open = true; const i = boxes.indexOf(box); if (i >= 0) boxes.splice(i, 1); },
+        step(dt) { if (!this.open || this.k >= 1) return; this.k = Math.min(1, this.k + dt * 2.5); panels.forEach((p, i) => { p.position.x = (i ? 1 : -1) * (DW / 4 + this.k * DW / 2.1); }); } });
+    }
+    piece(x0, HW);
+    if (w.spine) {   // 長隔板：擋路（跳不過）但子彈打得過去
+      const [a, b] = w.spine, c = (a + b) / 2, len = a - b;
+      B.box('fabric', 0, .8, c, .12, 1.6, len, { r: .02 }); B.box('alu', 0, 1.62, c, .16, .05, len + .02, { r: .01 });
+      solid(0, c, .3, len, 1.7, false);
+    }
+    walls.push(ws);
+  }
+
+  // ───────── 家具：道路段兩側擺設、中間留路；戰區只放幾根掩體柱 ─────────
   const plant = (x, z, s = 1, potKey = 'pot') => {
-    if (hasModel('plant')) { solid(x, z, .9 * s, .9 * s, .6 * s); return; }
+    if (hasModel('plant')) { places.push(['plant', x, z, x + z]); solid(x, z, .9 * s, .9 * s, .6 * s); return; }
     B.add(potKey, G.cyl(.4 * s, .32 * s, .7 * s, 20), [x, .35 * s, z]);
     for (let i = 0; i < 7; i++) { const a = i * 2.4, r = (.15 + (i % 3) * .14) * s; B.add('leaf', new T.IcosahedronGeometry(.42 * s, 1), [x + Math.cos(a) * r, (1.05 + (i % 3) * .28) * s, z + Math.sin(a) * r], [a, a * .7, 0], [1, .55, 1]); }
     solid(x, z, .9 * s, .9 * s, .6 * s);
   };
-  const monitor = (x, z, face) => {   // face：螢幕朝 +z(1) 或 -z(-1)
+  const pillar = (x, z, round) => {
+    if (round) { B.add('marble', G.cyl(.75, .75, WH, 32), [x, WH / 2, z]); B.add('chrome', G.cyl(.85, .85, .2, 32), [x, .1, z]); }
+    else { B.box('wall', x, WH / 2, z, 1.4, WH, 1.4, { r: .03 }); B.box('dark', x, .09, z, 1.46, .18, 1.46, { r: .01 }); }
+    solid(x, z, 1.5, 1.5, WH, true);
+  };
+  const monitor = (x, z, face) => {
     B.box('plastic', x, .79, z, .2, .02, .16);
     B.box('plastic', x, .93, z - face * .03, .04, .28, .04);
     B.box('plastic', x, 1.06, z, .62, .38, .03, { r: .008 });
     B.box('screen', x, 1.065, z + face * .017, .58, .34, .004, { r: .002 });
     B.box('plastic', x - .05, .755, z + face * .3, .44, .02, .14, { r: .006 });
   };
-  if (kind === 'cubicle') {
-    const cluster = (cx, cz) => {
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-        const x = cx + sx * 1.6, z = cz + sz * 1.3;
-        if (hasModel('desk')) continue;
-        B.box('oak', x, .73, z, 2.8, .04, 1.3, { r: .01 });
-        for (const lx of [-1.3, 1.3]) B.box('white', x + lx, .36, z, .06, .7, 1.1, { r: .01 });
-        B.box('white', x, .5, z - sz * .55, 2.5, .25, .03, { r: .005 });
-        monitor(x + sx * .3, z - sz * .35, sz);
-      }
-      solid(cx, cz, 6, 3.9, .75);
-      B.box('fabric', cx, .78, cz, 6.2, 1.5, .08, { r: .02 });   // 中間隔板
-      B.box('fabric', cx, .78, cz, .08, 1.5, 3.9, { r: .02 });
-      B.box('alu', cx, 1.55, cz, 6.24, .04, .1, { r: .01 });
-      B.box('alu', cx, 1.55, cz, .1, .04, 3.94, { r: .01 });
-    };
-    for (const [x, z] of [[-10, -9], [10, -9], [-10, 9], [10, 9], [0, 0]]) cluster(x, z);
-    for (const [x, z] of [[-6, -15], [6, 15], [-15, 4], [15, -4]]) {   // 結構柱（頂到天花板）
-      B.box('wall', x, WH / 2, z, 1.4, WH, 1.4, { r: .03 });
-      B.box('dark', x, .09, z, 1.46, .18, 1.46, { r: .01 });
-      solid(x, z, 1.4, 1.4, WH, true);
+  const cluster = (cx, cz) => {   // 四張桌一組＋十字隔板（6 × 3.9）
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const x = cx + sx * 1.6, z = cz + sz * 1.3;
+      if (hasModel('desk')) { places.push(['desk', x, z, sz > 0 ? 0 : Math.PI]); continue; }
+      B.box('oak', x, .73, z, 2.8, .04, 1.3, { r: .01 });
+      for (const lx of [-1.3, 1.3]) B.box('white', x + lx, .36, z, .06, .7, 1.1, { r: .01 });
+      B.box('white', x, .5, z - sz * .55, 2.5, .25, .03, { r: .005 });
+      monitor(x + sx * .3, z - sz * .35, sz);
     }
-    for (const [x, z] of [[-18, -18], [18, 18], [18, -18], [-18, 18]]) {   // 檔案櫃（有模型時換成影印機＋檔案櫃）
-      if (hasModel('copier')) { solid(x, z, 1.1, .7, 1.6); continue; }
-      B.box('alu', x, .8, z, 1.1, 1.6, .7, { r: .02 });
-      for (let i = 0; i < 4; i++) B.box('chrome', x, .25 + i * .38, z + .36, .3, .03, .03, { r: .01 });
-      solid(x, z, 1.1, .7, 1.6);
+    solid(cx, cz, 6, 3.9, .75);
+    B.box('fabric', cx, .78, cz, 6.2, 1.5, .08, { r: .02 });
+    B.box('fabric', cx, .78, cz, .08, 1.5, 3.9, { r: .02 });
+    B.box('alu', cx, 1.55, cz, 6.24, .04, .1, { r: .01 });
+    B.box('alu', cx, 1.55, cz, .1, .04, 3.94, { r: .01 });
+  };
+  const cabinet = (x, z, ry) => {
+    if (hasModel('copier')) { places.push([Math.round(z) % 2 ? 'copier' : 'cabinet', x, z, ry]); solid(x, z, 1.1, .9, 1.6); return; }
+    B.box('alu', x, .8, z, 1.1, 1.6, .7, { r: .02 });
+    for (let i = 0; i < 4; i++) B.box('chrome', x, .25 + i * .38, z + .36, .3, .03, .03, { r: .01 });
+    solid(x, z, 1.1, .7, 1.6);
+  };
+  const table = (x, z) => {   // 餐桌＋兩條長椅（5.2 × 1.4）
+    B.box('oak', x, .76, z, 5.2, .05, 1.4, { r: .015 });
+    for (const lx of [-2.2, 2.2]) for (const lz of [-.5, .5]) B.add('chrome', G.cyl(.035, .035, .74, 10), [x + lx, .37, z + lz]);
+    for (const s of [-1, 1]) { B.box('orange', x, .44, z + s * 1.05, 4.8, .1, .45, { r: .04 }); for (const lx of [-2, 2]) B.add('chrome', G.cyl(.03, .03, .4, 8), [x + lx, .2, z + s * 1.05]); }
+    for (let i = 0; i < 3; i++) { const px = x - 1.6 + i * 1.6, pz = z + (i % 2 ? .25 : -.25); B.add('ceramic', G.cyl(.2, .15, .04, 20), [px, .8, pz]); B.add(['gold', 'leaf', 'orange'][i], new T.SphereGeometry(.1, 12, 8), [px, .85, pz], [0, 0, 0], [1, .55, 1]); }
+    solid(x, z, 5.2, 1.4, .78);
+  };
+  const vending = (x, z, k) => {
+    if (hasModel('vending')) { places.push(['vending', x, z, -H]); solid(x, z, 1.1, 1.6, 2.4, true); return; }
+    B.box(k, x, 1.2, z, 1.1, 2.4, 1.6, { r: .04 });
+    B.box('glass', x - .56, 1.45, z - .15, .03, 1.5, 1.05, { r: .01 });
+    solid(x, z, 1.1, 1.6, 2.4, true);
+  };
+  const sofa = (x, z, r) => {
+    const w = r ? 1.1 : 3.4, d = r ? 3.4 : 1.1;
+    if (hasModel('sofa')) { places.push(['sofa', x, z, r ? (x > 0 ? -H : H) : Math.PI]); solid(x, z, w, d, .5); return; }
+    B.box('navy', x, .3, z, w, .36, d, { r: .08 });
+    B.box('navy', x + (r ? (x > 0 ? .42 : -.42) : 0), .7, z + (r ? 0 : .42), r ? .26 : w, .6, r ? d : .26, { r: .1 });
+    solid(x, z, w, d, .5);
+  };
+  // 道路段：每隔一段在兩側交錯擺設（中間至少留 6 公尺寬的路）
+  let i = 0;
+  for (let z = R.start - 8; z > Z0 + 6; z -= 7, i++) {
+    if (nearGate(z) || inArena(z)) continue;
+    const side = i % 2 ? 1 : -1;
+    if (kind === 'cubicle') {
+      if (i % 2 === 0) cluster(side * 6.6, z - 1);
+      else if (i % 4 === 1) { if (!inSpine(z)) pillar(0, z, false); cabinet(side * (HW - .9), z - 2, side > 0 ? -H : H); }
+      else { cabinet(side * (HW - .9), z, side > 0 ? -H : H); plant(-side * (HW - 1), z - 2.5); }
+    } else if (kind === 'canteen') {
+      if (i % 3 === 2) { vending(HW - .9, z, i % 2 ? 'redBody' : 'blueBody'); table(-6.4, z - 1); }
+      else table(side * 6.4, z - 1);
+      if (i % 4 === 0) table(-side * 6.4, z - 3.6);
+    } else {
+      if (i % 2 === 0) { pillar(-7.5, z, true); pillar(7.5, z, true); }
+      else { sofa(side * 7.2, z, false); plant(-side * (HW - 1), z, 1.15, 'ceramic'); }
     }
-    for (const [x, z] of [[-4, 17], [4, -17]]) plant(x, z);
-  } else if (kind === 'canteen') {
-    for (const z of [-11, -4, 4, 11]) for (const x of [-11, 0, 11]) {
-      B.box('oak', x, .76, z, 5.2, .05, 1.4, { r: .015 });
-      for (const lx of [-2.2, 2.2]) for (const lz of [-.5, .5]) B.add('chrome', G.cyl(.035, .035, .74, 10), [x + lx, .37, z + lz]);
-      for (const s of [-1, 1]) { B.box('orange', x, .44, z + s * 1.05, 4.8, .1, .45, { r: .04 }); for (const lx of [-2, 2]) B.add('chrome', G.cyl(.03, .03, .4, 8), [x + lx, .2, z + s * 1.05]); }
-      for (let i = 0; i < 3; i++) {
-        const px = x - 1.6 + i * 1.6, pz = z + (i % 2 ? .25 : -.25);
-        B.add('ceramic', G.cyl(.2, .15, .04, 20), [px, .8, pz]);
-        B.add(['gold', 'leaf', 'orange'][i], new T.SphereGeometry(.1, 12, 8), [px, .85, pz], [0, 0, 0], [1, .55, 1]);
-      }
-      solid(x, z, 5.2, 1.4, .78);
-    }
-    B.box('dark', 0, .5, -A + 1.6, 14, 1, 1.4, { r: .02 });   // 餐檯
-    B.box('marble', 0, 1.04, -A + 1.6, 14.2, .08, 1.6, { r: .02 });
-    B.box('glass', 0, 1.45, -A + 1.4, 13.6, .03, .7, { r: .01, rot: [-.5, 0, 0] });
-    for (let i = 0; i < 6; i++) B.box(['gold', 'orange', 'leaf', 'redBody', 'ceramic', 'glass'][i], -5.5 + i * 2.2, 1.13, -A + 1.6, 1.8, .1, .9, { r: .03 });
-    solid(0, -A + 1.6, 14, 1.4, 1.05);
-    for (const x of [-17, -15, 15, 17]) {   // 販賣機
-      const z = A - 1.2, k = x < 0 ? 'redBody' : 'blueBody';
-      if (hasModel('vending')) { solid(x, z, 1.6, 1.1, 2.4, true); continue; }
-      B.box(k, x, 1.2, z, 1.6, 2.4, 1.1, { r: .04 });
-      B.box('glass', x - .15, 1.45, z - .56, 1.05, 1.5, .03, { r: .01 });
-      B.box('plastic', x + .55, 1.4, z - .56, .25, .5, .03, { r: .01 });
-      solid(x, z, 1.6, 1.1, 2.4, true);
-    }
-  } else {
-    B.box('lacquer', 0, .58, -12, 9, 1.15, 2, { r: .05 });   // 接待櫃檯
-    B.box('marble', 0, 1.2, -12, 9.2, .1, 2.2, { r: .03 });
-    B.box('glass', 0, .12, -10.98, 8.6, .05, .04, { r: .01 });
-    solid(0, -12, 9, 2, 1.15);
-    D.add(3.2, .5, (g, W, Hh) => { g.fillStyle = 'rgba(0,0,0,0)'; g.clearRect(0, 0, W, Hh); label(g, 'EMC 接待處', W / 2, Hh / 2, Hh * .62, '#1c3d6e', { max: W * .9 }); }, { p: [0, .66, -10.99], res: 260 });
-    for (const [x, z] of [[-9, -6], [9, -6], [-9, 6], [9, 6], [-16, -14], [16, -14], [-16, 14], [16, 14]]) {
-      B.add('marble', G.cyl(.75, .75, WH, 32), [x, WH / 2, z]);
-      B.add('chrome', G.cyl(.85, .85, .2, 32), [x, .1, z]);
-      solid(x, z, 1.5, 1.5, WH, true);
-    }
-    for (const [x, z, r] of [[-5, 8, 0], [5, 8, 0], [0, 15, H]]) {   // 沙發
-      const w = r ? 1.1 : 3.4, d = r ? 3.4 : 1.1;
-      if (hasModel('sofa')) { solid(x, z, w, d, .5); continue; }
-      B.box('navy', x, .3, z, w, .36, d, { r: .08 });
-      B.box('navy', x + (r ? -.42 : 0), .7, z + (r ? 0 : .42), r ? .26 : w, .6, r ? d : .26, { r: .1 });
-      for (const s of [-1, 1]) B.box('navy', x + (r ? 0 : s * (w / 2 - .12)), .55, z + (r ? s * (d / 2 - .12) : 0), r ? w : .24, .4, r ? .24 : d, { r: .08 });
-      solid(x, z, w, d, .5);
-    }
-    for (const [x, z] of [[-19, 0], [19, 0], [0, 19.5], [-12, 19], [12, 19]]) plant(x, z, 1.15, 'ceramic');
+  }
+  // 戰區：四根掩體柱＋角落擺設；魔王區盡頭是電梯
+  for (const [a, b] of [R.mini, R.boss]) {
+    const zc = (a + b) / 2, half = (a - b) / 2;
+    for (const [x, dz] of [[-6.5, -half * .38], [6.5, -half * .38], [-6.5, half * .38], [6.5, half * .38]]) pillar(x, zc + dz, kind === 'lobby');
+    if (kind === 'canteen') { vending(HW - .9, zc + 2, 'redBody'); vending(HW - .9, zc - 2, 'blueBody'); }
+    else if (kind === 'cubicle') { cabinet(-(HW - .9), a - 3, H); cabinet(HW - .9, b + 6, -H); }
+    else { plant(-(HW - 1), a - 3, 1.15, 'ceramic'); plant(HW - 1, a - 3, 1.15, 'ceramic'); }
+  }
+  // 戰區地面：大塊淡色地墊，一眼看出這裡要停下來打
+  for (const [a, b] of [R.mini, R.boss]) B.box(kind === 'lobby' ? 'navy' : 'dark', 0, .006, (a + b) / 2, HW * 2 - 2.4, .012, (a - b) - 3, { r: .002 });
+  if (kind === 'lobby') {   // 起點的接待櫃檯
+    B.box('lacquer', 0, .58, R.start - 9, 9, 1.15, 2, { r: .05 }); B.box('marble', 0, 1.2, R.start - 9, 9.2, .1, 2.2, { r: .03 }); solid(0, R.start - 9, 9, 2, 1.15);
+    D.add(3.2, .5, (g, W, Hh) => { g.clearRect(0, 0, W, Hh); label(g, 'EMC 接待處', W / 2, Hh / 2, Hh * .62, '#1c3d6e', { max: W * .9 }); }, { p: [0, .66, R.start - 7.99], res: 260 });
+  } else if (kind === 'canteen') {   // 起點的餐檯
+    B.box('dark', 0, .5, R.start + 5.5, 12, 1, 1.4, { r: .02 }); B.box('marble', 0, 1.04, R.start + 5.5, 12.2, .08, 1.6, { r: .02 }); solid(0, R.start + 5.5, 12, 1.4, 1.05);
   }
   B.build(group, { noCast: ['lamp', 'screen', 'wall', 'gold'] });
   if (!D.empty) { const d = D.build(); d.map.colorSpace = T.SRGBColorSpace; group.add(new T.Mesh(d.geometry, new T.MeshBasicMaterial({ map: d.map, transparent: true, alphaTest: .3 }))); }
-  placeProps(kind, group);   // Higgsfield 圖轉 3D 的家具（有模型時才會出現）
+  placeProps(places, group);
   return {
-    group, boxes, doors,
+    group, boxes, doors, gates, walls, bounds: BND,
     dispose() { group.traverse(o => { if (o.userData.shared) return; o.geometry?.dispose(); o.material?.dispose?.(); }); },
   };
 }
+/** 點在不在走廊範圍外（子彈出界用） */
+export const outside = (x, z) => Math.abs(x) > BND.x + 1 || z > BND.z1 + 1 || z < BND.z0 - 1;
 
 /** 圓形和 AABB 的推擠：回傳修正後的 [x, z] */
 export function collide(x, z, r, boxes, y = 0) {
@@ -259,8 +310,8 @@ export function collide(x, z, r, boxes, y = 0) {
     if (d2 > 1e-8) { const d = Math.sqrt(d2), k = (r - d) / d; x += dx * k; z += dz * k; }
     else { const l = x - b.x0, rr = b.x1 - x, f = z - b.z0, bk = b.z1 - z, m = Math.min(l, rr, f, bk); if (m === l) x = b.x0 - r; else if (m === rr) x = b.x1 + r; else if (m === f) z = b.z0 - r; else z = b.z1 + r; }
   }
-  const lim = ARENA - r;
-  return [Math.max(-lim, Math.min(lim, x)), Math.max(-lim, Math.min(lim, z))];
+  const lx = BND.x - r;
+  return [Math.max(-lx, Math.min(lx, x)), Math.max(BND.z0 + r, Math.min(BND.z1 - r, z))];
 }
 /** 線段有沒有被高的柱子擋住（子彈、視線） */
 export function blocked(x0, z0, x1, z1, boxes) {
