@@ -1,13 +1,18 @@
 // 椅戰到底（3D 版）數值與存檔測試：node fps/tps-test.mjs
 import assert from 'node:assert/strict';
 import * as C from './tps/config.js';
-import { newSave, cleanSave, createStore } from './tps/save.js';
+import { newSave, cleanSave, createStore, modelFor } from './tps/save.js';
 
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('✓', name); };
 
-t('角色、武器、樓層資料完整', () => {
+t('人物模型、椅子、武器、樓層資料完整', () => {
   assert.equal(C.CHAR_IDS.length, 6);
-  for (const c of Object.values(C.CHARS)) { assert.ok(c.url.endsWith('.glb') || c.url.includes('.glb?')); assert.ok(c.ult.n && c.passive); }
+  for (const c of Object.values(C.CHARS)) assert.ok(c.url.endsWith('.glb') || c.url.includes('.glb?'));
+  assert.ok(C.CHARS[C.MANNEQUIN]);
+  assert.equal(C.CHAIR_IDS.length, 6);
+  assert.equal(new Set(Object.values(C.CHAIRS).map(c => c.kit)).size, 6, '每張椅子的大絕不同');
+  for (const c of Object.values(C.CHAIRS)) { assert.ok(c.ult.n && c.passive && c.rank >= 1); }
+  assert.equal(C.CHAIRS.std.price, 0); assert.equal(C.CHAIRS.std.rank, 1);
   assert.deepEqual(C.WEAPON_IDS, ['stapler', 'shotgun', 'ruler', 'phone', 'laser', 'mouse']);
   assert.equal(C.WEAPONS.stapler.price, 0);
   assert.equal(C.FLOORS.length, 3);
@@ -35,22 +40,47 @@ t('經驗需求遞增；整局約 20～30 級', () => {
   let sum = 0, lv = 1; for (; lv < 60 && sum < 1500; lv++) { assert.ok(C.xpNeed(lv + 1) > C.xpNeed(lv)); sum += C.xpNeed(lv); }
   assert.ok(lv > 18 && lv < 40, String(lv));
 });
-t('金幣結算', () => {
+t('遊戲幣結算（加班難度加成）', () => {
   const r = { kills: 400, elites: 3, minis: 1, bosses: 1, floors: 1, quests: 2, win: false };
   const c = C.runCoins(r); assert.ok(c > 100 && c < 400, String(c));
   assert.equal(C.runCoins(r, true), Math.round(c * 1.25));
-  assert.ok(C.upCost(9) > C.upCost(0));
+  assert.ok(C.runCoins(r, false, 5) > c);
+  assert.ok(C.upCost(29) > C.upCost(0));
+});
+t('職級：一天 4 局、平均 200 年資，約一年升到 60 級', () => {
+  const total = C.totalExpTo(C.RANK_MAX), days = total / (4 * 200);
+  assert.ok(days > 330 && days < 400, String(days));
+  assert.deepEqual(C.rankOf(0), { rank: 1, into: 0, need: C.rankNeed(1) });
+  assert.equal(C.rankOf(total).rank, 60); assert.equal(C.rankOf(total - 1).rank, 59);
+  const mid = { kills: 600, minis: 1, bosses: 1, floors: 1, quests: 2, win: false }, win = { kills: 1200, minis: 3, bosses: 3, floors: 3, quests: 5, win: true };
+  const a = C.runExp(mid), b = C.runExp(win);
+  assert.ok(a > 120 && a < 260 && b > 380 && b < 600, a + ' ' + b);
+  assert.equal(C.partCap(1), 3); assert.equal(C.partCap(54), 30); assert.equal(C.mastCap(60), 20);
+  for (const id of [...C.WEAPON_IDS]) assert.ok(C.WEAPONS[id].rank <= 20);
+  assert.equal(C.rankTitle(1), '實習生'); assert.equal(C.rankTitle(60), '董事長');
+});
+t('多人與加班：人越多怪越多越硬，魔王另外加', () => {
+  const one = C.pace(1, 100), four = C.pace(1, 100, 0, 4), ot = C.pace(1, 100, 10);
+  assert.ok(four.hpMul > one.hpMul && four.alive > one.alive && four.perSec > one.perSec);
+  assert.ok(ot.hpMul > one.hpMul && ot.dmgMul > one.dmgMul);
+  assert.ok(C.coop(4).boss > C.coop(4).hp && C.coop(1).hp === 1);
+  assert.ok(four.alive <= 100, '快照封包裝得下');
+});
+t('帳號對應 3D 人物（大小寫不拘），沒有模型回傳 null', () => {
+  assert.equal(modelFor(['machi']), 'Machi'); assert.equal(modelFor(['', 'noise']), 'Noise'); assert.equal(modelFor(['路人']), null);
 });
 t('存檔清理：壞資料不會讓遊戲壞掉', () => {
   assert.deepEqual(cleanSave(null), newSave());
-  const s = cleanSave({ coins: -5, up: { seat: 99, bogus: 3 }, weapons: ['shotgun', 'nope'], weapon: 'laser', skills: ['slam'], skill: 'slam', perks: ['revive', 'study'], equip: ['revive', 'study', 'revive'], slots: 1, char: '路人', best: 9 });
+  const s = cleanSave({ coins: -5, up: { seat: 99, bogus: 3 }, weapons: ['shotgun', 'nope'], weapon: 'laser', skills: ['slam'], skill: 'slam', perks: ['revive', 'study'], equip: ['revive', 'study', 'revive'], slots: 1, chairs: ['gamer', 'x'], chair: 'mesh', best: 9, ot: 99, otSel: 50, gold: { id: 'bad id!' } });
   assert.equal(s.coins, 0); assert.equal(s.up.seat, C.CHAIR_UP.seat.max); assert.ok(!('bogus' in s.up));
   assert.deepEqual(s.weapons, ['stapler', 'shotgun']); assert.equal(s.weapon, 'stapler');
-  assert.equal(s.skill, 'slam'); assert.deepEqual(s.equip, ['revive']); assert.equal(s.char, 'Noise'); assert.equal(s.best, 3);
+  assert.equal(s.skill, 'slam'); assert.deepEqual(s.equip, ['revive']); assert.equal(s.best, 3);
+  assert.deepEqual(s.chairs, ['std', 'gamer']); assert.equal(s.chair, 'std'); assert.equal(s.ot, C.OT_MAX); assert.equal(s.otSel, C.OT_MAX); assert.equal(s.gold, null);
+  const g = cleanSave({ gold: { id: 'abc123xyz', earn: 5, spend: 2, shown: 9, first: 1 } }); assert.equal(g.gold.earn, 5);
 });
 t('存檔讀寫', () => {
   const mem = new Map(), storage = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
-  const st = createStore(storage); st.set({ ...st.get(), coins: 321, char: 'Amber' });
-  const again = createStore(storage); assert.equal(again.get().coins, 321); assert.equal(again.get().char, 'Amber');
+  const st = createStore(storage); st.set({ ...st.get(), coins: 321, exp: 5000, chairs: ['std', 'exec'], chair: 'exec' });
+  const again = createStore(storage); assert.equal(again.get().coins, 321); assert.equal(again.get().chair, 'exec'); assert.equal(again.get().exp, 5000);
 });
 console.log(`\n${n} 項通過`);

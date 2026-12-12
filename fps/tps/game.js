@@ -3,12 +3,14 @@
 import THREE from './shim.js?v=2';
 import { createMob } from '../mobs3d.js?v=10';
 import { createGun } from '../guns.js?v=10';
-import { sfx, unlock, music } from '../audio.js?v=10';
+import { music } from '../audio.js?v=10';
+import { sfx, unlock, sfxVolume, setSfxVolume } from './sfx.js';
+import { createCoop } from './coop.js';
 import * as C from './config.js';
 import { createFurn, createChair, createCrate, createLitter, createTurret, createDrone, createStaple, createElevator } from './furniture-mobs.js';
 import { buildFloor, collide, blocked } from './world.js?v=4';
 import { createPerson } from './people.js?v=2';
-import { createStore } from './save.js';
+import { createStore, myModel } from './save.js';
 import { createUI } from './ui.js?v=2';
 import { createGfx } from './gfx.js?v=1';
 import { GFX_LEVELS, GFX_NAMES, gfxLevel, setGfxLevel } from './gfx-level.js';
@@ -19,6 +21,7 @@ const TOUCH = matchMedia('(pointer: coarse)').matches || Q.get('touch') === '1';
 if (TOUCH) document.body.classList.add('touch');
 const dark = () => document.documentElement.getAttribute('data-theme') !== 'light';
 const store = createStore();
+const MODEL = myModel(store.who === '_guest' ? '' : store.who);   // 登入帳號的 3D 人物；null＝代班假人
 const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -57,16 +60,19 @@ function setFloor(i) {
 // ───────── 玩家 ─────────
 const P = { x: 0, z: 8, y: 0, vy: 0, vx: 0, vz: 0, yaw: Math.PI, pitch: .2, hp: 120, max: 120, shield: 0, iframe: 0, dashT: 0, dashCd: 0, skillCd: 0, spinT: 0, rocketT: 0, slam: false, ult: 0, fireCd: 0, beam: 0, hurtT: 0, kick: 0, onGround: true, dead: false };
 let avatar = null;   // { group, chair, person, gun, sides }
-async function buildAvatar(charId, weapon) {
-  if (avatar) scene.remove(avatar.group);
-  const group = new T.Group(), chair = createChair(C.CHARS[charId].color), seat = new T.Group();
+function makeRig(chairId, weapon) {   // 椅子＋槍（自己和隊友共用）
+  const group = new T.Group(), chair = createChair(C.CHAIRS[chairId]?.color ?? 0x2fae6a), seat = new T.Group();
   group.add(chair.group, blob(.62));
   chair.top.add(seat);
   const gun = createGun(weapon, { tier: 0 }); gun.scale.setScalar(.5); gun.rotation.y = Math.PI; gun.position.set(-.02, .98, .5); seat.add(gun);
-  const av = { group, chair, seat, gun, person: null, sides: {}, weapon, char: charId };
-  avatar = av; scene.add(shade(group));
-  try { av.person = await createPerson(charId, .62); if (avatar === av) seat.add(shade(av.person.group)); }
-  catch (e) { console.warn('3D 人物載入失敗', charId, e); }
+  return { group, chair, seat, gun, person: null, sides: {}, weapon, chairId };
+}
+async function buildAvatar(chairId, weapon) {
+  if (avatar) scene.remove(avatar.group);
+  const av = makeRig(chairId, weapon);
+  avatar = av; scene.add(shade(av.group));
+  try { av.person = await createPerson(MODEL || '', .62); if (avatar === av) av.seat.add(shade(av.person.group)); }
+  catch (e) { console.warn('3D 人物載入失敗', MODEL, e); }
   return av;
 }
 function setMainGun(id, tier) {
@@ -83,10 +89,11 @@ function addSideGun(id) {
 // ───────── 局內狀態 ─────────
 let S = null;   // 這一局
 const keys = new Set();
-function newRun() {
-  const sv = store.get();
+function newRun(o = {}) {
+  const sv = store.get(), kit = C.CHAIRS[sv.chair].kit;
   S = {
-    mode: 'play', floor: 0, t: 0, real: 0, char: sv.char, weapon: sv.weapon, skill: sv.skill,
+    mode: 'play', floor: 0, t: 0, real: 0, chair: sv.chair, kit, weapon: sv.weapon, skill: sv.skill, mast: sv.mast[sv.weapon] || 0,
+    ot: o.coop ? o.ot : sv.otSel, n: o.coop ? o.n : 1, coop: !!o.coop, host: !o.coop || o.host, rank: C.rankOf(sv.exp).rank,
     lv: 1, xp: 0, pending: 0, up: { lv: {}, sides: {}, weapon: sv.weapon, evolved: false }, rerolls: 1 + (sv.equip.includes('reroll') ? 2 : 0),
     perks: sv.equip.slice(), revive: sv.equip.includes('revive'), chairUp: { ...sv.up },
     spawnAcc: 0, mini: false, boss: null, bossDone: false, elevator: null, elevT: 0,
@@ -94,32 +101,41 @@ function newRun() {
     buffs: { frenzy: 0, lock: 0 }, turretT: 6, shieldT: 4, auto: TOUCH,
   };
   if (S.perks.includes('headstart')) S.pending += 2;
+  if (S.perks.includes('otpay')) S.otpay = true;
 }
 
 /** 由升級、角色、椅子永久升級算出目前數值 */
 function stats() {
-  const L = S.up.lv, ch = S.char, up = S.chairUp, w = C.WEAPONS[S.weapon], ev = S.up.evolved;
+  const L = S.up.lv, ch = S.kit, up = S.chairUp, w = C.WEAPONS[S.weapon], ev = S.up.evolved, pk = id => S.perks.includes(id);
+  const part = id => C.CHAIR_UP[id].per * (up[id] || 0), gear = (1 + part('arm')) * (1 + C.MASTERY.per * S.mast);
   const frenzy = S.buffs.frenzy > 0, lock = S.buffs.lock > 0;
-  const power = (1 + .2 * (L.dmg || 0)) * (1 + .55 * S.floor);
+  const power = (1 + .2 * (L.dmg || 0)) * (1 + .55 * S.floor) * (1 + part('arm'));
   return {
-    dmg: w.dmg * (1 + .2 * (L.dmg || 0)) * (ev ? 1.6 : 1) * (frenzy ? 1.4 : 1) * (lock ? 1.8 : 1),
-    rate: w.rate * (1 + .12 * (L.rate || 0)) * (ch === 'Noise' ? 1.12 : 1) * (frenzy ? 1.6 : 1) * (ev ? 1.2 : 1),
+    dmg: w.dmg * gear * (1 + .2 * (L.dmg || 0)) * (ev ? 1.6 : 1) * (frenzy ? 1.4 : 1) * (lock ? 1.8 : 1),
+    rate: w.rate * (1 + .12 * (L.rate || 0)) * (ch === 'frenzy' ? 1.12 : 1) * (frenzy ? 1.6 : 1) * (ev ? 1.2 : 1),
     multi: (L.multi || 0) + (ev ? 1 : 0), pierce: (L.pierce || 0) + (w.pierce || 1),
-    crit: .05 + .07 * (L.crit || 0) + (ch === 'Anna' ? .1 : 0) + (lock ? .25 : 0),
-    max: Math.round(C.PLAYER.hp * (1 + C.CHAIR_UP.seat.per * (up.seat || 0)) * (1 + .15 * (L.hp || 0)) * (ch === 'Machi' ? 1.25 : 1)),
-    regen: C.PLAYER.regen + (L.regen || 0) + (ch === 'Amber' ? 2 : 0),
+    crit: .05 + .07 * (L.crit || 0) + part('head') + (ch === 'lock' ? .1 : 0) + (lock ? .25 : 0),
+    max: Math.round(C.PLAYER.hp * (1 + part('seat')) * (1 + .15 * (L.hp || 0)) * (ch === 'quake' ? 1.25 : 1)),
+    regen: C.PLAYER.regen + (L.regen || 0) + (ch === 'tea' ? 2 : 0),
     speed: C.PLAYER.speed * (1 + C.CHAIR_UP.wheel.per * (up.wheel || 0)) * (1 + .06 * (L.speed || 0)),
-    magnet: C.PLAYER.magnet * (1 + .3 * (L.magnet || 0)) * (ch === 'Leona' ? 1.4 : 1),
+    magnet: C.PLAYER.magnet * (1 + .3 * (L.magnet || 0)) * (ch === 'broadcast' ? 1.4 : 1) * (pk('tidy') ? 1.3 : 1),
     skillCd: C.CHAIR_SKILLS[S.skill].cd * (1 - C.CHAIR_UP.lift.per * (up.lift || 0)) * (1 - .1 * (L.cool || 0)),
     dashCd: C.PLAYER.dashCd * (1 - C.CHAIR_UP.lift.per * (up.lift || 0)) * (1 - .08 * (L.cool || 0)),
     skillDmg: (1 + C.CHAIR_UP.back.per * (up.back || 0)) * power,
-    power, turret: ch === '傅思凱' ? 1.3 : 1, xpMul: S.perks.includes('study') ? 1.15 : 1,
+    power, turret: ch === 'engineer' ? 1.3 : 1, xpMul: (pk('study') ? 1.15 : 1) * (1 + part('pouch')) * (S.coop && S.mentor ? 1.1 : 1),
+    taken: (1 - part('base')) * (pk('thick') ? .9 : 1),
   };
 }
 let ST = null;
 
 // ───────── 輸入 ─────────
-const ui = createUI({ store, onStart: startRun, onPick: pickUpgrade, onReroll: reroll, onResume: resume, onQuit: () => endRun(false, true), onMenu: toMenu, onPreview: previewAvatar });
+const ui = createUI({ store, model: MODEL, onStart: () => startRun(), onPick: pickUpgrade, onReroll: reroll, onResume: resume, onQuit: () => { if (S?.coop) coop.leave(); endRun(false, true); }, onMenu: toMenu, onPreview: previewAvatar, onSpend: () => syncGold(1500), inCoop: () => coop.on });
+// 音量（設定卡片）：背景音樂與音效分開調
+{
+  const mv = $('volMusic'), sv = $('volSfx');
+  if (mv) { mv.value = Math.round(music.vol * 100); mv.oninput = () => { music.set(mv.value / 100); music.start(); }; }
+  if (sv) { sv.value = Math.round(sfxVolume() * 100); sv.oninput = () => { setSfxVolume(sv.value / 100); sfx.click(); }; }
+}
 let locked = false, mouseDown = false, dragLook = null;
 const canvas = renderer.domElement;
 addEventListener('keydown', e => {
@@ -238,13 +254,15 @@ let bannerT = 0;
 function banner(text, small = '', time = 2.2) { $('banner').innerHTML = text + (small ? `<small>${small}</small>` : ''); $('banner').classList.add('show'); bannerT = time; }
 
 // ───────── 怪物 ─────────
-const mobs = [];
+const mobs = [], mobById = new Map();
+let mobSeq = 0;
+const KINDS = [...Object.keys(C.MOBS), 'crate'];
 function spawnMob(kind, x, z, o = {}) {
-  const def = C.MOBS[kind], pc = C.pace(S.floor, S.t);
+  const def = C.MOBS[kind], pc = C.pace(S.floor, S.t, S.ot, S.n);
   const look = def.model === 'mob' ? createMob(pick(def.files)) : createFurn(pick(def.files));
   const elite = !!o.elite, mini = !!o.mini, boss = !!def.boss;
   let hp = def.hp * pc.hpMul * (elite ? C.ELITE.hp : 1) * (mini ? 1.8 : 1);
-  if (boss) hp = def.hp * C.FLOORS[S.floor].hp * (S.floor === 2 ? 1.4 : 1);
+  if (boss) hp = def.hp * C.FLOORS[S.floor].hp * (S.floor === 2 ? 1.4 : 1) * C.overtime(S.ot).hp * C.coop(S.n).boss;
   const size = def.size * (elite ? C.ELITE.size : 1) * (mini ? 1.25 : 1);
   look.root.scale.setScalar(size); look.root.position.set(x, 0, z);
   const sh = blob(def.r * (elite || mini ? 1.5 : 1.15)); sh.position.set(x, .02, z);
@@ -254,19 +272,21 @@ function spawnMob(kind, x, z, o = {}) {
     poison: 0, poisonT: 0, poisonDps: 0, burnT: 0, burnDps: 0, chill: 0, frozen: 0, stun: 0, orbitHit: 0, spikeHit: 0, dashHit: -1, crate: false, pattern: 0, patT: 3, phase: 1 };
   if (elite || mini) { m.look.mats[0].emissive?.setHex(0x3a2600); }
   for (const x of m.look.mats) x.transparent = true;
-  mobs.push(m);
+  m.id = o.id ?? ++mobSeq; m.tx = x; m.tz = z;
+  mobs.push(m); mobById.set(m.id, m);
   return m;
 }
-function spawnCrate(x, z) {
+function spawnCrate(x, z, id) {
   const g = createCrate(); g.position.set(x, 0, z); scene.add(shade(g));
-  const hp = 45 * (1 + S.floor);
-  mobs.push({ kind: 'crate', def: { name: '紙箱', xp: 2 }, look: { root: g, mats: [], body: g, lean: g, limbs: [] }, sh: null, x, z, y: 0, vy: 0, kx: 0, kz: 0, hp, max: hp, r: .6, size: .8, speed: 0, dmg: 0, crate: true, atk: 0, wind: 0, flash: 0, poison: 0, poisonT: 0, poisonDps: 0, burnT: 0, burnDps: 0, chill: 0, frozen: 0, stun: 0, orbitHit: 0, spikeHit: 0, dashHit: -1, ph: 0, yaw: 0 });
+  const hp = 45 * (1 + S.floor) * C.coop(S.n).hp;
+  const m = ({ id: id ?? ++mobSeq, tx: x, tz: z, kind: 'crate', def: { name: '紙箱', xp: 2 }, look: { root: g, mats: [], body: g, lean: g, limbs: [] }, sh: null, x, z, y: 0, vy: 0, kx: 0, kz: 0, hp, max: hp, r: .6, size: .8, speed: 0, dmg: 0, crate: true, atk: 0, wind: 0, flash: 0, poison: 0, poisonT: 0, poisonDps: 0, burnT: 0, burnDps: 0, chill: 0, frozen: 0, stun: 0, orbitHit: 0, spikeHit: 0, dashHit: -1, ph: 0, yaw: 0 });
+  mobs.push(m); mobById.set(m.id, m); return m;
 }
 function removeMob(m) {
   scene.remove(m.look.root); if (m.sh) scene.remove(m.sh);
   if (m.warn) { m.warn.t = m.warn.life; m.warn = null; }
   if (!m.crate) m.look.mats.forEach(x => x.dispose());
-  mobs.splice(mobs.indexOf(m), 1);
+  mobs.splice(mobs.indexOf(m), 1); mobById.delete(m.id);
 }
 function freeSpot(minDist = 8) {
   for (let i = 0; i < 30; i++) {
@@ -307,7 +327,7 @@ function fireBullet(from, dir, w, o) {
   const kind = w.kind === 'rocket' ? 'rocket' : 'bolt';
   const m = new T.Mesh(kind === 'rocket' ? rocketGeo : boltGeo, bulletMat(o.color ?? w.color));
   m.position.set(...from); m.lookAt(from[0] + dir[0], from[1] + dir[1], from[2] + dir[2]); scene.add(m);
-  bullets.push({ m, x: from[0], y: from[1], z: from[2], d: dir, speed: w.speed, life: w.range / w.speed, dmg: o.dmg, pierce: o.pierce ?? 1, hit: new Set(), splash: w.splash ? w.splash * (o.splashMul || 1) : 0, homing: w.homing || 0, knock: w.knock || 0, elem: o.elem !== false, src: o.src || 'main' });
+  bullets.push({ m, x: from[0], y: from[1], z: from[2], d: dir, speed: w.speed, life: w.range / w.speed, dmg: o.dmg, pierce: o.pierce ?? 1, hit: new Set(), splash: w.splash ? w.splash * (o.splashMul || 1) : 0, homing: w.homing || 0, knock: w.knock || 0, elem: o.elem !== false, src: o.src || 'main', fake: !!o.fake });
 }
 const enemyShotGeo = new T.IcosahedronGeometry(.22, 0), enemyShotMat = basic(0xffffff), spikeMat = basic(0x8fe08a), shotInk = basic(0x0b0807, { side: T.BackSide });
 function enemyShot(x, y, z, dx, dz, speed, dmg, spike = false) {
@@ -315,6 +335,7 @@ function enemyShot(x, y, z, dx, dz, speed, dmg, spike = false) {
   m.position.set(x, y, z); scene.add(m);
   const l = Math.hypot(dx, dz) || 1;
   shots.push({ m, x, y, z, vx: dx / l * speed, vz: dz / l * speed, life: 4, dmg });
+  if (NET?.host) NET.ev({ k: 's', x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), dx: +(dx / l).toFixed(3), dz: +(dz / l).toFixed(3), sp: speed, d: Math.round(dmg), sk: spike ? 1 : 0 });
 }
 
 // 瞄準：子彈大致水平飛（第三人稱競技場的打法），準心標在正前方 14 公尺、胸口高度的位置
@@ -400,7 +421,7 @@ function stepBullets(dt) {
     b.m.position.set(b.x, b.y, b.z); if (b.homing) b.m.lookAt(b.x + b.d[0], b.y + b.d[1], b.z + b.d[2]);
     let dead = b.life <= 0 || b.y < .02 || Math.abs(b.x) > A + 1 || Math.abs(b.z) > A + 1;
     if (!dead && blocked(px, pz, b.x, b.z, world.boxes)) dead = true;
-    if (!dead) for (const m of mobs) {
+    if (!dead && !b.fake) for (const m of mobs) {
       if (b.hit.has(m)) continue;
       const top = m.crate ? 1 : m.size * 1.05 + .3; if (b.y > top + .2) continue;
       if (segDist(px, pz, b.x, b.z, m.x, m.z) < m.r + .18) {
@@ -411,30 +432,42 @@ function stepBullets(dt) {
         if (--b.pierce <= 0) { dead = true; break; }
       }
     }
-    if (dead) { if (b.splash && b.hit.size === 0 && b.life > -1) explode(b.x, b.z, b.splash, b.dmg, b.src); scene.remove(b.m); bullets.splice(i, 1); }
+    if (dead) { if (b.splash && !b.fake && b.hit.size === 0 && b.life > -1) explode(b.x, b.z, b.splash, b.dmg, b.src); scene.remove(b.m); bullets.splice(i, 1); }
   }
 }
 function segDist(ax, az, bx, bz, px, pz) { const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz; let t = l2 ? ((px - ax) * dx + (pz - az) * dz) / l2 : 0; t = clamp(t, 0, 1); return Math.hypot(ax + dx * t - px, az + dz * t - pz); }
 function explode(x, z, r, dmg, src = 'main', o = {}) {
   ring(x, z, r, o.color ?? 0xffb14a, .4); sparks(x, .5, z, o.color ?? 0xffb14a, 10, 7); sfx.boom(); gfx.blast(x, z, o.color ?? 0xff9a50, Math.min(1.5, r / 3));
-  for (const m of mobs.slice()) { const d = Math.hypot(m.x - x, m.z - z); if (d < r + m.r) { hit(m, dmg * (d < r * .5 ? 1 : .7), { src, elem: o.elem ?? true }); if (o.stun) m.stun = Math.max(m.stun, m.boss ? o.stun * .4 : o.stun); if (o.push && !m.boss) { const l = d || 1; m.kx += (m.x - x) / l * o.push; m.kz += (m.z - z) / l * o.push; } } }
+  for (const m of mobs.slice()) { const d = Math.hypot(m.x - x, m.z - z); if (d < r + m.r) { hit(m, dmg * (d < r * .5 ? 1 : .7), { src, elem: o.elem ?? true }); if (o.stun) stunMob(m, o.stun); if (o.push && !m.boss) { const l = d || 1; m.kx += (m.x - x) / l * o.push; m.kz += (m.z - z) / l * o.push; } } }
 }
 
 // ───────── 傷害與元素 ─────────
+function stunMob(m, t) { if (!mobs.includes(m)) return; m.stun = Math.max(m.stun, m.boss ? t * .4 : t); if (NET && !NET.host) NET.hit(m.id, 0, 0, t); }
 function hit(m, dmg, o = {}) {
   if (!mobs.includes(m)) return;
   let crit = false;
-  if (o.src !== 'dot' && Math.random() < ST.crit) { dmg *= 2; crit = true; }
+  if (o.src !== 'dot' && o.src !== 'remote' && Math.random() < ST.crit) { dmg *= 2; crit = true; }
+  if (NET && !NET.host) {   // 隊友端：傷害送給房主結算，自己先顯示數字
+    if (m.frozen > 0) dmg *= 1.25;
+    NET.hit(m.id, dmg, o.elem && !m.crate ? 1 : 0, 0);
+    m.hp = Math.max(1, m.hp - dmg); m.flash = .08;
+    if (o.src !== 'dot') { num(m.x, (m.crate ? .8 : m.size) + .3, m.z, dmg, crit ? 'crit' : ''); sfx.hit(); }
+    if (o.elem && !m.crate && S.up.lv.shock && o.src !== 'chain' && Math.random() < .12 + .06 * S.up.lv.shock) {
+      const near = mobs.filter(x => x !== m && !x.crate && Math.hypot(x.x - m.x, x.z - m.z) < 6).slice(0, 2 + Math.floor(S.up.lv.shock / 2));
+      let from = [m.x, m.size * .5, m.z]; for (const x of near) { const to = [x.x, x.size * .5, x.z]; bolt(from, to); from = to; hit(x, dmg * .6, { src: 'chain', elem: false }); }
+    }
+    return;
+  }
   if (m.frozen > 0) dmg *= 1.25;
   m.hp -= dmg; m.flash = .08;
   if (o.src !== 'dot') { num(m.x, (m.crate ? .8 : m.size) + .3, m.z, dmg, crit ? 'crit' : ''); sfx.hit(); }
   else { m.dotAcc = (m.dotAcc || 0) + dmg; if (S.real > (m.dotAt || 0)) { m.dotAt = S.real + .45; num(m.x, m.size + .2, m.z, m.dotAcc, 'dot'); m.dotAcc = 0; } }
-  const L = S.up.lv;
+  const L = o.el || S.up.lv, base = o.bd || ST.dmg;   // 隊友打的：用隊友的元素等級與武器傷害
   if (o.elem && !m.crate) {
-    if (L.poison) { m.poison = Math.min(5, m.poison + 1); m.poisonT = 3; m.poisonDps = Math.max(m.poisonDps, ST.dmg * .15 * L.poison); }
-    if (L.fire && Math.random() < .15 + .07 * L.fire) { m.burnT = 2.5; m.burnDps = Math.max(m.burnDps, ST.dmg * .35 * L.fire); }
+    if (L.poison) { m.poison = Math.min(5, m.poison + 1); m.poisonT = 3; m.poisonDps = Math.max(m.poisonDps, base * .15 * L.poison); }
+    if (L.fire && Math.random() < .15 + .07 * L.fire) { m.burnT = 2.5; m.burnDps = Math.max(m.burnDps, base * .35 * L.fire); }
     if (L.ice) { m.chill += .07 * L.ice; if (m.chill >= 1) { m.chill = 0; m.frozen = m.boss ? .6 : 1.6; sparks(m.x, m.size * .5, m.z, 0x9fe8ff, 6, 3); } }
-    if (L.shock && o.src !== 'chain' && Math.random() < .12 + .06 * L.shock) {
+    if (L.shock && o.src !== 'chain' && o.src !== 'remote' && Math.random() < .12 + .06 * L.shock) {
       const n = 2 + Math.floor(L.shock / 2), near = mobs.filter(x => x !== m && !x.crate && Math.hypot(x.x - m.x, x.z - m.z) < 6).sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z)).slice(0, n);
       let from = [m.x, m.size * .5, m.z];
       for (const x of near) { const to = [x.x, x.size * .5, x.z]; bolt(from, to); from = to; hit(x, dmg * .6, { src: 'chain', elem: false }); }
@@ -445,10 +478,11 @@ function hit(m, dmg, o = {}) {
 function kill(m) {
   if (!mobs.includes(m)) return;
   const xp = m.def.xp * (m.elite ? C.ELITE.xp : 1) * (m.mini ? 3 : 1);
+  if (NET?.host) NET.ev({ k: 'k', id: m.id, x: +m.x.toFixed(1), z: +m.z.toFixed(1), xp, ...(m.crate ? { c: 1 } : {}) });
   dropOrbs(m.x, m.z, xp);
   sparks(m.x, m.size * .5, m.z, m.boss ? 0xffd166 : 0xffffff, m.boss ? 30 : 7, m.boss ? 9 : 5);
   if (m.burnT > 0 && !m.crate) for (const x of mobs) if (x !== m && Math.hypot(x.x - m.x, x.z - m.z) < 2.6) { x.burnT = 2.5; x.burnDps = Math.max(x.burnDps, m.burnDps * .8); }
-  if (m.crate) { questProgress('crates'); removeMob(m); return; }
+  if (m.crate) { if (!NET || NET.host) questProgress('crates'); removeMob(m); return; }
   sfx.kill();
   S.kills++; P.ult = Math.min(C.PLAYER.ultMax, P.ult + C.PLAYER.ultPerKill * (m.elite ? 5 : 1) * (m.boss ? 0 : 1));
   if (m.elite) S.elites++;
@@ -478,7 +512,7 @@ function stepOrbs(dt) {
     const o = orbs[i], dx = P.x - o.x, dz = P.z - o.z, d = Math.hypot(dx, dz);
     if (!o.chase && d < ST.magnet) o.chase = true;
     if (o.chase) { o.sp = Math.min(22, o.sp + 40 * dt); const k = Math.min(d, o.sp * dt) / (d || 1); o.x += dx * k; o.z += dz * k; }
-    if (d < .7) { gainXp(o.v); orbs.splice(i, 1); continue; }
+    if (d < .7) { gainXp(o.v); orbs.splice(i, 1); sfx.orb(); continue; }
   }
   for (const o of orbs) {
     const y = .35 + Math.sin(t * 3 + o.ph) * .1;
@@ -498,11 +532,13 @@ let offer = null;
 function openLevelUp() {
   S.mode = 'levelup'; keys.clear(); mouseDown = false;
   if (document.pointerLockElement) document.exitPointerLock();
-  offer = C.rollUpgrades(S.up); bannerT = 0; $('banner').classList.remove('show');
-  sfx.wave();
+  offer = roll(); bannerT = 0; $('banner').classList.remove('show');
+  if (S.coop) S.choosing = 8;   // 多人時世界不會停：選卡期間無敵，最多 8 秒
+  sfx.levelup();
   ui.levelUp(offer, S.up, S.lv, S.rerolls);
 }
-function reroll() { if (S.rerolls <= 0) return; S.rerolls--; offer = C.rollUpgrades(S.up); ui.levelUp(offer, S.up, S.lv, S.rerolls); }
+const roll = () => C.rollUpgrades(S.up, Math.random, S.perks.includes('lucky') ? 4 : 3);
+function reroll() { if (S.rerolls <= 0) return; S.rerolls--; offer = roll(); ui.levelUp(offer, S.up, S.lv, S.rerolls); }
 function pickUpgrade(id) {
   if (!S || S.mode !== 'levelup') return;
   S.pending--;
@@ -517,8 +553,8 @@ function pickUpgrade(id) {
   }
   if (C.canEvolve(S.up)) { S.up.evolved = true; setMainGun(S.weapon, 3); banner(C.WEAPONS[S.weapon].name + ' 進化！', '傷害 ×1.6、多一發、射速再提高', 3); sfx.clear(); }
   ST = stats(); P.max = ST.max; P.hp = Math.min(P.hp, P.max);
-  if (S.pending > 0) { offer = C.rollUpgrades(S.up); ui.levelUp(offer, S.up, S.lv, S.rerolls); }
-  else { ui.closeLevelUp(); S.mode = 'play'; }
+  if (S.pending > 0) { offer = roll(); ui.levelUp(offer, S.up, S.lv, S.rerolls); }
+  else { ui.closeLevelUp(); S.mode = 'play'; S.choosing = 0; }
 }
 
 // ───────── 環繞物：訂書針、無人機、砲台 ─────────
@@ -574,14 +610,14 @@ function stepHelpers(dt) {
 }
 
 // ───────── 椅子動作 ─────────
-function jump() { if (P.onGround && P.rocketT <= 0) { P.vy = C.PLAYER.jump; P.onGround = false; sfx.skill(); } }
+function jump() { if (P.onGround && P.rocketT <= 0) { P.vy = C.PLAYER.jump; P.onGround = false; sfx.jump(); } }
 function dash() {
   if (P.dashCd > 0 || P.rocketT > 0) return;
   let mx = 0, mz = 0; const inp = moveInput(); mx = inp[0]; mz = inp[1];
   if (!mx && !mz) { mx = Math.sin(P.yaw); mz = Math.cos(P.yaw); }
   const l = Math.hypot(mx, mz); P.vx = mx / l * C.PLAYER.dash; P.vz = mz / l * C.PLAYER.dash;
   P.dashT = C.PLAYER.dashTime; P.iframe = Math.max(P.iframe, C.PLAYER.iframe); P.dashCd = ST.dashCd; P.dashId = (P.dashId || 0) + 1;
-  ring(P.x, P.z, 1.2, 0xffffff, .3); sfx.skill();
+  ring(P.x, P.z, 1.2, 0xffffff, .3); sfx.dash();
 }
 function chairSkill() {
   if (P.skillCd > 0) return;
@@ -592,14 +628,14 @@ function chairSkill() {
 }
 function ultimate() {
   if (P.ult < C.PLAYER.ultMax) return;
-  P.ult = 0; sfx.clear(); const name = C.CHARS[S.char].ult.n;
-  banner(name + '！', C.CHARS[S.char].ult.d, 1.6);
-  const pw = ST.skillDmg;
-  if (S.char === 'Noise') S.buffs.frenzy = 8;
-  else if (S.char === 'Machi') { explode(P.x, P.z, 8, 260 * pw, 'ult', { stun: 2, color: 0x3fa7ff, push: 6, elem: false }); P.shield = Math.min(P.max * .6, P.shield + P.max * .2); }
-  else if (S.char === 'Anna') S.buffs.lock = 7;
-  else if (S.char === 'Amber') { P.hp = P.max; P.shield = Math.max(P.shield, P.max * .6); ring(P.x, P.z, 3, 0x5fe08a, .6); }
-  else if (S.char === 'Leona') { for (const m of mobs) m.stun = Math.max(m.stun, m.boss ? 1.2 : 2.5); P.shield = Math.min(P.max * .6, P.shield + P.max * .4); ring(P.x, P.z, 20, 0xc78bff, .9); }
+  P.ult = 0; sfx.ult(); const U = C.CHAIRS[S.chair].ult;
+  banner(U.n + '！', U.d, 1.6);
+  const pw = ST.skillDmg, k = S.kit;
+  if (k === 'frenzy') S.buffs.frenzy = 8;
+  else if (k === 'quake') { explode(P.x, P.z, 8, 260 * pw, 'ult', { stun: 2, color: 0x3fa7ff, push: 6, elem: false }); P.shield = Math.min(P.max * .6, P.shield + P.max * .2); }
+  else if (k === 'lock') S.buffs.lock = 7;
+  else if (k === 'tea') { P.hp = P.max; P.shield = Math.max(P.shield, P.max * .6); ring(P.x, P.z, 3, 0x5fe08a, .6); if (NET) NET.send({ t: 'tea' }); }
+  else if (k === 'broadcast') { for (const m of mobs.slice()) stunMob(m, 2.5); P.shield = Math.min(P.max * .6, P.shield + P.max * .4); ring(P.x, P.z, 20, 0xc78bff, .9); }
   else { placeTurret(P.x + 1.5, P.z, 12, 3); placeTurret(P.x - 1.5, P.z, 12, 3); }
   ST = stats();
 }
@@ -658,8 +694,28 @@ function stepPlayer(dt) {
   if (P.hurtT < -3) P.hp = Math.min(P.max, P.hp + ST.regen * dt);
   for (const k of Object.keys(S.buffs)) S.buffs[k] = Math.max(0, S.buffs[k] - dt);
 }
+// 怪物的目標：多人時找最近、還活著的玩家（房主端才會用到隊友）
+function players() {
+  const a = []; if (!P.dead) a.push({ id: -1, x: P.x, z: P.z, y: P.y, vx: P.vx, vz: P.vz });
+  if (NET) for (const r of NET.peers.values()) if (!r.dead && r.ready) a.push({ id: r.id, x: r.x, z: r.z, y: r.y, vx: r.vx, vz: r.vz });
+  return a;
+}
+const ME = { id: -1, get x() { return P.x; }, get z() { return P.z; }, get y() { return P.y; }, get vx() { return P.vx; }, get vz() { return P.vz; } };
+function targetOf(m) {
+  if (!NET) return ME;
+  if (!m.tg || (m.tgT -= 1 / 60) <= 0) {
+    m.tgT = .5; let best = null, bd = Infinity;
+    for (const p of players()) { const d = Math.hypot(p.x - m.x, p.z - m.z); if (d < bd) { bd = d; best = p; } }
+    m.tg = best ? best.id : -1;
+  }
+  if (m.tg < 0) return ME;
+  const r = NET.peers.get(m.tg); return r && !r.dead ? r : ME;
+}
+function hurtTarget(tg, dmg, x, z) { if (tg.id < 0) hurtPlayer(dmg, x, z); else NET.hurt(tg.id, dmg, x, z); }
+function hurtArea(x, z, r, dmg, sx, sz, hy = 1.1) { for (const p of players()) if (Math.hypot(p.x - x, p.z - z) < r && p.y < hy) hurtTarget(p, dmg, sx, sz); }
 function hurtPlayer(dmg, x, z) {
-  if (P.iframe > 0 || P.dead || DEBUG && window.TPS?.god) return;
+  if (P.iframe > 0 || P.dead || S.choosing > 0 || DEBUG && window.TPS?.god) return;
+  dmg *= ST.taken;
   if (P.spinT > 0) dmg *= .5;
   if (P.shield > 0) { const a = Math.min(P.shield, dmg); P.shield -= a; dmg -= a; }
   P.hp -= dmg; P.hurtT = 0; P.iframe = .25;
@@ -667,7 +723,9 @@ function hurtPlayer(dmg, x, z) {
   if (x !== undefined) { const d = Math.hypot(P.x - x, P.z - z) || 1; P.vx += (P.x - x) / d * 5; P.vz += (P.z - z) / d * 5; }
   if (P.hp <= 0) {
     if (S.revive) { S.revive = false; P.hp = P.max * .5; P.iframe = 2; explode(P.x, P.z, 6, 0, 'ult', { push: 12, elem: false }); banner('代理人上場！', '復活一次', 2); return; }
-    P.dead = true; sfx.die(); setTimeout(() => endRun(false), 900);
+    P.dead = true; sfx.die();
+    if (S.coop) { banner('你倒下了', '隊友撐到下一層樓就會把你救回來', 3); NET.checkWipe(); return; }
+    setTimeout(() => endRun(false), 900);
   }
 }
 
@@ -682,19 +740,19 @@ function stepMobs(dt) {
     m.flash -= dt; m.stun -= dt; m.frozen -= dt; m.chill = Math.max(0, m.chill - dt * .12);
     const look = m.look;
     if (m.crate) { look.root.rotation.y += dt * .3; continue; }
-    const dx = P.x - m.x, dz = P.z - m.z, dist = Math.hypot(dx, dz) || 1, still = m.stun > 0 || m.frozen > 0;
+    const tg = targetOf(m), dx = tg.x - m.x, dz = tg.z - m.z, dist = Math.hypot(dx, dz) || 1, still = m.stun > 0 || m.frozen > 0;
     const slow = 1 - Math.min(.6, m.chill * .6);
     let vx = 0, vz = 0;
     if (!still) {
       const ai = m.def.ai;
-      if (ai === 'boss') bossAI(m, dt, dist, dx, dz);
+      if (ai === 'boss') bossAI(m, dt, dist, dx, dz, tg);
       else if (ai === 'range') {
         const want = m.def.range * .7;
         if (dist > want + 1) { vx = dx / dist; vz = dz / dist; } else if (dist < want - 2) { vx = -dx / dist * .6; vz = -dz / dist * .6; }
         m.atk -= dt;
-        if (m.atk <= 0 && dist < m.def.range + 2 && !blocked(m.x, m.z, P.x, P.z, world.boxes)) { m.atk = rnd(2.2, 3); const lead = .25; enemyShot(m.x, m.size * .6, m.z, dx + P.vx * lead, dz + P.vz * lead, m.kind === 'cactus' ? 13 : 11, m.dmg, m.kind === 'cactus'); }
+        if (m.atk <= 0 && dist < m.def.range + 2 && !blocked(m.x, m.z, tg.x, tg.z, world.boxes)) { m.atk = rnd(2.2, 3); const lead = .25; enemyShot(m.x, m.size * .6, m.z, dx + tg.vx * lead, dz + tg.vz * lead, m.kind === 'cactus' ? 13 : 11, m.dmg, m.kind === 'cactus'); }
       } else if (ai === 'charge') {
-        if (m.chargeT > 0) { m.chargeT -= dt; vx = m.cdir[0] * 3.4; vz = m.cdir[1] * 3.4; if (dist < m.r + pr + .3 && !m.chargeHit) { m.chargeHit = true; hurtPlayer(m.dmg * 1.4, m.x, m.z); } }
+        if (m.chargeT > 0) { m.chargeT -= dt; vx = m.cdir[0] * 3.4; vz = m.cdir[1] * 3.4; if (dist < m.r + pr + .3 && !m.chargeHit) { m.chargeHit = true; hurtTarget(tg, m.dmg * 1.4, m.x, m.z); } }
         else if (m.wind > 0) { m.wind -= dt; if (m.wind <= 0) { m.chargeT = .6; m.chargeHit = false; m.cdir = [dx / dist, dz / dist]; if (m.warn) { m.warn.t = m.warn.life; m.warn = null; } } }
         else { vx = dx / dist; vz = dz / dist; m.atk -= dt; if (m.atk <= 0 && dist < 8) { m.wind = .7; m.atk = 3; m.warn = warn(m.x + dx / dist * 3, m.z + dz / dist * 3, 1.2, .7); } }
       } else {   // chase／tank：靠近後蓄力近戰
@@ -704,7 +762,7 @@ function stepMobs(dt) {
           if (m.wind <= 0) {
             if (m.warn) { m.warn.t = m.warn.life; m.warn = null; }
             const area = m.def.ai === 'tank' ? 2.2 * m.size / m.def.size : reach + .4;
-            if (Math.hypot(P.x - m.wx, P.z - m.wz) < area && P.y < 1.1) hurtPlayer(m.dmg, m.x, m.z);
+            hurtArea(m.wx, m.wz, area, m.dmg, m.x, m.z);
             if (m.def.ai === 'tank') ring(m.wx, m.wz, area, 0xe8323f, .3);
           }
         } else {
@@ -769,7 +827,7 @@ function spawnBoss() {
   banner('魔王登場！', C.MOBS[f.boss].name, 2.5); sfx.boss();
   ring(x, z, 6, 0xe8323f, .8);
 }
-function bossAI(m, dt, dist, dx, dz) {
+function bossAI(m, dt, dist, dx, dz, tg = ME) {
   const phases = C.FLOORS[S.floor].bossPhases || 2, ratio = m.hp / m.max;
   const ph = ratio < 1 / 3 && phases >= 3 ? 3 : ratio < .55 ? 2 : 1;
   if (ph > m.phase) { m.phase = ph; banner(ph === 2 ? '魔王生氣了！' : '魔王暴走了！', '攻擊更快、更兇', 2); for (let i = 0; i < 4 + ph * 2; i++) { const a = i / (4 + ph * 2) * 6.283; spawnMob('grunt', m.x + Math.cos(a) * 3, m.z + Math.sin(a) * 3, {}); } }
@@ -777,7 +835,7 @@ function bossAI(m, dt, dist, dx, dz) {
   // 慢慢逼近
   if (m.chargeT > 0) {
     m.chargeT -= dt; m.x += m.cdir[0] * 13 * dt; m.z += m.cdir[1] * 13 * dt;
-    if (!m.chargeHit && dist < m.r + 1) { m.chargeHit = true; hurtPlayer(m.dmg * 1.3, m.x, m.z); }
+    if (!m.chargeHit && dist < m.r + 1) { m.chargeHit = true; hurtTarget(tg, m.dmg * 1.3, m.x, m.z); }
     return;
   }
   if (dist > 4) { const sp = m.speed * fast * dt; m.x += dx / dist * sp; m.z += dz / dist * sp; }
@@ -788,7 +846,7 @@ function bossAI(m, dt, dist, dx, dz) {
   m.patT = pat === 'summon' ? 4.5 : 3.2;
   if (pat === 'slam') {   // 紅圈重擊：玩家腳下＋前進方向
     const n = 2 + m.phase;
-    for (let i = 0; i < n; i++) { const x = P.x + (i ? P.vx * .5 * i + rnd(-3, 3) : 0), z = P.z + (i ? P.vz * .5 * i + rnd(-3, 3) : 0), w = warn(x, z, 2.4, 1.1); w.onEnd = () => { ring(x, z, 2.4, 0xe8323f, .3); sparks(x, .3, z, 0xff8a7a, 6, 5); if (Math.hypot(P.x - x, P.z - z) < 2.6 && P.y < 1.2) hurtPlayer(m.dmg, x, z); }; }
+    for (let i = 0; i < n; i++) { const x = tg.x + (i ? tg.vx * .5 * i + rnd(-3, 3) : 0), z = tg.z + (i ? tg.vz * .5 * i + rnd(-3, 3) : 0); slamWarn(x, z, m.dmg); if (NET) NET.ev({ k: 'w', x: +x.toFixed(1), z: +z.toFixed(1), d: Math.round(m.dmg) }); }
   } else if (pat === 'ring') {
     const n = 14 + m.phase * 4;
     for (let i = 0; i < n; i++) { const a = i / n * 6.283 + m.pattern; enemyShot(m.x, 1, m.z, Math.cos(a), Math.sin(a), 8, m.dmg * .5); }
@@ -804,6 +862,9 @@ function bossAI(m, dt, dist, dx, dz) {
     const w = warn(m.x + m.cdir[0] * 5, m.z + m.cdir[1] * 5, 2, .9); w.onEnd = () => { if (mobs.includes(m)) m.chargeT = .9; };
   }
 }
+function slamWarn(x, z, dmg) {   // 魔王紅圈：每個玩家各自判定自己有沒有被砸到
+  const w = warn(x, z, 2.4, 1.1); w.onEnd = () => { ring(x, z, 2.4, 0xe8323f, .3); sparks(x, .3, z, 0xff8a7a, 6, 5); if (Math.hypot(P.x - x, P.z - z) < 2.6 && P.y < 1.2) hurtPlayer(dmg, x, z); };
+}
 function bossDown(m) {
   S.bosses++; S.boss = null; S.bossDone = true; $('bossbar').hidden = true;
   sfx.clear(); setTimeout(() => orbs.forEach(o => { o.chase = true; }), 1200);
@@ -811,12 +872,13 @@ function bossDown(m) {
   for (const s of shots.splice(0)) scene.remove(s.m);
   S.floorsClear++;
   if (S.floor >= C.FLOORS.length - 1) { banner('全部樓層攻克！', '準時下班！', 3); setTimeout(() => endRun(true), 2600); return; }
-  banner('魔王倒下了！', '撿完光球後走進北邊的電梯', 3.2);
+  banner('魔王倒下了！', S.coop ? '撿完光球後，任何一位走進北邊的電梯就一起下樓' : '撿完光球後走進北邊的電梯', 3.2);
   const e = createElevator(); e.position.set(0, 0, -A + .3); scene.add(shade(e));
   const pad = new T.Mesh(discGeo, basic(0x5fe08a, { transparent: true, opacity: .45, depthWrite: false })); pad.scale.setScalar(1.8); pad.position.set(0, .05, -A + 2.4); scene.add(pad);
   S.elevator = { e, pad, x: 0, z: -A + 2.4 };
 }
 function stepFloor(dt) {
+  if (NET && !NET.host) return stepFloorGuest(dt);
   if (!S.boss && !S.bossDone) {
     S.t += dt;
     if (!S.mini && S.t >= C.MINIBOSS_AT) { S.mini = true; const d = pick(world.doors); spawnMob(C.FLOORS[S.floor].mini, d[0], d[1], { elite: true, mini: true }); banner('小魔王出現！', '菁英' + C.MOBS[C.FLOORS[S.floor].mini].name, 2.2); sfx.boss(); }
@@ -826,25 +888,37 @@ function stepFloor(dt) {
   else if (!S.bossDone) { const mini = mobs.find(m => m.mini); $('bossbar').hidden = !mini; if (mini) { $('bossName').textContent = '小魔王・菁英' + mini.def.name; $('bossFill').style.width = Math.max(0, mini.hp / mini.max * 100) + '%'; } }
   if (S.elevator) {
     S.elevator.pad.material.opacity = .35 + Math.sin(S.real * 5) * .15;
-    if (Math.hypot(P.x - S.elevator.x, P.z - S.elevator.z) < 1.9) { S.elevT += dt; if (S.elevT > 1.2) nextFloor(); } else S.elevT = 0;
+    if (players().some(p => Math.hypot(p.x - S.elevator.x, p.z - S.elevator.z) < 1.9)) { S.elevT += dt; if (S.elevT > 1.2) { if (NET) NET.send({ t: 'fl' }); nextFloor(); } } else S.elevT = 0;
   }
   // 支線
   if (!S.quest && !S.boss && !S.bossDone) {
-    if (S.t >= S.nextQuest) { startQuest(pick(['crates', 'litter'])); S.nextQuest = 1e9; }
+    if (S.t >= S.nextQuest) { startQuest(S.coop ? 'crates' : pick(['crates', 'litter'])); S.nextQuest = 1e9; }
     else if (S.t >= S.zoneAt) { startQuest('zone'); S.zoneAt = 1e9; }
   }
   if (S.quest) stepQuest(dt);
 }
+function stepFloorGuest(dt) {   // 隊友端：時間、魔王、小魔王都跟著房主的畫面
+  if (S.boss && !mobs.includes(S.boss)) S.boss = null;
+  if (!S.boss) S.boss = mobs.find(m => m.boss) || null;
+  if (S.boss) { $('bossbar').hidden = false; $('bossName').textContent = S.boss.def.name + (S.floor === 2 ? '・最終形態' : ''); $('bossFill').style.width = Math.max(0, S.boss.hp / S.boss.max * 100) + '%'; }
+  else if (!S.bossDone) { const mini = mobs.find(m => m.mini); $('bossbar').hidden = !mini; if (mini) { $('bossName').textContent = '小魔王・菁英' + mini.def.name; $('bossFill').style.width = Math.max(0, mini.hp / mini.max * 100) + '%'; } }
+  if (S.elevator) S.elevator.pad.material.opacity = .35 + Math.sin(S.real * 5) * .15;
+  if (S.quest) stepQuest(dt);
+}
 async function nextFloor() {
+  if (!S || S.mode === 'transition' || S.mode === 'result') return;
+  const keepMode = S.mode;
   S.mode = 'transition'; $('fade').classList.add('on');
   await new Promise(r => setTimeout(r, 550));
   clearField();
   S.floor++; S.t = 0; S.mini = false; S.boss = null; S.bossDone = false; S.spawnAcc = 0; S.nextQuest = 35; S.zoneAt = 150; S.elevT = 0;
-  setFloor(S.floor); P.x = 0; P.z = S.floor === 1 ? 7.5 : 10; P.vx = P.vz = 0; P.yaw = Math.PI; P.hp = Math.min(P.max, P.hp + P.max * .3);
+  setFloor(S.floor); P.x = (NET ? (NET.slot - 1.5) * 1.6 : 0); P.z = S.floor === 1 ? 7.5 : 10; P.vx = P.vz = 0; P.yaw = Math.PI;
+  const revived = P.dead; if (P.dead) { P.dead = false; P.hp = P.max * .5; P.iframe = 2; }
+  else P.hp = Math.min(P.max, P.hp + P.max * (S.otpay ? .5 : .3));
   ST = stats();
   $('floorName').textContent = C.FLOORS[S.floor].name;
-  $('fade').classList.remove('on'); S.mode = 'play';
-  banner(C.FLOORS[S.floor].name, '回了 30% 血，繼續撐 3 分半', 2.6); sfx.wave();
+  $('fade').classList.remove('on'); S.mode = keepMode === 'transition' ? 'play' : keepMode === 'levelup' || keepMode === 'pause' ? keepMode : 'play';
+  banner(C.FLOORS[S.floor].name, revived ? '隊友把你救回來了（一半血）' : `回了 ${S.otpay ? 50 : 30}% 血，繼續撐 3 分半`, 2.6); sfx.wave();
 }
 function clearField() {
   for (const m of mobs.slice()) removeMob(m);
@@ -859,13 +933,16 @@ function clearField() {
 }
 
 // ───────── 支線任務 ─────────
-function startQuest(id) {
+function startQuest(id, at) {
+  if (S.quest) endQuest(false, true);
   const q = { id, def: C.QUESTS[id], n: 0, t: C.QUESTS[id].time, items: [] };
   S.quest = q;
-  if (id === 'crates') for (let i = 0; i < 5; i++) { const [x, z] = freeSpot(6); spawnCrate(x, z); }
+  const guest = NET && !NET.host;
+  if (NET?.host) { if (id === 'zone') { const [x, z] = freeSpot(0); at = [x * .5, z * .5]; } NET.ev({ k: 'q', id, s: 'go', x: at?.[0], z: at?.[1] }); }
+  if (id === 'crates' && !guest) for (let i = 0; i < 5; i++) { const [x, z] = freeSpot(6); spawnCrate(x, z); }
   if (id === 'litter') for (let i = 0; i < 8; i++) { const [x, z] = freeSpot(5), m = createLitter(); m.position.set(x, .2, z); scene.add(m); q.items.push(m); }
   if (id === 'zone') {
-    const [x, z] = freeSpot(0); q.x = x * .5; q.z = z * .5; q.r = 28; q.n = 0;
+    if (at) { q.x = at[0]; q.z = at[1]; } else { const [x, z] = freeSpot(0); q.x = x * .5; q.z = z * .5; } q.r = 28; q.n = 0;
     const wall = new T.Mesh(new T.CylinderGeometry(1, 1, 3, 64, 1, true), basic(0xe8323f, { transparent: true, opacity: .22, side: T.DoubleSide, depthWrite: false }));
     const safe = new T.Mesh(ringGeo, basic(0x5fe08a, { transparent: true, opacity: .9, depthWrite: false }));
     wall.position.set(q.x, 1.5, q.z); safe.position.set(q.x, .06, q.z); scene.add(wall, safe); q.items.push(wall, safe); q.wall = wall; q.safe = safe;
@@ -873,9 +950,10 @@ function startQuest(id) {
   } else banner('支線任務：' + q.def.name, '完成可得：' + q.def.reward, 2);
   $('quest').hidden = false; $('quest').className = ''; $('questName').textContent = q.def.name;
 }
-function questProgress(id) { if (S.quest?.id === id) { S.quest.n++; if (S.quest.n >= S.quest.def.goal) endQuest(true); } }
+function questProgress(id) { if (S.quest?.id === id) { S.quest.n++; if (NET?.host && id === 'crates') NET.ev({ k: 'q', id, s: 'n', n: S.quest.n }); if (S.quest.n >= S.quest.def.goal) endQuest(true); } }
 function stepQuest(dt) {
   const q = S.quest; q.t -= dt;
+  if (NET && !NET.host && q.id === 'crates') { q.t = Math.max(q.t, .5); }   // 紙箱任務由房主判定成功或失敗
   if (q.id === 'litter') for (let i = q.items.length - 1; i >= 0; i--) { const m = q.items[i]; m.rotation.y += dt * 2; if (Math.hypot(m.position.x - P.x, m.position.z - P.z) < 1.3) { scene.remove(m); q.items.splice(i, 1); sfx.buy(); questProgress('litter'); if (!S.quest) return; } }
   if (q.id === 'zone') {
     const shrink = Math.min(1, (C.QUESTS.zone.time - q.t) / 6); q.r = 28 - (28 - 6) * shrink;
@@ -890,6 +968,7 @@ function stepQuest(dt) {
 }
 function endQuest(ok, silent = false) {
   const q = S.quest; if (!q) return; S.quest = null;
+  if (NET?.host && !silent && q.id === 'crates') NET.ev({ k: 'q', id: q.id, s: ok ? 'ok' : 'no' });
   for (const m of q.items) scene.remove(m);
   if (q.id === 'crates') for (const m of mobs.filter(x => x.crate)) removeMob(m);
   if (!silent) {
@@ -965,49 +1044,231 @@ function stepHud(dt) {
   if (bannerT > 0) { bannerT -= .05; if (bannerT <= 0) $('banner').classList.remove('show'); }
 }
 
+// ───────── 遊戲幣（小遊戲共用錢包）─────────
+// 存檔的 coins 是錢包鏡像：賺的、花的先記在 save.gold 這一批，同步後換成伺服器餘額（翻身記、賽車同一套）。
+const goldWallet = window.GameGold ? window.GameGold.wallet({
+  game: 'chair', getSave: () => store.get(), send: window.GameGold.post,
+  persist: () => { store.persist(); ui.refresh(); },
+  onReply: r => { if (r.capped) window.GameGold.show({ awarded: 0, balance: r.balance, today: r.today, cap: r.cap }); ui.refresh(); },
+}) : null;
+let goldTimer = 0;
+const syncGold = (delay = 0) => { if (!goldWallet) return; clearTimeout(goldTimer); goldTimer = setTimeout(() => goldWallet.sync(), delay); };
+
+// ───────── 多人合作 ─────────
+let NET = null;   // 一局進行中的連線狀態：{ host, slot, peers, ev(), hit(), hurt(), send() }
+const coop = createCoop({
+  me: () => { const sv = store.get(); return { name: store.who === '_guest' ? '訪客' : store.who, model: MODEL, chair: sv.chair, weapon: sv.weapon, rank: C.rankOf(sv.exp).rank, mentor: sv.equip.includes('mentor') ? 1 : 0 }; },
+  onStart: o => { $('coop').hidden = true; startRun({ coop: true, ...o }); },
+  onMsg: m => netMsg(m),
+  onLost: (reason, inRun) => { if (inRun && S && S.mode !== 'result') { banner('連線中斷', reason, 3); endRun(false, true, reason); } },
+});
+function makeNet(o) {
+  const peers = new Map(), events = [], hits = new Map();
+  let sendT = 0, snapT = 0, hitT = 0;
+  const ids = [0, ...o.ids].filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b);
+  const net = {
+    host: o.host, peers, slot: Math.max(0, ids.indexOf(coop.id)),
+    send: m => coop.send(m),
+    ev(e) { if (net.host) events.push(e); },
+    hit(id, dmg, elem, stun) { const h = hits.get(id) || [id, 0, 0, 0]; h[1] += dmg; h[2] |= elem; h[3] = Math.max(h[3], stun); hits.set(id, h); },
+    hurt(to, d, x, z) { coop.send({ t: 'hu', to, d: Math.round(d), x: +(+x).toFixed(1), z: +(+z).toFixed(1) }); },
+    checkWipe() { if (net.host && P.dead && [...peers.values()].every(r => r.dead)) { coop.send({ t: 'end' }); setTimeout(() => endRun(false), 900); } },
+    tick(dt) {
+      sendT -= dt; snapT -= dt; hitT -= dt;
+      if (sendT <= 0) { sendT = 1 / 12; coop.send({ t: 'p', x: +P.x.toFixed(2), z: +P.z.toFixed(2), y: +P.y.toFixed(2), yaw: +P.yaw.toFixed(2), vx: +P.vx.toFixed(1), vz: +P.vz.toFixed(1), hp: Math.round(P.hp), mx: Math.round(P.max), d: P.dead ? 1 : 0, f: P.kick > .5 ? 1 : 0, w: S.weapon, sp: P.spinT > 0 ? 1 : 0, fl: S.floor }); }
+      if (net.host && snapT <= 0) {
+        snapT = .1;
+        const m = [];
+        for (const x of mobs) m.push(x.id, KINDS.indexOf(x.kind), Math.round(x.x * 10), Math.round(x.z * 10), Math.max(1, Math.round(x.hp / x.max * 1000)), (x.elite ? 1 : 0) | (x.mini ? 2 : 0) | (x.wind > 0 ? 4 : 0) | (x.frozen > 0 ? 8 : 0) | (x.stun > 0 ? 16 : 0) | (x.poison > 0 || x.burnT > 0 ? 32 : 0));
+        coop.send({ t: 'w', tm: Math.round(S.t * 10), fl: S.floor, m });
+      }
+      if (net.host && events.length) { while (events.length) { const chunk = []; let size = 0; while (events.length && size < 3000) { const e = events.shift(); size += JSON.stringify(e).length + 1; chunk.push(e); } coop.send({ t: 'e', l: chunk }); } }
+      if (!net.host && hitT <= 0 && hits.size) {
+        hitT = .1; const L = S.up.lv;
+        coop.send({ t: 'h', bd: Math.round(ST.dmg * 10) / 10, el: [L.poison || 0, L.fire || 0, L.ice || 0, L.shock || 0], l: [...hits.values()].map(h => [h[0], Math.round(h[1] * 10) / 10, h[2], h[3]]) });
+        hits.clear();
+      }
+      for (const r of peers.values()) stepRemote(r, dt);
+    },
+  };
+  for (const id of ids) if (id !== coop.id) { const info = coop.roster.get(id) || {}; peers.set(id, makeRemote(id, info)); }
+  return net;
+}
+// 隊友的椅子與人物
+function makeRemote(id, info) {
+  const r = { id, name: info.name || '隊友', x: 0, z: 10, y: 0, yaw: Math.PI, vx: 0, vz: 0, tx: 0, tz: 10, ty: 0, tyaw: Math.PI, hp: 1, max: 1, dead: false, ready: false, f: 0, fireT: 0, weapon: info.weapon || 'stapler', av: null, label: null, fl: 0 };
+  const av = makeRig(info.chair || 'std', r.weapon); r.av = av; scene.add(shade(av.group));
+  createPerson(info.model || '', .62).then(p => { av.person = p; av.seat.add(shade(p.group)); }).catch(() => {});
+  const lb = document.createElement('div'); lb.className = 'mate'; lb.innerHTML = `<b></b><i><u></u></i>`; lb.firstChild.textContent = r.name; numLayer.append(lb); r.label = lb;
+  return r;
+}
+function dropRemote(r) { scene.remove(r.av.group); r.label?.remove(); }
+function stepRemote(r, dt) {
+  const k = Math.min(1, dt * 12);
+  r.x += (r.tx - r.x) * k; r.z += (r.tz - r.z) * k; r.y += (r.ty - r.y) * k; r.yaw += wrap(r.tyaw - r.yaw) * k;
+  const g = r.av.group, ch = r.av.chair, here = r.fl === S.floor;
+  g.visible = here; g.position.set(r.x, r.y, r.z);
+  if (Math.hypot(r.vx, r.vz) > .5) ch.base.rotation.y += wrap(Math.atan2(r.vx, r.vz) - ch.base.rotation.y) * Math.min(1, dt * 8);
+  if (r.sp) ch.top.rotation.y += dt * 22; else ch.top.rotation.y += wrap(r.yaw - ch.top.rotation.y) * Math.min(1, dt * 20);
+  ch.top.rotation.z = r.dead ? 1.1 : 0;
+  if (r.av.person) r.av.person.pose({ dt, fire: r.f ? 1 : 0, spin: r.sp ? 1 : 0, aim: r.dead ? .2 : 1 });
+  // 看得到的子彈（只是畫面，傷害由各自回報）
+  r.fireT -= dt;
+  if (r.f && !r.dead && here && r.fireT <= 0) {
+    const w = C.WEAPONS[r.weapon] || C.WEAPONS.stapler; r.fireT = Math.max(.08, 1 / w.rate);
+    const from = muzzle(r.av.gun), dir = [Math.sin(r.yaw), 0, Math.cos(r.yaw)];
+    if (w.kind !== 'beam') fireBullet(from, dir, w, { dmg: 0, fake: true });
+    gfx.muzzle(from[0], from[1], from[2], w.color);
+  }
+  // 名牌與血條
+  v3.set(r.x, r.y + 2.3, r.z).project(camera);
+  const on = here && v3.z < 1 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1;
+  r.label.style.display = on ? '' : 'none';
+  if (on) { r.label.style.transform = `translate(${(v3.x * .5 + .5) * innerWidth}px,${(-v3.y * .5 + .5) * innerHeight}px) translate(-50%,-100%)`; r.label.classList.toggle('down', r.dead); r.label.querySelector('u').style.width = Math.max(0, r.hp / r.max * 100) + '%'; }
+}
+function netMsg(m) {
+  if (!S || !NET || S.mode === 'result') return;
+  const i = Number(m.i), r = NET.peers.get(i);
+  if (m.t === 'gone') { if (r) { dropRemote(r); NET.peers.delete(i); NET.checkWipe(); } return; }
+  if (m.t === 'p' && r) {
+    r.tx = +m.x || 0; r.tz = +m.z || 0; r.ty = +m.y || 0; r.tyaw = +m.yaw || 0; r.vx = +m.vx || 0; r.vz = +m.vz || 0; r.hp = +m.hp || 0; r.max = +m.mx || 1; r.f = m.f; r.sp = m.sp; r.fl = m.fl | 0;
+    if (!r.ready) { r.x = r.tx; r.z = r.tz; r.ready = true; }
+    if (m.w && m.w !== r.weapon && C.WEAPONS[m.w]) { r.weapon = m.w; }
+    const was = r.dead; r.dead = !!m.d; if (!was && r.dead) { banner(r.name + ' 倒下了', '撐到下一層樓就能救回來', 2); NET.checkWipe(); }
+    return;
+  }
+  if (m.t === 'tea' && r && !P.dead) { P.hp = Math.min(P.max, P.hp + P.max * .35); ring(P.x, P.z, 2.4, 0x5fe08a, .6); banner(r.name + ' 請大家喝茶', '回了 35% 血', 1.6); return; }
+  if (NET.host) {
+    if (m.t === 'h' && Array.isArray(m.l)) {
+      const el = Array.isArray(m.el) ? { poison: m.el[0] | 0, fire: m.el[1] | 0, ice: m.el[2] | 0, shock: m.el[3] | 0 } : null, bd = Math.min(5000, +m.bd || 0);
+      for (const h of m.l.slice(0, 200)) { const x = mobById.get(h[0]); if (!x) continue; const d = Math.min(1e5, Math.max(0, +h[1] || 0)); if (h[3]) stunMob(x, Math.min(3, +h[3])); if (d) hit(x, d, { src: 'remote', elem: !!h[2], el, bd }); }
+    }
+    return;
+  }
+  // 以下是隊友端收到房主的訊息
+  if (m.t === 'w' && Array.isArray(m.m)) return applySnap(m);
+  if (m.t === 'e' && Array.isArray(m.l)) { for (const e of m.l) netEvent(e); return; }
+  if (m.t === 'hu' && m.to === coop.id) return hurtPlayer(+m.d || 0, +m.x, +m.z);
+  if (m.t === 'fl') return nextFloor();
+  if (m.t === 'end') return setTimeout(() => endRun(false), 600);
+}
+function applySnap(w) {
+  if ((w.fl | 0) !== S.floor) return;
+  S.t = (w.tm | 0) / 10;
+  const seen = new Set(), a = w.m;
+  for (let k = 0; k + 5 < a.length; k += 6) {
+    const id = a[k], kind = KINDS[a[k + 1]], x = a[k + 2] / 10, z = a[k + 3] / 10, f = a[k + 5];
+    if (!kind) continue;
+    let m = mobById.get(id);
+    if (!m) {
+      if (S.bossDone && kind !== 'crate') continue;
+      m = kind === 'crate' ? spawnCrate(x, z, id) : spawnMob(kind, x, z, { id, elite: f & 1, mini: f & 2 });
+      if (m.mini) { banner('小魔王出現！', '菁英' + m.def.name, 2.2); sfx.boss(); }
+      if (m.boss) { S.boss = m; banner('魔王登場！', m.def.name, 2.5); sfx.boss(); ring(x, z, 6, 0xe8323f, .8); }
+    }
+    seen.add(id); m.tx = x; m.tz = z; m.hp = m.max * a[k + 4] / 1000;
+    m.wind = f & 4 ? .2 : 0; m.frozen = f & 8 ? .2 : 0; m.stun = f & 16 ? .2 : 0; m.poison = f & 32 ? 1 : 0;
+  }
+  for (const m of mobs.slice()) if (!seen.has(m.id)) removeMob(m);
+}
+function netEvent(e) {
+  if (e.k === 's') return enemyShot(+e.x, +e.y, +e.z, +e.dx, +e.dz, +e.sp, +e.d, !!e.sk);
+  if (e.k === 'w') return slamWarn(+e.x, +e.z, +e.d);
+  if (e.k === 'k') {
+    const m = mobById.get(e.id);
+    if (m) { m.x = e.x; m.z = e.z; kill(m); }
+    else { dropOrbs(+e.x, +e.z, +e.xp || 1); if (!e.c) S.kills++; }
+    return;
+  }
+  if (e.k === 'q') {
+    if (e.s === 'go') startQuest(e.id, e.x !== undefined ? [+e.x, +e.z] : undefined);
+    else if (e.s === 'n' && S.quest?.id === e.id) S.quest.n = e.n | 0;
+    else if ((e.s === 'ok' || e.s === 'no') && S.quest?.id === e.id) endQuest(e.s === 'ok');
+  }
+}
+function stepMobsGuest(dt) {   // 隊友端：怪物位置跟著房主的快照，自己只做內插與動畫
+  for (const m of mobs) {
+    m.flash -= dt;
+    if (m.crate) { m.look.root.rotation.y += dt * .3; continue; }
+    const px = m.x, pz = m.z, k = Math.min(1, dt * 10);
+    m.x += (m.tx - m.x) * k; m.z += (m.tz - m.z) * k;
+    const vx = (m.x - px) / (dt || 1), vz = (m.z - pz) / (dt || 1), moving = Math.hypot(vx, vz) > .4;
+    if (moving) m.yaw += wrap(Math.atan2(vx, vz) - m.yaw) * Math.min(1, dt * 10);
+    m.ph += dt * (moving ? 9 : 2);
+    const look = m.look, step = Math.sin(m.ph);
+    look.root.position.set(m.x, look.float ? (.06 + Math.sin(m.ph * .5) * .04) * m.size : Math.abs(step) * .05 * m.size, m.z);
+    look.body.rotation.set(0, m.yaw, moving ? step * .07 : 0);
+    look.limbs.forEach((leg, i) => { if (leg) leg.rotation.x = moving ? step * (i ? -.75 : .75) : 0; });
+    look.root.scale.setScalar(m.size * (m.wind > 0 ? 1 + .08 * Math.sin(S.real * 40) : 1));
+    if (m.sh) m.sh.position.set(m.x, .02, m.z);
+    const mat = look.mats[0];
+    if (mat?.color) mat.color.setHex(m.flash > 0 ? 0xffb0a8 : m.frozen > 0 ? 0x9fe8ff : m.stun > 0 ? 0xffe28a : m.poison > 0 ? 0xc6ff9e : 0xffffff);
+    if (mat?.emissive) mat.emissive.setHex(m.flash > 0 ? 0x8a1a10 : m.wind > 0 ? 0x5a0008 : (m.elite || m.mini) ? 0x3a2600 : 0);
+  }
+  for (let i = shots.length - 1; i >= 0; i--) {
+    const s = shots[i]; s.x += s.vx * dt; s.z += s.vz * dt; s.life -= dt; s.m.position.set(s.x, s.y, s.z); s.m.rotation.x += dt * 6;
+    let dead = s.life <= 0 || Math.abs(s.x) > A || Math.abs(s.z) > A || blocked(s.x - s.vx * dt, s.z - s.vz * dt, s.x, s.z, world.boxes);
+    if (!dead && Math.hypot(s.x - P.x, s.z - P.z) < .75 && P.y < 1.2) { hurtPlayer(s.dmg); dead = true; }
+    if (!dead && P.spinT > 0 && Math.hypot(s.x - P.x, s.z - P.z) < 3) dead = true;
+    if (dead) { scene.remove(s.m); shots.splice(i, 1); }
+  }
+}
+
 // ───────── 一局流程 ─────────
 let prevSkill = null;
-async function startRun() {
-  unlock(); newRun();
-  ui.hideMenu(); $('loading').classList.remove('gone'); $('loadText').textContent = '準備辦公椅…';
-  clearField();
+async function startRun(o = {}) {
+  unlock(); music.start();
+  if (NET) { for (const r of NET.peers.values()) dropRemote(r); NET = null; }
+  newRun(o);
+  if (o.coop) { NET = makeNet(o); S.mentor = store.get().equip.includes('mentor') || [...coop.roster.values()].some(p => p.mentor); }
+  ui.hideMenu(); $('result').hidden = true; $('loading').classList.remove('gone'); $('loadText').textContent = '準備辦公椅…';
+  clearField(); mobSeq = 0;
   S.floor = 0; setFloor(0);
-  await buildAvatar(S.char, S.weapon);
+  await buildAvatar(S.chair, S.weapon);
   staples.forEach(s => scene.remove(s)); staples = []; drones.forEach(d => scene.remove(d.m)); drones = [];
-  ST = stats(); P.max = ST.max; P.hp = P.max; P.shield = 0; P.x = 0; P.z = 10; P.y = 0; P.vx = P.vz = P.vy = 0; P.yaw = Math.PI; P.pitch = 0; P.ult = 0; P.dead = false; P.iframe = 1; P.dashCd = P.skillCd = 0; P.spinT = P.rocketT = 0; P.slam = false; P.onGround = true;
+  ST = stats(); P.max = ST.max; P.hp = P.max; P.shield = 0; P.x = NET ? (NET.slot - 1.5) * 1.6 : 0; P.z = 10; P.y = 0; P.vx = P.vz = P.vy = 0; P.yaw = Math.PI; P.pitch = 0; P.ult = S.perks.includes('refill') ? C.PLAYER.ultMax / 2 : 0; P.dead = false; P.iframe = 1; P.dashCd = P.skillCd = 0; P.spinT = P.rocketT = 0; P.slam = false; P.onGround = true;
   $('skillName').textContent = C.CHAIR_SKILLS[S.skill].name.slice(0, 2);
-  $('floorName').textContent = C.FLOORS[0].name; $('bossbar').hidden = true; $('quest').hidden = true;
+  $('floorName').textContent = C.FLOORS[0].name + (S.ot ? `・加班 ${S.ot}` : '') + (S.coop ? `・${S.n} 人` : ''); $('bossbar').hidden = true; $('quest').hidden = true;
   $('hud').hidden = false; $('hint').hidden = TOUCH;
   stepCamera(0, true);
   $('loading').classList.add('gone');
-  banner(C.FLOORS[0].name, '撐過 3 分 30 秒，魔王就會出現', 2.6);
+  banner(C.FLOORS[0].name, S.coop ? `${S.n} 人合作：怪物更多、更硬` : '撐過 3 分 30 秒，魔王就會出現', 2.6);
   if (!TOUCH) setTimeout(() => { $('hint').hidden = true; }, 9000);
   S.mode = 'play'; last = performance.now();
 }
 function pause() {
   if (!S || S.mode !== 'play') return;
-  S.mode = 'pause'; keys.clear(); mouseDown = false; music.pause();
+  S.mode = 'pause'; keys.clear(); mouseDown = false; if (!S.coop) music.pause();
   if (document.pointerLockElement) document.exitPointerLock();
   ui.pause(S, C);
 }
 function resume() { if (!S || S.mode !== 'pause') return; ui.closePause(); S.mode = 'play'; music.resume(); last = performance.now(); if (!TOUCH) canvas.requestPointerLock?.(); }
-function endRun(win, quit = false) {
+function endRun(win, quit = false, reason = '') {
   if (!S || S.mode === 'result') return;
   S.mode = 'result'; if (document.pointerLockElement) document.exitPointerLock();
   const r = { kills: S.kills, elites: S.elites, minis: S.minis, bosses: S.bosses, floors: S.floorsClear, quests: S.questsDone, win };
-  const coins = C.runCoins(r, S.perks.includes('greed'));
-  const sv = store.get();
-  store.set({ ...sv, coins: sv.coins + coins, earned: sv.earned + coins, best: Math.max(sv.best, S.floorsClear), wins: sv.wins + (win ? 1 : 0), kills: sv.kills + S.kills, runs: sv.runs + 1 });
-  ui.result({ win, quit, floor: C.FLOORS[S.floor].name, lv: S.lv, kills: S.kills, coins, time: S.real, floors: S.floorsClear });
+  const sv = store.get(), coins = C.runCoins(r, S.perks.includes('greed'), S.ot);
+  const exp = Math.round(C.runExp(r, S.ot) * (sv.equip.includes('senior') ? 1.15 : 1));
+  const before = C.rankOf(sv.exp).rank, after = C.rankOf(sv.exp + exp).rank;
+  const ot = win && S.ot >= sv.ot && sv.ot < C.OT_MAX ? sv.ot + 1 : sv.ot;   // 打贏目前最高的加班難度，開下一級
+  store.set({ ...sv, coins: sv.coins + coins, earned: sv.earned + coins, exp: sv.exp + exp, ot, best: Math.max(sv.best, S.floorsClear), wins: sv.wins + (win ? 1 : 0), kills: sv.kills + S.kills, runs: sv.runs + 1, coopRuns: sv.coopRuns + (S.coop ? 1 : 0) });
+  syncGold(300);
+  if (win) sfx.clear();
+  ui.result({ win, quit, reason, floor: C.FLOORS[S.floor].name, lv: S.lv, kills: S.kills, coins, exp, rankUp: after > before ? after : 0, newOt: ot > sv.ot ? ot : 0, time: S.real, floors: S.floorsClear, coop: S.coop, n: S.n, ot: S.ot, logged: !!window.GameGold?.token() });
 }
 function toMenu() {
-  clearField(); S = null; $('hud').hidden = true; ui.showMenu();
+  clearField(); S = null; $('hud').hidden = true;
+  if (NET) { for (const r of NET.peers.values()) dropRemote(r); NET = null; }
+  if (coop.on) { coop.reopen(); coop.refresh(); }
+  ui.showMenu();
   setFloor(0); previewAvatar();
+  if (coop.on) $('coop').hidden = false;
 }
 async function previewAvatar() {
   const sv = store.get();
-  if (avatar?.char === sv.char && avatar?.weapon === sv.weapon) return;
-  await buildAvatar(sv.char, sv.weapon);
+  if (avatar?.chairId === sv.chair && avatar?.weapon === sv.weapon) return;
+  await buildAvatar(sv.chair, sv.weapon);
+  if (coop.on) coop.refresh();
 }
 
 // ───────── 主迴圈 ─────────
@@ -1020,22 +1281,24 @@ function frame(now) {
     const m = nearest(P.x, P.z, 40); if (m) P.yaw = Math.atan2(m.x - P.x, m.z - P.z); mouseDown = true;
     if (P.skillCd <= 0 && mobs.length > 8) chairSkill(); if (P.ult >= C.PLAYER.ultMax) ultimate();
   }
-  if (S && S.mode === 'play') {
+  // 多人時選卡與暫停不會讓世界停下來
+  const live = S && (S.mode === 'play' || (S.coop && (S.mode === 'levelup' || S.mode === 'pause')));
+  if (live) {
+    const acting = S.mode === 'play' && !P.dead;
     S.real += dt;
     ST = stats();
-    stepPlayer(dt);
-    shootMain(dt);
-    spawnTick(dt);
-    stepMobs(dt);
+    if (S.choosing > 0) { S.choosing -= dt; if (S.choosing <= 0 && S.mode === 'levelup' && offer) pickUpgrade(offer[0]); }
+    if (acting) { stepPlayer(dt); shootMain(dt); } else { P.kick = 0; beamMesh.visible = false; }
+    if (!NET || NET.host) { spawnTick(dt); stepMobs(dt); } else stepMobsGuest(dt);
     stepBullets(dt);
-    stepHelpers(dt);
-    stepOrbs(dt);
+    if (!P.dead) { stepHelpers(dt); stepOrbs(dt); }
     stepFloor(dt);
     for (const f of fx) if (f.kind === 'warn' && f.onEnd && f.t + dt >= f.life) { const cb = f.onEnd; f.onEnd = null; cb(); }
     stepFx(dt);
     stepAvatar(dt);
     stepCamera(dt);
     stepHud(dt);
+    NET?.tick(dt);
     if (S.pending > 0 && S.mode === 'play' && !P.dead) openLevelUp();
   } else if (!S && avatar) {   // 選單：椅子在場中轉
     menuT += dt;
@@ -1044,7 +1307,7 @@ function frame(now) {
     const w = innerWidth > innerHeight && innerWidth > 700, a = .55 + Math.sin(menuT * .2) * .15;
     camera.position.set(Math.sin(a) * 3.6, 1.6, 13.5 + Math.cos(a) * 3.6); const rx = -Math.cos(a), rz = Math.sin(a), off = w ? 1.25 : 0; camera.lookAt(rx * off, .8, 13.5 + rz * off);
   } else if (S && (S.mode === 'levelup' || S.mode === 'pause' || S.mode === 'result')) { stepNums(0); }
-  if (S && S.mode === 'play') stepNums(dt);
+  if (live) stepNums(dt);
   gfx.follow(avatar ? avatar.group.position.x : 0, avatar ? avatar.group.position.z : 0); gfx.tick(dt);
   gfx.render();
   // 太慢就先關環境遮蔽，再降解析度
@@ -1061,12 +1324,20 @@ function frame(now) {
   $('loading').classList.add('gone');
   ui.showMenu();
   requestAnimationFrame(frame);
+  syncGold(0);   // 進來先對一次遊戲幣餘額
+  // 第一次點畫面就開始播背景音樂（瀏覽器規定要先有使用者操作）；選單按鈕有點擊音
+  addEventListener('pointerdown', () => { unlock(); music.start(); }, { once: true });
+  document.addEventListener('click', e => { if (e.target.closest('button') && !e.target.closest('#btns')) sfx.click(); });
+  $('coopBtn').onclick = () => { $('coop').hidden = false; coop.draw(); };
+  $('coopX').onclick = () => { $('coop').hidden = true; };
+  $('coopGo').onclick = () => coop.start(store.get().otSel);
+  addEventListener('visibilitychange', () => { if (document.hidden) { music.pause(); syncGold(0); } else if (S?.mode === 'play' || !S) music.resume(); });
   if (/[?&]embed=1/.test(location.search)) $('backLink').onclick = e => { e.preventDefault(); parent.postMessage({ type: 'expeditionExit' }, location.origin); };
 })();
 
 if (DEBUG) window.TPS = {
-  scene, gfx, renderer,
+  scene, gfx, renderer, coop, get NET() { return NET; }, store, startRun, endRun,
   get S() { return S; }, P, mobs, get god() { return this._god; }, _god: false,
   skip(sec) { S.t += sec; }, lv(n = 1) { S.pending += n; }, boss() { S.t = C.FLOOR_TIME; }, quest(id) { startQuest(id); }, floor() { nextFloor(); },
-  killAll() { for (const m of mobs.slice()) if (!m.boss) kill(m); }, ult() { P.ult = C.PLAYER.ultMax; }, set fire(v) { mouseDown = v; }, pick(i = 0) { if (offer) pickUpgrade(offer[i]); }, cast(k) { ({ e: chairSkill, q: ultimate, j: jump, d: dash })[k](); }, set yaw(v) { P.yaw = v; },
+  killAll() { for (const m of mobs.slice()) if (!m.boss) kill(m); }, killBoss() { const m = mobs.find(x => x.boss); if (m) kill(m); }, hurt(d) { hurtPlayer(d); }, ult() { P.ult = C.PLAYER.ultMax; }, set fire(v) { mouseDown = v; }, pick(i = 0) { if (offer) pickUpgrade(offer[i]); }, cast(k) { ({ e: chairSkill, q: ultimate, j: jump, d: dash })[k](); }, set yaw(v) { P.yaw = v; },
 };

@@ -3938,7 +3938,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     return goldResult(wallet, awarded);
   }
 
-  /** op:'status' 查自己的遊戲幣；op:'claim' 給沒有伺服器成績的遊戲（對決、足球）回報輸贏；op:'sync' 給翻身記、賽車併入自己的金幣。 */
+  /** op:'status' 查自己的遊戲幣；op:'claim' 給沒有伺服器成績的遊戲（對決、足球）回報輸贏；op:'sync' 給翻身記、賽車、椅戰到底併入自己的金幣。 */
   private async gameGold(payload: ApiPayload): Promise<ApiResult> {
     const action = 'gameGold';
     const holder = await this.minigameViewer(sessionToken(payload));
@@ -3947,7 +3947,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     const wallet = readWallet(await this.ctx.storage.get<GameGoldWallet>(key), now);
     if (text(payload.op) === 'sync') {
       const game = text(payload.game), id = text(payload.batch);
-      if ((game !== 'merge' && game !== 'kart') || !/^[a-z0-9]{6,24}$/.test(id)) return { ok: false, action, error: '遊戲資料不正確' };
+      if ((game !== 'merge' && game !== 'kart' && game !== 'chair') || !/^[a-z0-9]{6,24}$/.test(id)) return { ok: false, action, error: '遊戲資料不正確' };
       const { awarded, capped } = syncGold(wallet, game, { id, earn: Number(payload.earn), spend: Number(payload.spend), first: Number(payload.first) }, now);
       await this.ctx.storage.put(key, wallet);
       return { ok: true, action, ...goldResult(wallet, awarded), capped };

@@ -151,7 +151,7 @@ h3::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--li
 .foot{margin-top:16px;font-size:12px;color:var(--dim)}
 .foot a{color:var(--acc)}
 .coin{display:inline-flex;align-items:center;gap:4px;font-weight:900;color:var(--gold);font-family:var(--num)}
-.coin::before{content:"";width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3b0,#ffc933 45%,#c98a12);border:1px solid #6b4a00}
+.coin::before{content:"";flex:none;width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3b0,#ffc933 45%,#c98a12);border:1px solid #6b4a00}
 .card{position:relative;background:linear-gradient(160deg,rgba(255,255,255,.05),transparent 40%),var(--glass2,rgba(16,40,29,.9));border:1px solid var(--edge2,var(--line2));width:min(520px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:18px;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 :root[data-theme=light] .card{background:var(--mglass);border-color:var(--medge)}
 .card::before{content:"";position:absolute;left:14px;right:30%;top:0;height:2px;background:linear-gradient(90deg,var(--acc),transparent)}
@@ -212,6 +212,37 @@ body:not(.touch) #btns button{width:60px;height:60px}
 body:not(.touch) #btns button.big{width:72px;height:72px}
 
 /* ───── 手機（放最後）───── */
+/* ── 第 3 輪：椅子、職級、加班、多人、音量 ── */
+.cards .sw{width:30px;height:38px;flex:none;border-radius:6px 6px 3px 3px;box-shadow:inset 0 -9px 0 rgba(0,0,0,.28),inset 0 0 0 1px rgba(255,255,255,.18)}
+.cards button.lock{opacity:.55}
+.lockTag{display:inline-block;margin-top:3px;font-style:normal;font-size:10px;font-weight:800;color:var(--gold);letter-spacing:.04em}
+:root[data-theme=light] .lockTag{color:#8a5300}
+.chips button small{display:block;font-size:10px;font-weight:600;color:var(--dim);margin-top:1px}
+h3 small{font-weight:600;color:var(--dim);font-size:11px;margin-left:4px;letter-spacing:0}
+.rank{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:2px 10px;margin:4px 0 2px;padding:8px 10px;border:1px solid var(--line);background:linear-gradient(90deg,rgba(255,209,102,.1),transparent),var(--panel)}
+.rank b{font-size:14px;color:var(--gold)}:root[data-theme=light] .rank b{color:#8a5300}
+.rank span{font-size:12px;color:var(--dim);text-align:right}
+.rank .bar{grid-column:1/-1;height:5px;background:var(--line);overflow:hidden}.rank .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),#ffe9a8);box-shadow:0 0 6px var(--gold)}
+.otLine{margin-top:10px;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim)}
+.otLine select{flex:1;min-width:0;background:var(--panel);color:var(--ink);border:1px solid var(--line2);padding:6px 8px;border-radius:3px;font:inherit;font-size:12px}
+.muted{color:var(--dim);font-size:12px}
+.note{margin:0 0 8px;font-size:12px;color:var(--dim)}
+.shopRank{margin-left:auto;margin-right:10px;font-size:12px;font-weight:800;color:var(--gold)}:root[data-theme=light] .shopRank{color:#8a5300}
+.item b small{font-weight:600;color:var(--dim);font-size:11px;margin-left:4px}
+.item .pips.fine{gap:2px;flex-wrap:wrap}.item .pips.fine i{width:6px}.item .pips i.cap{opacity:.25}
+.resBody .up{margin-top:8px;padding:6px 10px;border:1px solid var(--gold);color:var(--gold);font-weight:800;background:rgba(255,209,102,.08)}
+:root[data-theme=light] .resBody .up{color:#8a5300;border-color:#8a5300}
+.coopBody p{font-size:13px;line-height:1.6;color:var(--dim);margin:0 0 10px}
+.coopBody .code{font-size:14px;color:var(--ink)}.coopBody .code b{font-size:22px;letter-spacing:.18em;color:var(--acc);margin-left:6px}
+.joinRow{display:flex;gap:6px;margin-top:10px}.joinRow input{flex:1;min-width:0;background:var(--panel);color:var(--ink);border:1px solid var(--line2);padding:8px 10px;border-radius:3px;font:inherit;font-size:15px;letter-spacing:.15em;text-transform:uppercase}
+.joinRow button{border:1px solid var(--acc);background:var(--panel2);color:var(--ink);padding:8px 14px;font-weight:800;border-radius:3px}
+.mates{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:5px}.mates li{display:flex;justify-content:space-between;padding:8px 10px;border:1px solid var(--line);background:var(--panel)}.mates li span{font-size:12px;color:var(--dim)}
+#coop .status{min-height:18px;margin:8px 0 0;font-size:12px;color:var(--gold)}:root[data-theme=light] #coop .status{color:#8a5300}
+.vol{display:grid;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.vol label{display:grid;grid-template-columns:80px 1fr;align-items:center;font-size:13px;color:var(--ink)}.vol input{accent-color:var(--acc)}
+.mate{position:absolute;left:0;top:0;pointer-events:none;text-align:center;white-space:nowrap}
+.mate b{display:block;font-size:12px;font-weight:800;color:#fff;text-shadow:0 1px 3px #000,0 0 2px #000}
+.mate i{display:block;width:54px;height:4px;margin:2px auto 0;background:rgba(0,0,0,.55)}.mate u{display:block;height:100%;width:100%;background:#5fe08a}
+.mate.down b{color:#ff8a7a}.mate.down u{background:#e8323f}
 @media (max-width:700px),(max-height:500px){
   h1{font-size:28px}h1 small{font-size:12px;letter-spacing:.35em}
   .menuBox{padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
@@ -240,3 +271,4 @@ body:not(.touch) #btns button.big{width:72px;height:72px}
   #luCards{grid-template-columns:1fr}#luCards button{min-height:0}
   #quest{top:auto;bottom:calc(170px + env(safe-area-inset-bottom));right:10px}
 }
+@media (max-width:700px),(max-height:500px){.cards .sw{width:20px;height:24px}.cards button{padding:4px}.rank{padding:6px 8px}.rank b{font-size:13px}}

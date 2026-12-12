@@ -2,7 +2,7 @@
 // 切關節的做法照 pixel-plaza/index.html 的 attach3d（節點名 machi_<部位>__<材質>[_n]，_n＝模型自帶外框不另外描）。
 import { GLTFLoader } from '../../character-studio/vendor/GLTFLoader.js';
 import { mergeGeometries } from '../../character-studio/vendor/BufferGeometryUtils.js';
-import { CHARS, PIVOT3D } from './config.js';
+import { CHARS, PIVOT3D, MANNEQUIN } from './config.js';
 import { gfxLevel } from './gfx-level.js';
 const PBR = gfxLevel() !== 'low';   // 中／高畫質：人物也吃燈光與陰影
 const T = window.THREE;
@@ -57,10 +57,11 @@ async function loadParts(name) {
   return cache.get(name);
 }
 
-let flatMat = null, inkMat = null;
+let flatMat = null, inkMat = null, dummyMat = null;
 function mats() {
   if (flatMat) return;
   flatMat = PBR ? new T.MeshStandardMaterial({ vertexColors: true, roughness: .7, metalness: 0 }) : new T.MeshBasicMaterial({ vertexColors: true });
+  dummyMat = PBR ? new T.MeshStandardMaterial({ color: 0x9aa3ad, roughness: .45, metalness: .1 }) : new T.MeshLambertMaterial({ color: 0x9aa3ad });   // 代班假人：灰色、不畫臉
   inkMat = new T.MeshBasicMaterial({ color: 0x0b0807, side: T.BackSide });
   inkMat.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n mvPosition.xyz += normalize(mvPosition.xyz) * 0.03; gl_Position = projectionMatrix * mvPosition;'); };
   inkMat.customProgramCacheKey = () => 'tps-ink';
@@ -72,6 +73,7 @@ function mats() {
  */
 export async function createPerson(name, seatY = .6) {
   mats();
+  const dummy = !CHARS[name]; if (dummy) name = MANNEQUIN;   // 沒有 3D 模型的帳號（含訪客）
   const parts = await loadParts(name), PV = CHARS[name].pivot || PIVOT3D;
   const group = new T.Group(), root = new T.Group(); group.add(root);
   root.scale.setScalar(MODEL_K);
@@ -82,8 +84,9 @@ export async function createPerson(name, seatY = .6) {
   const fill = (g, id, at) => {
     const P = parts[id]; if (!P) return;
     const add = m => { m.position.set(-at[0], -at[1], -at[2]); g.add(m); };
-    if (P.solidGeo) add(new T.Mesh(P.solidGeo, flatMat));
-    if (P.inkGeo) add(new T.Mesh(P.inkGeo, inkMat));
+    if (P.solidGeo) add(new T.Mesh(P.solidGeo, dummy ? dummyMat : flatMat));
+    if (P.inkGeo && !dummy) add(new T.Mesh(P.inkGeo, inkMat));
+    if (dummy) { for (const e of P.extra) if (!e.cut) add(new T.Mesh(e.geo, dummyMat)); return; }   // 臉畫成空白、不畫頭髮
     for (const e of P.extra) { const o = { map: e.map, alphaTest: e.cut ? .5 : 0, side: e.cut ? T.DoubleSide : T.FrontSide }, m = PBR ? new T.MeshStandardMaterial({ ...o, roughness: .75, emissive: 0xffffff, emissiveMap: e.map, emissiveIntensity: .25 }) : new T.MeshBasicMaterial(o); tintMats.push(m); add(new T.Mesh(e.geo, m)); }
   };
   const J = { legL: joint('legL', root), legR: joint('legR', root), upper: joint('hips', root) };
