@@ -15,7 +15,7 @@ try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
 <link rel="stylesheet" href="tps.css?v=3">
-<link rel="stylesheet" href="tps-kart.css?v=2">
+<link rel="stylesheet" href="tps-kart.css?v=3">
 <script src="../assets/game-gold.js?v=1"></script>
 </head>
 <body>
@@ -44,6 +44,7 @@ try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark
 </div>
 
 <div class="over" id="menu" hidden>
+  <a href="../pixel-plaza/" id="backLink" class="exitTop" aria-label="離開，回元宇宙"><svg viewBox="0 0 24 24"><path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/></svg>離開</a>
   <div class="menuBox">
     <h1>辦公室槍戰<small>椅戰到底</small></h1>
     <p class="sub">坐上辦公椅，從 3 樓一路殺到大廳。每層撐過 3 分半，打倒魔王搭電梯下樓。</p>
@@ -56,6 +57,7 @@ try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark
     <div id="skills" class="chips"></div>
     <div id="otLine" class="otLine"></div>
     <div id="perkLine" class="perkLine"></div>
+    <p class="foot"><span id="who"></span></p>
     <div class="row">
       <button type="button" class="pri" id="go">開始上班</button>
       <button type="button" id="coopBtn">多人合作</button>
@@ -63,7 +65,6 @@ try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark
       <button type="button" id="helpBtn">說明與音量</button>
       <button type="button" id="gfxBtn" title="切換畫質（會重新載入）">畫質：高</button>
     </div>
-    <p class="foot"><span id="who"></span>・<a href="../pixel-plaza/" id="backLink">回元宇宙</a></p>
   </div>
 </div>
 
