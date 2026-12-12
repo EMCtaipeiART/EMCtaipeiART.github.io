@@ -4,14 +4,14 @@ import THREE from './shim.js?v=2';
 import { createMob } from '../mobs3d.js?v=10';
 import { createGun } from '../guns.js?v=10';
 import { music } from '../audio.js?v=10';
-import { sfx, unlock, sfxVolume, setSfxVolume } from './sfx.js';
+import { sfx, unlock, sfxVolume, setSfxVolume } from './sfx.js?v=2';
 import { createCoop } from './coop.js';
 import * as C from './config.js';
 import { createFurn, createChair, createCrate, createLitter, createTurret, createDrone, createStaple, createElevator } from './furniture-mobs.js';
 import { buildFloor, collide, blocked } from './world.js?v=4';
 import { createPerson } from './people.js?v=2';
 import { createStore, myModel } from './save.js';
-import { createUI } from './ui.js?v=2';
+import { createUI } from './ui.js?v=3';
 import { createGfx } from './gfx.js?v=1';
 import { GFX_LEVELS, GFX_NAMES, gfxLevel, setGfxLevel } from './gfx-level.js';
 
