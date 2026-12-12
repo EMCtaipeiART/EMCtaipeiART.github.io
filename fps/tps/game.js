@@ -587,6 +587,7 @@ function openLevelUp() {
   if (document.pointerLockElement) document.exitPointerLock();
   offer = roll(); bannerT = 0; $('banner').classList.remove('show');
   if (S.coop) S.choosing = 8;   // 多人時世界不會停：選卡期間無敵，最多 8 秒
+  $('luCoop').hidden = !S.coop; if (S.coop) $('luCoop').textContent = '多人模式：選卡期間無敵、不會被打，8 秒內沒選會自動選第一張';
   sfx.levelup();
   ui.levelUp(offer, S.up, S.lv, S.rerolls);
 }
@@ -1382,7 +1383,7 @@ function frame(now) {
     const acting = S.mode === 'play' && !P.dead;
     S.real += dt;
     ST = stats();
-    if (S.choosing > 0) { S.choosing -= dt; if (S.choosing <= 0 && S.mode === 'levelup' && offer) pickUpgrade(offer[0]); }
+    if (S.choosing > 0) { S.choosing -= dt; if (S.mode === 'levelup') $('luCoop').textContent = `多人模式：選卡期間無敵、不會被打，${Math.ceil(S.choosing)} 秒內沒選會自動選第一張`; if (S.choosing <= 0 && S.mode === 'levelup' && offer) pickUpgrade(offer[0]); }
     if (acting) { stepPlayer(dt); shootMain(dt); } else { P.kick = 0; beamMesh.visible = false; }
     if (!NET || NET.host) { spawnTick(dt); stepMobs(dt); } else stepMobsGuest(dt);
     stepBullets(dt);
