@@ -159,6 +159,12 @@ h3::after{display:none}
 #btns svg.ring circle.bg{stroke:#ffffff33}
 .mate u{background:#b49af0}.mate.down u{background:#ed3992}
 
+/* 離開鈕：主選單右上角的白色膠囊（跟甩尾王一樣浮在場景上），不會被左下固定的按鈕列蓋住 */
+.exitTop{position:fixed;top:calc(18px + env(safe-area-inset-top));right:calc(22px + env(safe-area-inset-right));z-index:6;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:8px 16px 8px 13px;border-radius:999px;background:var(--glass);box-shadow:var(--button);color:var(--ink);font-size:14px;font-weight:850;text-decoration:none}
+.exitTop svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.exitTop:active{transform:translateY(2px)}
+.foot{margin:12px 0 0}
+
 /* ───── 手機（放最後）───── */
 @media (max-width:700px),(max-height:500px){
   #menu,:root[data-theme=light] #menu{background:linear-gradient(90deg,var(--bg) 0,var(--wash) 55%,#ffffff40 100%)}
@@ -178,4 +184,5 @@ h3::after{display:none}
   #clock b{font-size:22px}
   #banner{font-size:26px}
   #hpbox{padding:5px 10px}
+  .exitTop{top:calc(10px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));min-height:34px;padding:6px 12px 6px 10px;font-size:12px}
 }
