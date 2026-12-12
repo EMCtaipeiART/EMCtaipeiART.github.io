@@ -3,7 +3,7 @@
 // 天花板只朝下顯示：鏡頭拉高到天花板上方時會自動看穿。
 import { G, Decals, label } from '../kit.js?v=10';
 import { mergeGeometries } from '../../character-studio/vendor/BufferGeometryUtils.js';
-import { ROAD, wallsOf } from './config.js?v=2';
+import { ROAD, wallsOf } from './config.js?v=3';
 import { gfxLevel } from './gfx-level.js';
 import { placeProps, hasModel } from './props.js?v=4';
 const T = window.THREE;
