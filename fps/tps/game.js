@@ -9,7 +9,7 @@ import { createFurn, createChair, createCrate, createLitter, createTurret, creat
 import { buildFloor, collide, blocked } from './world.js?v=4';
 import { createPerson } from './people.js?v=2';
 import { createStore } from './save.js';
-import { createUI } from './ui.js';
+import { createUI } from './ui.js?v=2';
 import { createGfx } from './gfx.js?v=1';
 import { GFX_LEVELS, GFX_NAMES, gfxLevel, setGfxLevel } from './gfx-level.js';
 
@@ -958,9 +958,9 @@ function stepHud(dt) {
   $('time').textContent = S.boss ? '魔王' : S.bossDone ? '電梯' : `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
   $('clock').classList.toggle('boss', !!S.boss);
   $('killN').textContent = S.kills;
-  const cd = (el, v, max) => { el.style.height = Math.max(0, v / max * 100) + '%'; };
+  const cd = (el, v, max) => { const on = v > 0; el.style.setProperty('--p', on ? Math.min(1, v / max) : 0); el.dataset.s = on ? Math.ceil(v) : ''; el.parentElement.classList.toggle('cooling', on); };
   cd($('bDash').querySelector('.cd'), P.dashCd, ST.dashCd); cd($('bSkill').querySelector('.cd'), P.skillCd, ST.skillCd);
-  $('bUlt').querySelector('circle').style.strokeDashoffset = 113 * (1 - P.ult / C.PLAYER.ultMax);
+  $('bUlt').querySelector('circle:not(.bg)').style.strokeDashoffset = 113 * (1 - P.ult / C.PLAYER.ultMax);
   $('bUlt').classList.toggle('ready', P.ult >= C.PLAYER.ultMax);
   if (bannerT > 0) { bannerT -= .05; if (bannerT <= 0) $('banner').classList.remove('show'); }
 }
