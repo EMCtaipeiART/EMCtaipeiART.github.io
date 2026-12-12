@@ -4,10 +4,11 @@
 :root,:root[data-theme=light]{--ink:#342c60;--dim:#716b91;--bg:#f4f6ff;--panel:#ffffffeb;--panel2:#ecefff;--line:#dce0f1;--line2:#c9cce7;--acc:#8561dc;--mag:#ed4598;--gold:#9c6515;--on-acc:#fff;
   --glass:linear-gradient(165deg,#fffffff5,#ffffffb8);--soft:0 5px 18px #49407812;--button:inset 0 1px 0 #fff,inset 0 -2px 0 #d9def080,0 4px 12px #49407816;--wash:#ffffffa8;
   --berry:linear-gradient(#ff68ae,#ed3992);--berry-edge:#c82a77;--purple:linear-gradient(#b49af0,#9171d9);
-  --hud:#2c1f5866;--hud2:#2c1f58b0;--hudInk:#fff;--hudDim:#e9e4ff;--num:"PingFang TC","Microsoft JhengHei",system-ui,sans-serif;--mglass:var(--panel);--medge:transparent;--glass2:var(--panel);--edge:transparent;--edge2:transparent}
+  --hud:#2c1f5866;--hud2:#2c1f58b0;--hudInk:#fff;--hudDim:#e9e4ff;--num:var(--round);--round:"Huninn","jf open 粉圓","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;--mglass:var(--panel);--medge:transparent;--glass2:var(--panel);--edge:transparent;--edge2:transparent}
 :root[data-theme=dark]{--ink:#f2efff;--dim:#bab5d7;--bg:#1b1931;--panel:#302c49f5;--panel2:#3c3656;--line:#4c4567;--line2:#665e84;--acc:#b89af6;--gold:#ffda91;
   --glass:linear-gradient(165deg,#51486cde,#38324edb);--soft:0 6px 20px #17132e26;--button:inset 0 1px #ffffff30,inset 0 -2px #201c3628,0 4px 12px #17132e26;--wash:#24203b99}
-html,body{font-family:"PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+/* 字型：圓體（jf open 粉圓／Google Fonts Huninn，依用到的字分段下載）；載不到時退回系統字 */
+html,body,button,input,select,textarea,#hud,#nums b,.mate b{font-family:var(--round)}
 button{font-weight:800}
 
 /* ───── 主選單：文字與按鈕直接浮在 3D 場景上，左側白色淡出 ───── */
