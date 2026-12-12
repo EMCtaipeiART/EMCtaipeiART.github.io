@@ -1,0 +1,1062 @@
+// 椅戰到底（辦公室槍戰 3D 版）主程式：第三人稱鏡頭、辦公椅移動、射擊、怪物、光球升級、樓層與魔王、支線任務。
+// 企劃書在 fps/PLAN-3D.md；數值都在 config.js。
+import THREE from './shim.js';
+import { createMob } from '../mobs3d.js?v=10';
+import { createGun } from '../guns.js?v=10';
+import { sfx, unlock, music } from '../audio.js?v=10';
+import * as C from './config.js';
+import { createFurn, createChair, createCrate, createLitter, createTurret, createDrone, createStaple, createElevator } from './furniture-mobs.js';
+import { buildFloor, collide, blocked } from './world.js';
+import { createPerson } from './people.js';
+import { createStore } from './save.js';
+import { createUI } from './ui.js';
+
+const T = THREE, $ = id => document.getElementById(id), A = C.ARENA;
+const Q = new URLSearchParams(location.search), DEBUG = Q.get('debug') === '1' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const TOUCH = matchMedia('(pointer: coarse)').matches || Q.get('touch') === '1';
+if (TOUCH) document.body.classList.add('touch');
+const dark = () => document.documentElement.getAttribute('data-theme') !== 'light';
+const store = createStore();
+const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+// ───────── 畫面 ─────────
+const renderer = new T.WebGLRenderer({ antialias: !TOUCH, powerPreference: 'high-performance' });
+let pixelMax = TOUCH ? 1.25 : 1.75;
+renderer.setPixelRatio(Math.min(devicePixelRatio, pixelMax));
+$('view').append(renderer.domElement);
+const scene = new T.Scene(), camera = new T.PerspectiveCamera(62, 1, .1, 140);
+const hemi = new T.HemisphereLight(0xffffff, 0x88b89a, 1.6), sun = new T.DirectionalLight(0xfff4e0, 1.9);
+sun.position.set(-8, 14, 6); scene.add(hemi, sun, new T.AmbientLight(0xffffff, .5));
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.fov = w / h < 1 ? 74 : 62; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+const fxRoot = new T.Group(); scene.add(fxRoot);
+
+// 共用材質
+const basic = (color, o = {}) => new T.MeshBasicMaterial({ color, ...o });
+const shadowMat = basic(0x000000, { transparent: true, opacity: .28, depthWrite: false });
+const shadowGeo = new T.CircleGeometry(1, 20).rotateX(-Math.PI / 2);
+const blob = r => { const m = new T.Mesh(shadowGeo, shadowMat); m.scale.setScalar(r); m.position.y = .02; m.renderOrder = 1; return m; };
+
+// ───────── 樓層 ─────────
+let world = null;
+function setFloor(i) {
+  if (world) { scene.remove(world.group); world.dispose(); }
+  const f = C.FLOORS[i];
+  world = buildFloor(f.id, dark());
+  scene.add(world.group);
+  const bg = new T.Color(f.bg[dark() ? 0 : 1]);
+  scene.background = bg; scene.fog = new T.Fog(bg, 30, 75);
+}
+
+// ───────── 玩家 ─────────
+const P = { x: 0, z: 8, y: 0, vy: 0, vx: 0, vz: 0, yaw: Math.PI, pitch: .2, hp: 120, max: 120, shield: 0, iframe: 0, dashT: 0, dashCd: 0, skillCd: 0, spinT: 0, rocketT: 0, slam: false, ult: 0, fireCd: 0, beam: 0, hurtT: 0, kick: 0, onGround: true, dead: false };
+let avatar = null;   // { group, chair, person, gun, sides }
+async function buildAvatar(charId, weapon) {
+  if (avatar) scene.remove(avatar.group);
+  const group = new T.Group(), chair = createChair(C.CHARS[charId].color), seat = new T.Group();
+  group.add(chair.group, blob(.62));
+  chair.top.add(seat);
+  const gun = createGun(weapon, { tier: 0 }); gun.scale.setScalar(.5); gun.rotation.y = Math.PI; gun.position.set(-.02, .98, .5); seat.add(gun);
+  const av = { group, chair, seat, gun, person: null, sides: {}, weapon, char: charId };
+  avatar = av; scene.add(group);
+  try { av.person = await createPerson(charId, .62); if (avatar === av) seat.add(av.person.group); }
+  catch (e) { console.warn('3D 人物載入失敗', charId, e); }
+  return av;
+}
+function setMainGun(id, tier) {
+  const old = avatar.gun, g = createGun(id, { tier }); g.scale.copy(old.scale); g.rotation.copy(old.rotation); g.position.copy(old.position);
+  avatar.seat.remove(old); avatar.seat.add(g); avatar.gun = g;
+}
+function addSideGun(id) {
+  if (avatar.sides[id]) return;
+  const n = Object.keys(avatar.sides).length, g = createGun(id, { tier: 0 });
+  g.scale.setScalar(.36); g.position.set(n ? -.42 : .42, 1.42, -.42);
+  avatar.chair.top.add(g); avatar.sides[id] = g;
+}
+
+// ───────── 局內狀態 ─────────
+let S = null;   // 這一局
+const keys = new Set();
+function newRun() {
+  const sv = store.get();
+  S = {
+    mode: 'play', floor: 0, t: 0, real: 0, char: sv.char, weapon: sv.weapon, skill: sv.skill,
+    lv: 1, xp: 0, pending: 0, up: { lv: {}, sides: {}, weapon: sv.weapon, evolved: false }, rerolls: 1 + (sv.equip.includes('reroll') ? 2 : 0),
+    perks: sv.equip.slice(), revive: sv.equip.includes('revive'), chairUp: { ...sv.up },
+    spawnAcc: 0, mini: false, boss: null, bossDone: false, elevator: null, elevT: 0,
+    quest: null, questsDone: 0, nextQuest: 35, zoneAt: 150, kills: 0, elites: 0, minis: 0, bosses: 0, floorsClear: 0,
+    buffs: { frenzy: 0, lock: 0 }, turretT: 6, shieldT: 4, auto: TOUCH,
+  };
+  if (S.perks.includes('headstart')) S.pending += 2;
+}
+
+/** 由升級、角色、椅子永久升級算出目前數值 */
+function stats() {
+  const L = S.up.lv, ch = S.char, up = S.chairUp, w = C.WEAPONS[S.weapon], ev = S.up.evolved;
+  const frenzy = S.buffs.frenzy > 0, lock = S.buffs.lock > 0;
+  const power = (1 + .2 * (L.dmg || 0)) * (1 + .55 * S.floor);
+  return {
+    dmg: w.dmg * (1 + .2 * (L.dmg || 0)) * (ev ? 1.6 : 1) * (frenzy ? 1.4 : 1) * (lock ? 1.8 : 1),
+    rate: w.rate * (1 + .12 * (L.rate || 0)) * (ch === 'Noise' ? 1.12 : 1) * (frenzy ? 1.6 : 1) * (ev ? 1.2 : 1),
+    multi: (L.multi || 0) + (ev ? 1 : 0), pierce: (L.pierce || 0) + (w.pierce || 1),
+    crit: .05 + .07 * (L.crit || 0) + (ch === 'Anna' ? .1 : 0) + (lock ? .25 : 0),
+    max: Math.round(C.PLAYER.hp * (1 + C.CHAIR_UP.seat.per * (up.seat || 0)) * (1 + .15 * (L.hp || 0)) * (ch === 'Machi' ? 1.25 : 1)),
+    regen: C.PLAYER.regen + (L.regen || 0) + (ch === 'Amber' ? 2 : 0),
+    speed: C.PLAYER.speed * (1 + C.CHAIR_UP.wheel.per * (up.wheel || 0)) * (1 + .06 * (L.speed || 0)),
+    magnet: C.PLAYER.magnet * (1 + .3 * (L.magnet || 0)) * (ch === 'Leona' ? 1.4 : 1),
+    skillCd: C.CHAIR_SKILLS[S.skill].cd * (1 - C.CHAIR_UP.lift.per * (up.lift || 0)) * (1 - .1 * (L.cool || 0)),
+    dashCd: C.PLAYER.dashCd * (1 - C.CHAIR_UP.lift.per * (up.lift || 0)) * (1 - .08 * (L.cool || 0)),
+    skillDmg: (1 + C.CHAIR_UP.back.per * (up.back || 0)) * power,
+    power, turret: ch === '傅思凱' ? 1.3 : 1, xpMul: S.perks.includes('study') ? 1.15 : 1,
+  };
+}
+let ST = null;
+
+// ───────── 輸入 ─────────
+const ui = createUI({ store, onStart: startRun, onPick: pickUpgrade, onReroll: reroll, onResume: resume, onQuit: () => endRun(false, true), onMenu: toMenu, onPreview: previewAvatar });
+let locked = false, mouseDown = false, dragLook = null;
+const canvas = renderer.domElement;
+addEventListener('keydown', e => {
+  if (e.repeat) return;
+  const k = e.key.toLowerCase(); keys.add(k);
+  if (!S || S.mode !== 'play') { if (k === 'escape' && S?.mode === 'pause') resume(); return; }
+  if (k === ' ') { jump(); e.preventDefault(); }
+  if (k === 'shift') dash();
+  if (k === 'e') chairSkill();
+  if (k === 'q') ultimate();
+  if (k === 'f') { S.auto = !S.auto; banner(S.auto ? '自動射擊：開' : '自動射擊：關', '', 1); }
+  if (k === 'escape' || k === 'p') pause();
+});
+addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+addEventListener('blur', () => { keys.clear(); mouseDown = false; if (S?.mode === 'play') pause(); });
+document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; if (!locked && S?.mode === 'play' && !TOUCH) pause(); });
+canvas.addEventListener('mousedown', e => {
+  if (TOUCH || !S || S.mode !== 'play') return;
+  if (!locked) { canvas.requestPointerLock?.(); dragLook = { x: e.clientX, y: e.clientY }; }
+  if (e.button === 0) mouseDown = true;
+});
+addEventListener('mouseup', e => { if (e.button === 0) mouseDown = false; dragLook = null; });
+addEventListener('mousemove', e => {
+  if (TOUCH || !S || S.mode !== 'play') return;
+  let dx = 0, dy = 0;
+  if (locked) { dx = e.movementX; dy = e.movementY; }
+  else if (dragLook) { dx = e.clientX - dragLook.x; dy = e.clientY - dragLook.y; dragLook = { x: e.clientX, y: e.clientY }; }
+  P.yaw -= dx * .0028; P.pitch = clamp(P.pitch + dy * .0022, -.2, .4);
+});
+// 觸控：左半邊搖桿、右半邊轉向
+const joy = { id: null, x: 0, y: 0, dx: 0, dy: 0 }, look = { id: null, x: 0, y: 0 };
+canvas.addEventListener('touchstart', e => {
+  if (!S || S.mode !== 'play') return;
+  for (const t of e.changedTouches) {
+    if (t.clientX < innerWidth * .45 && joy.id === null) { joy.id = t.identifier; joy.x = t.clientX; joy.y = t.clientY; joy.dx = joy.dy = 0; const j = $('joy'); j.style.left = t.clientX + 'px'; j.style.top = t.clientY + 'px'; j.classList.add('on'); }
+    else if (look.id === null) { look.id = t.identifier; look.x = t.clientX; look.y = t.clientY; }
+  }
+  e.preventDefault();
+}, { passive: false });
+canvas.addEventListener('touchmove', e => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === joy.id) { const dx = t.clientX - joy.x, dy = t.clientY - joy.y, l = Math.hypot(dx, dy), m = Math.min(l, 55) / (l || 1); joy.dx = dx * m / 55; joy.dy = dy * m / 55; $('joy').firstElementChild.style.transform = `translate(${dx * m}px,${dy * m}px)`; }
+    if (t.identifier === look.id) { P.yaw -= (t.clientX - look.x) * .0062; P.pitch = clamp(P.pitch + (t.clientY - look.y) * .004, -.2, .4); look.x = t.clientX; look.y = t.clientY; }
+  }
+  e.preventDefault();
+}, { passive: false });
+const touchEnd = e => { for (const t of e.changedTouches) { if (t.identifier === joy.id) { joy.id = null; joy.dx = joy.dy = 0; $('joy').classList.remove('on'); $('joy').firstElementChild.style.transform = ''; } if (t.identifier === look.id) look.id = null; } };
+canvas.addEventListener('touchend', touchEnd); canvas.addEventListener('touchcancel', touchEnd);
+const press = (id, fn) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (S?.mode === 'play') fn(); });
+press('bJump', () => jump()); press('bDash', () => dash()); press('bSkill', () => chairSkill()); press('bUlt', () => ultimate());
+$('bPause').addEventListener('click', () => pause());
+
+// ───────── 特效 ─────────
+const ringGeo = new T.RingGeometry(.86, 1, 48).rotateX(-Math.PI / 2), discGeo = new T.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
+const fx = [];
+function ring(x, z, r, color, life = .45, y = .05) {
+  const m = new T.Mesh(ringGeo, basic(color, { transparent: true, opacity: .9, depthWrite: false }));
+  m.position.set(x, y, z); fxRoot.add(m); fx.push({ m, t: 0, life, r, kind: 'ring' });
+}
+function warn(x, z, r, time, color = 0xe8323f) {   // 紅圈預警：time 秒後爆
+  const g = new T.Group(), a = new T.Mesh(discGeo, basic(color, { transparent: true, opacity: .2, depthWrite: false })), b = new T.Mesh(ringGeo, basic(color, { transparent: true, opacity: .85, depthWrite: false })), c = new T.Mesh(discGeo, basic(color, { transparent: true, opacity: .35, depthWrite: false }));
+  g.add(a, b, c); g.position.set(x, .04, z); g.scale.setScalar(r); fxRoot.add(g);
+  const w = { m: g, inner: c, t: 0, life: time, kind: 'warn' }; fx.push(w); return w;
+}
+const sparkGeo = new T.BoxGeometry(.12, .12, .12), sparkMats = new Map();
+const sparkMat = c => { if (!sparkMats.has(c)) sparkMats.set(c, basic(c)); return sparkMats.get(c); };
+let sparkCount = 0;
+function sparks(x, y, z, color, n = 6, speed = 5) {
+  for (let i = 0; i < n && sparkCount < 160; i++) {
+    const m = new T.Mesh(sparkGeo, sparkMat(color)), a = Math.random() * 6.283, v = speed * rnd(.3, 1);
+    m.position.set(x, y, z); fxRoot.add(m); sparkCount++;
+    fx.push({ m, t: 0, life: rnd(.25, .5), kind: 'spark', v: [Math.cos(a) * v, rnd(1, 1 + speed * .7), Math.sin(a) * v] });
+  }
+}
+function bolt(a, b, color = 0x9fe8ff) {   // 電擊連鎖
+  const pts = [new T.Vector3(...a)];
+  for (let i = 1; i < 6; i++) { const k = i / 6; pts.push(new T.Vector3(a[0] + (b[0] - a[0]) * k + rnd(-.25, .25), a[1] + (b[1] - a[1]) * k + rnd(-.25, .25), a[2] + (b[2] - a[2]) * k + rnd(-.25, .25))); }
+  pts.push(new T.Vector3(...b));
+  const m = new T.Line(new T.BufferGeometry().setFromPoints(pts), new T.LineBasicMaterial({ color, transparent: true }));
+  fxRoot.add(m); fx.push({ m, t: 0, life: .16, kind: 'line' });
+}
+function stepFx(dt) {
+  for (let i = fx.length - 1; i >= 0; i--) {
+    const f = fx[i]; f.t += dt; const k = f.t / f.life;
+    if (f.kind === 'ring') { f.m.scale.setScalar(f.r * (.3 + .7 * Math.min(1, k * 1.6))); f.m.material.opacity = .9 * (1 - k); }
+    else if (f.kind === 'warn') { f.inner.scale.setScalar(Math.min(1, k)); }
+    else if (f.kind === 'spark') { f.v[1] -= 18 * dt; f.m.position.x += f.v[0] * dt; f.m.position.y = Math.max(.05, f.m.position.y + f.v[1] * dt); f.m.position.z += f.v[2] * dt; f.m.scale.setScalar(1 - k); }
+    else if (f.kind === 'line') f.m.material.opacity = 1 - k;
+    if (k >= 1) {
+      fxRoot.remove(f.m);
+      if (f.kind === 'spark') sparkCount--;
+      else f.m.traverse(o => { if (o.material && o.material !== shadowMat) o.material.dispose(); if (o.geometry && f.kind === 'line') o.geometry.dispose(); });
+      fx.splice(i, 1);
+    }
+  }
+}
+// 傷害數字（DOM）
+const nums = [], numLayer = $('nums'), v3 = new T.Vector3();
+function num(x, y, z, val, cls = '') {
+  if (nums.length > 36) { const o = nums.shift(); o.el.remove(); }
+  const el = document.createElement('b'); el.className = cls; el.textContent = typeof val === 'number' ? Math.round(val) : val; numLayer.append(el);
+  nums.push({ el, x: x + rnd(-.3, .3), y, z: z + rnd(-.3, .3), t: 0 });
+}
+function stepNums(dt) {
+  const w = innerWidth, h = innerHeight;
+  for (let i = nums.length - 1; i >= 0; i--) {
+    const n = nums[i]; n.t += dt;
+    if (n.t > .75) { n.el.remove(); nums.splice(i, 1); continue; }
+    v3.set(n.x, n.y + n.t * 1.4, n.z).project(camera);
+    if (v3.z > 1) { n.el.style.opacity = 0; continue; }
+    n.el.style.transform = `translate(${(v3.x * .5 + .5) * w}px,${(-v3.y * .5 + .5) * h}px) translate(-50%,-50%) scale(${n.t < .1 ? 1.3 : 1})`;
+    n.el.style.opacity = n.t > .5 ? (.75 - n.t) * 4 : 1;
+  }
+}
+let bannerT = 0;
+function banner(text, small = '', time = 2.2) { $('banner').innerHTML = text + (small ? `<small>${small}</small>` : ''); $('banner').classList.add('show'); bannerT = time; }
+
+// ───────── 怪物 ─────────
+const mobs = [];
+function spawnMob(kind, x, z, o = {}) {
+  const def = C.MOBS[kind], pc = C.pace(S.floor, S.t);
+  const look = def.model === 'mob' ? createMob(pick(def.files)) : createFurn(pick(def.files));
+  const elite = !!o.elite, mini = !!o.mini, boss = !!def.boss;
+  let hp = def.hp * pc.hpMul * (elite ? C.ELITE.hp : 1) * (mini ? 1.8 : 1);
+  if (boss) hp = def.hp * C.FLOORS[S.floor].hp * (S.floor === 2 ? 1.4 : 1);
+  const size = def.size * (elite ? C.ELITE.size : 1) * (mini ? 1.25 : 1);
+  look.root.scale.setScalar(size); look.root.position.set(x, 0, z);
+  const sh = blob(def.r * (elite || mini ? 1.5 : 1.15)); sh.position.set(x, .02, z);
+  scene.add(look.root, sh);
+  const m = { kind, def, look, sh, x, z, y: 0, vy: 0, kx: 0, kz: 0, hp, max: hp, r: def.r * (elite ? 1.35 : 1) * (mini ? 1.25 : 1), size, speed: def.speed * Math.min(1.3, 1 + S.t / 900) * rnd(.92, 1.08), dmg: def.dmg * pc.dmgMul * (elite ? C.ELITE.dmg : 1) * (mini ? 1.3 : 1),
+    elite, mini, boss, atk: rnd(.5, 1.5), wind: 0, warn: null, chargeT: 0, cdir: [0, 0], yaw: 0, ph: Math.random() * 6, flash: 0,
+    poison: 0, poisonT: 0, poisonDps: 0, burnT: 0, burnDps: 0, chill: 0, frozen: 0, stun: 0, orbitHit: 0, spikeHit: 0, dashHit: -1, crate: false, pattern: 0, patT: 3, phase: 1 };
+  if (elite || mini) { m.look.mats[0].emissive?.setHex(0x3a2600); }
+  for (const x of m.look.mats) x.transparent = true;
+  mobs.push(m);
+  return m;
+}
+function spawnCrate(x, z) {
+  const g = createCrate(); g.position.set(x, 0, z); scene.add(g);
+  const hp = 45 * (1 + S.floor);
+  mobs.push({ kind: 'crate', def: { name: '紙箱', xp: 2 }, look: { root: g, mats: [], body: g, lean: g, limbs: [] }, sh: null, x, z, y: 0, vy: 0, kx: 0, kz: 0, hp, max: hp, r: .6, size: .8, speed: 0, dmg: 0, crate: true, atk: 0, wind: 0, flash: 0, poison: 0, poisonT: 0, poisonDps: 0, burnT: 0, burnDps: 0, chill: 0, frozen: 0, stun: 0, orbitHit: 0, spikeHit: 0, dashHit: -1, ph: 0, yaw: 0 });
+}
+function removeMob(m) {
+  scene.remove(m.look.root); if (m.sh) scene.remove(m.sh);
+  if (m.warn) { m.warn.t = m.warn.life; m.warn = null; }
+  if (!m.crate) m.look.mats.forEach(x => x.dispose());
+  mobs.splice(mobs.indexOf(m), 1);
+}
+function freeSpot(minDist = 8) {
+  for (let i = 0; i < 30; i++) {
+    const x = rnd(-A + 2, A - 2), z = rnd(-A + 2, A - 2);
+    if (Math.hypot(x - P.x, z - P.z) < minDist) continue;
+    if (world.boxes.some(b => x > b.x0 - 1 && x < b.x1 + 1 && z > b.z0 - 1 && z < b.z1 + 1)) continue;
+    return [x, z];
+  }
+  return [0, 0];
+}
+function spawnTick(dt) {
+  const pc = C.pace(S.floor, S.t), f = C.FLOORS[S.floor];
+  let rate = pc.perSec * (S.boss ? .4 : 1) * (S.quest?.id === 'zone' ? .6 : 1);
+  if (S.bossDone) rate = 0;
+  S.spawnAcc += rate * dt;
+  const alive = mobs.filter(m => !m.crate).length;
+  while (S.spawnAcc >= 1) {
+    S.spawnAcc--;
+    if (alive >= pc.alive) { S.spawnAcc = 0; break; }
+    const table = { ...f.mobs, ...(pc.late ? f.late : {}) }, total = Object.values(table).reduce((a, b) => a + b, 0);
+    let r = Math.random() * total, kind = 'grunt';
+    for (const [k, w] of Object.entries(table)) { if ((r -= w) <= 0) { kind = k; break; } }
+    const doors = world.doors.filter(d => Math.hypot(d[0] - P.x, d[1] - P.z) > 9), d = pick(doors.length ? doors : world.doors);
+    spawnMob(kind, d[0] + rnd(-1, 1), d[1] + rnd(-1, 1), { elite: Math.random() < pc.eliteChance });
+  }
+}
+
+// ───────── 子彈 ─────────
+const bullets = [], shots = [];
+const boltGeo = new T.BoxGeometry(.13, .13, .8), bulletMats = new Map();
+const bulletMat = c => { if (!bulletMats.has(c)) bulletMats.set(c, basic(c)); return bulletMats.get(c); };
+const rocketGeo = new T.SphereGeometry(.2, 10, 8);
+const beamMesh = new T.Mesh(new T.CylinderGeometry(.07, .07, 1, 8, 1, true).rotateX(Math.PI / 2).translate(0, 0, .5), basic(0xff4fd8, { transparent: true, opacity: .85, depthWrite: false }));
+beamMesh.visible = false; scene.add(beamMesh);
+const beamCore = new T.Mesh(new T.CylinderGeometry(.025, .025, 1, 6, 1, true).rotateX(Math.PI / 2).translate(0, 0, .5), basic(0xffffff));
+beamMesh.add(beamCore);
+function fireBullet(from, dir, w, o) {
+  const kind = w.kind === 'rocket' ? 'rocket' : 'bolt';
+  const m = new T.Mesh(kind === 'rocket' ? rocketGeo : boltGeo, bulletMat(o.color ?? w.color));
+  m.position.set(...from); m.lookAt(from[0] + dir[0], from[1] + dir[1], from[2] + dir[2]); scene.add(m);
+  bullets.push({ m, x: from[0], y: from[1], z: from[2], d: dir, speed: w.speed, life: w.range / w.speed, dmg: o.dmg, pierce: o.pierce ?? 1, hit: new Set(), splash: w.splash ? w.splash * (o.splashMul || 1) : 0, homing: w.homing || 0, knock: w.knock || 0, elem: o.elem !== false, src: o.src || 'main' });
+}
+const enemyShotGeo = new T.IcosahedronGeometry(.22, 0), enemyShotMat = basic(0xffffff), spikeMat = basic(0x8fe08a), shotInk = basic(0x0b0807, { side: T.BackSide });
+function enemyShot(x, y, z, dx, dz, speed, dmg, spike = false) {
+  const m = new T.Mesh(enemyShotGeo, spike ? spikeMat : enemyShotMat), ink = new T.Mesh(enemyShotGeo, shotInk); ink.scale.setScalar(1.25); m.add(ink);
+  m.position.set(x, y, z); scene.add(m);
+  const l = Math.hypot(dx, dz) || 1;
+  shots.push({ m, x, y, z, vx: dx / l * speed, vz: dz / l * speed, life: 4, dmg });
+}
+
+// 瞄準：子彈大致水平飛（第三人稱競技場的打法），準心標在正前方 14 公尺、胸口高度的位置
+const ray = new T.Raycaster(), tmp = new T.Vector3(), gunTip = new T.Vector3(), farPt = new T.Vector3(), crossNdc = new T.Vector2();
+function aimPoint(range) {
+  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), aimY = P.y + .95;
+  farPt.set(P.x + fx * 14, aimY, P.z + fz * 14);
+  tmp.copy(farPt).project(camera); crossNdc.set(tmp.x, tmp.y);
+  const o = camera.position, d = farPt.clone().sub(o).normalize();
+  let best = null, bestScore = Infinity;
+  for (const m of mobs) {
+    const dist = Math.hypot(m.x - P.x, m.z - P.z); if (dist > range + m.r) continue;
+    const cy = m.crate ? .4 : m.size * .45;
+    tmp.set(m.x, cy, m.z);
+    const rel = tmp.clone().sub(o), t = rel.dot(d); if (t < 0) continue;
+    const off = rel.addScaledVector(d, -t).length();
+    if (off < m.r + .45 && t < bestScore && !blocked(P.x, P.z, m.x, m.z, world.boxes)) { bestScore = t; best = { m, p: [m.x, cy, m.z] }; }
+  }
+  if (best) return best;
+  // 自動瞄準：手機、自動射擊、大絕「鎖頭」時，準心附近的怪
+  const lock = S.buffs.lock > 0, lim = lock ? 9 : TOUCH ? .32 : S.auto ? .24 : 0;
+  if (lim) {
+    let score = Infinity;
+    for (const m of mobs) {
+      const dist = Math.hypot(m.x - P.x, m.z - P.z); if (dist > range) continue;
+      const cy = m.crate ? .4 : m.size * .45;
+      tmp.set(m.x, cy, m.z).project(camera);
+      if (tmp.z > 1 || (!lock && (Math.abs(tmp.x) > 1 || Math.abs(tmp.y) > 1))) continue;
+      const sc = lock ? dist : Math.hypot((tmp.x - crossNdc.x) * camera.aspect, tmp.y - crossNdc.y) + dist * .004;
+      if ((lock || sc < lim) && sc < score && !blocked(P.x, P.z, m.x, m.z, world.boxes)) { score = sc; best = { m, p: [m.x, cy, m.z] }; }
+    }
+    if (best) return best;
+  }
+  return { m: null, p: [P.x + fx * range, aimY, P.z + fz * range] };
+}
+function placeCross() {
+  const el = $('cross'); el.style.left = (crossNdc.x * .5 + .5) * 100 + '%'; el.style.top = (-crossNdc.y * .5 + .5) * 100 + '%';
+}
+function muzzle(g) { const mz = g.userData.muzzles?.[0] || [0, 0, -.5]; gunTip.set(mz[0], mz[1], mz[2]); g.localToWorld(gunTip); return [gunTip.x, gunTip.y, gunTip.z]; }
+function shootMain(dt) {
+  P.fireCd -= dt;
+  const w = C.WEAPONS[S.weapon], aim = aimPoint(w.range);
+  $('cross').classList.toggle('on', !!aim.m); placeCross();
+  const want = mouseDown || ((S.auto || TOUCH) && aim.m);
+  if (w.kind === 'beam') { beamMesh.visible = false; }
+  if (!want || P.spinT > 0) return;
+  if (P.fireCd > 0) return;
+  P.fireCd = 1 / ST.rate; P.kick = 1;
+  const from = muzzle(avatar.gun), dir = norm3(aim.p[0] - from[0], aim.p[1] - from[1], aim.p[2] - from[2]);
+  sfx.shot(S.weapon);
+  if (w.kind === 'beam') return beamFire(from, dir, w, ST.dmg * (1 + .2 * ST.multi), 'main');
+  const n = 1 + ST.multi, spread = w.kind === 'shotgun' ? 0 : .07;
+  for (let i = 0; i < n; i++) {
+    const off = (i - (n - 1) / 2) * spread;
+    if (w.kind === 'shotgun') {
+      for (let k = 0; k < w.pellets + ST.multi * 2; k++) fireBullet(from, rotY(dir, rnd(-w.cone, w.cone) / 2 + off, rnd(-.06, .06)), w, { dmg: ST.dmg, pierce: 1 + (S.up.lv.pierce || 0) });
+    } else fireBullet(from, rotY(dir, off + rnd(-1, 1) * (w.spread || 0), rnd(-1, 1) * (w.spread || 0) * .5), w, { dmg: ST.dmg, pierce: ST.pierce, color: S.up.evolved ? 0xffe066 : undefined });
+  }
+}
+function beamFire(from, dir, w, dmg, src) {
+  const len = w.range;
+  beamMesh.visible = true; beamMesh.position.set(...from); beamMesh.scale.set(1, 1, len); beamMesh.lookAt(from[0] + dir[0], from[1] + dir[1], from[2] + dir[2]);
+  for (const m of mobs.slice()) {
+    const dx = m.x - from[0], dz = m.z - from[2], t = dx * dir[0] + dz * dir[2], hl = Math.hypot(dir[0], dir[2]) || 1;
+    if (t < 0 || t / hl > len) continue;
+    const ox = dx - dir[0] * t / (hl * hl), oz = dz - dir[2] * t / (hl * hl);
+    if (Math.hypot(ox, oz) < m.r + .4) hit(m, dmg, { src, elem: true });
+  }
+}
+const norm3 = (x, y, z) => { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
+function rotY(d, a, up = 0) { const c = Math.cos(a), s = Math.sin(a); return norm3(d[0] * c + d[2] * s, d[1] + up, -d[0] * s + d[2] * c); }
+
+function stepBullets(dt) {
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    const b = bullets[i];
+    if (b.homing) {   // 滑鼠雙槍：往附近的怪偏
+      let best = null, bd = 9;
+      for (const m of mobs) { const d = Math.hypot(m.x - b.x, m.z - b.z); if (d < bd && !b.hit.has(m)) { bd = d; best = m; } }
+      if (best) { const want = norm3(best.x - b.x, best.size * .45 - b.y, best.z - b.z), k = Math.min(1, b.homing * dt); b.d = norm3(b.d[0] + (want[0] - b.d[0]) * k, b.d[1] + (want[1] - b.d[1]) * k, b.d[2] + (want[2] - b.d[2]) * k); }
+    }
+    const px = b.x, pz = b.z, step = b.speed * dt;
+    b.x += b.d[0] * step; b.y += b.d[1] * step; b.z += b.d[2] * step; b.life -= dt;
+    b.m.position.set(b.x, b.y, b.z); if (b.homing) b.m.lookAt(b.x + b.d[0], b.y + b.d[1], b.z + b.d[2]);
+    let dead = b.life <= 0 || b.y < .02 || Math.abs(b.x) > A + 1 || Math.abs(b.z) > A + 1;
+    if (!dead && blocked(px, pz, b.x, b.z, world.boxes)) dead = true;
+    if (!dead) for (const m of mobs) {
+      if (b.hit.has(m)) continue;
+      const top = m.crate ? 1 : m.size * 1.05 + .3; if (b.y > top + .2) continue;
+      if (segDist(px, pz, b.x, b.z, m.x, m.z) < m.r + .18) {
+        b.hit.add(m);
+        if (b.splash) { explode(b.x, b.z, b.splash, b.dmg, b.src); dead = true; break; }
+        if (b.knock && !m.boss) { const l = Math.hypot(b.d[0], b.d[2]) || 1; m.kx += b.d[0] / l * b.knock; m.kz += b.d[2] / l * b.knock; }
+        hit(m, b.dmg, { src: b.src, elem: b.elem });
+        if (--b.pierce <= 0) { dead = true; break; }
+      }
+    }
+    if (dead) { if (b.splash && b.hit.size === 0 && b.life > -1) explode(b.x, b.z, b.splash, b.dmg, b.src); scene.remove(b.m); bullets.splice(i, 1); }
+  }
+}
+function segDist(ax, az, bx, bz, px, pz) { const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz; let t = l2 ? ((px - ax) * dx + (pz - az) * dz) / l2 : 0; t = clamp(t, 0, 1); return Math.hypot(ax + dx * t - px, az + dz * t - pz); }
+function explode(x, z, r, dmg, src = 'main', o = {}) {
+  ring(x, z, r, o.color ?? 0xffb14a, .4); sparks(x, .5, z, o.color ?? 0xffb14a, 10, 7); sfx.boom();
+  for (const m of mobs.slice()) { const d = Math.hypot(m.x - x, m.z - z); if (d < r + m.r) { hit(m, dmg * (d < r * .5 ? 1 : .7), { src, elem: o.elem ?? true }); if (o.stun) m.stun = Math.max(m.stun, m.boss ? o.stun * .4 : o.stun); if (o.push && !m.boss) { const l = d || 1; m.kx += (m.x - x) / l * o.push; m.kz += (m.z - z) / l * o.push; } } }
+}
+
+// ───────── 傷害與元素 ─────────
+function hit(m, dmg, o = {}) {
+  if (!mobs.includes(m)) return;
+  let crit = false;
+  if (o.src !== 'dot' && Math.random() < ST.crit) { dmg *= 2; crit = true; }
+  if (m.frozen > 0) dmg *= 1.25;
+  m.hp -= dmg; m.flash = .08;
+  if (o.src !== 'dot') { num(m.x, (m.crate ? .8 : m.size) + .3, m.z, dmg, crit ? 'crit' : ''); sfx.hit(); }
+  else { m.dotAcc = (m.dotAcc || 0) + dmg; if (S.real > (m.dotAt || 0)) { m.dotAt = S.real + .45; num(m.x, m.size + .2, m.z, m.dotAcc, 'dot'); m.dotAcc = 0; } }
+  const L = S.up.lv;
+  if (o.elem && !m.crate) {
+    if (L.poison) { m.poison = Math.min(5, m.poison + 1); m.poisonT = 3; m.poisonDps = Math.max(m.poisonDps, ST.dmg * .15 * L.poison); }
+    if (L.fire && Math.random() < .15 + .07 * L.fire) { m.burnT = 2.5; m.burnDps = Math.max(m.burnDps, ST.dmg * .35 * L.fire); }
+    if (L.ice) { m.chill += .07 * L.ice; if (m.chill >= 1) { m.chill = 0; m.frozen = m.boss ? .6 : 1.6; sparks(m.x, m.size * .5, m.z, 0x9fe8ff, 6, 3); } }
+    if (L.shock && o.src !== 'chain' && Math.random() < .12 + .06 * L.shock) {
+      const n = 2 + Math.floor(L.shock / 2), near = mobs.filter(x => x !== m && !x.crate && Math.hypot(x.x - m.x, x.z - m.z) < 6).sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z)).slice(0, n);
+      let from = [m.x, m.size * .5, m.z];
+      for (const x of near) { const to = [x.x, x.size * .5, x.z]; bolt(from, to); from = to; hit(x, dmg * .6, { src: 'chain', elem: false }); }
+    }
+  }
+  if (m.hp <= 0) kill(m);
+}
+function kill(m) {
+  if (!mobs.includes(m)) return;
+  const xp = m.def.xp * (m.elite ? C.ELITE.xp : 1) * (m.mini ? 3 : 1);
+  dropOrbs(m.x, m.z, xp);
+  sparks(m.x, m.size * .5, m.z, m.boss ? 0xffd166 : 0xffffff, m.boss ? 30 : 7, m.boss ? 9 : 5);
+  if (m.burnT > 0 && !m.crate) for (const x of mobs) if (x !== m && Math.hypot(x.x - m.x, x.z - m.z) < 2.6) { x.burnT = 2.5; x.burnDps = Math.max(x.burnDps, m.burnDps * .8); }
+  if (m.crate) { questProgress('crates'); removeMob(m); return; }
+  sfx.kill();
+  S.kills++; P.ult = Math.min(C.PLAYER.ultMax, P.ult + C.PLAYER.ultPerKill * (m.elite ? 5 : 1) * (m.boss ? 0 : 1));
+  if (m.elite) S.elites++;
+  if (m.mini) { S.minis++; banner('小魔王倒下了！', '掉了一大堆經驗', 2); }
+  if (m.boss) bossDown(m);
+  removeMob(m);
+}
+
+// ───────── 光球（經驗）─────────
+const ORB_MAX = 700, orbGeo = new T.OctahedronGeometry(.17), orbMesh = new T.InstancedMesh(orbGeo, basic(0x5fe08a), ORB_MAX);
+orbMesh.count = 0; orbMesh.frustumCulled = false; scene.add(orbMesh);
+const bigOrbMesh = new T.InstancedMesh(new T.OctahedronGeometry(.3), basic(0xffd166), 80); bigOrbMesh.count = 0; bigOrbMesh.frustumCulled = false; scene.add(bigOrbMesh);
+const orbs = [], mtx = new T.Matrix4(), q4 = new T.Quaternion(), s4 = new T.Vector3(1, 1, 1);
+function dropOrbs(x, z, xp) {
+  let left = xp;
+  while (left > 0) {
+    const big = left >= 10, v = big ? 10 : Math.min(left, left >= 3 ? 3 : 1);
+    left -= v;
+    if (orbs.length >= ORB_MAX) { const o = orbs[Math.random() * orbs.length | 0]; o.v += v; continue; }
+    const a = Math.random() * 6.283, r = xp > 3 ? rnd(.3, 2) : rnd(0, .5);
+    orbs.push({ x: x + Math.cos(a) * r, z: z + Math.sin(a) * r, y: .4, v, big, chase: false, sp: 0, ph: Math.random() * 6 });
+  }
+}
+function stepOrbs(dt) {
+  let n = 0, nb = 0; const t = S.real;
+  for (let i = orbs.length - 1; i >= 0; i--) {
+    const o = orbs[i], dx = P.x - o.x, dz = P.z - o.z, d = Math.hypot(dx, dz);
+    if (!o.chase && d < ST.magnet) o.chase = true;
+    if (o.chase) { o.sp = Math.min(22, o.sp + 40 * dt); const k = Math.min(d, o.sp * dt) / (d || 1); o.x += dx * k; o.z += dz * k; }
+    if (d < .7) { gainXp(o.v); orbs.splice(i, 1); continue; }
+  }
+  for (const o of orbs) {
+    const y = .35 + Math.sin(t * 3 + o.ph) * .1;
+    q4.setFromAxisAngle(T.Object3D.DEFAULT_UP, t * 2 + o.ph); mtx.compose(tmp.set(o.x, y, o.z), q4, s4);
+    if (o.big && nb < 80) bigOrbMesh.setMatrixAt(nb++, mtx); else if (n < ORB_MAX) orbMesh.setMatrixAt(n++, mtx);
+  }
+  orbMesh.count = n; bigOrbMesh.count = nb; orbMesh.instanceMatrix.needsUpdate = true; bigOrbMesh.instanceMatrix.needsUpdate = true;
+}
+let xpBlink = 0;
+function gainXp(v) {
+  S.xp += v * ST.xpMul; xpBlink = .1;
+  while (S.xp >= C.xpNeed(S.lv)) { S.xp -= C.xpNeed(S.lv); S.lv++; S.pending++; }
+}
+
+// ───────── 升級 ─────────
+let offer = null;
+function openLevelUp() {
+  S.mode = 'levelup'; keys.clear(); mouseDown = false;
+  if (document.pointerLockElement) document.exitPointerLock();
+  offer = C.rollUpgrades(S.up); bannerT = 0; $('banner').classList.remove('show');
+  sfx.wave();
+  ui.levelUp(offer, S.up, S.lv, S.rerolls);
+}
+function reroll() { if (S.rerolls <= 0) return; S.rerolls--; offer = C.rollUpgrades(S.up); ui.levelUp(offer, S.up, S.lv, S.rerolls); }
+function pickUpgrade(id) {
+  if (!S || S.mode !== 'levelup') return;
+  S.pending--;
+  if (id === 'heal') P.hp = Math.min(P.max, P.hp + P.max * .3);
+  else if (id.startsWith('side:')) { const w = id.slice(5); S.up.sides[w] = (S.up.sides[w] || 0) + 1; addSideGun(w); }
+  else {
+    S.up.lv[id] = (S.up.lv[id] || 0) + 1;
+    if (id === 'hp') { const old = P.max; ST = stats(); P.max = ST.max; P.hp = Math.min(P.max, P.hp + (P.max - old) + P.max * .2); }
+    if (id === 'spikes') avatar.chair.spikes.visible = true;
+    if (id === 'orbit') buildOrbit();
+    if (id === 'drone') buildDrones();
+  }
+  if (C.canEvolve(S.up)) { S.up.evolved = true; setMainGun(S.weapon, 3); banner(C.WEAPONS[S.weapon].name + ' 進化！', '傷害 ×1.6、多一發、射速再提高', 3); sfx.clear(); }
+  ST = stats(); P.max = ST.max; P.hp = Math.min(P.hp, P.max);
+  if (S.pending > 0) { offer = C.rollUpgrades(S.up); ui.levelUp(offer, S.up, S.lv, S.rerolls); }
+  else { ui.closeLevelUp(); S.mode = 'play'; }
+}
+
+// ───────── 環繞物：訂書針、無人機、砲台 ─────────
+let staples = [], drones = [], turrets = [];
+function buildOrbit() { staples.forEach(s => scene.remove(s)); staples = []; for (let i = 0; i < (S.up.lv.orbit || 0) + 1; i++) { const s = createStaple(); scene.add(s); staples.push(s); } }
+function buildDrones() { drones.forEach(d => scene.remove(d.m)); drones = []; const n = (S.up.lv.drone || 0) >= 3 ? 2 : 1; for (let i = 0; i < n; i++) { const m = createDrone(); scene.add(m); drones.push({ m, cd: i * .25, x: P.x, z: P.z }); } }
+function placeTurret(x, z, life, mul = 1) { const m = createTurret(); m.position.set(x, 0, z); scene.add(m); turrets.push({ m, x, z, life, cd: 0, mul }); ring(x, z, 1.4, 0x6fb2ff, .4); }
+function nearest(x, z, range) { let best = null, bd = range; for (const m of mobs) { const d = Math.hypot(m.x - x, m.z - z); if (d < bd && !blocked(x, z, m.x, m.z, world.boxes)) { bd = d; best = m; } } return best; }
+function stepHelpers(dt) {
+  const L = S.up.lv;
+  if (L.orbit) {
+    const n = staples.length, r = 2.4, sp = 3.2;
+    staples.forEach((s, i) => { const a = S.real * sp + i / n * 6.283; s.position.set(P.x + Math.cos(a) * r, .7 + P.y, P.z + Math.sin(a) * r); s.rotation.y = -a; });
+    for (const m of mobs) {
+      if (m.orbitHit > S.real) continue;
+      for (const s of staples) if (Math.hypot(m.x - s.position.x, m.z - s.position.z) < m.r + .45) { hit(m, 16 * Math.sqrt(L.orbit) * ST.power, { src: 'orbit', elem: false }); m.orbitHit = S.real + .35; break; }
+    }
+  }
+  if (L.drone) drones.forEach((d, i) => {
+    const a = S.real * 1.3 + i * 3.14, tx = P.x + Math.cos(a) * 1.4, tz = P.z + Math.sin(a) * 1.4;
+    d.x += (tx - d.x) * Math.min(1, dt * 5); d.z += (tz - d.z) * Math.min(1, dt * 5);
+    d.m.position.set(d.x, 2.3 + P.y + Math.sin(S.real * 4 + i) * .1, d.z);
+    d.cd -= dt;
+    const tgt = nearest(d.x, d.z, 15);
+    if (tgt) { d.m.rotation.y = Math.atan2(tgt.x - d.x, tgt.z - d.z); if (d.cd <= 0) { d.cd = .55 - .05 * L.drone; const from = [d.x, d.m.position.y - .1, d.z]; fireBullet(from, norm3(tgt.x - d.x, tgt.size * .45 - from[1], tgt.z - d.z), { speed: 50, range: 18 }, { dmg: 9 * (1 + .35 * L.drone) * ST.power, color: 0x5fe08a, src: 'drone' }); } }
+  });
+  if (L.turret) { S.turretT -= dt; if (S.turretT <= 0) { S.turretT = Math.max(5, 12 - L.turret * 1.5); placeTurret(P.x + rnd(-1.5, 1.5), P.z + rnd(-1.5, 1.5), 9, 1); } }
+  for (let i = turrets.length - 1; i >= 0; i--) {
+    const t = turrets[i]; t.life -= dt; t.cd -= dt;
+    if (t.life <= 0) { scene.remove(t.m); turrets.splice(i, 1); continue; }
+    const tgt = nearest(t.x, t.z, 17);
+    if (tgt) { t.m.rotation.y = Math.atan2(tgt.x - t.x, tgt.z - t.z); if (t.cd <= 0) { t.cd = .25; const from = [t.x, .86, t.z]; fireBullet(from, norm3(tgt.x - t.x, tgt.size * .45 - .86, tgt.z - t.z), { speed: 45, range: 18 }, { dmg: 8 * (1 + .3 * (L.turret || 0)) * ST.power * ST.turret * t.mul, color: 0x6fb2ff, src: 'turret' }); } }
+  }
+  // 副武器：自動打最近的怪
+  for (const [id, lv] of Object.entries(S.up.sides)) {
+    const w = C.WEAPONS[id], g = avatar.sides[id]; if (!g) continue;
+    g.userData.cd = (g.userData.cd || 0) - dt;
+    const tgt = nearest(P.x, P.z, w.range * .9); if (!tgt) continue;
+    const wp = new T.Vector3(); g.getWorldPosition(wp);
+    const want = Math.atan2(tgt.x - wp.x, tgt.z - wp.z) - avatar.chair.top.rotation.y - avatar.group.rotation.y;
+    g.rotation.y = want + Math.PI;
+    if (g.userData.cd > 0) continue;
+    g.userData.cd = 1 / (w.rate * .8);
+    const dmg = w.dmg * C.SIDE_MUL * (1 + C.SIDE_LV * (lv - 1)) * ST.power, from = muzzle(g), dir = norm3(tgt.x - from[0], tgt.size * .45 - from[1], tgt.z - from[2]);
+    if (w.kind === 'beam') { for (const m of mobs.slice()) if (segDist(from[0], from[2], from[0] + dir[0] * w.range, from[2] + dir[2] * w.range, m.x, m.z) < m.r + .3) hit(m, dmg, { src: 'side', elem: true }); bolt(from, [from[0] + dir[0] * w.range * .8, from[1], from[2] + dir[2] * w.range * .8], w.color); continue; }
+    if (w.kind === 'shotgun') { for (let k = 0; k < w.pellets; k++) fireBullet(from, rotY(dir, rnd(-w.cone, w.cone) / 2), w, { dmg, src: 'side' }); continue; }
+    fireBullet(from, dir, w, { dmg, pierce: w.pierce || 1, src: 'side' });
+  }
+  // 尖刺椅背：碰到就痛
+  if (L.spikes) for (const m of mobs) { if (m.spikeHit > S.real) continue; if (Math.hypot(m.x - P.x, m.z - P.z) < m.r + C.PLAYER.radius + .3) { hit(m, 25 * L.spikes * ST.power * .5, { src: 'spike', elem: false }); m.spikeHit = S.real + .5; } }
+  // 公文夾護盾
+  if (L.shield) { S.shieldT -= dt; if (S.shieldT <= 0) { S.shieldT = 12 - L.shield; P.shield = Math.min(P.max * .6, P.shield + (10 + 6 * L.shield) * (1 + S.floor * .5)); } }
+}
+
+// ───────── 椅子動作 ─────────
+function jump() { if (P.onGround && P.rocketT <= 0) { P.vy = C.PLAYER.jump; P.onGround = false; sfx.skill(); } }
+function dash() {
+  if (P.dashCd > 0 || P.rocketT > 0) return;
+  let mx = 0, mz = 0; const inp = moveInput(); mx = inp[0]; mz = inp[1];
+  if (!mx && !mz) { mx = Math.sin(P.yaw); mz = Math.cos(P.yaw); }
+  const l = Math.hypot(mx, mz); P.vx = mx / l * C.PLAYER.dash; P.vz = mz / l * C.PLAYER.dash;
+  P.dashT = C.PLAYER.dashTime; P.iframe = Math.max(P.iframe, C.PLAYER.iframe); P.dashCd = ST.dashCd; P.dashId = (P.dashId || 0) + 1;
+  ring(P.x, P.z, 1.2, 0xffffff, .3); sfx.skill();
+}
+function chairSkill() {
+  if (P.skillCd > 0) return;
+  P.skillCd = ST.skillCd; sfx.skill();
+  if (S.skill === 'spin') { P.spinT = 2; ring(P.x, P.z, 3.5, 0xffd166, .5); }
+  else if (S.skill === 'rocket') { P.rocketT = .8; P.iframe = Math.max(P.iframe, .9); P.vx = Math.sin(P.yaw) * 17; P.vz = Math.cos(P.yaw) * 17; }
+  else { P.vy = 10.5; P.onGround = false; P.slam = true; }
+}
+function ultimate() {
+  if (P.ult < C.PLAYER.ultMax) return;
+  P.ult = 0; sfx.clear(); const name = C.CHARS[S.char].ult.n;
+  banner(name + '！', C.CHARS[S.char].ult.d, 1.6);
+  const pw = ST.skillDmg;
+  if (S.char === 'Noise') S.buffs.frenzy = 8;
+  else if (S.char === 'Machi') { explode(P.x, P.z, 8, 260 * pw, 'ult', { stun: 2, color: 0x3fa7ff, push: 6, elem: false }); P.shield = Math.min(P.max * .6, P.shield + P.max * .2); }
+  else if (S.char === 'Anna') S.buffs.lock = 7;
+  else if (S.char === 'Amber') { P.hp = P.max; P.shield = Math.max(P.shield, P.max * .6); ring(P.x, P.z, 3, 0x5fe08a, .6); }
+  else if (S.char === 'Leona') { for (const m of mobs) m.stun = Math.max(m.stun, m.boss ? 1.2 : 2.5); P.shield = Math.min(P.max * .6, P.shield + P.max * .4); ring(P.x, P.z, 20, 0xc78bff, .9); }
+  else { placeTurret(P.x + 1.5, P.z, 12, 3); placeTurret(P.x - 1.5, P.z, 12, 3); }
+  ST = stats();
+}
+
+// ───────── 玩家移動、受傷 ─────────
+function moveInput() {
+  let f = 0, s = 0;
+  if (keys.has('w') || keys.has('arrowup')) f++; if (keys.has('s') || keys.has('arrowdown')) f--;
+  if (keys.has('d') || keys.has('arrowright')) s++; if (keys.has('a') || keys.has('arrowleft')) s--;
+  if (joy.id !== null) { f = -joy.dy; s = joy.dx; }
+  const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; }
+  if (DEBUG && window.TPS?.bot) {   // 自動玩家：遠離怪群、繞圈、去撿光球
+    let ax = 0, az = 0;
+    for (const m of mobs) { const dx = P.x - m.x, dz = P.z - m.z, d2 = dx * dx + dz * dz + .1; if (d2 < 64) { ax += dx / d2; az += dz / d2; } }
+    const o = orbs.reduce((b, x) => { const d = Math.hypot(x.x - P.x, x.z - P.z); return d < b.d ? { d, x } : b; }, { d: 12, x: null }).x;
+    let vx = ax * 6 + (-P.z) * .03 + (o ? (o.x - P.x) * .08 : 0), vz = az * 6 + P.x * .03 + (o ? (o.z - P.z) * .08 : 0);
+    vx -= P.x * .02; vz -= P.z * .02;
+    const L = Math.hypot(vx, vz) || 1; return [vx / L, vz / L];
+  }
+  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), rx = -Math.cos(P.yaw), rz = Math.sin(P.yaw);
+  return [fx * f + rx * s, fz * f + rz * s];
+}
+function stepPlayer(dt) {
+  const [mx, mz] = moveInput();
+  if (P.dashT > 0) P.dashT -= dt;
+  else if (P.rocketT > 0) {
+    P.rocketT -= dt; P.vx = Math.sin(P.yaw) * 17; P.vz = Math.cos(P.yaw) * 17;
+    if (S.real % .05 < dt) sparks(P.x - Math.sin(P.yaw), .5, P.z - Math.cos(P.yaw), 0xff8a3d, 2, 2);
+    const hitM = mobs.find(m => Math.hypot(m.x - P.x, m.z - P.z) < m.r + .9);
+    if (hitM || P.rocketT <= 0) { P.rocketT = 0; explode(P.x + Math.sin(P.yaw), P.z + Math.cos(P.yaw), 4.2, 170 * ST.skillDmg, 'skill', { push: 8, elem: false }); P.vx *= .2; P.vz *= .2; }
+  } else {
+    const sp = ST.speed * (P.spinT > 0 ? .8 : 1);
+    P.vx += mx * C.PLAYER.accel * dt; P.vz += mz * C.PLAYER.accel * dt;
+    const drag = Math.exp(-C.PLAYER.drag * dt * (mx || mz ? 1 : 1.5)); P.vx *= drag; P.vz *= drag;
+    const v = Math.hypot(P.vx, P.vz); if (v > sp) { P.vx *= sp / v; P.vz *= sp / v; }
+  }
+  const [nx, nz] = collide(P.x + P.vx * dt, P.z + P.vz * dt, C.PLAYER.radius, world.boxes, P.y);
+  if (Math.abs(nx - (P.x + P.vx * dt)) > 1e-4) P.vx *= .3; if (Math.abs(nz - (P.z + P.vz * dt)) > 1e-4) P.vz *= .3;
+  P.x = nx; P.z = nz;
+  // 跳躍、砸地
+  if (!P.onGround) {
+    P.vy -= C.PLAYER.gravity * (P.slam && P.vy < 0 ? 2.4 : 1) * dt; P.y += P.vy * dt;
+    if (P.y <= 0) {
+      P.y = 0; P.vy = 0; P.onGround = true;
+      if (P.slam) { P.slam = false; explode(P.x, P.z, 6.5, 150 * ST.skillDmg, 'skill', { stun: 1.5, color: 0xffd166, push: 5, elem: false }); ring(P.x, P.z, 7.5, 0xffffff, .5); }
+    }
+  }
+  // 旋轉攻擊
+  if (P.spinT > 0) {
+    P.spinT -= dt;
+    for (const m of mobs.slice()) { const d = Math.hypot(m.x - P.x, m.z - P.z); if (d < 3.5 + m.r) { hit(m, 60 * ST.skillDmg * dt, { src: 'dot', elem: false }); if (!m.boss && d > .1) { m.kx += (m.x - P.x) / d * 10 * dt; m.kz += (m.z - P.z) / d * 10 * dt; } } }
+  }
+  // 衝刺穿過的尖刺傷害
+  if (P.dashT > 0 && S.up.lv.spikes) for (const m of mobs) if (m.dashHit !== P.dashId && Math.hypot(m.x - P.x, m.z - P.z) < m.r + 1) { m.dashHit = P.dashId; hit(m, 40 * S.up.lv.spikes * ST.power * .5, { src: 'spike', elem: false }); }
+  P.iframe -= dt; P.dashCd -= dt; P.skillCd -= dt; P.hurtT -= dt; P.kick = Math.max(0, P.kick - dt * 8);
+  if (P.hurtT < -3) P.hp = Math.min(P.max, P.hp + ST.regen * dt);
+  for (const k of Object.keys(S.buffs)) S.buffs[k] = Math.max(0, S.buffs[k] - dt);
+}
+function hurtPlayer(dmg, x, z) {
+  if (P.iframe > 0 || P.dead || DEBUG && window.TPS?.god) return;
+  if (P.spinT > 0) dmg *= .5;
+  if (P.shield > 0) { const a = Math.min(P.shield, dmg); P.shield -= a; dmg -= a; }
+  P.hp -= dmg; P.hurtT = 0; P.iframe = .25;
+  if (dmg > 0) { num(P.x, 1.8, P.z, dmg, 'me'); sfx.hurt(); $('hurt').style.opacity = .9; setTimeout(() => $('hurt').style.opacity = 0, 160); }
+  if (x !== undefined) { const d = Math.hypot(P.x - x, P.z - z) || 1; P.vx += (P.x - x) / d * 5; P.vz += (P.z - z) / d * 5; }
+  if (P.hp <= 0) {
+    if (S.revive) { S.revive = false; P.hp = P.max * .5; P.iframe = 2; explode(P.x, P.z, 6, 0, 'ult', { push: 12, elem: false }); banner('代理人上場！', '復活一次', 2); return; }
+    P.dead = true; sfx.die(); setTimeout(() => endRun(false), 900);
+  }
+}
+
+// ───────── 怪物 AI ─────────
+function stepMobs(dt) {
+  const pr = C.PLAYER.radius;
+  for (const m of mobs.slice()) {
+    if (!mobs.includes(m)) continue;
+    // 持續傷害
+    if (m.poisonT > 0) { m.poisonT -= dt; hit(m, m.poison * m.poisonDps * dt, { src: 'dot' }); if (m.poisonT <= 0) m.poison = 0; if (!mobs.includes(m)) continue; }
+    if (m.burnT > 0) { m.burnT -= dt; hit(m, m.burnDps * dt, { src: 'dot' }); if (!mobs.includes(m)) continue; }
+    m.flash -= dt; m.stun -= dt; m.frozen -= dt; m.chill = Math.max(0, m.chill - dt * .12);
+    const look = m.look;
+    if (m.crate) { look.root.rotation.y += dt * .3; continue; }
+    const dx = P.x - m.x, dz = P.z - m.z, dist = Math.hypot(dx, dz) || 1, still = m.stun > 0 || m.frozen > 0;
+    const slow = 1 - Math.min(.6, m.chill * .6);
+    let vx = 0, vz = 0;
+    if (!still) {
+      const ai = m.def.ai;
+      if (ai === 'boss') bossAI(m, dt, dist, dx, dz);
+      else if (ai === 'range') {
+        const want = m.def.range * .7;
+        if (dist > want + 1) { vx = dx / dist; vz = dz / dist; } else if (dist < want - 2) { vx = -dx / dist * .6; vz = -dz / dist * .6; }
+        m.atk -= dt;
+        if (m.atk <= 0 && dist < m.def.range + 2 && !blocked(m.x, m.z, P.x, P.z, world.boxes)) { m.atk = rnd(2.2, 3); const lead = .25; enemyShot(m.x, m.size * .6, m.z, dx + P.vx * lead, dz + P.vz * lead, m.kind === 'cactus' ? 13 : 11, m.dmg, m.kind === 'cactus'); }
+      } else if (ai === 'charge') {
+        if (m.chargeT > 0) { m.chargeT -= dt; vx = m.cdir[0] * 3.4; vz = m.cdir[1] * 3.4; if (dist < m.r + pr + .3 && !m.chargeHit) { m.chargeHit = true; hurtPlayer(m.dmg * 1.4, m.x, m.z); } }
+        else if (m.wind > 0) { m.wind -= dt; if (m.wind <= 0) { m.chargeT = .6; m.chargeHit = false; m.cdir = [dx / dist, dz / dist]; if (m.warn) { m.warn.t = m.warn.life; m.warn = null; } } }
+        else { vx = dx / dist; vz = dz / dist; m.atk -= dt; if (m.atk <= 0 && dist < 8) { m.wind = .7; m.atk = 3; m.warn = warn(m.x + dx / dist * 3, m.z + dz / dist * 3, 1.2, .7); } }
+      } else {   // chase／tank：靠近後蓄力近戰
+        const reach = m.r + pr + (m.def.ai === 'tank' ? 1 : .55);
+        if (m.wind > 0) {
+          m.wind -= dt;
+          if (m.wind <= 0) {
+            if (m.warn) { m.warn.t = m.warn.life; m.warn = null; }
+            const area = m.def.ai === 'tank' ? 2.2 * m.size / m.def.size : reach + .4;
+            if (Math.hypot(P.x - m.wx, P.z - m.wz) < area && P.y < 1.1) hurtPlayer(m.dmg, m.x, m.z);
+            if (m.def.ai === 'tank') ring(m.wx, m.wz, area, 0xe8323f, .3);
+          }
+        } else {
+          if (dist > reach * .8) { vx = dx / dist; vz = dz / dist; }
+          m.atk -= dt;
+          if (m.atk <= 0 && dist < reach) {
+            m.atk = m.def.ai === 'tank' ? 2 : 1.2; m.wind = C.WINDUP * (m.def.ai === 'tank' ? 1.5 : 1);
+            const area = m.def.ai === 'tank' ? 2.2 * m.size / m.def.size : reach + .4;
+            m.wx = m.def.ai === 'tank' ? m.x + dx / dist * 1.2 : m.x; m.wz = m.def.ai === 'tank' ? m.z + dz / dist * 1.2 : m.z;
+            m.warn = warn(m.wx, m.wz, m.def.ai === 'tank' ? area : .9, m.wind);
+          }
+        }
+      }
+    }
+    const sp = m.speed * slow * (m.wind > 0 && m.def.ai !== 'charge' ? .15 : 1);
+    m.kx *= Math.exp(-dt * 6); m.kz *= Math.exp(-dt * 6);
+    let nx = m.x + (vx * sp + m.kx) * dt, nz = m.z + (vz * sp + m.kz) * dt;
+    [nx, nz] = collide(nx, nz, m.r, world.boxes);
+    m.x = nx; m.z = nz;
+    if (m.warn && m.def.ai !== 'charge' && m.def.ai !== 'tank') m.warn.m.position.set(m.x, .04, m.z);
+    // 動畫
+    const moving = (vx || vz) && !still;
+    if (moving) m.yaw += wrap(Math.atan2(vx, vz) - m.yaw) * Math.min(1, dt * 10);
+    else if (!still) m.yaw += wrap(Math.atan2(dx, dz) - m.yaw) * Math.min(1, dt * 6);
+    m.ph += dt * (moving ? 9 * slow : 2);
+    const step = Math.sin(m.ph);
+    look.root.position.set(m.x, look.float ? (.06 + Math.sin(m.ph * .5) * .04) * m.size : Math.abs(step) * .05 * m.size, m.z);
+    look.body.rotation.set(moving && look.float ? .12 : 0, m.yaw, moving ? step * .07 : 0);
+    look.limbs.forEach((leg, i) => { if (leg) leg.rotation.x = moving ? step * (i ? -.75 : .75) : 0; });
+    const winding = m.wind > 0;
+    look.root.scale.setScalar(m.size * (winding ? 1 + .08 * Math.sin(S.real * 40) : 1));
+    if (m.sh) m.sh.position.set(m.x, .02, m.z);
+    // 擋在鏡頭和玩家中間的怪變半透明
+    const cx = camera.position.x, cz = camera.position.z, px = P.x - cx, pz = P.z - cz, pl = Math.hypot(px, pz) || 1, t = ((m.x - cx) * px + (m.z - cz) * pz) / pl;
+    const fade = t > 0 && t < pl - .3 && Math.abs((m.x - cx) * pz - (m.z - cz) * px) / pl < m.r + .9 ? .35 : 1;
+    for (const x of look.mats) x.opacity += (fade - x.opacity) * Math.min(1, dt * 12);
+    const mat = look.mats[0];
+    if (mat.color) mat.color.setHex(m.flash > 0 ? 0xffb0a8 : m.frozen > 0 ? 0x9fe8ff : m.stun > 0 ? 0xffe28a : m.poison > 0 ? 0xc6ff9e : m.burnT > 0 ? 0xffb070 : m.chill > .3 ? 0xc8eeff : 0xffffff);
+    if (mat.emissive) mat.emissive.setHex(m.flash > 0 ? 0x8a1a10 : winding ? 0x5a0008 : (m.elite || m.mini) ? 0x3a2600 : 0);
+  }
+  // 互相推開
+  for (let i = 0; i < mobs.length; i++) for (let j = i + 1; j < mobs.length; j++) {
+    const a = mobs[i], b = mobs[j]; if (a.crate && b.crate) continue;
+    const dx = b.x - a.x, dz = b.z - a.z, r = a.r + b.r, d2 = dx * dx + dz * dz;
+    if (d2 < r * r && d2 > 1e-6) { const d = Math.sqrt(d2), k = (r - d) / d * .5; const wa = a.boss || a.crate ? 0 : b.boss || b.crate ? 1 : .5, wb = 1 - wa; a.x -= dx * k * wa * 2; a.z -= dz * k * wa * 2; b.x += dx * k * wb * 2; b.z += dz * k * wb * 2; }
+  }
+  // 敵方子彈
+  for (let i = shots.length - 1; i >= 0; i--) {
+    const s = shots[i]; s.x += s.vx * dt; s.z += s.vz * dt; s.life -= dt; s.m.position.set(s.x, s.y, s.z); s.m.rotation.x += dt * 6;
+    let dead = s.life <= 0 || Math.abs(s.x) > A || Math.abs(s.z) > A || blocked(s.x - s.vx * dt, s.z - s.vz * dt, s.x, s.z, world.boxes);
+    if (!dead && Math.hypot(s.x - P.x, s.z - P.z) < .75 && P.y < 1.2) { hurtPlayer(s.dmg); dead = true; }
+    if (!dead && P.spinT > 0 && Math.hypot(s.x - P.x, s.z - P.z) < 3) { dead = true; sparks(s.x, s.y, s.z, 0xffffff, 3, 3); }
+    if (dead) { scene.remove(s.m); shots.splice(i, 1); }
+  }
+}
+
+// ───────── 魔王 ─────────
+function spawnBoss() {
+  const f = C.FLOORS[S.floor], [x, z] = [0, -A + 3];
+  const m = spawnMob(f.boss, x, z, {}); S.boss = m; m.patT = 3;
+  $('bossbar').hidden = false; $('bossName').textContent = C.MOBS[f.boss].name + (S.floor === 2 ? '・最終形態' : '');
+  banner('魔王登場！', C.MOBS[f.boss].name, 2.5); sfx.boss();
+  ring(x, z, 6, 0xe8323f, .8);
+}
+function bossAI(m, dt, dist, dx, dz) {
+  const phases = C.FLOORS[S.floor].bossPhases || 2, ratio = m.hp / m.max;
+  const ph = ratio < 1 / 3 && phases >= 3 ? 3 : ratio < .55 ? 2 : 1;
+  if (ph > m.phase) { m.phase = ph; banner(ph === 2 ? '魔王生氣了！' : '魔王暴走了！', '攻擊更快、更兇', 2); for (let i = 0; i < 4 + ph * 2; i++) { const a = i / (4 + ph * 2) * 6.283; spawnMob('grunt', m.x + Math.cos(a) * 3, m.z + Math.sin(a) * 3, {}); } }
+  const fast = 1 + (m.phase - 1) * .35;
+  // 慢慢逼近
+  if (m.chargeT > 0) {
+    m.chargeT -= dt; m.x += m.cdir[0] * 13 * dt; m.z += m.cdir[1] * 13 * dt;
+    if (!m.chargeHit && dist < m.r + 1) { m.chargeHit = true; hurtPlayer(m.dmg * 1.3, m.x, m.z); }
+    return;
+  }
+  if (dist > 4) { const sp = m.speed * fast * dt; m.x += dx / dist * sp; m.z += dz / dist * sp; }
+  m.patT -= dt * fast;
+  if (m.patT > 0) return;
+  const list = m.kind === 'copier' ? ['ring', 'charge', 'fan', 'summon', 'slam'] : ['slam', 'fan', 'ring', 'summon', 'slam'];
+  const pat = list[m.pattern++ % list.length];
+  m.patT = pat === 'summon' ? 4.5 : 3.2;
+  if (pat === 'slam') {   // 紅圈重擊：玩家腳下＋前進方向
+    const n = 2 + m.phase;
+    for (let i = 0; i < n; i++) { const x = P.x + (i ? P.vx * .5 * i + rnd(-3, 3) : 0), z = P.z + (i ? P.vz * .5 * i + rnd(-3, 3) : 0), w = warn(x, z, 2.4, 1.1); w.onEnd = () => { ring(x, z, 2.4, 0xe8323f, .3); sparks(x, .3, z, 0xff8a7a, 6, 5); if (Math.hypot(P.x - x, P.z - z) < 2.6 && P.y < 1.2) hurtPlayer(m.dmg, x, z); }; }
+  } else if (pat === 'ring') {
+    const n = 14 + m.phase * 4;
+    for (let i = 0; i < n; i++) { const a = i / n * 6.283 + m.pattern; enemyShot(m.x, 1, m.z, Math.cos(a), Math.sin(a), 8, m.dmg * .5); }
+  } else if (pat === 'fan') {
+    const base = Math.atan2(dz, dx), n = 5 + m.phase * 2;
+    for (let k = 0; k < 2; k++) setTimeout(() => { if (!mobs.includes(m)) return; for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * .16; enemyShot(m.x, 1.2, m.z, Math.cos(a), Math.sin(a), 12, m.dmg * .45); } }, k * 450);
+  } else if (pat === 'summon') {
+    const kinds = m.kind === 'copier' ? ['chair', 'chair', 'grunt'] : ['runner', 'grunt', 'trash'];
+    for (let i = 0; i < 3 + m.phase * 2; i++) { const a = Math.random() * 6.283; spawnMob(pick(kinds), clamp(m.x + Math.cos(a) * 3, -A + 1, A - 1), clamp(m.z + Math.sin(a) * 3, -A + 1, A - 1), {}); }
+    ring(m.x, m.z, 4, 0xc78bff, .5);
+  } else if (pat === 'charge') {
+    m.cdir = [dx / dist, dz / dist]; m.chargeHit = false;
+    const w = warn(m.x + m.cdir[0] * 5, m.z + m.cdir[1] * 5, 2, .9); w.onEnd = () => { if (mobs.includes(m)) m.chargeT = .9; };
+  }
+}
+function bossDown(m) {
+  S.bosses++; S.boss = null; S.bossDone = true; $('bossbar').hidden = true;
+  sfx.clear(); setTimeout(() => orbs.forEach(o => { o.chase = true; }), 1200);
+  for (const x of mobs.slice()) if (!x.crate) { sparks(x.x, .5, x.z, 0xffffff, 4, 4); dropOrbs(x.x, x.z, 1); removeMob(x); }
+  for (const s of shots.splice(0)) scene.remove(s.m);
+  S.floorsClear++;
+  if (S.floor >= C.FLOORS.length - 1) { banner('全部樓層攻克！', '準時下班！', 3); setTimeout(() => endRun(true), 2600); return; }
+  banner('魔王倒下了！', '撿完光球後走進北邊的電梯', 3.2);
+  const e = createElevator(); e.position.set(0, 0, -A + .3); scene.add(e);
+  const pad = new T.Mesh(discGeo, basic(0x5fe08a, { transparent: true, opacity: .45, depthWrite: false })); pad.scale.setScalar(1.8); pad.position.set(0, .05, -A + 2.4); scene.add(pad);
+  S.elevator = { e, pad, x: 0, z: -A + 2.4 };
+}
+function stepFloor(dt) {
+  if (!S.boss && !S.bossDone) {
+    S.t += dt;
+    if (!S.mini && S.t >= C.MINIBOSS_AT) { S.mini = true; const d = pick(world.doors); spawnMob(C.FLOORS[S.floor].mini, d[0], d[1], { elite: true, mini: true }); banner('小魔王出現！', '菁英' + C.MOBS[C.FLOORS[S.floor].mini].name, 2.2); sfx.boss(); }
+    if (S.t >= C.FLOOR_TIME) spawnBoss();
+  }
+  if (S.boss) $('bossFill').style.width = Math.max(0, S.boss.hp / S.boss.max * 100) + '%';
+  else if (!S.bossDone) { const mini = mobs.find(m => m.mini); $('bossbar').hidden = !mini; if (mini) { $('bossName').textContent = '小魔王・菁英' + mini.def.name; $('bossFill').style.width = Math.max(0, mini.hp / mini.max * 100) + '%'; } }
+  if (S.elevator) {
+    S.elevator.pad.material.opacity = .35 + Math.sin(S.real * 5) * .15;
+    if (Math.hypot(P.x - S.elevator.x, P.z - S.elevator.z) < 1.9) { S.elevT += dt; if (S.elevT > 1.2) nextFloor(); } else S.elevT = 0;
+  }
+  // 支線
+  if (!S.quest && !S.boss && !S.bossDone) {
+    if (S.t >= S.nextQuest) { startQuest(pick(['crates', 'litter'])); S.nextQuest = 1e9; }
+    else if (S.t >= S.zoneAt) { startQuest('zone'); S.zoneAt = 1e9; }
+  }
+  if (S.quest) stepQuest(dt);
+}
+async function nextFloor() {
+  S.mode = 'transition'; $('fade').classList.add('on');
+  await new Promise(r => setTimeout(r, 550));
+  clearField();
+  S.floor++; S.t = 0; S.mini = false; S.boss = null; S.bossDone = false; S.spawnAcc = 0; S.nextQuest = 35; S.zoneAt = 150; S.elevT = 0;
+  setFloor(S.floor); P.x = 0; P.z = S.floor === 1 ? 7.5 : 10; P.vx = P.vz = 0; P.yaw = Math.PI; P.hp = Math.min(P.max, P.hp + P.max * .3);
+  ST = stats();
+  $('floorName').textContent = C.FLOORS[S.floor].name;
+  $('fade').classList.remove('on'); S.mode = 'play';
+  banner(C.FLOORS[S.floor].name, '回了 30% 血，繼續撐 3 分半', 2.6); sfx.wave();
+}
+function clearField() {
+  for (const m of mobs.slice()) removeMob(m);
+  for (const b of bullets.splice(0)) scene.remove(b.m);
+  for (const s of shots.splice(0)) scene.remove(s.m);
+  for (const t of turrets.splice(0)) scene.remove(t.m);
+  orbs.length = 0;
+  for (const f of fx.splice(0)) fxRoot.remove(f.m); sparkCount = 0;
+  if (S?.elevator) { scene.remove(S.elevator.e, S.elevator.pad); S.elevator = null; }
+  if (S?.quest) endQuest(false, true);
+  beamMesh.visible = false;
+}
+
+// ───────── 支線任務 ─────────
+function startQuest(id) {
+  const q = { id, def: C.QUESTS[id], n: 0, t: C.QUESTS[id].time, items: [] };
+  S.quest = q;
+  if (id === 'crates') for (let i = 0; i < 5; i++) { const [x, z] = freeSpot(6); spawnCrate(x, z); }
+  if (id === 'litter') for (let i = 0; i < 8; i++) { const [x, z] = freeSpot(5), m = createLitter(); m.position.set(x, .2, z); scene.add(m); q.items.push(m); }
+  if (id === 'zone') {
+    const [x, z] = freeSpot(0); q.x = x * .5; q.z = z * .5; q.r = 28; q.n = 0;
+    const wall = new T.Mesh(new T.CylinderGeometry(1, 1, 3, 64, 1, true), basic(0xe8323f, { transparent: true, opacity: .22, side: T.DoubleSide, depthWrite: false }));
+    const safe = new T.Mesh(ringGeo, basic(0x5fe08a, { transparent: true, opacity: .9, depthWrite: false }));
+    wall.position.set(q.x, 1.5, q.z); safe.position.set(q.x, .06, q.z); scene.add(wall, safe); q.items.push(wall, safe); q.wall = wall; q.safe = safe;
+    banner('死亡圈逼近！', '躲進綠色安全圈', 2.2); sfx.boss();
+  } else banner('支線任務：' + q.def.name, '完成可得：' + q.def.reward, 2);
+  $('quest').hidden = false; $('quest').className = ''; $('questName').textContent = q.def.name;
+}
+function questProgress(id) { if (S.quest?.id === id) { S.quest.n++; if (S.quest.n >= S.quest.def.goal) endQuest(true); } }
+function stepQuest(dt) {
+  const q = S.quest; q.t -= dt;
+  if (q.id === 'litter') for (let i = q.items.length - 1; i >= 0; i--) { const m = q.items[i]; m.rotation.y += dt * 2; if (Math.hypot(m.position.x - P.x, m.position.z - P.z) < 1.3) { scene.remove(m); q.items.splice(i, 1); sfx.buy(); questProgress('litter'); if (!S.quest) return; } }
+  if (q.id === 'zone') {
+    const shrink = Math.min(1, (C.QUESTS.zone.time - q.t) / 6); q.r = 28 - (28 - 6) * shrink;
+    q.wall.scale.set(q.r, 1, q.r); q.safe.scale.setScalar(6);
+    const inside = Math.hypot(P.x - q.x, P.z - q.z) < q.r;
+    if (shrink >= 1) { if (Math.hypot(P.x - q.x, P.z - q.z) < 6) { q.n += dt; if (q.n >= q.def.goal) return endQuest(true); } }
+    if (!inside || (shrink >= 1 && Math.hypot(P.x - q.x, P.z - q.z) > 6)) { if (!P.iframe || P.iframe < 0) { const keep = P.iframe; P.iframe = 0; hurtPlayer(P.max * .07 * dt); P.iframe = keep; } }
+  }
+  const text = q.id === 'zone' ? q.def.d(Math.ceil(q.def.goal - q.n)) : q.def.d(q.n);
+  $('questText').textContent = text; $('questTime').style.width = Math.max(0, q.t / q.def.time * 100) + '%';
+  if (q.t <= 0) endQuest(false);
+}
+function endQuest(ok, silent = false) {
+  const q = S.quest; if (!q) return; S.quest = null;
+  for (const m of q.items) scene.remove(m);
+  if (q.id === 'crates') for (const m of mobs.filter(x => x.crate)) removeMob(m);
+  if (!silent) {
+    if (ok) {
+      S.questsDone++; sfx.clear();
+      if (q.id === 'crates') { S.pending++; banner('任務完成！', '免費升一級', 2); }
+      if (q.id === 'litter') { P.hp = Math.min(P.max, P.hp + P.max * .5); banner('任務完成！', '回了一半血', 2); }
+      if (q.id === 'zone') { dropOrbs(P.x, P.z, Math.round(C.xpNeed(S.lv) * 1.3)); banner('撐過死亡圈！', '大量經驗', 2); }
+    } else banner('支線任務失敗', '', 1.5);
+  }
+  $('quest').className = ok ? 'done' : 'fail';
+  setTimeout(() => { if (!S?.quest) $('quest').hidden = true; }, silent ? 0 : 1800);
+}
+
+// ───────── 鏡頭 ─────────
+const camPos = new T.Vector3(), camLook = new T.Vector3();
+function stepCamera(dt, snap = false) {
+  const dist = TOUCH && innerWidth < innerHeight ? 9.6 : 8, pitch = .3 + P.pitch;
+  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), rx = -Math.cos(P.yaw), rz = Math.sin(P.yaw);
+  const pivot = new T.Vector3(P.x + rx * .55, P.y + 1.75, P.z + rz * .55);
+  const dir = new T.Vector3(fx * Math.cos(pitch), -Math.sin(pitch), fz * Math.cos(pitch));
+  const want = pivot.clone().addScaledVector(dir, -dist);
+  // 高的柱子擋住視線就把鏡頭拉近
+  for (let i = 1; i <= 16; i++) {
+    const k = i / 16, x = pivot.x + (want.x - pivot.x) * k, y = pivot.y + (want.y - pivot.y) * k, z = pivot.z + (want.z - pivot.z) * k;
+    if (world.boxes.some(b => b.tall && y < b.h + .3 && x > b.x0 - .35 && x < b.x1 + .35 && z > b.z0 - .35 && z < b.z1 + .35)) { want.lerpVectors(pivot, want, Math.max(.3, k - .08)); break; }
+  }
+  want.x = clamp(want.x, -A + .7, A - .7); want.z = clamp(want.z, -A + .7, A - .7);
+  // 鏡頭被牆或柱子逼近時改成往上拉、往下看，不讓旁邊的怪塞滿畫面
+  const full = dist * Math.cos(pitch), got = Math.hypot(want.x - pivot.x, want.z - pivot.z);
+  if (got < full) want.y += Math.min(4, (full - got) * .55);
+  want.y = Math.max(.6, want.y);
+  const k = snap ? 1 : 1 - Math.exp(-dt * 18);
+  camPos.lerp(want, k); camera.position.copy(camPos);
+  const near = clamp(got / full, 0, 1); camLook.copy(pivot).addScaledVector(dir, 1.5 + 4.5 * near); camLook.y += 1.1 * near - .6 * (1 - near); camera.lookAt(camLook);
+}
+
+// ───────── 玩家模型動作 ─────────
+function stepAvatar(dt) {
+  const g = avatar.group, ch = avatar.chair;
+  g.position.set(P.x, P.y, P.z);
+  const v = Math.hypot(P.vx, P.vz);
+  if (v > .5) ch.base.rotation.y += wrap(Math.atan2(P.vx, P.vz) - ch.base.rotation.y) * Math.min(1, dt * 8);
+  const spin = P.spinT > 0;
+  if (spin) ch.top.rotation.y += dt * 22;
+  else ch.top.rotation.y += wrap(P.yaw - ch.top.rotation.y) * Math.min(1, dt * 20);
+  // 依移動方向微傾（滾輪滑行感）
+  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), fwd = (P.vx * fx + P.vz * fz) / 8, side = (P.vx * fz - P.vz * fx) / 8;
+  ch.top.rotation.x = clamp(-fwd * .12, -.15, .15); ch.top.rotation.z = clamp(side * .15, -.18, .18);
+  if (P.rocketT > 0) ch.top.rotation.x = -.35;
+  if (avatar.person) avatar.person.pose({ dt, fire: P.kick, spin: spin ? 1 : 0, lean: P.rocketT > 0 ? -.6 : fwd * .3, pitch: P.pitch, hurt: P.hurtT > -.2 ? .4 : 0, aim: spin ? .2 : 1 });
+  avatar.gun.position.z = .5 - P.kick * .05;
+  g.visible = !(P.iframe > 0 && P.hurtT > -.3 && Math.floor(S.real * 20) % 2);
+}
+
+// ───────── HUD ─────────
+let hudT = 0;
+function stepHud(dt) {
+  hudT -= dt; if (hudT > 0) return; hudT = .05;
+  $('hpFill').style.width = Math.max(0, P.hp / P.max * 100) + '%';
+  $('shFill').style.width = Math.min(100, P.shield / P.max * 100) + '%';
+  $('hpText').textContent = Math.ceil(Math.max(0, P.hp)) + (P.shield > 1 ? ` +${Math.round(P.shield)}` : '');
+  $('xp').firstElementChild.style.width = Math.min(100, S.xp / C.xpNeed(S.lv) * 100) + '%';
+  $('lv').textContent = 'Lv ' + S.lv;
+  const left = Math.max(0, C.FLOOR_TIME - S.t);
+  $('time').textContent = S.boss ? '魔王' : S.bossDone ? '電梯' : `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
+  $('clock').classList.toggle('boss', !!S.boss);
+  $('killN').textContent = S.kills;
+  const cd = (el, v, max) => { el.style.height = Math.max(0, v / max * 100) + '%'; };
+  cd($('bDash').querySelector('.cd'), P.dashCd, ST.dashCd); cd($('bSkill').querySelector('.cd'), P.skillCd, ST.skillCd);
+  $('bUlt').querySelector('circle').style.strokeDashoffset = 113 * (1 - P.ult / C.PLAYER.ultMax);
+  $('bUlt').classList.toggle('ready', P.ult >= C.PLAYER.ultMax);
+  if (bannerT > 0) { bannerT -= .05; if (bannerT <= 0) $('banner').classList.remove('show'); }
+}
+
+// ───────── 一局流程 ─────────
+let prevSkill = null;
+async function startRun() {
+  unlock(); newRun();
+  ui.hideMenu(); $('loading').classList.remove('gone'); $('loadText').textContent = '準備辦公椅…';
+  clearField();
+  S.floor = 0; setFloor(0);
+  await buildAvatar(S.char, S.weapon);
+  staples.forEach(s => scene.remove(s)); staples = []; drones.forEach(d => scene.remove(d.m)); drones = [];
+  ST = stats(); P.max = ST.max; P.hp = P.max; P.shield = 0; P.x = 0; P.z = 10; P.y = 0; P.vx = P.vz = P.vy = 0; P.yaw = Math.PI; P.pitch = 0; P.ult = 0; P.dead = false; P.iframe = 1; P.dashCd = P.skillCd = 0; P.spinT = P.rocketT = 0; P.slam = false; P.onGround = true;
+  $('skillName').textContent = C.CHAIR_SKILLS[S.skill].name.slice(0, 2);
+  $('floorName').textContent = C.FLOORS[0].name; $('bossbar').hidden = true; $('quest').hidden = true;
+  $('hud').hidden = false; $('hint').hidden = TOUCH;
+  stepCamera(0, true);
+  $('loading').classList.add('gone');
+  banner(C.FLOORS[0].name, '撐過 3 分 30 秒，魔王就會出現', 2.6);
+  if (!TOUCH) setTimeout(() => { $('hint').hidden = true; }, 9000);
+  S.mode = 'play'; last = performance.now();
+}
+function pause() {
+  if (!S || S.mode !== 'play') return;
+  S.mode = 'pause'; keys.clear(); mouseDown = false; music.pause();
+  if (document.pointerLockElement) document.exitPointerLock();
+  ui.pause(S, C);
+}
+function resume() { if (!S || S.mode !== 'pause') return; ui.closePause(); S.mode = 'play'; music.resume(); last = performance.now(); if (!TOUCH) canvas.requestPointerLock?.(); }
+function endRun(win, quit = false) {
+  if (!S || S.mode === 'result') return;
+  S.mode = 'result'; if (document.pointerLockElement) document.exitPointerLock();
+  const r = { kills: S.kills, elites: S.elites, minis: S.minis, bosses: S.bosses, floors: S.floorsClear, quests: S.questsDone, win };
+  const coins = C.runCoins(r, S.perks.includes('greed'));
+  const sv = store.get();
+  store.set({ ...sv, coins: sv.coins + coins, earned: sv.earned + coins, best: Math.max(sv.best, S.floorsClear), wins: sv.wins + (win ? 1 : 0), kills: sv.kills + S.kills, runs: sv.runs + 1 });
+  ui.result({ win, quit, floor: C.FLOORS[S.floor].name, lv: S.lv, kills: S.kills, coins, time: S.real, floors: S.floorsClear });
+}
+function toMenu() {
+  clearField(); S = null; $('hud').hidden = true; ui.showMenu();
+  setFloor(0); previewAvatar();
+}
+async function previewAvatar() {
+  const sv = store.get();
+  if (avatar?.char === sv.char && avatar?.weapon === sv.weapon) return;
+  await buildAvatar(sv.char, sv.weapon);
+}
+
+// ───────── 主迴圈 ─────────
+let last = performance.now(), slowFrames = 0, menuT = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (DEBUG && window.TPS?.bot && S) {   // 測試用自動玩家：轉向最近的怪、自動選第一張卡
+    if (S.mode === 'levelup' && offer) pickUpgrade(offer[0]);
+    const m = nearest(P.x, P.z, 40); if (m) P.yaw = Math.atan2(m.x - P.x, m.z - P.z); mouseDown = true;
+    if (P.skillCd <= 0 && mobs.length > 8) chairSkill(); if (P.ult >= C.PLAYER.ultMax) ultimate();
+  }
+  if (S && S.mode === 'play') {
+    S.real += dt;
+    ST = stats();
+    stepPlayer(dt);
+    shootMain(dt);
+    spawnTick(dt);
+    stepMobs(dt);
+    stepBullets(dt);
+    stepHelpers(dt);
+    stepOrbs(dt);
+    stepFloor(dt);
+    for (const f of fx) if (f.kind === 'warn' && f.onEnd && f.t + dt >= f.life) { const cb = f.onEnd; f.onEnd = null; cb(); }
+    stepFx(dt);
+    stepAvatar(dt);
+    stepCamera(dt);
+    stepHud(dt);
+    if (S.pending > 0 && S.mode === 'play' && !P.dead) openLevelUp();
+  } else if (!S && avatar) {   // 選單：椅子在場中轉
+    menuT += dt;
+    avatar.group.position.set(0, 0, 13.5); avatar.chair.top.rotation.y = Math.sin(menuT * .5) * .6 + .3; avatar.chair.base.rotation.y = 0; avatar.group.visible = true;
+    if (avatar.person) avatar.person.pose({ dt, aim: 1 });
+    const w = innerWidth > innerHeight && innerWidth > 700, a = .55 + Math.sin(menuT * .2) * .15;
+    camera.position.set(Math.sin(a) * 3.6, 1.6, 13.5 + Math.cos(a) * 3.6); const rx = -Math.cos(a), rz = Math.sin(a), off = w ? 1.25 : 0; camera.lookAt(rx * off, .8, 13.5 + rz * off);
+  } else if (S && (S.mode === 'levelup' || S.mode === 'pause' || S.mode === 'result')) { stepNums(0); }
+  if (S && S.mode === 'play') stepNums(dt);
+  renderer.render(scene, camera);
+  // 太慢就降解析度
+  if (dt > 1 / 38) { if (++slowFrames > 90 && pixelMax > .8) { pixelMax -= .25; renderer.setPixelRatio(Math.min(devicePixelRatio, pixelMax)); resize(); slowFrames = 0; } } else slowFrames = Math.max(0, slowFrames - 1);
+}
+
+// ───────── 開始 ─────────
+(async () => {
+  setFloor(0);
+  try { await previewAvatar(); } catch (e) { console.warn(e); }
+  $('loading').classList.add('gone');
+  ui.showMenu();
+  requestAnimationFrame(frame);
+  if (/[?&]embed=1/.test(location.search)) $('backLink').onclick = e => { e.preventDefault(); parent.postMessage({ type: 'expeditionExit' }, location.origin); };
+})();
+
+if (DEBUG) window.TPS = {
+  get S() { return S; }, P, mobs, get god() { return this._god; }, _god: false,
+  skip(sec) { S.t += sec; }, lv(n = 1) { S.pending += n; }, boss() { S.t = C.FLOOR_TIME; }, quest(id) { startQuest(id); }, floor() { nextFloor(); },
+  killAll() { for (const m of mobs.slice()) if (!m.boss) kill(m); }, ult() { P.ult = C.PLAYER.ultMax; }, set fire(v) { mouseDown = v; }, pick(i = 0) { if (offer) pickUpgrade(offer[i]); }, cast(k) { ({ e: chairSkill, q: ultimate, j: jump, d: dash })[k](); }, set yaw(v) { P.yaw = v; },
+};

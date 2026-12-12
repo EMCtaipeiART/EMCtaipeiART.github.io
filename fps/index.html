@@ -3,441 +3,113 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
-<script>/* 2026-12-04 暫時下架：恢復上架時刪掉這段，並把入口加回 pixel-plaza 的 EXP_GAMES */
-if (!/^(localhost|127[.]0[.]0[.]1)$/.test(location.hostname)) location.replace('offline.html' + location.search);</script>
+<script>/* 辦公室槍戰仍在下架中：正式網站上 3D 新版先用 ?beta=1 測試（記在這台裝置），本機與預覽網址不受影響。恢復上架時刪掉這段，並把入口加回 pixel-plaza 的 EXP_GAMES */
+(function(){var site=/(^|[.])emc-art[.]com$|github[.]io$/.test(location.hostname),ok=!site||/[?&]beta=1/.test(location.search);try{if(ok&&site)localStorage.setItem('emcChairBeta','1');ok=ok||localStorage.getItem('emcChairBeta')==='1'}catch(e){}
+if(!ok)location.replace('offline.html'+location.search)})();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>辦公室槍戰</title>
+<title>辦公室槍戰：椅戰到底</title>
 <script>/* 手機防誤放大 */
 (function(){var p=function(e){e.preventDefault()};['gesturestart','gesturechange','gestureend'].forEach(function(n){document.addEventListener(n,p,{passive:false})});
 document.addEventListener('touchmove',function(e){if(e.touches.length>1&&e.cancelable)e.preventDefault()},{passive:false});})();</script>
 <script>/* 深淺色跟網站的按鈕 */
 try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
-<style>
-:root{--bg:#0b1d15;--panel:#1d4a36;--panel2:#2f6b4f;--line:#2f6b4f;--line2:#4f9a74;--ink:#eafff2;--dim:#9cc5ae;--acc:#5fe08a;--gold:#ffd166;--red:#ff6b5e;--on-acc:#062014;--veil:rgba(79,154,116,.18);--hud:rgba(29,74,54,.94)}
-:root[data-theme=light]{--bg:#eaf5ee;--panel:#d0e8da;--panel2:#ffffff;--line:#86bfa0;--line2:#4f9a74;--ink:#0d2a1c;--dim:#4a7660;--acc:#1c9a52;--gold:#8a5300;--red:#c9342a;--on-acc:#ffffff;--veil:rgba(234,245,238,.26);--hud:rgba(234,245,238,.86)}
-*{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;user-select:none;-webkit-user-select:none;touch-action:manipulation}
-[hidden]{display:none!important}
-canvas#c3{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
-button,input{font:inherit;color:inherit;touch-action:manipulation}
-.btn{border:2px solid var(--line2);background:var(--panel2);color:var(--ink);border-radius:12px;padding:9px 16px;font-size:14px;font-weight:800;cursor:pointer;line-height:1.3}
-.btn:hover:not(:disabled){border-color:var(--acc)}
-.btn:disabled{opacity:.45;cursor:default}
-.btn.main{background:var(--acc);border-color:var(--acc);color:var(--on-acc);font-size:19px;padding:13px 20px}
-.btn.gold{border-color:var(--gold);color:var(--gold)}
-.btn.ghost{background:transparent}
-.btn.pulse{animation:pulse .8s infinite alternate}
-@keyframes pulse{to{box-shadow:0 0 0 4px rgba(95,224,138,.4)}}
-.coin{display:inline-flex;align-items:center;gap:5px;font-weight:900;color:var(--gold);font-variant-numeric:tabular-nums}
-.coin .art{width:1.4em;height:1.4em;flex:none}
-
-/* ───── 遊戲中畫面 ───── */
-#hud{position:fixed;inset:0;pointer-events:none;z-index:5}
-.chip{background:var(--hud);border:2px solid var(--line);border-radius:12px;padding:6px 12px}
-#top{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left))}
-#waveBox{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
-#waveBox b{font-size:20px}#waveBox span{font-size:12px;color:var(--dim)}
-#topR{display:flex;gap:8px;align-items:flex-start}
-#coinBox{font-size:20px}
-#coinBox.pop{animation:pop .25s}
-@keyframes pop{50%{transform:scale(1.14)}}
-#topR .btn{pointer-events:auto;background:var(--hud);padding:6px 12px}
-#team{position:absolute;left:calc(12px + env(safe-area-inset-left));top:calc(62px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:6px}
-.tm{background:var(--hud);border:2px solid var(--line);border-radius:10px;padding:4px 9px 6px;font-size:12px;min-width:150px;display:grid;gap:1px}
-.tm b{font-size:12px}.tm span{color:var(--gold);font-size:11px}.tm span.pk{color:var(--dim)}
-.tm i{display:block;height:5px;border-radius:3px;background:rgba(0,0,0,.35);overflow:hidden;margin-top:2px}.tm u{display:block;height:100%;background:var(--acc)}
-.tm.dead{border-color:var(--red)}.tm.dead b::after{content:'（倒下）';color:var(--red)}
-#bottom{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));width:min(340px,40vw);text-align:center}
-#weaponTag{display:inline-block;font-size:13px;font-weight:800;margin-bottom:6px;padding:3px 10px}
-#hpBox{height:24px;position:relative;border:2px solid var(--line2);border-radius:12px;background:var(--hud);overflow:hidden}
-#hpFill{position:absolute;left:0;top:0;bottom:0;background:var(--acc);transition:width .1s}
-#hpBox span{position:relative;display:block;text-align:center;font-size:13px;font-weight:900;line-height:20px;color:#fff;text-shadow:0 0 4px #000,0 1px 2px #000}
-#hpBox.low{border-color:var(--red)}#hpBox.low #hpFill{background:var(--red)}
-#skills{position:absolute;right:calc(18px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:flex-end}
-/* 徽章本身就是按鈕；遮罩只蓋內圓，不另加外框。 */
-.sk{pointer-events:auto;position:relative;width:76px;height:76px;flex:none;border:0;border-radius:50%;background:transparent;padding:0;cursor:pointer;touch-action:manipulation;isolation:isolate;transition:transform .12s}
-.sk .ic{display:block;width:100%;height:100%;filter:drop-shadow(0 2px 3px #04150c)}
-.sk .ic .art{width:100%;height:100%}
-.sk .sw{position:absolute;inset:8%;border-radius:50%;background:conic-gradient(rgba(2,12,8,.8) calc(var(--p,0)*360deg),transparent 0);pointer-events:none}
-.sk .nm{position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);font-size:11px;font-weight:900;white-space:nowrap;color:#fff;line-height:16px;text-shadow:0 1px 2px #04150c,1px 0 2px #04150c,-1px 0 2px #04150c,0 -1px 2px #04150c}
-.sk .ct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:23px;font-weight:900;color:#fff;text-shadow:0 2px 3px #000,0 0 5px #000;pointer-events:none}
-.sk kbd{position:absolute;top:-6px;left:50%;transform:translateX(-50%);font:800 11px/1 system-ui;background:var(--panel);color:var(--ink);border:1px solid var(--line2);border-radius:5px;padding:3px 6px}
-.sk.ready .ic{filter:drop-shadow(0 0 6px #5fe08a)}
-#sk-q{width:94px;height:94px}
-#sk-q.ready .ic{animation:ultGlow 1.4s ease-in-out infinite alternate}
-.sk:active,.sk.pressed{transform:scale(.9)}
-.sk:focus-visible{outline:2px solid var(--ink);outline-offset:5px}
-@keyframes ultGlow{from{filter:drop-shadow(0 0 4px #ffd166)}to{filter:drop-shadow(0 0 11px #ffb000) brightness(1.12)}}
-html.touch .sk kbd{display:none}
-#xh{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 4px #000,inset 0 0 4px #000}
-#xh::after{content:'';position:absolute;left:7px;top:7px;width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:0 0 3px #000}
-#xh.hit{border-color:var(--red);transform:scale(1.25)}#xh.hit::after{background:var(--red)}
-#radar{position:absolute;right:calc(12px + env(safe-area-inset-right));top:calc(62px + env(safe-area-inset-top));width:130px;height:130px}
-html[data-view=top] #xh,html[data-view=top] #radar{display:none}
-#hurtDir{position:absolute;left:50%;top:50%;width:0;height:0;opacity:0}
-#hurtDir::before{content:'';position:absolute;left:-34px;top:-110px;border-left:34px solid transparent;border-right:34px solid transparent;border-bottom:26px solid rgba(255,70,55,.9)}
-#hurtDir.on{animation:hd .9s forwards}@keyframes hd{0%,60%{opacity:1}100%{opacity:0}}
-#hurt,#lowhp{position:absolute;inset:0;box-shadow:inset 0 0 90px 24px rgba(255,40,25,.75);opacity:0}
-#hurt{transition:opacity .25s}#hurt.on{opacity:1;transition:none}
-#banner{position:fixed;left:0;right:0;top:19%;z-index:6;text-align:center;pointer-events:none;opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s;color:#fff;text-shadow:0 2px 0 #04150c,0 0 12px #04150c,0 0 3px #04150c;padding:0 16px}
-#banner.on{opacity:1;transform:none}
-#bnT{font-size:32px;font-weight:900}#bnS{font-size:15px;font-weight:700;margin-top:4px}
-#toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:40;background:var(--panel2);border:2px solid var(--line2);border-radius:12px;padding:8px 16px;font-size:14px;font-weight:800;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
-#toast.on{opacity:1}
-.center{position:absolute;left:50%;top:31%;transform:translateX(-50%);display:flex;gap:10px;pointer-events:auto}
-.center .btn{background:var(--hud)}
-#downBox{position:absolute;left:50%;top:60%;transform:translateX(-50%);white-space:nowrap;font-weight:900;border-color:var(--red)}
-#pad{position:fixed;inset:0;z-index:4;touch-action:none;display:none}
-html.touch #pad,html[data-view=top] #pad{display:block}
-#menu:not([hidden])~#pad{display:none}
-#stick{position:fixed;left:calc(104px + env(safe-area-inset-left));top:calc(100% - 118px);width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:rgba(8,30,20,.28);pointer-events:none;opacity:.6}
-#stick.on{opacity:1}
-#stick i{position:absolute;left:32px;top:32px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.85);border:2px solid #04150c}
-html:not(.touch) #stick:not(.on){display:none}
-
-/* ───── 面板 ───── */
-.over{position:fixed;inset:0;z-index:20;background:var(--veil);display:flex;overflow:auto;padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
-#menu{background:linear-gradient(90deg,var(--veil),rgba(0,0,0,0) 130%)}
-#shop{z-index:30}#board{z-index:31}#pause{z-index:25}
-.card{margin:auto;width:min(440px,100%);background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px}
-.card.wide{width:min(900px,100%)}
-.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.row.fill>*{flex:1}
-.head{display:flex;align-items:center;gap:10px}
-.head h1,.head h2{margin:0;flex:1;font-size:24px;line-height:1.2}
-.x{width:36px;height:36px;border-radius:50%;border:2px solid var(--line2);background:var(--panel2);cursor:pointer;font-size:16px;font-weight:900;line-height:1;flex:none}
-.sub{margin:0;font-size:13px;color:var(--dim);line-height:1.5}
-.me{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center}
-.skin{display:flex;align-items:center;gap:4px}
-.skin canvas{width:84px;height:84px}
-.skin button{width:28px;height:40px;border-radius:9px;border:2px solid var(--line);background:var(--panel2);cursor:pointer;font-weight:900;padding:0}
-.me input,#joinIn{width:100%;background:var(--panel2);border:2px solid var(--line);border-radius:10px;padding:7px 10px;font-size:15px;font-weight:800;user-select:text;-webkit-user-select:text}
-.me small{display:block;font-size:12px;color:var(--dim);margin-top:5px}
-.load{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.slot{border:2px solid var(--line);background:var(--panel2);border-radius:12px;padding:9px 11px;text-align:left;cursor:pointer;min-width:0}
-.slot:hover{border-color:var(--acc)}
-.slot i{display:block;font-style:normal;font-size:11px;color:var(--dim);font-weight:800}
-.slot b{display:block;font-size:15px;margin-top:2px}
-.slot span{display:block;font-size:11px;color:var(--dim);margin-top:2px;line-height:1.4}
-.money{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.money .coin{font-size:22px}.money small{font-size:12px;color:var(--dim);text-align:right}
-.pill{border:2px solid var(--line);background:var(--panel2);border-radius:999px;padding:4px 12px;font-size:12px;font-weight:800;cursor:pointer}
-.pill.on{border-color:var(--acc);background:var(--acc);color:var(--on-acc)}
-.net{border-top:2px dashed var(--line);padding-top:12px;display:flex;flex-direction:column;gap:9px}
-#joinIn{flex:1;min-width:0;text-transform:uppercase;letter-spacing:.2em}
-#netSt{margin:0;font-size:13px;color:var(--gold);font-weight:700;min-height:1em;word-break:break-all;user-select:text;-webkit-user-select:text}
-#share{display:flex;align-items:center;gap:10px;justify-content:space-between}
-#shCode{font-size:24px;letter-spacing:.2em;font-weight:900;color:var(--gold)}
-.mate{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--panel2);border:2px solid var(--line);border-radius:10px;padding:6px 10px;font-size:12px;margin-bottom:6px}
-.mate b{flex:1;min-width:90px;font-size:13px}.mate span{color:var(--gold);font-weight:800}.mate span.pk{color:var(--dim)}
-.how{margin:0;padding-left:18px;font-size:13px;line-height:1.75;color:var(--dim)}
-.how b{color:var(--ink)}
-details summary{cursor:pointer;font-size:13px;font-weight:800;color:var(--dim)}
-.k-touch{display:none}html.touch .k-touch{display:list-item}html.touch .k-desk{display:none}
-
-/* ───── 商店 ───── */
-.tabs{display:flex;gap:8px}
-.tabs button{flex:1;border:2px solid var(--line);background:transparent;border-radius:12px;padding:8px;font-weight:900;cursor:pointer}
-.tabs button.on{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
-#shopList{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
-.item{background:var(--panel2);border:2px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:7px}
-.item.using{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
-.ih{display:flex;gap:10px;align-items:center}
-.big{font-style:normal;font-size:30px;line-height:1}
-.ih b{display:block;font-size:16px}.ih small{display:block;font-size:12px;color:var(--dim)}
-.item p{margin:0;font-size:12px;line-height:1.5}
-.item .dps{font-weight:900;color:var(--gold)}.item .miles{color:var(--dim);font-size:11px}
-.meter{display:flex;gap:3px}.meter i{flex:1;height:7px;border-radius:3px;background:rgba(0,0,0,.25)}.meter i.on{background:var(--acc)}.meter i.star{outline:1px solid var(--gold)}
-.item ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
-.item li{display:grid;grid-template-columns:46px 1fr;column-gap:7px;font-size:12px;align-items:center}
-.item li kbd{grid-row:span 2;font:800 10px/1 system-ui;border:1px solid var(--line2);border-radius:6px;padding:4px 0;text-align:center}
-.item li span{color:var(--dim);font-size:11px;line-height:1.4}
-.acts{display:flex;gap:8px;margin-top:auto;padding-top:3px}.acts .btn{flex:1;padding:7px 8px;font-size:13px}
-
-/* ───── 結算、設定 ───── */
-.empty{text-align:center;color:var(--dim);font-size:13px}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
-.stats div{background:var(--panel2);border:2px solid var(--line);border-radius:12px;padding:8px 4px}
-.stats b{display:block;font-size:22px}.stats span{font-size:11px;color:var(--dim)}
-.opt{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px;font-weight:700}
-.opt input[type=range]{width:55%;accent-color:var(--acc)}.opt input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
-html.touch .desk-only{display:none}
-#lock{position:fixed;inset:0;z-index:15;background:rgba(5,18,12,.45);display:flex;align-items:center;justify-content:center;cursor:pointer;color:#fff;text-align:center;font-weight:900;font-size:22px;text-shadow:0 2px 6px #000;padding:20px}
-#lock span{display:block;font-size:13px;margin-top:8px;font-weight:700}
-
-.col{display:flex;flex-direction:column;gap:12px;min-width:0}
-
-/* ───── 金屬徽章介面 ───── */
-.art{display:inline-block;object-fit:contain;vertical-align:middle;flex-shrink:0;pointer-events:none;-webkit-user-drag:none;-webkit-touch-callout:none;user-select:none}
-.art-label{display:inline-flex;align-items:center;gap:6px;min-width:0;vertical-align:middle}
-.art-label>.art{width:28px;height:28px}
-.art-name{min-width:0;overflow-wrap:anywhere}
-button{transition:border-color .15s,background-color .15s,transform .12s}
-button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
-.btn:active:not(:disabled),.slot:active,.pill:active{transform:translateY(1px)}
-.btn{box-shadow:inset 0 1px rgba(255,255,255,.1)}
-.btn.main{background:linear-gradient(160deg,var(--acc),var(--acc));letter-spacing:.08em}
-.over{overflow-x:hidden;overscroll-behavior:contain;padding-left:calc(16px + env(safe-area-inset-left));padding-right:calc(16px + env(safe-area-inset-right))}
-.card{flex-shrink:0;min-width:0;border:1px solid var(--line2);background:linear-gradient(145deg,var(--panel2),var(--panel) 65%);box-shadow:inset 0 1px rgba(255,255,255,.15),0 12px 32px rgba(0,0,0,.16);padding:20px;gap:16px}
-.card>.head{position:sticky;top:0;z-index:2;background:var(--panel);padding-bottom:12px;border-bottom:1px solid var(--line2)}
-.head h2{color:var(--ink);letter-spacing:.05em;overflow-wrap:anywhere;min-width:0}
-.x{border-width:1px;align-self:flex-start}
-#menu{background:radial-gradient(ellipse at top,var(--panel2),var(--veil) 70%)}
-#menu .card{width:min(560px,100%)}
-#menu .menu-hero{position:relative;isolation:isolate;display:flex;align-items:flex-end;height:224px;margin:-20px -20px 0;padding:22px;overflow:hidden;border-radius:17px 17px 0 0;border-bottom:1px solid var(--gold);grid-column:1/-1}
-.cover-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 48%;z-index:-2}
-.menu-hero::after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,rgba(3,16,10,.94),rgba(3,16,10,0) 75%);z-index:-1}
-.menu-hero h1{font-size:38px;font-weight:1000;letter-spacing:.08em;color:#fff;margin:3px 0 0;line-height:1.2;text-shadow:0 2px 0 #04150c,0 4px 12px #04150c}
-.menu-hero p{margin:0;color:#fff;font-size:11px;font-weight:800;letter-spacing:.22em;text-shadow:0 1px 3px #04150c}
-.hero-actions{position:absolute;top:12px;right:12px;display:flex;gap:8px;align-items:center}
-.hero-actions .btn,.hero-actions .x{background:rgba(11,29,21,.9);color:#fff;border:1px solid #4f9a74;text-shadow:0 1px 2px #04150c}
-.me{padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
-.skin canvas{background:radial-gradient(ellipse at 50% 75%,var(--line2),transparent 68%);border-radius:12px}
-.money{padding:6px 2px}.money small{max-width:65%}
-.slot{border-width:1px;background:var(--panel);padding:10px}
-.slot b.art-label{display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:14px}
-.slot b>.art{width:68px;height:68px;align-self:center;filter:drop-shadow(0 2px 3px rgba(0,0,0,.2))}
-.slot span.art-name{font-size:inherit;color:var(--ink);font-weight:900;margin:0}
-.slot>span{font-size:11px;min-height:2.8em}
-.net{border-top-width:1px}.mate{border-width:1px}.mate b{flex-basis:100%}
-.mate .art-name{color:inherit}.mate .art-label{max-width:100%}
-#skills{gap:14px;bottom:calc(40px + env(safe-area-inset-bottom))}
-.chip,.tm{border-width:1px;background:var(--hud);box-shadow:inset 0 1px rgba(255,255,255,.12);backdrop-filter:blur(8px)}
-#waveBox{border-left:3px solid var(--gold)}
-#coinBox{border-color:var(--line2);min-height:40px}
-#weaponTag.art-label{display:inline-flex;padding:3px 8px}
-#weaponTag>.art{width:30px;height:30px}
-#hpBox{border-width:1px;height:25px;border-radius:7px;box-shadow:inset 0 1px 3px rgba(0,0,0,.4)}
-#hpFill{background:linear-gradient(180deg,#a0f7b9,#5fe08a 45%,#1c9a52)}
-#hpBox span{line-height:23px;letter-spacing:.04em}
-.tm .art-label{gap:4px}.tm .art{width:23px;height:23px}.tm .art-name{font-size:inherit;color:inherit}
-#banner.on #bnT{display:inline-block;background:linear-gradient(90deg,transparent,rgba(11,29,21,.88) 20%,rgba(11,29,21,.88) 80%,transparent);padding:9px 28px;border-block:1px solid rgba(255,209,102,.65)}
-#bnT{letter-spacing:.06em}#bnS{color:#fff;text-shadow:0 1px 3px #04150c,0 0 7px #04150c}
-#shopList{gap:14px}
-.item{position:relative;border-width:1px;background:var(--panel);padding:14px;gap:10px;box-shadow:inset 0 1px rgba(255,255,255,.08)}
-.item.using{border-color:var(--acc);box-shadow:inset 0 2px var(--acc)}
-.ih{gap:12px}.ih>div{min-width:0}.ih .big{width:84px;height:84px;flex:none}
-.ih b{font-size:16px}.ih small{line-height:1.5;margin-top:3px}
-.item-state{display:inline-block;margin-top:6px;padding:2px 7px;border:1px solid var(--line2);border-radius:5px;font-size:10px;font-style:normal;font-weight:800;color:var(--dim)}
-.using .item-state{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
-.locked .item-state{border-style:dashed;color:var(--dim)}
-.item ul{gap:10px;border-top:1px solid var(--line);padding-top:10px}
-.item li{grid-template-columns:44px 40px minmax(0,1fr);gap:3px 6px}
-.item li>.skill-preview{width:44px;height:44px;grid-column:1;grid-row:span 2}
-.item li kbd{grid-column:2;grid-row:span 2;line-height:1.3}
-.item li>b,.item li>span{grid-column:3}
-.item .acts{border-top:1px solid var(--line);padding-top:10px}
-.stats{gap:6px}.stats div{border-width:1px;background:var(--panel);padding:12px 3px}.stats b{color:var(--gold);font-variant-numeric:tabular-nums}.stats span{display:block;margin-top:4px}
-.stats .result-coin{width:28px;height:28px;margin-bottom:2px}
-#over .stats div{display:flex;flex-direction:column;align-items:center;justify-content:center}
-.opt{padding:10px 0;border-bottom:1px solid var(--line)}
-@media (min-width:1000px) and (min-height:521px){
-  #menu .card{width:min(920px,100%);display:grid;grid-template-columns:1fr 1fr;column-gap:24px}
-  #menu .menu-hero{height:282px}
-  .menu-hero h1{font-size:48px}
-  #menu .col{justify-content:center}
-  #menu .slot b.art-label{flex-direction:row}.slot b>.art{width:60px;height:60px}
-}
-@media (prefers-reduced-motion:reduce){
-  *,*::before,*::after{animation:none!important;transition:none!important}
-}
-
-/* ───── 手機規則必須留在所有樣式最後 ───── */
-@media (min-width:701px) and (max-width:1000px) and (min-height:521px){
-  #bottom{bottom:auto;top:calc(62px + env(safe-area-inset-top));width:220px}
-}
-@media (max-width:700px),(max-height:520px){
-  .btn,.btn.main,.acts .btn,.tabs button,.pill,.slot{font-size:12px;border-width:2px}
-  .btn{padding:7px 11px;border-radius:10px}.btn.main{padding:11px 16px}
-  .card{padding:14px;gap:10px}.head h2{font-size:20px}.card>.head{padding-bottom:8px}
-  #menu .menu-hero{margin:-14px -14px 0;height:178px;padding:16px}
-  .menu-hero h1{font-size:30px}.menu-hero p{font-size:10px}
-  .hero-actions{top:10px;right:10px}.hero-actions .btn,.hero-actions .x{border-width:2px}
-  .me{gap:8px;padding:5px}.skin canvas{width:68px;height:68px}
-  .slot{padding:8px}.slot b.art-label{font-size:13px}.slot b>.art{width:58px;height:58px}
-  #top{gap:5px}#topR{gap:5px}#topR .btn{padding:5px 7px}
-  #waveBox{gap:4px;flex-wrap:wrap}#waveBox b{font-size:15px}#waveBox>span{font-size:10px}
-  #coinBox{font-size:15px;min-height:32px}.chip{padding:4px 7px}
-  #radar{width:100px;height:100px;top:calc(52px + env(safe-area-inset-top))}
-  #team{top:calc(52px + env(safe-area-inset-top));max-width:43vw;gap:4px}
-  .tm{min-width:0;padding:3px 6px 4px}.tm .art{width:18px;height:18px}.tm .art-name{font-size:10px}.tm b{font-size:11px}
-  .sk{width:66px;height:66px}#sk-q{width:82px;height:82px}.sk .ct{font-size:20px}.sk .nm{font-size:10px}
-  #skills{gap:12px;bottom:calc(38px + env(safe-area-inset-bottom))}
-  #bnT{font-size:24px}#bnS{font-size:13px}#banner.on #bnT{padding:7px 18px}
-  #shopList{grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:10px}
-  .item{padding:12px}.ih .big{width:76px;height:76px}
-  .opt{font-size:13px;padding:7px 0}
-}
-@media (orientation:landscape) and (max-height:520px){
-  #menu .card{width:min(820px,100%);display:grid;grid-template-columns:1fr 1fr;align-items:start;column-gap:16px}
-  #menu .menu-hero{height:150px;grid-column:1/-1}
-  #menu .col{gap:8px}.slot b.art-label{flex-direction:row}.slot b>.art{width:44px;height:44px}
-  #banner{top:16%}#bnT{font-size:22px}
-  #bottom{width:26vw;max-width:240px}
-  #weaponTag.art-label{font-size:11px;padding:1px 5px}#weaponTag>.art{width:24px;height:24px}
-  #hpBox{height:20px}#hpBox span{line-height:18px;font-size:12px}
-  #team{width:27vw;max-width:230px}
-  .tm{grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:5px}
-  .tm>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tm>i{grid-column:1/-1}
-  .tm .art-label{position:relative}.tm .art-name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-  #skills{right:calc(18px + env(safe-area-inset-right))}
-  #toast{bottom:auto;top:42%}
-}
-@media (max-width:700px) and (orientation:portrait){
-  #waveBox{max-width:106px}#waveBox>span{flex-basis:100%}
-  #bottom{bottom:auto;top:calc(64px + env(safe-area-inset-top));left:auto;right:calc(12px + env(safe-area-inset-right));transform:none;width:46vw;display:flex;flex-direction:column-reverse;gap:4px;text-align:right}
-  #hpBox{height:20px}#hpBox span{line-height:18px;font-size:12px}
-  #weaponTag.art-label{margin:0;align-self:flex-end;font-size:10px}#weaponTag>.art{width:24px;height:24px}
-  #team{top:calc(64px + env(safe-area-inset-top))}
-  #skills{flex-direction:column;gap:26px;right:calc(18px + env(safe-area-inset-right));bottom:calc(42px + env(safe-area-inset-bottom));align-items:center}
-  html[data-view=fps] #radar{top:calc(130px + env(safe-area-inset-top))}
-  #toast{bottom:auto;top:30%}
-}
-</style>
-<link rel="stylesheet" href="polish.css?v=10">
+<script type="importmap">{"imports":{"three":"../character-studio/vendor/three.module.js"}}</script>
+<link rel="stylesheet" href="tps.css?v=1">
 </head>
 <body>
-<canvas id="c3"></canvas>
-<div id="sceneShade" aria-hidden="true"></div>
+<div id="view"></div>
 
 <div id="hud" hidden>
-  <div id="lowhp"></div><div id="hurt"></div><div id="hurtDir"></div>
-  <div id="xh"></div>
-  <div id="top">
-    <div id="waveBox" class="chip"><b>第 <span id="chN">1</span> 章</b><span class="wv">波 <span id="waveN">1／5</span></span><span id="waveLeft"></span></div>
-    <div id="topR">
-      <div id="coinBox" class="chip coin"><span id="coinN">0</span></div>
-      <div id="gemBox" class="chip gem"><span id="gemN">0</span></div>
-      <button type="button" class="btn" id="hudShopB">商店</button>
-      <button type="button" class="btn" id="pauseB">選單</button>
-    </div>
+  <div id="xp"><i></i><b id="lv">Lv 1</b></div>
+  <div id="hpbox"><div class="bar"><i id="hpFill"></i><i id="shFill"></i></div><span id="hpText">120</span></div>
+  <div id="clock"><span id="floorName">3F 開放式隔間</span><b id="time">3:30</b></div>
+  <div id="bossbar" hidden><span id="bossName">暴走影印機</span><div class="bar"><i id="bossFill"></i></div></div>
+  <div id="quest" hidden><b id="questName"></b><span id="questText"></span><i id="questTime"></i></div>
+  <div id="kills">擊倒 <b id="killN">0</b></div>
+  <div id="cross"><i></i></div>
+  <div id="nums"></div>
+  <div id="banner"></div>
+  <div id="hurt"></div>
+  <div id="joy"><i></i></div>
+  <div id="btns">
+    <button type="button" id="bUlt" class="big"><span>大絕</span><em>Q</em><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18"/></svg></button>
+    <button type="button" id="bSkill"><span id="skillName">旋轉</span><em>E</em><i class="cd"></i></button>
+    <button type="button" id="bDash"><span>衝刺</span><em>Shift</em><i class="cd"></i></button>
+    <button type="button" id="bJump"><span>跳</span><em>Space</em></button>
   </div>
-  <div id="team" hidden></div>
-  <canvas id="radar" width="200" height="200"></canvas>
-  <div id="bottom">
-    <div id="weaponTag" class="chip"></div>
-    <div id="hpBox"><i id="hpFill"></i><i id="shFill"></i><span id="hpN">200</span></div>
-  </div>
-  <div id="skills">
-    <button type="button" class="sk" id="sk-e"><span class="ic"></span><span class="nm"></span><i class="sw"></i><span class="ct"></span><kbd>E</kbd></button>
-    <button type="button" class="sk" id="sk-s"><span class="ic"></span><span class="nm"></span><i class="sw"></i><span class="ct"></span><kbd>Shift</kbd></button>
-    <button type="button" class="sk" id="sk-q"><span class="ic"></span><span class="nm"></span><i class="sw"></i><span class="ct"></span><kbd>Q</kbd></button>
-  </div>
-  <div class="center" id="breakBox" hidden>
-    <button type="button" class="btn gold" id="breakShopB">逛商店<small class="desk-only">（B）</small></button>
-    <button type="button" class="btn" id="skipB">開始下一波<small class="desk-only">（Enter）</small></button>
-  </div>
-  <div id="downBox" class="chip" hidden><span id="downText"></span></div>
-</div>
-<div id="banner"><div id="bnT"></div><div id="bnS"></div></div>
-<div id="toast"></div>
-
-<div class="over" id="menu">
-  <div class="card">
-    <div class="stage">
-      <div class="menu-hero" id="menuHero"><div><p>集結同事・突破重圍</p><h1><span class="sr-only">辦公室槍戰</span></h1></div><div class="hero-actions"><button type="button" class="x" id="exitB" aria-label="離開">✕</button></div></div>
-      <section class="hall" aria-label="大廳">
-        <div class="hall-head"><b>大廳</b><small id="hallNote">讀取中…</small><button type="button" class="pill" id="boardB">全部玩家</button></div>
-        <div id="hallList"></div>
-      </section>
-    </div>
-    <div class="col">
-      <p class="sub">一章 5 波、第 5 波魔王，一場大約 4 分鐘。武器可以一直升級，越後面賺越多。<span id="mBest"></span></p>
-      <div class="me">
-        <div class="skin"><button type="button" id="skinPrev" aria-label="上一個角色">‹</button><canvas id="portrait" width="240" height="240"></canvas><button type="button" id="skinNext" aria-label="下一個角色">›</button></div>
-        <div><input id="nickIn" maxlength="12" aria-label="遊戲暱稱" autocomplete="off"><small>角色：<span id="skinName"></span></small></div>
-      </div>
-      <div class="money"><span class="wallet"><span class="coin"><span id="mCoins">0</span></span><span class="gem"><span id="mGems">0</span></span></span><small id="mStatus"></small></div>
-      <div class="load">
-        <button type="button" class="slot" id="mWeaponB"><i>武器・點我升級</i><b id="mWeapon"></b><span id="mWeaponSub"></span></button>
-        <button type="button" class="slot" id="mSkillB"><i>技能・點我搭配</i><b id="mSkills"></b><span id="mSkillSub"></span></button>
-      </div>
-      <div class="daily"><b id="dailySum">每日任務</b><div id="dailyList"></div></div>
-    </div>
-    <div class="col">
-      <div class="chapter" id="chapter">
-        <button type="button" id="chPrev" aria-label="上一章">‹</button>
-        <div><b id="chTitle">第 1 章</b><small id="chInfo"></small><span class="prizes" id="chReward"></span></div>
-        <button type="button" id="chNext" aria-label="下一章">›</button>
-      </div>
-      <button type="button" class="btn main" id="startB">挑戰第 1 章</button>
-      <div class="row fill"><button type="button" class="btn" id="shopB">商店</button><button type="button" class="btn" id="talentB">能力</button><button type="button" class="btn" id="coopB">揪朋友合作</button></div>
-      <div class="net" id="netBox" hidden>
-        <p class="sub" id="soloNote">最多 4 人一起打，章節由房主選，大家看得到彼此的武器和技能。</p>
-        <div class="row fill"><button type="button" class="btn" id="qmB">快速配對</button><button type="button" class="btn" id="mkB">開房間</button></div>
-        <div class="row"><input id="joinIn" maxlength="6" placeholder="房間碼" aria-label="房間碼" autocomplete="off"><button type="button" class="btn" id="joinB">加入</button></div>
-        <div id="share" hidden><span id="shCode"></span><button type="button" class="btn gold" id="cpLink">複製邀請連結</button></div>
-        <div id="lobby"></div>
-        <p id="netSt"></p>
-        <button type="button" class="btn ghost" id="netCancel" hidden>離開房間</button>
-      </div>
-      <details>
-        <summary>怎麼玩</summary>
-        <ul class="how">
-          <li class="k-touch"><b>左邊拖曳</b>移動，角色會自動瞄準最近的怪開火</li>
-          <li class="k-touch"><b>右邊三顆圓鈕</b>是技能，亮起來就能按</li>
-          <li class="k-desk"><b>WASD</b> 移動、<b>滑鼠</b>瞄準，準心靠近怪就會自動開火（也可按住左鍵）</li>
-          <li class="k-desk"><b>E／Shift／Q</b> 技能、<b>B</b> 商店、<b>Esc</b> 暫停</li>
-          <li>撐過 5 波、打倒<b>魔王</b>就通關並開放下一章；首次通關獎勵特別多</li>
-          <li><b>金幣</b>升級武器和招式、買技能包；武器沒有等級上限</li>
-          <li><b>魔王結晶</b>（打魔王、首次通關、每日任務）用來每 10 級突破武器、解鎖能力</li>
-          <li>打不過就回前面的章節賺金幣，升級後再挑戰</li>
-          <li>地上出現<b>紅圈</b>代表怪物要出手，快跑開</li>
-          <li><b>聯動</b>：招式會讓怪<b>緩速</b>（藍色）、<b>定身</b>（黃色）、<b>標記</b>（粉紅色，受傷 +40%）；每把武器打其中一種特別痛，傷害數字會寫「連動」</li>
-          <li><b>護盾</b>：招式回血超過滿血的部分變成金色護盾（也可能直接給盾），有護盾時傷害 +25%</li>
-        </ul>
-      </details>
-    </div>
-  </div>
-</div>
-<div id="pad"><div id="stick"><i></i></div></div>
-
-<div class="over" id="over" hidden>
-  <div class="card">
-    <div class="head"><h2 id="ovTitle">被怪物淹沒了</h2></div>
-    <div class="stats"><div><b id="ovWave">1</b><span>打到第幾波</span></div><div><b id="ovKills">0</b><span>打倒</span></div><div><b id="ovCoins" style="color:var(--gold)">0</b><span>本場金幣</span></div><div><b id="ovGems">0</b><span>本場結晶</span></div></div>
-    <div id="ovBonus" class="bonus" hidden></div>
-    <p class="sub" id="ovTip"></p>
-    <button type="button" class="btn main" id="ovNext">挑戰下一章</button>
-    <button type="button" class="btn main" id="ovAgain">再打一次</button>
-    <p class="sub" id="ovWait" hidden>等房主決定下一場…</p>
-    <div class="row fill"><button type="button" class="btn gold" id="ovShop">去商店升級</button><button type="button" class="btn" id="ovMenu">回主選單</button></div>
-  </div>
+  <button type="button" id="bPause" aria-label="暫停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+  <div id="hint">點畫面鎖定滑鼠瞄準・按住左鍵射擊・Esc 暫停</div>
 </div>
 
-<div class="over" id="pause" hidden>
-  <div class="card">
-    <div class="head"><h2 id="pauseTitle">暫停</h2></div>
-    <button type="button" class="btn main" id="resumeB">繼續</button>
-    <button type="button" class="btn gold" id="pauseShopB">商店</button>
-    <label class="opt">音樂音量<input type="range" id="optMusic" min="0" max="100"></label>
-    <label class="opt">音效<input type="checkbox" id="optSfx"></label>
-    <label class="opt">語音播報<input type="checkbox" id="optVoice"></label>
-    <label class="opt desk-only">瞄到怪自動開火<input type="checkbox" id="optAuto"></label>
-    <label class="opt">轉視角靈敏度<input type="range" id="optSens" min="30" max="250"></label>
-    <button type="button" class="btn ghost" id="quitB">結束這場，回主選單</button>
+<div class="over" id="menu" hidden>
+  <div class="menuBox">
+    <h1>辦公室槍戰<small>椅戰到底</small></h1>
+    <p class="sub">坐上辦公椅，從 3 樓一路殺到大廳。每層撐過 3 分半，打倒魔王搭電梯下樓。</p>
+    <h3>選角色</h3>
+    <div id="chars" class="cards"></div>
+    <h3>主武器</h3>
+    <div id="weps" class="chips"></div>
+    <h3>椅子技能</h3>
+    <div id="skills" class="chips"></div>
+    <div id="perkLine" class="perkLine"></div>
+    <div class="row">
+      <button type="button" class="pri" id="go">開始上班</button>
+      <button type="button" id="shopBtn">椅子工坊 <span class="coin" id="menuCoins">0</span></button>
+      <button type="button" id="helpBtn">操作說明</button>
+    </div>
+    <p class="foot"><span id="who"></span>・<a href="classic.html">舊版槍戰</a>・<a href="../pixel-plaza/" id="backLink">回元宇宙</a></p>
   </div>
 </div>
 
 <div class="over" id="shop" hidden>
   <div class="card wide">
-    <div class="head"><h2>商店</h2><span class="wallet"><span class="coin"><span id="shopCoins">0</span></span><span class="gem"><span id="shopGems">0</span></span></span><button type="button" class="x" id="shopX" aria-label="關閉">✕</button></div>
-    <div class="tabs" id="shopTabs"><button type="button" data-t="weapon" class="on">武器</button><button type="button" data-t="skill">技能</button><button type="button" data-t="talent">能力</button></div>
+    <div class="head"><h2>椅子工坊</h2><span class="coin" id="shopCoins">0</span><button type="button" class="x" id="shopX" aria-label="關閉"></button></div>
+    <div class="tabs" id="shopTabs"><button type="button" data-t="up" class="on">椅子升級</button><button type="button" data-t="wep">武器</button><button type="button" data-t="skill">椅子技能</button><button type="button" data-t="perk">Perk</button></div>
     <div id="shopList"></div>
   </div>
 </div>
 
-<div class="over" id="board" hidden>
+<div class="over" id="help" hidden>
   <div class="card">
-    <div class="head"><h2 id="boardTitle">大廳</h2><button type="button" class="x" id="boardX" aria-label="關閉">✕</button></div>
-    <div id="boardList"></div>
+    <div class="head"><h2>操作說明</h2><button type="button" class="x" id="helpX" aria-label="關閉"></button></div>
+    <div class="helpBody">
+      <p><b>電腦</b>：WASD 移動、滑鼠轉向（先點一下畫面鎖定）、按住左鍵射擊、Space 跳、Shift 衝刺閃避、E 椅子技能、Q 大絕、F 切換自動射擊、Esc 暫停。</p>
+      <p><b>手機</b>（建議橫拿）：左半邊拖曳移動、右半邊拖曳轉向；有怪在準心附近會自動瞄準開火。右下按鈕是跳、衝刺、椅子技能與大絕。</p>
+      <p><b>玩法</b>：打倒的怪會掉綠色光球，撿滿經驗就升級三選一。每層樓撐過 3 分 30 秒魔王出現，中途還有小魔王。打倒魔王後走進電梯到下一層，一共 3 層。</p>
+      <p><b>支線</b>：打爛紙箱送一次升級、撿垃圾回血、死亡圈逼近時要躲進安全圈。</p>
+      <p><b>跳躍</b>可以越過矮家具和地上的紙團攻擊。主武器的「火力加強」和「連射改裝」都升滿會進化。</p>
+      <p>局內拿到的金幣，回來在「椅子工坊」升級椅子、解鎖武器與 Perk，會一直保留。</p>
+    </div>
   </div>
 </div>
 
-<div id="lock" hidden><div>點一下畫面開始瞄準<span>WASD 移動・E／Shift／Q 技能・B 商店・Esc 暫停</span></div></div>
+<div class="over" id="levelup" hidden>
+  <div class="luBox">
+    <h2>升級！<small id="luLv"></small></h2>
+    <div id="luCards"></div>
+    <button type="button" id="reroll">重抽（<span id="rerollN">1</span>）</button>
+  </div>
+</div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script type="module" src="game.js?v=10"></script>
+<div class="over" id="pause" hidden>
+  <div class="card small">
+    <div class="head"><h2>暫停</h2></div>
+    <div id="pauseBuild" class="build"></div>
+    <div class="row col"><button type="button" class="pri" id="resume">繼續</button><button type="button" id="quit">放棄這局</button></div>
+  </div>
+</div>
+
+<div class="over" id="result" hidden>
+  <div class="card small">
+    <div class="head"><h2 id="resTitle">下班了</h2></div>
+    <div id="resBody" class="resBody"></div>
+    <div class="row col"><button type="button" class="pri" id="again">再來一局</button><button type="button" id="toMenu">回選單</button></div>
+  </div>
+</div>
+
+<div id="loading"><div><b>辦公室槍戰</b><span id="loadText">載入中…</span></div></div>
+<div id="fade"></div>
+<script type="module" src="tps/game.js?v=1"></script>
 </body>
 </html>

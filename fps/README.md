@@ -1,6 +1,24 @@
-# 辦公室槍戰（打怪版）
+# 辦公室槍戰
 
-網址 https://emc-art.com/fps/ 。2026-12-01 整個重寫：原本的英雄搶點射擊改成打怪賺金幣（舊版在 git 歷史，commit c308955c8 以前）；同一天改成**章節制長期養成**。
+網址 https://emc-art.com/fps/ （2026-12-04 起下架中；3D 新版先用 `?beta=1` 測試，記在該裝置的 localStorage `emcChairBeta`）。
+
+## 3D 新版「椅戰到底」（2026-12-12）
+- 使用者要求參考坐辦公椅的 roguelite 競技場生存遊戲架構，改成 **3D 第三人稱**、捨棄紙片人，只融入我們的角色與武器。企劃書：`PLAN-3D.md`（角色／武器對應、關卡、升級、里程碑）。
+- 入口 `index.html` ＋ `tps.css` ＋ `tps/`；舊版整份改名為 `classic.html`（仍是下架導向、模組與存檔都沒動）。
+- three.js 用 `character-studio/vendor/three.module.js`（r170，importmap）。`tps/shim.js` 先把 r170 掛到 `window.THREE`（補 `LuminanceFormat`），舊的 `kit.js`／`guns.js`／`mobs3d.js` 不用改就能用；**這三個檔案現在新舊兩版共用，改它們兩邊都要看**。
+- 人物：`tps/people.js` 載入元宇宙的 3D 模型（`pixel-plaza/assets/machi3d`、`people3d`），切關節方式照 `pixel-plaza/index.html` 的 `attach3d`，關節位置抄 `MODEL3D` 的 pivot（在 `tps/config.js` 的 `CHARS`）。元宇宙換模型或 pivot 時這裡要一起改。
+- 檔案：`tps/config.js` 全部數值；`game.js` 主程式；`ui.js` 選單／工坊／三選一；`world.js` 三層樓場景與碰撞；`furniture-mobs.js` 家具怪、影印機魔王、辦公椅與道具；`save.js` 跨局存檔（鍵 `emcChairSaveV1:<名字>`，和舊版分開，只存本機）。
+- 測試：`node fps/tps-test.mjs`。本機預覽：專案根目錄 `python3 -m http.server 8787`，開 `http://localhost:8787/fps/?debug=1`；`window.TPS` 可 `skip(秒)`、`lv(n)`、`boss()`、`floor()`、`quest('crates'|'litter'|'zone')`、`ult()`，`TPS.bot = true` 是自動玩家（轉向最近的怪、繞圈撿光球、自動選第一張卡），拿來看難度與畫面。`?touch=1` 模擬手機操作。
+- 鏡頭：肩後第三人稱（距離 8、俯角約 0.3），擋在鏡頭與玩家之間的怪會變半透明，高柱子擋住時鏡頭拉近，鏡頭不出場地。子彈大致水平飛，準心標在正前方 14 公尺胸口高度；手機與「自動射擊」（F 鍵）會吸附準心附近的怪。
+- 尚未做（見企劃 M4／M5）：邊緣滑軌、護送任務、雲端存檔與排行、合作／PvP、真手機實測與數值細調。
+
+---
+
+以下是舊版（`classic.html`）的說明。
+
+## 舊版：辦公室槍戰（打怪版）
+
+舊網址的 `index.html` 已改名 `classic.html`。2026-12-01 整個重寫：原本的英雄搶點射擊改成打怪賺金幣（舊版在 git 歷史，commit c308955c8 以前）；同一天改成**章節制長期養成**。
 
 ## 檔案
 | 檔案 | 內容 |
