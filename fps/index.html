@@ -3,9 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
-<script>/* 辦公室槍戰仍在下架中：正式網站上 3D 新版先用 ?beta=1 測試（記在這台裝置），本機與預覽網址不受影響。恢復上架時刪掉這段，並把入口加回 pixel-plaza 的 EXP_GAMES */
-(function(){var site=/(^|[.])emc-art[.]com$|github[.]io$/.test(location.hostname),ok=!site||/[?&]beta=1/.test(location.search);try{if(ok&&site)localStorage.setItem('emcChairBeta','1');ok=ok||localStorage.getItem('emcChairBeta')==='1'}catch(e){}
-if(!ok)location.replace('offline.html'+location.search)})();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>辦公室槍戰：椅戰到底</title>
@@ -16,6 +13,7 @@ document.addEventListener('touchmove',function(e){if(e.touches.length>1&&e.cance
 try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <script type="importmap">{"imports":{"three":"../character-studio/vendor/three.module.js"}}</script>
 <link rel="stylesheet" href="tps.css?v=3">
+<link rel="stylesheet" href="tps-kart.css?v=1">
 <script src="../assets/game-gold.js?v=1"></script>
 </head>
 <body>

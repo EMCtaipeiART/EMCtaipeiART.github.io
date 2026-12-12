@@ -237,3 +237,6 @@
 - `/relay`（`worker/src/pixel-relay.ts`，Durable Object `pixel-wnam`）：位置、跳舞、升級特效，只轉發不寫資料。放在美西是因為台灣連線入口常在聖荷西（`/cdn-cgi/trace` 的 `colo=SJC`），放亞洲要多跑兩趟太平洋。若公司網路改成從亞洲入口進來（colo=TPE／HKG 等），要把轉送站改回亞洲（換一個物件名稱＋`locationHint:'apac'`）。
 - 身分：hello 帶登入 token，由 `pixelRelayIdentify` 確認（帳號、姓名、顯示名、座位帳號任一相符）。沒通過就退回 HTTP（延遲約 1 秒以上）。
 - **點選優先順序（2026-12-07）**：`pickOk()` 過濾點中的物件（人物只認貼圖不透明處，3D 模型人物認身體中間範圍），`pickBest()` 依 `PICK_RANK` 選：沒列的 kind（道具、寵物、冰箱、遊戲…）＝0 最優先，`char`＝1，`seat`／`elev`＝2。新增可點物件不用登記就會比人物優先；要排在人物後面才加進 `PICK_RANK`。
+
+## 倉庫入口調整（2026-12-12）
+- 東南角的大顆足球賽入口（健身球＋球門，pick `soccerball`）換成椅戰到底的武器架（pick `fpsrack`，`EXP_GAMES.fps`）；足球暫時下架，恢復方式見 `MAINTENANCE_LOG.md` 同日紀錄。
