@@ -3,6 +3,8 @@
 import { GLTFLoader } from '../../character-studio/vendor/GLTFLoader.js';
 import { mergeGeometries } from '../../character-studio/vendor/BufferGeometryUtils.js';
 import { CHARS, PIVOT3D } from './config.js';
+import { gfxLevel } from './gfx-level.js';
+const PBR = gfxLevel() !== 'low';   // 中／高畫質：人物也吃燈光與陰影
 const T = window.THREE;
 
 export const MODEL_K = .25;      // 模型單位 → 公尺（站高約 1.5 公尺）
@@ -45,8 +47,8 @@ async function loadParts(name) {
         return;
       }
       const col3 = src.color.clone().add(src.emissive ? src.emissive.clone().multiplyScalar(src.emissiveIntensity ?? 1) : new T.Color(0)), col = new Float32Array(pos.count * 3), n = new T.Vector3();
-      for (let i = 0; i < pos.count; i++) { const k = .9 + .16 * Math.max(0, n.fromBufferAttribute(nor, i).dot(light)); col.set([col3.r * k, col3.g * k, col3.b * k], i * 3); }
-      const g = new T.BufferGeometry(); g.setAttribute('position', pos.clone()); g.setAttribute('color', new T.BufferAttribute(col, 3)); g.setIndex(geo.index.clone()); P.solid.push(g);
+      for (let i = 0; i < pos.count; i++) { const k = PBR ? 1 : .9 + .16 * Math.max(0, n.fromBufferAttribute(nor, i).dot(light)); col.set([col3.r * k, col3.g * k, col3.b * k], i * 3); }
+      const g = new T.BufferGeometry(); g.setAttribute('position', pos.clone()); g.setAttribute('color', new T.BufferAttribute(col, 3)); g.setAttribute('normal', nor.clone()); g.setIndex(geo.index.clone()); P.solid.push(g);
       if (outline) P.ink.push(inked());
     });
     for (const P of Object.values(parts)) { P.solidGeo = P.solid.length ? mergeGeometries(P.solid) : null; P.inkGeo = P.ink.length ? mergeGeometries(P.ink) : null; }
@@ -58,7 +60,7 @@ async function loadParts(name) {
 let flatMat = null, inkMat = null;
 function mats() {
   if (flatMat) return;
-  flatMat = new T.MeshBasicMaterial({ vertexColors: true });
+  flatMat = PBR ? new T.MeshStandardMaterial({ vertexColors: true, roughness: .7, metalness: 0 }) : new T.MeshBasicMaterial({ vertexColors: true });
   inkMat = new T.MeshBasicMaterial({ color: 0x0b0807, side: T.BackSide });
   inkMat.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n mvPosition.xyz += normalize(mvPosition.xyz) * 0.03; gl_Position = projectionMatrix * mvPosition;'); };
   inkMat.customProgramCacheKey = () => 'tps-ink';
@@ -82,7 +84,7 @@ export async function createPerson(name, seatY = .6) {
     const add = m => { m.position.set(-at[0], -at[1], -at[2]); g.add(m); };
     if (P.solidGeo) add(new T.Mesh(P.solidGeo, flatMat));
     if (P.inkGeo) add(new T.Mesh(P.inkGeo, inkMat));
-    for (const e of P.extra) { const m = new T.MeshBasicMaterial({ map: e.map, alphaTest: e.cut ? .5 : 0, side: e.cut ? T.DoubleSide : T.FrontSide }); tintMats.push(m); add(new T.Mesh(e.geo, m)); }
+    for (const e of P.extra) { const o = { map: e.map, alphaTest: e.cut ? .5 : 0, side: e.cut ? T.DoubleSide : T.FrontSide }, m = PBR ? new T.MeshStandardMaterial({ ...o, roughness: .75, emissive: 0xffffff, emissiveMap: e.map, emissiveIntensity: .25 }) : new T.MeshBasicMaterial(o); tintMats.push(m); add(new T.Mesh(e.geo, m)); }
   };
   const J = { legL: joint('legL', root), legR: joint('legR', root), upper: joint('hips', root) };
   for (const id of ['armL', 'armR', 'head']) J[id] = joint(id, J.upper, PV.hips);

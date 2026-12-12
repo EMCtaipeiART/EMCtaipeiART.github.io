@@ -113,7 +113,7 @@ export function createUI(h) {
     offer.forEach((id, i) => {
       const c = cardInfo(id, st), b = el('button'); b.type = 'button';
       const color = C.KIND_COLOR[c.kind];
-      b.style.borderColor = color;
+      b.style.setProperty('--kc', color);
       b.append(el('span', 'tag', KIND_NAME[c.kind]), el('b', '', c.name), el('span', '', c.d));
       if (id === 'dmg' || id === 'rate') { const o = id === 'dmg' ? 'rate' : 'dmg'; if ((st.lv[id] || 0) + 1 >= C.UPGRADES[id].max && (st.lv[o] || 0) >= C.UPGRADES[o].max && !st.evolved) b.append(el('em', '', '選了就會進化！')); }
       if (c.max) { const p = el('div', 'pips'); for (let k = 0; k < c.max; k++) p.append(el('i', k < c.l ? 'on' : k === c.l ? 'new' : '')); b.append(p); }

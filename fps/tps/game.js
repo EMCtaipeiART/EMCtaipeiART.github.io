@@ -1,15 +1,17 @@
 // 椅戰到底（辦公室槍戰 3D 版）主程式：第三人稱鏡頭、辦公椅移動、射擊、怪物、光球升級、樓層與魔王、支線任務。
 // 企劃書在 fps/PLAN-3D.md；數值都在 config.js。
-import THREE from './shim.js';
+import THREE from './shim.js?v=2';
 import { createMob } from '../mobs3d.js?v=10';
 import { createGun } from '../guns.js?v=10';
 import { sfx, unlock, music } from '../audio.js?v=10';
 import * as C from './config.js';
 import { createFurn, createChair, createCrate, createLitter, createTurret, createDrone, createStaple, createElevator } from './furniture-mobs.js';
-import { buildFloor, collide, blocked } from './world.js';
-import { createPerson } from './people.js';
+import { buildFloor, collide, blocked } from './world.js?v=4';
+import { createPerson } from './people.js?v=2';
 import { createStore } from './save.js';
-import { createUI } from './ui.js';
+import { createUI } from './ui.js?v=2';
+import { createGfx } from './gfx.js?v=1';
+import { GFX_LEVELS, GFX_NAMES, gfxLevel, setGfxLevel } from './gfx-level.js';
 
 const T = THREE, $ = id => document.getElementById(id), A = C.ARENA;
 const Q = new URLSearchParams(location.search), DEBUG = Q.get('debug') === '1' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
@@ -21,20 +23,24 @@ const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() *
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 // ───────── 畫面 ─────────
-const renderer = new T.WebGLRenderer({ antialias: !TOUCH, powerPreference: 'high-performance' });
-let pixelMax = TOUCH ? 1.25 : 1.75;
+const GFX = gfxLevel();
+const renderer = new T.WebGLRenderer({ antialias: GFX === 'low' && !TOUCH, powerPreference: 'high-performance' });
+let pixelMax = GFX === 'high' ? (TOUCH ? 1.5 : 1.75) : GFX === 'mid' ? 1.25 : 1;
 renderer.setPixelRatio(Math.min(devicePixelRatio, pixelMax));
 $('view').append(renderer.domElement);
 const scene = new T.Scene(), camera = new T.PerspectiveCamera(62, 1, .1, 140);
-const hemi = new T.HemisphereLight(0xffffff, 0x88b89a, 1.6), sun = new T.DirectionalLight(0xfff4e0, 1.9);
-sun.position.set(-8, 14, 6); scene.add(hemi, sun, new T.AmbientLight(0xffffff, .5));
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.fov = w / h < 1 ? 74 : 62; camera.updateProjectionMatrix(); }
+const gfx = createGfx(renderer, scene, camera);
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.fov = w / h < 1 ? 74 : 62; camera.updateProjectionMatrix(); gfx.resize(w, h, renderer.getPixelRatio()); }
 addEventListener('resize', resize); resize();
 const fxRoot = new T.Group(); scene.add(fxRoot);
 
 // 共用材質
-const basic = (color, o = {}) => new T.MeshBasicMaterial({ color, ...o });
-const shadowMat = basic(0x000000, { transparent: true, opacity: .28, depthWrite: false });
+const basic = (color, o = {}) => new T.MeshBasicMaterial({ color, toneMapped: false, ...o });
+/** 會發光的特效（子彈、火花、光束、光球）：顏色調亮超過 1，後製泛光才抓得到 */
+const glow = (color, o = {}) => { const m = basic(color, o); if (GFX !== 'low') m.color.multiplyScalar(4.5); return m; };
+/** 讓物件投影＋接受陰影 */
+const shade = o => { if (GFX !== 'low') o.traverse(c => { if (c.isMesh && !c.material?.transparent) { c.castShadow = true; c.receiveShadow = true; } }); return o; };
+const shadowMat = basic(0x000000, { transparent: true, opacity: GFX === 'low' ? .28 : .16, depthWrite: false });
 const shadowGeo = new T.CircleGeometry(1, 20).rotateX(-Math.PI / 2);
 const blob = r => { const m = new T.Mesh(shadowGeo, shadowMat); m.scale.setScalar(r); m.position.y = .02; m.renderOrder = 1; return m; };
 
@@ -45,8 +51,7 @@ function setFloor(i) {
   const f = C.FLOORS[i];
   world = buildFloor(f.id, dark());
   scene.add(world.group);
-  const bg = new T.Color(f.bg[dark() ? 0 : 1]);
-  scene.background = bg; scene.fog = new T.Fog(bg, 30, 75);
+  gfx.setAtmosphere(f.bg[dark() ? 0 : 1]);
 }
 
 // ───────── 玩家 ─────────
@@ -59,20 +64,20 @@ async function buildAvatar(charId, weapon) {
   chair.top.add(seat);
   const gun = createGun(weapon, { tier: 0 }); gun.scale.setScalar(.5); gun.rotation.y = Math.PI; gun.position.set(-.02, .98, .5); seat.add(gun);
   const av = { group, chair, seat, gun, person: null, sides: {}, weapon, char: charId };
-  avatar = av; scene.add(group);
-  try { av.person = await createPerson(charId, .62); if (avatar === av) seat.add(av.person.group); }
+  avatar = av; scene.add(shade(group));
+  try { av.person = await createPerson(charId, .62); if (avatar === av) seat.add(shade(av.person.group)); }
   catch (e) { console.warn('3D 人物載入失敗', charId, e); }
   return av;
 }
 function setMainGun(id, tier) {
   const old = avatar.gun, g = createGun(id, { tier }); g.scale.copy(old.scale); g.rotation.copy(old.rotation); g.position.copy(old.position);
-  avatar.seat.remove(old); avatar.seat.add(g); avatar.gun = g;
+  avatar.seat.remove(old); avatar.seat.add(shade(g)); avatar.gun = g;
 }
 function addSideGun(id) {
   if (avatar.sides[id]) return;
   const n = Object.keys(avatar.sides).length, g = createGun(id, { tier: 0 });
   g.scale.setScalar(.36); g.position.set(n ? -.42 : .42, 1.42, -.42);
-  avatar.chair.top.add(g); avatar.sides[id] = g;
+  avatar.chair.top.add(shade(g)); avatar.sides[id] = g;
 }
 
 // ───────── 局內狀態 ─────────
@@ -180,7 +185,7 @@ function warn(x, z, r, time, color = 0xe8323f) {   // 紅圈預警：time 秒後
   const w = { m: g, inner: c, t: 0, life: time, kind: 'warn' }; fx.push(w); return w;
 }
 const sparkGeo = new T.BoxGeometry(.12, .12, .12), sparkMats = new Map();
-const sparkMat = c => { if (!sparkMats.has(c)) sparkMats.set(c, basic(c)); return sparkMats.get(c); };
+const sparkMat = c => { if (!sparkMats.has(c)) sparkMats.set(c, glow(c)); return sparkMats.get(c); };
 let sparkCount = 0;
 function sparks(x, y, z, color, n = 6, speed = 5) {
   for (let i = 0; i < n && sparkCount < 160; i++) {
@@ -243,7 +248,7 @@ function spawnMob(kind, x, z, o = {}) {
   const size = def.size * (elite ? C.ELITE.size : 1) * (mini ? 1.25 : 1);
   look.root.scale.setScalar(size); look.root.position.set(x, 0, z);
   const sh = blob(def.r * (elite || mini ? 1.5 : 1.15)); sh.position.set(x, .02, z);
-  scene.add(look.root, sh);
+  scene.add(shade(look.root), sh);
   const m = { kind, def, look, sh, x, z, y: 0, vy: 0, kx: 0, kz: 0, hp, max: hp, r: def.r * (elite ? 1.35 : 1) * (mini ? 1.25 : 1), size, speed: def.speed * Math.min(1.3, 1 + S.t / 900) * rnd(.92, 1.08), dmg: def.dmg * pc.dmgMul * (elite ? C.ELITE.dmg : 1) * (mini ? 1.3 : 1),
     elite, mini, boss, atk: rnd(.5, 1.5), wind: 0, warn: null, chargeT: 0, cdir: [0, 0], yaw: 0, ph: Math.random() * 6, flash: 0,
     poison: 0, poisonT: 0, poisonDps: 0, burnT: 0, burnDps: 0, chill: 0, frozen: 0, stun: 0, orbitHit: 0, spikeHit: 0, dashHit: -1, crate: false, pattern: 0, patT: 3, phase: 1 };
@@ -253,7 +258,7 @@ function spawnMob(kind, x, z, o = {}) {
   return m;
 }
 function spawnCrate(x, z) {
-  const g = createCrate(); g.position.set(x, 0, z); scene.add(g);
+  const g = createCrate(); g.position.set(x, 0, z); scene.add(shade(g));
   const hp = 45 * (1 + S.floor);
   mobs.push({ kind: 'crate', def: { name: '紙箱', xp: 2 }, look: { root: g, mats: [], body: g, lean: g, limbs: [] }, sh: null, x, z, y: 0, vy: 0, kx: 0, kz: 0, hp, max: hp, r: .6, size: .8, speed: 0, dmg: 0, crate: true, atk: 0, wind: 0, flash: 0, poison: 0, poisonT: 0, poisonDps: 0, burnT: 0, burnDps: 0, chill: 0, frozen: 0, stun: 0, orbitHit: 0, spikeHit: 0, dashHit: -1, ph: 0, yaw: 0 });
 }
@@ -292,11 +297,11 @@ function spawnTick(dt) {
 // ───────── 子彈 ─────────
 const bullets = [], shots = [];
 const boltGeo = new T.BoxGeometry(.13, .13, .8), bulletMats = new Map();
-const bulletMat = c => { if (!bulletMats.has(c)) bulletMats.set(c, basic(c)); return bulletMats.get(c); };
+const bulletMat = c => { if (!bulletMats.has(c)) bulletMats.set(c, glow(c)); return bulletMats.get(c); };
 const rocketGeo = new T.SphereGeometry(.2, 10, 8);
-const beamMesh = new T.Mesh(new T.CylinderGeometry(.07, .07, 1, 8, 1, true).rotateX(Math.PI / 2).translate(0, 0, .5), basic(0xff4fd8, { transparent: true, opacity: .85, depthWrite: false }));
+const beamMesh = new T.Mesh(new T.CylinderGeometry(.07, .07, 1, 8, 1, true).rotateX(Math.PI / 2).translate(0, 0, .5), glow(0xff4fd8, { transparent: true, opacity: .85, depthWrite: false }));
 beamMesh.visible = false; scene.add(beamMesh);
-const beamCore = new T.Mesh(new T.CylinderGeometry(.025, .025, 1, 6, 1, true).rotateX(Math.PI / 2).translate(0, 0, .5), basic(0xffffff));
+const beamCore = new T.Mesh(new T.CylinderGeometry(.025, .025, 1, 6, 1, true).rotateX(Math.PI / 2).translate(0, 0, .5), glow(0xffffff));
 beamMesh.add(beamCore);
 function fireBullet(from, dir, w, o) {
   const kind = w.kind === 'rocket' ? 'rocket' : 'bolt';
@@ -359,7 +364,7 @@ function shootMain(dt) {
   if (P.fireCd > 0) return;
   P.fireCd = 1 / ST.rate; P.kick = 1;
   const from = muzzle(avatar.gun), dir = norm3(aim.p[0] - from[0], aim.p[1] - from[1], aim.p[2] - from[2]);
-  sfx.shot(S.weapon);
+  sfx.shot(S.weapon); gfx.muzzle(from[0], from[1], from[2], w.color);
   if (w.kind === 'beam') return beamFire(from, dir, w, ST.dmg * (1 + .2 * ST.multi), 'main');
   const n = 1 + ST.multi, spread = w.kind === 'shotgun' ? 0 : .07;
   for (let i = 0; i < n; i++) {
@@ -411,7 +416,7 @@ function stepBullets(dt) {
 }
 function segDist(ax, az, bx, bz, px, pz) { const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz; let t = l2 ? ((px - ax) * dx + (pz - az) * dz) / l2 : 0; t = clamp(t, 0, 1); return Math.hypot(ax + dx * t - px, az + dz * t - pz); }
 function explode(x, z, r, dmg, src = 'main', o = {}) {
-  ring(x, z, r, o.color ?? 0xffb14a, .4); sparks(x, .5, z, o.color ?? 0xffb14a, 10, 7); sfx.boom();
+  ring(x, z, r, o.color ?? 0xffb14a, .4); sparks(x, .5, z, o.color ?? 0xffb14a, 10, 7); sfx.boom(); gfx.blast(x, z, o.color ?? 0xff9a50, Math.min(1.5, r / 3));
   for (const m of mobs.slice()) { const d = Math.hypot(m.x - x, m.z - z); if (d < r + m.r) { hit(m, dmg * (d < r * .5 ? 1 : .7), { src, elem: o.elem ?? true }); if (o.stun) m.stun = Math.max(m.stun, m.boss ? o.stun * .4 : o.stun); if (o.push && !m.boss) { const l = d || 1; m.kx += (m.x - x) / l * o.push; m.kz += (m.z - z) / l * o.push; } } }
 }
 
@@ -453,9 +458,9 @@ function kill(m) {
 }
 
 // ───────── 光球（經驗）─────────
-const ORB_MAX = 700, orbGeo = new T.OctahedronGeometry(.17), orbMesh = new T.InstancedMesh(orbGeo, basic(0x5fe08a), ORB_MAX);
+const ORB_MAX = 700, orbGeo = new T.OctahedronGeometry(.17), orbMesh = new T.InstancedMesh(orbGeo, glow(0x5fe08a), ORB_MAX);
 orbMesh.count = 0; orbMesh.frustumCulled = false; scene.add(orbMesh);
-const bigOrbMesh = new T.InstancedMesh(new T.OctahedronGeometry(.3), basic(0xffd166), 80); bigOrbMesh.count = 0; bigOrbMesh.frustumCulled = false; scene.add(bigOrbMesh);
+const bigOrbMesh = new T.InstancedMesh(new T.OctahedronGeometry(.3), glow(0xffd166), 80); bigOrbMesh.count = 0; bigOrbMesh.frustumCulled = false; scene.add(bigOrbMesh);
 const orbs = [], mtx = new T.Matrix4(), q4 = new T.Quaternion(), s4 = new T.Vector3(1, 1, 1);
 function dropOrbs(x, z, xp) {
   let left = xp;
@@ -520,7 +525,7 @@ function pickUpgrade(id) {
 let staples = [], drones = [], turrets = [];
 function buildOrbit() { staples.forEach(s => scene.remove(s)); staples = []; for (let i = 0; i < (S.up.lv.orbit || 0) + 1; i++) { const s = createStaple(); scene.add(s); staples.push(s); } }
 function buildDrones() { drones.forEach(d => scene.remove(d.m)); drones = []; const n = (S.up.lv.drone || 0) >= 3 ? 2 : 1; for (let i = 0; i < n; i++) { const m = createDrone(); scene.add(m); drones.push({ m, cd: i * .25, x: P.x, z: P.z }); } }
-function placeTurret(x, z, life, mul = 1) { const m = createTurret(); m.position.set(x, 0, z); scene.add(m); turrets.push({ m, x, z, life, cd: 0, mul }); ring(x, z, 1.4, 0x6fb2ff, .4); }
+function placeTurret(x, z, life, mul = 1) { const m = createTurret(); m.position.set(x, 0, z); scene.add(shade(m)); turrets.push({ m, x, z, life, cd: 0, mul }); ring(x, z, 1.4, 0x6fb2ff, .4); }
 function nearest(x, z, range) { let best = null, bd = range; for (const m of mobs) { const d = Math.hypot(m.x - x, m.z - z); if (d < bd && !blocked(x, z, m.x, m.z, world.boxes)) { bd = d; best = m; } } return best; }
 function stepHelpers(dt) {
   const L = S.up.lv;
@@ -807,7 +812,7 @@ function bossDown(m) {
   S.floorsClear++;
   if (S.floor >= C.FLOORS.length - 1) { banner('全部樓層攻克！', '準時下班！', 3); setTimeout(() => endRun(true), 2600); return; }
   banner('魔王倒下了！', '撿完光球後走進北邊的電梯', 3.2);
-  const e = createElevator(); e.position.set(0, 0, -A + .3); scene.add(e);
+  const e = createElevator(); e.position.set(0, 0, -A + .3); scene.add(shade(e));
   const pad = new T.Mesh(discGeo, basic(0x5fe08a, { transparent: true, opacity: .45, depthWrite: false })); pad.scale.setScalar(1.8); pad.position.set(0, .05, -A + 2.4); scene.add(pad);
   S.elevator = { e, pad, x: 0, z: -A + 2.4 };
 }
@@ -953,9 +958,9 @@ function stepHud(dt) {
   $('time').textContent = S.boss ? '魔王' : S.bossDone ? '電梯' : `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
   $('clock').classList.toggle('boss', !!S.boss);
   $('killN').textContent = S.kills;
-  const cd = (el, v, max) => { el.style.height = Math.max(0, v / max * 100) + '%'; };
+  const cd = (el, v, max) => { const on = v > 0; el.style.setProperty('--p', on ? Math.min(1, v / max) : 0); el.dataset.s = on ? Math.ceil(v) : ''; el.parentElement.classList.toggle('cooling', on); };
   cd($('bDash').querySelector('.cd'), P.dashCd, ST.dashCd); cd($('bSkill').querySelector('.cd'), P.skillCd, ST.skillCd);
-  $('bUlt').querySelector('circle').style.strokeDashoffset = 113 * (1 - P.ult / C.PLAYER.ultMax);
+  $('bUlt').querySelector('circle:not(.bg)').style.strokeDashoffset = 113 * (1 - P.ult / C.PLAYER.ultMax);
   $('bUlt').classList.toggle('ready', P.ult >= C.PLAYER.ultMax);
   if (bannerT > 0) { bannerT -= .05; if (bannerT <= 0) $('banner').classList.remove('show'); }
 }
@@ -1040,10 +1045,14 @@ function frame(now) {
     camera.position.set(Math.sin(a) * 3.6, 1.6, 13.5 + Math.cos(a) * 3.6); const rx = -Math.cos(a), rz = Math.sin(a), off = w ? 1.25 : 0; camera.lookAt(rx * off, .8, 13.5 + rz * off);
   } else if (S && (S.mode === 'levelup' || S.mode === 'pause' || S.mode === 'result')) { stepNums(0); }
   if (S && S.mode === 'play') stepNums(dt);
-  renderer.render(scene, camera);
-  // 太慢就降解析度
-  if (dt > 1 / 38) { if (++slowFrames > 90 && pixelMax > .8) { pixelMax -= .25; renderer.setPixelRatio(Math.min(devicePixelRatio, pixelMax)); resize(); slowFrames = 0; } } else slowFrames = Math.max(0, slowFrames - 1);
+  gfx.follow(avatar ? avatar.group.position.x : 0, avatar ? avatar.group.position.z : 0); gfx.tick(dt);
+  gfx.render();
+  // 太慢就先關環境遮蔽，再降解析度
+  if (dt > 1 / 38) { if (++slowFrames > 90) { if (!gfx.degrade() && pixelMax > .8) { pixelMax -= .25; renderer.setPixelRatio(Math.min(devicePixelRatio, pixelMax)); resize(); } slowFrames = 0; } } else slowFrames = Math.max(0, slowFrames - 1);
 }
+
+// ───────── 畫質切換（選單）─────────
+{ const b = $('gfxBtn'); if (b) { b.textContent = '畫質：' + GFX_NAMES[GFX]; b.onclick = () => { setGfxLevel(GFX_LEVELS[(GFX_LEVELS.indexOf(GFX) + 1) % 3]); location.reload(); }; } }
 
 // ───────── 開始 ─────────
 (async () => {
@@ -1056,6 +1065,7 @@ function frame(now) {
 })();
 
 if (DEBUG) window.TPS = {
+  scene, gfx, renderer,
   get S() { return S; }, P, mobs, get god() { return this._god; }, _god: false,
   skip(sec) { S.t += sec; }, lv(n = 1) { S.pending += n; }, boss() { S.t = C.FLOOR_TIME; }, quest(id) { startQuest(id); }, floor() { nextFloor(); },
   killAll() { for (const m of mobs.slice()) if (!m.boss) kill(m); }, ult() { P.ult = C.PLAYER.ultMax; }, set fire(v) { mouseDown = v; }, pick(i = 0) { if (offer) pickUpgrade(offer[i]); }, cast(k) { ({ e: chairSkill, q: ultimate, j: jump, d: dash })[k](); }, set yaw(v) { P.yaw = v; },
