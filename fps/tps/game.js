@@ -9,7 +9,7 @@ import { sfx, unlock, sfxVolume, setSfxVolume } from './sfx.js?v=2';
 import { createCoop } from './coop.js?v=2';
 import * as C from './config.js?v=6';
 import { createFurn, createChair, createCrate, createLitter, createTurret, createDrone, createStaple, createElevator } from './furniture-mobs.js';
-import { buildFloor, collide, blocked, outside } from './world.js?v=10';
+import { buildFloor, collide, blocked, outside } from './world.js?v=11';
 import { createPerson } from './people.js?v=6';
 import { createStore, myModel } from './save.js?v=6';
 import { createUI } from './ui.js?v=9';
@@ -1307,25 +1307,48 @@ function endQuest(ok, silent = false) {
 // ───────── 鏡頭 ─────────
 const camPos = new T.Vector3(), camLook = new T.Vector3();
 function stepCamera(dt, snap = false) {
-  const dist = TOUCH && innerWidth < innerHeight ? 9.6 : 8, pitch = .3 + P.pitch;
+  const dist = TOUCH && innerWidth < innerHeight ? 9.6 : 8, pitch = .3 + P.pitch, top = world.ceil ?? Infinity;
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), rx = -Math.cos(P.yaw), rz = Math.sin(P.yaw);
-  const pivot = new T.Vector3(P.x + rx * .55, P.y + P.g + 1.75, P.z + rz * .55);
+  const pivot = new T.Vector3(P.x + rx * .55, Math.min(P.y + P.g + 1.75, top - .3), P.z + rz * .55);
   const dir = new T.Vector3(fx * Math.cos(pitch), -Math.sin(pitch), fz * Math.cos(pitch));
   const want = pivot.clone().addScaledVector(dir, -dist);
-  // 高的柱子擋住視線就把鏡頭拉近
-  for (let i = 1; i <= 16; i++) {
-    const k = i / 16, x = pivot.x + (want.x - pivot.x) * k, y = pivot.y + (want.y - pivot.y) * k, z = pivot.z + (want.z - pivot.z) * k;
-    const lintel = y > 2.5 && world.walls.some(w => Math.abs(z - w.z) < .5);   // 門楣：從門口往後拉時別穿到牆後
-    if (lintel || world.boxes.some(b => b.tall && y < b.h + .3 && x > b.x0 - .35 && x < b.x1 + .35 && z > b.z0 - .35 && z < b.z1 + .35)) { want.lerpVectors(pivot, want, Math.max(.3, k - .08)); break; }
+  // 室內鏡頭不能高過天花板（2026-12-13 使用者回報「一直被天花板遮擋」）：超過就壓在天花板下，水平距離不變
+  if (want.y > top) want.y = top;
+  // 隔間牆擋住就把鏡頭拉到牆前（門開著也一樣：鏡頭穿過去會被門楣擋住）
+  const seg = want.clone().sub(pivot), len = seg.length() || 1;
+  let keep = 1;
+  if (Math.abs(seg.z) > 1e-4) for (const w of world.walls) {
+    const t = (w.z - pivot.z) / seg.z; if (t <= 0 || t >= 1) continue;
+    keep = Math.min(keep, t - .45 / Math.abs(seg.z));
   }
+  // 高的柱子擋住視線也拉近
+  for (let i = 1; i <= 24 && i / 24 < keep; i++) {
+    const k = i / 24, x = pivot.x + seg.x * k, y = pivot.y + seg.y * k, z = pivot.z + seg.z * k;
+    if (world.boxes.some(b => b.tall && !b.door && y < b.h + .3 && x > b.x0 - .35 && x < b.x1 + .35 && z > b.z0 - .35 && z < b.z1 + .35)) { keep = Math.min(keep, k - 1 / 24 - .3 / len); break; }
+  }
+  if (keep < 1) want.lerpVectors(pivot, want, Math.max(.02, keep));
   want.x = clamp(want.x, -R.hw + .7, R.hw - .7); want.z = clamp(want.z, R.z0 + .7, R.z1 - .7);
-  // 鏡頭被牆或柱子逼近時改成往上拉、往下看，不讓旁邊的怪塞滿畫面
+  // 鏡頭被牆或柱子逼近時改成往上拉、往下看，不讓旁邊的怪塞滿畫面（室內最高到天花板下）
   const full = dist * Math.cos(pitch), got = Math.hypot(want.x - pivot.x, want.z - pivot.z);
   if (got < full) want.y += Math.min(4, (full - got) * .55);
-  want.y = Math.max(.6, want.y);
+  want.y = clamp(want.y, .6, top);
   const k = snap ? 1 : 1 - Math.exp(-dt * 18);
   camPos.lerp(want, k); camera.position.copy(camPos);
   const near = clamp(got / full, 0, 1); camLook.copy(pivot).addScaledVector(dir, 1.5 + 4.5 * near); camLook.y += 1.1 * near - .6 * (1 - near); camera.lookAt(camLook);
+  fadeOverhead(pivot, dt, snap);
+}
+// 吊牌、吊燈、吊環：鏡頭靠近或擋在鏡頭和人物之間的視線上，就把那一件淡出
+const ovQ = new T.Vector3();
+function fadeOverhead(pivot, dt, snap) {
+  const cp = camera.position, rate = snap ? 1 : 1 - Math.exp(-dt * 14);
+  for (const o of world.overhead || []) {
+    let d = 9;
+    if (o.box.distanceToPoint(cp) < 6) for (let i = 0; i <= 8 && d > 0; i++) d = Math.min(d, o.dist(ovQ.lerpVectors(cp, pivot, i / 8)));
+    const want = clamp((d - .25) / 1.25, 0, 1), f = o.fade + (want - o.fade) * rate;
+    if (f === o.fade && o.g.visible === f > .02) continue;
+    o.fade = Math.abs(f - want) < .005 ? want : f; o.g.visible = o.fade > .02;
+    for (const m of o.mats) { m.opacity = o.fade; m.depthWrite = o.fade > .98; }
+  }
 }
 
 // ───────── 玩家模型動作 ─────────
@@ -1691,7 +1714,7 @@ function frame(now) {
 
 if (DEBUG) window.TPS = {
   scene, gfx, renderer, coop, get NET() { return NET; }, store, startRun, endRun,
-  get S() { return S; }, P, mobs, get god() { return this._god; }, _god: false,
+  get S() { return S; }, P, mobs, camera, get god() { return this._god; }, _god: false,
   skip(sec) { S.t += sec; }, lv(n = 1) { S.pending += n; }, boss() { if (S.stage < 2) { for (const m of mobs.slice()) if (m.mini) removeMob(m); S.mini = true; setStage(2, true); } P.z = R.boss[0] - 4; }, mini() { P.z = R.mini[0] - 4; }, stage() { return S.stage; }, quest(id) { startQuest(id); }, floor() { nextFloor(); },
   killAll() { for (const m of mobs.slice()) if (!m.boss) kill(m); }, killBoss() { const m = mobs.find(x => x.boss); if (m) kill(m); }, hurt(d) { hurtPlayer(d); }, ult() { P.ult = C.PLAYER.ultMax; }, set fire(v) { mouseDown = v; }, pick(i = 0) { if (offer) pickUpgrade(offer[i]); }, cast(k) { ({ e: chairSkill, q: ultimate, j: jump, d: dash })[k](); }, set yaw(v) { P.yaw = v; }, get world() { return world; }, packs, via, viaLoft, fireBullet, zap, gunTier, pause() { pause(); },
 };
