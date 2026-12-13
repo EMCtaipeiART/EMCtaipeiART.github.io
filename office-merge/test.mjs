@@ -367,7 +367,7 @@ import {projects, submitProject, decorate, badges} from './office.js';
   s.chapter = 150;
   s.coins = 1000;
   G.upgradeSave(s);
-  assert.equal(s.ver,9);
+  assert.equal(s.ver,G.SAVE_VERSION);
   assert(!decorate(s,4));
   assert(decorate(s,1) && decorate(s,0) && decorate(s,1));
   assert.equal(s.coins,400);
@@ -391,4 +391,32 @@ import {projects, submitProject, decorate, badges} from './office.js';
   assert(badges(s)[3][2]);
   assert(G.isValidSave(G.upgradeSave(JSON.parse(JSON.stringify(s)))));
   console.log('通過：裝潢、15 個跨線考驗、換週及防重領');
+}
+
+import {annual, finishStage} from './year.js';
+import {safeLayout, furniture, unlocked} from './gallery.js';
+{
+  const start=Date.parse('2026-12-14T00:00:00+08:00'), week=604800000;
+  const s=G.newGame(Math.random,start);
+  s.lines=Object.keys(G.LINES);s.cells.fill(null);
+  const names=new Set();
+  for(let i=0;i<156;i++){
+    const now=start+Math.floor(i/3)*week;
+    const p=annual(s,now);
+    names.add(p.name);
+    assert.equal(p.step,i);
+    assert.notEqual(p.need[0].line,p.need[1].line);
+    assert(!finishStage(s,i,now));
+    s.cells[0]=p.need[0];s.slots[0]=p.need[1];
+    if(i && i%3===0)assert(!finishStage(s,i,now-1));
+    assert(finishStage(s,i,now));
+    assert(!finishStage(s,i,now));
+  }
+  assert.equal(names.size,52);assert.equal(s.desk.display.length,52);
+  assert(annual(s,start+52*week).complete);
+  assert.equal(badges(s).length,64);
+  assert(unlocked(s,furniture.at(-1)));
+  assert.deepEqual(safeLayout([[0,-1,9999,100,0],['s9',10,20,90,1],['bad',1,2,3,4]],[]),[[0,0,1000,100,0]]);
+  assert(G.isValidSave(G.upgradeSave(JSON.parse(JSON.stringify(s)))));
+  console.log('通過：年度 52 案 156 階段、64 成就、房間配置');
 }

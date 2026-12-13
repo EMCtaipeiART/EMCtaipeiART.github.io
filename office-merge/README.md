@@ -104,3 +104,9 @@
 - 登入後點大廳或地圖上其他同事頭像即可參觀，自己的地圖頭像仍進關卡。左上人氣榜可切換今日訪客，也可從辦公室的同事分頁進入。
 - visits.js、cloud.js 與 Worker officeMergeVisit 配合。只展示最新已同步的主題、擺飾、稱號及成就。當天首次拜訪記名，僅屋主可查自己的訪客。每人每天可為各位同事按讚一次，台北週一零時人氣榜重算。
 - merge-visits 只保留當天名單與當週分數，每日前五位不同同事各 2 能量，與拜訪紀錄同交易寫入原有 pending，再由遊戲 claim。後端測試用 pnpm exec vitest run test/index.test.ts -t 翻身記。
+
+## 自由布置與年度專案（前端 v11，存檔 10）
+
+- 辦公室 → 裝潢 → 自由布置。room.js / room.css 以相對座標記錄 32 件物品，末項在最上層。草稿只在儲存後寫入 desk.layout，取消或關閉不會扣費。家具可重複放置。16 張家具圖取自本專案 archive/EMC-ART-Pixel-Office-2D/dist/assets/props 及 props2，其餘為 CSS 裝飾。保留舊主題、收藏和原本展示品。
+- gallery.js 是前端和 Worker 共用的 28 件家具與 64 項成就定義。編號只可追加。改此檔要同步發布 Worker。參觀以 gallery:11 要求精簡過濾後的配置，舊頁面仍取前八項稱號。desk.designBest 記儲存過的最高布置種類數。
+- year.js 依首次載入新版的台北週次 desk.startWeek 開放新案。四季各 13 案，每案提案、打樣、展出三階段，累計 desk.yearStep 0～156。錯過可依序補做，展出送擺飾，已擁有的合併收藏。遊戲幣、一般訂單與主線關卡沿用既有規則。測試用模擬時間和供料檢查全年各階段，不代表真實玩家留存率。

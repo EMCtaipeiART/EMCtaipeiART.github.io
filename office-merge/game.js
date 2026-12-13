@@ -1,16 +1,18 @@
 // 畫面與操作。規則在 logic.js。
-import * as G from './logic.js?v=9';
+import * as G from './logic.js?v=11';
 import { art } from './art.js';
 import * as audio from './audio.js';
 import { celebrate, afterParty, scene } from './effects.js';
 import { talk } from './talk.js';
 import { startTutorial, tutorialEvent, stopTutorial, tutorialOn } from './tutorial.js';
-import { openHome, refreshHome, setSaveState } from './home.js?v=10';
+import { openHome, refreshHome, setSaveState } from './home.js?v=11';
 import { createCloudSave } from './savesync.js';
-import * as cloud from './cloud.js?v=10';
-import { badges, projects, themes, submitProject, decorate } from './office.js?v=9';
-import { ranking } from './home.js?v=10';
-import { bust, GHOST, face, onFaces } from './chars.js';
+import * as cloud from './cloud.js?v=11';
+import { badges, projects, themes, submitProject, decorate } from './office.js?v=11';
+import { ranking } from './home.js?v=11';
+import { furnished, editRoom } from './room.js?v=11';
+import { annual, finishStage, roadmap } from './year.js?v=11';
+import { GHOST, face, onFaces } from './chars.js';
 const { me, sync } = cloud;
 
 // 存檔依身分分開，同一台電腦換人登入不會拿到別人的進度
@@ -132,7 +134,7 @@ function adopt(data) {
   const changedBoard = JSON.stringify(next.cells) !== JSON.stringify(state.cells) || next.done !== state.done;
   if (drag) { drag.ghost?.remove(); drag = null; }
   [...flights.keys()].forEach(land);
-  if ($('panel').querySelector('.recipes, #office')) $('panel').close();
+  if ($('panel').querySelector('.recipes, #office, #decorator')) $('panel').close();
   state = next; sel = null;
   G.refill(state);
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
@@ -823,15 +825,12 @@ function chainPanel(line, lv, fromBoard = false) {
 }
 
 /* ---------- 圖鑑與說明 ---------- */
-import { initVisits } from './visits.js?v=10';
+import { initVisits } from './visits.js?v=11';
 initVisits({openPanel,deskScene,claimEnergy,titles:()=>badges(state)});
 function deskScene(room = null, owner = me || GHOST) {
   const d = room || state.desk || {}, titles = badges(state);
   const title = (room || titles[d.title]?.[2]) ? titles[d.title][0] : titles.filter(t => t[2]).at(-1)[0];
-  const item = /^[stimdw][1-9]$/.test(d.show) ? d.show : 's1';
-  return `<div class="workspace"><b>${themes[d.theme || 0]?.[0] || themes[0][0]}</b>
-    <img class="employee" src="${bust(owner)}" alt="">
-    <img class="ornament" src="items/${item}.png" alt="桌面擺飾"><span>${title}</span></div>`;
+  return furnished(d,owner,title,themes[d.theme || 0]?.[0] || themes[0][0]);
 }
 
 function renderDesk() {
@@ -843,15 +842,30 @@ function renderDesk() {
       o.line === 'x' ? (G.craftPlan(state,o.lv).missing ? '查看配方' : '可開始製作') : G.lineName(o.line)+' · '+o.lv+' 階';
     return `<button data-line="${o.line}" data-lv="${o.lv}" class="${owned(o)?'got':''}"><img src="${img(o)}" alt=""><span>${G.nameOf(o)}<small>${hint}</small></span></button>`;
   }).join('')}<p>一般訂單 ${state.progress} / ${G.levelGoal(state.chapter)}</p>` : '';
-  const jobs = projects(state);
+  const jobs = projects(state), current=annual(state);
+  if (!current.complete && !current.locked) jobs.unshift(current);
   $('bOffice').classList.toggle('available', jobs.some(j => !j.done && j.ready));
   $('deskSide').innerHTML = `${deskScene()}<h3>專案進度</h3>${jobs.map(j => `<p>${j.name}<b>${j.done ? '已完成' : j.ready ? '可合成' : '備料中'}</b></p>`).join('')}
     <button class="buy" data-tab="0">查看專案</button><button class="buy" data-tab="1">布置辦公室</button>`;
 }
 
+function yearCard() {
+  const p=annual(state);
+  if(p.complete) return '<article class="brief annual">年度專案 52 / 52 · 年度金盃已解鎖！</article>';
+  const prize=G.nameOf({line:p.prize[0],lv:+p.prize[1]});
+  const need=p.need.map(o=>`<button data-material="${o.line}${o.lv}"><img src="${img(o)}" alt="">${G.nameOf(o)}<small>${owned(o)?'✓ 備妥':o.lv+' 階'}</small></button>`).join('＋');
+  return `<article class="brief annual"><small>年度專案 · ${p.season} · 第 ${p.index+1} / 52 週</small>
+    <h3>${p.name}</h3><progress value="${p.step}" max="156"></progress>
+    ${p.locked?'下週一解鎖 · 先準備材料':p.stage+' · '+(p.phase+1)+' / 3'}
+    <div class="mix">${need} → <div><img src="items/${p.prize}.png" alt="">${prize}<small>展出獎勵</small></div></div>
+    ${p.extra?'完成本週解鎖家具「'+p.extra+'」':''}
+    <button class="buy" data-year="${p.step}" ${p.ready?'':'disabled'}>${p.locked?'等待開放':p.missing?'先解鎖'+G.lineName(p.missing):p.ready?'完成'+p.stage+' · 能量 +'+p.energy:'準備材料'}</button>
+    <small>每週一開放一案，依序補做，不限期。已開放 ${p.open} 案。</small></article>`;
+}
+
 function projectCards() {
   const n = state.desk?.passed || 0;
-  return projects(state).map(p => `<article class="brief"><small>${p.label}</small><h3>${p.name}</h3>
+  return yearCard() + roadmap(state) + projects(state).map(p => `<article class="brief"><small>${p.label}</small><h3>${p.name}</h3>
     <div class="mix">${p.need.map(o => `<button data-material="${o.line}${o.lv}"><img src="${img(o)}" alt="">${G.nameOf(o)}<small>${owned(o) ? '✓ 備妥' : o.lv+' 階 · 缺'}</small></button>`).join('＋')} → <div><img src="items/${p.prize}.png" alt="">${G.nameOf({line:p.prize[0],lv:+p.prize[1]})}<small>桌面擺飾</small></div></div>
     <button class="buy" data-submit="${p.id}" ${p.done || !p.ready ? 'disabled' : ''}>${p.done ? '本週已完成' : (p.ready ? '合成擺飾' : '材料未齊')+' · 能量 +'+p.energy}</button></article>`).join('') +
     `<p>點材料可看合成路線。每週一台北時間 00:00 換新委託。擺飾只供展示，不占棋盤。</p>
@@ -879,12 +893,12 @@ function officePanel(tab = 0, note = '') {
   const sections = ['專案','裝潢','成就','同事'];
   const body = [
     projectCards,
-    () => `<b>餘額 ${state.coins} 遊戲幣</b>` + themes.map(([name,level,cost],i) => {
+    () => `<button class="decorate" data-edit>自由布置 · 家具與收藏</button><b>餘額 ${state.coins} 遊戲幣</b>` + themes.map(([name,level,cost],i) => {
       const price = !i || d.themes?.includes(i) ? 0 : cost;
       const active = (d.theme || 0) === i;
       return `<button class="choice" data-room="${i}" data-theme="${i}" ${active || level>state.chapter || price>state.coins ? 'disabled':''}><i></i>${name}<small>${active ? '使用中' : level>state.chapter ? '通過第 '+level+' 關' : price ? price+' 遊戲幣' : '換上'}</small></button>`;
-    }).join('') + `<h3>桌面收藏</h3>${['s1',...(d.display || [])].filter(k=>/^[stimdw][1-9]$/.test(k)).map(k=>`<button class="showpiece" data-show="${k}"><img src="items/${k}.png" alt="${G.nameOf({line:k[0],lv:+k[1]})}"></button>`).join('')}`,
-    () => titles.map(([title,goal,earned],i) => `<button class="choice" data-title="${i}" ${earned ? '' : 'disabled'}>${earned ? '★ '+title : i===7 ? '？？？' : title}<small>${earned ? d.title === i ? '佩戴中' : '佩戴' : goal}</small></button>`).join(''),
+    }).join('') + '<p>收藏品可在自由布置中重複使用，不會消耗棋盤物品。關閉編輯器前請按儲存布置。</p>',
+    () => `<b>已解鎖 ${titles.filter(t=>t[2]).length} / ${titles.length} 個成就</b><div class="tiers">` + titles.map(([title,goal,earned],i) => `<button class="choice" data-title="${i}" ${earned ? '' : 'disabled'}>${earned ? '★ '+title : i===7 ? '？？？' : title}<small>${earned ? d.title === i ? '佩戴中' : '佩戴' : goal}</small></button>`).join('') + '</div>',
     teamCard
   ][tab]();
   openPanel('我的辦公室', `<div id="office">${deskScene()}<nav>${sections.map((label,i)=>`<button data-tab="${i}" aria-pressed="${tab===i}">${label}</button>`).join('')}</nav><strong role="status">${note}</strong>${body}</div>`);
@@ -899,20 +913,34 @@ async function officeAction(e) {
   if (a.hall !== undefined) { $('panel').close(); openHome(state); return; }
   if (a.material) { chainPanel(a.material[0],+a.material[1]); return; }
   let tab = 1, note = '已更新布置';
-  if (a.submit) {
+  if (a.edit!==undefined) {
+    const original=state;
+    return editRoom(state,openPanel,layout=>{
+      if(original!==state) return officePanel(1,'進度已更新，請重新布置');
+      const d=state.desk ||= {};
+      d.layout=layout;
+      d.designBest=Math.max(d.designBest||0,new Set(layout.map(p=>p[0])).size);
+      save();render();audio.play('merge',3);officePanel(1,'布置已儲存');
+    },()=>officePanel(1));
+  }
+  if (a.year!==undefined) {
+    const p=annual(state);
+    if(!p.ready || p.step!==+a.year) return officePanel(0,'專案進度已更新');
+    if(!confirm('消耗'+p.need.map(G.nameOf).join('、')+'各一件，完成「'+p.stage+'」？')) return;
+    if(!finishStage(state,p.step)) return officePanel(0,'請重新確認材料');
+    sel=null;tab=0;note=p.stage+'完成，能量 +'+p.energy+(p.phase===2?'，收藏已入庫'+(p.extra?'，解鎖'+p.extra:''):'');
+  } else if (a.submit) {
     const p = projects(state).find(j => j.id === a.submit);
     if (!p) return officePanel(0,'委託已更新');
     if (!confirm(`消耗${p.need.map(G.nameOf).join('、')}各一件，合成「${p.name}」的擺飾？`)) return;
     if (!submitProject(state,a.submit)) return officePanel(0,'請重新確認材料');
-    sel = null; tab = 0; note = `已擺上新收藏，能量 +${p.energy}`;
+    sel = null; tab = 0; note = `收藏已入庫，能量 +${p.energy}`;
   } else if (a.theme) {
     const id = +a.theme, [name,,price] = themes[id];
     if (price && !state.desk?.themes?.includes(id) && !confirm(`花 ${price} 遊戲幣購入「${name}」？`)) return;
     if (!decorate(state,id)) return officePanel(1,'無法購買，請確認餘額');
   } else if (a.title && badges(state)[+a.title]?.[2]) {
     (state.desk ||= {}).title = +a.title; tab = 2; note = '已更換稱號';
-  } else if (a.show && (a.show === 's1' || state.desk?.display?.includes(a.show))) {
-    state.desk.show = a.show;
   } else if (a.team !== undefined && cloud.canUseEnergy() && cloud.ticket?.sentTo?.length >= 2) {
     b.disabled = true;
     try { await cloud.tickets('status'); } catch { if (b.isConnected) officePanel(3,'連線失敗，請再試一次'); return; }

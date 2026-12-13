@@ -1,5 +1,5 @@
 // 選配專案與辦公室收藏。只使用遊戲幣及既有道具，不佔主線訂單。
-import { findNeed, refill, LINES, RECIPES } from './logic.js?v=9';
+import { findNeed, refill } from './logic.js?v=11';
 
 export const themes = [
   ['晨光辦公桌', 0, 0], ['薄荷工作室', 1, 600], ['櫻花會客室', 5, 1500],
@@ -61,13 +61,4 @@ export function submitProject(s, id, now = Date.now()) {
   s.energy += p.energy;
   return true;
 }
-export function badges(s) {
-  const d = s.desk || {};
-  return [
-    ['職場新人','加入辦公室',true], ['接單達人','完成 100 張訂單',s.done>=100],
-    ['跨部門高手','解鎖全部物品線',s.lines.length===Object.keys(LINES).length],
-    ['創意總監','通過 5 次主管考驗',d.passed>=5], ['週週有約','完成 4 週委託',d.weeks>=4],
-    ['收藏家','取得 8 款擺飾',d.display?.length>=8],
-    ['翻身傳奇','完成 150 關',s.chapter>=150], ['神祕合夥人','做出任一最高階合成道具',RECIPES.some(r => r.tier === 4 && s.seen['x'+r.lv])]
-  ];
-}
+export { badges } from './gallery.js?v=11';

@@ -7,7 +7,7 @@ export const COIN_PRICE = 1000, COIN_ENERGY = 100;   // 金幣換能量
 export const COIN_DAILY = 3;                          // 金幣每天（台北時間）最多換幾次
 export const COOL_PRICE = 500;                        // 遊戲幣解除一台產生器的冷卻（平台幣價格在後端）
 export const COOL_DAILY = 10;                         // 遊戲幣每天（台北時間）最多解除幾次
-export const SAVE_VERSION = 9;                      // 存檔格式版本；舊版遊戲讀不懂新版，雲端會擋住它覆蓋
+export const SAVE_VERSION = 10;                      // 存檔格式版本；舊版遊戲讀不懂新版，雲端會擋住它覆蓋
 export const RANK_MAX = 5;                          // 每條物品線的圖鑑等級上限（靠劇情提升）
 export const RANK_BONUS = { reward: .15, lucky: .07 };   // 每升一級：該線訂單金幣 +20%、產生器多掉一階的機率 +10%
 // 圖鑑升級：集碎片自己升。從 Lv.r 升到 r+1 要幾片
@@ -228,7 +228,7 @@ export function newGame(rnd = Math.random, now = Date.now()) {
   cells[at(1, 6)] = { box: true, hold: { gen: true, line: 's', lv: 1 } };
   cells[at(5, 6)] = { box: true, hold: { gen: true, line: 't', lv: 1 } };
   for (const [x, y, line] of [[2, 4, 's'], [3, 4, 's'], [3, 3, 't'], [4, 4, 't']]) cells[at(x, y)] = { line, lv: 1 };
-  const state = { v: 1, ver: SAVE_VERSION, lines: [...START_LINES], rank: {}, shards: {}, gifts: [], chapter: 0, progress: 0, overtime: 0, tut: false, heard: -1, spare: 0, mach: 0, cells, slots: Array(SLOTS).fill(null), coins: 0, done: 0, xp: 0, made: 0, seen: {}, orders: [], energy: ENERGY_MAX, energyAt: now };
+  const state = { v: 1, ver: SAVE_VERSION, desk: {startWeek: Math.floor((now+28800000-345600000)/604800000)}, lines: [...START_LINES], rank: {}, shards: {}, gifts: [], chapter: 0, progress: 0, overtime: 0, tut: false, heard: -1, spare: 0, mach: 0, cells, slots: Array(SLOTS).fill(null), coins: 0, done: 0, xp: 0, made: 0, seen: {}, orders: [], energy: ENERGY_MAX, energyAt: now };
   for (const c of cells) if (c && !c.box) see(state, c);
   fillOrders(state, rnd);
   return state;
@@ -328,6 +328,8 @@ export function upgradeSave(s, rnd = Math.random, now = Date.now()) {
   if (!s) return s;
   if (!Number.isFinite(s.energy) || !Number.isFinite(s.energyAt)) { s.energy = ENERGY_MAX; s.energyAt = now; }
   s.ver = SAVE_VERSION;
+  s.desk ||= {};
+  s.desk.startWeek ??= Math.floor((now+28800000-345600000)/604800000);
   if (!Array.isArray(s.lines)) s.lines = [...START_LINES];
   s.rank ||= {};
   s.shards ||= {};

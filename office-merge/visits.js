@@ -1,6 +1,6 @@
-import { visitOffice, me, canUseEnergy } from './cloud.js?v=10';
+import { visitOffice, me, canUseEnergy } from './cloud.js?v=11';
 import { face } from './chars.js';
-import { nameOf } from './logic.js?v=9';
+import { nameOf } from './logic.js?v=11';
 
 const $ = id => document.getElementById(id);
 const time = at => new Date(at).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hour12:false});
