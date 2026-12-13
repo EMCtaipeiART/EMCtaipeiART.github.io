@@ -15,7 +15,7 @@ try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
 <link rel="stylesheet" href="tps.css?v=3">
-<link rel="stylesheet" href="tps-kart.css?v=6">
+<link rel="stylesheet" href="tps-kart.css?v=7">
 <script src="../assets/game-gold.js?v=1"></script>
 </head>
 <body>
@@ -85,11 +85,14 @@ try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark
     <div class="head"><h2>多人合作闖關</h2><button type="button" class="x" id="coopX" aria-label="關閉"></button></div>
     <div id="coopIdle" class="coopBody">
       <p>2～4 人一起從 3 樓打到大廳。大家一起穿過辦公室往前推進，有人走進戰區時，還在外面的隊友會被拉進來一起打。人越多，怪物越多、越硬，魔王血量也會提高；畫面左上會顯示隊友血條；有人倒下，站到他旁邊 3 秒就能扶起來（每人每層樓 2 次，用完要撐到下一層），全員倒下才算失敗。</p>
-      <div class="row col"><button type="button" class="pri" id="coopQuick">快速配對</button><button type="button" id="coopCreate">建立房間（給朋友房號）</button></div>
-      <div class="joinRow"><input id="coopInput" maxlength="6" placeholder="輸入 6 碼房號" autocomplete="off" autocapitalize="characters"><button type="button" id="coopJoin">加入</button></div>
+      <div class="row col"><button type="button" class="pri" id="coopCreate">開新房間</button><button type="button" id="coopQuick">快速配對</button></div>
+      <label class="coopPriv"><input type="checkbox" id="coopPrivate">私人房間（不出現在大廳，朋友輸入房號才能加入）</label>
+      <h3 class="roomsHead">公開房間</h3>
+      <ul id="coopRooms" class="rooms"></ul>
+      <div class="joinRow"><input id="coopInput" maxlength="6" placeholder="輸入 6 碼房號加入" autocomplete="off" autocapitalize="characters"><button type="button" id="coopJoin">加入</button></div>
     </div>
     <div id="coopRoom" class="coopBody" hidden>
-      <p class="code">房號 <b id="coopCode"></b></p>
+      <p class="code">房號 <b id="coopCode"></b><small id="coopKind"></small></p>
       <ul id="coopList" class="mates"></ul>
       <p class="muted" id="coopScale"></p>
       <div class="row col"><button type="button" class="pri" id="coopGo">開始（用房主的加班難度）</button><p class="muted" id="coopWait">等房主按開始…（武器、椅子在主選單換）</p><button type="button" id="coopLeave">離開房間</button></div>
@@ -155,6 +158,6 @@ try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark
 
 <div id="loading"><div><b>辦公室槍戰</b><span id="loadText">載入中…</span></div></div>
 <div id="fade"></div>
-<script type="module" src="tps/game.js?v=11"></script>
+<script type="module" src="tps/game.js?v=12"></script>
 </body>
 </html>

@@ -5,7 +5,7 @@ import { createMob } from '../mobs3d.js?v=10';
 import { createGun } from '../guns.js?v=10';
 import { music } from '../audio.js?v=10';
 import { sfx, unlock, sfxVolume, setSfxVolume } from './sfx.js?v=2';
-import { createCoop } from './coop.js';
+import { createCoop } from './coop.js?v=2';
 import * as C from './config.js?v=5';
 import { createFurn, createChair, createCrate, createLitter, createTurret, createDrone, createStaple, createElevator } from './furniture-mobs.js';
 import { buildFloor, collide, blocked, outside } from './world.js?v=8';
@@ -1306,6 +1306,7 @@ addEventListener('pagehide', () => { const token = window.GameGold?.token?.(); i
 let NET = null;   // 一局進行中的連線狀態：{ host, slot, peers, ev(), hit(), hurt(), send() }
 const coop = createCoop({
   me: () => { const sv = store.get(); return { name: store.who === '_guest' ? '訪客' : store.who, model: MODEL, chair: sv.chair, weapon: sv.weapon, rank: C.rankOf(sv.exp).rank, mentor: sv.equip.includes('mentor') ? 1 : 0 }; },
+  ot: () => store.get().otSel, token: () => window.GameGold?.token?.() || '',
   onStart: o => { $('coop').hidden = true; startRun({ coop: true, ...o }); },
   onMsg: m => netMsg(m),
   onLost: (reason, inRun) => { if (inRun && S && S.mode !== 'result') { banner('連線中斷', reason, 3); endRun(false, true, reason); } },
@@ -1587,7 +1588,7 @@ function frame(now) {
   // 第一次點畫面就開始播背景音樂（瀏覽器規定要先有使用者操作）；選單按鈕有點擊音
   addEventListener('pointerdown', () => { unlock(); music.start(); }, { once: true });
   document.addEventListener('click', e => { if (e.target.closest('button') && !e.target.closest('#btns')) sfx.click(); });
-  $('coopBtn').onclick = () => { $('coop').hidden = false; coop.draw(); };
+  $('coopBtn').onclick = () => { $('coop').hidden = false; coop.draw(); coop.list(); };
   $('coopX').onclick = () => { $('coop').hidden = true; };
   $('coopGo').onclick = () => coop.start(store.get().otSel);
   addEventListener('visibilitychange', () => { if (document.hidden) { music.pause(); syncGold(0); } else if (S?.mode === 'play' || !S) music.resume(); });
