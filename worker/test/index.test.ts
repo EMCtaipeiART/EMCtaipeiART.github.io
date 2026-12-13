@@ -5565,6 +5565,34 @@ describe('平台幣', () => {
     expect(await api({ action: 'officeMergeSave', op: 'load' }, who)).toMatchObject({ rev: 5, state: { ver: 2, done: 6 } });
   });
 
+  it('翻身記參觀：僅展示收藏、限制每日獎勵和按讚、訪客只給本人', async () => {
+    const viewer = await seedDesigner('visitl@emctaipei.test','Leona');
+    const request = (op:string,to:string, token=viewer, who='Leona') => api({action:'officeMergeVisit',op,to,viewer:who},token);
+    expect(await api({action:'officeMergeVisit',op:'status',viewer:'Leona'})).toMatchObject({ok:false});
+    expect(await request('visit','Leona')).toMatchObject({ok:false});
+    expect(await request('visit','Anna',viewer,'Anna')).toMatchObject({ok:false});
+    for (const [i,name] of ['Anna','Amber','Noise','Machi','余采馨','鄭筱舢'].entries()) {
+      const host = await seedDesigner('host'+i+'@emctaipei.test',name);
+      expect(await api({action:'officeMergeRank',op:'save',name,done:2,xp:10,level:1,progress:2},host)).toMatchObject({ok:true});
+      if (!i) {
+        const state = {v:1,cells:Array(63).fill(null),slots:[],orders:[],done:2,xp:10,energy:50,savedAt:1,coins:123,desk:{theme:2,display:['t3','invalid'],show:'t3'}};
+        expect(await api({action:'officeMergeSave',op:'save',baseRev:0,state},host)).toMatchObject({ok:true});
+        expect(await request('like',name)).toMatchObject({ok:false});
+      }
+      expect(await request('visit',name)).toMatchObject({ok:true,bonus:i<5?2:0});
+      const again=await request('visit',name);
+      expect(again).toMatchObject({bonus:0,visitors:[]});
+      if (!i) {
+        expect(again).toMatchObject({room:{theme:2,display:['t3'],show:'t3'}});
+        expect(again).not.toHaveProperty('room.coins');
+        expect(again).not.toHaveProperty('room.cells');
+        for(let j=0;j<2;j++) expect(await request('like',name)).toMatchObject({board:[{who:name,count:1}]});
+        expect(await request('status','',host,name)).toMatchObject({visitors:[{who:'Leona'}]});
+      }
+    }
+    expect(await api({action:'officeMergeEnergy',op:'claim',claimId:uuid()},viewer)).toMatchObject({claimed:10});
+  });
+
   it('翻身記冷卻券：每天對每位同事只能送 1 張、保存 7 天、用掉不重複扣', async () => {
     const giver = await seedDesigner('ticketg@emctaipei.test', 'Leona');
     const taker = await seedDesigner('tickett@emctaipei.test', '余采馨');

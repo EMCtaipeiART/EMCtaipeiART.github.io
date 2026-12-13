@@ -3301,6 +3301,55 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     return { ok: true, action: 'officeMergeTicket', name, used, count: mine.list.length, fresh: fresh.length, freshFrom: [...new Set(fresh.map(t => t.from))], next: mine.list[0]?.exp ?? 0, sentTo: sentToday(), minutes: OFFICE_MERGE_TICKET_MINUTES } as ApiResult;
   }
 
+  // 只傳回展示欄位。每日紀錄以拜訪者為單位，週榜及能量在同一交易更新。
+  private officeMergeVisit(payload: ApiPayload, database: DatabaseSnapshot, session: SessionRecord | null): ApiResult {
+    const name = this.officeMergeName(database, this.requireSession(session));
+    const op = text(payload.op), to = text(payload.to);
+    if (!name || text(payload.viewer) !== name) throw new Error('請重新登入自己的帳號');
+    if (!['status', 'visit', 'like'].includes(op)) throw new Error('不支援的操作');
+    const now = Date.now(), day = Math.floor((now + 28800000) / 86400000), week = Math.floor((day - 4) / 7);
+    const storage = this.ctx.storage, sql = storage.sql;
+    const read = (key: string) => {
+      const row = sql.exec<{value:string}>('SELECT value FROM pixel_office_settings WHERE key = ?', key).toArray()[0];
+      return asRow(JSON.parse(row?.value || '{}'));
+    };
+    const write = (key: string, data: object) => sql.exec('INSERT INTO pixel_office_settings(key,value,updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at', key, JSON.stringify(data), now);
+    return storage.transactionSync(() => {
+      const log = read('merge-visits');
+      const today = log.day === day ? asRow(log.today) : {};
+      const scores = log.week === week ? asRow(log.scores) : {};
+      const mine = asRow(today[name]);
+      const visits = asRow(mine.visits), likes = asRow(mine.likes);
+      let bonus = 0, room = null;
+      if (op !== 'status') {
+        if (to === name || !OFFICE_MERGE_NAMES.includes(to) || !read('merge:' + to).done) throw new Error('請選擇已上榜的其他同事');
+        const s = asRow(read('merge-save:' + to).state), d = asRow(s.desk);
+        const display = Array.isArray(d.display) ? d.display.filter(k => typeof k === 'string' && /^[stimdw][1-9]$/.test(k)).slice(0,54) : [];
+        const earned = [true, Number(s.done)>=100, Array.isArray(s.lines) && s.lines.length===6, Number(d.passed)>=5, Number(d.weeks)>=4, display.length>=8, Number(s.chapter)>=150, [11,13,17,19,8,9].some(i => !!asRow(s.seen)['x'+i])];
+        const theme = Number(d.theme);
+        room = { owner:to, theme: [1,2,3,4].includes(theme) ? theme : 0, show: display.includes(d.show) ? d.show : 's1', display, earned, title: earned[Number(d.title)] ? Number(d.title) : earned.lastIndexOf(true) };
+        if (op === 'visit' && !visits[to]) {
+          if (Object.keys(visits).length < 5) {
+            const energy = this.officeMergeEnergyRead(name);
+            bonus = 2; energy.pending += bonus;
+            this.officeMergeEnergyWrite(name,energy);
+          }
+          visits[to] = now;
+        }
+        if (op === 'like' && !likes[to]) {
+          if (!visits[to]) throw new Error('請先參觀辦公室');
+          likes[to] = true;
+          scores[to] = (Number(scores[to]) || 0) + 1;
+        }
+        today[name] = { visits, likes };
+        write('merge-visits', { day, week, today, scores });
+      }
+      const visitors = OFFICE_MERGE_NAMES.map(who => ({who, at:Number(asRow(asRow(today[who]).visits)[name]) || 0})).filter(v => v.at).sort((a,b)=>b.at-a.at);
+      const board = OFFICE_MERGE_NAMES.map(who => ({who, count:Number(scores[who]) || 0})).filter(v=>v.count).sort((a,b)=>b.count-a.count);
+      return {ok:true, action:'officeMergeVisit', name, room, bonus, visited:Object.keys(visits), liked:Object.keys(likes), visitors, board} as ApiResult;
+    });
+  }
+
   /** 「辦公室翻身記」雲端存檔：整份遊戲進度，換裝置接著玩。要登入，只能讀寫自己的。存 pixel_office_settings 的 merge-save:<名字>，不寫 GitHub。
    *  op:'load' 讀取；op:'save' 帶 baseRev（上次同步到的版本）。版本對不上代表別台裝置存過了：不覆蓋，回傳雲端那份讓遊戲決定。 */
   private officeMergeSave(payload: ApiPayload, database: DatabaseSnapshot, session: SessionRecord | null): ApiResult {
@@ -6638,6 +6687,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       if (action === 'personaAvatarSnapshot') return this.personaAvatarSnapshot(payload, database, session);
       if (action === 'officeMergeSave') return this.officeMergeSave(payload, database, session);
       if (action === 'officeMergeEnergy') return await this.officeMergeEnergy(payload, database, session);
+      if (action === 'officeMergeVisit') return this.officeMergeVisit(payload, database, session);
       if (action === 'officeMergeTicket') return this.officeMergeTicket(payload, database, session);
       if (action === 'pixelOfficePunish') return await this.pixelOfficePunish(payload, database, session);
       if (action === 'coinTransfer') return await this.coinTransfer(payload, database, session);
