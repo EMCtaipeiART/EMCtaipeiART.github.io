@@ -1,10 +1,10 @@
 #menu .menuBox{background:var(--bg);box-shadow:12px 0 55px #20184142;justify-content:safe center;scrollbar-width:thin}
 #menu .menuBox>*{flex-shrink:0}
 .stamp{font:900 11px var(--round);letter-spacing:.21em;color:var(--acc);border-left:18px solid var(--mag);padding-left:9px;margin-bottom:7px}
-#menu h1{font-size:clamp(38px,5vw,68px);letter-spacing:.055em;transform:skew(-7deg);margin:0;color:var(--title)}
-/* 標題「椅戰到底」改用活力橘（2026-12-13 使用者要求換色；原本是深藍紫），其他介面主色不動 */
-:root,:root[data-theme=light]{--title:#f26a12}
-:root[data-theme=dark]{--title:#ff9b45}
+#menu h1{font-size:clamp(38px,5vw,68px);letter-spacing:.055em;transform:skew(-7deg);margin:0}
+/* 標題只有「椅戰」兩字換成莓果粉（2026-12-13 使用者定的：只換這兩字，「到底」維持深藍紫；不要用橘色） */
+#menu h1{display:block;white-space:nowrap}#menu h1 .t1{color:var(--mag)}
+:root[data-theme=dark] #menu h1 .t1{color:#ff7cb9}
 #gear{display:flex;gap:4px;margin:16px 0 12px;border-bottom:2px solid var(--line)}
 #gear button{flex:1;padding:10px 0;background:none;border:none;color:var(--dim);font-size:14px}
 #gear [aria-pressed=true]{color:var(--acc);box-shadow:0 3px var(--acc)}
