@@ -287,7 +287,7 @@ function removeMob(m) {
   scene.remove(m.look.root); if (m.sh) scene.remove(m.sh);
   if (m.warn) { m.warn.t = m.warn.life; m.warn = null; }
   if (!m.crate) m.look.mats.forEach(x => x.dispose());
-  mobs.splice(mobs.indexOf(m), 1); mobById.delete(m.id);
+  const i = mobs.indexOf(m); if (i >= 0) mobs.splice(i, 1); mobById.delete(m.id);   // 重複移除時 indexOf=-1，splice(-1) 會誤刪最後一隻、留下不會動也打不到的殘影
 }
 /** 目前可以活動的 z 範圍：關著的門之間 */
 function openRange() {
@@ -1342,6 +1342,7 @@ function resume() { if (!S || S.mode !== 'pause') return; ui.closePause(); S.mod
 function endRun(win, quit = false, reason = '') {
   if (!S || S.mode === 'result') return;
   S.mode = 'result'; if (document.pointerLockElement) document.exitPointerLock();
+  ui.closeLevelUp(); ui.closePause(); offer = null; S.pending = 0; S.choosing = 0;   // 魔王倒下後剛好升級時，選卡畫面會蓋住結算、回選單後也關不掉
   const r = { kills: S.kills, elites: S.elites, minis: S.minis, bosses: S.bosses, floors: S.floorsClear, quests: S.questsDone, win };
   const sv = store.get(), coins = C.runCoins(r, S.perks.includes('greed'), S.ot);
   const exp = Math.round(C.runExp(r, S.ot) * (sv.equip.includes('senior') ? 1.15 : 1));
@@ -1353,7 +1354,7 @@ function endRun(win, quit = false, reason = '') {
   ui.result({ win, quit, reason, floor: C.FLOORS[S.floor].name, lv: S.lv, kills: S.kills, coins, exp, rankUp: after > before ? after : 0, newOt: ot > sv.ot ? ot : 0, time: S.real, floors: S.floorsClear, coop: S.coop, n: S.n, ot: S.ot, logged: !!window.GameGold?.token() });
 }
 function toMenu() {
-  clearField(); S = null; $('hud').hidden = true;
+  clearField(); S = null; offer = null; $('hud').hidden = true; ui.closeLevelUp(); ui.closePause(); $('result').hidden = true;
   if (NET) { for (const r of NET.peers.values()) dropRemote(r); NET = null; }
   if (coop.on) { coop.reopen(); coop.refresh(); }
   ui.showMenu();
