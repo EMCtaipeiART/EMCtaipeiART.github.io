@@ -61,6 +61,9 @@ function setFloor(i) {
 }
 
 // ───────── 玩家 ─────────
+// 俯仰：負的往上看、正的往下看；瞄準跟著俯仰上下（2026-12-13 使用者回報「準心被鎖定範圍，無法上下瞄準」）
+const PITCH = [-.6, .4];
+const aimElev = p => p < 0 ? -p : -p * .75;   // 俯仰換成瞄準仰角：往上最多約 34°、往下約 17°（再低準心會被自己的頭擋住）
 const P = { x: 0, z: 8, y: 0, g: 0, vy: 0, vx: 0, vz: 0, yaw: Math.PI, pitch: .2, hp: 120, max: 120, shield: 0, iframe: 0, dashT: 0, dashCd: 0, skillCd: 0, spinT: 0, rocketT: 0, slam: false, ult: 0, fireCd: 0, beam: 0, hurtT: 0, kick: 0, onGround: true, dead: false };
 let avatar = null;   // { group, chair, person, gun, sides }
 function makeRig(chairId, weapon) {   // 椅子＋槍（自己和隊友共用）
@@ -168,7 +171,7 @@ addEventListener('mousemove', e => {
   let dx = 0, dy = 0;
   if (locked) { dx = e.movementX; dy = e.movementY; }
   else if (dragLook) { dx = e.clientX - dragLook.x; dy = e.clientY - dragLook.y; dragLook = { x: e.clientX, y: e.clientY }; }
-  P.yaw -= dx * .0028; P.pitch = clamp(P.pitch + dy * .0022, -.2, .4);
+  P.yaw -= dx * .0028; P.pitch = clamp(P.pitch + dy * .0022, PITCH[0], PITCH[1]);
 });
 // 觸控：左半邊搖桿、右半邊轉向
 const joy = { id: null, x: 0, y: 0, dx: 0, dy: 0 }, look = { id: null, x: 0, y: 0 };
@@ -183,7 +186,7 @@ canvas.addEventListener('touchstart', e => {
 canvas.addEventListener('touchmove', e => {
   for (const t of e.changedTouches) {
     if (t.identifier === joy.id) { const dx = t.clientX - joy.x, dy = t.clientY - joy.y, l = Math.hypot(dx, dy), m = Math.min(l, 55) / (l || 1); joy.dx = dx * m / 55; joy.dy = dy * m / 55; $('joy').firstElementChild.style.transform = `translate(${dx * m}px,${dy * m}px)`; }
-    if (t.identifier === look.id) { P.yaw -= (t.clientX - look.x) * .0062; P.pitch = clamp(P.pitch + (t.clientY - look.y) * .004, -.2, .4); look.x = t.clientX; look.y = t.clientY; }
+    if (t.identifier === look.id) { P.yaw -= (t.clientX - look.x) * .0062; P.pitch = clamp(P.pitch + (t.clientY - look.y) * .004, PITCH[0], PITCH[1]); look.x = t.clientX; look.y = t.clientY; }
   }
   e.preventDefault();
 }, { passive: false });
@@ -391,17 +394,27 @@ function enemyShot(x, y, z, dx, dz, speed, dmg, spike = false) {
   if (NET?.host) NET.ev({ k: 's', x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), dx: +(dx / l).toFixed(3), dz: +(dz / l).toFixed(3), sp: speed, d: Math.round(dmg), sk: spike ? 1 : 0 });
 }
 
-// 瞄準：子彈大致水平飛（第三人稱競技場的打法），準心標在正前方 14 公尺、胸口高度的位置
+// 瞄準：從胸口沿著鏡頭俯仰的方向射出（俯仰 0 是水平），準心標在這條線前方 14 公尺（碰到地板或天花板就停在那裡）
 const ray = new T.Raycaster(), tmp = new T.Vector3(), gunTip = new T.Vector3(), farPt = new T.Vector3(), crossNdc = new T.Vector2();
+function aimRay() {
+  const e = aimElev(P.pitch), c = Math.cos(e);
+  return { o: [P.x, P.y + P.g + .95, P.z], d: [Math.sin(P.yaw) * c, Math.sin(e), Math.cos(P.yaw) * c] };
+}
+function aimReach(a, far) {   // 沿瞄準線最多走 far 公尺，碰到地板／天花板就停
+  let t = far;
+  if (a.d[1] < -1e-3) t = Math.min(t, (a.o[1] - .05) / -a.d[1]);
+  if (a.d[1] > 1e-3 && Number.isFinite(world.ceil)) t = Math.min(t, (world.ceil + .5 - a.o[1]) / a.d[1]);
+  return Math.max(.5, t);
+}
 function aimPoint(range) {
-  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), aimY = P.y + P.g + .95;
-  farPt.set(P.x + fx * 14, aimY, P.z + fz * 14);
+  const a = aimRay(), fx = a.d[0], fz = a.d[2], k = aimReach(a, 14);
+  farPt.set(a.o[0] + a.d[0] * k, a.o[1] + a.d[1] * k, a.o[2] + a.d[2] * k);
   tmp.copy(farPt).project(camera); crossNdc.set(tmp.x, tmp.y);
   const o = camera.position, d = farPt.clone().sub(o).normalize();
   let best = null, bestScore = Infinity;
   for (const m of mobs) {
     const dist = Math.hypot(m.x - P.x, m.z - P.z); if (dist > range + m.r) continue;
-    const cy = m.crate ? .4 : m.size * .45;
+    const cy = (m.g || 0) + (m.crate ? .4 : m.size * .45);
     tmp.set(m.x, cy, m.z);
     const rel = tmp.clone().sub(o), t = rel.dot(d); if (t < 0) continue;
     const off = rel.addScaledVector(d, -t).length();
@@ -414,7 +427,7 @@ function aimPoint(range) {
     let score = Infinity;
     for (const m of mobs) {
       const dist = Math.hypot(m.x - P.x, m.z - P.z); if (dist > range) continue;
-      const cy = m.crate ? .4 : m.size * .45;
+      const cy = (m.g || 0) + (m.crate ? .4 : m.size * .45);
       tmp.set(m.x, cy, m.z).project(camera);
       if (tmp.z > 1 || (!lock && (Math.abs(tmp.x) > 1 || Math.abs(tmp.y) > 1))) continue;
       const sc = lock ? dist : Math.hypot((tmp.x - crossNdc.x) * camera.aspect, tmp.y - crossNdc.y) + dist * .004;
@@ -422,7 +435,8 @@ function aimPoint(range) {
     }
     if (best) return best;
   }
-  return { m: null, p: [P.x + fx * range, aimY, P.z + fz * range] };
+  const r = aimReach(a, range);
+  return { m: null, p: [a.o[0] + fx * r, a.o[1] + a.d[1] * r, a.o[2] + fz * r] };
 }
 function placeCross() {
   const el = $('cross'); el.style.left = (crossNdc.x * .5 + .5) * 100 + '%'; el.style.top = (-crossNdc.y * .5 + .5) * 100 + '%';
@@ -477,7 +491,7 @@ function stepBullets(dt) {
     b.x += b.d[0] * step; b.y += b.d[1] * step; b.z += b.d[2] * step; b.life -= dt;
     if (b.tier >= 3) b.m.children.forEach(c => { if (c.userData.arc) c.rotation.z += dt * 30; });
     b.m.position.set(b.x, b.y, b.z); if (b.homing) b.m.lookAt(b.x + b.d[0], b.y + b.d[1], b.z + b.d[2]);
-    let dead = b.life <= 0 || b.y < .02 || outside(b.x, b.z);
+    let dead = b.life <= 0 || b.y < .02 || b.y > (world.ceil ?? Infinity) + .6 || outside(b.x, b.z);
     if (!dead && blocked(px, pz, b.x, b.z, world.boxes)) dead = true;
     if (!dead && !b.fake) for (const m of mobs) {
       if (b.hit.has(m)) continue;
@@ -1307,12 +1321,17 @@ function endQuest(ok, silent = false) {
 // ───────── 鏡頭 ─────────
 const camPos = new T.Vector3(), camLook = new T.Vector3();
 function stepCamera(dt, snap = false) {
-  const dist = TOUCH && innerWidth < innerHeight ? 9.6 : 8, pitch = .3 + P.pitch, top = world.ceil ?? Infinity;
+  const pitch = .3 + P.pitch, top = world.ceil ?? Infinity;
+  let dist = TOUCH && innerWidth < innerHeight ? 9.6 : 8;
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), rx = -Math.cos(P.yaw), rz = Math.sin(P.yaw);
   const pivot = new T.Vector3(P.x + rx * .55, Math.min(P.y + P.g + 1.75, top - .3), P.z + rz * .55);
   const dir = new T.Vector3(fx * Math.cos(pitch), -Math.sin(pitch), fz * Math.cos(pitch));
+  // 室內鏡頭不能高過天花板（2026-12-13「一直被天花板遮擋」）、也不能鑽到地板下：沿著視線把鏡頭拉近，
+  // 俯仰角不變，準心才能跟著上下瞄（2026-12-13「準心被鎖定範圍」）；拉到 4.5 公尺還不夠才壓在天花板下
+  const sp = Math.sin(pitch);
+  if (sp > 0 && pivot.y + sp * dist > top) dist = Math.max(4.5, (top - pivot.y) / sp);
+  if (sp < 0 && pivot.y + sp * dist < .6) dist = Math.max(3, (pivot.y - .6) / -sp);
   const want = pivot.clone().addScaledVector(dir, -dist);
-  // 室內鏡頭不能高過天花板（2026-12-13 使用者回報「一直被天花板遮擋」）：超過就壓在天花板下，水平距離不變
   if (want.y > top) want.y = top;
   // 隔間牆擋住就把鏡頭拉到牆前（門開著也一樣：鏡頭穿過去會被門楣擋住）
   const seg = want.clone().sub(pivot), len = seg.length() || 1;
@@ -1438,7 +1457,7 @@ function makeNet(o) {
     checkWipe() { if (net.host && P.dead && [...peers.values()].every(r => r.dead)) { coop.send({ t: 'end' }); setTimeout(() => endRun(false), 900); } },
     tick(dt) {
       sendT -= dt; snapT -= dt; hitT -= dt;
-      if (sendT <= 0) { sendT = 1 / 12; coop.send({ t: 'p', x: +P.x.toFixed(2), z: +P.z.toFixed(2), y: +(P.y + P.g).toFixed(2), j: +P.y.toFixed(2), g: +P.g.toFixed(2), yaw: +P.yaw.toFixed(2), vx: +P.vx.toFixed(1), vz: +P.vz.toFixed(1), hp: Math.round(P.hp), mx: Math.round(P.max), d: P.dead ? 1 : 0, f: P.kick > .5 ? 1 : 0, w: S.weapon, pt: gunTier(), sp: P.spinT > 0 ? 1 : 0, fl: S.floor, rl: S.rvLeft, ...((stT = (stT + 1) % 12) === 0 ? { s: statArr() } : {}) }); }
+      if (sendT <= 0) { sendT = 1 / 12; coop.send({ t: 'p', x: +P.x.toFixed(2), z: +P.z.toFixed(2), y: +(P.y + P.g).toFixed(2), j: +P.y.toFixed(2), g: +P.g.toFixed(2), yaw: +P.yaw.toFixed(2), pi: +P.pitch.toFixed(2), vx: +P.vx.toFixed(1), vz: +P.vz.toFixed(1), hp: Math.round(P.hp), mx: Math.round(P.max), d: P.dead ? 1 : 0, f: P.kick > .5 ? 1 : 0, w: S.weapon, pt: gunTier(), sp: P.spinT > 0 ? 1 : 0, fl: S.floor, rl: S.rvLeft, ...((stT = (stT + 1) % 12) === 0 ? { s: statArr() } : {}) }); }
       if (net.host && snapT <= 0) {
         snapT = .1;
         const m = [];
@@ -1474,12 +1493,12 @@ function stepRemote(r, dt) {
   if (Math.hypot(r.vx, r.vz) > .5) ch.base.rotation.y += wrap(Math.atan2(r.vx, r.vz) - ch.base.rotation.y) * Math.min(1, dt * 8);
   if (r.sp) ch.top.rotation.y += dt * 22; else ch.top.rotation.y += wrap(r.yaw - ch.top.rotation.y) * Math.min(1, dt * 20);
   ch.top.rotation.z = r.dead ? 1.1 : 0;
-  if (r.av.person) r.av.person.pose({ dt, fire: r.f ? 1 : 0, spin: r.sp ? 1 : 0, aim: r.dead ? .2 : 1 });
+  if (r.av.person) r.av.person.pose({ dt, pitch: r.pi || 0, fire: r.f ? 1 : 0, spin: r.sp ? 1 : 0, aim: r.dead ? .2 : 1 });
   // 看得到的子彈（只是畫面，傷害由各自回報）
   r.fireT -= dt;
   if (r.f && !r.dead && here && r.fireT <= 0) {
     const w = C.WEAPONS[r.weapon] || C.WEAPONS.stapler; r.fireT = Math.max(.08, 1 / w.rate);
-    const from = muzzle(r.av.gun), dir = [Math.sin(r.yaw), 0, Math.cos(r.yaw)];
+    const e = aimElev(r.pi || 0), c = Math.cos(e), from = muzzle(r.av.gun), dir = [Math.sin(r.yaw) * c, Math.sin(e), Math.cos(r.yaw) * c];
     if (w.kind !== 'beam') fireBullet(from, dir, w, { dmg: 0, fake: true, tier: r.pt | 0 });
     gfx.muzzle(from[0], from[1], from[2], w.color, 1 + (r.pt | 0) * .6);
   }
@@ -1500,7 +1519,7 @@ function netMsg(m) {
   }
   if (m.t === 'gone') { if (r) { dropRemote(r); NET.peers.delete(i); NET.checkWipe(); } return; }
   if (m.t === 'p' && r) {
-    r.tx = +m.x || 0; r.tz = +m.z || 0; r.ty = +m.y || 0; r.j = +m.j || 0; r.g = +m.g || 0; r.tyaw = +m.yaw || 0; r.vx = +m.vx || 0; r.vz = +m.vz || 0; r.hp = +m.hp || 0; r.max = +m.mx || 1; r.f = m.f; r.pt = m.pt | 0; r.sp = m.sp; r.rl = m.rl | 0; if (Array.isArray(m.s)) r.st = m.s; r.fl = m.fl | 0;
+    r.tx = +m.x || 0; r.tz = +m.z || 0; r.ty = +m.y || 0; r.j = +m.j || 0; r.g = +m.g || 0; r.tyaw = +m.yaw || 0; r.pi = +m.pi || 0; r.vx = +m.vx || 0; r.vz = +m.vz || 0; r.hp = +m.hp || 0; r.max = +m.mx || 1; r.f = m.f; r.pt = m.pt | 0; r.sp = m.sp; r.rl = m.rl | 0; if (Array.isArray(m.s)) r.st = m.s; r.fl = m.fl | 0;
     if (!r.ready) { r.x = r.tx; r.z = r.tz; r.ready = true; }
     if (m.w && m.w !== r.weapon && C.WEAPONS[m.w]) { r.weapon = m.w; }
     const was = r.dead; r.dead = !!m.d; if (!was && r.dead) { banner(r.name + ' 倒下了', r.rl > 0 ? `站到他旁邊 ${C.REVIVE.secs} 秒就能扶起來` : '撐到下一層樓就能救回來', 2); NET.checkWipe(); }
@@ -1714,7 +1733,7 @@ function frame(now) {
 
 if (DEBUG) window.TPS = {
   scene, gfx, renderer, coop, get NET() { return NET; }, store, startRun, endRun,
-  get S() { return S; }, P, mobs, camera, get god() { return this._god; }, _god: false,
+  get S() { return S; }, P, mobs, camera, bullets, get god() { return this._god; }, _god: false,
   skip(sec) { S.t += sec; }, lv(n = 1) { S.pending += n; }, boss() { if (S.stage < 2) { for (const m of mobs.slice()) if (m.mini) removeMob(m); S.mini = true; setStage(2, true); } P.z = R.boss[0] - 4; }, mini() { P.z = R.mini[0] - 4; }, stage() { return S.stage; }, quest(id) { startQuest(id); }, floor() { nextFloor(); },
   killAll() { for (const m of mobs.slice()) if (!m.boss) kill(m); }, killBoss() { const m = mobs.find(x => x.boss); if (m) kill(m); }, hurt(d) { hurtPlayer(d); }, ult() { P.ult = C.PLAYER.ultMax; }, set fire(v) { mouseDown = v; }, pick(i = 0) { if (offer) pickUpgrade(offer[i]); }, cast(k) { ({ e: chairSkill, q: ultimate, j: jump, d: dash })[k](); }, set yaw(v) { P.yaw = v; }, get world() { return world; }, packs, via, viaLoft, fireBullet, zap, gunTier, pause() { pause(); },
 };
