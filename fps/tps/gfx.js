@@ -76,7 +76,7 @@ export function createGfx(renderer, scene, camera) {
     },
     /** 每格衰減閃光 */
     tick(dt) { flash.intensity = Math.max(0, flash.intensity - dt * 90); boom.intensity = Math.max(0, boom.intensity - dt * 140); },
-    muzzle(x, y, z, color) { if (lo) return; flash.position.set(x, y, z); flash.color.set(color).lerp(new T.Color(0xffc070), .5); flash.intensity = 6; },
+    muzzle(x, y, z, color, k = 1) { if (lo) return; flash.position.set(x, y, z); flash.color.set(color).lerp(new T.Color(0xffc070), .5 / k); flash.intensity = 6 * k; flash.distance = 6 + 3 * k; },
     blast(x, z, color = 0xff9a50, k = 1) { if (lo) return; boom.position.set(x, 1.2, z); boom.color.set(color); boom.intensity = Math.max(boom.intensity, 28 * k); },
     resize(w, h, pr) {
       if (!composer) return;

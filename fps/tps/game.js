@@ -6,13 +6,13 @@ import { createGun } from '../guns.js?v=10';
 import { music } from '../audio.js?v=10';
 import { sfx, unlock, sfxVolume, setSfxVolume } from './sfx.js?v=2';
 import { createCoop } from './coop.js';
-import * as C from './config.js?v=3';
+import * as C from './config.js?v=4';
 import { createFurn, createChair, createCrate, createLitter, createTurret, createDrone, createStaple, createElevator } from './furniture-mobs.js';
-import { buildFloor, collide, blocked, outside } from './world.js?v=6';
-import { createPerson } from './people.js?v=4';
-import { createStore, myModel } from './save.js?v=3';
-import { createUI } from './ui.js?v=5';
-import { createGfx } from './gfx.js?v=1';
+import { buildFloor, collide, blocked, outside } from './world.js?v=7';
+import { createPerson } from './people.js?v=5';
+import { createStore, myModel } from './save.js?v=4';
+import { createUI } from './ui.js?v=6';
+import { createGfx } from './gfx.js?v=2';
 import { GFX_LEVELS, GFX_NAMES, gfxLevel, setGfxLevel } from './gfx-level.js';
 
 const T = THREE, $ = id => document.getElementById(id), R = C.ROAD;
@@ -59,7 +59,7 @@ function setFloor(i) {
 }
 
 // ───────── 玩家 ─────────
-const P = { x: 0, z: 8, y: 0, vy: 0, vx: 0, vz: 0, yaw: Math.PI, pitch: .2, hp: 120, max: 120, shield: 0, iframe: 0, dashT: 0, dashCd: 0, skillCd: 0, spinT: 0, rocketT: 0, slam: false, ult: 0, fireCd: 0, beam: 0, hurtT: 0, kick: 0, onGround: true, dead: false };
+const P = { x: 0, z: 8, y: 0, g: 0, vy: 0, vx: 0, vz: 0, yaw: Math.PI, pitch: .2, hp: 120, max: 120, shield: 0, iframe: 0, dashT: 0, dashCd: 0, skillCd: 0, spinT: 0, rocketT: 0, slam: false, ult: 0, fireCd: 0, beam: 0, hurtT: 0, kick: 0, onGround: true, dead: false };
 let avatar = null;   // { group, chair, person, gun, sides }
 function makeRig(chairId, weapon) {   // 椅子＋槍（自己和隊友共用）
   const group = new T.Group(), chair = createChair(C.CHAIRS[chairId]?.color ?? 0x2fae6a), seat = new T.Group();
@@ -211,23 +211,28 @@ function sparks(x, y, z, color, n = 6, speed = 5) {
     fx.push({ m, t: 0, life: rnd(.25, .5), kind: 'spark', v: [Math.cos(a) * v, rnd(1, 1 + speed * .7), Math.sin(a) * v] });
   }
 }
+const boltSeg = new T.BoxGeometry(.05, .05, 1), boltMats = new Map();
+const boltMat = c => { if (!boltMats.has(c)) boltMats.set(c, glow(c)); return boltMats.get(c); };
 function bolt(a, b, color = 0x9fe8ff) {   // 電擊連鎖
   const pts = [new T.Vector3(...a)];
   for (let i = 1; i < 6; i++) { const k = i / 6; pts.push(new T.Vector3(a[0] + (b[0] - a[0]) * k + rnd(-.25, .25), a[1] + (b[1] - a[1]) * k + rnd(-.25, .25), a[2] + (b[2] - a[2]) * k + rnd(-.25, .25))); }
   pts.push(new T.Vector3(...b));
-  const m = new T.Line(new T.BufferGeometry().setFromPoints(pts), new T.LineBasicMaterial({ color, transparent: true }));
-  fxRoot.add(m); fx.push({ m, t: 0, life: .16, kind: 'line' });
+  const g = new T.Group(), mt = boltMat(color);   // 粗一點的發光線段，泛光才抓得到
+  for (let i = 1; i < pts.length; i++) { const a2 = pts[i - 1], b2 = pts[i], seg = new T.Mesh(boltSeg, mt); seg.position.copy(a2).lerp(b2, .5); seg.lookAt(b2); seg.scale.set(1, 1, a2.distanceTo(b2)); g.add(seg); }
+  fxRoot.add(g); fx.push({ m: g, t: 0, life: .16, kind: 'bolt' });
 }
 function stepFx(dt) {
+  zapBudget = Math.max(0, zapBudget - dt * 30);
   for (let i = fx.length - 1; i >= 0; i--) {
     const f = fx[i]; f.t += dt; const k = f.t / f.life;
     if (f.kind === 'ring') { f.m.scale.setScalar(f.r * (.3 + .7 * Math.min(1, k * 1.6))); f.m.material.opacity = .9 * (1 - k); }
     else if (f.kind === 'warn') { f.inner.scale.setScalar(Math.min(1, k)); }
     else if (f.kind === 'spark') { f.v[1] -= 18 * dt; f.m.position.x += f.v[0] * dt; f.m.position.y = Math.max(.05, f.m.position.y + f.v[1] * dt); f.m.position.z += f.v[2] * dt; f.m.scale.setScalar(1 - k); }
     else if (f.kind === 'line') f.m.material.opacity = 1 - k;
+    else if (f.kind === 'bolt') f.m.children.forEach(c => { c.scale.x = c.scale.y = 1 - k * .8; });
     if (k >= 1) {
       fxRoot.remove(f.m);
-      if (f.kind === 'spark') sparkCount--;
+      if (f.kind === 'spark' || f.kind === 'bolt') { if (f.kind === 'spark') sparkCount--; }
       else f.m.traverse(o => { if (o.material && o.material !== shadowMat) o.material.dispose(); if (o.geometry && f.kind === 'line') o.geometry.dispose(); });
       fx.splice(i, 1);
     }
@@ -268,7 +273,7 @@ function spawnMob(kind, x, z, o = {}) {
   look.root.scale.setScalar(size); look.root.position.set(x, 0, z);
   const sh = blob(def.r * (elite || mini ? 1.5 : 1.15)); sh.position.set(x, .02, z);
   scene.add(shade(look.root), sh);
-  const m = { kind, def, look, sh, x, z, y: 0, vy: 0, kx: 0, kz: 0, hp, max: hp, r: def.r * (elite ? 1.35 : 1) * (mini ? 1.25 : 1), size, speed: def.speed * Math.min(1.3, 1 + S.t / 900) * rnd(.92, 1.08), dmg: def.dmg * pc.dmgMul * (mini ? C.MINI_DMG : elite ? C.ELITE.dmg : 1),
+  const m = { kind, def, look, sh, x, z, y: 0, g: gAt(x, z), vy: 0, kx: 0, kz: 0, hp, max: hp, r: def.r * (elite ? 1.35 : 1) * (mini ? 1.25 : 1), size, speed: def.speed * Math.min(1.3, 1 + S.t / 900) * rnd(.92, 1.08), dmg: def.dmg * pc.dmgMul * (mini ? C.MINI_DMG : elite ? C.ELITE.dmg : 1),
     elite, mini, boss, atk: rnd(.5, 1.5), wind: 0, warn: null, chargeT: 0, cdir: [0, 0], yaw: 0, ph: Math.random() * 6, flash: 0,
     poison: 0, poisonT: 0, poisonDps: 0, burnT: 0, burnDps: 0, chill: 0, frozen: 0, stun: 0, orbitHit: 0, spikeHit: 0, dashHit: -1, crate: false, pattern: 0, patT: 3, phase: 1 };
   if (elite || mini) { m.look.mats[0].emissive?.setHex(0x3a2600); }
@@ -349,11 +354,27 @@ const beamMesh = new T.Mesh(new T.CylinderGeometry(.07, .07, 1, 8, 1, true).rota
 beamMesh.visible = false; scene.add(beamMesh);
 const beamCore = new T.Mesh(new T.CylinderGeometry(.025, .025, 1, 6, 1, true).rotateX(Math.PI / 2).translate(0, 0, .5), glow(0xffffff));
 beamMesh.add(beamCore);
+// 槍的特效隨等級變強（2026-12-13 使用者要求）：0 普通 → 1 變大＋光尾 → 2 槍口火花更亮 → 3 子彈帶電、命中放電 → 4 進化：電弧連鎖
+function gunTier() { if (!S) return 0; const L = S.up.lv; return Math.min(4, Math.floor(((L.dmg || 0) + (L.rate || 0) + (L.multi || 0) * 1.5) / 3) + (S.up.evolved ? 1 : 0)); }
+const tailGeo = new T.BoxGeometry(.1, .1, 1.8).translate(0, 0, -.95), tailMats = new Map();
+const tailMat = (c, t) => { const k = c + ':' + t; if (!tailMats.has(k)) { const m = basic(c, { transparent: true, opacity: .16 + .07 * t, depthWrite: false, blending: T.AdditiveBlending }); if (GFX !== 'low') m.color.multiplyScalar(1.4); tailMats.set(k, m); } return tailMats.get(k); };
+const arcGeos = [0, 1, 2].map(() => { const pts = []; for (let i = 0; i <= 6; i++) pts.push(new T.Vector3(rnd(-.22, .22), rnd(-.22, .22), -i * .22)); return new T.BufferGeometry().setFromPoints(pts); });
+const arcMat = new T.LineBasicMaterial({ color: 0xbfefff, transparent: true, opacity: .9, blending: T.AdditiveBlending, depthWrite: false });
+let zapBudget = 0;
+function zap(x, y, z, color, n = 3) {   // 命中放電：幾道短電弧往外炸
+  if (zapBudget > 10) return; zapBudget++;
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, r = rnd(.6, 1.3); bolt([x, y, z], [x + Math.cos(a) * r, y + rnd(-.3, .7), z + Math.sin(a) * r], i ? color : 0xffffff); }
+}
 function fireBullet(from, dir, w, o) {
-  const kind = w.kind === 'rocket' ? 'rocket' : 'bolt';
+  const kind = w.kind === 'rocket' ? 'rocket' : 'bolt', t = o.tier ?? 0;
   const m = new T.Mesh(kind === 'rocket' ? rocketGeo : boltGeo, bulletMat(o.color ?? w.color));
   m.position.set(...from); m.lookAt(from[0] + dir[0], from[1] + dir[1], from[2] + dir[2]); scene.add(m);
-  bullets.push({ m, x: from[0], y: from[1], z: from[2], d: dir, speed: w.speed, life: w.range / w.speed, dmg: o.dmg, pierce: o.pierce ?? 1, hit: new Set(), splash: w.splash ? w.splash * (o.splashMul || 1) : 0, homing: w.homing || 0, knock: w.knock || 0, elem: o.elem !== false, src: o.src || 'main', fake: !!o.fake });
+  if (t) {
+    m.scale.set(1 + .22 * t, 1 + .22 * t, 1 + .3 * t);
+    if (GFX !== 'low' || t >= 3) m.add(new T.Mesh(tailGeo, tailMat(o.color ?? w.color, t)));
+    if (t >= 3) { const a = new T.Line(arcGeos[(Math.random() * 3) | 0], arcMat); a.userData.arc = true; m.add(a); }
+  }
+  bullets.push({ tier: t, m, x: from[0], y: from[1], z: from[2], d: dir, speed: w.speed, life: w.range / w.speed, dmg: o.dmg, pierce: o.pierce ?? 1, hit: new Set(), splash: w.splash ? w.splash * (o.splashMul || 1) : 0, homing: w.homing || 0, knock: w.knock || 0, elem: o.elem !== false, src: o.src || 'main', fake: !!o.fake });
 }
 const enemyShotGeo = new T.IcosahedronGeometry(.22, 0), enemyShotMat = basic(0xffffff), spikeMat = basic(0x8fe08a), shotInk = basic(0x0b0807, { side: T.BackSide });
 function enemyShot(x, y, z, dx, dz, speed, dmg, spike = false) {
@@ -367,7 +388,7 @@ function enemyShot(x, y, z, dx, dz, speed, dmg, spike = false) {
 // 瞄準：子彈大致水平飛（第三人稱競技場的打法），準心標在正前方 14 公尺、胸口高度的位置
 const ray = new T.Raycaster(), tmp = new T.Vector3(), gunTip = new T.Vector3(), farPt = new T.Vector3(), crossNdc = new T.Vector2();
 function aimPoint(range) {
-  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), aimY = P.y + .95;
+  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), aimY = P.y + P.g + .95;
   farPt.set(P.x + fx * 14, aimY, P.z + fz * 14);
   tmp.copy(farPt).project(camera); crossNdc.set(tmp.x, tmp.y);
   const o = camera.position, d = farPt.clone().sub(o).normalize();
@@ -411,19 +432,23 @@ function shootMain(dt) {
   if (P.fireCd > 0) return;
   P.fireCd = 1 / ST.rate; P.kick = 1;
   const from = muzzle(avatar.gun), dir = norm3(aim.p[0] - from[0], aim.p[1] - from[1], aim.p[2] - from[2]);
-  sfx.shot(S.weapon); gfx.muzzle(from[0], from[1], from[2], w.color);
-  if (w.kind === 'beam') return beamFire(from, dir, w, ST.dmg * (1 + .2 * ST.multi), 'main');
+  const tier = gunTier();
+  sfx.shot(S.weapon); gfx.muzzle(from[0], from[1], from[2], w.color, 1 + tier * .6);
+  if (tier >= 2 && Math.random() < .5) sparks(from[0], from[1], from[2], tier >= 3 ? 0x9fe8ff : w.color, tier - 1, 3);
+  if (w.kind === 'beam') return beamFire(from, dir, w, ST.dmg * (1 + .2 * ST.multi), 'main', tier);
   const n = 1 + ST.multi, spread = w.kind === 'shotgun' ? 0 : .07;
   for (let i = 0; i < n; i++) {
     const off = (i - (n - 1) / 2) * spread;
     if (w.kind === 'shotgun') {
-      for (let k = 0; k < w.pellets + ST.multi * 2; k++) fireBullet(from, rotY(dir, rnd(-w.cone, w.cone) / 2 + off, rnd(-.06, .06)), w, { dmg: ST.dmg, pierce: 1 + (S.up.lv.pierce || 0) });
-    } else fireBullet(from, rotY(dir, off + rnd(-1, 1) * (w.spread || 0), rnd(-1, 1) * (w.spread || 0) * .5), w, { dmg: ST.dmg, pierce: ST.pierce, color: S.up.evolved ? 0xffe066 : undefined });
+      for (let k = 0; k < w.pellets + ST.multi * 2; k++) fireBullet(from, rotY(dir, rnd(-w.cone, w.cone) / 2 + off, rnd(-.06, .06)), w, { dmg: ST.dmg, pierce: 1 + (S.up.lv.pierce || 0), tier: Math.min(tier, k < 3 ? 4 : 1) });
+    } else fireBullet(from, rotY(dir, off + rnd(-1, 1) * (w.spread || 0), rnd(-1, 1) * (w.spread || 0) * .5), w, { dmg: ST.dmg, pierce: ST.pierce, color: S.up.evolved ? 0xffe066 : undefined, tier });
   }
 }
-function beamFire(from, dir, w, dmg, src) {
-  const len = w.range;
-  beamMesh.visible = true; beamMesh.position.set(...from); beamMesh.scale.set(1, 1, len); beamMesh.lookAt(from[0] + dir[0], from[1] + dir[1], from[2] + dir[2]);
+function beamFire(from, dir, w, dmg, src, tier = 0) {
+  const len = w.range, bw = 1 + tier * .45 + (tier >= 3 ? Math.random() * .5 : 0);
+  beamMesh.visible = true; beamMesh.position.set(...from); beamMesh.scale.set(bw, bw, len);
+  beamCore.material.color.setHex(tier >= 3 && Math.random() < .5 ? 0xbfefff : 0xffffff);
+  if (tier >= 3 && Math.random() < .25) { const k = rnd(.2, .9) * len; bolt([from[0] + dir[0] * k, from[1] + dir[1] * k, from[2] + dir[2] * k], [from[0] + dir[0] * k + rnd(-.8, .8), from[1] + rnd(-.4, .6), from[2] + dir[2] * k + rnd(-.8, .8)], 0x9fe8ff); } beamMesh.lookAt(from[0] + dir[0], from[1] + dir[1], from[2] + dir[2]);
   for (const m of mobs.slice()) {
     const dx = m.x - from[0], dz = m.z - from[2], t = dx * dir[0] + dz * dir[2], hl = Math.hypot(dir[0], dir[2]) || 1;
     if (t < 0 || t / hl > len) continue;
@@ -444,17 +469,20 @@ function stepBullets(dt) {
     }
     const px = b.x, pz = b.z, step = b.speed * dt;
     b.x += b.d[0] * step; b.y += b.d[1] * step; b.z += b.d[2] * step; b.life -= dt;
+    if (b.tier >= 3) b.m.children.forEach(c => { if (c.userData.arc) c.rotation.z += dt * 30; });
     b.m.position.set(b.x, b.y, b.z); if (b.homing) b.m.lookAt(b.x + b.d[0], b.y + b.d[1], b.z + b.d[2]);
     let dead = b.life <= 0 || b.y < .02 || outside(b.x, b.z);
     if (!dead && blocked(px, pz, b.x, b.z, world.boxes)) dead = true;
     if (!dead && !b.fake) for (const m of mobs) {
       if (b.hit.has(m)) continue;
-      const top = m.crate ? 1 : m.size * 1.05 + .3; if (b.y > top + .2) continue;
+      const top = (m.g || 0) + (m.crate ? 1 : m.size * 1.05 + .3); if (b.y > top + .2 || b.y < (m.g || 0) - .3) continue;
       if (segDist(px, pz, b.x, b.z, m.x, m.z) < m.r + .18) {
         b.hit.add(m);
         if (b.splash) { explode(b.x, b.z, b.splash, b.dmg, b.src); dead = true; break; }
         if (b.knock && !m.boss) { const l = Math.hypot(b.d[0], b.d[2]) || 1; m.kx += b.d[0] / l * b.knock; m.kz += b.d[2] / l * b.knock; }
         hit(m, b.dmg, { src: b.src, elem: b.elem });
+        if (b.tier >= 3 && !b.fake) { zap(b.x, b.y, b.z, 0x9fe8ff, b.tier); if (b.tier >= 4 && mobs.includes(m) && Math.random() < .35) { const n2 = mobs.find(x => x !== m && !x.crate && Math.hypot(x.x - m.x, x.z - m.z) < 5); if (n2) { bolt([m.x, m.size * .5 + (m.g || 0), m.z], [n2.x, n2.size * .5 + (n2.g || 0), n2.z], 0xffe066); hit(n2, b.dmg * .3, { src: 'chain', elem: false }); } } }
+        else if (b.tier >= 3 && b.fake) zap(b.x, b.y, b.z, 0x9fe8ff, 2);
         if (--b.pierce <= 0) { dead = true; break; }
       }
     }
@@ -548,11 +576,11 @@ function placeRoadCrates() {
 function dropPack(m) {
   if (((m.id * 37) % 100) >= 70) return;
   const g = new T.Group(); g.add(new T.Mesh(packGeo, basic(0xffffff)), new T.Mesh(crossA, glow(0xff3d6e)), new T.Mesh(crossB, glow(0xff3d6e)));
-  g.position.set(m.x, .35, m.z); scene.add(g); packs.push({ g, x: m.x, z: m.z, t: 0 });
+  g.position.set(m.x, .35 + gAt(m.x, m.z), m.z); scene.add(g); packs.push({ g, x: m.x, z: m.z, t: 0 });
 }
 function stepPacks(dt) {
   for (let i = packs.length - 1; i >= 0; i--) {
-    const k = packs[i]; k.t += dt; k.g.rotation.y += dt * 2; k.g.position.y = .35 + Math.sin(k.t * 3) * .08;
+    const k = packs[i]; k.t += dt; k.g.rotation.y += dt * 2; k.g.position.y = .35 + Math.sin(k.t * 3) * .08 + gAt(k.x, k.z);
     if (!P.dead && Math.hypot(k.x - P.x, k.z - P.z) < 1.3) {
       scene.remove(k.g); packs.splice(i, 1);
       const before = P.hp; P.hp = Math.min(P.max, P.hp + P.max * .18); num(P.x, 1.8, P.z, '+' + Math.round(P.hp - before), 'dot'); sfx.orb();
@@ -568,7 +596,7 @@ function stepOrbs(dt) {
     if (d < .7) { gainXp(o.v); orbs.splice(i, 1); sfx.orb(); continue; }
   }
   for (const o of orbs) {
-    const y = .35 + Math.sin(t * 3 + o.ph) * .1;
+    const y = .35 + Math.sin(t * 3 + o.ph) * .1 + (o.chase ? P.g : gAt(o.x, o.z));
     q4.setFromAxisAngle(T.Object3D.DEFAULT_UP, t * 2 + o.ph); mtx.compose(tmp.set(o.x, y, o.z), q4, s4);
     if (o.big && nb < 80) bigOrbMesh.setMatrixAt(nb++, mtx); else if (n < ORB_MAX) orbMesh.setMatrixAt(n++, mtx);
   }
@@ -621,7 +649,7 @@ function stepHelpers(dt) {
   const L = S.up.lv;
   if (L.orbit) {
     const n = staples.length, r = 2.4, sp = 3.2;
-    staples.forEach((s, i) => { const a = S.real * sp + i / n * 6.283; s.position.set(P.x + Math.cos(a) * r, .7 + P.y, P.z + Math.sin(a) * r); s.rotation.y = -a; });
+    staples.forEach((s, i) => { const a = S.real * sp + i / n * 6.283; s.position.set(P.x + Math.cos(a) * r, .7 + P.y + P.g, P.z + Math.sin(a) * r); s.rotation.y = -a; });
     for (const m of mobs) {
       if (m.orbitHit > S.real) continue;
       for (const s of staples) if (Math.hypot(m.x - s.position.x, m.z - s.position.z) < m.r + .45) { hit(m, 16 * Math.sqrt(L.orbit) * ST.power, { src: 'orbit', elem: false }); m.orbitHit = S.real + .35; break; }
@@ -630,7 +658,7 @@ function stepHelpers(dt) {
   if (L.drone) drones.forEach((d, i) => {
     const a = S.real * 1.3 + i * 3.14, tx = P.x + Math.cos(a) * 1.4, tz = P.z + Math.sin(a) * 1.4;
     d.x += (tx - d.x) * Math.min(1, dt * 5); d.z += (tz - d.z) * Math.min(1, dt * 5);
-    d.m.position.set(d.x, 2.3 + P.y + Math.sin(S.real * 4 + i) * .1, d.z);
+    d.m.position.set(d.x, 2.3 + P.y + P.g + Math.sin(S.real * 4 + i) * .1, d.z);
     d.cd -= dt;
     const tgt = nearest(d.x, d.z, 15);
     if (tgt) { d.m.rotation.y = Math.atan2(tgt.x - d.x, tgt.z - d.z); if (d.cd <= 0) { d.cd = .55 - .05 * L.drone; const from = [d.x, d.m.position.y - .1, d.z]; fireBullet(from, norm3(tgt.x - d.x, tgt.size * .45 - from[1], tgt.z - d.z), { speed: 50, range: 18 }, { dmg: 9 * (1 + .35 * L.drone) * ST.power, color: 0x5fe08a, src: 'drone' }); } }
@@ -734,9 +762,18 @@ function stepPlayer(dt) {
     const drag = Math.exp(-C.PLAYER.drag * dt * (mx || mz ? 1 : 1.5)); P.vx *= drag; P.vz *= drag;
     const v = Math.hypot(P.vx, P.vz); if (v > sp) { P.vx *= sp / v; P.vz *= sp / v; }
   }
-  const [nx, nz] = collide(P.x + P.vx * dt, P.z + P.vz * dt, C.PLAYER.radius, world.boxes, P.y);
+  let [nx, nz] = collide(P.x + P.vx * dt, P.z + P.vz * dt, C.PLAYER.radius, world.boxes, P.y + P.g, b => b.deck && P.y + P.g >= b.h - C.STEP);
   if (Math.abs(nx - (P.x + P.vx * dt)) > 1e-4) P.vx *= .3; if (Math.abs(nz - (P.z + P.vz * dt)) > 1e-4) P.vz *= .3;
+  // 高低差：斜坡跟著走、低平台直接踩上去、太高（斜坡側面）就擋住；走出平台邊緣會掉下去
+  let ng = gAt(nx, nz);
+  if (ng > P.g + C.STEP + .05 && P.y + P.g < ng - .05) { nx = P.x; nz = P.z; ng = P.g; P.vx *= .3; P.vz *= .3; }
   P.x = nx; P.z = nz;
+  if (ng !== P.g) {
+    const abs = P.y + P.g;
+    if (P.onGround && ng < P.g && P.g - ng < .35) P.g = ng;   // 下斜坡
+    else if (P.onGround && ng > P.g) P.g = ng;   // 上斜坡、踩上低平台
+    else { P.g = ng; P.y = abs - ng; if (P.y > .01 && P.onGround) { P.onGround = false; P.vy = 0; } if (P.y < 0) P.y = 0; }
+  }
   // 跳躍、砸地
   if (!P.onGround) {
     P.vy -= C.PLAYER.gravity * (P.slam && P.vy < 0 ? 2.4 : 1) * dt; P.y += P.vy * dt;
@@ -758,11 +795,11 @@ function stepPlayer(dt) {
 }
 // 怪物的目標：多人時找最近、還活著的玩家（房主端才會用到隊友）
 function players() {
-  const a = []; if (!P.dead) a.push({ id: -1, x: P.x, z: P.z, y: P.y, vx: P.vx, vz: P.vz });
-  if (NET) for (const r of NET.peers.values()) if (!r.dead && r.ready) a.push({ id: r.id, x: r.x, z: r.z, y: r.y, vx: r.vx, vz: r.vz });
+  const a = []; if (!P.dead) a.push({ id: -1, x: P.x, z: P.z, y: P.y, g: P.g, vx: P.vx, vz: P.vz });
+  if (NET) for (const r of NET.peers.values()) if (!r.dead && r.ready) a.push({ id: r.id, x: r.x, z: r.z, y: r.j || 0, g: r.g || 0, vx: r.vx, vz: r.vz });
   return a;
 }
-const ME = { id: -1, get x() { return P.x; }, get z() { return P.z; }, get y() { return P.y; }, get vx() { return P.vx; }, get vz() { return P.vz; } };
+const ME = { id: -1, get x() { return P.x; }, get z() { return P.z; }, get y() { return P.y; }, get g() { return P.g; }, get vx() { return P.vx; }, get vz() { return P.vz; } };
 function targetOf(m) {
   if (!NET) return ME;
   if (!m.tg || (m.tgT -= 1 / 60) <= 0) {
@@ -792,6 +829,49 @@ function hurtPlayer(dmg, x, z) {
 }
 
 // ───────── 怪物 AI ─────────
+// ───────── 高低差 ─────────
+const gAt = (x, z) => world ? C.groundAt(world.decks, x, z) : 0;
+function loftOf(x, z) { return world.decks.find(d => d.h > C.LOFT && ((x >= d.x0 - .3 && x <= d.x1 + .3 && z >= d.z0 - .3 && z <= d.z1 + .3) || [d.ramp, d.ramp2].some(r => r && C.rampAt(r, d.h, x, z) >= 0))); }
+function rampEnd(d, high) {   // 斜坡的坡底（往上走的入口）或坡頂
+  const r = d.ramp, cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+  if (r.dir === '-z') return high ? [cx, r.z0 - .6] : [cx, r.z1 - .3];
+  if (r.dir === '+z') return high ? [cx, r.z1 + .6] : [cx, r.z0 + .3];
+  if (r.dir === '-x') return high ? [r.x0 - .6, cz] : [r.x1 - .3, cz];
+  return high ? [r.x1 + .6, cz] : [r.x0 + .3, cz];
+}
+function leapUp(m, tg) {
+  const d = loftOf(tg.x, tg.z); if (!d) return;
+  const x = clamp(m.x, d.x0 + 1.2, d.x1 - 1.2), z = clamp(m.z, d.z0 + 1.2, d.z1 - 1.2);
+  if (Math.hypot(x - m.x, z - m.z) > 2.6) return;   // 離平台邊太遠就不跳
+  sparks(m.x, .3 + m.g, m.z, 0xffffff, 6, 4); m.x = x; m.z = z; m.g = d.h; m.loftT = 0; ring(x, z, 1.2, 0xffd166, .3, d.h + .05);
+}
+function segHits(d, x0, z0, x1, z1, pad = .35) {   // 線段有沒有穿過平台（外擴 pad）
+  const a0 = d.x0 - pad, a1 = d.x1 + pad, b0 = d.z0 - pad, b1 = d.z1 + pad; let t0 = 0, t1 = 1; const dx = x1 - x0, dz = z1 - z0;
+  for (const [p, q] of [[-dx, x0 - a0], [dx, a1 - x0], [-dz, z0 - b0], [dz, b1 - z0]]) { if (Math.abs(p) < 1e-9) { if (q < 0) return false; continue; } const t = q / p; if (p < 0) t0 = Math.max(t0, t); else t1 = Math.min(t1, t); if (t0 > t1) return false; }
+  return true;
+}
+function around(d, x, z, tx, tz) {   // 被平台擋住就先走到最近的轉角
+  if (!segHits(d, x, z, tx, tz)) return [tx, tz];
+  let best = [tx, tz], bd = 1e9;
+  for (const cx of [d.x0 - 1.1, d.x1 + 1.1]) for (const cz of [d.z0 - 1.1, d.z1 + 1.1]) {
+    if (Math.abs(cx) > R.hw - .6 || Math.hypot(cx - x, cz - z) < 1) continue;
+    if (segHits(d, x, z, cx, cz, .5)) continue;
+    const c = Math.hypot(cx - x, cz - z) + Math.hypot(tx - cx, tz - cz); if (c < bd) { bd = c; best = [cx, cz]; }
+  }
+  return best;
+}
+function viaLoft(x, z, g, tx, tz, tg) {   // 閣樓上下要走斜坡
+  const onRamp = d => d.ramp && C.rampAt(d.ramp, d.h, x, z) >= 0;
+  if (tg > C.LOFT && g < tg - 1) {
+    const d = loftOf(tx, tz); if (!d || onRamp(d)) return null;
+    const lo = rampEnd(d, false); if (Math.hypot(lo[0] - x, lo[1] - z) < 1.3) return rampEnd(d, true);   // 到坡底就往坡頂走
+    return around(d, x, z, lo[0], lo[1]);
+  }
+  if (g > C.LOFT && tg < g - 1) { const d = loftOf(x, z); if (d && !onRamp(d)) return rampEnd(d, true); }
+  for (const d of world.decks) if (d.h > C.LOFT && g < d.h - 1 && segHits(d, x, z, tx, tz, .4)) return around(d, x, z, tx, tz);   // 平地上被閣樓擋住
+  return null;
+}
+
 // ───────── 隔間門與繞路 ─────────
 function stepDoors(dt) {   // 有人走近就開，開了就不再關（每台各自用玩家位置判斷，結果一致）
   for (const w of world.walls) for (const d of w.doors) {
@@ -826,7 +906,7 @@ function stepMobs(dt) {
     m.flash -= dt; m.stun -= dt; m.frozen -= dt; m.chill = Math.max(0, m.chill - dt * .12);
     const look = m.look;
     if (m.crate) { look.root.rotation.y += dt * .3; continue; }
-    const tg = targetOf(m), [wx, wz] = via(m.x, m.z, tg.x, tg.z), ddx = wx - m.x, ddz = wz - m.z, dd = Math.hypot(ddx, ddz) || 1, around = wx !== tg.x || wz !== tg.z;
+    const tg = targetOf(m), [lx, lz] = viaLoft(m.x, m.z, m.g, tg.x, tg.z, tg.g || 0) || [tg.x, tg.z], [wx, wz] = via(m.x, m.z, lx, lz), ddx = wx - m.x, ddz = wz - m.z, dd = Math.hypot(ddx, ddz) || 1, around = wx !== tg.x || wz !== tg.z;
     const dx = tg.x - m.x, dz = tg.z - m.z, dist = Math.hypot(dx, dz) || 1, still = m.stun > 0 || m.frozen > 0;
     const slow = 1 - Math.min(.6, m.chill * .6);
     let vx = 0, vz = 0;
@@ -866,8 +946,16 @@ function stepMobs(dt) {
     }
     const sp = m.speed * slow * (m.wind > 0 && m.def.ai !== 'charge' ? .15 : 1);
     m.kx *= Math.exp(-dt * 6); m.kz *= Math.exp(-dt * 6);
+    if (m.sideT > 0) { m.sideT -= dt; const px = -vz * m.side, pz = vx * m.side; vx = vx * .35 + px; vz = vz * .35 + pz; }   // 被家具卡住：先往旁邊繞
     let nx = m.x + (vx * sp + m.kx) * dt, nz = m.z + (vz * sp + m.kz) * dt;
-    [nx, nz] = collide(nx, nz, m.r, world.boxes);
+    const wantD = Math.hypot(nx - m.x, nz - m.z), ox = m.x, oz = m.z;
+    [nx, nz] = collide(nx, nz, m.r, world.boxes, m.g, b => b.deck && (!b.loft || m.g >= b.h - C.STEP));
+    m.g += (gAt(nx, nz) - m.g) * Math.min(1, dt * 12);
+    if (wantD > .01 && Math.hypot(nx - ox, nz - oz) < wantD * .3) {
+      m.stuckT = (m.stuckT || 0) + dt; m.loftT = (m.loftT || 0) + dt;
+      if (m.stuckT > .3 && !(m.sideT > 0)) { m.side = Math.random() < .5 ? -1 : 1; m.sideT = .7 + Math.random() * .5; m.stuckT = 0; }
+      if (m.loftT > 2.2 && (tg.g || 0) > C.LOFT && !m.boss) leapUp(m, tg);   // 卡在閣樓下太久：直接跳上去
+    } else { m.stuckT = 0; m.loftT = Math.max(0, (m.loftT || 0) - dt * .5); }
     m.x = nx; m.z = nz;
     if (m.warn && m.def.ai !== 'charge' && m.def.ai !== 'tank') m.warn.m.position.set(m.x, .04, m.z);
     // 動畫
@@ -876,7 +964,7 @@ function stepMobs(dt) {
     else if (!still) m.yaw += wrap(Math.atan2(dx, dz) - m.yaw) * Math.min(1, dt * 6);
     m.ph += dt * (moving ? 9 * slow : 2);
     const step = Math.sin(m.ph);
-    look.root.position.set(m.x, look.float ? (.06 + Math.sin(m.ph * .5) * .04) * m.size : Math.abs(step) * .05 * m.size, m.z);
+    look.root.position.set(m.x, (m.g || 0) + (look.float ? (.06 + Math.sin(m.ph * .5) * .04) * m.size : Math.abs(step) * .05 * m.size), m.z);
     look.body.rotation.set(moving && look.float ? .12 : 0, m.yaw, moving ? step * .07 : 0);
     look.limbs.forEach((leg, i) => { if (leg) leg.rotation.x = moving ? step * (i ? -.75 : .75) : 0; });
     const winding = m.wind > 0;
@@ -1018,7 +1106,7 @@ async function nextFloor() {
   await new Promise(r => setTimeout(r, 550));
   clearField();
   S.floor++; S.t = 0; S.stage = 0; S.mini = false; S.boss = null; S.bossDone = false; S.spawnAcc = 0; S.nextQuest = 30; S.elevT = 0;
-  setFloor(S.floor); placeRoadCrates(); P.x = (NET ? (NET.slot - 1.5) * 1.6 : 0); P.z = R.start; P.vx = P.vz = 0; P.yaw = Math.PI;
+  setFloor(S.floor); placeRoadCrates(); P.x = (NET ? (NET.slot - 1.5) * 1.6 : 0); P.z = R.start; P.y = 0; P.g = 0; P.onGround = true; P.vx = P.vz = 0; P.yaw = Math.PI;
   const revived = P.dead; if (P.dead) { P.dead = false; P.hp = P.max * .5; P.iframe = 2; }
   else P.hp = Math.min(P.max, P.hp + P.max * (S.otpay ? .5 : .3));
   ST = stats();
@@ -1081,7 +1169,7 @@ const camPos = new T.Vector3(), camLook = new T.Vector3();
 function stepCamera(dt, snap = false) {
   const dist = TOUCH && innerWidth < innerHeight ? 9.6 : 8, pitch = .3 + P.pitch;
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), rx = -Math.cos(P.yaw), rz = Math.sin(P.yaw);
-  const pivot = new T.Vector3(P.x + rx * .55, P.y + 1.75, P.z + rz * .55);
+  const pivot = new T.Vector3(P.x + rx * .55, P.y + P.g + 1.75, P.z + rz * .55);
   const dir = new T.Vector3(fx * Math.cos(pitch), -Math.sin(pitch), fz * Math.cos(pitch));
   const want = pivot.clone().addScaledVector(dir, -dist);
   // 高的柱子擋住視線就把鏡頭拉近
@@ -1103,7 +1191,7 @@ function stepCamera(dt, snap = false) {
 // ───────── 玩家模型動作 ─────────
 function stepAvatar(dt) {
   const g = avatar.group, ch = avatar.chair;
-  g.position.set(P.x, P.y, P.z);
+  g.position.set(P.x, P.y + P.g, P.z);
   const v = Math.hypot(P.vx, P.vz);
   if (v > .5) ch.base.rotation.y += wrap(Math.atan2(P.vx, P.vz) - ch.base.rotation.y) * Math.min(1, dt * 8);
   const spin = P.spinT > 0;
@@ -1170,7 +1258,7 @@ function makeNet(o) {
     checkWipe() { if (net.host && P.dead && [...peers.values()].every(r => r.dead)) { coop.send({ t: 'end' }); setTimeout(() => endRun(false), 900); } },
     tick(dt) {
       sendT -= dt; snapT -= dt; hitT -= dt;
-      if (sendT <= 0) { sendT = 1 / 12; coop.send({ t: 'p', x: +P.x.toFixed(2), z: +P.z.toFixed(2), y: +P.y.toFixed(2), yaw: +P.yaw.toFixed(2), vx: +P.vx.toFixed(1), vz: +P.vz.toFixed(1), hp: Math.round(P.hp), mx: Math.round(P.max), d: P.dead ? 1 : 0, f: P.kick > .5 ? 1 : 0, w: S.weapon, sp: P.spinT > 0 ? 1 : 0, fl: S.floor }); }
+      if (sendT <= 0) { sendT = 1 / 12; coop.send({ t: 'p', x: +P.x.toFixed(2), z: +P.z.toFixed(2), y: +(P.y + P.g).toFixed(2), j: +P.y.toFixed(2), g: +P.g.toFixed(2), yaw: +P.yaw.toFixed(2), vx: +P.vx.toFixed(1), vz: +P.vz.toFixed(1), hp: Math.round(P.hp), mx: Math.round(P.max), d: P.dead ? 1 : 0, f: P.kick > .5 ? 1 : 0, w: S.weapon, pt: gunTier(), sp: P.spinT > 0 ? 1 : 0, fl: S.floor }); }
       if (net.host && snapT <= 0) {
         snapT = .1;
         const m = [];
@@ -1212,8 +1300,8 @@ function stepRemote(r, dt) {
   if (r.f && !r.dead && here && r.fireT <= 0) {
     const w = C.WEAPONS[r.weapon] || C.WEAPONS.stapler; r.fireT = Math.max(.08, 1 / w.rate);
     const from = muzzle(r.av.gun), dir = [Math.sin(r.yaw), 0, Math.cos(r.yaw)];
-    if (w.kind !== 'beam') fireBullet(from, dir, w, { dmg: 0, fake: true });
-    gfx.muzzle(from[0], from[1], from[2], w.color);
+    if (w.kind !== 'beam') fireBullet(from, dir, w, { dmg: 0, fake: true, tier: r.pt | 0 });
+    gfx.muzzle(from[0], from[1], from[2], w.color, 1 + (r.pt | 0) * .6);
   }
   // 名牌與血條
   v3.set(r.x, r.y + 2.3, r.z).project(camera);
@@ -1226,7 +1314,7 @@ function netMsg(m) {
   const i = Number(m.i), r = NET.peers.get(i);
   if (m.t === 'gone') { if (r) { dropRemote(r); NET.peers.delete(i); NET.checkWipe(); } return; }
   if (m.t === 'p' && r) {
-    r.tx = +m.x || 0; r.tz = +m.z || 0; r.ty = +m.y || 0; r.tyaw = +m.yaw || 0; r.vx = +m.vx || 0; r.vz = +m.vz || 0; r.hp = +m.hp || 0; r.max = +m.mx || 1; r.f = m.f; r.sp = m.sp; r.fl = m.fl | 0;
+    r.tx = +m.x || 0; r.tz = +m.z || 0; r.ty = +m.y || 0; r.j = +m.j || 0; r.g = +m.g || 0; r.tyaw = +m.yaw || 0; r.vx = +m.vx || 0; r.vz = +m.vz || 0; r.hp = +m.hp || 0; r.max = +m.mx || 1; r.f = m.f; r.pt = m.pt | 0; r.sp = m.sp; r.fl = m.fl | 0;
     if (!r.ready) { r.x = r.tx; r.z = r.tz; r.ready = true; }
     if (m.w && m.w !== r.weapon && C.WEAPONS[m.w]) { r.weapon = m.w; }
     const was = r.dead; r.dead = !!m.d; if (!was && r.dead) { banner(r.name + ' 倒下了', '撐到下一層樓就能救回來', 2); NET.checkWipe(); }
@@ -1287,12 +1375,12 @@ function stepMobsGuest(dt) {   // 隊友端：怪物位置跟著房主的快照�
     m.flash -= dt;
     if (m.crate) { m.look.root.rotation.y += dt * .3; continue; }
     const px = m.x, pz = m.z, k = Math.min(1, dt * 10);
-    m.x += (m.tx - m.x) * k; m.z += (m.tz - m.z) * k;
+    m.x += (m.tx - m.x) * k; m.z += (m.tz - m.z) * k; m.g = (m.g || 0) + (gAt(m.x, m.z) - (m.g || 0)) * k;
     const vx = (m.x - px) / (dt || 1), vz = (m.z - pz) / (dt || 1), moving = Math.hypot(vx, vz) > .4;
     if (moving) m.yaw += wrap(Math.atan2(vx, vz) - m.yaw) * Math.min(1, dt * 10);
     m.ph += dt * (moving ? 9 : 2);
     const look = m.look, step = Math.sin(m.ph);
-    look.root.position.set(m.x, look.float ? (.06 + Math.sin(m.ph * .5) * .04) * m.size : Math.abs(step) * .05 * m.size, m.z);
+    look.root.position.set(m.x, (m.g || 0) + (look.float ? (.06 + Math.sin(m.ph * .5) * .04) * m.size : Math.abs(step) * .05 * m.size), m.z);
     look.body.rotation.set(0, m.yaw, moving ? step * .07 : 0);
     look.limbs.forEach((leg, i) => { if (leg) leg.rotation.x = moving ? step * (i ? -.75 : .75) : 0; });
     look.root.scale.setScalar(m.size * (m.wind > 0 ? 1 + .08 * Math.sin(S.real * 40) : 1));
@@ -1322,7 +1410,7 @@ async function startRun(o = {}) {
   S.floor = 0; setFloor(0); placeRoadCrates();
   await buildAvatar(S.chair, S.weapon);
   staples.forEach(s => scene.remove(s)); staples = []; drones.forEach(d => scene.remove(d.m)); drones = [];
-  ST = stats(); P.max = ST.max; P.hp = P.max; P.shield = 0; P.x = NET ? (NET.slot - 1.5) * 1.6 : 0; P.z = R.start; P.y = 0; P.vx = P.vz = P.vy = 0; P.yaw = Math.PI; P.pitch = 0; P.ult = S.perks.includes('refill') ? C.PLAYER.ultMax / 2 : 0; P.dead = false; P.iframe = 1; P.dashCd = P.skillCd = 0; P.spinT = P.rocketT = 0; P.slam = false; P.onGround = true;
+  ST = stats(); P.max = ST.max; P.hp = P.max; P.shield = 0; P.x = NET ? (NET.slot - 1.5) * 1.6 : 0; P.z = R.start; P.y = 0; P.g = 0; P.vx = P.vz = P.vy = 0; P.yaw = Math.PI; P.pitch = 0; P.ult = S.perks.includes('refill') ? C.PLAYER.ultMax / 2 : 0; P.dead = false; P.iframe = 1; P.dashCd = P.skillCd = 0; P.spinT = P.rocketT = 0; P.slam = false; P.onGround = true;
   $('skillName').textContent = C.CHAIR_SKILLS[S.skill].name.slice(0, 2);
   $('floorName').textContent = C.FLOORS[0].name + (S.ot ? `・加班 ${S.ot}` : '') + (S.coop ? `・${S.n} 人` : ''); $('bossbar').hidden = true; $('quest').hidden = true;
   $('hud').hidden = false; $('hint').hidden = TOUCH;
@@ -1436,5 +1524,5 @@ if (DEBUG) window.TPS = {
   scene, gfx, renderer, coop, get NET() { return NET; }, store, startRun, endRun,
   get S() { return S; }, P, mobs, get god() { return this._god; }, _god: false,
   skip(sec) { S.t += sec; }, lv(n = 1) { S.pending += n; }, boss() { if (S.stage < 2) { for (const m of mobs.slice()) if (m.mini) removeMob(m); S.mini = true; setStage(2, true); } P.z = R.boss[0] - 4; }, mini() { P.z = R.mini[0] - 4; }, stage() { return S.stage; }, quest(id) { startQuest(id); }, floor() { nextFloor(); },
-  killAll() { for (const m of mobs.slice()) if (!m.boss) kill(m); }, killBoss() { const m = mobs.find(x => x.boss); if (m) kill(m); }, hurt(d) { hurtPlayer(d); }, ult() { P.ult = C.PLAYER.ultMax; }, set fire(v) { mouseDown = v; }, pick(i = 0) { if (offer) pickUpgrade(offer[i]); }, cast(k) { ({ e: chairSkill, q: ultimate, j: jump, d: dash })[k](); }, set yaw(v) { P.yaw = v; }, get world() { return world; }, packs, via,
+  killAll() { for (const m of mobs.slice()) if (!m.boss) kill(m); }, killBoss() { const m = mobs.find(x => x.boss); if (m) kill(m); }, hurt(d) { hurtPlayer(d); }, ult() { P.ult = C.PLAYER.ultMax; }, set fire(v) { mouseDown = v; }, pick(i = 0) { if (offer) pickUpgrade(offer[i]); }, cast(k) { ({ e: chairSkill, q: ultimate, j: jump, d: dash })[k](); }, set yaw(v) { P.yaw = v; }, get world() { return world; }, packs, via, viaLoft, fireBullet, zap, gunTier, pause() { pause(); },
 };
