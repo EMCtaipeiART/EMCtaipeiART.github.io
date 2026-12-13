@@ -96,6 +96,34 @@ export function machineStatus(m, now = Date.now()) {
   const wait = Math.max(0, Math.min(full, m.job.readyAt - now));   // 時鐘被往回調也最多等一輪
   return { state: wait ? 'busy' : 'done', wait, full, lv: m.job.lv };
 }
+// 機內補料：只向下拆需求，不拆高階成品。先用棋盤，再用暫存。
+export function craftPlan(state, lv) {
+  const r = RECIPES[lv - 1], used = [], merged = [];
+  const pool = ['cell', 'slot'].flatMap(a => area(state, a).flatMap((o, i) =>
+    plain(o) && o.line === r.line ? [{ a, i, lv: o.lv }] : []));
+  function take(level) {
+    const index = pool.findIndex(p => p.lv === level);
+    if (index >= 0) { used.push(...pool.splice(index, 1)); return 0; }
+    if (level === 1) return 1;
+    const missing = take(level - 1) + take(level - 1);
+    if (!missing) merged.push(level);
+    return missing;
+  }
+  const gaps = r.need.map(n => take(n.lv));
+  return { used, merged, gaps, missing: gaps[0] + gaps[1] };
+}
+
+export function assemble(state, i, lv, now = Date.now()) {
+  const m = state.cells[i], r = RECIPES[lv - 1];
+  if (!m?.machine || m.job || !r || m.line !== r.line) return null;
+  const plan = craftPlan(state, lv);
+  if (plan.missing) return null;
+  for (const p of plan.used) area(state, p.a)[p.i] = null;
+  for (const level of plan.merged) see(state, { line: r.line, lv: level });
+  m.job = { lv, readyAt: now + r.min * 60000 };
+  return { lv, used: plan.used };
+}
+
 // 開始製作：材料從棋盤或暫存格拿走；只能做這台機器那條線的道具
 export function startCraft(state, i, lv, now = Date.now()) {
   const m = state.cells[i], r = RECIPES[lv - 1];
@@ -510,7 +538,19 @@ export function deliver(state, id, rnd = Math.random, now = Date.now()) {
   state.orders.splice(k, 1);
   if (isStory && chapter(state)) state.orders.splice(k, 0, storyOrder(state));
   else state.orders.splice(k, 0, makeOrder(state, rnd));
-  return { order, xp, cleared, levelUps };
+  // 每張一般訂單替本關正在做的道具省下原工時的 10%。
+  let boosted = 0;
+  if (!isStory) {
+    const targets = chapter(state)?.craft || [];
+    for (const m of state.cells) {
+      if (!m?.machine || !targets.includes(m.job?.lv)) continue;
+      const status = machineStatus(m, now);
+      if (status.state !== 'busy') continue;
+      m.job.readyAt = now + Math.max(0, status.wait - status.full / 10);
+      boosted++;
+    }
+  }
+  return { order, xp, cleared, levelUps, boosted };
 }
 
 // 發獎勵（金幣、經驗、能量），回傳這次升到的各級

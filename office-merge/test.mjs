@@ -268,6 +268,36 @@ const gen = s => s.cells.findIndex(c => c?.gen);
   console.log('通過：六台合成機與合成道具');
 }
 
+for (const r of G.RECIPES) {
+  const s = G.newGame();
+  s.cells.fill(null);
+  s.cells[0] = { machine: true, line: r.line };
+  const item = lv => ({ line: r.line, lv });
+  s.cells[1] = item(r.need[0].lv);
+  s.cells[2] = item(r.need[0].lv);
+  s.cells[3] = item(r.need[1].lv + 1);
+  const before = JSON.stringify(s);
+  assert.equal(G.assemble(s, 0, r.lv), null);
+  assert.equal(JSON.stringify(s), before);
+  s.slots[0] = item(r.need[0].lv);
+  assert.equal(G.assemble(s, 0, r.lv, 0).used.length, 3);
+  assert(s.cells[3] && !s.slots[0]);
+  assert.equal(G.collectCraft(s, 0, r.min * 60000).item.lv, r.lv);
+}
+{
+  const s = G.newGame();
+  s.chapter = 59;
+  s.cells.fill(null);
+  const targets = G.chapter(s).craft;
+  targets.forEach((lv, i) => {
+    s.cells[i] = { machine: true, line: G.RECIPES[lv - 1].line, job: { lv, readyAt: G.RECIPES[lv - 1].min * 60000 } };
+  });
+  const order = s.orders[1];
+  assert.equal(G.deliver(s, order.id, Math.random, 0), null);
+  order.need.forEach((o, i) => { s.cells[10 + i] = o; });
+  assert.equal(G.deliver(s, order.id, Math.random, 0).boosted, 2);
+  targets.forEach((lv, i) => assert.equal(s.cells[i].job.readyAt, G.RECIPES[lv - 1].min * 54000));
+}
 const RUNS = 2;
 let now = 0, taps = 0, top = 0;
 for (let run = 0; run < RUNS; run++) {

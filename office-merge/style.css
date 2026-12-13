@@ -412,3 +412,18 @@ dialog.scene::backdrop{background:linear-gradient(rgba(20,12,30,.55),rgba(20,12,
 /* 雲端同步提醒 */
 #syncWarn{position:fixed;left:8px;right:8px;bottom:4px;z-index:60;margin:0 auto;max-width:420px;padding:4px 10px;border-radius:10px;background:#c0233c;color:#fff;font-size:12px;line-height:1.4;text-align:center;pointer-events:none}
 #syncVeil{position:fixed;inset:0;z-index:70;display:grid;place-items:center;background:rgba(40,25,10,.35);color:#fff;font-size:16px;text-shadow:0 1px 3px #000}
+.need .jobTag{position:absolute;right:-4px;top:-4px;border:1px solid white;border-radius:50%;background:#6635af;color:white;font:bold 11px/16px system-ui;width:18px}
+.recipes{gap:14px;margin-top:14px}
+.recipe{padding:12px 8px 10px}
+.recipe progress{display:block;width:100%;height:8px;margin:9px 0 6px;accent-color:#42ad64}
+.recipe .parts small{font-size:11px;opacity:1}
+.recipe .parts span.miss{opacity:1;background:#fff0e2}
+.recipe .foot small{font-size:12px;overflow-wrap:anywhere}
+.recipe .foot .buy{min-height:40px;padding:4px 10px}
+.recipe .foot .buy:disabled{background:#e8dfd0;color:#705d49;box-shadow:none;text-shadow:none;opacity:1}
+button:focus-visible,[role=button]:focus-visible{outline:3px solid #235acd;outline-offset:2px}
+@media(max-width:360px){.recipe .parts span{min-width:0;flex:1}.recipe .parts{gap:2px}}
+.cell[role=button]:focus-visible{outline:3px solid #135ad6;outline-offset:-3px;z-index:2}
+.recipe progress::-webkit-progress-bar{background:#ecdec7;border-radius:8px}
+.recipe progress::-webkit-progress-value{background:#38aa68;border-radius:8px}
+.recipe progress{appearance:none;border:0}
