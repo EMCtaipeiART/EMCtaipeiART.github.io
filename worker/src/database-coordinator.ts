@@ -1,3 +1,4 @@
+import { safeDesk, seatOf, padOf } from '../../office-merge/desk-items.js';
 import { badges, safeLayout } from '../../office-merge/gallery.js';
 import { codeGithubSource } from './code-github-source';
 import { COLLAB_SHARE_PREFIX, collabShareData, type CollabShare } from './collab-share';
@@ -3326,10 +3327,11 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         if (to === name || !OFFICE_MERGE_NAMES.includes(to) || !read('merge:' + to).done) throw new Error('請選擇已上榜的其他同事');
         const s = asRow(read('merge-save:' + to).state), d = asRow(s.desk);
         const display = Array.isArray(d.display) ? d.display.filter(k => typeof k === 'string' && /^[stimdw][1-9]$/.test(k)).slice(0,54) : [];
-        const modern = payload.gallery === 11;
+        const tabletop = payload.gallery === 12;
+        const modern = payload.gallery === 11 || tabletop;
         const earned = modern ? badges(s).map(entry => !!entry[2]) : [true, Number(s.done)>=100, Array.isArray(s.lines) && s.lines.length===6, Number(d.passed)>=5, Number(d.weeks)>=4, display.length>=8, Number(s.chapter)>=150, [11,13,17,19,8,9].some(i => !!asRow(s.seen)['x'+i])];
         const theme = Number(d.theme);
-        room = { ...(modern ? { layout:safeLayout(d.layout,display) } : {}), owner:to, theme: [1,2,3,4].includes(theme) ? theme : 0, show: display.includes(d.show) ? d.show : 's1', display, earned, title: earned[Number(d.title)] ? Number(d.title) : earned.lastIndexOf(true) };
+        room = { ...(tabletop ? { desktop:safeDesk(d.desktop), seat:seatOf(d), pad:padOf(d) } : {}), ...(modern ? { layout:safeLayout(d.layout,display) } : {}), owner:to, theme: [1,2,3,4].includes(theme) ? theme : 0, show: display.includes(d.show) ? d.show : 's1', display, earned, title: earned[Number(d.title)] ? Number(d.title) : earned.lastIndexOf(true) };
         if (op === 'visit' && !visits[to]) {
           if (Object.keys(visits).length < 5) {
             const energy = this.officeMergeEnergyRead(name);
