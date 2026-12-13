@@ -35,10 +35,10 @@ export type FpsSave = {
 export type ChairProf = { rank: number; chair: string; weapon: string; power: number; runs: number; wins: number; best: number; kills: number; mvp: number; dmgBest: number; ot: number; lastRun: number; hist: { at: number; win: number; fl: number; dmg: number; k: number; mvp: number; n: number; s: number }[] };
 export function cleanChairProf(raw: unknown, prev: ChairProf | null = null): ChairProf {
   const r = bag(raw), id = (v: unknown, d: string) => typeof v === 'string' && /^[a-z]{2,12}$/.test(v) ? v : d;
-  const hist = (Array.isArray(r.hist) ? r.hist : prev?.hist || []).slice(0, 10).map((h: any) => ({ at: whole(h?.at, 1e15), win: h?.win ? 1 : 0, fl: whole(h?.fl, 3), dmg: whole(h?.dmg, 1e8), k: whole(h?.k, 1e5), mvp: h?.mvp ? 1 : 0, n: Math.max(1, whole(h?.n, 4)), s: whole(h?.s, 7200) }));
+  const hist = (Array.isArray(r.hist) ? r.hist : prev?.hist || []).slice(0, 10).map((h: any) => ({ at: whole(h?.at, 1e15), win: h?.win ? 1 : 0, fl: whole(h?.fl, 7), dmg: whole(h?.dmg, 1e8), k: whole(h?.k, 1e5), mvp: h?.mvp ? 1 : 0, n: Math.max(1, whole(h?.n, 4)), s: whole(h?.s, 7200) }));
   return {
     rank: Math.max(1, whole(r.rank, 60)), chair: id(r.chair, 'std'), weapon: id(r.weapon, 'stapler'), power: whole(r.power, 1e6),
-    runs: whole(r.runs, 1e6), wins: whole(r.wins, 1e6), best: whole(r.best, 3), kills: whole(r.kills, 1e9), ot: whole(r.ot, 99),
+    runs: whole(r.runs, 1e6), wins: whole(r.wins, 1e6), best: whole(r.best, 7), kills: whole(r.kills, 1e9), ot: whole(r.ot, 99),
     mvp: Math.max(whole(r.mvp, 1e6), prev?.mvp || 0), dmgBest: Math.max(whole(r.dmgBest, 1e8), prev?.dmgBest || 0), lastRun: whole(r.lastRun ?? prev?.lastRun, 1e15), hist: prev && !Array.isArray(r.hist) ? prev.hist : hist,
   };
 }
@@ -235,7 +235,7 @@ export class MinigameBoard extends DurableObject<Env> {
     const prof = cleanChairProf(req.prof, prev);
     const run = bag(req.run);
     if (req.run && (!prev || now - (prev.lastRun || 0) > 20_000)) {   // 一局結束才送；太密的忽略
-      const r = { at: now, win: run.win ? 1 : 0, fl: whole(run.fl, 3), dmg: whole(run.dmg, 1e8), k: whole(run.k, 1e5), mvp: run.mvp ? 1 : 0, n: Math.max(1, whole(run.n, 4)), s: whole(run.s, 7200) };
+      const r = { at: now, win: run.win ? 1 : 0, fl: whole(run.fl, 7), dmg: whole(run.dmg, 1e8), k: whole(run.k, 1e5), mvp: run.mvp ? 1 : 0, n: Math.max(1, whole(run.n, 4)), s: whole(run.s, 7200) };
       prof.hist = [r, ...prof.hist].slice(0, 10); prof.lastRun = now;
       prof.dmgBest = Math.max(prof.dmgBest, r.dmg); if (r.mvp && r.n > 1) prof.mvp++;
     }

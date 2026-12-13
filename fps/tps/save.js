@@ -1,6 +1,6 @@
 // 跨局存檔（存在這台裝置）：職級年資、椅子、零件、武器熟練、Perk、加班難度。
 // 遊戲幣（coins）是小遊戲共用錢包的鏡像：gold 記著還沒送上伺服器的這一批（見 assets/game-gold.js），由 game.js 同步。
-import { CHAIR_UP, WEAPONS, CHAIR_SKILLS, PERKS, CHAIRS, CHARS, SLOTS, OT_MAX, MASTERY } from './config.js?v=5';
+import { FLOORS, CHAIR_UP, WEAPONS, CHAIR_SKILLS, PERKS, CHAIRS, CHARS, SLOTS, OT_MAX, MASTERY } from './config.js?v=6';
 
 const clean = s => String(s || '').replace(/[<>&"]/g, '').trim().slice(0, 12);
 const get = k => { try { return localStorage.getItem(k) || sessionStorage.getItem(k) || ''; } catch (e) { return ''; } };
@@ -33,7 +33,7 @@ export const newSave = () => ({ v: 2, coins: 0, earned: 0, exp: 0, up: {}, mast:
 export function cleanSave(raw) {
   const s = newSave();
   if (!raw || typeof raw !== 'object') return s;
-  s.coins = n(raw.coins, 1e9); s.earned = n(raw.earned, 1e10); s.exp = n(raw.exp, 1e9); s.best = n(raw.best, 3); s.wins = n(raw.wins, 1e6); s.kills = n(raw.kills, 1e9); s.runs = n(raw.runs, 1e6); s.coopRuns = n(raw.coopRuns, 1e6);
+  s.coins = n(raw.coins, 1e9); s.earned = n(raw.earned, 1e10); s.exp = n(raw.exp, 1e9); s.best = n(raw.best, FLOORS.length); s.wins = n(raw.wins, 1e6); s.kills = n(raw.kills, 1e9); s.runs = n(raw.runs, 1e6); s.coopRuns = n(raw.coopRuns, 1e6);
   for (const k of Object.keys(CHAIR_UP)) { const l = n(raw.up?.[k], CHAIR_UP[k].max); if (l) s.up[k] = l; }
   for (const w of Object.keys(WEAPONS)) { const l = n(raw.mast?.[w], MASTERY.max); if (l) s.mast[w] = l; }
   for (const w of Array.isArray(raw.weapons) ? raw.weapons : []) if (WEAPONS[w] && !s.weapons.includes(w)) s.weapons.push(w);

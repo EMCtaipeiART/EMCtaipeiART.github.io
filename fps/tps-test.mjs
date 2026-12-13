@@ -15,8 +15,16 @@ t('人物模型、椅子、武器、樓層資料完整', () => {
   assert.equal(C.CHAIRS.std.price, 0); assert.equal(C.CHAIRS.std.rank, 1);
   assert.deepEqual(C.WEAPON_IDS, ['stapler', 'shotgun', 'ruler', 'phone', 'laser', 'mouse']);
   assert.equal(C.WEAPONS.stapler.price, 0);
-  assert.equal(C.FLOORS.length, 3);
+  assert.equal(C.FLOORS.length, 7);
   for (const f of C.FLOORS) { for (const k of [...Object.keys(f.mobs), ...Object.keys(f.late), f.mini, f.boss]) assert.ok(C.MOBS[k], k); assert.ok(C.MOBS[f.boss].boss); }
+});
+t('七區路線、存檔與多人數值', () => {
+  assert.equal(C.LAYOUTS.length, C.FLOORS.length);
+  assert.equal(new Set(C.FLOORS.map(f => f.id)).size, 7);
+  C.FLOORS.forEach((f, i) => {
+    for (const n of [1, 4]) assert.ok(Object.values(C.pace(i, 120, 0, n)).every(v => Number.isFinite(v) || typeof v === 'boolean'));
+    assert.equal(cleanSave({ best: i + 1 }).best, i + 1);
+  });
 });
 t('難度隨時間與樓層上升，同時隻數有上限', () => {
   const a = C.pace(0, 0), b = C.pace(0, 200), c = C.pace(2, 200);
@@ -74,7 +82,7 @@ t('存檔清理：壞資料不會讓遊戲壞掉', () => {
   const s = cleanSave({ coins: -5, up: { seat: 99, bogus: 3 }, weapons: ['shotgun', 'nope'], weapon: 'laser', skills: ['slam'], skill: 'slam', perks: ['revive', 'study'], equip: ['revive', 'study', 'revive'], slots: 1, chairs: ['gamer', 'x'], chair: 'mesh', best: 9, ot: 99, otSel: 50, gold: { id: 'bad id!' } });
   assert.equal(s.coins, 0); assert.equal(s.up.seat, C.CHAIR_UP.seat.max); assert.ok(!('bogus' in s.up));
   assert.deepEqual(s.weapons, ['stapler', 'shotgun']); assert.equal(s.weapon, 'stapler');
-  assert.equal(s.skill, 'slam'); assert.deepEqual(s.equip, ['revive']); assert.equal(s.best, 3);
+  assert.equal(s.skill, 'slam'); assert.deepEqual(s.equip, ['revive']); assert.equal(s.best, 7);
   assert.deepEqual(s.chairs, ['std', 'gamer']); assert.equal(s.chair, 'std'); assert.equal(s.ot, C.OT_MAX); assert.equal(s.otSel, C.OT_MAX); assert.equal(s.gold, null);
   const g = cleanSave({ gold: { id: 'abc123xyz', earn: 5, spend: 2, shown: 9, first: 1 } }); assert.equal(g.gold.earn, 5);
 });

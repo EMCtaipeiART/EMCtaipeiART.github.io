@@ -54,6 +54,13 @@ export const LAYOUTS = [
       { x0: 3, x1: 10.7, z0: -115, z1: -108, h: .55 },
     ],
   },
+  { walls: [{ z: -32, doors: [-5, 5] }, { z: -104, doors: [0] }], decks: [] },
+  { walls: [{ z: -13, doors: [-5, 5] }, { z: -32, doors: [0] }, { z: -83, doors: [5] }, { z: -106, doors: [-5] }], decks: [] },
+  { walls: [{ z: -32, doors: [0] }, { z: -106, doors: [-5, 5] }], decks: [
+    { x0: 3, x1: 10, z0: -23, z1: -12, h: 1.6, ramp: { x0: 4, x1: 9, z0: -12, z1: -6, dir: '-z' } },
+    { x0: -10, x1: -3, z0: -97, z1: -86, h: 1.6, ramp: { x0: -9, x1: -4, z0: -86, z1: -80, dir: '-z' } },
+  ] },
+  { walls: [], decks: [] },
 ];
 export const wallsOf = floor => (LAYOUTS[floor] || LAYOUTS[0]).walls;
 export const decksOf = floor => (LAYOUTS[floor] || LAYOUTS[0]).decks;
@@ -238,6 +245,10 @@ export const FLOORS = [
   { id: 'cubicle', name: '3F 開放式隔間', short: '3F', mobs: { grunt: 6, runner: 3, chair: 3, trash: 1.5, spitter: 1 }, late: { brute: 1, cabinet: .6 }, mini: 'brute', boss: 'copier', hp: .8, dmg: .8, rate: .75, miniHp: 1000, bossHp: .9, bg: [0x1f4a35, 0xcfeadb] },
   { id: 'canteen', name: '2F 員工餐廳', short: '2F', mobs: { grunt: 4, runner: 5, chair: 4, trash: 2, cactus: 1.5, spitter: 1 }, late: { brute: 1.2, cabinet: 1 }, mini: 'spitter', boss: 'hydra', hp: 2.6, dmg: 1.1, rate: 1.05, miniHp: 1900, bossHp: 1.5, bg: [0x4a3320, 0xf3e3cf] },
   { id: 'lobby', name: '1F 接待大廳', short: '1F', mobs: { grunt: 3, runner: 4, chair: 3, trash: 2, cactus: 2.5, spitter: 2 }, late: { brute: 1.5, cabinet: 1.4 }, mini: 'cabinet', boss: 'hydra', hp: 6, dmg: 1.45, rate: 1.25, miniHp: 3400, bossHp: 2.6, bg: [0x23324a, 0xdde6f2], bossPhases: 3 },
+  { id: 'garage', name: 'B1 地下停車場', short: 'B1', hint: '駛過黃箭頭，加速 3 秒並重置衝刺', mobs: { runner: 6, chair: 5, brute: 1 }, late: { cabinet: 1, spitter: 2 }, mini: 'chair', boss: 'copier', hp: 6.5, dmg: 1.48, rate: 1.28, miniHp: 3700, bossHp: 2.2, bg: [0x263244, 0x555d69] },
+  { id: 'server', name: 'B2 機房', short: 'B2', hint: '站在藍色節點 1.2 秒，重置椅子技能並充能 25%', mobs: { spitter: 4, cabinet: 2, grunt: 5 }, late: { runner: 3 }, mini: 'cabinet', boss: 'hydra', hp: 7, dmg: 1.52, rate: 1.32, miniHp: 4100, bossHp: 1.85, bg: [0x122650, 0x385179] },
+  { id: 'works', name: '4F 施工樓層', short: '4F', hint: '踩橘色彈跳板升空，落地震退周圍敵人', mobs: { brute: 2, trash: 4, chair: 3, grunt: 4 }, late: { spitter: 2 }, mini: 'brute', boss: 'copier', hp: 7.5, dmg: 1.58, rate: 1.35, miniHp: 4500, bossHp: 2.6, bg: [0x633a28, 0xf3bf92] },
+  { id: 'roof', name: 'RF 屋頂花園', short: 'RF', hint: '低重力跳躍，穿過粉色花圈恢復生命並獲得短暫無敵', mobs: { cactus: 4, runner: 4, spitter: 2, chair: 2 }, late: { brute: 1, cabinet: 1 }, mini: 'cactus', boss: 'hydra', hp: 8, dmg: 1.65, rate: 1.38, miniHp: 4900, bossHp: 2.3, bossPhases: 3, bg: [0x426875, 0xc6f2fb] },
 ];
 /** 某層樓第 t 秒的難度；ot＝加班難度、n＝多人合作人數 */
 export function pace(floor, t, ot = 0, n = 1) {

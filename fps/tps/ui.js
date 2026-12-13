@@ -1,6 +1,6 @@
 // 介面：主選單（主武器、椅子、椅子技能、加班難度）、椅子工坊（零件、椅子、武器與熟練、技能、Perk）、升級三選一、暫停、結算。
 // 人物會自動套用登入帳號，所以選單不再選角色。花費都是小遊戲共用的遊戲幣，解鎖與升級上限看職級。
-import * as C from './config.js?v=5';
+import * as C from './config.js?v=6';
 import { sfx } from './sfx.js?v=2';
 const $ = id => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
@@ -62,7 +62,7 @@ export function createUI(h) {
       for (let i = 0; i <= s.ot; i++) { const o = el('option', '', i ? `加班 ${i}（怪物血量 +${Math.round(18 * i)}%、遊戲幣 +${8 * i}%、年資 +${10 * i}%）` : '正常上班'); o.value = i; if (i === s.otSel) o.selected = true; sel.append(o); }
       sel.onchange = () => { set({ ...save(), otSel: +sel.value }); };
       ot.append(sel);
-    } else ot.append(el('span', 'muted', '打通 3 層樓後開放「加班難度」，越難拿越多遊戲幣與年資'));
+    } else ot.append(el('span', 'muted', '打通 7 層樓後開放「加班難度」，越難拿越多遊戲幣與年資'));
     $('perkLine').textContent = s.equip.length ? '帶著的 Perk：' + s.equip.map(p => C.PERKS[p].name).join('、') : `Perk 欄位 ${s.slots} 格（在椅子工坊購買、裝備）`;
   }
 
@@ -183,7 +183,7 @@ export function createUI(h) {
     $('result').hidden = false;
     $('resTitle').textContent = r.win ? '準時下班！全部攻克' : r.quit ? (r.reason || '提早下班') : '被工作淹沒了';
     const m = Math.floor(r.time / 60), s = Math.floor(r.time % 60);
-    $('resBody').innerHTML = `打到：<b>${r.floor}</b>${r.ot ? `（加班 ${r.ot}）` : ''}${r.coop ? `・${r.n} 人合作` : ''}<br>攻克樓層：<b>${r.floors}</b> / 3<br>等級：<b>Lv ${r.lv}</b>・擊倒：<b>${nf(r.kills)}</b><br>個人最高連擊：<b>${r.bestChain}</b>　重置衝刺：<b>${r.bonuses} 次</b><br>時間：<b>${m} 分 ${s} 秒</b><br>遊戲幣：<span class="coin">+${nf(r.coins)}</span>${r.logged ? '' : '（沒登入，只存在這台裝置）'}<br>年資：<b>+${nf(r.exp)}</b>`
+    $('resBody').innerHTML = `打到：<b>${r.floor}</b>${r.ot ? `（加班 ${r.ot}）` : ''}${r.coop ? `・${r.n} 人合作` : ''}<br>攻克樓層：<b>${r.floors}</b> / ${C.FLOORS.length}<br>等級：<b>Lv ${r.lv}</b>・擊倒：<b>${nf(r.kills)}</b><br>個人最高連擊：<b>${r.bestChain}</b>　重置衝刺：<b>${r.bonuses} 次</b><br>時間：<b>${m} 分 ${s} 秒</b><br>遊戲幣：<span class="coin">+${nf(r.coins)}</span>${r.logged ? '' : '（沒登入，只存在這台裝置）'}<br>年資：<b>+${nf(r.exp)}</b>`
       + (r.rankUp ? `<div class="up">升上職級 ${r.rankUp}・${C.rankTitle(r.rankUp)}！工坊有新東西可以解鎖</div>` : '')
       + (r.newOt ? `<div class="up">開放加班難度 ${r.newOt}</div>` : '');
     $('again').textContent = r.coop ? '回到房間' : '再來一局';

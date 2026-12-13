@@ -1,9 +1,10 @@
-// 三層樓的場景（寫實版；2026-12-12 改成往前推進的道路關長走廊）：Higgsfield 生成的材質貼圖（地毯、大理石、水磨石、橡木、牆面、隔板布、天花板、窗外城市）
+// 七層樓的場景（寫實版；2026-12-12 改成往前推進的道路關長走廊）：Higgsfield 生成的材質貼圖（地毯、大理石、水磨石、橡木、牆面、隔板布、天花板、窗外城市）
 // ＋ PBR 材質。同一種材質的零件併成一個網格；碰撞用 AABB（和舊版完全一樣，玩法不變）。
 // 天花板只朝下顯示：鏡頭拉高到天花板上方時會自動看穿。
+import { buildDistrict } from './district.js?v=1';
 import { G, Decals, label } from '../kit.js?v=10';
 import { mergeGeometries } from '../../character-studio/vendor/BufferGeometryUtils.js';
-import { ROAD, wallsOf, decksOf, STEP, LOFT } from './config.js?v=5';
+import { ROAD, wallsOf, decksOf, STEP, LOFT } from './config.js?v=6';
 import { gfxLevel } from './gfx-level.js';
 import { placeProps, hasModel } from './props.js?v=4';
 const T = window.THREE;
@@ -113,23 +114,32 @@ export function buildFloor(kind, floorIdx = 0, alternate = false) {
   const onDeck = z => DECKS.some(d => { const [a, b] = zr(d); return z > a - 2.5 && z < b + 2.5; });
   const inSpine = z => WALLS.some(w => w.spine && z <= w.spine[0] + 1 && z >= w.spine[1] - 1);
 
+  const pads = [];
+  const district = floorIdx >= 3, outdoor = kind === 'roof' || kind === 'works';
   const [accent, skyTint, ceilingTint, title, perk] = [
     [0x34edcf, 0xc4faff, 0x64838c, '03   /   STUDIO', '大絕充能'],
     [0xff9647, 0xffbd86, 0x9b5231, '02   /   FOOD HALL', '恢復生命'],
     [0xffd56a, 0x5063ae, 0x252843, '01   /   ATRIUM', '補充護盾'],
+    [0xffd536, 0x777777, 0x323540, 'B1   /   PARKING', '加速帶'],
+    [0x34cfff, 0x446688, 0x121e3f, 'B2   /   DATA CORE', '停留充能'],
+    [0xff8322, 0xffcf91, 0x63513c, '04   /   WORKS', '彈跳震地'],
+    [0xff65ac, 0xfff7ed, 0xffffff, 'RF   /   SKY PARK', '跳躍穿環'],
   ][floorIdx];
   M.ceiling.color.setHex(ceilingTint);
   M.trim = mat({ color: accent, emissive: accent, emissiveIntensity: LOW ? .35 : .85 });
-  M.wall.color.setHex([0xaed4da, 0xffd2a2, 0x657299][floorIdx]);
+  M.wall.color.setHex([0xaed4da, 0xffd2a2, 0x657299, 0x575965, 0x192a54, 0xab927e, 0x96c2a5][floorIdx]);
   // 地板、天花板、嵌燈
-  const floorKey = kind === 'cubicle' ? 'carpet' : kind === 'canteen' ? 'terrazzo' : 'marble';
+  const floorKey = district ? ({garage:'wall',server:'navy',works:'terrazzo',roof:'oak'})[kind] : kind === 'cubicle' ? 'carpet' : kind === 'canteen' ? 'terrazzo' : 'marble';
   const fg = new T.PlaneGeometry(HW * 2 + 6, L + 6, 1, 1).rotateX(-H); fg.translate(0, 0, ZM);
   planarUV(fg, M[floorKey].userData.s);
   const floor = new T.Mesh(fg, M[floorKey]); floor.receiveShadow = true; group.add(floor);
+  if (!outdoor) {
   const cg = new T.PlaneGeometry(HW * 2 + 2, L + 2).rotateX(H); cg.translate(0, 0, ZM); planarUV(cg, M.ceiling.userData.s);
   const ceil = new T.Mesh(cg, M.ceiling); ceil.position.y = WH; group.add(ceil);
   for (let x = -HW + 3; x <= HW - 3; x += 5.3) for (let z = Z1 - 3; z >= Z0 + 2; z -= 6) B.box('lamp', x, WH - .03, z, 1.8, .05, .5, { r: .01 });
 
+  }
+  if (!outdoor) {
   // 牆：西邊落地窗看得到城市，東邊實牆；起點與終點是實牆
   for (const [x, z, w, d] of [[HW + .4, ZM, .8, L + 1.6], [0, Z1 + .4, HW * 2 + 1.6, .8], [0, Z0 - .4, HW * 2 + 1.6, .8]]) {
     B.box('wall', x, WH / 2, z, w, WH, d, { r: .02 });
@@ -143,12 +153,31 @@ export function buildFloor(kind, floorIdx = 0, alternate = false) {
     for (let t = -d / 2; t <= d / 2 + .01; t += 3) B.box('alu', x, (WIN0 + WIN1) / 2, z + t, .3, WIN1 - WIN0, .1, { r: .01 });
     B.box('alu', x, WIN1 - .04, z, 1, .08, d, { r: .01 });
   }
+  }
   const sky = tex('skyline'); sky.wrapS = T.ClampToEdgeWrapping;
   const skyMat = new T.MeshBasicMaterial({ map: sky, fog: false, toneMapped: !LOW, color: skyTint });
-  for (let z = Z1 - 30; z > Z0 - 30; z -= 62) { const pl = new T.Mesh(new T.PlaneGeometry(64, 27.5), skyMat); pl.position.set(-HW - 9, 6, z); pl.rotation.y = H; group.add(pl); }
-
+  let skyline;
+  if (outdoor) {
+    // A mirrored panorama follows the camera so the horizon stays distant.
+    const geo = new T.CylinderGeometry(95, 95, 66, 96, 12, true);
+    const uv = geo.attributes.uv, colors = [];
+    for (let j = 0; j < uv.count; j++) {
+      const u = uv.getX(j) * 4;
+      uv.setX(j, 1 - Math.abs(u % 2 - 1));
+      colors.push(1, 1, 1, Math.min(1, (1 - uv.getY(j)) * 4));
+    }
+    geo.setAttribute('color', new T.Float32BufferAttribute(colors, 4));
+    Object.assign(skyMat, { side: T.BackSide, transparent: true, depthWrite: false, vertexColors: true });
+    skyline = new T.Mesh(geo, skyMat); skyline.renderOrder = -100; group.add(skyline);
+  } else if (!district) {
+    for (let z = Z1 - 30; z > Z0 - 30; z -= 62) {
+      const view = new T.Mesh(new T.PlaneGeometry(64, 27.5), skyMat);
+      view.position.set(-HW - 9, 6, z); view.rotation.y = H; group.add(view);
+    }
+  }
+  if (district) buildDistrict({ T, B, M, mat, kind, group, solid, pads, accent, perk, alternate });
   // 樓層識別：工作室線燈、餐廳木格柵、門廳同心吊燈。
-  for (let z = 1; z > Z0 + 3; z -= 12) {
+  if (!district) for (let z = 1; z > Z0 + 3; z -= 12) {
     if (kind === 'cubicle') {
       for (const x of [-4, 4]) B.box('trim', x, WH - .12, z - 5, .18, .16, 10);
     } else if (kind === 'canteen') {
@@ -163,6 +192,10 @@ export function buildFloor(kind, floorIdx = 0, alternate = false) {
     }
   }
   for (const z of [-1, -39, -68, -117]) {
+    if (outdoor) {
+      for (const x of [-10.7, 10.7]) B.box('dark', x, 2.5, z, .16, 5, .16);
+      B.box('dark', 0, 4.95, z, 21.5, .15, .15);
+    }
     B.box('dark', 0, 4.12, z, 6.6, 1.05, .22);
     B.box('trim', 0, 3.6, z, 6.6, .06, .23);
     for (const x of [-2.8, 2.8]) B.box('alu', x, 4.9, z, .05, .6, .05);
@@ -175,6 +208,7 @@ export function buildFloor(kind, floorIdx = 0, alternate = false) {
   const doors = [];
   for (let z = Z1 - 12; z > Z0 + 4; z -= 17) {
     const X = HW * 1.005, w = 2.4;
+    if (outdoor) { doors.push([HW - 1.2, z]); continue; }
     B.box('dark', X, 1.35, z, .95, 2.7, w + .3, { r: .03 });
     B.box('plastic', X - .01, 1.25, z, 1.0, 2.4, w - .1, { r: .02 });
     B.box('gold', X, 2.82, z, 1.0, .12, w + .3, { r: .03 });
@@ -183,7 +217,7 @@ export function buildFloor(kind, floorIdx = 0, alternate = false) {
   for (const [a, b] of [R.mini, R.boss]) for (const f of [.3, .7]) doors.push([-HW + 1.2, a + (b - a) * f]);
 
   // 安全門：兩側門柱＋黃黑警示地線（固定）；紅色光柵（可開關，關上時擋路也擋子彈）
-  const gates = [], pads = [];
+  const gates = [];
   for (const gz of R.gates) {
     for (const s of [-1, 1]) { B.box('dark', s * (HW - .3), WH / 2, gz, .6, WH, .9, { r: .03 }); B.box('gold', s * (HW - .62), 2.2, gz, .06, 3.6, .16, { r: .02 }); }
     for (let x = -HW + .6; x < HW - .6; x += 1.2) B.box(Math.round((x + HW) / 1.2) % 2 ? 'gold' : 'plastic', x + .3, .012, gz + .6, .6, .02, .35, { r: .002 });
@@ -292,7 +326,7 @@ export function buildFloor(kind, floorIdx = 0, alternate = false) {
   };
   // 道路段：每隔一段在兩側交錯擺設（中間至少留 6 公尺寬的路）
   let i = 0;
-  for (let z = R.start - 8; z > Z0 + 6; z -= 7, i++) {
+  if (!district) for (let z = R.start - 8; z > Z0 + 6; z -= 7, i++) {
     if (nearGate(z) || inArena(z) || onDeck(z)) continue;
     const side = i % 2 ? 1 : -1;
     if (kind === 'cubicle') {
@@ -351,7 +385,8 @@ export function buildFloor(kind, floorIdx = 0, alternate = false) {
     decks.push({ ...d, box });
   }
 
-  // 戰區：四根掩體柱＋角落擺設；魔王區盡頭是電梯
+  if (!district) {
+  // 戰區：掩體柱＋角落擺設；魔王區盡頭是電梯
   for (const [a, b] of [R.mini, R.boss]) {
     const zc = (a + b) / 2;
     const side = (a === R.mini[0] ? 1 : -1) * (alternate ? -1 : 1);
@@ -387,6 +422,7 @@ export function buildFloor(kind, floorIdx = 0, alternate = false) {
   }
   // 戰區地面：大塊淡色地墊，一眼看出這裡要停下來打
   for (const [a, b] of [R.mini, R.boss]) B.box(kind === 'lobby' ? 'navy' : 'dark', 0, .006, (a + b) / 2, HW * 2 - 2.4, .012, (a - b) - 3, { r: .002 });
+  }
   if (kind === 'lobby') {   // 起點的接待櫃檯
     B.box('lacquer', 0, .58, R.start - 9, 9, 1.15, 2, { r: .05 }); B.box('marble', 0, 1.2, R.start - 9, 9.2, .1, 2.2, { r: .03 }); solid(0, R.start - 9, 9, 2, 1.15);
     D.add(3.2, .5, (g, W, Hh) => { g.clearRect(0, 0, W, Hh); label(g, 'EMC 接待處', W / 2, Hh / 2, Hh * .62, '#1c3d6e', { max: W * .9 }); }, { p: [0, .66, R.start - 7.99], res: 260 });
@@ -397,7 +433,7 @@ export function buildFloor(kind, floorIdx = 0, alternate = false) {
   if (!D.empty) { const d = D.build(); group.userData.decalMap = d.map; d.map.colorSpace = T.SRGBColorSpace; group.add(new T.Mesh(d.geometry, new T.MeshBasicMaterial({ map: d.map, transparent: true, alphaTest: .3 }))); }
   placeProps(places, group);
   return {
-    group, boxes, doors, gates, walls, decks, pads, bounds: BND,
+    group, boxes, doors, gates, walls, decks, pads, skyline, bounds: BND,
     dispose() { group.userData.decalMap?.dispose(); group.traverse(o => { if (o.userData.shared) return; o.geometry?.dispose(); o.material?.dispose?.(); }); },
   };
 }
