@@ -1008,8 +1008,32 @@ function via(x, z, tx, tz) {   // 目標隔著牆就先走到最近的門；在�
   return [tx, tz];
 }
 
+// 關著的安全門不能穿過（2026-12-13 使用者回報：擊退把小魔王打到封鎖區外，回不來也打不到）。
+// 擊退、爆炸推開、衝撞、怪物互相推擠都在這之前算完；門很薄，推力一大或被擠進門板裡，碰撞會把怪推到門的另一邊，
+// 所以每隻怪都保持在這一幀開始時的那一側。保險：戰鬥中小魔王／魔王不知為何還是在戰區外，就直接拉回區內。
+function fenceMobs() {
+  const shut = world.gates.filter(g => !g.open), ar = S.stage === 1 ? R.mini : S.stage === 3 ? R.boss : null;
+  for (const m of mobs) {
+    if (m.crate) continue;
+    const pad = m.r + .3;
+    for (const g of shut) {
+      const side = Math.sign((m.pz ?? m.z) - g.z) || Math.sign(m.z - g.z) || 1;
+      if ((m.z - g.z) * side < pad) { m.z = g.z + side * pad; if (m.kz * side < 0) m.kz = 0; }
+    }
+    if (ar && ((S.stage === 1 && m.mini) || (S.stage === 3 && m.boss)) && (m.z > ar[0] || m.z < ar[1])) pullBack(m, ar);
+  }
+}
+function pullBack(m, [a, b]) {
+  const pad = m.r + .5, z = clamp(m.z, b + pad, a - pad);
+  let [x, nz] = [clamp(m.x, -R.hw + pad, R.hw - pad), z];
+  if (!free(x, nz)) { for (let i = 0; i < 20; i++) { const tx = rnd(-R.hw + pad, R.hw - pad), tz = rnd(b + pad, a - pad); if (free(tx, tz)) { x = tx; nz = tz; break; } } }
+  sparks(m.x, m.size * .5 + (m.g || 0), m.z, 0xff3d6e, 10, 5);
+  m.x = x; m.z = nz; m.pz = nz; m.kx = m.kz = 0; m.g = gAt(x, nz); m.chargeT = 0;
+  ring(x, nz, m.r + 1, 0xff3d6e, .5);
+}
 function stepMobs(dt) {
   const pr = C.PLAYER.radius;
+  for (const m of mobs) m.pz = m.z;   // 記住這一幀開始時在安全門的哪一側（fenceMobs 用）
   for (const m of mobs.slice()) {
     if (!mobs.includes(m)) continue;
     // 持續傷害
@@ -1096,6 +1120,7 @@ function stepMobs(dt) {
     const dx = b.x - a.x, dz = b.z - a.z, r = a.r + b.r, d2 = dx * dx + dz * dz;
     if (d2 < r * r && d2 > 1e-6) { const d = Math.sqrt(d2), k = (r - d) / d * .5; const wa = a.boss || a.crate ? 0 : b.boss || b.crate ? 1 : .5, wb = 1 - wa; a.x -= dx * k * wa * 2; a.z -= dz * k * wa * 2; b.x += dx * k * wb * 2; b.z += dz * k * wb * 2; }
   }
+  fenceMobs();
   // 敵方子彈
   for (let i = shots.length - 1; i >= 0; i--) {
     const s = shots[i]; s.x += s.vx * dt; s.z += s.vz * dt; s.life -= dt; s.m.position.set(s.x, s.y, s.z); s.m.rotation.x += dt * 6;
@@ -1117,7 +1142,7 @@ function spawnBoss() {
 function bossAI(m, dt, dist, dx, dz, tg = ME) {
   const phases = C.FLOORS[S.floor].bossPhases || 2, ratio = m.hp / m.max;
   const ph = ratio < 1 / 3 && phases >= 3 ? 3 : ratio < .55 ? 2 : 1;
-  if (ph > m.phase) { m.phase = ph; banner(ph === 2 ? '魔王生氣了！' : '魔王暴走了！', '攻擊更快、更兇', 2); for (let i = 0; i < 4 + ph * 2; i++) { const a = i / (4 + ph * 2) * 6.283; spawnMob('grunt', m.x + Math.cos(a) * 3, m.z + Math.sin(a) * 3, {}); } }
+  if (ph > m.phase) { m.phase = ph; banner(ph === 2 ? '魔王生氣了！' : '魔王暴走了！', '攻擊更快、更兇', 2); for (let i = 0; i < 4 + ph * 2; i++) { const a = i / (4 + ph * 2) * 6.283; spawnMob('grunt', clamp(m.x + Math.cos(a) * 3, -R.hw + 1, R.hw - 1), clamp(m.z + Math.sin(a) * 3, R.boss[1] + 1, R.boss[0] - 1), {}); } }
   const fast = 1 + (m.phase - 1) * .35;
   // 慢慢逼近
   if (m.chargeT > 0) {
