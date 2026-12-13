@@ -1,6 +1,6 @@
 // 七層樓的場景（寫實版；2026-12-12 改成往前推進的道路關長走廊）：Higgsfield 生成的材質貼圖（地毯、大理石、水磨石、橡木、牆面、隔板布、天花板、窗外城市）
 // ＋ PBR 材質。同一種材質的零件併成一個網格；碰撞用 AABB（和舊版完全一樣，玩法不變）。
-// 天花板只朝下顯示：鏡頭拉高到天花板上方時會自動看穿。
+// 天花板只朝下顯示；鏡頭最高只到 ceil（天花板下方），吊牌、吊燈這類垂吊物放在 overhead，鏡頭靠近或擋住人物時淡出。
 import { buildDistrict } from './district.js?v=1';
 import { G, Decals, label } from '../kit.js?v=10';
 import { mergeGeometries } from '../../character-studio/vendor/BufferGeometryUtils.js';
@@ -104,6 +104,15 @@ function planarUV(g, s) {
 /** 建立一層樓（道路關：往 -z 推進的長走廊）。回傳 { group, boxes, doors, gates, bounds, dispose } */
 export function buildFloor(kind, floorIdx = 0, alternate = false) {
   const group = new T.Group(), boxes = [], M = makeMats(kind), B = new Builder(M), D = new Decals(1024), places = [];
+  // 垂吊物（樓層吊牌、餐廳吊燈、大廳吊環）：每件各自一份可淡出的材質，鏡頭靠近或擋住人物時由 game.js 個別淡出
+  const over = [];
+  const hangItem = (box, make, dist = q => box.distanceToPoint(q)) => {
+    const mats = new Map(), fm = k => { if (!mats.has(k)) { const c = M[k].clone(); c.transparent = true; mats.set(k, c); } return mats.get(k); };
+    const b = new Builder(new Proxy({}, { get: (_, k) => fm(k) })), g = new T.Group();
+    make(b, mats, g); b.build(g, { noCast: ['trim', 'alu'] }); group.add(g);
+    over.push({ box, dist, g, mats: [...mats.values()], fade: 1 });
+  };
+  const bx = (x0, y0, z0, x1, y1, z1) => new T.Box3(new T.Vector3(x0, y0, z0), new T.Vector3(x1, y1, z1));
   const R = ROAD, HW = R.hw, WH = WALL_H, Z1 = R.z1, Z0 = R.z0, L = Z1 - Z0, ZM = (Z1 + Z0) / 2;
   BND = { x: HW, z0: Z0, z1: Z1 };
   const solid = (x, z, w, d, h, tall) => boxes.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, h, tall: tall ?? h > 2 });
@@ -183,11 +192,17 @@ export function buildFloor(kind, floorIdx = 0, alternate = false) {
     } else if (kind === 'canteen') {
       for (let j = 0; j < 6; j++) B.box('oak', 0, WH - .18, z - j, 16, .32, .25);
       for (const x of [-5, 5]) {
-        B.box('dark', x, WH - .6, z, .06, 1.2, .06);
-        B.add('trim', new T.SphereGeometry(.44, 12, 8), [x, WH - 1.2, z]);
+        hangItem(bx(x - .45, WH - 1.65, z - .45, x + .45, WH, z + .45), O => {
+          O.box('dark', x, WH - .6, z, .06, 1.2, .06);
+          O.add('trim', new T.SphereGeometry(.44, 12, 8), [x, WH - 1.2, z]);
+        });
       }
     } else {
-      for (const radius of [2.4, 3.4]) B.add('trim', new T.TorusGeometry(radius, .065, 6, 40), [0, WH - .8 + (radius - 2.4) * .4, z], [H, 0, 0]);
+      for (const radius of [2.4, 3.4]) {
+        const y = WH - .8 + (radius - 2.4) * .4;
+        hangItem(bx(-radius - .1, y - .1, z - radius - .1, radius + .1, y + .1, z + radius + .1), O => O.add('trim', new T.TorusGeometry(radius, .065, 6, 40), [0, y, z], [H, 0, 0]),
+          q => Math.max(0, Math.hypot(Math.hypot(q.x, q.z - z) - radius, q.y - y) - .065));   // 吊環是細圈：量到圈本身，不是整個外框
+      }
       for (const x of [-9, 9]) B.box('trim', x, .01, z - 5, .09, .015, 11);
     }
   }
@@ -196,12 +211,17 @@ export function buildFloor(kind, floorIdx = 0, alternate = false) {
       for (const x of [-10.7, 10.7]) B.box('dark', x, 2.5, z, .16, 5, .16);
       B.box('dark', 0, 4.95, z, 21.5, .15, .15);
     }
-    B.box('dark', 0, 4.12, z, 6.6, 1.05, .22);
-    B.box('trim', 0, 3.6, z, 6.6, .06, .23);
-    for (const x of [-2.8, 2.8]) B.box('alu', x, 4.9, z, .05, .6, .05);
-    D.add(6.3, .86, (g, w, h) => {
-      label(g, title + '    •    ' + perk, w / 2, h / 2, h * .57, '#fff', { max: w * .95 });
-    }, { p: [0, 4.12, z + .12], res: 110 });
+    hangItem(bx(-3.35, 3.55, z - .2, 3.35, WH, z + .2), (O, mats, g) => {
+      O.box('dark', 0, 4.12, z, 6.6, 1.05, .22);
+      O.box('trim', 0, 3.6, z, 6.6, .06, .23);
+      for (const x of [-2.8, 2.8]) O.box('alu', x, 4.9, z, .05, .6, .05);
+      const d = new Decals(768).add(6.3, .86, (g2, w, h) => {
+        label(g2, title + '    •    ' + perk, w / 2, h / 2, h * .57, '#fff', { max: w * .95 });
+      }, { p: [0, 4.12, z + .12], res: 110 }).build();
+      d.map.colorSpace = T.SRGBColorSpace;
+      const lm = new T.MeshBasicMaterial({ map: d.map, transparent: true, alphaTest: .3 }); lm.userData.ownMap = true; mats.set('label', lm);
+      g.add(new T.Mesh(d.geometry, lm));
+    });
   }
 
   // 東牆的門（裝飾＋戰區裡的怪物出生點）
@@ -434,7 +454,9 @@ export function buildFloor(kind, floorIdx = 0, alternate = false) {
   placeProps(places, group);
   return {
     group, boxes, doors, gates, walls, decks, pads, skyline, bounds: BND,
-    dispose() { group.userData.decalMap?.dispose(); group.traverse(o => { if (o.userData.shared) return; o.geometry?.dispose(); o.material?.dispose?.(); }); },
+    ceil: outdoor ? Infinity : WH - .6,   // 鏡頭高度上限（天花板、嵌燈、木格柵下方）
+    overhead: over,
+    dispose() { group.userData.decalMap?.dispose(); for (const o of over) for (const m of o.mats) if (m.userData.ownMap) m.map.dispose(); group.traverse(o => { if (o.userData.shared) return; o.geometry?.dispose(); o.material?.dispose?.(); }); },
   };
 }
 /** 點在不在走廊範圍外（子彈出界用） */
