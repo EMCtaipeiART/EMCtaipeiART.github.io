@@ -190,3 +190,50 @@ h3::after{display:none}
 /* 多人選卡提示（選卡期間無敵） */
 .luCoop{margin:10px 0 0;font-size:13px;font-weight:700;color:#7a3cff;text-align:center}
 [data-theme="dark"] .luCoop{color:#c9b6ff}
+/* 隊友血條（多人）、居高臨下標籤、扶起進度 */
+#team{position:absolute;left:64px;top:72px;display:flex;flex-direction:column;gap:5px;width:min(220px,38vw);pointer-events:none}
+#team .tm{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:7px;padding:5px 10px;border-radius:999px;background:var(--hud);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:#fff;font-size:12px;font-weight:800}
+#team .tm b{max-width:6.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#team .tm span{height:7px;border-radius:9px;background:#ffffff30;overflow:hidden}
+#team .tm i{display:block;height:100%;width:100%;border-radius:9px;background:linear-gradient(90deg,#4fd88a,#9dffc2);transition:width .2s}
+#team .tm em{font-style:normal;font-size:11px;min-width:2.2em;text-align:right;color:#e9e4ff}
+#team .tm.low i{background:linear-gradient(90deg,#ff7a59,#ffb36b)}
+#team .tm.down{background:#7a1f4acc}#team .tm.down em{color:#ffd1e6}
+#team .tm.away{opacity:.6}
+#highTag{position:absolute;left:50%;top:calc(50% + 40px);transform:translateX(-50%);padding:4px 12px;border-radius:999px;background:#ffd16699;color:#3a2600;font-size:12px;font-weight:900;pointer-events:none;white-space:nowrap}
+#reviveTip{position:absolute;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(280px,70vw);padding:9px 14px 10px;border-radius:18px;background:var(--hud2);color:#fff;text-align:center;font-size:14px;font-weight:900;pointer-events:none}
+#reviveTip span{display:block;height:8px;margin-top:6px;border-radius:9px;background:#ffffff30;overflow:hidden}
+#reviveTip i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4fd88a,#c8ffdc);border-radius:9px}
+/* 結算數據表、戰績榜 */
+.resStats:empty{display:none}
+.resStats{margin:12px 0 4px;overflow-x:auto}
+.resStats table,.boardBody table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+.resStats th,.boardBody th{font-size:10px;font-weight:800;color:var(--dim);padding:4px 5px;text-align:right;white-space:nowrap}
+.resStats td,.boardBody td{padding:6px 5px;text-align:right;border-top:1px solid var(--line);white-space:nowrap;color:var(--ink)}
+.resStats th:first-child,.resStats td:first-child,.boardBody td:nth-child(2),.boardBody th:nth-child(2){text-align:left}
+.resStats tr.me td,.boardBody tr.me td{background:var(--panel2);font-weight:850}
+.mvp{display:inline-block;margin-right:5px;padding:1px 7px;border-radius:999px;background:var(--berry);color:#fff;font:900 10px/1.5 var(--round);font-style:normal}
+#board .card{width:min(640px,94vw);max-height:86vh;display:flex;flex-direction:column}
+.boardBody{overflow:auto;margin-top:10px;min-height:120px}
+.boardBody .empty{color:var(--dim);text-align:center;padding:30px 0;font-weight:700}
+.boardBody .st{margin-left:6px;padding:1px 7px;border-radius:999px;font-style:normal;font-size:10px;font-weight:900;background:var(--panel2);color:var(--acc)}
+.boardBody .st.play{background:var(--berry);color:#fff}
+.myStat{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;margin-bottom:10px}
+.myStat span{display:flex;flex-direction:column;padding:8px 10px;border-radius:14px;background:var(--panel2);font-size:11px;color:var(--dim);font-weight:800}
+.myStat b{font-size:18px;color:var(--ink)}
+#board .muted{font-size:11px;margin:8px 0 0}
+@media (max-width:700px),(max-height:500px){
+  #team{top:58px;left:52px;width:min(180px,38vw);gap:4px}
+  #team .tm{padding:3px 8px;font-size:11px;gap:5px}#team .tm em{font-size:10px}
+  #reviveTip{bottom:calc(120px + env(safe-area-inset-bottom));font-size:12px;padding:7px 12px 8px}
+  #highTag{font-size:11px}
+  .resStats table,.boardBody table{font-size:11px}
+  .resStats th,.resStats td,.boardBody th,.boardBody td{padding:4px 3px}
+  .myStat b{font-size:15px}
+}
+#result .card{max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow-y:auto}
+@media (max-width:700px),(max-height:500px){
+  #result .resBody{font-size:12px;line-height:1.55;columns:2;column-gap:18px}
+  #result .resBody .up{column-span:all}
+  .resStats{margin:8px 0 2px}
+}

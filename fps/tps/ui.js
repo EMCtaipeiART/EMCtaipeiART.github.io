@@ -1,10 +1,11 @@
 // 介面：主選單（主武器、椅子、椅子技能、加班難度）、椅子工坊（零件、椅子、武器與熟練、技能、Perk）、升級三選一、暫停、結算。
 // 人物會自動套用登入帳號，所以選單不再選角色。花費都是小遊戲共用的遊戲幣，解鎖與升級上限看職級。
-import * as C from './config.js?v=4';
+import * as C from './config.js?v=5';
 import { sfx } from './sfx.js?v=2';
 const $ = id => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 const KIND_NAME = { weapon: '武器', element: '元素', orbit: '環繞', chair: '椅子', body: '生存', side: '副武器', evolve: '進化' };
+const esc = v => String(v ?? '').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]);
 const nf = v => Number(v).toLocaleString('en-US');
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 
@@ -178,10 +179,42 @@ export function createUI(h) {
       + (r.newOt ? `<div class="up">開放加班難度 ${r.newOt}</div>` : '');
     $('again').textContent = r.coop ? '回到房間' : '再來一局';
   }
+  // 結算數據表：每位玩家的傷害、擊倒、承傷、補血、扶起、倒下與貢獻（單人也顯示自己這一列）
+  function stats(rows) {
+    const box = $('resStats'); if (!rows || !rows.length) { box.innerHTML = ''; return; }
+    const multi = rows.length > 1, mvp = multi && rows[0].score > rows[1].score ? rows[0] : null;
+    box.innerHTML = `<table><thead><tr><th>玩家</th><th>傷害</th><th>擊倒</th><th>承傷</th><th>補血</th>${multi ? '<th>扶起</th>' : ''}<th>倒下</th>${multi ? '<th>貢獻</th>' : '<th>評分</th>'}</tr></thead><tbody>`
+      + rows.map(r => `<tr class="${r.me ? 'me' : ''}"><td>${mvp === r ? '<em class="mvp">MVP</em>' : ''}${esc(r.name)}</td><td>${nf(r.st.dmg)}</td><td>${r.st.kills}</td><td>${nf(r.st.taken)}</td><td>${nf(r.st.heal)}</td>${multi ? `<td>${r.st.rev}</td>` : ''}<td>${r.st.down}</td><td><b>${multi ? r.pct + '%' : nf(r.score)}</b></td></tr>`).join('')
+      + '</tbody></table>';
+  }
+  // 大廳戰績榜：戰力排行（全公司）、線上玩家（2.5 分鐘內有回報）、我的戰績（本機＋雲端最近 10 局）
+  let boardData = null, boardTab = 'top', myPower = 0;
+  const STATE = { play: '戰鬥中', lobby: '在大廳' };
+  const rowOf = (x, i, extra = '') => `<tr class="${x.nick === store.who ? 'me' : ''}"><td>${i}</td><td>${esc(x.nick)}${extra}</td><td>${C.WEAPONS[x.weapon]?.name || '—'}</td><td>${C.CHAIRS[x.chair]?.name || '—'}</td><td>${x.rank}・${C.rankTitle(x.rank)}</td><td><b>${nf(x.power)}</b></td></tr>`;
+  const HEAD = '<table><thead><tr><th>#</th><th>玩家</th><th>武器</th><th>椅子</th><th>職級</th><th>戰力</th></tr></thead><tbody>';
+  function drawBoard() {
+    for (const b of $('boardTabs').children) b.classList.toggle('on', b.dataset.t === boardTab);
+    const d = boardData, body = $('boardBody'), note = $('boardNote');
+    note.textContent = store.who === '_guest' ? '沒登入只能看排行；登入設計需求系統後，你的戰力與戰績才會上榜。' : '戰力＝職級、椅子零件、武器熟練、收集與加班難度的總和。';
+    if (!d) { body.innerHTML = '<p class="empty">連線中…</p>'; return; }
+    if (d.fail && boardTab !== 'me') body.innerHTML = '<p class="empty">暫時連不上排行，等一下再打開看看</p>';
+    else if (boardTab === 'top') body.innerHTML = d.top?.length ? HEAD + d.top.map(x => rowOf(x, x.pos)).join('') + '</tbody></table>' : '<p class="empty">還沒有人上榜</p>';
+    else if (boardTab === 'online') body.innerHTML = d.online?.length ? HEAD + d.online.map((x, i) => rowOf(x, i + 1, `<em class="st ${x.state}">${STATE[x.state]}</em>`)).join('') + '</tbody></table>' : `<p class="empty">${d.login ? '現在只有你在線上' : '登入後才看得到線上玩家'}</p>`;
+    else {
+      const s = save(), p = d.prof, hist = p?.hist || [];
+      body.innerHTML = `<div class="myStat"><span>戰力<b>${nf(myPower)}</b></span><span>出勤<b>${nf(s.runs)}</b></span><span>打通<b>${nf(s.wins)}</b></span><span>最遠<b>${s.best} 層</b></span><span>總擊倒<b>${nf(s.kills)}</b></span><span>MVP<b>${nf(p?.mvp || 0)}</b></span><span>單局最高傷害<b>${nf(p?.dmgBest || 0)}</b></span></div>`
+        + (hist.length ? '<table><thead><tr><th>時間</th><th>結果</th><th>人數</th><th>傷害</th><th>擊倒</th><th>MVP</th></tr></thead><tbody>' + hist.map(x => { const t = new Date(x.at); return `<tr><td>${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}</td><td>${x.win ? '打通' : `${x.fl} 層`}</td><td>${x.n}</td><td>${nf(x.dmg)}</td><td>${x.k}</td><td>${x.mvp && x.n > 1 ? '★' : ''}</td></tr>`; }).join('') + '</tbody></table>' : `<p class="empty">${d.login ? '打完一局就會出現在這裡' : '登入後會記錄最近 10 局'}</p>`);
+    }
+  }
+  $('boardBtn').onclick = () => { $('board').hidden = false; drawBoard(); h.onBoard?.(); };
+  $('boardX').onclick = () => { $('board').hidden = true; };
+  for (const b of $('boardTabs').children) b.onclick = () => { boardTab = b.dataset.t; drawBoard(); };
+
   return {
+    stats, board(d, power) { boardData = d; myPower = power; if (!$('board').hidden) drawBoard(); },
     showMenu() { drawMenu(); $('menu').hidden = false; },
     refresh() { if (!$('menu').hidden) drawMenu(); if (!$('shop').hidden) drawShop(); },
-    hideMenu() { $('menu').hidden = true; $('shop').hidden = true; $('help').hidden = true; },
+    hideMenu() { $('menu').hidden = true; $('shop').hidden = true; $('help').hidden = true; $('board').hidden = true; },
     levelUp, closeLevelUp() { $('levelup').hidden = true; }, pause, closePause() { $('pause').hidden = true; }, result,
   };
 }

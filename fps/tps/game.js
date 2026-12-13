@@ -6,12 +6,12 @@ import { createGun } from '../guns.js?v=10';
 import { music } from '../audio.js?v=10';
 import { sfx, unlock, sfxVolume, setSfxVolume } from './sfx.js?v=2';
 import { createCoop } from './coop.js';
-import * as C from './config.js?v=4';
+import * as C from './config.js?v=5';
 import { createFurn, createChair, createCrate, createLitter, createTurret, createDrone, createStaple, createElevator } from './furniture-mobs.js';
-import { buildFloor, collide, blocked, outside } from './world.js?v=7';
-import { createPerson } from './people.js?v=5';
-import { createStore, myModel } from './save.js?v=4';
-import { createUI } from './ui.js?v=6';
+import { buildFloor, collide, blocked, outside } from './world.js?v=8';
+import { createPerson } from './people.js?v=6';
+import { createStore, myModel } from './save.js?v=5';
+import { createUI } from './ui.js?v=7';
 import { createGfx } from './gfx.js?v=2';
 import { GFX_LEVELS, GFX_NAMES, gfxLevel, setGfxLevel } from './gfx-level.js';
 
@@ -97,6 +97,7 @@ function newRun(o = {}) {
     ot: o.coop ? o.ot : sv.otSel, n: o.coop ? o.n : 1, coop: !!o.coop, host: !o.coop || o.host, rank: C.rankOf(sv.exp).rank,
     lv: 1, xp: 0, pending: 0, up: { lv: {}, sides: {}, weapon: sv.weapon, evolved: false }, rerolls: 1 + (sv.equip.includes('reroll') ? 2 : 0),
     perks: sv.equip.slice(), revive: sv.equip.includes('revive'), chairUp: { ...sv.up },
+    st: { dmg: 0, kills: 0, taken: 0, heal: 0, rev: 0, down: 0 }, rvLeft: C.REVIVE.perFloor,
     spawnAcc: 0, stage: 0, mini: false, boss: null, bossDone: false, elevator: null, elevT: 0,
     quest: null, questsDone: 0, nextQuest: 30, kills: 0, elites: 0, minis: 0, bosses: 0, floorsClear: 0,
     buffs: { frenzy: 0, lock: 0 }, turretT: 6, shieldT: 4, auto: TOUCH,
@@ -130,7 +131,7 @@ function stats() {
 let ST = null;
 
 // ───────── 輸入 ─────────
-const ui = createUI({ store, model: MODEL, onStart: () => startRun(), onPick: pickUpgrade, onReroll: reroll, onResume: resume, onQuit: () => { if (S?.coop) coop.leave(); endRun(false, true); }, onMenu: toMenu, onPreview: previewAvatar, onSpend: () => syncGold(1500), inCoop: () => coop.on });
+const ui = createUI({ store, model: MODEL, onStart: () => startRun(), onPick: pickUpgrade, onReroll: reroll, onResume: resume, onQuit: () => { if (S?.coop) coop.leave(); endRun(false, true); }, onMenu: toMenu, onPreview: previewAvatar, onSpend: () => syncGold(1500), onBoard: () => chairCloud({ state: 'lobby' }), inCoop: () => coop.on });
 // 音量（設定卡片）：背景音樂與音效分開調
 {
   const mv = $('volMusic'), sv = $('volSfx');
@@ -283,9 +284,9 @@ function spawnMob(kind, x, z, o = {}) {
   return m;
 }
 function spawnCrate(x, z, id) {
-  const g = createCrate(); g.position.set(x, 0, z); scene.add(shade(g));
+  const gy = gAt(x, z), g = createCrate(); g.position.set(x, gy, z); scene.add(shade(g));
   const hp = 45 * (1 + S.floor) * C.coop(S.n).hp;
-  const m = ({ id: id ?? ++mobSeq, tx: x, tz: z, kind: 'crate', def: { name: '紙箱', xp: 2 }, look: { root: g, mats: [], body: g, lean: g, limbs: [] }, sh: null, x, z, y: 0, vy: 0, kx: 0, kz: 0, hp, max: hp, r: .6, size: .8, speed: 0, dmg: 0, crate: true, atk: 0, wind: 0, flash: 0, poison: 0, poisonT: 0, poisonDps: 0, burnT: 0, burnDps: 0, chill: 0, frozen: 0, stun: 0, orbitHit: 0, spikeHit: 0, dashHit: -1, ph: 0, yaw: 0 });
+  const m = ({ id: id ?? ++mobSeq, tx: x, tz: z, kind: 'crate', def: { name: '紙箱', xp: 2 }, look: { root: g, mats: [], body: g, lean: g, limbs: [] }, sh: null, x, z, y: 0, g: gy, vy: 0, kx: 0, kz: 0, hp, max: hp, r: .6, size: .8, speed: 0, dmg: 0, crate: true, atk: 0, wind: 0, flash: 0, poison: 0, poisonT: 0, poisonDps: 0, burnT: 0, burnDps: 0, chill: 0, frozen: 0, stun: 0, orbitHit: 0, spikeHit: 0, dashHit: -1, ph: 0, yaw: 0 });
   mobs.push(m); mobById.set(m.id, m); return m;
 }
 function removeMob(m) {
@@ -337,6 +338,8 @@ function spawnTick(dt) {
     } else {   // 道路：大多在某位玩家前方，少數從後面追上來
       const p = pick(players().length ? players() : [ME]), behind = Math.random() < .18;
       [x, z] = behind ? freeSpot(9, p.z + 10, p.z + 16) : freeSpot(9, p.z - R.ahead[1], p.z - R.ahead[0]);
+      const loft = C.MOBS[kind].ai === 'range' && Math.random() < .55 && world.decks.find(d => d.h > C.LOFT && (d.z0 + d.z1) / 2 < p.z - 4 && (d.z0 + d.z1) / 2 > p.z - 32 && d.z0 > openRange()[0]);
+      if (loft) { x = rnd(loft.x0 + 1, loft.x1 - 1); z = rnd(loft.z0 + 1, loft.z1 - 1); }   // 遠程怪從閣樓上往下打
     }
     spawnMob(kind, x, z, { elite: Math.random() < pc.eliteChance });
   }
@@ -501,6 +504,7 @@ function hit(m, dmg, o = {}) {
   if (!mobs.includes(m)) return;
   let crit = false;
   if (o.src !== 'dot' && o.src !== 'remote' && Math.random() < ST.crit) { dmg *= 2; crit = true; }
+  if (o.src !== 'remote') { if (P.g > C.LOFT - .05 && !m.crate) dmg *= C.HIGH_GROUND; S.st.dmg += Math.min(dmg, Math.max(0, m.hp)); }   // 站在閣樓上：居高臨下加傷害
   if (NET && !NET.host) {   // 隊友端：傷害送給房主結算，自己先顯示數字
     if (m.frozen > 0) dmg *= 1.25;
     NET.hit(m.id, dmg, o.elem && !m.crate ? 1 : 0, 0);
@@ -513,6 +517,7 @@ function hit(m, dmg, o = {}) {
     return;
   }
   if (m.frozen > 0) dmg *= 1.25;
+  m.lastBy = o.src === 'remote' ? o.by : (NET ? coop.id : -1);
   m.hp -= dmg; m.flash = .08;
   if (o.src !== 'dot') { num(m.x, (m.crate ? .8 : m.size) + .3, m.z, dmg, crit ? 'crit' : ''); sfx.hit(); }
   else { m.dotAcc = (m.dotAcc || 0) + dmg; if (S.real > (m.dotAt || 0)) { m.dotAt = S.real + .45; num(m.x, m.size + .2, m.z, m.dotAcc, 'dot'); m.dotAcc = 0; } }
@@ -532,7 +537,8 @@ function hit(m, dmg, o = {}) {
 function kill(m) {
   if (!mobs.includes(m)) return;
   const xp = m.def.xp * (m.elite ? C.ELITE.xp : 1) * (m.mini ? 3 : 1);
-  if (NET?.host) NET.ev({ k: 'k', id: m.id, x: +m.x.toFixed(1), z: +m.z.toFixed(1), xp, ...(m.crate ? { c: 1 } : {}) });
+  if (NET?.host) NET.ev({ k: 'k', id: m.id, x: +m.x.toFixed(1), z: +m.z.toFixed(1), xp, by: m.lastBy ?? -1, ...(m.crate ? { c: 1 } : {}) });
+  if (!m.crate && (!NET || (NET.host ? m.lastBy === coop.id : m.killBy === coop.id))) S.st.kills++;
   dropOrbs(m.x, m.z, xp);
   sparks(m.x, m.size * .5, m.z, m.boss ? 0xffd166 : 0xffffff, m.boss ? 30 : 7, m.boss ? 9 : 5);
   if (m.burnT > 0 && !m.crate) for (const x of mobs) if (x !== m && Math.hypot(x.x - m.x, x.z - m.z) < 2.6) { x.burnT = 2.5; x.burnDps = Math.max(x.burnDps, m.burnDps * .8); }
@@ -572,9 +578,13 @@ function placeRoadCrates() {
     const side = i % 2 ? 1 : -1;
     for (let k = 0; k < 6; k++) { const x = side * (R.hw - 1.4 - k * 1.1), zz = z - k * .7; if (free(x, zz) && !world.walls.some(w => Math.abs(zz - w.z) < 2.2)) { spawnCrate(x, zz, ROADCRATE + S.floor * 1000 + i); break; } }
   }
+  // 平台與閣樓上的補給箱：一定掉補包，還多一把經驗（爬上去才拿得到）
+  world.decks.forEach((d, j) => spawnCrate((d.x0 + d.x1) / 2 + (d.x0 < 0 ? -.6 : .6), (d.z0 + d.z1) / 2, ROADCRATE + S.floor * 1000 + 500 + j));
 }
 function dropPack(m) {
-  if (((m.id * 37) % 100) >= 70) return;
+  const supply = m.id % 1000 >= 500;
+  if (supply) { dropOrbs(m.x, m.z, 6 + S.floor * 3); banner('補給箱', '高處的補給：補包＋一把經驗', 1.4); }
+  if (!supply && ((m.id * 37) % 100) >= 70) return;
   const g = new T.Group(); g.add(new T.Mesh(packGeo, basic(0xffffff)), new T.Mesh(crossA, glow(0xff3d6e)), new T.Mesh(crossB, glow(0xff3d6e)));
   g.position.set(m.x, .35 + gAt(m.x, m.z), m.z); scene.add(g); packs.push({ g, x: m.x, z: m.z, t: 0 });
 }
@@ -583,7 +593,7 @@ function stepPacks(dt) {
     const k = packs[i]; k.t += dt; k.g.rotation.y += dt * 2; k.g.position.y = .35 + Math.sin(k.t * 3) * .08 + gAt(k.x, k.z);
     if (!P.dead && Math.hypot(k.x - P.x, k.z - P.z) < 1.3) {
       scene.remove(k.g); packs.splice(i, 1);
-      const before = P.hp; P.hp = Math.min(P.max, P.hp + P.max * .18); num(P.x, 1.8, P.z, '+' + Math.round(P.hp - before), 'dot'); sfx.orb();
+      const before = P.hp; P.hp = Math.min(P.max, P.hp + P.max * .18); S.st.heal += P.hp - before; num(P.x, 1.8, P.z, '+' + Math.round(P.hp - before), 'dot'); sfx.orb();
     }
   }
 }
@@ -817,18 +827,57 @@ function hurtPlayer(dmg, x, z) {
   dmg *= ST.taken;
   if (P.spinT > 0) dmg *= .5;
   if (P.shield > 0) { const a = Math.min(P.shield, dmg); P.shield -= a; dmg -= a; }
-  P.hp -= dmg; P.hurtT = 0; P.iframe = .25;
+  S.st.taken += Math.max(0, Math.min(dmg, P.hp)); P.hp -= dmg; P.hurtT = 0; P.iframe = .25;
   if (dmg > 0) { num(P.x, 1.8, P.z, dmg, 'me'); sfx.hurt(); $('hurt').style.opacity = .9; setTimeout(() => $('hurt').style.opacity = 0, 160); }
   if (x !== undefined) { const d = Math.hypot(P.x - x, P.z - z) || 1; P.vx += (P.x - x) / d * 5; P.vz += (P.z - z) / d * 5; }
   if (P.hp <= 0) {
     if (S.revive) { S.revive = false; P.hp = P.max * .5; P.iframe = 2; explode(P.x, P.z, 6, 0, 'ult', { push: 12, elem: false }); banner('代理人上場！', '復活一次', 2); return; }
-    P.dead = true; sfx.die();
-    if (S.coop) { banner('你倒下了', '隊友撐到下一層樓就會把你救回來', 3); NET.checkWipe(); return; }
+    P.dead = true; sfx.die(); S.st.down++;
+    if (S.coop) { banner('你倒下了', S.rvLeft > 0 ? `隊友站到你旁邊 ${C.REVIVE.secs} 秒就能把你扶起來` : '這層樓已經沒有扶起次數了，撐到下一層樓會被救回來', 3); NET.checkWipe(); return; }
     setTimeout(() => endRun(false), 900);
   }
 }
 
 // ───────── 怪物 AI ─────────
+// ───────── 貢獻統計、扶起隊友、隊友血條 ─────────
+const statArr = () => { const t = S.st; return [Math.round(t.dmg), t.kills, Math.round(t.taken), Math.round(t.heal), t.rev, t.down]; };
+const statObj = a => ({ dmg: +a[0] || 0, kills: +a[1] || 0, taken: +a[2] || 0, heal: +a[3] || 0, rev: +a[4] || 0, down: +a[5] || 0 });
+function teamRows() {
+  if (!S) return [];
+  const rows = [{ name: store.who === '_guest' ? '你' : store.who, me: true, st: statObj(statArr()) }];
+  if (NET) for (const r of NET.peers.values()) rows.push({ name: r.name, me: false, st: statObj(r.st || []) });
+  rows.forEach(x => { x.score = C.contribution(x.st); });
+  const total = rows.reduce((a, x) => a + x.score, 0) || 1;
+  rows.forEach(x => { x.pct = Math.round(x.score / total * 100); });
+  return rows.sort((a, b) => b.score - a.score);
+}
+const isMvp = () => { const t = teamRows(); return t.length > 1 && t[0].me && t[0].score > t[1].score; };
+let teamT = 0;
+function stepTeam(dt) {
+  if (!NET) return;
+  // 扶起：站在倒下的隊友旁邊 REVIVE.secs 秒（不用按鍵，手機也好操作）
+  let near = null;
+  for (const r of NET.peers.values()) {
+    if (r.dead && r.fl === S.floor && r.rl > 0 && !P.dead && Math.hypot(r.x - P.x, r.z - P.z) < C.REVIVE.range) { r.rvT = (r.rvT || 0) + dt; near = r; }
+    else r.rvT = Math.max(0, (r.rvT || 0) - dt * 2);
+    if (r.rvT >= C.REVIVE.secs) { r.rvT = 0; coop.send({ t: 'rv', to: r.id }); S.st.rev++; banner('扶起 ' + r.name + '！', '貢獻值 +40', 1.6); ring(r.x, r.z, 2.4, 0x5fe08a, .7); }
+  }
+  const tip = $('reviveTip');
+  if (near) { tip.hidden = false; tip.querySelector('b').textContent = '扶起 ' + near.name; tip.querySelector('i').style.width = Math.min(100, near.rvT / C.REVIVE.secs * 100) + '%'; }
+  else tip.hidden = !P.dead;
+  if (!near && P.dead) { tip.querySelector('b').textContent = S.rvLeft > 0 ? '等隊友過來扶你' : '撐到下一層樓就會被救回來'; tip.querySelector('i').style.width = '0%'; }
+  if ((teamT -= dt) > 0) return; teamT = .15;
+  const box = $('team'); box.hidden = false;
+  const peers = [...NET.peers.values()];
+  if (box.children.length !== peers.length) box.innerHTML = peers.map(() => '<div class="tm"><b></b><span><i></i></span><em></em></div>').join('');
+  peers.forEach((r, k) => {
+    const el = box.children[k], pct = Math.max(0, Math.min(100, r.hp / (r.max || 1) * 100));
+    el.querySelector('b').textContent = r.name; el.querySelector('i').style.width = (r.dead ? 0 : pct) + '%';
+    el.classList.toggle('down', !!r.dead); el.classList.toggle('low', !r.dead && pct < 35); el.classList.toggle('away', r.fl !== S.floor);
+    el.querySelector('em').textContent = r.dead ? (r.rvT > 0 ? `扶起中 ${Math.ceil(C.REVIVE.secs - r.rvT)}s` : r.rl > 0 ? '倒下・去扶他' : '倒下') : Math.round(r.hp);
+  });
+}
+
 // ───────── 高低差 ─────────
 const gAt = (x, z) => world ? C.groundAt(world.decks, x, z) : 0;
 function loftOf(x, z) { return world.decks.find(d => d.h > C.LOFT && ((x >= d.x0 - .3 && x <= d.x1 + .3 && z >= d.z0 - .3 && z <= d.z1 + .3) || [d.ramp, d.ramp2].some(r => r && C.rampAt(r, d.h, x, z) >= 0))); }
@@ -1107,6 +1156,7 @@ async function nextFloor() {
   clearField();
   S.floor++; S.t = 0; S.stage = 0; S.mini = false; S.boss = null; S.bossDone = false; S.spawnAcc = 0; S.nextQuest = 30; S.elevT = 0;
   setFloor(S.floor); placeRoadCrates(); P.x = (NET ? (NET.slot - 1.5) * 1.6 : 0); P.z = R.start; P.y = 0; P.g = 0; P.onGround = true; P.vx = P.vz = 0; P.yaw = Math.PI;
+  S.rvLeft = C.REVIVE.perFloor;
   const revived = P.dead; if (P.dead) { P.dead = false; P.hp = P.max * .5; P.iframe = 2; }
   else P.hp = Math.min(P.max, P.hp + P.max * (S.otpay ? .5 : .3));
   ST = stats();
@@ -1237,6 +1287,21 @@ const goldWallet = window.GameGold ? window.GameGold.wallet({
 let goldTimer = 0;
 const syncGold = (delay = 0) => { if (!goldWallet) return; clearTimeout(goldTimer); goldTimer = setTimeout(() => goldWallet.sync(), delay); };
 
+// ───────── 大廳戰績與線上玩家（Worker /minigames/chairsave）─────────
+const CHAIR_API = ((/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && Q.get('api')) || 'https://machi-design-api.machi-chen.workers.dev') + '/minigames/chairsave';
+let board = null, boardT = 0;
+const powerNow = () => { const sv = store.get(); return C.powerOf(sv, C.rankOf(sv.exp).rank); };
+function chairProf() { const sv = store.get(); return { rank: C.rankOf(sv.exp).rank, chair: sv.chair, weapon: sv.weapon, power: powerNow(), runs: sv.runs, wins: sv.wins, best: sv.best, kills: sv.kills, ot: sv.ot }; }
+function chairCloud(extra = {}) {
+  const token = window.GameGold?.token?.() || '';
+  const req = token ? fetch(CHAIR_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ token, prof: chairProf(), ...extra }), cache: 'no-store' })
+    : fetch(CHAIR_API, { cache: 'no-store' });
+  return req.then(r => r.json()).then(j => { if (j && j.ok) { board = j; ui.board(board, powerNow()); } return j; }).catch(() => { if (!board) ui.board({ fail: true }, powerNow()); return null; });
+}
+// 停在大廳時每 60 秒回報一次（線上名單 150 秒沒回報就消失）
+setInterval(() => { if (!S && !document.hidden && !$('menu').hidden) chairCloud({ state: 'lobby' }); }, 60000);
+addEventListener('pagehide', () => { const token = window.GameGold?.token?.(); if (token) navigator.sendBeacon?.(CHAIR_API, new Blob([JSON.stringify({ token, prof: chairProf(), state: 'bye' })], { type: 'text/plain;charset=UTF-8' })); });
+
 // ───────── 多人合作 ─────────
 let NET = null;   // 一局進行中的連線狀態：{ host, slot, peers, ev(), hit(), hurt(), send() }
 const coop = createCoop({
@@ -1247,7 +1312,7 @@ const coop = createCoop({
 });
 function makeNet(o) {
   const peers = new Map(), events = [], hits = new Map();
-  let sendT = 0, snapT = 0, hitT = 0;
+  let sendT = 0, snapT = 0, hitT = 0, stT = 0;
   const ids = [0, ...o.ids].filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b);
   const net = {
     host: o.host, peers, slot: Math.max(0, ids.indexOf(coop.id)),
@@ -1258,7 +1323,7 @@ function makeNet(o) {
     checkWipe() { if (net.host && P.dead && [...peers.values()].every(r => r.dead)) { coop.send({ t: 'end' }); setTimeout(() => endRun(false), 900); } },
     tick(dt) {
       sendT -= dt; snapT -= dt; hitT -= dt;
-      if (sendT <= 0) { sendT = 1 / 12; coop.send({ t: 'p', x: +P.x.toFixed(2), z: +P.z.toFixed(2), y: +(P.y + P.g).toFixed(2), j: +P.y.toFixed(2), g: +P.g.toFixed(2), yaw: +P.yaw.toFixed(2), vx: +P.vx.toFixed(1), vz: +P.vz.toFixed(1), hp: Math.round(P.hp), mx: Math.round(P.max), d: P.dead ? 1 : 0, f: P.kick > .5 ? 1 : 0, w: S.weapon, pt: gunTier(), sp: P.spinT > 0 ? 1 : 0, fl: S.floor }); }
+      if (sendT <= 0) { sendT = 1 / 12; coop.send({ t: 'p', x: +P.x.toFixed(2), z: +P.z.toFixed(2), y: +(P.y + P.g).toFixed(2), j: +P.y.toFixed(2), g: +P.g.toFixed(2), yaw: +P.yaw.toFixed(2), vx: +P.vx.toFixed(1), vz: +P.vz.toFixed(1), hp: Math.round(P.hp), mx: Math.round(P.max), d: P.dead ? 1 : 0, f: P.kick > .5 ? 1 : 0, w: S.weapon, pt: gunTier(), sp: P.spinT > 0 ? 1 : 0, fl: S.floor, rl: S.rvLeft, ...((stT = (stT + 1) % 12) === 0 ? { s: statArr() } : {}) }); }
       if (net.host && snapT <= 0) {
         snapT = .1;
         const m = [];
@@ -1310,21 +1375,27 @@ function stepRemote(r, dt) {
   if (on) { r.label.style.transform = `translate(${(v3.x * .5 + .5) * innerWidth}px,${(-v3.y * .5 + .5) * innerHeight}px) translate(-50%,-100%)`; r.label.classList.toggle('down', r.dead); r.label.querySelector('u').style.width = Math.max(0, r.hp / r.max * 100) + '%'; }
 }
 function netMsg(m) {
-  if (!S || !NET || S.mode === 'result') return;
+  if (!S || !NET) return;
   const i = Number(m.i), r = NET.peers.get(i);
+  if (m.t === 'sx' && r && Array.isArray(m.s)) { r.st = m.s; if (S.mode === 'result') ui.stats(teamRows()); return; }
+  if (S.mode === 'result') return;
+  if (m.t === 'rv' && m.to === coop.id && r) {   // 隊友把我扶起來
+    if (P.dead && S.rvLeft > 0) { S.rvLeft--; P.dead = false; P.hp = P.max * C.REVIVE.hp; P.iframe = 2.5; ring(P.x, P.z, 2.4, 0x5fe08a, .7); sfx.levelup(); banner(r.name + ' 把你扶起來了', `回到 ${Math.round(C.REVIVE.hp * 100)}% 血，這層樓還能被扶 ${S.rvLeft} 次`, 2.2); }
+    return;
+  }
   if (m.t === 'gone') { if (r) { dropRemote(r); NET.peers.delete(i); NET.checkWipe(); } return; }
   if (m.t === 'p' && r) {
-    r.tx = +m.x || 0; r.tz = +m.z || 0; r.ty = +m.y || 0; r.j = +m.j || 0; r.g = +m.g || 0; r.tyaw = +m.yaw || 0; r.vx = +m.vx || 0; r.vz = +m.vz || 0; r.hp = +m.hp || 0; r.max = +m.mx || 1; r.f = m.f; r.pt = m.pt | 0; r.sp = m.sp; r.fl = m.fl | 0;
+    r.tx = +m.x || 0; r.tz = +m.z || 0; r.ty = +m.y || 0; r.j = +m.j || 0; r.g = +m.g || 0; r.tyaw = +m.yaw || 0; r.vx = +m.vx || 0; r.vz = +m.vz || 0; r.hp = +m.hp || 0; r.max = +m.mx || 1; r.f = m.f; r.pt = m.pt | 0; r.sp = m.sp; r.rl = m.rl | 0; if (Array.isArray(m.s)) r.st = m.s; r.fl = m.fl | 0;
     if (!r.ready) { r.x = r.tx; r.z = r.tz; r.ready = true; }
     if (m.w && m.w !== r.weapon && C.WEAPONS[m.w]) { r.weapon = m.w; }
-    const was = r.dead; r.dead = !!m.d; if (!was && r.dead) { banner(r.name + ' 倒下了', '撐到下一層樓就能救回來', 2); NET.checkWipe(); }
+    const was = r.dead; r.dead = !!m.d; if (!was && r.dead) { banner(r.name + ' 倒下了', r.rl > 0 ? `站到他旁邊 ${C.REVIVE.secs} 秒就能扶起來` : '撐到下一層樓就能救回來', 2); NET.checkWipe(); }
     return;
   }
   if (m.t === 'tea' && r && !P.dead) { P.hp = Math.min(P.max, P.hp + P.max * .35); ring(P.x, P.z, 2.4, 0x5fe08a, .6); banner(r.name + ' 請大家喝茶', '回了 35% 血', 1.6); return; }
   if (NET.host) {
     if (m.t === 'h' && Array.isArray(m.l)) {
       const el = Array.isArray(m.el) ? { poison: m.el[0] | 0, fire: m.el[1] | 0, ice: m.el[2] | 0, shock: m.el[3] | 0 } : null, bd = Math.min(5000, +m.bd || 0);
-      for (const h of m.l.slice(0, 200)) { const x = mobById.get(h[0]); if (!x) continue; const d = Math.min(1e5, Math.max(0, +h[1] || 0)); if (h[3]) stunMob(x, Math.min(3, +h[3])); if (d) hit(x, d, { src: 'remote', elem: !!h[2], el, bd }); }
+      for (const h of m.l.slice(0, 200)) { const x = mobById.get(h[0]); if (!x) continue; const d = Math.min(1e5, Math.max(0, +h[1] || 0)); if (h[3]) stunMob(x, Math.min(3, +h[3])); if (d) hit(x, d, { src: 'remote', elem: !!h[2], el, bd, by: i }); }
     }
     return;
   }
@@ -1360,8 +1431,8 @@ function netEvent(e) {
   if (e.k === 'w') return slamWarn(+e.x, +e.z, +e.d);
   if (e.k === 'k') {
     const m = mobById.get(e.id);
-    if (m) { m.x = e.x; m.z = e.z; kill(m); }
-    else { dropOrbs(+e.x, +e.z, +e.xp || 1); if (!e.c) S.kills++; }
+    if (m) { m.x = e.x; m.z = e.z; m.killBy = e.by; kill(m); }
+    else { dropOrbs(+e.x, +e.z, +e.xp || 1); if (!e.c) { S.kills++; if (e.by === coop.id) S.st.kills++; } }
     return;
   }
   if (e.k === 'q') {
@@ -1418,7 +1489,7 @@ async function startRun(o = {}) {
   $('loading').classList.add('gone');
   banner(C.FLOORS[0].name, S.coop ? `${S.n} 人合作：一起往前推進，怪物更多、更硬` : '往前推進！走到戰區打倒小魔王', 2.6);
   if (!TOUCH) setTimeout(() => { $('hint').hidden = true; }, 9000);
-  S.mode = 'play'; last = performance.now();
+  S.mode = 'play'; last = performance.now(); chairCloud({ state: 'play' });
 }
 function pause() {
   if (!S || S.mode !== 'play') return;
@@ -1430,7 +1501,8 @@ function resume() { if (!S || S.mode !== 'pause') return; ui.closePause(); S.mod
 function endRun(win, quit = false, reason = '') {
   if (!S || S.mode === 'result') return;
   S.mode = 'result'; if (document.pointerLockElement) document.exitPointerLock();
-  ui.closeLevelUp(); ui.closePause(); offer = null; S.pending = 0; S.choosing = 0;   // 魔王倒下後剛好升級時，選卡畫面會蓋住結算、回選單後也關不掉
+  ui.closeLevelUp(); ui.closePause(); offer = null; S.pending = 0; S.choosing = 0;
+  if (NET) coop.send({ t: 'sx', s: statArr() });   // 魔王倒下後剛好升級時，選卡畫面會蓋住結算、回選單後也關不掉
   const r = { kills: S.kills, elites: S.elites, minis: S.minis, bosses: S.bosses, floors: S.floorsClear, quests: S.questsDone, win };
   const sv = store.get(), coins = C.runCoins(r, S.perks.includes('greed'), S.ot);
   const exp = Math.round(C.runExp(r, S.ot) * (sv.equip.includes('senior') ? 1.15 : 1));
@@ -1439,13 +1511,15 @@ function endRun(win, quit = false, reason = '') {
   store.set({ ...sv, coins: sv.coins + coins, earned: sv.earned + coins, exp: sv.exp + exp, ot, best: Math.max(sv.best, S.floorsClear), wins: sv.wins + (win ? 1 : 0), kills: sv.kills + S.kills, runs: sv.runs + 1, coopRuns: sv.coopRuns + (S.coop ? 1 : 0) });
   syncGold(300);
   if (win) sfx.clear();
+  setTimeout(() => { if (S?.mode === 'result') ui.stats(teamRows()); }, 0);
+  chairCloud({ run: { win, fl: S.floorsClear, dmg: Math.round(S.st.dmg), k: S.st.kills, mvp: isMvp() ? 1 : 0, n: S.n, s: Math.round(S.real) }, state: 'lobby' });
   ui.result({ win, quit, reason, floor: C.FLOORS[S.floor].name, lv: S.lv, kills: S.kills, coins, exp, rankUp: after > before ? after : 0, newOt: ot > sv.ot ? ot : 0, time: S.real, floors: S.floorsClear, coop: S.coop, n: S.n, ot: S.ot, logged: !!window.GameGold?.token() });
 }
 function toMenu() {
   clearField(); S = null; offer = null; $('hud').hidden = true; ui.closeLevelUp(); ui.closePause(); $('result').hidden = true;
   if (NET) { for (const r of NET.peers.values()) dropRemote(r); NET = null; }
   if (coop.on) { coop.reopen(); coop.refresh(); }
-  ui.showMenu();
+  ui.showMenu(); chairCloud({ state: 'lobby' });
   setFloor(0); previewAvatar();
   if (coop.on) $('coop').hidden = false;
 }
@@ -1476,7 +1550,7 @@ function frame(now) {
     if (acting) { stepPlayer(dt); shootMain(dt); } else { P.kick = 0; beamMesh.visible = false; }
     if (!NET || NET.host) { spawnTick(dt); stepMobs(dt); } else stepMobsGuest(dt);
     stepBullets(dt);
-    if (!P.dead) { stepHelpers(dt); stepOrbs(dt); } stepPacks(dt); stepDoors(dt);
+    if (!P.dead) { stepHelpers(dt); stepOrbs(dt); } stepPacks(dt); stepDoors(dt); stepTeam(dt); $('highTag').hidden = !(P.g > C.LOFT - .05 && !P.dead);
     stepFloor(dt);
     for (const f of fx) if (f.kind === 'warn' && f.onEnd && f.t + dt >= f.life) { const cb = f.onEnd; f.onEnd = null; cb(); }
     stepFx(dt);
@@ -1507,7 +1581,7 @@ function frame(now) {
   setFloor(0);
   try { await previewAvatar(); } catch (e) { console.warn(e); }
   $('loading').classList.add('gone');
-  ui.showMenu();
+  ui.showMenu(); chairCloud({ state: "lobby" });
   requestAnimationFrame(frame);
   syncGold(0);   // 進來先對一次遊戲幣餘額
   // 第一次點畫面就開始播背景音樂（瀏覽器規定要先有使用者操作）；選單按鈕有點擊音

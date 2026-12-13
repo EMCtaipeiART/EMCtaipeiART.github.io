@@ -253,6 +253,19 @@ export function pace(floor, t, ot = 0, n = 1) {
   };
 }
 
+// ───────── 多人：扶起隊友、貢獻值 ─────────
+/** 倒下的隊友：站到旁邊 secs 秒扶起來，回 hp 比例血；每人每層樓最多被扶 perFloor 次（用完要撐到下一層） */
+export const REVIVE = { secs: 3, range: 2.4, hp: .4, perFloor: 2 };
+/** 站在閣樓上（居高臨下）的傷害倍率 */
+export const HIGH_GROUND = 1.25;
+/** 貢獻值：傷害、擊倒、扶起、補血的權重（倒下另外列，不扣分）（結算表與 MVP 用） */
+export function contribution(st) { return Math.max(0, Math.round(st.dmg / 40 + st.kills * 3 + st.rev * 40 + st.heal / 6)); }
+/** 大廳顯示的戰力：職級、零件、熟練、收集與加班難度 */
+export function powerOf(sv, rank) {
+  const sum = o => Object.values(o || {}).reduce((a, b) => a + (+b || 0), 0);
+  return Math.round(rank * 40 + sum(sv.up) * 9 + sum(sv.mast) * 6 + (sv.weapons?.length || 1) * 25 + (sv.chairs?.length || 1) * 25 + (sv.perks?.length || 0) * 15 + (sv.ot || 0) * 30);
+}
+
 // ───────── 金幣（局外貨幣）─────────
 // 局內賺到的就是小遊戲共用的遊戲幣（和賽車一起算每日上限）
 export const COIN = { kill: .25, elite: 4, mini: 25, boss: 60, floor: 40, quest: 20, win: 120 };
