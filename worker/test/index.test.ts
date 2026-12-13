@@ -5575,7 +5575,7 @@ describe('平台幣', () => {
       const host = await seedDesigner('host'+i+'@emctaipei.test',name);
       expect(await api({action:'officeMergeRank',op:'save',name,done:2,xp:10,level:1,progress:2},host)).toMatchObject({ok:true});
       if (!i) {
-        const state = {v:1,cells:Array(63).fill(null),slots:[],orders:[],done:2,xp:10,energy:50,savedAt:1,coins:123,desk:{theme:2,display:['t3','invalid'],show:'t3'}};
+        const state = {v:1,cells:Array(63).fill(null),slots:[],orders:[],done:2,xp:10,energy:50,savedAt:1,coins:123,desk:{theme:2,display:['t3','invalid'],show:'t3',layout:[[0,500,720,100,0],['t3',100,200,80,1],['s6',0,0,80,0],[999,1,2,3,4]],yearStep:156,title:57}};
         expect(await api({action:'officeMergeSave',op:'save',baseRev:0,state},host)).toMatchObject({ok:true});
         expect(await request('like',name)).toMatchObject({ok:false});
       }
@@ -5584,6 +5584,9 @@ describe('平台幣', () => {
       expect(again).toMatchObject({bonus:0,visitors:[]});
       if (!i) {
         expect(again).toMatchObject({room:{theme:2,display:['t3'],show:'t3'}});
+        expect(again).not.toHaveProperty('room.layout');
+        const modern = await api({action:'officeMergeVisit',op:'visit',viewer:'Leona',to:name,gallery:11},viewer);
+        expect(modern).toMatchObject({bonus:0,room:{title:57,layout:[[0,500,720,100,0],['t3',100,200,80,1]]}});
         expect(again).not.toHaveProperty('room.coins');
         expect(again).not.toHaveProperty('room.cells');
         for(let j=0;j<2;j++) expect(await request('like',name)).toMatchObject({board:[{who:name,count:1}]});
