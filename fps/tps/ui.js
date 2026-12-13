@@ -15,8 +15,17 @@ export function createUI(h) {
   const rankNow = () => C.rankOf(save().exp);
   const lockTag = r => `<em class="lockTag">職級 ${r} 解鎖</em>`;
 
+  const gear = $('gear').querySelectorAll('button');
+  for (const button of gear) button.onclick = () => {
+    for (const tab of gear) {
+      tab.setAttribute('aria-pressed', String(tab === button));
+      $(tab.getAttribute('aria-controls')).hidden = tab !== button;
+    }
+  };
+
   function drawMenu() {
     const s = save(), R = rankNow();
+    $('loadout').textContent = [C.CHAIRS[s.chair], C.WEAPONS[s.weapon], C.CHAIR_SKILLS[s.skill]].map(item => item.name).join('　/　');
     $('who').textContent = store.who === '_guest' ? '訪客（沒登入：紀錄只存在這台裝置，也領不到遊戲幣）' : `${store.who}${h.model ? '' : '（還沒有 3D 人物，先坐代班假人）'}`;
     $('menuCoins').textContent = nf(s.coins);
     $('rankName').textContent = `職級 ${R.rank}・${C.rankTitle(R.rank)}`;
@@ -174,7 +183,7 @@ export function createUI(h) {
     $('result').hidden = false;
     $('resTitle').textContent = r.win ? '準時下班！全部攻克' : r.quit ? (r.reason || '提早下班') : '被工作淹沒了';
     const m = Math.floor(r.time / 60), s = Math.floor(r.time % 60);
-    $('resBody').innerHTML = `打到：<b>${r.floor}</b>${r.ot ? `（加班 ${r.ot}）` : ''}${r.coop ? `・${r.n} 人合作` : ''}<br>攻克樓層：<b>${r.floors}</b> / 3<br>等級：<b>Lv ${r.lv}</b>・擊倒：<b>${nf(r.kills)}</b><br>時間：<b>${m} 分 ${s} 秒</b><br>遊戲幣：<span class="coin">+${nf(r.coins)}</span>${r.logged ? '' : '（沒登入，只存在這台裝置）'}<br>年資：<b>+${nf(r.exp)}</b>`
+    $('resBody').innerHTML = `打到：<b>${r.floor}</b>${r.ot ? `（加班 ${r.ot}）` : ''}${r.coop ? `・${r.n} 人合作` : ''}<br>攻克樓層：<b>${r.floors}</b> / 3<br>等級：<b>Lv ${r.lv}</b>・擊倒：<b>${nf(r.kills)}</b><br>個人最高連擊：<b>${r.bestChain}</b>　重置衝刺：<b>${r.bonuses} 次</b><br>時間：<b>${m} 分 ${s} 秒</b><br>遊戲幣：<span class="coin">+${nf(r.coins)}</span>${r.logged ? '' : '（沒登入，只存在這台裝置）'}<br>年資：<b>+${nf(r.exp)}</b>`
       + (r.rankUp ? `<div class="up">升上職級 ${r.rankUp}・${C.rankTitle(r.rankUp)}！工坊有新東西可以解鎖</div>` : '')
       + (r.newOt ? `<div class="up">開放加班難度 ${r.newOt}</div>` : '');
     $('again').textContent = r.coop ? '回到房間' : '再來一局';

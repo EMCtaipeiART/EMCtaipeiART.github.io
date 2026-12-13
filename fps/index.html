@@ -17,6 +17,7 @@ try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark
 <link rel="stylesheet" href="tps.css?v=3">
 <link rel="stylesheet" href="tps-kart.css?v=7">
 <script src="../assets/game-gold.js?v=1"></script>
+<link rel="stylesheet" href="shift.css?v=1">
 </head>
 <body>
 <div id="view"></div>
@@ -30,6 +31,7 @@ try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark
   <div id="clock"><span id="floorName">3F 開放式隔間</span><b id="time">46m</b><small id="goalTag">距離小魔王區</small></div>
   <div id="bossbar" hidden><span id="bossName">暴走影印機</span><div class="bar"><i id="bossFill"></i></div></div>
   <div id="quest" hidden><b id="questName"></b><span id="questText"></span><i id="questTime"></i></div>
+  <div id="chain" hidden><strong></strong><span></span><i></i></div>
   <div id="kills">擊倒 <b id="killN">0</b></div>
   <div id="cross"><i></i><s></s><s></s><s></s><s></s></div>
   <div id="nums"></div>
@@ -49,15 +51,20 @@ try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark
 <div class="over" id="menu" hidden>
   <a href="../pixel-plaza/" id="backLink" class="exitTop" aria-label="離開，回元宇宙"><svg viewBox="0 0 24 24"><path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/></svg>離開</a>
   <div class="menuBox">
-    <h1>辦公室槍戰<small>椅戰到底</small></h1>
-    <p class="sub">坐上辦公椅，穿過一間間辦公室往前殺。走進戰區門會關上，打倒小魔王才開門，盡頭打倒魔王搭電梯下樓。</p>
+    <div class="stamp">EMC　/　OFFICE RUSH</div>
+    <h1>椅戰到底</h1>
+    <p class="sub">穿過辦公區、餐廳與大廳。踩上戰區光圈，獲得樓層專屬補給。</p>
     <div class="rank"><b id="rankName">職級 1・實習生</b><span id="rankExp"></span><div class="bar"><i id="rankBar"></i></div></div>
-    <h3>主武器</h3>
-    <div id="weps" class="chips"></div>
-    <h3>椅子<small>（被動與大絕跟著椅子）</small></h3>
+    <nav id="gear" aria-label="裝備分類">
+      <button aria-controls="chairs" aria-pressed="true">座椅</button>
+      <button aria-controls="weps" aria-pressed="false">主武器</button>
+      <button aria-controls="skills" aria-pressed="false">椅子技能</button>
+    </nav>
     <div id="chairs" class="cards"></div>
-    <h3>椅子技能</h3>
-    <div id="skills" class="chips"></div>
+    <div id="weps" class="chips" hidden></div>
+    <div id="skills" class="chips" hidden></div>
+    <p id="loadout"></p>
+    <div class="tip"><b>連擊挑戰</b> 4 秒內接續擊倒，每 5 連擊重置衝刺並補充 5% 大絕。</div>
     <div id="otLine" class="otLine"></div>
     <div id="perkLine" class="perkLine"></div>
     <p class="foot"><span id="who"></span></p>
@@ -158,6 +165,6 @@ try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark
 
 <div id="loading"><div><b>辦公室槍戰</b><span id="loadText">載入中…</span></div></div>
 <div id="fade"></div>
-<script type="module" src="tps/game.js?v=12"></script>
+<script type="module" src="tps/game.js?v=14"></script>
 </body>
 </html>

@@ -1,5 +1,6 @@
 // 椅戰到底（辦公室槍戰 3D 版）主程式：第三人稱鏡頭、辦公椅移動、射擊、怪物、光球升級、樓層與魔王、支線任務。
 // 企劃書在 fps/PLAN-3D.md；數值都在 config.js。
+import { createChain, advanceChain, WINDOW } from './chain.js';
 import THREE from './shim.js?v=2';
 import { createMob } from '../mobs3d.js?v=10';
 import { createGun } from '../guns.js?v=10';
@@ -8,10 +9,10 @@ import { sfx, unlock, sfxVolume, setSfxVolume } from './sfx.js?v=2';
 import { createCoop } from './coop.js?v=2';
 import * as C from './config.js?v=5';
 import { createFurn, createChair, createCrate, createLitter, createTurret, createDrone, createStaple, createElevator } from './furniture-mobs.js';
-import { buildFloor, collide, blocked, outside } from './world.js?v=8';
+import { buildFloor, collide, blocked, outside } from './world.js?v=9';
 import { createPerson } from './people.js?v=6';
 import { createStore, myModel } from './save.js?v=5';
-import { createUI } from './ui.js?v=7';
+import { createUI } from './ui.js?v=8';
 import { createGfx } from './gfx.js?v=2';
 import { GFX_LEVELS, GFX_NAMES, gfxLevel, setGfxLevel } from './gfx-level.js';
 
@@ -52,7 +53,8 @@ let world = null;
 function setFloor(i) {
   if (world) { scene.remove(world.group); world.dispose(); }
   const f = C.FLOORS[i];
-  world = buildFloor(f.id, i);
+  // 合作房固定地形，避免不同存檔造成碰撞不同步。
+  world = buildFloor(f.id, i, !!S && !S.coop && store.get().runs % 2 === 1);
   scene.add(world.group);
   world.gates[1].set(false);   // 小魔王區出口一開始關著
   gfx.setAtmosphere(f.bg[dark() ? 0 : 1]);
@@ -93,6 +95,7 @@ const keys = new Set();
 function newRun(o = {}) {
   const sv = store.get(), kit = C.CHAIRS[sv.chair].kit;
   S = {
+    chain: createChain(),
     mode: 'play', floor: 0, t: 0, real: 0, chair: sv.chair, kit, weapon: sv.weapon, skill: sv.skill, mast: sv.mast[sv.weapon] || 0,
     ot: o.coop ? o.ot : sv.otSel, n: o.coop ? o.n : 1, coop: !!o.coop, host: !o.coop || o.host, rank: C.rankOf(sv.exp).rank,
     lv: 1, xp: 0, pending: 0, up: { lv: {}, sides: {}, weapon: sv.weapon, evolved: false }, rerolls: 1 + (sv.equip.includes('reroll') ? 2 : 0),
@@ -534,11 +537,33 @@ function hit(m, dmg, o = {}) {
   }
   if (m.hp <= 0) kill(m);
 }
+function personalKill() {
+  S.st.kills++;
+  if (P.dead) return;
+  if (advanceChain(S.chain, S.real)) {
+    P.dashCd = 0;
+    P.ult = Math.min(C.PLAYER.ultMax, P.ult + C.PLAYER.ultMax * .05);
+  }
+}
+
+function drawChain() {
+  const box = $('chain'), c = S.chain, left = c.until - S.real;
+  box.hidden = left <= 0 || P.dead;
+  if (box.hidden) return;
+  if (box.dataset.count !== String(c.count)) {
+    box.dataset.count = c.count;
+    box.querySelector('strong').textContent = c.count + ' 連擊';
+    box.classList.toggle('bonus', c.count % 5 === 0);
+    box.querySelector('span').textContent = c.count % 5 ? '再 ' + (5 - c.count % 5) + ' 擊回充' : '衝刺就緒 ・ 大絕 +5%';
+  }
+  box.querySelector('i').style.transform = 'scaleX(' + left / WINDOW + ')';
+}
+
 function kill(m) {
   if (!mobs.includes(m)) return;
   const xp = m.def.xp * (m.elite ? C.ELITE.xp : 1) * (m.mini ? 3 : 1);
   if (NET?.host) NET.ev({ k: 'k', id: m.id, x: +m.x.toFixed(1), z: +m.z.toFixed(1), xp, by: m.lastBy ?? -1, ...(m.crate ? { c: 1 } : {}) });
-  if (!m.crate && (!NET || (NET.host ? m.lastBy === coop.id : m.killBy === coop.id))) S.st.kills++;
+  if (!m.crate && (!NET || (NET.host ? m.lastBy === coop.id : m.killBy === coop.id))) personalKill();
   dropOrbs(m.x, m.z, xp);
   sparks(m.x, m.size * .5, m.z, m.boss ? 0xffd166 : 0xffffff, m.boss ? 30 : 7, m.boss ? 9 : 5);
   if (m.burnT > 0 && !m.crate) for (const x of mobs) if (x !== m && Math.hypot(x.x - m.x, x.z - m.z) < 2.6) { x.burnT = 2.5; x.burnDps = Math.max(x.burnDps, m.burnDps * .8); }
@@ -758,6 +783,29 @@ function moveInput() {
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), rx = -Math.cos(P.yaw), rz = Math.sin(P.yaw);
   return [fx * f + rx * s, fz * f + rz * s];
 }
+function stepPads() {
+  for (const pad of world.pads) {
+    pad.marker.visible = S.real >= pad.ready;
+    if (!pad.marker.visible || !P.onGround || Math.hypot(P.x - pad.x, P.z - pad.z) > 1.45) continue;
+    if (S.floor === 0) {
+      if (P.ult >= C.PLAYER.ultMax) continue;
+      P.ult = Math.min(C.PLAYER.ultMax, P.ult + C.PLAYER.ultMax * .2);
+    } else if (S.floor === 1) {
+      if (P.hp >= P.max) continue;
+      const gain = Math.min(P.max - P.hp, P.max * .18);
+      P.hp += gain; S.st.heal += gain;
+    } else {
+      if (P.shield >= P.max * .6) continue;
+      P.shield = Math.min(P.max * .6, P.shield + P.max * .15);
+    }
+    pad.ready = S.real + 24;
+    pad.marker.visible = false;
+    ring(pad.x, pad.z, 2.5, pad.accent);
+    num(P.x, 1.9, P.z, pad.perk, 'dot');
+    sfx.orb();
+  }
+}
+
 function stepPlayer(dt) {
   const [mx, mz] = moveInput();
   if (P.dashT > 0) P.dashT -= dt;
@@ -1269,6 +1317,7 @@ function stepHud(dt) {
   $('time').textContent = goal !== null ? `${Math.max(0, Math.ceil(P.z - goal))}m` : S.stage === 1 ? '小魔王' : S.stage === 3 ? '魔王' : '電梯';
   $('goalTag').textContent = S.stage === 0 ? '距離小魔王區' : S.stage === 2 ? '距離魔王區' : S.stage === 4 ? '走到盡頭' : '戰鬥中';
   $('clock').classList.toggle('boss', S.stage === 1 || S.stage === 3);
+  drawChain();
   $('killN').textContent = S.kills;
   const cd = (el, v, max) => { const on = v > 0; el.style.setProperty('--p', on ? Math.min(1, v / max) : 0); el.dataset.s = on ? Math.ceil(v) : ''; el.parentElement.classList.toggle('cooling', on); };
   cd($('bDash').querySelector('.cd'), P.dashCd, ST.dashCd); cd($('bSkill').querySelector('.cd'), P.skillCd, ST.skillCd);
@@ -1433,7 +1482,7 @@ function netEvent(e) {
   if (e.k === 'k') {
     const m = mobById.get(e.id);
     if (m) { m.x = e.x; m.z = e.z; m.killBy = e.by; kill(m); }
-    else { dropOrbs(+e.x, +e.z, +e.xp || 1); if (!e.c) { S.kills++; if (e.by === coop.id) S.st.kills++; } }
+    else { dropOrbs(+e.x, +e.z, +e.xp || 1); if (!e.c) { S.kills++; if (e.by === coop.id) personalKill(); } }
     return;
   }
   if (e.k === 'q') {
@@ -1514,7 +1563,7 @@ function endRun(win, quit = false, reason = '') {
   if (win) sfx.clear();
   setTimeout(() => { if (S?.mode === 'result') ui.stats(teamRows()); }, 0);
   chairCloud({ run: { win, fl: S.floorsClear, dmg: Math.round(S.st.dmg), k: S.st.kills, mvp: isMvp() ? 1 : 0, n: S.n, s: Math.round(S.real) }, state: 'lobby' });
-  ui.result({ win, quit, reason, floor: C.FLOORS[S.floor].name, lv: S.lv, kills: S.kills, coins, exp, rankUp: after > before ? after : 0, newOt: ot > sv.ot ? ot : 0, time: S.real, floors: S.floorsClear, coop: S.coop, n: S.n, ot: S.ot, logged: !!window.GameGold?.token() });
+  ui.result({ bestChain: S.chain.best, bonuses: S.chain.bonuses, win, quit, reason, floor: C.FLOORS[S.floor].name, lv: S.lv, kills: S.kills, coins, exp, rankUp: after > before ? after : 0, newOt: ot > sv.ot ? ot : 0, time: S.real, floors: S.floorsClear, coop: S.coop, n: S.n, ot: S.ot, logged: !!window.GameGold?.token() });
 }
 function toMenu() {
   clearField(); S = null; offer = null; $('hud').hidden = true; ui.closeLevelUp(); ui.closePause(); $('result').hidden = true;
@@ -1548,7 +1597,7 @@ function frame(now) {
     S.real += dt;
     ST = stats();
     if (S.choosing > 0) { S.choosing -= dt; if (S.mode === 'levelup') $('luCoop').textContent = `多人模式：選卡期間無敵、不會被打，${Math.ceil(S.choosing)} 秒內沒選會自動選第一張`; if (S.choosing <= 0 && S.mode === 'levelup' && offer) pickUpgrade(offer[0]); }
-    if (acting) { stepPlayer(dt); shootMain(dt); } else { P.kick = 0; beamMesh.visible = false; }
+    if (acting) { stepPlayer(dt); stepPads(); shootMain(dt); } else { P.kick = 0; beamMesh.visible = false; }
     if (!NET || NET.host) { spawnTick(dt); stepMobs(dt); } else stepMobsGuest(dt);
     stepBullets(dt);
     if (!P.dead) { stepHelpers(dt); stepOrbs(dt); } stepPacks(dt); stepDoors(dt); stepTeam(dt); $('highTag').hidden = !(P.g > C.LOFT - .05 && !P.dead);
@@ -1562,10 +1611,10 @@ function frame(now) {
     if (S.pending > 0 && S.mode === 'play' && !P.dead) openLevelUp();
   } else if (!S && avatar) {   // 選單：椅子在場中轉
     menuT += dt;
-    avatar.group.position.set(0, 0, 13.5); avatar.chair.top.rotation.y = Math.sin(menuT * .5) * .6 + .3; avatar.chair.base.rotation.y = 0; avatar.group.visible = true;
+    avatar.group.position.set(0, 0, R.start); avatar.chair.top.rotation.y = Math.sin(menuT * .5) * .6 + .3; avatar.chair.base.rotation.y = 0; avatar.group.visible = true;
     if (avatar.person) avatar.person.pose({ dt, aim: 1 });
     const w = innerWidth > innerHeight && innerWidth > 700, a = .55 + Math.sin(menuT * .2) * .15;
-    camera.position.set(Math.sin(a) * 3.6, 1.6, 13.5 + Math.cos(a) * 3.6); const rx = -Math.cos(a), rz = Math.sin(a), off = w ? 1.25 : 0; camera.lookAt(rx * off, .8, 13.5 + rz * off);
+    camera.position.set(Math.sin(a) * 3.6, 1.6, R.start + Math.cos(a) * 3.6); const rx = -Math.cos(a), rz = Math.sin(a), off = w ? 1.85 : 0; camera.lookAt(rx * off, .8, R.start + rz * off);
   } else if (S && (S.mode === 'levelup' || S.mode === 'pause' || S.mode === 'result')) { stepNums(0); }
   if (live) stepNums(dt);
   gfx.follow(avatar ? avatar.group.position.x : 0, avatar ? avatar.group.position.z : 0); gfx.tick(dt);

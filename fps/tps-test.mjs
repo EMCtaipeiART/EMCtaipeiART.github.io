@@ -83,4 +83,14 @@ t('存檔讀寫', () => {
   const st = createStore(storage); st.set({ ...st.get(), coins: 321, exp: 5000, chairs: ['std', 'exec'], chair: 'exec' });
   const again = createStore(storage); assert.equal(again.get().coins, 321); assert.equal(again.get().chair, 'exec'); assert.equal(again.get().exp, 5000);
 });
+import { createChain, advanceChain } from './tps/chain.js';
+t('個人連擊每五擊回充，四秒中斷，保留單局紀錄', () => {
+  const chain = createChain();
+  for (let i = 1; i <= 10; i++) assert.equal(advanceChain(chain, i), i % 5 === 0);
+  assert.equal(advanceChain(chain, 14), false);
+  assert.equal(chain.count, 1);
+  assert.equal(chain.best, 10);
+  assert.equal(chain.bonuses, 2);
+  assert.equal(createChain().best, 0);
+});
 console.log(`\n${n} 項通過`);

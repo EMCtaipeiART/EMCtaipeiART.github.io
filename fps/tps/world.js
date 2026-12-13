@@ -101,7 +101,7 @@ function planarUV(g, s) {
 }
 
 /** 建立一層樓（道路關：往 -z 推進的長走廊）。回傳 { group, boxes, doors, gates, bounds, dispose } */
-export function buildFloor(kind, floorIdx = 0) {
+export function buildFloor(kind, floorIdx = 0, alternate = false) {
   const group = new T.Group(), boxes = [], M = makeMats(kind), B = new Builder(M), D = new Decals(1024), places = [];
   const R = ROAD, HW = R.hw, WH = WALL_H, Z1 = R.z1, Z0 = R.z0, L = Z1 - Z0, ZM = (Z1 + Z0) / 2;
   BND = { x: HW, z0: Z0, z1: Z1 };
@@ -113,6 +113,14 @@ export function buildFloor(kind, floorIdx = 0) {
   const onDeck = z => DECKS.some(d => { const [a, b] = zr(d); return z > a - 2.5 && z < b + 2.5; });
   const inSpine = z => WALLS.some(w => w.spine && z <= w.spine[0] + 1 && z >= w.spine[1] - 1);
 
+  const [accent, skyTint, ceilingTint, title, perk] = [
+    [0x34edcf, 0xc4faff, 0x64838c, '03   /   STUDIO', '大絕充能'],
+    [0xff9647, 0xffbd86, 0x9b5231, '02   /   FOOD HALL', '恢復生命'],
+    [0xffd56a, 0x5063ae, 0x252843, '01   /   ATRIUM', '補充護盾'],
+  ][floorIdx];
+  M.ceiling.color.setHex(ceilingTint);
+  M.trim = mat({ color: accent, emissive: accent, emissiveIntensity: LOW ? .35 : .85 });
+  M.wall.color.setHex([0xaed4da, 0xffd2a2, 0x657299][floorIdx]);
   // 地板、天花板、嵌燈
   const floorKey = kind === 'cubicle' ? 'carpet' : kind === 'canteen' ? 'terrazzo' : 'marble';
   const fg = new T.PlaneGeometry(HW * 2 + 6, L + 6, 1, 1).rotateX(-H); fg.translate(0, 0, ZM);
@@ -136,8 +144,32 @@ export function buildFloor(kind, floorIdx = 0) {
     B.box('alu', x, WIN1 - .04, z, 1, .08, d, { r: .01 });
   }
   const sky = tex('skyline'); sky.wrapS = T.ClampToEdgeWrapping;
-  const skyMat = new T.MeshBasicMaterial({ map: sky, fog: false, toneMapped: !LOW, color: LOW ? 0xffffff : 0xf2f2f2 });
+  const skyMat = new T.MeshBasicMaterial({ map: sky, fog: false, toneMapped: !LOW, color: skyTint });
   for (let z = Z1 - 30; z > Z0 - 30; z -= 62) { const pl = new T.Mesh(new T.PlaneGeometry(64, 27.5), skyMat); pl.position.set(-HW - 9, 6, z); pl.rotation.y = H; group.add(pl); }
+
+  // 樓層識別：工作室線燈、餐廳木格柵、門廳同心吊燈。
+  for (let z = 1; z > Z0 + 3; z -= 12) {
+    if (kind === 'cubicle') {
+      for (const x of [-4, 4]) B.box('trim', x, WH - .12, z - 5, .18, .16, 10);
+    } else if (kind === 'canteen') {
+      for (let j = 0; j < 6; j++) B.box('oak', 0, WH - .18, z - j, 16, .32, .25);
+      for (const x of [-5, 5]) {
+        B.box('dark', x, WH - .6, z, .06, 1.2, .06);
+        B.add('trim', new T.SphereGeometry(.44, 12, 8), [x, WH - 1.2, z]);
+      }
+    } else {
+      for (const radius of [2.4, 3.4]) B.add('trim', new T.TorusGeometry(radius, .065, 6, 40), [0, WH - .8 + (radius - 2.4) * .4, z], [H, 0, 0]);
+      for (const x of [-9, 9]) B.box('trim', x, .01, z - 5, .09, .015, 11);
+    }
+  }
+  for (const z of [-1, -39, -68, -117]) {
+    B.box('dark', 0, 4.12, z, 6.6, 1.05, .22);
+    B.box('trim', 0, 3.6, z, 6.6, .06, .23);
+    for (const x of [-2.8, 2.8]) B.box('alu', x, 4.9, z, .05, .6, .05);
+    D.add(6.3, .86, (g, w, h) => {
+      label(g, title + '    •    ' + perk, w / 2, h / 2, h * .57, '#fff', { max: w * .95 });
+    }, { p: [0, 4.12, z + .12], res: 110 });
+  }
 
   // 東牆的門（裝飾＋戰區裡的怪物出生點）
   const doors = [];
@@ -151,7 +183,7 @@ export function buildFloor(kind, floorIdx = 0) {
   for (const [a, b] of [R.mini, R.boss]) for (const f of [.3, .7]) doors.push([-HW + 1.2, a + (b - a) * f]);
 
   // 安全門：兩側門柱＋黃黑警示地線（固定）；紅色光柵（可開關，關上時擋路也擋子彈）
-  const gates = [];
+  const gates = [], pads = [];
   for (const gz of R.gates) {
     for (const s of [-1, 1]) { B.box('dark', s * (HW - .3), WH / 2, gz, .6, WH, .9, { r: .03 }); B.box('gold', s * (HW - .62), 2.2, gz, .06, 3.6, .16, { r: .02 }); }
     for (let x = -HW + .6; x < HW - .6; x += 1.2) B.box(Math.round((x + HW) / 1.2) % 2 ? 'gold' : 'plastic', x + .3, .012, gz + .6, .6, .02, .35, { r: .002 });
@@ -321,8 +353,34 @@ export function buildFloor(kind, floorIdx = 0) {
 
   // 戰區：四根掩體柱＋角落擺設；魔王區盡頭是電梯
   for (const [a, b] of [R.mini, R.boss]) {
-    const zc = (a + b) / 2, half = (a - b) / 2;
-    for (const [x, dz] of [[-6.5, -half * .38], [6.5, -half * .38], [-6.5, half * .38], [6.5, half * .38]]) pillar(x, zc + dz, kind === 'lobby');
+    const zc = (a + b) / 2;
+    const side = (a === R.mini[0] ? 1 : -1) * (alternate ? -1 : 1);
+    for (const sign of [-1, 1]) {
+      if (kind === 'cubicle') {
+        const x = sign * side * 5;
+        pillar(x, zc + sign * 5, false);
+        cabinet(x + sign * side * 1.5, zc + sign * 5, 0);
+      } else if (kind === 'canteen') {
+        table(sign * side * 4.9, zc + sign * 5);
+        if (!alternate) table(-sign * side * 4.9, zc + sign * 5);
+      } else {
+        for (const dz of (alternate ? [-5, 5] : [-6, 0, 6])) pillar(sign * (alternate ? 5.6 : 7.6), zc + dz, true);
+      }
+    }
+    // 每位玩家各自取用。冷卻時只留下底座。
+    const x = side * 4.2;
+    const marker = new T.Group();
+    const glow = new T.MeshBasicMaterial({ color: accent, toneMapped: false, side: T.DoubleSide });
+    const halo = new T.Mesh(new T.RingGeometry(1.23, 1.42, 48), glow);
+    halo.rotation.x = -H;
+    marker.add(halo);
+    for (const angle of [0, H]) {
+      const bar = new T.Mesh(new T.BoxGeometry(1.35, .035, .32), glow);
+      bar.rotation.y = angle; marker.add(bar);
+    }
+    marker.position.set(x, .055, zc); group.add(marker);
+    B.add('alu', new T.CylinderGeometry(1.48, 1.5, .025, 40), [x, .026, zc]);
+    pads.push({ x, z: zc, marker, accent, perk, ready: 0 });
     if (kind === 'canteen') { vending(HW - .9, zc + 2, 'redBody'); vending(HW - .9, zc - 2, 'blueBody'); }
     else if (kind === 'cubicle') { cabinet(-(HW - .9), a - 3, H); cabinet(HW - .9, b + 6, -H); }
     else { plant(-(HW - 1), a - 3, 1.15, 'ceramic'); plant(HW - 1, a - 3, 1.15, 'ceramic'); }
@@ -335,12 +393,12 @@ export function buildFloor(kind, floorIdx = 0) {
   } else if (kind === 'canteen') {   // 起點的餐檯
     B.box('dark', 0, .5, R.start + 5.5, 12, 1, 1.4, { r: .02 }); B.box('marble', 0, 1.04, R.start + 5.5, 12.2, .08, 1.6, { r: .02 }); solid(0, R.start + 5.5, 12, 1.4, 1.05);
   }
-  B.build(group, { noCast: ['lamp', 'screen', 'wall', 'gold'] });
-  if (!D.empty) { const d = D.build(); d.map.colorSpace = T.SRGBColorSpace; group.add(new T.Mesh(d.geometry, new T.MeshBasicMaterial({ map: d.map, transparent: true, alphaTest: .3 }))); }
+  B.build(group, { noCast: ['lamp', 'screen', 'wall', 'gold', 'trim'] });
+  if (!D.empty) { const d = D.build(); group.userData.decalMap = d.map; d.map.colorSpace = T.SRGBColorSpace; group.add(new T.Mesh(d.geometry, new T.MeshBasicMaterial({ map: d.map, transparent: true, alphaTest: .3 }))); }
   placeProps(places, group);
   return {
-    group, boxes, doors, gates, walls, decks, bounds: BND,
-    dispose() { group.traverse(o => { if (o.userData.shared) return; o.geometry?.dispose(); o.material?.dispose?.(); }); },
+    group, boxes, doors, gates, walls, decks, pads, bounds: BND,
+    dispose() { group.userData.decalMap?.dispose(); group.traverse(o => { if (o.userData.shared) return; o.geometry?.dispose(); o.material?.dispose?.(); }); },
   };
 }
 /** 點在不在走廊範圍外（子彈出界用） */
