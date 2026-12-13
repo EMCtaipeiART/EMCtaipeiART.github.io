@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { dayKey } from './minigames/core/rng.js';
 import { cleanKartSave, kartPower } from './kart-save';
+import { cleanChairSave, mergeChairSave, type ChairSave } from './chair-save';
 import { COUNTDOWN_SECS, GAMES, verifyRun, type GameId } from './minigame-verify';
 
 /**
@@ -113,6 +114,7 @@ export class MinigameBoard extends DurableObject<Env> {
       sql.exec(`CREATE TABLE IF NOT EXISTS fps_save (account TEXT PRIMARY KEY, data TEXT NOT NULL, best INTEGER NOT NULL, kills INTEGER NOT NULL, at INTEGER NOT NULL)`);
       sql.exec(`CREATE TABLE IF NOT EXISTS kart_save (account TEXT PRIMARY KEY, data TEXT NOT NULL, power INTEGER NOT NULL, at INTEGER NOT NULL)`);
       sql.exec(`CREATE TABLE IF NOT EXISTS chair_room (room TEXT PRIMARY KEY, key TEXT NOT NULL, host TEXT NOT NULL, n INTEGER NOT NULL, ot INTEGER NOT NULL, state TEXT NOT NULL, at INTEGER NOT NULL)`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS chair_save (account TEXT PRIMARY KEY, data TEXT NOT NULL, at INTEGER NOT NULL)`);
       sql.exec(`CREATE TABLE IF NOT EXISTS chair_prof (account TEXT PRIMARY KEY, data TEXT NOT NULL, power INTEGER NOT NULL, at INTEGER NOT NULL, state TEXT NOT NULL DEFAULT '')`);
       sql.exec(`CREATE TABLE IF NOT EXISTS fps_seen (account TEXT PRIMARY KEY, at INTEGER NOT NULL, room TEXT NOT NULL)`);
       sql.exec(`CREATE TABLE IF NOT EXISTS fridge_stock (slot TEXT PRIMARY KEY, qty INTEGER NOT NULL)`);
@@ -227,12 +229,23 @@ export class MinigameBoard extends DurableObject<Env> {
       .sort((a, b) => b.best - a.best || b.power - a.power).slice(0, 30).map((r, i) => ({ rank: i + 1, ...r }));
   }
   // ───────── 椅戰到底（3D 槍戰）：大廳戰績表與線上玩家戰力。只收登入帳號；只做格式與頻率限制，不重放遊戲過程 ─────────
-  chairSync(req: { account?: unknown; prof?: unknown; run?: unknown; state?: unknown }): Reply {
+  chairSync(req: { account?: unknown; prof?: unknown; run?: unknown; state?: unknown; save?: unknown }): Reply {
     const nick = cleanNick(req.account);
     if (!nick || nick === '未登入') return reply(200, { ok: true, login: false, ...this.chairBoards(false) });
     const now = this.clock(), old = this.one<{ data: string }>('SELECT data FROM chair_prof WHERE account = ?', nick);
     let prev: ChairProf | null = null; try { prev = old ? cleanChairProf(JSON.parse(old.data)) : null; } catch { prev = null; }
     const prof = cleanChairProf(req.prof, prev);
+    // 養成存檔：雲端那份和這台裝置送來的合併（只增不減），合併結果回傳給裝置
+    let save: ChairSave | null = null;
+    const oldSave = this.one<{ data: string }>('SELECT data FROM chair_save WHERE account = ?', nick);
+    try { save = oldSave ? cleanChairSave(JSON.parse(oldSave.data)) : null; } catch { save = null; }
+    if (req.save && typeof req.save === 'object') {
+      save = save ? mergeChairSave(save, cleanChairSave(req.save)) : cleanChairSave(req.save);
+      this.sql().exec('INSERT OR REPLACE INTO chair_save (account, data, at) VALUES (?, ?, ?)', nick, JSON.stringify(save), now);
+    }
+    // 戰績榜只增不減：舊裝置（還沒同步到最新存檔）回報的較低數字不會把榜上的成績拉下來
+    if (prev) for (const k of ['rank', 'power', 'runs', 'wins', 'best', 'kills', 'ot'] as const) prof[k] = Math.max(prof[k], prev[k]);
+    if (save) { prof.runs = Math.max(prof.runs, save.runs); prof.wins = Math.max(prof.wins, save.wins); prof.best = Math.max(prof.best, Math.min(7, save.best)); prof.kills = Math.max(prof.kills, save.kills); prof.ot = Math.max(prof.ot, save.ot); }
     const run = bag(req.run);
     if (req.run && (!prev || now - (prev.lastRun || 0) > 20_000)) {   // 一局結束才送；太密的忽略
       const r = { at: now, win: run.win ? 1 : 0, fl: whole(run.fl, 7), dmg: whole(run.dmg, 1e8), k: whole(run.k, 1e5), mvp: run.mvp ? 1 : 0, n: Math.max(1, whole(run.n, 4)), s: whole(run.s, 7200) };
@@ -241,7 +254,7 @@ export class MinigameBoard extends DurableObject<Env> {
     }
     const state = req.state === 'play' ? 'play' : req.state === 'bye' ? 'bye' : 'lobby';
     this.sql().exec('INSERT OR REPLACE INTO chair_prof (account, data, power, at, state) VALUES (?, ?, ?, ?, ?)', nick, JSON.stringify(prof), prof.power, state === 'bye' ? now - FPS_LOBBY.onlineMs - 1 : now, state);
-    return reply(200, { ok: true, login: true, nick, prof, ...this.chairBoards(true) });
+    return reply(200, { ok: true, login: true, nick, prof, ...(save ? { save } : {}), ...this.chairBoards(true) });
   }
   private chairBoards(withOnline: boolean) {
     const rows = this.all<{ account: string; data: string; at: number; state: string }>('SELECT account, data, at, state FROM chair_prof ORDER BY power DESC, at ASC LIMIT 200');

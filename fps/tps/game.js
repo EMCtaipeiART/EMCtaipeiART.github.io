@@ -11,7 +11,7 @@ import * as C from './config.js?v=6';
 import { createFurn, createChair, createCrate, createLitter, createTurret, createDrone, createStaple, createElevator } from './furniture-mobs.js';
 import { buildFloor, collide, blocked, outside } from './world.js?v=11';
 import { createPerson } from './people.js?v=6';
-import { createStore, myModel } from './save.js?v=6';
+import { createStore, myModel } from './save.js?v=7';
 import { createUI } from './ui.js?v=9';
 import { createGfx } from './gfx.js?v=2';
 import { GFX_LEVELS, GFX_NAMES, gfxLevel, setGfxLevel } from './gfx-level.js';
@@ -1425,12 +1425,25 @@ const CHAIR_API = ((/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && Q.ge
 let board = null, boardT = 0;
 const powerNow = () => { const sv = store.get(); return C.powerOf(sv, C.rankOf(sv.exp).rank); };
 function chairProf() { const sv = store.get(); return { rank: C.rankOf(sv.exp).rank, chair: sv.chair, weapon: sv.weapon, power: powerNow(), runs: sv.runs, wins: sv.wins, best: sv.best, kills: sv.kills, ot: sv.ot }; }
-function chairCloud(extra = {}) {
-  const token = window.GameGold?.token?.() || '';
-  const req = token ? fetch(CHAIR_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ token, prof: chairProf(), ...extra }), cache: 'no-store' })
+// 登入時順便同步養成存檔：送出這台裝置的存檔，伺服器和雲端那份合併（只增不減）後回傳，再併回本機。
+// 所以換一台裝置打開，會先拿到雲端的進度；舊裝置的較低進度也不會蓋掉雲端。
+function chairCloud(opt = {}) {
+  const { again, ...extra } = opt, token = window.GameGold?.token?.() || '';
+  const req = token ? fetch(CHAIR_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ token, prof: chairProf(), save: store.cloud(), ...extra }), cache: 'no-store' })
     : fetch(CHAIR_API, { cache: 'no-store' });
-  return req.then(r => r.json()).then(j => { if (j && j.ok) { board = j; ui.board(board, powerNow()); } return j; }).catch(() => { if (!board) ui.board({ fail: true }, powerNow()); return null; });
+  return req.then(r => r.json()).then(j => {
+    if (j && j.ok) {
+      const changed = j.save && store.merge(j.save);
+      if (changed) { ui.refresh(); if (!S) previewAvatar().catch(() => {}); if (!again && !S) setTimeout(() => chairCloud({ state: 'lobby', again: 1 }), 400); }   // 本機剛拿到較新的進度：重報一次戰力
+      board = j; ui.board(board, powerNow());
+    }
+    return j;
+  }).catch(() => { if (!board) ui.board({ fail: true }, powerNow()); return null; });
 }
+// 在大廳買東西、換裝備後，稍等一下就把存檔送上雲端（一局結束另外會送）
+let saveT = 0;
+const pushSave = () => { if (S || !window.GameGold?.token?.()) return; clearTimeout(saveT); saveT = setTimeout(() => chairCloud({ state: 'lobby' }), 2000); };
+{ const set = store.set; store.set = next => { const r = set(next); pushSave(); return r; }; }
 // 停在大廳時每 60 秒回報一次（線上名單 150 秒沒回報就消失）
 setInterval(() => { if (!S && !document.hidden && !$('menu').hidden) chairCloud({ state: 'lobby' }); }, 60000);
 addEventListener('pagehide', () => { const token = window.GameGold?.token?.(); if (token) navigator.sendBeacon?.(CHAIR_API, new Blob([JSON.stringify({ token, prof: chairProf(), state: 'bye' })], { type: 'text/plain;charset=UTF-8' })); });

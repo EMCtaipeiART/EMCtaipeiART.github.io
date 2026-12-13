@@ -285,7 +285,7 @@ async function handleMinigames(request: Request, env: Env): Promise<Response> {
         const coord = env.DATABASE_COORDINATOR.getByName('primary', { locationHint: 'apac' }) as DurableObjectStub<DatabaseCoordinator>;
         account = await coord.minigameViewer(body.token);
       }
-      return send(await (env.MINIGAME_BOARD.getByName('fps', { locationHint: 'apac' }) as DurableObjectStub<MinigameBoard>).chairSync({ account, prof: body.prof, run: body.run, state: body.state }));
+      return send(await (env.MINIGAME_BOARD.getByName('fps', { locationHint: 'apac' }) as DurableObjectStub<MinigameBoard>).chairSync({ account, prof: body.prof, run: body.run, state: body.state, save: body.save }));
     }
     if (path === '/minigames/fpssave') {
       // 辦公室槍戰（打怪版）的帳號紀錄：只有驗證出登入帳號才讀寫

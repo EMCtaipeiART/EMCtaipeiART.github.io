@@ -1,4 +1,5 @@
-// 跨局存檔（存在這台裝置）：職級年資、椅子、零件、武器熟練、Perk、加班難度。
+// 跨局存檔：存在這台裝置，登入後也和雲端（Worker /minigames/chairsave 的 save）合併，跨裝置共用。
+// 職級年資、椅子、零件、武器熟練、Perk、加班難度。
 // 遊戲幣（coins）是小遊戲共用錢包的鏡像：gold 記著還沒送上伺服器的這一批（見 assets/game-gold.js），由 game.js 同步。
 import { FLOORS, CHAIR_UP, WEAPONS, CHAIR_SKILLS, PERKS, CHAIRS, CHARS, SLOTS, OT_MAX, MASTERY } from './config.js?v=6';
 
@@ -29,11 +30,11 @@ export function myModel(who = whoAmI()) {
 }
 
 const n = (v, max) => Number.isFinite(+v) ? Math.max(0, Math.min(max, Math.floor(+v))) : 0;
-export const newSave = () => ({ v: 2, coins: 0, earned: 0, exp: 0, up: {}, mast: {}, weapons: ['stapler'], skills: ['spin'], chairs: ['std'], perks: [], slots: 1, equip: [], chair: 'std', weapon: 'stapler', skill: 'spin', ot: 0, otSel: 0, best: 0, wins: 0, kills: 0, runs: 0, coopRuns: 0, gold: null });
+export const newSave = () => ({ v: 2, at: 0, coins: 0, earned: 0, exp: 0, up: {}, mast: {}, weapons: ['stapler'], skills: ['spin'], chairs: ['std'], perks: [], slots: 1, equip: [], chair: 'std', weapon: 'stapler', skill: 'spin', ot: 0, otSel: 0, best: 0, wins: 0, kills: 0, runs: 0, coopRuns: 0, gold: null });
 export function cleanSave(raw) {
   const s = newSave();
   if (!raw || typeof raw !== 'object') return s;
-  s.coins = n(raw.coins, 1e9); s.earned = n(raw.earned, 1e10); s.exp = n(raw.exp, 1e9); s.best = n(raw.best, FLOORS.length); s.wins = n(raw.wins, 1e6); s.kills = n(raw.kills, 1e9); s.runs = n(raw.runs, 1e6); s.coopRuns = n(raw.coopRuns, 1e6);
+  s.at = n(raw.at, 1e15); s.coins = n(raw.coins, 1e9); s.earned = n(raw.earned, 1e10); s.exp = n(raw.exp, 1e9); s.best = n(raw.best, FLOORS.length); s.wins = n(raw.wins, 1e6); s.kills = n(raw.kills, 1e9); s.runs = n(raw.runs, 1e6); s.coopRuns = n(raw.coopRuns, 1e6);
   for (const k of Object.keys(CHAIR_UP)) { const l = n(raw.up?.[k], CHAIR_UP[k].max); if (l) s.up[k] = l; }
   for (const w of Object.keys(WEAPONS)) { const l = n(raw.mast?.[w], MASTERY.max); if (l) s.mast[w] = l; }
   for (const w of Array.isArray(raw.weapons) ? raw.weapons : []) if (WEAPONS[w] && !s.weapons.includes(w)) s.weapons.push(w);
@@ -51,6 +52,23 @@ export function cleanSave(raw) {
   return s;
 }
 
+/**
+ * 合併本機與雲端的存檔（雲端那份不含 coins、gold）：只會增加的數值取較大、收集取聯集，
+ * 目前的裝備選擇看 at 較新的那份；遊戲幣錢包鏡像（coins、gold）一律留本機的。規則和 worker/src/chair-save.ts 一致。
+ */
+export function mergeSave(local, remote) {
+  const a = cleanSave(local), b = cleanSave(remote), newer = b.at > a.at ? b : a;
+  const lv = (x, y) => { const o = { ...x }; for (const [k, v] of Object.entries(y)) o[k] = Math.max(o[k] || 0, v); return o; };
+  const union = (x, y) => [...new Set([...x, ...y])];
+  const out = { ...a, at: Math.max(a.at, b.at), up: lv(a.up, b.up), mast: lv(a.mast, b.mast),
+    weapons: union(a.weapons, b.weapons), skills: union(a.skills, b.skills), chairs: union(a.chairs, b.chairs), perks: union(a.perks, b.perks),
+    equip: newer.equip, chair: newer.chair, weapon: newer.weapon, skill: newer.skill, otSel: newer.otSel };
+  for (const k of ['earned', 'exp', 'best', 'wins', 'kills', 'runs', 'coopRuns', 'slots', 'ot']) out[k] = Math.max(a[k], b[k]);
+  return cleanSave(out);
+}
+/** 送上雲端的那份：去掉遊戲幣鏡像與錢包批次 */
+export function cloudPart(sv) { const { coins, gold, ...rest } = cleanSave(sv); return rest; }
+
 const safeStorage = () => { try { return globalThis.localStorage; } catch (e) { return null; } };
 export function createStore(storage = safeStorage()) {
   const who = (typeof location !== 'undefined' && whoAmI()) || '_guest', KEY = 'emcChairSaveV1:' + who;
@@ -58,7 +76,10 @@ export function createStore(storage = safeStorage()) {
   const write = () => { try { storage?.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
   return {
     who, get: () => save,
-    set(next) { save = cleanSave(next); write(); return save; },
+    set(next) { save = cleanSave({ ...next, at: Math.max(Date.now(), save.at + 1) }); write(); return save; },
+    /** 把雲端回傳的存檔併進來；回傳有沒有改變（要不要重畫畫面） */
+    merge(remote) { if (!remote || typeof remote !== 'object') return false; const before = JSON.stringify(save); save = mergeSave(save, remote); write(); return JSON.stringify(save) !== before; },
+    cloud: () => cloudPart(save),
     persist() { save = cleanSave(save); write(); return save; },   // 遊戲幣錢包直接改了 save 物件後存檔
   };
 }
