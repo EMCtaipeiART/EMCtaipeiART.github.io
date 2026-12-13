@@ -1,7 +1,7 @@
 // 首頁：蜿蜒闖關地圖。一關一站，沿著彎曲的小路由下往上走，越後面站與站隔得越遠；同仁站在自己目前那一關。
 import * as G from './logic.js';
-import { me, getRanks, onRanks, sync } from './cloud.js';
-import * as cloud from './cloud.js';
+import { me, getRanks, onRanks, sync } from './cloud.js?v=10';
+import * as cloud from './cloud.js?v=10';
 import { face, onFaces, GHOST } from './chars.js';
 
 const $ = id => document.getElementById(id);
@@ -33,7 +33,8 @@ export function ranking(state) {
 const person = p => {
   const mine = me ? p.name === me : p.guest;
   const look = p.rank ? p.name : GHOST;
-  return `<figure class="climber${mine ? ' me' : ''}${p.rank && p.rank <= 3 ? ` top${p.rank}` : ''}${look === GHOST ? ' ghost' : ''}">
+  const link = p.rank && !mine ? `data-visit="${p.name}" role="button" tabindex="0" aria-label="參觀 ${p.name} 的辦公室"` : '';
+  return `<figure ${link} class="climber${mine ? ' me' : ''}${p.rank && p.rank <= 3 ? ` top${p.rank}` : ''}${look === GHOST ? ' ghost' : ''}">
   ${p.rank ? `<i>${p.rank}</i>` : ''}<img src="${face(look)}" alt=""><figcaption>${p.name}${p.stage ? `<small>${p.note || `${p.stage.have}/${p.stage.goal}`}</small>` : ''}</figcaption></figure>`;
 };
 
@@ -49,7 +50,7 @@ function ticketLine() {
   if (!cloud.canUseEnergy()) return '';
   const t = cloud.ticket;
   if (!t) return '<div class="tickets">冷卻券讀取中…</div>';
-  return `<div class="tickets"><b>我的冷卻券 ${t.count} 張</b>${t.count ? `・最近 ${day(t.next)} 到期` : ''}<small>每天可以送每位同事 1 張，每張保留 7 天</small></div>`;
+  return `<div class="tickets"><b>我的冷卻券 ${t.count} 張</b>${t.count && t.next ? `・最近 ${day(t.next)} 到期` : ''}<small>每天可以送每位同事 1 張，每張保留 7 天</small></div>`;
 }
 const lobby = ranked => `<header><b>大廳</b>目前排名</header>${ticketLine()}<div class="row">${ranked.map(p => `<div class="seat">${person({ ...p, note: `第 ${p.stage.no} 關` })}${gift(p)}</div>`).join('')}</div>`;
 
@@ -181,6 +182,7 @@ let first = true;
 onRanks(() => { if (shown && $('home').open) { draw(first); first = false; } });
 $('home').addEventListener('cancel', e => e.preventDefault());
 $('tower').addEventListener('click', e => {
+  if (e.target.closest('[data-visit]')) return;
   if (e.target.closest('.climber') && $('bStart') && !$('bStart').disabled) { $('home').close(); return; }   // 點地圖上的人物就進關卡
   const stop = e.target.closest('[data-level]');
   if (stop) $('myRank').textContent = describe(Number(stop.dataset.level));

@@ -123,3 +123,10 @@ export function sync(state) {
   const at = stageInfo(state);
   return call(me && activeToken() && state.done > 0 ? { op: 'save', name: me, done: state.done, xp: state.xp, level: at.no, progress: at.have } : { op: 'list' });
 }
+
+export async function visitOffice(op, to) {
+  if (!canUseEnergy()) throw new Error('請先登入設計需求系統，再進入遊戲參觀同事的辦公室。');
+  const d = await post({ action: 'officeMergeVisit', op, to, viewer: me });
+  if (d.name !== me) throw new Error('請重新登入自己的帳號');
+  return d;
+}

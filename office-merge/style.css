@@ -489,3 +489,22 @@ body:not([data-room="0"]) #board{border-color:var(--wall);box-shadow:0 0 0 3px v
   #goalSide .got{background:#e5f8dc;border-color:#6bad50}
   #goalSide p{margin:10px 0 0}
 }
+#bVisits{position:absolute;left:8px;top:calc(10px + env(safe-area-inset-top));padding:5px 9px;background:linear-gradient(#b88afa,#7135c0);color:white;border:2px solid white;border-radius:18px;box-shadow:0 3px #4a2386;font-size:13px}
+@media(max-width:390px){#home h1{font-size:22px;letter-spacing:1px}#home header p{margin-top:10px;font-size:11px}}
+.climber[data-visit]{cursor:pointer}
+.climber[data-visit]:hover img{transform:scale(1.08)}
+#visits{text-align:center}
+#visits nav{display:flex;gap:8px;margin:10px 0}
+#visits nav button,#visits .visitor{padding:8px;border-radius:15px;border:2px solid #efd6ab;background:white;flex:1}
+#visits nav button[aria-pressed=true]{background:#743dba;border-color:#62349b;color:white}
+#visits .visitor{display:flex;width:100%;align-items:center;gap:10px;margin:6px 0;font-size:15px}
+.visitor img{width:42px;height:42px;object-fit:contain}
+.visitor small{margin-left:auto;color:#ba355a}
+.visitor b{color:#8048bc;width:26px}
+#visits .visitor:disabled{background:#fff1b6;cursor:default}
+#visits .heart{margin-top:12px;background:linear-gradient(#ff829b,#d52557);border:3px solid white;border-radius:24px;box-shadow:0 3px #aa3150;color:white;font-size:16px;padding:5px 24px}
+#visits .heart:disabled{background:#ffe0e7;color:#972443;cursor:default}
+#visits p{margin:9px 0;line-height:1.5}
+#visits .shelf,#visits .medals{display:flex;justify-content:center;flex-wrap:wrap;gap:5px;background:#fff;padding:8px;border-radius:14px}
+.shelf img{width:42px;height:42px;object-fit:contain}
+.medals span{background:#ffefbf;border-radius:16px;padding:2px 8px;color:#804218}

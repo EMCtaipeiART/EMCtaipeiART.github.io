@@ -5,11 +5,11 @@ import * as audio from './audio.js';
 import { celebrate, afterParty, scene } from './effects.js';
 import { talk } from './talk.js';
 import { startTutorial, tutorialEvent, stopTutorial, tutorialOn } from './tutorial.js';
-import { openHome, refreshHome, setSaveState } from './home.js';
+import { openHome, refreshHome, setSaveState } from './home.js?v=10';
 import { createCloudSave } from './savesync.js';
-import * as cloud from './cloud.js';
+import * as cloud from './cloud.js?v=10';
 import { badges, projects, themes, submitProject, decorate } from './office.js?v=9';
-import { ranking } from './home.js';
+import { ranking } from './home.js?v=10';
 import { bust, GHOST, face, onFaces } from './chars.js';
 const { me, sync } = cloud;
 
@@ -823,12 +823,14 @@ function chainPanel(line, lv, fromBoard = false) {
 }
 
 /* ---------- 圖鑑與說明 ---------- */
-function deskScene() {
-  const d = state.desk || {}, titles = badges(state);
-  const title = titles[d.title]?.[2] ? titles[d.title][0] : titles.filter(t => t[2]).at(-1)[0];
+import { initVisits } from './visits.js?v=10';
+initVisits({openPanel,deskScene,claimEnergy,titles:()=>badges(state)});
+function deskScene(room = null, owner = me || GHOST) {
+  const d = room || state.desk || {}, titles = badges(state);
+  const title = (room || titles[d.title]?.[2]) ? titles[d.title][0] : titles.filter(t => t[2]).at(-1)[0];
   const item = /^[stimdw][1-9]$/.test(d.show) ? d.show : 's1';
   return `<div class="workspace"><b>${themes[d.theme || 0]?.[0] || themes[0][0]}</b>
-    <img class="employee" src="${bust(me || GHOST)}" alt="">
+    <img class="employee" src="${bust(owner)}" alt="">
     <img class="ornament" src="items/${item}.png" alt="桌面擺飾"><span>${title}</span></div>`;
 }
 
@@ -868,6 +870,7 @@ function teamCard() {
     每 1,000 張完成一桌，已完成 ${Math.floor(total/1000)} 桌。<br>
     全員累計達 1,000 張且你今天送券給 2 位上榜同事，解鎖紀念擺飾。<br>
     <button class="buy" data-team ${state.desk?.display?.includes('w3') || !cloud.canUseEnergy() || total < 1000 || helped < 2 ? 'disabled':''}>${state.desk?.display?.includes('w3') ? '已領取' : '領取加班餐券擺飾 '+Math.min(2,helped)+'/2'}</button>
+    <button class="buy" data-list="board">人氣榜與今日訪客</button>
     <button class="buy" data-hall>前往大廳送券</button></article>`;
 }
 
