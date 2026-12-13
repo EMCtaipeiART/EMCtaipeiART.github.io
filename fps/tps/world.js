@@ -3,7 +3,7 @@
 // 天花板只朝下顯示：鏡頭拉高到天花板上方時會自動看穿。
 import { G, Decals, label } from '../kit.js?v=10';
 import { mergeGeometries } from '../../character-studio/vendor/BufferGeometryUtils.js';
-import { ROAD, wallsOf } from './config.js?v=3';
+import { ROAD, wallsOf, decksOf, STEP, LOFT } from './config.js?v=4';
 import { gfxLevel } from './gfx-level.js';
 import { placeProps, hasModel } from './props.js?v=4';
 const T = window.THREE;
@@ -109,6 +109,8 @@ export function buildFloor(kind, floorIdx = 0) {
   const inArena = z => (z <= R.mini[0] + 1 && z >= R.mini[1] - 1) || z <= R.boss[0] + 1;
   const WALLS = wallsOf(floorIdx);
   const nearGate = z => R.gates.some(g => Math.abs(z - g) < 4.5) || WALLS.some(w => Math.abs(z - w.z) < 4.5) || z > R.start - 4;
+  const DECKS = decksOf(floorIdx), zr = d => [Math.min(d.z0, ...[d.ramp, d.ramp2].filter(Boolean).map(r => r.z0)), Math.max(d.z1, ...[d.ramp, d.ramp2].filter(Boolean).map(r => r.z1))];
+  const onDeck = z => DECKS.some(d => { const [a, b] = zr(d); return z > a - 2.5 && z < b + 2.5; });
   const inSpine = z => WALLS.some(w => w.spine && z <= w.spine[0] + 1 && z >= w.spine[1] - 1);
 
   // 地板、天花板、嵌燈
@@ -259,7 +261,7 @@ export function buildFloor(kind, floorIdx = 0) {
   // 道路段：每隔一段在兩側交錯擺設（中間至少留 6 公尺寬的路）
   let i = 0;
   for (let z = R.start - 8; z > Z0 + 6; z -= 7, i++) {
-    if (nearGate(z) || inArena(z)) continue;
+    if (nearGate(z) || inArena(z) || onDeck(z)) continue;
     const side = i % 2 ? 1 : -1;
     if (kind === 'cubicle') {
       if (i % 2 === 0) cluster(side * 6.6, z - 1);
@@ -274,6 +276,49 @@ export function buildFloor(kind, floorIdx = 0) {
       else { sofa(side * 7.2, z, false); plant(-side * (HW - 1), z, 1.15, 'ceramic'); }
     }
   }
+  // 高低差：平台、閣樓、斜坡（h ≤ STEP 直接走上去；閣樓有欄杆，只能走斜坡）
+  const topKey = kind === 'lobby' ? 'marble' : 'oak', bodyKey = kind === 'lobby' ? 'lacquer' : 'wall';
+  const wedge = (r, h1) => {   // 斜坡：箱子把頂面頂點依方向抬高
+    const w = r.x1 - r.x0, d = r.z1 - r.z0, g = new T.BoxGeometry(w, 1, d), P = g.attributes.position, h0 = r.h0 || 0;
+    for (let i = 0; i < P.count; i++) {
+      const x = P.getX(i) + (r.x0 + r.x1) / 2, z = P.getZ(i) + (r.z0 + r.z1) / 2, top = P.getY(i) > 0;
+      const t = r.dir === '-z' ? (r.z1 - z) / d : r.dir === '+z' ? (z - r.z0) / d : r.dir === '-x' ? (r.x1 - x) / w : (x - r.x0) / w;
+      P.setXYZ(i, x, top ? h0 + (h1 - h0) * t + .01 : Math.max(0, h0 - .02), z);
+    }
+    g.computeVertexNormals(); B.add(topKey, g);
+    // 斜坡兩側的金屬收邊
+    const along = r.dir.endsWith('z'), len = along ? d : w, mid = (h0 + h1) / 2, ang = Math.atan2(h1 - h0, len) * (r.dir === '-z' || r.dir === '+x' ? 1 : -1);
+    for (const s2 of [0, 1]) {
+      if (along) B.box('alu', s2 ? r.x1 - .04 : r.x0 + .04, mid + .05, (r.z0 + r.z1) / 2, .08, .12, Math.hypot(len, h1 - h0), { rot: [ang, 0, 0] });
+      else B.box('alu', (r.x0 + r.x1) / 2, mid + .05, s2 ? r.z1 - .04 : r.z0 + .04, Math.hypot(len, h1 - h0), .12, .08, { rot: [0, 0, -ang] });
+    }
+  };
+  const decks = [];
+  for (const d of DECKS) {
+    const w = d.x1 - d.x0, dd = d.z1 - d.z0, cx = (d.x0 + d.x1) / 2, cz = (d.z0 + d.z1) / 2;
+    B.box(bodyKey, cx, d.h / 2 - .04, cz, w, d.h - .08, dd, { r: .02 });
+    B.box(topKey, cx, d.h - .04, cz, w + .1, .08, dd + .1, { r: .01 });
+    B.box('dark', cx, d.h - .1, cz, w + .14, .06, dd + .14, { r: .01 });
+    const box = { x0: d.x0, x1: d.x1, z0: d.z0, z1: d.z1, h: d.h, tall: false, deck: true, loft: d.h > LOFT };
+    if (d.h > STEP) boxes.push(box);
+    for (const r of [d.ramp, d.ramp2]) if (r) wedge(r, d.h);
+    if (d.rail) {   // 欄杆：沿四邊，空出斜坡接口與靠外牆那一側
+      const rails = [], gap = (a0, a1, cuts) => { let segs = [[a0, a1]]; for (const [c0, c1] of cuts) segs = segs.flatMap(([s0, s1]) => [[s0, Math.min(s1, c0)], [Math.max(s0, c1), s1]]).filter(([s0, s1]) => s1 - s0 > .3); return segs; };
+      const rp = [d.ramp, d.ramp2].filter(Boolean);
+      const edgeZ = (z, dir) => gap(d.x0, d.x1, rp.filter(r => r.dir.endsWith('z') && Math.min(Math.abs(r.z0 - z), Math.abs(r.z1 - z)) < .05).map(r => [r.x0, r.x1])).forEach(([a, b]) => rails.push([a, b, z, z]));
+      const edgeX = (x, dir) => { if (Math.abs(Math.abs(x) - HW) < .4) return; gap(d.z0, d.z1, rp.filter(r => r.dir.endsWith('x') && Math.min(Math.abs(r.x0 - x), Math.abs(r.x1 - x)) < .05).map(r => [r.z0, r.z1])).forEach(([a, b]) => rails.push([x, x, a, b])); };
+      edgeZ(d.z1, -1); edgeZ(d.z0, 1); edgeX(d.x0, 1); edgeX(d.x1, -1);
+      for (const [x0, x1, z0, z1] of rails) {
+        const ln = Math.max(x1 - x0, z1 - z0), along = x1 - x0 > z1 - z0, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+        B.box('alu', mx, d.h + 1, mz, along ? ln : .07, .07, along ? .07 : ln, { r: .02 });
+        B.add('glass', new T.BoxGeometry(along ? ln : .03, .8, along ? .03 : ln), [mx, d.h + .55, mz]);
+        for (let k = 0; k <= Math.floor(ln / 1.6); k++) { const t = Math.min(ln, k * 1.6); B.box('alu', along ? x0 + t : x0, d.h + .5, along ? z0 : z0 + t, .07, 1, .07, { r: .02 }); }
+        boxes.push({ x0: Math.min(x0, x1) - .12, x1: Math.max(x0, x1) + .12, z0: Math.min(z0, z1) - .12, z1: Math.max(z0, z1) + .12, h: d.h + 1.05, tall: false, rail: true, loft: true });
+      }
+    }
+    decks.push({ ...d, box });
+  }
+
   // 戰區：四根掩體柱＋角落擺設；魔王區盡頭是電梯
   for (const [a, b] of [R.mini, R.boss]) {
     const zc = (a + b) / 2, half = (a - b) / 2;
@@ -294,7 +339,7 @@ export function buildFloor(kind, floorIdx = 0) {
   if (!D.empty) { const d = D.build(); d.map.colorSpace = T.SRGBColorSpace; group.add(new T.Mesh(d.geometry, new T.MeshBasicMaterial({ map: d.map, transparent: true, alphaTest: .3 }))); }
   placeProps(places, group);
   return {
-    group, boxes, doors, gates, walls, bounds: BND,
+    group, boxes, doors, gates, walls, decks, bounds: BND,
     dispose() { group.traverse(o => { if (o.userData.shared) return; o.geometry?.dispose(); o.material?.dispose?.(); }); },
   };
 }
@@ -302,9 +347,9 @@ export function buildFloor(kind, floorIdx = 0) {
 export const outside = (x, z) => Math.abs(x) > BND.x + 1 || z > BND.z1 + 1 || z < BND.z0 - 1;
 
 /** 圓形和 AABB 的推擠：回傳修正後的 [x, z] */
-export function collide(x, z, r, boxes, y = 0) {
+export function collide(x, z, r, boxes, y = 0, skip = null) {
   for (const b of boxes) {
-    if (y > b.h - .05) continue;   // 跳得夠高就越過矮家具
+    if (y > b.h - .05 || skip?.(b)) continue;   // 跳得夠高就越過矮家具
     const cx = Math.max(b.x0, Math.min(x, b.x1)), cz = Math.max(b.z0, Math.min(z, b.z1)), dx = x - cx, dz = z - cz, d2 = dx * dx + dz * dz;
     if (d2 >= r * r) continue;
     if (d2 > 1e-8) { const d = Math.sqrt(d2), k = (r - d) / d; x += dx * k; z += dz * k; }

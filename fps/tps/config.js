@@ -25,7 +25,53 @@ export const ROAD = {
 /** 目前走到哪一段：0 道路一、1 小魔王戰、2 道路二、3 魔王戰、4 魔王倒下 */
 export const STAGE = ['road1', 'mini', 'road2', 'boss', 'done'];
 /** 某層樓的隔間牆（套用左右鏡像） */
-export const wallsOf = floor => ROAD.walls.map(w => ({ ...w, doors: w.doors.map(x => floor % 2 ? -x : x) }));
+// 每層格局不同（2026-12-13 使用者：「每一關都長一樣，可以做高低差、斜坡、閣樓、夾層」）
+// walls：隔間牆；decks：墊高的平台（h＝高度，rail＝邊緣欄杆；ramp＝斜坡，dir＝往哪個方向變高，h0＝坡底高度）
+// h ≤ STEP 的低平台直接走得上去；h > LOFT 的是閣樓，怪物要走斜坡才上得去。
+export const STEP = .65, LOFT = 1.5;
+export const LAYOUTS = [
+  { // 3F 開放式隔間：東側夾層辦公區、西側閣樓
+    walls: ROAD.walls,
+    decks: [
+      { x0: 3, x1: 10.7, z0: -19, z1: -10, h: 1.8, rail: true, ramp: { x0: 7.2, x1: 10.7, z0: -10, z1: -4.6, dir: '-z' } },
+      { x0: -10.7, x1: -4.5, z0: -98.5, z1: -90, h: 2.4, rail: true, ramp: { x0: -10.7, x1: -7.6, z0: -90, z1: -84, dir: '-z' } },
+    ],
+  },
+  { // 2F 員工餐廳：兩階梯田式用餐區、東側高架走道
+    walls: [{ z: -8, doors: [0] }, { z: -25, doors: [-7.5, 7.5] }, { z: -84, doors: [-6] }, { z: -101, doors: [-7, 7], spine: [-103.5, -114.5] }],
+    decks: [
+      { x0: -10.7, x1: -1.5, z0: -22, z1: -11, h: .7, ramp: { x0: -1.5, x1: 1.8, z0: -20, z1: -13, dir: '-x' } },
+      { x0: -10.7, x1: -6, z0: -20.5, z1: -12.5, h: 1.4, ramp: { x0: -6, x1: -3.6, z0: -19, z1: -14, dir: '-x', h0: .7 } },
+      { x0: 6, x1: 10.7, z0: -81, z1: -72, h: 1.7, rail: true, ramp: { x0: 6, x1: 10.7, z0: -72, z1: -67.6, dir: '-z' } },
+      { x0: -10.7, x1: -4, z0: -98, z1: -91, h: .55 },
+    ],
+  },
+  { // 1F 接待大廳：中央挑高廣場（前後斜坡）、西側二樓陽台、東側小舞台
+    walls: [{ z: -10, doors: [-5.5, 5.5] }, { z: -28, doors: [0] }, { z: -86, doors: [-3] }, { z: -104, doors: [7] }],
+    decks: [
+      { x0: -5, x1: 5, z0: -24, z1: -14.5, h: .9, ramp: { x0: -3, x1: 3, z0: -14.5, z1: -11, dir: '-z' }, ramp2: { x0: -3, x1: 3, z0: -27.4, z1: -24, dir: '+z' } },
+      { x0: -10.7, x1: -5, z0: -82, z1: -71, h: 2.6, rail: true, ramp: { x0: -10.7, x1: -7.8, z0: -71, z1: -67.6, dir: '-z' } },
+      { x0: 3, x1: 10.7, z0: -115, z1: -108, h: .55 },
+    ],
+  },
+];
+export const wallsOf = floor => (LAYOUTS[floor] || LAYOUTS[0]).walls;
+export const decksOf = floor => (LAYOUTS[floor] || LAYOUTS[0]).decks;
+/** 斜坡在 (x,z) 的高度；不在斜坡上回傳 -1 */
+export function rampAt(r, h1, x, z) {
+  if (x < r.x0 || x > r.x1 || z < r.z0 || z > r.z1) return -1;
+  const h0 = r.h0 || 0, t = r.dir === '-z' ? (r.z1 - z) / (r.z1 - r.z0) : r.dir === '+z' ? (z - r.z0) / (r.z1 - r.z0) : r.dir === '-x' ? (r.x1 - x) / (r.x1 - r.x0) : (x - r.x0) / (r.x1 - r.x0);
+  return h0 + (h1 - h0) * t;
+}
+/** 地面高度（平台或斜坡上） */
+export function groundAt(decks, x, z) {
+  let g = 0;
+  for (const d of decks) {
+    if (x >= d.x0 && x <= d.x1 && z >= d.z0 && z <= d.z1) g = Math.max(g, d.h);
+    for (const r of [d.ramp, d.ramp2]) if (r) { const h = rampAt(r, d.h, x, z); if (h > g) g = h; }
+  }
+  return g;
+}
 export const FLOOR_TIME = 210;    // 舊版：每層撐幾秒魔王才出現（道路關不用，保留給舊數值估算）
 export const MINIBOSS_AT = 105;
 export const MAX_ALIVE = 45;
