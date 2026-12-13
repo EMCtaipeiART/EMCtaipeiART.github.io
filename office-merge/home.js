@@ -1,7 +1,7 @@
 // 首頁：蜿蜒闖關地圖。一關一站，沿著彎曲的小路由下往上走，越後面站與站隔得越遠；同仁站在自己目前那一關。
 import * as G from './logic.js';
-import { me, getRanks, onRanks, sync } from './cloud.js?v=11';
-import * as cloud from './cloud.js?v=11';
+import { me, getRanks, onRanks, sync } from './cloud.js?v=12';
+import * as cloud from './cloud.js?v=12';
 import { face, onFaces, GHOST } from './chars.js';
 
 const $ = id => document.getElementById(id);
@@ -33,7 +33,7 @@ export function ranking(state) {
 const person = p => {
   const mine = me ? p.name === me : p.guest;
   const look = p.rank ? p.name : GHOST;
-  const link = p.rank && !mine ? `data-visit="${p.name}" role="button" tabindex="0" aria-label="參觀 ${p.name} 的辦公室"` : '';
+  const link = p.rank && !mine ? `data-visit="${p.name}" role="button" tabindex="0" aria-label="參觀 ${p.name} 的辦公桌"` : '';
   return `<figure ${link} class="climber${mine ? ' me' : ''}${p.rank && p.rank <= 3 ? ` top${p.rank}` : ''}${look === GHOST ? ' ghost' : ''}">
   ${p.rank ? `<i>${p.rank}</i>` : ''}<img src="${face(look)}" alt=""><figcaption>${p.name}${p.stage ? `<small>${p.note || `${p.stage.have}/${p.stage.goal}`}</small>` : ''}</figcaption></figure>`;
 };

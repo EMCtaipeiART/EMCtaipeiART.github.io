@@ -1,6 +1,6 @@
-import { visitOffice, me, canUseEnergy } from './cloud.js?v=11';
+import { visitOffice, me, canUseEnergy } from './cloud.js?v=12';
 import { face } from './chars.js';
-import { nameOf } from './logic.js?v=11';
+import { nameOf } from './logic.js?v=12';
 
 const $ = id => document.getElementById(id);
 const time = at => new Date(at).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hour12:false});
@@ -38,7 +38,7 @@ export function initVisits({openPanel, deskScene, claimEnergy, titles}) {
   }
   async function go(op='status',to='',tab='board') {
     const id = ++seq;
-    const title = to ? to+' 的辦公室' : '同事辦公室';
+    const title = to ? to+' 的辦公桌' : '同事辦公桌';
     show(title,'正在開門…');
     try {
       const d = await visitOffice(op,to);

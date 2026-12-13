@@ -1,5 +1,5 @@
-import { findNeed, refill } from './logic.js?v=11';
-import { furniture } from './gallery.js?v=11';
+import { findNeed, refill } from './logic.js?v=12';
+import { furniture } from './gallery.js?v=12';
 
 export const chapters = [
   ['新創基地','新人的名牌牆','第一場晨會','迎新下午茶','工位大改造','靈感便條牆','午休讀書角','無紙化提案','部門交換日','週五咖啡館','失物招領站','同事專訪','品牌提案夜','春日開放日'],

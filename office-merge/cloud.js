@@ -125,8 +125,8 @@ export function sync(state) {
 }
 
 export async function visitOffice(op, to) {
-  if (!canUseEnergy()) throw new Error('請先登入設計需求系統，再進入遊戲參觀同事的辦公室。');
-  const d = await post({ action: 'officeMergeVisit', op, to, viewer: me, gallery: 11 });
+  if (!canUseEnergy()) throw new Error('請先登入設計需求系統，再進入遊戲參觀同事的辦公桌。');
+  const d = await post({ action: 'officeMergeVisit', op, to, viewer: me, gallery: 12 });
   if (d.name !== me) throw new Error('請重新登入自己的帳號');
   return d;
 }

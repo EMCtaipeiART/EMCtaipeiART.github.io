@@ -420,3 +420,18 @@ import {safeLayout, furniture, unlocked} from './gallery.js';
   assert(G.isValidSave(G.upgradeSave(JSON.parse(JSON.stringify(s)))));
   console.log('通過：年度 52 案 156 階段、64 成就、房間配置');
 }
+
+import {desktopOf,safeDesk,seatOf,padOf,extras,accents} from './desk-items.js';
+{
+  const d={layout:[[0,500,800,100,0],[2,70,770,105,0],['t3',700,850,100,1]]};
+  const old=structuredClone(d.layout);
+  assert.deepEqual(desktopOf(d),old.slice(1));
+  d.desktop=[['m50',520,1100,200,1],['x24',400,500,95,0],['x25',1,2,100,0]];
+  assert.deepEqual(desktopOf(d),[['m50',520,1000,150,1],['x24',400,500,95,0]]);
+  assert.deepEqual(d.layout,old);
+  assert.deepEqual(desktopOf({desktop:[]}),[]);
+  assert.deepEqual([seatOf({seat:0}),padOf({pad:4}),seatOf({seat:99})],[0,4,1]);
+  assert.equal(safeDesk(Array(40).fill(['f02',25,50,80,0])).length,32);
+  assert.equal(Object.keys(extras).length+accents.length+54+24,107);
+  console.log('通過：桌面轉換、角色座位、桌墊、擺設上限');
+}

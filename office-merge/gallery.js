@@ -1,16 +1,16 @@
 // 前端與 Worker 共用。前八個稱號、家具代號不可改順序。
 export const furniture = [
   ['desk_beige_front','橡木書桌',44], ['chair_white','奶油座椅',20], ['plant_pot','綠葉盆栽',16],
-  ['bookcase_black','藏書櫃',28], ['rug','編織地毯',42], ['clock','掛鐘',12],
+  ['bookcase_black','藏書櫃',28], ['rug','編織桌墊',42], ['clock','座鐘',12],
   ['bookshelf_black_small','矮書架',26,1], ['chair_black','主管椅',21,3],
   ['desk_white','白橡桌',36,5], ['pantry_counter','咖啡吧',34,10], ['fridge','小冰箱',24,15],
   ['toolcabinet_red','紅色邊櫃',24,20], ['desk_white_L','轉角工作桌',40,30],
   ['pillar_cabinet','收納高櫃',24,40], ['desk_black','墨色書桌',40,50],
   ['meeting_table_black_4','四人會議桌',38,65], ['fridge_double','雙門冰箱',26,80],
   ['meeting_table_white_U','白色會議桌',42,100],
-  ['painting','山景掛畫',22,0,1], ['rug2','海洋地毯',42,0,4], ['lamp','琥珀吊燈',14,0,8],
-  ['painting2','夕陽掛畫',23,0,13], ['rug3','玫瑰地毯',40,0,20], ['lamp2','星夜吊燈',15,0,26],
-  ['painting3','極光掛畫',24,0,32], ['rug4','皇家地毯',44,0,39], ['lamp3','翡翠吊燈',15,0,46],
+  ['painting','山景相框',22,0,1], ['rug2','海洋桌墊',42,0,4], ['lamp','琥珀小燈',14,0,8],
+  ['painting2','夕陽相框',23,0,13], ['rug3','玫瑰桌墊',40,0,20], ['lamp2','星夜小燈',15,0,26],
+  ['painting3','極光相框',24,0,32], ['rug4','皇家桌墊',44,0,39], ['lamp3','翡翠小燈',15,0,46],
   ['cup','年度金盃',17,0,52]
 ];
 export const limit = 32;

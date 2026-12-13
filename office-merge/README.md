@@ -110,3 +110,9 @@
 - 辦公室 → 裝潢 → 自由布置。room.js / room.css 以相對座標記錄 32 件物品，末項在最上層。草稿只在儲存後寫入 desk.layout，取消或關閉不會扣費。家具可重複放置。16 張家具圖取自本專案 archive/EMC-ART-Pixel-Office-2D/dist/assets/props 及 props2，其餘為 CSS 裝飾。保留舊主題、收藏和原本展示品。
 - gallery.js 是前端和 Worker 共用的 28 件家具與 64 項成就定義。編號只可追加。改此檔要同步發布 Worker。參觀以 gallery:11 要求精簡過濾後的配置，舊頁面仍取前八項稱號。desk.designBest 記儲存過的最高布置種類數。
 - year.js 依首次載入新版的台北週次 desk.startWeek 開放新案。四季各 13 案，每案提案、打樣、展出三階段，累計 desk.yearStep 0～156。錯過可依序補做，展出送擺飾，已擁有的合併收藏。遊戲幣、一般訂單與主線關卡沿用既有規則。測試用模擬時間和供料檢查全年各階段，不代表真實玩家留存率。
+
+## 個人辦公桌（前端 v12，存檔 11）
+
+- 辦公桌 → 布置 → 自由布置。房間替換為近景桌面，使用 chars.js 的 bust 顯示屋主，訪客為透明人。座位三種、桌墊五種、範本四套。換範本只修改草稿，可復原，按儲存才套用。
+- 桌面目錄共 107 款。普通圖鑑 54、合成 24、pixel-plaza/dex 小物 16、桌面裝飾 13。初始開放 49 款，其餘經圖鑑、專案或年度進度開放。桌面最多 32 件，不扣棋盤物品。舊家具配置 desk.layout 留存，初次顯示沿用適合桌面的物件，儲存後改讀 desk.desktop、desk.seat 和 desk.pad。
+- desk-items.js 是前端及 Worker 共用格式。officeMergeVisit 帶 gallery:12 回傳已過濾的桌面資料。舊格式仍可用，修改共用格式應一起發布 Worker。

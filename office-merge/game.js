@@ -1,17 +1,17 @@
 // 畫面與操作。規則在 logic.js。
-import * as G from './logic.js?v=11';
+import * as G from './logic.js?v=12';
 import { art } from './art.js';
 import * as audio from './audio.js';
 import { celebrate, afterParty, scene } from './effects.js';
 import { talk } from './talk.js';
 import { startTutorial, tutorialEvent, stopTutorial, tutorialOn } from './tutorial.js';
-import { openHome, refreshHome, setSaveState } from './home.js?v=11';
+import { openHome, refreshHome, setSaveState } from './home.js?v=12';
 import { createCloudSave } from './savesync.js';
-import * as cloud from './cloud.js?v=11';
-import { badges, projects, themes, submitProject, decorate } from './office.js?v=11';
-import { ranking } from './home.js?v=11';
-import { furnished, editRoom } from './room.js?v=11';
-import { annual, finishStage, roadmap } from './year.js?v=11';
+import * as cloud from './cloud.js?v=12';
+import { badges, projects, themes, submitProject, decorate } from './office.js?v=12';
+import { ranking } from './home.js?v=12';
+import { furnished, editRoom } from './room.js?v=12';
+import { annual, finishStage, roadmap } from './year.js?v=12';
 import { GHOST, face, onFaces } from './chars.js';
 const { me, sync } = cloud;
 
@@ -825,7 +825,7 @@ function chainPanel(line, lv, fromBoard = false) {
 }
 
 /* ---------- 圖鑑與說明 ---------- */
-import { initVisits } from './visits.js?v=11';
+import { initVisits } from './visits.js?v=12';
 initVisits({openPanel,deskScene,claimEnergy,titles:()=>badges(state)});
 function deskScene(room = null, owner = me || GHOST) {
   const d = room || state.desk || {}, titles = badges(state);
@@ -846,7 +846,7 @@ function renderDesk() {
   if (!current.complete && !current.locked) jobs.unshift(current);
   $('bOffice').classList.toggle('available', jobs.some(j => !j.done && j.ready));
   $('deskSide').innerHTML = `${deskScene()}<h3>專案進度</h3>${jobs.map(j => `<p>${j.name}<b>${j.done ? '已完成' : j.ready ? '可合成' : '備料中'}</b></p>`).join('')}
-    <button class="buy" data-tab="0">查看專案</button><button class="buy" data-tab="1">布置辦公室</button>`;
+    <button class="buy" data-tab="0">查看專案</button><button class="buy" data-tab="1">布置辦公桌</button>`;
 }
 
 function yearCard() {
@@ -858,7 +858,7 @@ function yearCard() {
     <h3>${p.name}</h3><progress value="${p.step}" max="156"></progress>
     ${p.locked?'下週一解鎖 · 先準備材料':p.stage+' · '+(p.phase+1)+' / 3'}
     <div class="mix">${need} → <div><img src="items/${p.prize}.png" alt="">${prize}<small>展出獎勵</small></div></div>
-    ${p.extra?'完成本週解鎖家具「'+p.extra+'」':''}
+    ${p.extra?'完成本週解鎖小物「'+p.extra+'」':''}
     <button class="buy" data-year="${p.step}" ${p.ready?'':'disabled'}>${p.locked?'等待開放':p.missing?'先解鎖'+G.lineName(p.missing):p.ready?'完成'+p.stage+' · 能量 +'+p.energy:'準備材料'}</button>
     <small>每週一開放一案，依序補做，不限期。已開放 ${p.open} 案。</small></article>`;
 }
@@ -890,18 +890,18 @@ function teamCard() {
 
 function officePanel(tab = 0, note = '') {
   const d = state.desk || {}, titles = badges(state);
-  const sections = ['專案','裝潢','成就','同事'];
+  const sections = ['專案','布置','成就','同事'];
   const body = [
     projectCards,
-    () => `<button class="decorate" data-edit>自由布置 · 家具與收藏</button><b>餘額 ${state.coins} 遊戲幣</b>` + themes.map(([name,level,cost],i) => {
+    () => `<button class="decorate" data-edit>自由布置 · 桌面小物與收藏</button><b>餘額 ${state.coins} 遊戲幣</b>` + themes.map(([name,level,cost],i) => {
       const price = !i || d.themes?.includes(i) ? 0 : cost;
       const active = (d.theme || 0) === i;
       return `<button class="choice" data-room="${i}" data-theme="${i}" ${active || level>state.chapter || price>state.coins ? 'disabled':''}><i></i>${name}<small>${active ? '使用中' : level>state.chapter ? '通過第 '+level+' 關' : price ? price+' 遊戲幣' : '換上'}</small></button>`;
-    }).join('') + '<p>收藏品可在自由布置中重複使用，不會消耗棋盤物品。關閉編輯器前請按儲存布置。</p>',
+    }).join('') + '<p>小物可重複擺放，不消耗棋盤物品。高階道具可透過圖鑑或專案解鎖。關閉編輯器前請按儲存布置。</p>',
     () => `<b>已解鎖 ${titles.filter(t=>t[2]).length} / ${titles.length} 個成就</b><div class="tiers">` + titles.map(([title,goal,earned],i) => `<button class="choice" data-title="${i}" ${earned ? '' : 'disabled'}>${earned ? '★ '+title : i===7 ? '？？？' : title}<small>${earned ? d.title === i ? '佩戴中' : '佩戴' : goal}</small></button>`).join('') + '</div>',
     teamCard
   ][tab]();
-  openPanel('我的辦公室', `<div id="office">${deskScene()}<nav>${sections.map((label,i)=>`<button data-tab="${i}" aria-pressed="${tab===i}">${label}</button>`).join('')}</nav><strong role="status">${note}</strong>${body}</div>`);
+  openPanel('我的辦公桌', `<div id="office">${deskScene()}<nav>${sections.map((label,i)=>`<button data-tab="${i}" aria-pressed="${tab===i}">${label}</button>`).join('')}</nav><strong role="status">${note}</strong>${body}</div>`);
   $('panel').scrollTop = 0;
 }
 
@@ -915,10 +915,10 @@ async function officeAction(e) {
   let tab = 1, note = '已更新布置';
   if (a.edit!==undefined) {
     const original=state;
-    return editRoom(state,openPanel,layout=>{
+    return editRoom(state,me || GHOST,openPanel,(layout,seat,pad)=>{
       if(original!==state) return officePanel(1,'進度已更新，請重新布置');
       const d=state.desk ||= {};
-      d.layout=layout;
+      d.desktop=layout; d.seat=seat; d.pad=pad;
       d.designBest=Math.max(d.designBest||0,new Set(layout.map(p=>p[0])).size);
       save();render();audio.play('merge',3);officePanel(1,'布置已儲存');
     },()=>officePanel(1));

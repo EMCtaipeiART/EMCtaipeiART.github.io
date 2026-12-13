@@ -1,9 +1,9 @@
 // 選配專案與辦公室收藏。只使用遊戲幣及既有道具，不佔主線訂單。
-import { findNeed, refill } from './logic.js?v=11';
+import { findNeed, refill } from './logic.js?v=12';
 
 export const themes = [
-  ['晨光辦公桌', 0, 0], ['薄荷工作室', 1, 600], ['櫻花會客室', 5, 1500],
-  ['星夜景觀室', 15, 3000], ['琥珀主管室', 30, 5000]
+  ['晨光辦公桌', 0, 0], ['薄荷木桌', 1, 600], ['櫻花書桌', 5, 1500],
+  ['星夜長桌', 15, 3000], ['琥珀主管桌', 30, 5000]
 ];
 export function decorate(s, id) {
   const t = themes[id];
@@ -61,4 +61,4 @@ export function submitProject(s, id, now = Date.now()) {
   s.energy += p.energy;
   return true;
 }
-export { badges } from './gallery.js?v=11';
+export { badges } from './gallery.js?v=12';
