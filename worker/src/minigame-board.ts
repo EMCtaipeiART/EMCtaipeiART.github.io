@@ -42,6 +42,9 @@ export function cleanChairProf(raw: unknown, prev: ChairProf | null = null): Cha
     mvp: Math.max(whole(r.mvp, 1e6), prev?.mvp || 0), dmgBest: Math.max(whole(r.dmgBest, 1e8), prev?.dmgBest || 0), lastRun: whole(r.lastRun ?? prev?.lastRun, 1e15), hist: prev && !Array.isArray(r.hist) ? prev.hist : hist,
   };
 }
+/** 椅戰到底公開房間：多久沒回報就消失、最多列幾間；房號是 fps/net.js genCode 的 6 碼 */
+export const CHAIR_ROOM = { ttl: 30_000, max: 40 };
+const CHAIR_ROOM_CODE = /^[A-Z0-9]{6}$/;
 /** 大廳：幾分鐘內回報過算在線上；名單最多幾個人 */
 export const FPS_LOBBY = { onlineMs: 150_000, size: 50 };
 const FPS_ROOM = /^(?!MQ)[A-Z0-9]{6}$/;
@@ -109,6 +112,7 @@ export class MinigameBoard extends DurableObject<Env> {
       sql.exec(`CREATE INDEX IF NOT EXISTS idx_fps_scores ON fps_scores(nick, at)`);
       sql.exec(`CREATE TABLE IF NOT EXISTS fps_save (account TEXT PRIMARY KEY, data TEXT NOT NULL, best INTEGER NOT NULL, kills INTEGER NOT NULL, at INTEGER NOT NULL)`);
       sql.exec(`CREATE TABLE IF NOT EXISTS kart_save (account TEXT PRIMARY KEY, data TEXT NOT NULL, power INTEGER NOT NULL, at INTEGER NOT NULL)`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS chair_room (room TEXT PRIMARY KEY, key TEXT NOT NULL, host TEXT NOT NULL, n INTEGER NOT NULL, ot INTEGER NOT NULL, state TEXT NOT NULL, at INTEGER NOT NULL)`);
       sql.exec(`CREATE TABLE IF NOT EXISTS chair_prof (account TEXT PRIMARY KEY, data TEXT NOT NULL, power INTEGER NOT NULL, at INTEGER NOT NULL, state TEXT NOT NULL DEFAULT '')`);
       sql.exec(`CREATE TABLE IF NOT EXISTS fps_seen (account TEXT PRIMARY KEY, at INTEGER NOT NULL, room TEXT NOT NULL)`);
       sql.exec(`CREATE TABLE IF NOT EXISTS fridge_stock (slot TEXT PRIMARY KEY, qty INTEGER NOT NULL)`);
@@ -247,6 +251,29 @@ export class MinigameBoard extends DurableObject<Env> {
     const now = this.clock();
     const online = withOnline ? list.filter(x => now - x.at < FPS_LOBBY.onlineMs && x.state !== 'bye').map(x => ({ ...pub(x), state: x.state === 'play' ? 'play' : 'lobby' })) : [];
     return { top, online };
+  }
+  /** 椅戰到底的公開房間：房主每 10 秒回報一次，CHAIR_ROOM.ttl 內沒回報就從大廳消失；私人房間不會登記 */
+  chairRoom(req: { op?: unknown; room?: unknown; key?: unknown; n?: unknown; ot?: unknown; state?: unknown; host?: unknown }): Reply {
+    const now = this.clock();
+    this.sql().exec('DELETE FROM chair_room WHERE at < ?', now - CHAIR_ROOM.ttl);
+    const room = typeof req.room === 'string' && CHAIR_ROOM_CODE.test(req.room) ? req.room : '';
+    const key = typeof req.key === 'string' && /^[a-z0-9]{8,24}$/.test(req.key) ? req.key : '';
+    if (req.op === 'open' || req.op === 'close') {
+      if (!room || !key) return reply(400, { ok: false, error: 'bad-room' });
+      const old = this.one<{ key: string }>('SELECT key FROM chair_room WHERE room = ?', room);
+      if (old && old.key !== key) return reply(409, { ok: false, error: 'taken' });
+      if (req.op === 'close') this.sql().exec('DELETE FROM chair_room WHERE room = ?', room);
+      else {
+        const n = this.one<{ c: number }>('SELECT COUNT(*) AS c FROM chair_room')?.c || 0;
+        if (!old && n >= CHAIR_ROOM.max) return reply(429, { ok: false, error: 'full' });
+        this.sql().exec('INSERT OR REPLACE INTO chair_room (room, key, host, n, ot, state, at) VALUES (?, ?, ?, ?, ?, ?, ?)', room, key, (cleanNick(req.host) !== '未登入' && cleanNick(req.host)) || '訪客', Math.max(1, Math.min(4, whole(req.n, 4))), whole(req.ot, 20), req.state === 'play' ? 'play' : 'wait', now);
+      }
+    }
+    return reply(200, { ok: true, rooms: this.chairRooms() });
+  }
+  private chairRooms() {
+    return this.all<{ room: string; host: string; n: number; ot: number; state: string; at: number }>('SELECT room, host, n, ot, state, at FROM chair_room WHERE at >= ? ORDER BY state = \'play\', at DESC LIMIT ?', this.clock() - CHAIR_ROOM.ttl, CHAIR_ROOM.max)
+      .map(r => ({ room: r.room, host: r.host, n: r.n, ot: r.ot, state: r.state }));
   }
   chairTop(): Reply { return reply(200, { ok: true, ...this.chairBoards(false) }); }
 
