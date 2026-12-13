@@ -359,3 +359,36 @@ for (let run = 0; run < RUNS; run++) {
   top += G.levelInfo(s.xp).level;
 }
 console.log(`通過：${RUNS} 場打完全部 ${G.CHAPTERS.length} 關，平均點 ${Math.round(taps / RUNS)} 次產生器、結束 Lv.${(top / RUNS).toFixed(1)}`);
+
+import {projects, submitProject, decorate, badges} from './office.js';
+{
+  const s = G.newGame();
+  s.ver = 8;
+  s.chapter = 150;
+  s.coins = 1000;
+  G.upgradeSave(s);
+  assert.equal(s.ver,9);
+  assert(!decorate(s,4));
+  assert(decorate(s,1) && decorate(s,0) && decorate(s,1));
+  assert.equal(s.coins,400);
+  const monday = Date.parse('2026-12-14T00:00:00+08:00');
+  const old = projects(s,monday-1)[0];
+  s.cells.fill(null);
+  s.cells[0] = old.need[0];
+  s.slots[0] = old.need[1];
+  assert(!submitProject(s,old.id,monday));
+  assert(submitProject(s,old.id,monday-1));
+  s.cells[0] = old.need[0]; s.slots[0] = old.need[1];
+  assert(!submitProject(s,old.id,monday-1));
+  assert(!projects(s,monday)[0].done);
+  for(let i=0;i<15;i++){
+    const p = projects(s,monday)[1];
+    s.cells[0] = p.need[0]; s.slots[0] = p.need[1];
+    assert(submitProject(s,p.id,monday));
+    assert(!submitProject(s,p.id,monday));
+  }
+  assert.equal(projects(s,monday).length,1);
+  assert(badges(s)[3][2]);
+  assert(G.isValidSave(G.upgradeSave(JSON.parse(JSON.stringify(s)))));
+  console.log('通過：裝潢、15 個跨線考驗、換週及防重領');
+}

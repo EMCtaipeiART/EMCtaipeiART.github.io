@@ -7,7 +7,7 @@ export const COIN_PRICE = 1000, COIN_ENERGY = 100;   // 金幣換能量
 export const COIN_DAILY = 3;                          // 金幣每天（台北時間）最多換幾次
 export const COOL_PRICE = 500;                        // 遊戲幣解除一台產生器的冷卻（平台幣價格在後端）
 export const COOL_DAILY = 10;                         // 遊戲幣每天（台北時間）最多解除幾次
-export const SAVE_VERSION = 8;                      // 存檔格式版本；舊版遊戲讀不懂新版，雲端會擋住它覆蓋
+export const SAVE_VERSION = 9;                      // 存檔格式版本；舊版遊戲讀不懂新版，雲端會擋住它覆蓋
 export const RANK_MAX = 5;                          // 每條物品線的圖鑑等級上限（靠劇情提升）
 export const RANK_BONUS = { reward: .15, lucky: .07 };   // 每升一級：該線訂單金幣 +20%、產生器多掉一階的機率 +10%
 // 圖鑑升級：集碎片自己升。從 Lv.r 升到 r+1 要幾片

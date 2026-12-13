@@ -7,7 +7,7 @@
 <title>辦公室翻身記</title>
 <link rel="icon" href="items/s7.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Huninn&family=Noto+Sans+TC:wght@700;900&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <main id="app">
@@ -21,6 +21,7 @@
   </header>
   <div class="stagebar">
   <button id="bMenu" type="button" class="menu" aria-label="回到主選單"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.5 12 4l8.5 7.5M6 10v10h4.5v-5.5h3V20H18V10"/></svg><span>主選單</span></button>
+  <button id="bOffice" class="menu" type="button">辦公室</button>
   <div class="banner" id="banner" role="button" tabindex="0" title="看同仁闖關榜" aria-label="關卡進度，點開看同仁闖關榜">
     <b id="stageNo">第 1 關</b>
     <div class="track"><s id="stageBar"></s><span id="stageName"></span></div>
@@ -35,6 +36,8 @@
     <button id="bDex" type="button" class="square big"><img src="items/s4.png" alt=""><small>圖鑑</small></button>
   </footer>
 </main>
+<aside id="goalSide" aria-label="過關清單"></aside>
+<aside id="deskSide" aria-label="我的辦公室"></aside>
 <dialog id="home" aria-label="同仁闖關榜">
   <header><button id="bLeave" type="button">離開</button><h1>辦公室翻身記</h1><p>同仁闖關榜・越往上，關卡越前面</p></header>
   <div id="tower"></div>
@@ -51,6 +54,6 @@
   <div id="panelBody"></div>
 </dialog>
 <script src="../assets/game-gold.js?v=2"></script>
-<script type="module" src="game.js"></script>
+<script type="module" src="game.js?v=9"></script>
 </body>
 </html>
