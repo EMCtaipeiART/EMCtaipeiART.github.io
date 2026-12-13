@@ -1944,3 +1944,16 @@ html[data-theme="dark"] .dr-cls-thumb{background:#26302c;border-color:#2c3431}
 .sty-comments{max-height:96px;overflow-y:auto;font-size:13px}.sty-comments:empty{display:none}.sty-comments p{margin:2px 0}
 .sty-bar{display:flex;gap:8px}.sty-bar input{flex:1;min-width:0;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;padding:6px 12px;font-size:16px}
 .sty-bar button.on{background:#e0475f}
+    /* 小幫手視窗「小遊戲」下拉選單（取代原本的翻身記按鈕；選單往上展開，避免被輸入框擋住） */
+    .as-games{position:relative;flex:1;min-width:0;display:flex}
+    .as-links .as-games .as-games-btn{flex:1;margin:0;min-width:0;border:0;cursor:pointer;font-family:inherit}
+    .as-caret{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-bottom:5px solid #fff;transition:transform .2s}
+    .as-games.open .as-caret{transform:rotate(180deg)}
+    .as-games-menu{position:absolute;left:0;right:-50%;bottom:calc(100% + 6px);z-index:5;display:flex;flex-direction:column;padding:6px;border-radius:16px;background:var(--panel);border:1px solid var(--line);box-shadow:0 12px 30px rgba(0,0,0,.18);max-height:min(320px,60vh);overflow:auto;animation:asGamesIn .16s ease-out}
+    .as-game{display:block;padding:8px 12px;border-radius:10px;color:var(--ink,inherit);font-size:13px;font-weight:700;text-decoration:none;white-space:nowrap}
+    .as-game:hover,.as-game:focus-visible{background:color-mix(in srgb,#ff8f1f 14%,transparent);outline:none}
+    .as-game.is-merge{display:flex;align-items:center;gap:6px;color:#e07800}
+    .as-game.is-merge::before{content:"";width:18px;height:18px;background:url(office-merge/items/s7.png) center/contain no-repeat}
+    html[data-theme="dark"] .as-games-menu{background:#1d2321;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+    html[data-theme="dark"] .as-game.is-merge{color:#ffbd4f}
+    @keyframes asGamesIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
