@@ -1,7 +1,7 @@
 // 椅戰到底（3D 版）數值與存檔測試：node fps/tps-test.mjs
 import assert from 'node:assert/strict';
 import * as C from './tps/config.js';
-import { newSave, cleanSave, createStore, modelFor } from './tps/save.js';
+import { newSave, cleanSave, createStore, modelFor, mergeSave, cloudPart } from './tps/save.js';
 
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('✓', name); };
 
@@ -100,5 +100,22 @@ t('個人連擊每五擊回充，四秒中斷，保留單局紀錄', () => {
   assert.equal(chain.best, 10);
   assert.equal(chain.bonuses, 2);
   assert.equal(createChain().best, 0);
+});
+t('跨裝置存檔合併：舊裝置不會蓋掉新進度，遊戲幣留本機', () => {
+  const pc = cleanSave({ at: 100, exp: 5000, best: 5, runs: 40, kills: 900, up: { seat: 6 }, weapons: ['stapler', 'laser'], chairs: ['std', 'gamer'], chair: 'gamer', weapon: 'laser', coins: 999, ot: 3 });
+  const phone = cleanSave({ at: 50, exp: 300, best: 1, runs: 2, up: { seat: 1, wheel: 2 }, chairs: ['std', 'sofa'], chair: 'sofa', coins: 10, gold: { id: 'abcdef12', earn: 5, spend: 0, shown: 10, first: 0 } });
+  const m = mergeSave(phone, cloudPart(pc));
+  assert.equal(m.exp, 5000); assert.equal(m.best, 5); assert.equal(m.runs, 40); assert.equal(m.ot, 3);
+  assert.deepEqual(m.up, { seat: 6, wheel: 2 });
+  assert.deepEqual([...m.chairs].sort(), ['gamer', 'sofa', 'std']);
+  assert.equal(m.chair, 'gamer', '裝備選擇看較新的那份'); assert.equal(m.weapon, 'laser');
+  assert.equal(m.coins, 10, '遊戲幣是錢包鏡像，留本機'); assert.equal(m.gold.id, 'abcdef12');
+  assert.equal(cloudPart(pc).coins, undefined); assert.equal(cloudPart(pc).gold, undefined);
+  assert.deepEqual(mergeSave(m, cloudPart(phone)), m, '再合併一次不會變');
+  const mem = new Map(), st = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  const s = createStore(st); s.set({ ...s.get(), exp: 10 });
+  assert.ok(s.get().at > 0);
+  assert.equal(s.merge(cloudPart(pc)), true); assert.equal(s.get().exp, 5000);
+  assert.equal(s.merge(cloudPart(pc)), false);
 });
 console.log(`\n${n} 項通過`);
