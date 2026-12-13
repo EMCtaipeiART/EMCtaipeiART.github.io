@@ -5452,6 +5452,20 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       /* 午餐探險隊（map.emc-art.com）：帶登入資訊過去，和左側選單的「午餐地圖」同一種做法 */
       function lunchUrl(){let h='';try{const s0=session();h='#ds='+btoa(unescape(encodeURIComponent(JSON.stringify({t:s0.token,u:s0.user||s0.name})))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}catch(err){}return 'https://map.emc-art.com/'+h}
       function mergeUrl(){let n='';try{n=String(viewerPayload().name||'')}catch(err){}return 'office-merge/'+(n?'?me='+encodeURIComponent(n):'')}
+      /* 小幫手視窗的「小遊戲」下拉選單：翻身記固定第一，其他依上線時間新到舊（新增小遊戲時照上線日插到翻身記後面）。
+         和元宇宙小遊戲選單（pixel-plaza 的 EXP_GAMES）同一批遊戲；一樣開新分頁、帶 ?me= 登入者名字 */
+      const AS_GAMES=[
+        {k:'merge',t:'辦公室翻身記',u:'office-merge/'},/* 2026-11-28 */
+        {k:'toss',t:'辦公室丟鼠大賽',u:'mouse-toss/'},/* 2026-12-04 */
+        {k:'fps',t:'椅戰到底',u:'fps/'},/* 2026-11-15 */
+        {k:'kart',t:'辦公椅甩尾王',u:'kart/'},/* 2026-11-14 */
+        {k:'duel',t:'辦公室對決',u:'duel/'},/* 2026-11-13 */
+        {k:'hoops',t:'廢紙投籃 3D',u:'hoops3d/'},/* 2026-11-13 */
+        {k:'deadline',t:'截稿倒數 2',u:'deadline/'},/* 2026-11-13 */
+        {k:'exp',t:'設計部遠征隊',u:'expedition/'}/* 2026-11-13 */
+      ];
+      function gameUrl(g){if(g.k==='merge')return mergeUrl();let n='';try{n=String(viewerPayload().name||'')}catch(err){}return g.u+(n?'?me='+encodeURIComponent(n):'')}
+      function gamesMenuHtml(){return `<div class="as-games${S.gamesOpen?' open':''}"><button type="button" class="as-merge as-games-btn" data-as="games" aria-haspopup="true" aria-expanded="${S.gamesOpen?'true':'false'}">小遊戲<i class="as-caret" aria-hidden="true"></i></button>${S.gamesOpen?`<div class="as-games-menu" role="menu">${AS_GAMES.map(g=>`<a role="menuitem" class="as-game${g.k==='merge'?' is-merge':''}" data-as-game="${g.k}" href="${esc(gameUrl(g))}" target="_blank" rel="noopener">${esc(g.t)}</a>`).join('')}</div>`:''}</div>`}
       function render(){
         if(!loggedIn()||!assistantOn()){const el=document.getElementById('asHelper');if(el)el.remove();const h=document.getElementById('asHello');if(h)h.remove();S.fabShown=false;return}
         applyPick();
@@ -5469,7 +5483,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         const oldB=document.getElementById('asBody'),keepTop=oldB?oldB.scrollTop:0,sig=S.msgs.length+'|'+S.busy+'|'+S.farewell,sameSig=oldB&&S._sig===sig;S._sig=sig;
         el.innerHTML=`<section class="as-panel${enter}" role="dialog" aria-label="${ASSISTANT_CHARACTER.name}，${ASSISTANT_CHARACTER.sub}"><header class="as-head"><span class="as-avatar sm">${faceHtml()}</span><div class="as-title"><b>${esc(ASSISTANT_CHARACTER.name)}</b><small>${esc(S.tired?'充電中…明天見':ASSISTANT_CHARACTER.sub)}</small></div>${S.canUsage?'<button type="button" class="as-usage" data-as="usage">用量</button>':''}<button type="button" class="as-x" data-as="close" aria-label="關閉小幫手">${SVG_X}</button></header>
           <div class="as-body" id="asBody">${tixHtml}${annHtml}${body}${chips}</div>
-          <div class="as-links"><a class="as-merge" href="${esc(mergeUrl())}" target="_blank" rel="noopener">辦公室翻身記</a><a class="as-lunch" href="${esc(lunchUrl())}" target="_blank" rel="noopener">午餐探險隊</a></div>
+          <div class="as-links">${gamesMenuHtml()}<a class="as-lunch" href="${esc(lunchUrl())}" target="_blank" rel="noopener">午餐探險隊</a></div>
           <form class="as-form"><input id="asInput" type="text" maxlength="500" autocomplete="off" placeholder="${S.tired?'明天再來找我':'問我案量、找案件…'}" ${S.tired||S.busy||S.farewell?'disabled':''}><button type="submit" class="as-send" aria-label="送出" ${S.tired||S.busy||S.farewell?'disabled':''}>${SVG_SEND}</button></form></section>`;
         S.msgs.forEach(m=>{m.fresh=false});
         const b=document.getElementById('asBody');if(b){if(sameSig)b.scrollTop=keepTop;/* 只是重畫（沒有新訊息）：留在原本的位置，不要被卷回去 */else if(b.scrollTo)b.scrollTo({top:b.scrollHeight,behavior:'smooth'});else b.scrollTop=b.scrollHeight}
@@ -5481,7 +5495,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       function openPanel(focus){S.open=true;S.enter=true;hideHello(0);markMet();if(S.tix&&S.tix.n){S.tixNote=S.tix;S.tix=null;api('officeMergeTicket',{op:'seen'},{quiet:true}).catch(()=>{})}render();if(focus)setTimeout(()=>document.getElementById('asInput')?.focus(),30)}
       function closePanel(){
         if(S.farewell)return;
-        S.farewell=true;render();
+        S.farewell=true;S.gamesOpen=false;render();
         setTimeout(()=>{S.farewell=false;S.open=false;lsSet(kClose(),tpDay());render()},1500);
       }
       async function load(){
@@ -5537,6 +5551,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       }
       function annRowFor(ver){const rows=state.annRows||[];return rows.find(r=>String(r['公告版本']||'').trim()===String(ver||'').trim())||annLatest()}
       function onClick(e){
+        if(S.gamesOpen&&!e.target.closest('.as-games-btn')){S.gamesOpen=false;const gm=e.target.closest('[data-as-game]');if(gm){setTimeout(render,0);return}render()}
         const cs=e.target.closest('[data-as-case]');if(cs){e.preventDefault();jumpToCase(cs.dataset.asCase);return}
         const a=e.target.closest('[data-as]');
         if(a){
@@ -5544,6 +5559,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
           if(k==='open'){openPanel(true);return}
           if(k==='close'){closePanel();return}
           if(k==='tix-ok'){S.tixNote=null;render();return}
+          if(k==='games'){S.gamesOpen=!S.gamesOpen;render();return}
           if(k==='usage'){showUsage();return}
           if(k==='ann-go'||k==='ann-ok'){
             const ann=S.ann;S.ann=null;
