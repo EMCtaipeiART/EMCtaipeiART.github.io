@@ -15,7 +15,7 @@ try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
 <link rel="stylesheet" href="tps.css?v=3">
-<link rel="stylesheet" href="tps-kart.css?v=5">
+<link rel="stylesheet" href="tps-kart.css?v=6">
 <script src="../assets/game-gold.js?v=1"></script>
 </head>
 <body>
@@ -24,6 +24,9 @@ try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark
 <div id="hud" hidden>
   <div id="xp"><i></i><b id="lv">Lv 1</b></div>
   <div id="hpbox"><em class="hpTag">HP</em><div class="bar"><i id="hpFill"></i><i id="shFill"></i><u></u></div><span id="hpText">120</span></div>
+  <div id="team" hidden></div>
+  <div id="highTag" hidden>居高臨下・傷害 +25%</div>
+  <div id="reviveTip" hidden><b>扶起隊友</b><span><i></i></span></div>
   <div id="clock"><span id="floorName">3F 開放式隔間</span><b id="time">46m</b><small id="goalTag">距離小魔王區</small></div>
   <div id="bossbar" hidden><span id="bossName">暴走影印機</span><div class="bar"><i id="bossFill"></i></div></div>
   <div id="quest" hidden><b id="questName"></b><span id="questText"></span><i id="questTime"></i></div>
@@ -62,6 +65,7 @@ try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark
       <button type="button" class="pri" id="go">開始上班</button>
       <button type="button" id="coopBtn">多人合作</button>
       <button type="button" id="shopBtn">椅子工坊 <span class="coin" id="menuCoins">0</span></button>
+      <button type="button" id="boardBtn">戰績榜</button>
       <button type="button" id="helpBtn">說明與音量</button>
       <button type="button" id="gfxBtn" title="切換畫質（會重新載入）">畫質：高</button>
     </div>
@@ -80,7 +84,7 @@ try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark
   <div class="card">
     <div class="head"><h2>多人合作闖關</h2><button type="button" class="x" id="coopX" aria-label="關閉"></button></div>
     <div id="coopIdle" class="coopBody">
-      <p>2～4 人一起從 3 樓打到大廳。大家一起穿過辦公室往前推進，有人走進戰區時，還在外面的隊友會被拉進來一起打。人越多，怪物越多、越硬，魔王血量也會提高；有人倒下，撐到下一層樓就會被救回來。</p>
+      <p>2～4 人一起從 3 樓打到大廳。大家一起穿過辦公室往前推進，有人走進戰區時，還在外面的隊友會被拉進來一起打。人越多，怪物越多、越硬，魔王血量也會提高；畫面左上會顯示隊友血條；有人倒下，站到他旁邊 3 秒就能扶起來（每人每層樓 2 次，用完要撐到下一層），全員倒下才算失敗。</p>
       <div class="row col"><button type="button" class="pri" id="coopQuick">快速配對</button><button type="button" id="coopCreate">建立房間（給朋友房號）</button></div>
       <div class="joinRow"><input id="coopInput" maxlength="6" placeholder="輸入 6 碼房號" autocomplete="off" autocapitalize="characters"><button type="button" id="coopJoin">加入</button></div>
     </div>
@@ -94,6 +98,15 @@ try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark
   </div>
 </div>
 
+<div class="over" id="board" hidden>
+  <div class="card">
+    <div class="head"><h2>戰績榜</h2><button type="button" class="x" id="boardX" aria-label="關閉"></button></div>
+    <div class="tabs" id="boardTabs"><button type="button" data-t="top" class="on">戰力排行</button><button type="button" data-t="online">線上玩家</button><button type="button" data-t="me">我的戰績</button></div>
+    <div id="boardBody" class="boardBody"></div>
+    <p class="muted" id="boardNote"></p>
+  </div>
+</div>
+
 <div class="over" id="help" hidden>
   <div class="card">
     <div class="head"><h2>說明與音量</h2><button type="button" class="x" id="helpX" aria-label="關閉"></button></div>
@@ -101,6 +114,8 @@ try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark
       <p><b>電腦</b>：WASD 移動、滑鼠轉向（先點一下畫面鎖定）、按住左鍵射擊、Space 跳、Shift 衝刺閃避、E 椅子技能、Q 大絕、F 切換自動射擊、Esc 暫停。</p>
       <p><b>手機</b>（建議橫拿）：左半邊拖曳移動、右半邊拖曳轉向；有怪在準心附近會自動瞄準開火。右下按鈕是跳、衝刺、椅子技能與大絕。</p>
       <p><b>玩法</b>：每層樓是一整層有隔間的辦公室，要一間一間往前推進：隔間牆上的自動門走近就會打開（開了就不再關），怪物也會找門繞過來；有些房間中間有長隔板，分成左右兩條路。沿路的紙箱打破有機會掉粉紅十字補包，走過去就回一點血。打倒的怪會掉綠色光球，撿滿經驗就升級三選一。走到中段的小魔王區，入口安全門會關上，打倒小魔王才開門；樓層盡頭是魔王區，打倒魔王後走進電梯到下一層，一共 3 層。畫面上方會顯示離下一個戰區還有幾公尺。</p>
+      <p><b>高低差</b>：有些房間有閣樓或夾層，從斜坡上去。站在高處打怪傷害 +25%，閣樓上也放了一定會掉補包的補給箱；但遠程怪有時也會躲在前方的閣樓上往下打。</p>
+      <p><b>戰績</b>：每局結束會列出每位玩家的傷害、擊倒、承傷、補血、扶起與貢獻，貢獻最高的是 MVP。大廳的「戰績榜」看得到戰力排行、現在線上的玩家，以及自己最近 10 局。</p>
       <p><b>支線</b>：路上會出現紙箱（打爛送一次升級）或紙團（撿完回血），都在前方的路上。</p>
       <p><b>跳躍</b>可以越過矮家具和地上的紙團攻擊。主武器的「火力加強」和「連射改裝」都升滿會進化。</p>
       <p><b>人物</b>會自動套用你登入的帳號（元宇宙的 3D 人物），只要選武器與椅子；被動與大絕跟著椅子走。</p>
@@ -133,12 +148,13 @@ try{var t=localStorage.getItem('designRequestThemeV1');if(t!=='light'&&t!=='dark
   <div class="card small">
     <div class="head"><h2 id="resTitle">下班了</h2></div>
     <div id="resBody" class="resBody"></div>
+    <div id="resStats" class="resStats"></div>
     <div class="row col"><button type="button" class="pri" id="again">再來一局</button><button type="button" id="toMenu">回選單</button></div>
   </div>
 </div>
 
 <div id="loading"><div><b>辦公室槍戰</b><span id="loadText">載入中…</span></div></div>
 <div id="fade"></div>
-<script type="module" src="tps/game.js?v=10"></script>
+<script type="module" src="tps/game.js?v=11"></script>
 </body>
 </html>

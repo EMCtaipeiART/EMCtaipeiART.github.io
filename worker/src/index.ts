@@ -234,14 +234,15 @@ async function handleMinigames(request: Request, env: Env): Promise<Response> {
     if (path === '/minigames/exp' && request.method === 'GET') return send(await (env.MINIGAME_BOARD.getByName('expedition', { locationHint: 'apac' }) as DurableObjectStub<MinigameBoard>).expGet());
     if (path === '/minigames/fps' && request.method === 'GET') return send(await (env.MINIGAME_BOARD.getByName('fps', { locationHint: 'apac' }) as DurableObjectStub<MinigameBoard>).fpsGet({ range: new URL(request.url).searchParams.get('range') }));
     if (path === '/minigames/kartsave' && request.method === 'GET') return send(await (env.MINIGAME_BOARD.getByName('fps', { locationHint: 'apac' }) as DurableObjectStub<MinigameBoard>).kartSaveTop());
+    if (path === '/minigames/chairsave' && request.method === 'GET') return send(await (env.MINIGAME_BOARD.getByName('fps', { locationHint: 'apac' }) as DurableObjectStub<MinigameBoard>).chairTop());
     if (path === '/minigames/fpssave' && request.method === 'GET') return send(await (env.MINIGAME_BOARD.getByName('fps', { locationHint: 'apac' }) as DurableObjectStub<MinigameBoard>).fpsSaveTop());
     if (path === '/minigames/top3') {
       if (request.method !== 'GET') return jsonResponse(request, env, { ok: false, error: 'method' }, 405);
       return send(await stub.top3({ range: new URL(request.url).searchParams.get('range') }));
     }
     if (path === '/minigames/fridge' && request.method === 'GET') { const q = new URL(request.url).searchParams; return send(await stub.fridge({ floor: q.get('floor'), since: q.get('since') })); }
-    if ((path === '/minigames/exp' || path === '/minigames/fps' || path === '/minigames/fpssave' || path === '/minigames/kartsave') && request.method !== 'POST') return jsonResponse(request, env, { ok: false, error: 'method' }, 405);
-    if (path !== '/minigames/exp' && path !== '/minigames/fps' && path !== '/minigames/fpssave' && path !== '/minigames/kartsave' && path !== '/minigames/run' && path !== '/minigames/fridge' && path !== '/minigames/submit') return jsonResponse(request, env, { ok: false, error: 'not-found' }, 404);
+    if ((path === '/minigames/exp' || path === '/minigames/fps' || path === '/minigames/fpssave' || path === '/minigames/kartsave' || path === '/minigames/chairsave') && request.method !== 'POST') return jsonResponse(request, env, { ok: false, error: 'method' }, 405);
+    if (path !== '/minigames/exp' && path !== '/minigames/fps' && path !== '/minigames/fpssave' && path !== '/minigames/kartsave' && path !== '/minigames/chairsave' && path !== '/minigames/run' && path !== '/minigames/fridge' && path !== '/minigames/submit') return jsonResponse(request, env, { ok: false, error: 'not-found' }, 404);
     if (request.method !== 'POST') return jsonResponse(request, env, { ok: false, error: 'method' }, 405);
     if ((Number(request.headers.get('Content-Length')) || 0) > MINIGAME_MAX_BODY) return jsonResponse(request, env, { ok: false, error: 'too-large' }, 413);
     const raw = await request.text();
@@ -266,6 +267,15 @@ async function handleMinigames(request: Request, env: Env): Promise<Response> {
         account = await coord.minigameViewer(body.token);
       }
       return send(await (env.MINIGAME_BOARD.getByName('fps', { locationHint: 'apac' }) as DurableObjectStub<MinigameBoard>).kartSaveSync({ account, save: body.save }));
+    }
+    if (path === '/minigames/chairsave') {
+      // 椅戰到底：大廳戰績與線上名單。只有驗證出登入帳號才寫入；沒登入只回公開排行
+      let account = '';
+      if (typeof body.token === 'string' && body.token) {
+        const coord = env.DATABASE_COORDINATOR.getByName('primary', { locationHint: 'apac' }) as DurableObjectStub<DatabaseCoordinator>;
+        account = await coord.minigameViewer(body.token);
+      }
+      return send(await (env.MINIGAME_BOARD.getByName('fps', { locationHint: 'apac' }) as DurableObjectStub<MinigameBoard>).chairSync({ account, prof: body.prof, run: body.run, state: body.state }));
     }
     if (path === '/minigames/fpssave') {
       // 辦公室槍戰（打怪版）的帳號紀錄：只有驗證出登入帳號才讀寫

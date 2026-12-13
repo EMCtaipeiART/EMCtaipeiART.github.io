@@ -31,6 +31,17 @@ export type FpsSave = {
   sl?: { e: string; s: string; q: string }; sk: Record<string, number>; tal: Record<string, number>;
   ch: number; t: number; best: number; kills: number; d?: { day: string; k: number; c: number; b: number; got: number }; at: number; face?: string;
 };
+/** 椅戰到底的公開戰績（大廳排行與線上名單用）；數值只檢查範圍 */
+export type ChairProf = { rank: number; chair: string; weapon: string; power: number; runs: number; wins: number; best: number; kills: number; mvp: number; dmgBest: number; ot: number; lastRun: number; hist: { at: number; win: number; fl: number; dmg: number; k: number; mvp: number; n: number; s: number }[] };
+export function cleanChairProf(raw: unknown, prev: ChairProf | null = null): ChairProf {
+  const r = bag(raw), id = (v: unknown, d: string) => typeof v === 'string' && /^[a-z]{2,12}$/.test(v) ? v : d;
+  const hist = (Array.isArray(r.hist) ? r.hist : prev?.hist || []).slice(0, 10).map((h: any) => ({ at: whole(h?.at, 1e15), win: h?.win ? 1 : 0, fl: whole(h?.fl, 3), dmg: whole(h?.dmg, 1e8), k: whole(h?.k, 1e5), mvp: h?.mvp ? 1 : 0, n: Math.max(1, whole(h?.n, 4)), s: whole(h?.s, 7200) }));
+  return {
+    rank: Math.max(1, whole(r.rank, 60)), chair: id(r.chair, 'std'), weapon: id(r.weapon, 'stapler'), power: whole(r.power, 1e6),
+    runs: whole(r.runs, 1e6), wins: whole(r.wins, 1e6), best: whole(r.best, 3), kills: whole(r.kills, 1e9), ot: whole(r.ot, 99),
+    mvp: Math.max(whole(r.mvp, 1e6), prev?.mvp || 0), dmgBest: Math.max(whole(r.dmgBest, 1e8), prev?.dmgBest || 0), lastRun: whole(r.lastRun ?? prev?.lastRun, 1e15), hist: prev && !Array.isArray(r.hist) ? prev.hist : hist,
+  };
+}
 /** 大廳：幾分鐘內回報過算在線上；名單最多幾個人 */
 export const FPS_LOBBY = { onlineMs: 150_000, size: 50 };
 const FPS_ROOM = /^(?!MQ)[A-Z0-9]{6}$/;
@@ -98,6 +109,7 @@ export class MinigameBoard extends DurableObject<Env> {
       sql.exec(`CREATE INDEX IF NOT EXISTS idx_fps_scores ON fps_scores(nick, at)`);
       sql.exec(`CREATE TABLE IF NOT EXISTS fps_save (account TEXT PRIMARY KEY, data TEXT NOT NULL, best INTEGER NOT NULL, kills INTEGER NOT NULL, at INTEGER NOT NULL)`);
       sql.exec(`CREATE TABLE IF NOT EXISTS kart_save (account TEXT PRIMARY KEY, data TEXT NOT NULL, power INTEGER NOT NULL, at INTEGER NOT NULL)`);
+      sql.exec(`CREATE TABLE IF NOT EXISTS chair_prof (account TEXT PRIMARY KEY, data TEXT NOT NULL, power INTEGER NOT NULL, at INTEGER NOT NULL, state TEXT NOT NULL DEFAULT '')`);
       sql.exec(`CREATE TABLE IF NOT EXISTS fps_seen (account TEXT PRIMARY KEY, at INTEGER NOT NULL, room TEXT NOT NULL)`);
       sql.exec(`CREATE TABLE IF NOT EXISTS fridge_stock (slot TEXT PRIMARY KEY, qty INTEGER NOT NULL)`);
       sql.exec(`CREATE TABLE IF NOT EXISTS fridge_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)`);
@@ -210,6 +222,34 @@ export class MinigameBoard extends DurableObject<Env> {
     return this.all<{ account: string; data: string }>('SELECT account, data FROM kart_save ORDER BY power DESC, at ASC LIMIT 200').flatMap(r => { try { const s = cleanKartSave(JSON.parse(r.data)); return s.st.races > 0 || kartPower(s) > 100 ? [{ nick: r.account, best: s.st.best, power: kartPower(s), races: s.st.races, wins: s.st.wins, earned: s.st.earned, last: s.hist[0] || null, who: s.who, skin: s.skin, chair: s.chair, up: [s.up.spd, s.up.acc, s.up.grip, s.up.ram, s.up.arm] }] : []; } catch { return []; } })
       .sort((a, b) => b.best - a.best || b.power - a.power).slice(0, 30).map((r, i) => ({ rank: i + 1, ...r }));
   }
+  // ───────── 椅戰到底（3D 槍戰）：大廳戰績表與線上玩家戰力。只收登入帳號；只做格式與頻率限制，不重放遊戲過程 ─────────
+  chairSync(req: { account?: unknown; prof?: unknown; run?: unknown; state?: unknown }): Reply {
+    const nick = cleanNick(req.account);
+    if (!nick || nick === '未登入') return reply(200, { ok: true, login: false, ...this.chairBoards(false) });
+    const now = this.clock(), old = this.one<{ data: string }>('SELECT data FROM chair_prof WHERE account = ?', nick);
+    let prev: ChairProf | null = null; try { prev = old ? cleanChairProf(JSON.parse(old.data)) : null; } catch { prev = null; }
+    const prof = cleanChairProf(req.prof, prev);
+    const run = bag(req.run);
+    if (req.run && (!prev || now - (prev.lastRun || 0) > 20_000)) {   // 一局結束才送；太密的忽略
+      const r = { at: now, win: run.win ? 1 : 0, fl: whole(run.fl, 3), dmg: whole(run.dmg, 1e8), k: whole(run.k, 1e5), mvp: run.mvp ? 1 : 0, n: Math.max(1, whole(run.n, 4)), s: whole(run.s, 7200) };
+      prof.hist = [r, ...prof.hist].slice(0, 10); prof.lastRun = now;
+      prof.dmgBest = Math.max(prof.dmgBest, r.dmg); if (r.mvp && r.n > 1) prof.mvp++;
+    }
+    const state = req.state === 'play' ? 'play' : req.state === 'bye' ? 'bye' : 'lobby';
+    this.sql().exec('INSERT OR REPLACE INTO chair_prof (account, data, power, at, state) VALUES (?, ?, ?, ?, ?)', nick, JSON.stringify(prof), prof.power, state === 'bye' ? now - FPS_LOBBY.onlineMs - 1 : now, state);
+    return reply(200, { ok: true, login: true, nick, prof, ...this.chairBoards(true) });
+  }
+  private chairBoards(withOnline: boolean) {
+    const rows = this.all<{ account: string; data: string; at: number; state: string }>('SELECT account, data, at, state FROM chair_prof ORDER BY power DESC, at ASC LIMIT 200');
+    const list = rows.flatMap(r => { try { return [{ nick: r.account, p: cleanChairProf(JSON.parse(r.data)), at: r.at, state: r.state }]; } catch { return []; } });
+    const pub = (x: typeof list[number]) => ({ nick: x.nick, power: x.p.power, rank: x.p.rank, chair: x.p.chair, weapon: x.p.weapon, runs: x.p.runs, wins: x.p.wins, best: x.p.best, kills: x.p.kills, mvp: x.p.mvp, dmgBest: x.p.dmgBest });
+    const top = list.slice(0, 30).map((x, i) => ({ pos: i + 1, ...pub(x) }));
+    const now = this.clock();
+    const online = withOnline ? list.filter(x => now - x.at < FPS_LOBBY.onlineMs && x.state !== 'bye').map(x => ({ ...pub(x), state: x.state === 'play' ? 'play' : 'lobby' })) : [];
+    return { top, online };
+  }
+  chairTop(): Reply { return reply(200, { ok: true, ...this.chairBoards(false) }); }
+
   kartSaveTop(): Reply { return reply(200, { ok: true, top: this.kartTop() }); }
   fpsSaveTop(): Reply {
     return reply(200, { ok: true, top: this.fpsPlayers(false) });
