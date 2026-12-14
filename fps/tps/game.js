@@ -11,7 +11,7 @@ import * as C from './config.js?v=6';
 import { createFurn, createChair, createCrate, createLitter, createTurret, createDrone, createStaple, createElevator } from './furniture-mobs.js';
 import { buildFloor, collide, blocked, outside } from './world.js?v=11';
 import { createPerson } from './people.js?v=6';
-import { createStore, myModel } from './save.js?v=7';
+import { createStore, myModel } from './save.js?v=8';
 import { createUI } from './ui.js?v=9';
 import { createGfx } from './gfx.js?v=2';
 import { GFX_LEVELS, GFX_NAMES, gfxLevel, setGfxLevel } from './gfx-level.js';

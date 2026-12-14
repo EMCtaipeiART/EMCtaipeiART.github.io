@@ -70,10 +70,32 @@ export function mergeSave(local, remote) {
 export function cloudPart(sv) { const { coins, gold, ...rest } = cleanSave(sv); return rest; }
 
 const safeStorage = () => { try { return globalThis.localStorage; } catch (e) { return null; } };
-export function createStore(storage = safeStorage()) {
-  const who = (typeof location !== 'undefined' && whoAmI()) || '_guest', KEY = 'emcChairSaveV1:' + who;
+const PREFIX = 'emcChairSaveV1:';
+/** 這個登入者在這台裝置上可能用過的存檔名字（元宇宙交接名、顯示名稱、帳號、信箱前綴），存檔鍵會因進入方式不同而不同 */
+export function myAliases(who = whoAmI()) {
+  if (!who) return [];
+  const h = handoff();
+  return [...new Set([who, h?.name, h?.user, String(h?.email || '').split('@')[0], get('designRequestEditorDisplayName'), get('designRequestEditorUser')].map(clean).filter(Boolean))];
+}
+const readKey = (storage, k) => { try { const v = storage?.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } };
+/**
+ * @param aliases 同一個人的其他存檔名字。登入時會把這些名字與未登入（_guest）時在這台裝置玩的進度一併認領、合併進來，
+ *   這樣舊的本機紀錄才會跟著上傳雲端（只增不減，遊戲幣仍以目前這份為準）。未登入紀錄認領後刪除，避免被第二個帳號重複認領。
+ */
+export function createStore(storage = safeStorage(), who = (typeof location !== 'undefined' && whoAmI()) || '_guest', aliases = who === '_guest' ? [] : myAliases(who)) {
+  const KEY = PREFIX + who;
   let save; try { save = cleanSave(JSON.parse(storage?.getItem(KEY) || 'null')); } catch (e) { save = newSave(); }
   const write = () => { try { storage?.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
+  if (who !== '_guest') {
+    let claimed = false;
+    for (const name of [...aliases, '_guest']) {
+      if (!name || name === who) continue;
+      const old = readKey(storage, PREFIX + name); if (!old) continue;
+      save = mergeSave(save, cloudPart(old)); claimed = true;
+      if (name === '_guest') try { storage?.removeItem?.(PREFIX + '_guest'); } catch (e) {}
+    }
+    if (claimed) write();
+  }
   return {
     who, get: () => save,
     set(next) { save = cleanSave({ ...next, at: Math.max(Date.now(), save.at + 1) }); write(); return save; },

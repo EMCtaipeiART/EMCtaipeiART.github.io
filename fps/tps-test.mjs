@@ -118,4 +118,19 @@ t('跨裝置存檔合併：舊裝置不會蓋掉新進度，遊戲幣留本機',
   assert.equal(s.merge(cloudPart(pc)), true); assert.equal(s.get().exp, 5000);
   assert.equal(s.merge(cloudPart(pc)), false);
 });
+t('登入後認領這台裝置的舊紀錄（未登入、其他名字）並刪掉未登入那份', () => {
+  const mem = new Map(), st = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) };
+  mem.set('emcChairSaveV1:_guest', JSON.stringify(cleanSave({ at: 10, exp: 800, kills: 50, chairs: ['std', 'sofa'], coins: 77 })));
+  mem.set('emcChairSaveV1:machi', JSON.stringify(cleanSave({ at: 20, exp: 9000, best: 4, runs: 30, up: { seat: 5 }, weapons: ['stapler', 'laser'] })));
+  mem.set('emcChairSaveV1:別人', JSON.stringify(cleanSave({ exp: 99999 })));
+  mem.set('emcChairSaveV1:Machi', JSON.stringify(cleanSave({ at: 5, exp: 100, coins: 12 })));
+  const s = createStore(st, 'Machi', ['Machi', 'machi']);
+  assert.equal(s.get().exp, 9000); assert.equal(s.get().best, 4); assert.equal(s.get().kills, 50); assert.equal(s.get().up.seat, 5);
+  assert.deepEqual([...s.get().chairs].sort(), ['sofa', 'std']); assert.ok(s.get().weapons.includes('laser'));
+  assert.equal(s.get().coins, 12, '遊戲幣只留目前帳號那份');
+  assert.ok(!mem.has('emcChairSaveV1:_guest'), '未登入紀錄只被認領一次'); assert.ok(mem.has('emcChairSaveV1:machi'));
+  assert.equal(JSON.parse(mem.get('emcChairSaveV1:Machi')).exp, 9000, '合併結果有寫回');
+  assert.equal(s.cloud().exp, 9000, '下次同步會把舊紀錄送上雲端');
+  const g = createStore(st, '_guest'); assert.equal(g.get().exp, 0, '未登入不會去讀別人的存檔');
+});
 console.log(`\n${n} 項通過`);
