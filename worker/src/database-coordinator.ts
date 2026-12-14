@@ -4502,6 +4502,29 @@ export class DatabaseCoordinator extends DurableObject<Env> {
 
   /** 用「寄件信箱」（後台設定的專用 Gmail 帳號，需先在系統內連接 Gmail）寄信；沒設定就略過，不影響競標。 */
   private async auctionSendMail(to: string, subject: string, bodyHtml: string): Promise<string> {
+    // 與團購站（shop@emc-art.com）同一套：有 BREVO_API_KEY 走 Brevo、有 RESEND_API_KEY 走 Resend，寄件人預設 welfare@emc-art.com（可用 AUCTION_MAIL_FROM 覆寫）
+    const mailEnv = this.env as unknown as { BREVO_API_KEY?: string; RESEND_API_KEY?: string; AUCTION_MAIL_FROM?: string };
+    const fromText = text(mailEnv.AUCTION_MAIL_FROM) || 'EMC 福利品競標 <welfare@emc-art.com>';
+    const fromMatch = /^(.*?)\s*<([^>]+)>\s*$/.exec(fromText);
+    const fromAddr = fromMatch ? fromMatch[2] : fromText, fromName = fromMatch ? fromMatch[1].replace(/^"|"$/g, '') : '';
+    try {
+      if (mailEnv.BREVO_API_KEY) {
+        const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+          method: 'POST', headers: { 'api-key': mailEnv.BREVO_API_KEY, 'content-type': 'application/json', accept: 'application/json' },
+          body: JSON.stringify({ sender: fromName ? { name: fromName, email: fromAddr } : { email: fromAddr }, to: [{ email: to }], subject, htmlContent: bodyHtml })
+        });
+        if (!r.ok) { console.error('auction brevo error', r.status, await r.text()); return 'failed'; }
+        return 'sent';
+      }
+      if (mailEnv.RESEND_API_KEY) {
+        const r = await fetch('https://api.resend.com/emails', {
+          method: 'POST', headers: { authorization: `Bearer ${mailEnv.RESEND_API_KEY}`, 'content-type': 'application/json' },
+          body: JSON.stringify({ from: fromText, to: [to], subject, html: bodyHtml })
+        });
+        if (!r.ok) { console.error('auction resend error', r.status, await r.text()); return 'failed'; }
+        return 'sent';
+      }
+    } catch (error) { console.error('auction mail exception', String(error)); return 'failed'; }
     const account = text(await this.ctx.storage.get<string>('auctionMailAccount'));
     if (!account) return 'skipped';
     try {

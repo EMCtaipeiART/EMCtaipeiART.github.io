@@ -5830,3 +5830,7 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 - 寄信：沿用系統既有的 Gmail 寄信機制。需要一個專用信箱（例如 emc.welfare@gmail.com）：在設計需求系統建立該信箱的帳號、登入後於「發信」連接 Gmail，再到後台「寄信設定」填入該信箱（DO storage `auctionMailAccount`）。沒設定時競標照常，只是不寄信。**我無法替你建立信箱，這步要你本人做。**
 - 程式：`worker/src/auction.ts`（規則與資料表）、`database-coordinator.ts` 的 `auctionAction`（action 都以 `auction` 開頭，migration 27）、`index.ts` Cron、`coinAppendLocked`（同一把鎖寫帳本與競標資料）；前台 `auction/`；測試 `worker/test/auction.test.ts`。
 - 需要部署 Worker 才會生效（推 `main` 自動部署）。
+
+## 2026-12-14 福利品競標改用 welfare@emc-art.com 寄信（與團購站同一套）
+- 競標通知信優先走 Brevo／Resend（Worker secret `BREVO_API_KEY` 或 `RESEND_API_KEY`，寄件人預設 `EMC 福利品競標 <welfare@emc-art.com>`，可用變數 `AUCTION_MAIL_FROM` 覆寫）；兩者都沒有才退回後台設定的 Gmail 帳號；都沒有就不寄信（競標照常）。
+- 設定 secret：`cd worker && pnpm exec cf workers secrets update BREVO_API_KEY --worker machi-design-api`（金鑰同團購站那把），由使用者在有 Cloudflare 登入的電腦執行。
