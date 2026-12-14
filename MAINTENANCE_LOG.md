@@ -5846,3 +5846,7 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 
 ## 2026-12-14 福利品：寄件人名稱改為「EMC 福利品」、移除左側欄「首頁」
 - 通知信寄件人 `EMC 福利品 <welfare@emc-art.com>`、信末改「EMC 福利品系統」；福利品前後台左側欄移除「首頁」（左上角 logo 仍可回首頁）。
+
+## 2026-12-14 福利品：可上傳照片、後台網址改成不易猜的路徑
+- 後台新增／編輯福利品時可直接上傳照片：瀏覽器先縮到最長邊 1200px、轉 JPEG（約數百 KB），存在 Worker 的 Durable Object SQL（`auction_images`，migration 29），品項的圖片欄記成 `img:<UUID>`；前台用 `GET /api/auction-image?id=…`（公開、隨機 UUID、長快取）顯示。仍接受舊的 https 圖片網址。
+- 後台頁面從 `auction/admin.html` 改名為 `auction/mgr-aea92b210925.html`（程式檔同名 .js），舊網址已不存在。注意這只是「不容易被猜到」，真正的保護仍是後端的管理者權限檢查；前台左側欄的「後台」連結只有管理者看得到。

@@ -361,6 +361,12 @@ export default {
     }
     if (!['GET', 'POST', 'PATCH', 'DELETE'].includes(request.method)) return jsonResponse(request, env, { ok: false, error: 'Method Not Allowed' }, 405);
     if (new URL(request.url).pathname.startsWith('/minigames/')) return handleMinigames(request, env);
+    if (request.method === 'GET' && new URL(request.url).pathname === '/api/auction-image') {
+      const stub = env.DATABASE_COORDINATOR.getByName('primary', { locationHint: 'apac' }) as DurableObjectStub<DatabaseCoordinator>;
+      const image = await stub.auctionImageGet(text(new URL(request.url).searchParams.get('id')));
+      if (!image) return new Response('Not found', { status: 404 });
+      return new Response(image.data, { headers: { 'Content-Type': image.mime, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' } });
+    }
     try { return await handleApi(request, env); }
     catch (error) {
       console.error(JSON.stringify({ event: 'request-error', message: error instanceof Error ? error.message : String(error) }));

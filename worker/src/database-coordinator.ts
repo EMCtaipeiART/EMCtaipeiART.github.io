@@ -25,7 +25,7 @@ import {
 } from './model';
 import { commitGitHubDatabase, loadGitHubDatabase, loadGitHubDatabaseAtCommit, loadGitHubDataFile, appendAuditFile, loadAuditFile, loadBackupFile, saveBackupFile } from './github-store';
 import { auditActor, diffAudit, maskRecipients, type AuditEntry } from './audit';
-import { AUCTION_DEFAULTS, auctionGetItem, monthlyUsed, redeemNow, ensureAuctionV2, cancelAuction, cancelOrder, cleanAuctionInput, endAuctionNow, ensureAuctionTables, extendOrder, placeBid, publicItem, publicOrder, redeemOrder, resendOrderMail, sweepAuctions, type AuctionCtx, type AuctionItem, type AuctionOrder } from './auction';
+import { saveAuctionImage, AUCTION_DEFAULTS, auctionGetItem, monthlyUsed, redeemNow, ensureAuctionV2, cancelAuction, cancelOrder, cleanAuctionInput, endAuctionNow, ensureAuctionTables, extendOrder, placeBid, publicItem, publicOrder, redeemOrder, resendOrderMail, sweepAuctions, type AuctionCtx, type AuctionItem, type AuctionOrder } from './auction';
 import { DUTY_ATTENDEES, DUTY_ERIC_EMAIL, DUTY_ROOM_EMAIL, dutyEventBody, dutyMeetings, dutyMonthKey, dutyOf, isDutyName, type DutyMeeting, type DutyOverrides } from './duty';
 import { syncGold, goldFor, goldResult, goldWalletKey, grantGold, readWallet, type GameGoldResult, type GameGoldWallet } from './game-gold';
 import { addMouseTossMatch, buyTossItem, equipTossItems, MOUSE_TOSS_KEY, mouseTossRows, readBag, tossBagKey, TOSS_LOAD_MAX, TOSS_PRICES, useTossItem, type MouseTossBoard, type TossBag } from './mouse-toss';
@@ -2186,6 +2186,12 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         this.ctx.storage.transactionSync(() => {
           ensureAuctionV2(this.ctx.storage.sql);   // 福利品兌換制（每人每月 N 次）
           this.ctx.storage.sql.exec('INSERT INTO _sql_schema_migrations(version, applied_at) VALUES (?, ?)', 28, new Date().toISOString());
+        });
+      }
+      if (!applied.has(29)) {
+        this.ctx.storage.transactionSync(() => {
+          ensureAuctionTables(this.ctx.storage.sql);   // 福利品照片上傳（auction_images）
+          this.ctx.storage.sql.exec('INSERT INTO _sql_schema_migrations(version, applied_at) VALUES (?, ?)', 29, new Date().toISOString());
         });
       }
     });
@@ -4544,6 +4550,13 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     }
   }
 
+  /** 福利品照片（公開讀取，id 是隨機 UUID）。 */
+  async auctionImageGet(id: string): Promise<{ mime: string; data: ArrayBuffer } | null> {
+    if (!/^[0-9a-f-]{36}$/.test(id)) return null;
+    const row = this.ctx.storage.sql.exec<{ mime: string; data: ArrayBuffer }>('SELECT mime, data FROM auction_images WHERE id = ?', id).toArray()[0];
+    return row ? { mime: row.mime, data: row.data } : null;
+  }
+
   /** Cron 每分鐘呼叫：到時間的競標自動結標（得標、寄兌換碼）。 */
   async runAuctionSweep(): Promise<{ ended: number }> {
     return this.serialized(() => sweepAuctions(this.auctionCtx(), Date.now()));
@@ -4627,6 +4640,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         }
         return { ok: true, action, id: itemId, status };
       }
+      if (action === 'auctionImageUpload') return { ok: true, action, image: saveAuctionImage(sql, text(payload.dataUrl), current.account, now) };
       if (action === 'auctionAdminCancel') { await cancelAuction(ctx, text(payload.id), current.account, now); return { ok: true, action }; }
       if (action === 'auctionAdminEndNow') { const order = await endAuctionNow(ctx, text(payload.id), now); return { ok: true, action, won: Boolean(order) }; }
       if (action === 'auctionAdminDelete') {

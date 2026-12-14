@@ -49,7 +49,7 @@ export function cleanAuctionInput(payload: Record<string, unknown>): Pick<Auctio
   const mode: 'bid' | 'redeem' = payload.mode === 'redeem' ? 'redeem' : 'bid';
   const image0 = text(payload.image).slice(0, 400);
   if (mode === 'redeem') {
-    if (image0 && !/^https:\/\/[^\s'"()<>\\]+$|^(?:\.{0,2}\/)?[\w./-]+$/.test(image0)) throw new Error('圖片請填 https 網址或站內路徑');
+    if (image0 && !/^https:\/\/[^\s'"()<>\\]+$|^(?:\.{0,2}\/)?[\w./-]+$|^img:[0-9a-f-]{36}$/.test(image0)) throw new Error('圖片格式不正確');
     return {
       mode, title, description: text(payload.description).slice(0, 1000), image: image0, category: text(payload.category).slice(0, 20),
       stock: int(payload.stock, AUCTION_DEFAULTS.stock, '可兌換數量', 0, 9999), cost: int(payload.cost, AUCTION_DEFAULTS.cost, '兌換所需點數', 0, AUCTION_MAX_POINTS),
@@ -62,7 +62,7 @@ export function cleanAuctionInput(payload: Record<string, unknown>): Pick<Auctio
   const cap = int(payload.cap, AUCTION_DEFAULTS.cap, '封頂價', startPrice, AUCTION_MAX_POINTS);
   if ((cap - startPrice) % step !== 0) throw new Error('封頂價必須等於「起標價 + 加價的整數倍」，否則出價階梯對不上');
   const image = text(payload.image).slice(0, 400);
-  if (image && !/^https:\/\/[^\s'"()<>\\]+$|^(?:\.{0,2}\/)?[\w./-]+$/.test(image)) throw new Error('圖片請填 https 網址或站內路徑');
+  if (image && !/^https:\/\/[^\s'"()<>\\]+$|^(?:\.{0,2}\/)?[\w./-]+$|^img:[0-9a-f-]{36}$/.test(image)) throw new Error('圖片格式不正確');
   return {
     mode, stock: 0, cost: 0, title, description: text(payload.description).slice(0, 1000), image, category: text(payload.category).slice(0, 20),
     start_price: startPrice, step, cap, duration_h: int(payload.durationH, AUCTION_DEFAULTS.durationH, '競標時數', 1, 24 * 30),
@@ -92,6 +92,20 @@ export function ensureAuctionTables(sql: SqlStorage): void {
     status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, redeem_until INTEGER NOT NULL, redeemed_at INTEGER NOT NULL DEFAULT 0,
     redeemed_by TEXT NOT NULL DEFAULT '', mail_status TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '')`);
   ensureAuctionV2(sql);
+  sql.exec('CREATE TABLE IF NOT EXISTS auction_images (id TEXT PRIMARY KEY, mime TEXT NOT NULL, data BLOB NOT NULL, at INTEGER NOT NULL, by TEXT NOT NULL DEFAULT \'\')');
+}
+
+/** 上傳的福利品照片（前端已縮到最長邊 1200px 的 JPEG／WebP）；存在 DO 的 SQL 裡，用 img:<id> 當品項的圖片。 */
+export function saveAuctionImage(sql: SqlStorage, dataUrl: string, by: string, now: number): string {
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+  if (!m) throw new Error('只支援 JPG、PNG、WebP 圖片');
+  const bin = atob(m[2]);
+  if (bin.length > 900_000) throw new Error('圖片太大（壓縮後需小於 900KB），請換一張或縮小');
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+  const id = crypto.randomUUID();
+  sql.exec('INSERT INTO auction_images(id, mime, data, at, by) VALUES (?, ?, ?, ?, ?)', id, m[1], bytes.buffer, now, by);
+  return `img:${id}`;
 }
 
 const topBid = (ctx: AuctionCtx, itemId: string): AuctionBid | undefined =>

@@ -1,5 +1,5 @@
 (()=>{
-  const {esc,api,fmt,when,left,toast,token}=AU;
+  const {img,esc,api,fmt,when,left,toast,token}=AU;
   let data=null,mine=null,tab='all';
   const $=id=>document.getElementById(id);
   const GIFT='<svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1.5S10 8 12 8zm0 0c2-4 6-4 6-1.5S14 8 12 8z"/></svg>';
@@ -20,7 +20,7 @@
   function redeemCard(it){
     const out=it.phase==='soldout'||it.status==='ended',noQuota=data.quota.used>=data.quota.limit;
     const dis=out||!data.wallet||noQuota;
-    return `<div class="card ${out?'dim':''}"><div class="pic" style="${it.image?`background-image:url('${esc(it.image)}')`:''}">${it.image?'':GIFT}<span class="tag">兌換</span></div>
+    return `<div class="card ${out?'dim':''}"><div class="pic" style="${it.image?`background-image:url('${esc(img(it.image))}')`:''}">${it.image?'':GIFT}<span class="tag">兌換</span></div>
     <div class="body"><h3>${esc(it.title)}</h3><div class="desc">${esc(it.description)}</div>
     <div class="price"><b>${it.cost?fmt(it.cost):'免費'}</b><span>${it.cost?'點／次':''}</span></div>
     <div class="meta"><span>${out?'<span class="badge gray">已兌完</span>':`剩餘 <b>${it.stock}</b> 份`}</span>${it.category?`<span class="badge">${esc(it.category)}</span>`:''}</div>
@@ -32,7 +32,7 @@
     const ladder=Array.from({length:Math.min(steps,12)},(_,i)=>`<i class="${i<cur?'on':''}"></i>`).join('');
     const state=it.status==='ended'?(it.winner?`<span class="badge amber">已得標：${esc(it.winner)}</span>`:'<span class="badge gray">流標</span>'):it.phase==='upcoming'?'<span class="badge blue">即將開始</span>':it.iAmLeader?'<span class="badge">你是最高出價者</span>':it.bidCount?'<span class="badge amber">有人出價</span>':'<span class="badge gray">尚無人出價</span>';
     const btn=open?`<button class="btn pri block" data-bid="${esc(it.id)}" ${data.wallet&&!it.iAmLeader?'':'disabled'}>${it.iAmLeader?'目前最高價':`出價 ${fmt(it.nextBid)} 點${it.nextBid>=it.cap?'（直接得標）':''}`}</button>`:'';
-    return `<div class="card ${it.iAmLeader?'lead':''} ${it.status==='ended'?'dim':''}"><div class="pic" style="${it.image?`background-image:url('${esc(it.image)}')`:''}">${it.image?'':GIFT}<span class="tag bid">競標</span></div>
+    return `<div class="card ${it.iAmLeader?'lead':''} ${it.status==='ended'?'dim':''}"><div class="pic" style="${it.image?`background-image:url('${esc(img(it.image))}')`:''}">${it.image?'':GIFT}<span class="tag bid">競標</span></div>
     <div class="body"><h3>${esc(it.title)}</h3><div class="desc">${esc(it.description)}</div>
     <div class="price"><b>${fmt(it.current||it.startPrice)}</b><span>點｜${it.current?'目前最高':'起標'}・封頂 ${fmt(it.cap)}</span></div><div class="ladder">${ladder}</div>
     <div class="meta"><span>${state}</span><span data-end="${it.endAt}" data-start="${it.startAt}">${it.status==='live'?'':'結束於 '+when(it.endAt)}</span></div>${it.redeemNote?`<div class="meta">領取：${esc(it.redeemNote)}</div>`:''}${btn}</div></div>`;

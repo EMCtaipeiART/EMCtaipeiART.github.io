@@ -15,5 +15,6 @@
   const setTheme=()=>{let t='light';try{t=localStorage.getItem('designRequestThemeV1')==='dark'?'dark':'light'}catch(e){}document.documentElement.dataset.theme=t};
   setTheme();addEventListener('storage',setTheme);addEventListener('message',e=>{if(e.data&&e.data.type==='pixelOfficeTheme')setTheme()});
   const toast=(msg,bad)=>{const t=document.createElement('div');t.className='toast'+(bad?' bad':'');t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),3600)};
-  window.AU={API,esc,token,api,fmt,when,left,toast};
+  const img=v=>v&&v.startsWith('img:')?API+'-image?id='+encodeURIComponent(v.slice(4)):v||'';
+  window.AU={img,API,esc,token,api,fmt,when,left,toast};
 })();

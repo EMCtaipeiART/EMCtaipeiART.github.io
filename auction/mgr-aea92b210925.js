@@ -1,5 +1,5 @@
 (()=>{
-  const {esc,api,fmt,when,toast,token}=AU;
+  const {img,esc,api,fmt,when,toast,token}=AU;
   const $=id=>document.getElementById(id);
   let d=null,tab='items',editing=null,newMode='redeem',bidsOf=null;
   const STATUS={draft:['草稿','gray'],live:['上架中','green'],ended:['已結束','gray'],cancelled:['已取消','red']};
@@ -16,7 +16,9 @@
     return `<div class="panel"><h2>${it?'編輯':'新增'}福利品${lock?'（已有人出價，價格與時間鎖定）':''}</h2><form class="pad form" id="f">
     <label>類型<select name="mode" id="modeSel" ${it?'disabled':''}><option value="redeem" ${mode==='redeem'?'selected':''}>兌換制（每人每月 ${d.monthlyLimit} 次，先到先得）</option><option value="bid" ${mode==='bid'?'selected':''}>競標制（用平台幣出價）</option></select></label>
     ${field('title','品名',x.title,'text','required maxlength=60')}${field('category','分類（選填）',x.category,'text','maxlength=20')}
-    ${field('image','圖片網址（https 或站內路徑，選填）',x.image,'text')}
+    <div class="wide"><span style="font-size:13px;font-weight:500;color:var(--ink2)">照片</span>
+    <div class="upl"><div class="thumb" id="thumb" style="${x.image?`background-image:url('${esc(img(x.image))}')`:''}">${x.image?'':'尚未上傳'}</div>
+    <div style="display:flex;flex-direction:column;gap:8px"><input type="hidden" name="image" id="imgVal" value="${esc(x.image||'')}"><div style="display:flex;gap:8px;flex-wrap:wrap"><label class="btn" style="cursor:pointer">選擇照片<input type="file" id="imgFile" accept="image/*" hidden></label><button class="btn" type="button" id="imgClear">移除</button></div><small id="imgMsg">JPG／PNG／WebP，會自動壓縮</small></div></div></div>
     <label class="wide">說明<textarea name="description" maxlength="1000">${esc(x.description||'')}</textarea></label>
     ${mode==='redeem'?`${field('stock','可兌換數量（份）',x.stock??df.stock,'number','min=0')}${field('cost','每次兌換需平台幣（點，0＝免費）',x.cost??df.cost,'number','min=0')}`:
     `${field('startPrice','起標價（點）',x.startPrice??df.startPrice,'number',lock?'disabled':'min=1')}${field('step','每次加價（點）',x.step??df.step,'number',lock?'disabled':'min=1')}${field('cap','封頂價＝直接得標（點）',x.cap??df.cap,'number',lock?'disabled':'min=1')}${field('durationH','競標時數（小時）',x.durationH??df.durationH,'number',lock?'disabled':'min=1')}`}
@@ -45,11 +47,24 @@
     }
   }
   async function run(fn,ok){try{const r=await fn();if(ok)toast(typeof ok==='function'?ok(r):ok);await load();return r}catch(e){toast(e.message,1)}}
-  document.addEventListener('change',ev=>{if(ev.target.id==='modeSel'){newMode=ev.target.value;render()}});
+  async function shrink(file){
+    const url=URL.createObjectURL(file),im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('無法讀取這張圖片'));i.src=url});
+    const k=Math.min(1,1200/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+    c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);
+    for(const q of [.85,.7,.55]){const u=c.toDataURL('image/jpeg',q);if(u.length<1_100_000)return u}
+    throw new Error('圖片太大，請換一張');
+  }
+  document.addEventListener('change',async ev=>{
+    if(ev.target.id==='imgFile'&&ev.target.files[0]){
+      const msg=$('imgMsg');msg.textContent='上傳中…';
+      try{const r=await api('auctionImageUpload',{dataUrl:await shrink(ev.target.files[0])});$('imgVal').value=r.image;$('thumb').style.backgroundImage=`url('${img(r.image)}')`;$('thumb').textContent='';msg.textContent='已上傳（儲存後生效）'}
+      catch(e){msg.textContent=e.message;toast(e.message,1)}
+      return}if(ev.target.id==='modeSel'){newMode=ev.target.value;render()}});
   document.addEventListener('click',async ev=>{
     const t=ev.target.closest('[data-t]');if(t){tab=t.dataset.t;render();return}
     const g=a=>ev.target.closest(`[${a}]`)?.getAttribute(a);
     if(g('data-new')){newMode=g('data-new');editing=0;render();return}
+    if(ev.target.closest('#imgClear')){$('imgVal').value='';$('thumb').style.backgroundImage='';$('thumb').textContent='尚未上傳';return}
     if(ev.target.closest('#cancelEdit')){editing=null;render();return}
     let id;
     if(id=g('data-edit')){editing=id;render();scrollTo(0,0);return}

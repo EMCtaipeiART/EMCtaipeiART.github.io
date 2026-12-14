@@ -1,6 +1,6 @@
 import { env, runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { cancelAuction, cancelOrder, cleanAuctionInput, ensureAuctionTables, placeBid, redeemNow, redeemOrder, sweepAuctions, type AuctionCtx } from '../src/auction';
+import { saveAuctionImage, cancelAuction, cancelOrder, cleanAuctionInput, ensureAuctionTables, placeBid, redeemNow, redeemOrder, sweepAuctions, type AuctionCtx } from '../src/auction';
 
 async function withCtx(run: (ctx: AuctionCtx, bal: Record<string, number>, mails: string[]) => Promise<void>) {
   const stub = (env.MINIGAME_BOARD as any).getByName('auction-' + crypto.randomUUID());
@@ -88,6 +88,17 @@ describe('福利品競標', () => {
       expect(bal.A).toBe(5000 - 2 * 500);
       expect(ctx.sql.exec<any>('SELECT status, stock FROM auction_items WHERE id = ?', id).toArray()[0]).toMatchObject({ status: 'live', stock: 1 });
       await go('A');                                   // 次數回復後可再兌換
+    });
+  });
+  it('照片上傳：只收圖片、過大擋下、品項可用 img: 參照', async () => {
+    await withCtx(async ctx => {
+      const ok = saveAuctionImage(ctx.sql, 'data:image/jpeg;base64,/9j/4AAQSkZJRg==', 'admin', Date.now());
+      expect(ok).toMatch(/^img:[0-9a-f-]{36}$/);
+      expect(ctx.sql.exec<any>('SELECT mime FROM auction_images').toArray()[0].mime).toBe('image/jpeg');
+      expect(() => saveAuctionImage(ctx.sql, 'data:text/html;base64,PGI+', 'a', 1)).toThrow('只支援');
+      expect(() => saveAuctionImage(ctx.sql, 'data:image/png;base64,' + 'A'.repeat(1_300_000), 'a', 1)).toThrow('太大');
+      expect(cleanAuctionInput({ title: '杯子', image: ok }).image).toBe(ok);
+      expect(() => cleanAuctionInput({ title: '杯子', image: 'javascript:alert(1)' })).toThrow();
     });
   });
 });
