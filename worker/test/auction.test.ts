@@ -1,6 +1,6 @@
 import { env, runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { cancelAuction, cancelOrder, cleanAuctionInput, ensureAuctionTables, placeBid, redeemOrder, sweepAuctions, type AuctionCtx } from '../src/auction';
+import { cancelAuction, cancelOrder, cleanAuctionInput, ensureAuctionTables, placeBid, redeemNow, redeemOrder, sweepAuctions, type AuctionCtx } from '../src/auction';
 
 async function withCtx(run: (ctx: AuctionCtx, bal: Record<string, number>, mails: string[]) => Promise<void>) {
   const stub = (env.MINIGAME_BOARD as any).getByName('auction-' + crypto.randomUUID());
@@ -42,7 +42,7 @@ describe('福利品競標', () => {
       expect(r.won).toBe(true); expect(String(r.code)).toHaveLength(8);
       expect(bal.A).toBe(2000); expect(bal.B).toBe(5000);
       await expect(placeBid(ctx, { itemId: id, holder: 'B', account: 'b@x.com', now })).rejects.toThrow('結標');
-      expect(mails.some(m => m.startsWith('a@x.com|【福利品競標】恭喜得標'))).toBe(true);
+      expect(mails.some(m => m.startsWith('a@x.com|【福利品】恭喜得標'))).toBe(true);
       expect(mails.some(m => m.startsWith('b@x.com|【福利品競標】你被超標'))).toBe(true);
       const code = String(r.code);
       expect((redeemOrder(ctx, code, 'admin', now) as any).order.status).toBe('redeemed');
@@ -67,6 +67,27 @@ describe('福利品競標', () => {
       await placeBid(ctx, { itemId: id, holder: 'A', account: 'a@x.com', now });
       await cancelAuction(ctx, id, 'admin', now);
       expect(bal.A).toBe(5000);
+    });
+  });
+  it('兌換制：每人每月 3 次、庫存用完下架、取消後次數與庫存回復、點數不足擋下', async () => {
+    await withCtx(async (ctx, bal, mails) => {
+      const c = cleanAuctionInput({ title: '咖啡券', mode: 'redeem', stock: 4, cost: 50 });
+      const id = crypto.randomUUID(), now = Date.now();
+      ctx.sql.exec("INSERT INTO auction_items(id,mode,stock,cost,title,start_price,step,cap,duration_h,redeem_days,start_at,end_at,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,0,'live',?,?)", id, 'redeem', c.stock, c.cost, c.title, 100, 100, 300, 48, 30, now - 1, now, now);
+      const go = (holder: string) => redeemNow(ctx, { itemId: id, holder, account: holder.toLowerCase() + '@x.com', limit: 3, now });
+      await go('A'); await go('A'); const third = await go('A');
+      expect(third.left).toBe(0); expect(bal.A).toBe(5000 - 3 * 500);
+      await expect(go('A')).rejects.toThrow('本月 3 次');
+      await expect(go('C')).rejects.toThrow('平台幣不足');
+      await go('B');                                   // 庫存最後一件
+      await expect(go('B')).rejects.toThrow('兌換完');
+      expect(ctx.sql.exec<any>('SELECT status FROM auction_items WHERE id = ?', id).toArray()[0].status).toBe('ended');
+      expect(mails.some(m => m.includes('兌換成功'))).toBe(true);
+      const o = ctx.sql.exec<any>("SELECT * FROM auction_orders WHERE holder = 'A' LIMIT 1").toArray()[0];
+      await cancelOrder(ctx, o.id, 'admin', '測試取消', now);
+      expect(bal.A).toBe(5000 - 2 * 500);
+      expect(ctx.sql.exec<any>('SELECT status, stock FROM auction_items WHERE id = ?', id).toArray()[0]).toMatchObject({ status: 'live', stock: 1 });
+      await go('A');                                   // 次數回復後可再兌換
     });
   });
 });

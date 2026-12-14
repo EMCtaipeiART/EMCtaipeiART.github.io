@@ -5834,3 +5834,9 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 ## 2026-12-14 福利品競標改用 welfare@emc-art.com 寄信（與團購站同一套）
 - 競標通知信優先走 Brevo／Resend（Worker secret `BREVO_API_KEY` 或 `RESEND_API_KEY`，寄件人預設 `EMC 福利品競標 <welfare@emc-art.com>`，可用變數 `AUCTION_MAIL_FROM` 覆寫）；兩者都沒有才退回後台設定的 Gmail 帳號；都沒有就不寄信（競標照常）。
 - 設定 secret：`cd worker && pnpm exec cf workers secrets update BREVO_API_KEY --worker machi-design-api`（金鑰同團購站那把），由使用者在有 Cloudflare 登入的電腦執行。
+
+## 2026-12-14 福利品：新增「兌換制」＋介面改成 EMC 設計系統風格
+- 新增第二種上架方式「兌換制」：每人每月最多兌換 N 次（預設 3 次，後台「設定」可改；台北時間每月 1 日重新計算，所有兌換品共用額度）、有庫存（份數）、可設定兌換所需平台幣（0＝免費）；按下兌換立即取得兌換碼並寄信，庫存用完自動標示「已兌完」。取消兌換會退回平台幣、庫存與當月次數。原本的「競標制」維持不變，兩者在同一個頁面分「兌換專區／競標專區」。品項建立後不能更改類型。
+- 介面整個重做：沿用 EMC 系統的左側窄欄、品牌綠、白底卡片、深淺色（跟網站左側按鈕）；統一字級、8px 間距、按鈕與卡片規格。檔案：`auction/style.css`、`shop.js`、`admin.js`（原 index/admin.html 內的程式搬出）。
+- 後端：`auction.ts` 的 `redeemNow`／`monthlyUsed`、資料表補 `mode／stock／cost` 欄（migration 28）、action `auctionRedeemNow`／`auctionSetLimit`；測試 `worker/test/auction.test.ts`。
+- 沒有串接 Codex（這個環境沒有 Codex 可呼叫），介面由 Claude 直接依 EMC 系統樣式製作。

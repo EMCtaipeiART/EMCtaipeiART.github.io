@@ -1,0 +1,81 @@
+(()=>{
+  const {esc,api,fmt,when,toast,token}=AU;
+  const $=id=>document.getElementById(id);
+  let d=null,tab='items',editing=null,newMode='redeem',bidsOf=null;
+  const STATUS={draft:['草稿','gray'],live:['上架中','green'],ended:['已結束','gray'],cancelled:['已取消','red']};
+  const OSTATUS={pending:['待領取','amber'],expired:['逾期未領','red'],redeemed:['已領取',''],cancelled:['已取消','gray']};
+  const MAIL={sent:'已寄出',failed:'寄送失敗','no-email':'無信箱',skipped:'未設定寄信','':'—'};
+  const badge=([t,c])=>`<span class="badge ${c==='green'?'':c}">${t}</span>`;
+  async function load(){
+    if(!token()){$('view').innerHTML='<div class="gate"><h2>請先登入設計需求系統（需要管理者權限）</h2><a class="btn pri" href="../">前往登入</a></div>';return}
+    try{d=await api('auctionAdminList');render()}catch(e){$('view').innerHTML=`<div class="gate"><h2>${esc(e.message)}</h2></div>`}
+  }
+  const field=(k,label,v,type='text',extra='')=>`<label>${label}<input name="${k}" type="${type}" value="${esc(v??'')}" ${extra}></label>`;
+  function form(it){
+    const x=it||{},df=d.defaults,mode=it?it.mode:newMode,lock=mode==='bid'&&x.bidCount>0;
+    return `<div class="panel"><h2>${it?'編輯':'新增'}福利品${lock?'（已有人出價，價格與時間鎖定）':''}</h2><form class="pad form" id="f">
+    <label>類型<select name="mode" id="modeSel" ${it?'disabled':''}><option value="redeem" ${mode==='redeem'?'selected':''}>兌換制（每人每月 ${d.monthlyLimit} 次，先到先得）</option><option value="bid" ${mode==='bid'?'selected':''}>競標制（用平台幣出價）</option></select></label>
+    ${field('title','品名',x.title,'text','required maxlength=60')}${field('category','分類（選填）',x.category,'text','maxlength=20')}
+    ${field('image','圖片網址（https 或站內路徑，選填）',x.image,'text')}
+    <label class="wide">說明<textarea name="description" maxlength="1000">${esc(x.description||'')}</textarea></label>
+    ${mode==='redeem'?`${field('stock','可兌換數量（份）',x.stock??df.stock,'number','min=0')}${field('cost','每次兌換需平台幣（點，0＝免費）',x.cost??df.cost,'number','min=0')}`:
+    `${field('startPrice','起標價（點）',x.startPrice??df.startPrice,'number',lock?'disabled':'min=1')}${field('step','每次加價（點）',x.step??df.step,'number',lock?'disabled':'min=1')}${field('cap','封頂價＝直接得標（點）',x.cap??df.cap,'number',lock?'disabled':'min=1')}${field('durationH','競標時數（小時）',x.durationH??df.durationH,'number',lock?'disabled':'min=1')}`}
+    ${field('redeemDays','取得兌換碼後的領取期限（天）',x.redeemDays??df.redeemDays,'number','min=1')}${field('redeemNote','領取方式（例：行政櫃台 10:00–17:00）',x.redeemNote,'text','maxlength=300')}
+    ${mode==='bid'&&(!it||x.status==='draft')?field('startAt','預約開始時間（空白＝按上架立刻開始）','','datetime-local'):''}
+    <div class="wide" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="submit" data-pub="0">儲存${it&&it.status!=='draft'?'':'為草稿'}</button>${!it||x.status==='draft'?'<button class="btn pri" type="submit" data-pub="1">儲存並上架</button>':''}<button class="btn" type="button" id="cancelEdit">取消編輯</button></div></form></div>`;
+  }
+  function render(){
+    document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+    const v=$('view');
+    if(tab==='items'){
+      const rows=d.items.map(it=>`<tr><td><b>${esc(it.title)}</b><br><small style="color:var(--muted)">${esc(it.category)}</small></td><td>${it.mode==='redeem'?'<span class="badge">兌換制</span>':'<span class="badge blue">競標制</span>'}</td><td>${badge(STATUS[it.status])}${it.phase==='upcoming'?' 預約中':''}</td>
+      <td>${it.mode==='redeem'?`${it.cost?fmt(it.cost)+' 點':'免費'}／剩 ${it.stock} 份`:`${fmt(it.startPrice)} / +${fmt(it.step)} / 封頂 ${fmt(it.cap)}<br><small>${it.bidCount?'最高 '+fmt(it.current)+'（'+esc(it.leader)+'）・'+it.bidCount+' 筆出價':'尚無出價'}</small>`}</td><td>${it.mode==='bid'&&it.endAt?when(it.endAt):'—'}</td>
+      <td><div style="display:flex;gap:4px;flex-wrap:wrap">${it.status==='draft'||it.status==='live'||(it.mode==='redeem'&&it.status==='ended')?`<button class="btn sm" data-edit="${esc(it.id)}">編輯</button>`:''}${it.status==='draft'?`<button class="btn sm pri" data-pub="${esc(it.id)}">上架</button><button class="btn sm warn" data-del="${esc(it.id)}">刪除</button>`:''}${it.status==='live'&&it.mode==='bid'?`<button class="btn sm" data-end="${esc(it.id)}">提早結標</button>`:''}${it.status==='live'?`<button class="btn sm warn" data-cancel="${esc(it.id)}">下架</button>`:''}${it.mode==='bid'&&it.bidCount?`<button class="btn sm" data-bids="${esc(it.id)}">出價紀錄</button>`:''}</div></td></tr>`).join('');
+      v.innerHTML=(editing!==null?form(editing===0?null:d.items.find(i=>i.id===editing)):'<div style="margin-bottom:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" data-new="redeem">＋ 新增兌換品</button><button class="btn" data-new="bid">＋ 新增競標品</button></div>')+
+      `<div class="panel"><h2>全部福利品（${d.items.length}）</h2>${d.items.length?`<table><tr><th>品項</th><th>類型</th><th>狀態</th><th>設定</th><th>結標時間</th><th>操作</th></tr>${rows}</table>`:'<div class="empty">還沒有福利品，按上方按鈕新增</div>'}</div>`+
+      (bidsOf?`<div class="panel"><h2>出價紀錄</h2><table><tr><th>時間</th><th>出價者</th><th>帳號</th><th>點數</th><th>狀態</th></tr>${bidsOf.map(b=>`<tr><td>${when(b.at)}</td><td>${esc(b.holder)}</td><td>${esc(b.account)}</td><td>${fmt(b.amount)}</td><td>${{active:'最高',outbid:'被超標',won:'得標',refunded:'已退回'}[b.status]}</td></tr>`).join('')}</table></div>`:'');
+    }else if(tab==='redeem'){
+      v.innerHTML=`<div class="panel"><h2>輸入兌換碼領取核銷</h2><div class="pad" style="display:flex;gap:8px;flex-wrap:wrap"><input id="code" placeholder="8 碼兌換碼" maxlength="8" style="max-width:240px;text-transform:uppercase"><button class="btn pri" id="doRedeem">核銷</button></div></div>
+      <div class="panel"><h2>兌換／得標訂單（${d.orders.length}）</h2>${d.orders.length?`<table><tr><th>同仁</th><th>品項</th><th>點數</th><th>兌換碼</th><th>狀態</th><th>通知信</th><th>操作</th></tr>${d.orders.map(o=>`<tr><td>${esc(o.holder)}<br><small style="color:var(--muted)">${esc(o.email)}</small></td><td>${esc(o.title)}</td><td>${o.price?fmt(o.price):'免費'}</td><td class="code" style="font-size:14px;letter-spacing:2px">${esc(o.code)}</td><td>${badge(OSTATUS[o.status])}<br><small style="color:var(--muted)">${o.status==='redeemed'?when(o.redeemedAt)+'／'+esc(o.redeemedBy):'期限 '+when(o.redeemUntil)}${o.note?'<br>'+esc(o.note):''}</small></td><td>${MAIL[o.mailStatus]||esc(o.mailStatus)}</td><td><div style="display:flex;gap:4px;flex-wrap:wrap">${o.rawStatus==='pending'?`<button class="btn sm pri" data-redeem="${esc(o.code)}">核銷</button><button class="btn sm" data-ext="${esc(o.id)}">延長</button><button class="btn sm" data-resend="${esc(o.id)}">重寄信</button><button class="btn sm warn" data-ocancel="${esc(o.id)}">取消退款</button>`:''}</div></td></tr>`).join('')}</table>`:'<div class="empty">還沒有訂單</div>'}</div>`;
+    }else{
+      v.innerHTML=`<div class="panel"><h2>兌換制：每人每月次數</h2><div class="pad"><div class="note">所有兌換制福利品共用同一份額度，每月 1 日（台北時間）重新計算；取消兌換會把次數還給同仁。競標制不受此限制。</div><div class="form"><label>每人每月可兌換次數<input id="limit" type="number" min="0" max="100" value="${d.monthlyLimit}"></label></div><p><button class="btn pri" id="saveLimit">儲存次數</button></p></div></div>
+      <div class="panel"><h2>通知信設定</h2><div class="pad"><div class="note">得標、兌換成功、被超標都會從 <b>welfare@emc-art.com</b> 寄信（與團購站相同的 Brevo／Resend 服務，Worker 需有 <code>BREVO_API_KEY</code> 或 <code>RESEND_API_KEY</code>）。同仁隨時可在前台「我的福利品」看兌換碼，也能在「兌換核銷」按「重寄信」補寄。</div>
+      <p><button class="btn" id="testMail">寄測試信給我</button></p>
+      <details><summary style="cursor:pointer;color:var(--muted)">備援：Gmail 寄件信箱（一般不用填）</summary><div class="form" style="margin-top:10px"><label>Gmail 帳號（尚未設定寄信服務時才使用）<input id="mailAcc" value="${esc(d.mailAccount)}"></label></div><p><button class="btn" id="saveMail">儲存備援信箱</button></p></details></div></div>`;
+    }
+  }
+  async function run(fn,ok){try{const r=await fn();if(ok)toast(typeof ok==='function'?ok(r):ok);await load();return r}catch(e){toast(e.message,1)}}
+  document.addEventListener('change',ev=>{if(ev.target.id==='modeSel'){newMode=ev.target.value;render()}});
+  document.addEventListener('click',async ev=>{
+    const t=ev.target.closest('[data-t]');if(t){tab=t.dataset.t;render();return}
+    const g=a=>ev.target.closest(`[${a}]`)?.getAttribute(a);
+    if(g('data-new')){newMode=g('data-new');editing=0;render();return}
+    if(ev.target.closest('#cancelEdit')){editing=null;render();return}
+    let id;
+    if(id=g('data-edit')){editing=id;render();scrollTo(0,0);return}
+    if(id=g('data-pub')){if(ev.target.closest('form'))return;const it=d.items.find(i=>i.id===id);return run(()=>api('auctionAdminSave',{...it,id,publish:true}),'已上架')}
+    if(id=g('data-del')){if(confirm('刪除這份草稿？'))run(()=>api('auctionAdminDelete',{id}),'已刪除');return}
+    if(id=g('data-end')){if(confirm('提早結標？目前最高出價者將得標。'))run(()=>api('auctionAdminEndNow',{id}),r=>r.won?'已結標並通知得標者':'已結標（無人出價）');return}
+    if(id=g('data-cancel')){if(confirm('下架這件福利品？競標中的最高出價者平台幣會全額退回（已兌換的訂單不受影響）。'))run(()=>api('auctionAdminCancel',{id}),'已下架');return}
+    if(id=g('data-bids')){const r=await api('auctionAdminBids',{itemId:id}).catch(e=>toast(e.message,1));if(r){bidsOf=r.bids;render()}return}
+    if(g('data-redeem')){const c=g('data-redeem');if(confirm('確認交付商品並核銷兌換碼 '+c+'？'))run(()=>api('auctionRedeem',{code:c}),'已核銷');return}
+    if(ev.target.closest('#doRedeem')){const c=$('code').value.trim();if(c)run(()=>api('auctionRedeem',{code:c}),r=>`已核銷：${r.order.holder}／${r.order.title}`);return}
+    if(id=g('data-ext')){const days=prompt('延長幾天？','7');if(days)run(()=>api('auctionOrderExtend',{orderId:id,days:+days}),'已延長');return}
+    if(id=g('data-resend')){run(()=>api('auctionOrderResend',{orderId:id}),r=>'通知信：'+(MAIL[r.mailStatus]||r.mailStatus));return}
+    if(id=g('data-ocancel')){const reason=prompt('取消原因（款項全額退回，兌換制的次數與庫存一併回復）：');if(reason)run(()=>api('auctionOrderCancel',{orderId:id,reason}),'已取消並退款');return}
+    if(ev.target.closest('#saveLimit')){run(()=>api('auctionSetLimit',{limit:+$('limit').value}),'已儲存');return}
+    if(ev.target.closest('#testMail')){run(()=>api('auctionSetMail',{account:d.mailAccount,test:true}),r=>'測試信：'+(MAIL[r.test]||r.test));return}
+    if(ev.target.closest('#saveMail')){run(()=>api('auctionSetMail',{account:$('mailAcc').value.trim()}),'已儲存')}
+  });
+  document.addEventListener('submit',async ev=>{
+    if(ev.target.id!=='f')return;ev.preventDefault();
+    const fd=Object.fromEntries(new FormData(ev.target).entries());
+    const it=editing?d.items.find(i=>i.id===editing):null;
+    const body={...(it?{mode:it.mode,startPrice:it.startPrice,step:it.step,cap:it.cap,durationH:it.durationH}:{mode:newMode}),...fd,id:it?it.id:'',publish:ev.submitter?.dataset.pub==='1'};
+    if(it)body.mode=it.mode;
+    if(fd.startAt)body.startAt=new Date(fd.startAt).getTime();else delete body.startAt;
+    const r=await run(()=>api('auctionAdminSave',body),r=>r.note||(body.publish?'已上架':'已儲存'));
+    if(r)editing=null,render();
+  });
+  load();
+})();

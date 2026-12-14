@@ -1,87 +1,14 @@
 <!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>福利品競標後台｜EMC</title><link rel="stylesheet" href="style.css?v=1"></head>
+<title>福利品後台｜EMC</title><link rel="icon" type="image/svg+xml" href="../assets/EMC_design_logo.svg"><link rel="stylesheet" href="style.css?v=2"></head>
 <body>
-<header><div><h1>福利品競標・後台</h1><small>上架、結標、兌換核銷、寄信設定（需要管理者權限）</small></div><div style="display:flex;gap:10px"><a class="btn" href="index.html">前台</a><a class="btn" href="../">回首頁</a></div></header>
-<main>
-<div class="tabs"><button class="tab on" data-t="items">上架管理</button><button class="tab" data-t="redeem">兌換核銷</button><button class="tab" data-t="mail">寄信設定</button></div>
+<nav class="rail"><a href="../" title="回首頁"><img src="../assets/EMC_design_logo.svg" alt="EMC" style="width:40px;height:40px;margin:0"></a><a href="index.html"><svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1.5S10 8 12 8zm0 0c2-4 6-4 6-1.5S14 8 12 8z"/></svg>福利品</a><a href="admin.html" class="on"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>後台</a><a href="../"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></svg>首頁</a></nav>
+<div class="page">
+<div class="top"><div><h1>福利品後台</h1><p>上架（兌換制／競標制）、結標、兌換核銷、每月次數與寄信設定</p></div></div>
+<div class="seg" id="seg"><button class="on" data-t="items">上架管理</button><button data-t="redeem">兌換核銷</button><button data-t="settings">設定</button></div>
 <div id="view"></div>
-</main>
-<script src="common.js?v=1"></script>
-<script>
-(()=>{
-  const {esc,api,fmt,when,toast,token}=AU;
-  const $=id=>document.getElementById(id);
-  let d=null,tab='items',editing=null,bidsOf=null;
-  const STATUS={draft:'草稿',live:'競標中',ended:'已結標',cancelled:'已取消'};
-  const OSTATUS={pending:'待兌換',expired:'逾期未兌換',redeemed:'已兌換',cancelled:'已取消'};
-  const MAIL={sent:'已寄出',failed:'寄送失敗','no-email':'無信箱',skipped:'未設定寄件信箱','':'—'};
-  async function load(){
-    if(!token()){$('view').innerHTML='<div class="gate"><h2>請先登入設計需求系統（需要管理者權限）</h2><a class="btn pri" href="../">前往登入</a></div>';return}
-    try{d=await api('auctionAdminList');render()}catch(e){$('view').innerHTML=`<div class="gate"><h2>${esc(e.message)}</h2></div>`}
-  }
-  const field=(k,label,v,type='text',extra='')=>`<label>${label}<input name="${k}" type="${type}" value="${esc(v??'')}" ${extra}></label>`;
-  function form(it){
-    const x=it||{},df=d.defaults,lock=x.bidCount>0;
-    return `<div class="panel"><h2>${it?'編輯':'新增'}福利品${lock?'（已有人出價，價格與時間鎖定）':''}</h2><form class="pad form" id="f">
-    ${field('title','品名',x.title,'text','required maxlength=60')}${field('category','分類（選填）',x.category,'text','maxlength=20')}
-    ${field('image','圖片網址（https 或站內路徑，選填）',x.image,'text','class=wide')}
-    <label class="wide">說明<textarea name="description" maxlength="1000">${esc(x.description||'')}</textarea></label>
-    ${field('startPrice','起標價（點）',x.startPrice??df.startPrice,'number',lock?'disabled':'min=1')}${field('step','每次加價（點）',x.step??df.step,'number',lock?'disabled':'min=1')}
-    ${field('cap','封頂價＝直接得標（點）',x.cap??df.cap,'number',lock?'disabled':'min=1')}${field('durationH','競標時數（小時）',x.durationH??df.durationH,'number',lock?'disabled':'min=1')}
-    ${field('redeemDays','得標後兌換期限（天）',x.redeemDays??df.redeemDays,'number','min=1')}${field('redeemNote','兌換方式說明（例：行政櫃台，週一至週五 10:00–17:00）',x.redeemNote,'text','maxlength=300')}
-    ${x.status==='draft'||!it?field('startAt','預約開始時間（空白＝按上架立刻開始）','','datetime-local'):''}
-    <div class="wide" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="submit" data-pub="0">儲存${it&&it.status!=='draft'?'':'為草稿'}</button>${!it||x.status==='draft'?'<button class="btn pri" type="submit" data-pub="1">儲存並上架</button>':''}<button class="btn" type="button" id="cancelEdit">取消編輯</button></div></form></div>`;
-  }
-  function render(){
-    document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
-    const v=$('view');
-    if(tab==='items'){
-      const rows=d.items.map(it=>`<tr><td><b>${esc(it.title)}</b><br><small>${esc(it.category)}</small></td><td>${STATUS[it.status]}${it.phase==='upcoming'?'（預約中）':''}</td><td>${fmt(it.startPrice)} / +${fmt(it.step)} / 封頂 ${fmt(it.cap)}</td><td>${it.bidCount?fmt(it.current)+' 點（'+esc(it.leader)+'）':'—'}<br><small>${it.bidCount} 筆出價</small></td><td>${it.endAt?when(it.endAt):'—'}</td>
-      <td style="display:flex;gap:4px;flex-wrap:wrap">${it.status==='draft'||it.status==='live'?`<button class="btn sm" data-edit="${esc(it.id)}">編輯</button>`:''}${it.status==='draft'?`<button class="btn sm pri" data-pub="${esc(it.id)}">上架</button><button class="btn sm warn" data-del="${esc(it.id)}">刪除</button>`:''}${it.status==='live'?`<button class="btn sm" data-end="${esc(it.id)}">提早結標</button><button class="btn sm warn" data-cancel="${esc(it.id)}">取消</button>`:''}${it.bidCount?`<button class="btn sm" data-bids="${esc(it.id)}">出價紀錄</button>`:''}</td></tr>`).join('');
-      v.innerHTML=(editing!==null?form(editing===0?null:d.items.find(i=>i.id===editing)):'<div style="margin-bottom:12px"><button class="btn pri" id="newItem">＋ 新增福利品</button></div>')+
-      `<div class="panel"><h2>全部福利品（${d.items.length}）</h2>${d.items.length?`<table><tr><th>品項</th><th>狀態</th><th>價格設定</th><th>目前最高</th><th>結標時間</th><th>操作</th></tr>${rows}</table>`:'<div class="empty">還沒有福利品，按「新增福利品」開始</div>'}</div>`+
-      (bidsOf?`<div class="panel"><h2>出價紀錄</h2><table><tr><th>時間</th><th>出價者</th><th>帳號</th><th>點數</th><th>狀態</th></tr>${bidsOf.map(b=>`<tr><td>${when(b.at)}</td><td>${esc(b.holder)}</td><td>${esc(b.account)}</td><td>${fmt(b.amount)}</td><td>${{active:'最高',outbid:'被超標',won:'得標',refunded:'已退回'}[b.status]}</td></tr>`).join('')}</table></div>`:'');
-    }else if(tab==='redeem'){
-      v.innerHTML=`<div class="panel"><h2>輸入兌換碼核銷</h2><div class="pad" style="display:flex;gap:8px;flex-wrap:wrap"><input id="code" placeholder="8 碼兌換碼" maxlength="8" style="max-width:240px;text-transform:uppercase"><button class="btn pri" id="doRedeem">兌換</button></div></div>
-      <div class="panel"><h2>得標訂單（${d.orders.length}）</h2>${d.orders.length?`<table><tr><th>得標者</th><th>品項</th><th>點數</th><th>兌換碼</th><th>狀態</th><th>通知信</th><th>操作</th></tr>${d.orders.map(o=>`<tr><td>${esc(o.holder)}<br><small>${esc(o.email)}</small></td><td>${esc(o.title)}</td><td>${fmt(o.price)}</td><td class="code" style="font-size:15px;letter-spacing:2px">${esc(o.code)}</td><td>${OSTATUS[o.status]}<br><small>${o.status==='redeemed'?when(o.redeemedAt)+'／'+esc(o.redeemedBy):'期限 '+when(o.redeemUntil)}${o.note?'<br>'+esc(o.note):''}</small></td><td>${MAIL[o.mailStatus]||esc(o.mailStatus)}</td><td style="display:flex;gap:4px;flex-wrap:wrap">${o.rawStatus==='pending'?`<button class="btn sm pri" data-redeem="${esc(o.code)}">兌換</button><button class="btn sm" data-ext="${esc(o.id)}">延長期限</button><button class="btn sm" data-resend="${esc(o.id)}">重寄通知</button><button class="btn sm warn" data-ocancel="${esc(o.id)}">取消退款</button>`:''}</td></tr>`).join('')}</table>`:'<div class="empty">還沒有得標訂單</div>'}</div>`;
-    }else{
-      v.innerHTML=`<div class="panel"><h2>寄信設定（得標通知、被超標通知）</h2><div class="pad"><div class="note">預設從 <b>welfare@emc-art.com</b> 寄信，做法與團購站 shop@emc-art.com 相同（Brevo／Resend，Worker 需有 <code>BREVO_API_KEY</code> 或 <code>RESEND_API_KEY</code> secret）。有設定時，下面的 Gmail 備援信箱不會用到；沒有任何寄信服務時才退回用 Gmail 帳號寄。得標者永遠可在前台「我的競標」看到兌換碼，也可在兌換頁按「重寄通知」補寄。</div>
-      <div class="form"><label class="wide">備援：Gmail 寄件信箱（一般不用填）<input id="mailAcc" value="${esc(d.mailAccount)}" placeholder="例如 emc.welfare@gmail.com"></label></div>
-      <p>狀態：${d.mailAccount?(d.mailConnected?'<span class="badge">Gmail 已連接</span>':'<span class="badge red">此帳號尚未連接 Gmail</span>'):'<span class="badge">尚未設定</span>'}</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="saveMail">儲存</button><button class="btn" id="testMail">儲存並寄測試信給我</button></div></div></div>`;
-    }
-  }
-  async function run(fn,ok){try{const r=await fn();if(ok)toast(typeof ok==='function'?ok(r):ok);await load();return r}catch(e){toast(e.message,1)}}
-  document.addEventListener('click',async ev=>{
-    const t=ev.target.closest('[data-t]');if(t){tab=t.dataset.t;render();return}
-    const g=a=>ev.target.closest(`[${a}]`)?.getAttribute(a);
-    if(ev.target.closest('#newItem')){editing=0;render();return}
-    if(ev.target.closest('#cancelEdit')){editing=null;render();return}
-    let id;
-    if(id=g('data-edit')){editing=id;render();scrollTo(0,0);return}
-    if(id=g('data-pub')){if(ev.target.closest('form'))return;const it=d.items.find(i=>i.id===id);return run(()=>api('auctionAdminSave',{...it,id,publish:true}),'已上架')}
-    if(id=g('data-del')){if(confirm('刪除這份草稿？'))run(()=>api('auctionAdminDelete',{id}),'已刪除');return}
-    if(id=g('data-end')){if(confirm('提早結標？目前最高出價者將得標。'))run(()=>api('auctionAdminEndNow',{id}),r=>r.won?'已結標並通知得標者':'已結標（無人出價）');return}
-    if(id=g('data-cancel')){if(confirm('取消這件競標？最高出價者的平台幣會全額退回。'))run(()=>api('auctionAdminCancel',{id}),'已取消並退款');return}
-    if(id=g('data-bids')){const r=await api('auctionAdminBids',{itemId:id}).catch(e=>toast(e.message,1));if(r){bidsOf=r.bids;render()}return}
-    if(g('data-redeem')){const c=g('data-redeem');if(confirm('確認交付商品並核銷兌換碼 '+c+'？'))run(()=>api('auctionRedeem',{code:c}),'已兌換');return}
-    if(ev.target.closest('#doRedeem')){const c=$('code').value.trim();if(c)run(()=>api('auctionRedeem',{code:c}),r=>`已兌換：${r.order.holder}／${r.order.title}`);return}
-    if(id=g('data-ext')){const days=prompt('延長幾天？','7');if(days)run(()=>api('auctionOrderExtend',{orderId:id,days:+days}),'已延長');return}
-    if(id=g('data-resend')){run(()=>api('auctionOrderResend',{orderId:id}),r=>'通知信：'+(MAIL[r.mailStatus]||r.mailStatus));return}
-    if(id=g('data-ocancel')){const reason=prompt('取消原因（會記在帳本，款項全額退回得標者）：');if(reason)run(()=>api('auctionOrderCancel',{orderId:id,reason}),'已取消並退款');return}
-    if(ev.target.closest('#saveMail')||ev.target.closest('#testMail')){const test=!!ev.target.closest('#testMail');run(()=>api('auctionSetMail',{account:$('mailAcc').value.trim(),test}),r=>test?'測試信：'+(MAIL[r.test]||r.test):'已儲存')}
-  });
-  document.addEventListener('submit',async ev=>{
-    if(ev.target.id!=='f')return;ev.preventDefault();
-    const fd=Object.fromEntries(new FormData(ev.target).entries());
-    const it=editing?d.items.find(i=>i.id===editing):null;
-    const body={...(it?{startPrice:it.startPrice,step:it.step,cap:it.cap,durationH:it.durationH}:{}),...fd,id:it?it.id:'',publish:ev.submitter?.dataset.pub==='1'};
-    if(fd.startAt)body.startAt=new Date(fd.startAt).getTime();else delete body.startAt;
-    const r=await run(()=>api('auctionAdminSave',body),r=>r.note||(body.publish?'已上架':'已儲存'));
-    if(r)editing=null,render();
-  });
-  load();
-})();
-</script></body></html>
+</div>
+<script src="common.js?v=2"></script>
+<script src="admin.js?v=2"></script>
+</body></html>

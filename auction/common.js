@@ -12,7 +12,7 @@
   const fmt=n=>(Math.round(Number(n||0)*10)/10).toLocaleString('zh-TW',{maximumFractionDigits:1});
   const when=ms=>ms?new Date(ms).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false,month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
   const left=ms=>{if(ms<=0)return '已結束';const s=Math.floor(ms/1000),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return d?`${d} 天 ${h} 小時`:h?`${h} 小時 ${m} 分`:`${m} 分 ${s%60} 秒`};
-  const setTheme=()=>{let t='dark';try{t=localStorage.getItem('designRequestThemeV1')==='light'?'light':'dark'}catch(e){}document.documentElement.dataset.theme=t};
+  const setTheme=()=>{let t='light';try{t=localStorage.getItem('designRequestThemeV1')==='dark'?'dark':'light'}catch(e){}document.documentElement.dataset.theme=t};
   setTheme();addEventListener('storage',setTheme);addEventListener('message',e=>{if(e.data&&e.data.type==='pixelOfficeTheme')setTheme()});
   const toast=(msg,bad)=>{const t=document.createElement('div');t.className='toast'+(bad?' bad':'');t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),3600)};
   window.AU={API,esc,token,api,fmt,when,left,toast};
