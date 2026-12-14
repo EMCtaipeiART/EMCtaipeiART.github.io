@@ -1,6 +1,7 @@
 // 福利品競標（2026-12-14）：公司福利品用平台幣競標。預設規則（取自企劃書的數字，後台每件可改）：
-// 100 點起標、每次加價 100 點、300 點封頂（出價到封頂價立刻得標）、48 小時結標。
-// 出價當下就從出價者的平台幣帳本扣款（託管）；被別人超標時全額退回；結標得標者的託管款即為購買款。
+// 100 點起標、每次加價 100 點、300 點封頂、48 小時結標。
+// 出價當下就從出價者的平台幣帳本扣款（託管；加價只扣差額）；截標時依「出價高低 → 上次得標時間（最久沒得標者優先，從未得標最優先）→ 固定輪替順序（姓名排序）」排名，
+// 前 N 位得標（託管款即為購買款），其餘全額退回並列為候補；得標者逾期未領則退幣，依序遞補候補。
 // 得標後產生兌換碼，到現場由管理者輸入兌換碼完成兌換。所有扣款／退款都走平台幣帳本（有雜湊串接，不可竄改）。
 
 import { COIN_TENTHS, type CoinKind } from './coins';
@@ -12,9 +13,9 @@ export type AuctionStatus = 'draft' | 'live' | 'ended' | 'cancelled';
 export type AuctionItem = {
   id: string; title: string; description: string; image: string; category: string;
   start_price: number; step: number; cap: number; duration_h: number; redeem_days: number;
-  mode: 'bid' | 'redeem'; stock: number; cost: number; qty: number; start_at: number; end_at: number; status: AuctionStatus; redeem_note: string; created_at: number; updated_at: number; created_by: string;
+  mode: 'bid' | 'redeem'; stock: number; cost: number; qty: number; start_at: number; end_at: number; status: AuctionStatus; redeem_note: string; deadline: number; round: number; confirmed: number; created_at: number; updated_at: number; created_by: string;
 };
-export type AuctionBid = { id: string; item_id: string; holder: string; account: string; amount: number; at: number; status: 'active' | 'outbid' | 'won' | 'refunded' };
+export type AuctionBid = { id: string; item_id: string; holder: string; account: string; amount: number; at: number; status: 'active' | 'won' | 'standby' | 'skipped' | 'refunded'; rank?: number };
 export type AuctionOrder = {
   id: string; item_id: string; holder: string; account: string; email: string; code: string; price: number;
   status: 'pending' | 'redeemed' | 'cancelled'; created_at: number; redeem_until: number; redeemed_at: number; redeemed_by: string; mail_status: string; note: string;
@@ -38,7 +39,7 @@ export function newRedeemCode(): string {
 }
 
 /** 驗證並整理一件競標品的設定；不合法就丟錯。 */
-export function cleanAuctionInput(payload: Record<string, unknown>): Pick<AuctionItem, 'mode' | 'stock' | 'cost' | 'qty' | 'title' | 'description' | 'image' | 'category' | 'start_price' | 'step' | 'cap' | 'duration_h' | 'redeem_days' | 'redeem_note'> {
+export function cleanAuctionInput(payload: Record<string, unknown>): Pick<AuctionItem, 'mode' | 'stock' | 'cost' | 'qty' | 'title' | 'description' | 'image' | 'category' | 'start_price' | 'step' | 'cap' | 'duration_h' | 'redeem_days' | 'redeem_note' | 'deadline'> {
   const title = text(payload.title).slice(0, 60);
   if (title.length < 2) throw new Error('請填品名（至少 2 個字）');
   const int = (value: unknown, fallback: number, label: string, min: number, max: number): number => {
@@ -47,11 +48,12 @@ export function cleanAuctionInput(payload: Record<string, unknown>): Pick<Auctio
     return raw;
   };
   const mode: 'bid' | 'redeem' = payload.mode === 'redeem' ? 'redeem' : 'bid';
+  const deadline = Number(payload.deadline) > 0 ? Math.round(Number(payload.deadline)) : 0;
   const image0 = text(payload.image).slice(0, 400);
   if (mode === 'redeem') {
     if (image0 && !/^https:\/\/[^\s'"()<>\\]+$|^(?:\.{0,2}\/)?[\w./-]+$|^img:[0-9a-f-]{36}$/.test(image0)) throw new Error('圖片格式不正確');
     return {
-      mode, qty: 1, title, description: text(payload.description).slice(0, 1000), image: image0, category: text(payload.category).slice(0, 20),
+      mode, deadline, qty: 1, title, description: text(payload.description).slice(0, 1000), image: image0, category: text(payload.category).slice(0, 20),
       stock: int(payload.stock, AUCTION_DEFAULTS.stock, '可兌換數量', 0, 9999), cost: int(payload.cost, AUCTION_DEFAULTS.cost, '兌換所需點數', 0, AUCTION_MAX_POINTS),
       start_price: AUCTION_DEFAULTS.startPrice, step: AUCTION_DEFAULTS.step, cap: AUCTION_DEFAULTS.cap, duration_h: AUCTION_DEFAULTS.durationH,
       redeem_days: int(payload.redeemDays, AUCTION_DEFAULTS.redeemDays, '兌換期限天數', 1, 365), redeem_note: text(payload.redeemNote).slice(0, 300)
@@ -64,7 +66,7 @@ export function cleanAuctionInput(payload: Record<string, unknown>): Pick<Auctio
   const image = text(payload.image).slice(0, 400);
   if (image && !/^https:\/\/[^\s'"()<>\\]+$|^(?:\.{0,2}\/)?[\w./-]+$|^img:[0-9a-f-]{36}$/.test(image)) throw new Error('圖片格式不正確');
   return {
-    mode, qty: int(payload.qty, 1, '競標件數', 1, 200), stock: 0, cost: 0, title, description: text(payload.description).slice(0, 1000), image, category: text(payload.category).slice(0, 20),
+    mode, deadline, qty: int(payload.qty, 1, '競標件數', 1, 200), stock: 0, cost: 0, title, description: text(payload.description).slice(0, 1000), image, category: text(payload.category).slice(0, 20),
     start_price: startPrice, step, cap, duration_h: int(payload.durationH, AUCTION_DEFAULTS.durationH, '競標時數', 1, 24 * 30),
     redeem_days: int(payload.redeemDays, AUCTION_DEFAULTS.redeemDays, '兌換期限天數', 1, 365), redeem_note: text(payload.redeemNote).slice(0, 300)
   };
@@ -76,6 +78,11 @@ export function ensureAuctionV2(sql: SqlStorage): void {
   if (!cols.has('mode')) sql.exec("ALTER TABLE auction_items ADD COLUMN mode TEXT NOT NULL DEFAULT 'bid'");
   if (!cols.has('stock')) sql.exec('ALTER TABLE auction_items ADD COLUMN stock INTEGER NOT NULL DEFAULT 0');
   if (!cols.has('cost')) sql.exec('ALTER TABLE auction_items ADD COLUMN cost INTEGER NOT NULL DEFAULT 0');
+  if (!cols.has('deadline')) sql.exec('ALTER TABLE auction_items ADD COLUMN deadline INTEGER NOT NULL DEFAULT 0');
+  if (!cols.has('round')) sql.exec('ALTER TABLE auction_items ADD COLUMN round INTEGER NOT NULL DEFAULT 1');
+  if (!cols.has('confirmed')) sql.exec('ALTER TABLE auction_items ADD COLUMN confirmed INTEGER NOT NULL DEFAULT 0');
+  const bcols = new Set(sql.exec<{ name: string }>('PRAGMA table_info(auction_bids)').toArray().map(c => c.name));
+  if (bcols.size && !bcols.has('rank')) sql.exec('ALTER TABLE auction_bids ADD COLUMN rank INTEGER NOT NULL DEFAULT 0');
   if (!cols.has('qty')) sql.exec('ALTER TABLE auction_items ADD COLUMN qty INTEGER NOT NULL DEFAULT 1');
 }
 
@@ -112,42 +119,44 @@ export function saveAuctionImage(sql: SqlStorage, dataUrl: string, by: string, n
   return `img:${id}`;
 }
 
-/** 榜上（尚未被擠出、尚未得標）的出價，高價在前、同價先出價者在前。 */
+/** 在榜上的出價（款項託管中；截標前都算）。 */
 const activeBids = (ctx: AuctionCtx, itemId: string): AuctionBid[] =>
   ctx.sql.exec<AuctionBid>("SELECT * FROM auction_bids WHERE item_id = ? AND status = 'active' ORDER BY amount DESC, at ASC", itemId).toArray();
-const wonCount = (ctx: AuctionCtx, itemId: string): number =>
-  Number(ctx.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM auction_bids WHERE item_id = ? AND status = 'won'", itemId).toArray()[0]?.n) || 0;
 export const auctionGetItem = (ctx: AuctionCtx, id: string): AuctionItem | undefined => ctx.sql.exec<AuctionItem>('SELECT * FROM auction_items WHERE id = ?', id).toArray()[0];
 
-/** 這個人現在要出價至少要多少點（已在榜上＝自己加一階；榜滿＝擠掉最低價需高一階；榜未滿＝起標價）。 */
-function minBidFor(item: AuctionItem, active: AuctionBid[], slots: number, holder: string): number {
-  const own = active.find(b => b.holder === holder);
-  if (own) return Math.min(item.cap, own.amount / COIN_TENTHS + item.step);
-  if (active.length < slots) return item.start_price;
-  const lowest = active[Math.min(slots, active.length) - 1];
-  return Math.min(item.cap, (lowest ? lowest.amount / COIN_TENTHS : item.start_price - item.step) + item.step);
+/** 取貨期限：品項有訂固定日期就用那天（還沒過），否則從現在起算幾天。 */
+const untilFor = (item: AuctionItem, now: number): number => (item.deadline > now ? item.deadline : now + item.redeem_days * 86_400_000);
+
+/** 這個人最近一次「得標」的時間（逾期未領也算得標過）；從未得標＝0。只算競標制。 */
+function lastWinAt(ctx: AuctionCtx, holder: string): number {
+  return Number(ctx.sql.exec<{ t: number | null }>(
+    "SELECT MAX(o.created_at) AS t FROM auction_orders o JOIN auction_items i ON i.id = o.item_id WHERE i.mode = 'bid' AND o.holder = ? AND (o.status != 'cancelled' OR o.note = '逾期未領')", holder).toArray()[0]?.t) || 0;
+}
+
+/** 排名：出價高者先；同價時最久沒得標者先（從未得標最先）；仍同順位依固定輪替順序（姓名排序）。 */
+export function rankBids(ctx: AuctionCtx, bids: AuctionBid[]): AuctionBid[] {
+  const last = new Map(bids.map(b => [b.holder, lastWinAt(ctx, b.holder)]));
+  return [...bids].sort((a, b) => b.amount - a.amount || (last.get(a.holder)! - last.get(b.holder)!) || a.holder.localeCompare(b.holder, 'zh-Hant'));
 }
 
 export function publicItem(ctx: AuctionCtx, item: AuctionItem, me: string, now: number, admin = false): Record<string, unknown> {
   const active = activeBids(ctx, item.id);
-  const taken = wonCount(ctx, item.id);
-  const slots = Math.max(0, item.qty - taken);
   const count = Number(ctx.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM auction_bids WHERE item_id = ?', item.id).toArray()[0]?.n) || 0;
-  const winning = active.slice(0, slots);
-  const lowest = winning.length >= slots && slots > 0 ? winning[winning.length - 1].amount / COIN_TENTHS : 0;
   const top = active[0];
   const orders = ctx.sql.exec<AuctionOrder>("SELECT * FROM auction_orders WHERE item_id = ? AND status != 'cancelled' ORDER BY created_at DESC", item.id).toArray();
   const mine = active.find(b => b.holder === me);
+  const myClaims = item.mode === 'redeem' ? orders.filter(o => o.holder === me && o.note !== GRANT_NOTE).length : 0;
   const out: Record<string, unknown> = {
-    id: item.id, mode: item.mode, stock: item.stock, cost: item.cost, qty: item.qty, slotsLeft: slots, inBoard: active.length, title: item.title, description: item.description, image: item.image, category: item.category,
+    id: item.id, mode: item.mode, stock: item.stock, cost: item.cost, qty: item.qty, round: item.round, myClaims, deadline: item.deadline, inBoard: active.length,
+    title: item.title, description: item.description, image: item.image, category: item.category,
     startPrice: item.start_price, step: item.step, cap: item.cap, durationH: item.duration_h, redeemDays: item.redeem_days, redeemNote: item.redeem_note,
     startAt: item.start_at, endAt: item.end_at, status: item.status, now,
     phase: item.mode === 'redeem' ? (item.status === 'live' ? (item.stock > 0 ? 'open' : 'soldout') : item.status) : item.status === 'live' ? (now < item.start_at ? 'upcoming' : 'open') : item.status,
-    current: top ? top.amount / COIN_TENTHS : 0, lowestWinning: lowest, nextBid: item.status === 'live' ? minBidFor(item, active, slots, me) : item.start_price,
-    bidCount: count, leader: admin ? winning.map(b => b.holder).join('、') : (mine ? me : ''), iAmLeader: Boolean(mine), myBid: mine ? mine.amount / COIN_TENTHS : 0,
+    current: top ? top.amount / COIN_TENTHS : 0, nextBid: mine ? Math.min(item.cap, mine.amount / COIN_TENTHS + item.step) : item.start_price,
+    bidCount: count, leader: admin ? rankBids(ctx, active).map(b => `${b.holder}(${b.amount / COIN_TENTHS})`).join('、') : (mine ? me : ''), iAmLeader: Boolean(mine), myBid: mine ? mine.amount / COIN_TENTHS : 0,
     winner: item.status === 'ended' && orders.length ? (admin ? orders.map(o => o.holder).join('、') : orders.some(o => o.holder === me) ? me : '已得標') : ''
   };
-  if (admin) { out.createdBy = item.created_by; out.order = orders[0] ? publicOrder(orders[0], item.title, now) : null; out.orderCount = orders.length; }
+  if (admin) { out.createdBy = item.created_by; out.confirmed = Boolean(item.confirmed); out.order = orders[0] ? publicOrder(orders[0], item.title, now) : null; out.orderCount = orders.length; }
   return out;
 }
 
@@ -163,28 +172,34 @@ const money = (tenths: number): string => `${tenths / COIN_TENTHS} 點`;
 const mailShell = (title: string, body: string): string =>
   `<div style="font-family:-apple-system,'Noto Sans TC',Arial,sans-serif;max-width:520px;margin:0;text-align:left;padding:20px;border:1px solid #dce4df;border-radius:10px"><h2 style="margin:0 0 12px;color:#0f6b4a">${esc(title)}</h2>${body}<p style="color:#8a948f;font-size:12px;margin-top:18px">此信由 EMC 福利品系統自動寄出，請勿直接回覆。</p></div>`;
 
-export async function sweepAuctions(ctx: AuctionCtx, now: number): Promise<{ ended: number }> {
-  const due = ctx.sql.exec<AuctionItem>("SELECT * FROM auction_items WHERE status = 'live' AND end_at > 0 AND end_at <= ?", now).toArray();
+export async function sweepAuctions(ctx: AuctionCtx, now: number): Promise<{ ended: number; expired: number }> {
+  const due = ctx.sql.exec<AuctionItem>("SELECT * FROM auction_items WHERE status = 'live' AND mode = 'bid' AND end_at > 0 AND end_at <= ?", now).toArray();
   for (const item of due) await finalizeAuction(ctx, item, now);
-  return { ended: due.length };
+  const expired = await expireOrders(ctx, now);
+  return { ended: due.length, expired };
 }
 
-/** 結標：榜上每一位都得標（各自產生兌換碼）；沒人出價就流標。呼叫前必須已持有帳本鎖。 */
+/** 截標：依排名前 N 位得標（各自產生兌換碼）；其餘全額退回並列為候補（依排名）；沒人出價就流標。呼叫前必須已持有帳本鎖。 */
 async function finalizeAuction(ctx: AuctionCtx, item: AuctionItem, now: number): Promise<AuctionOrder[]> {
   const fresh = auctionGetItem(ctx, item.id);
   if (!fresh || fresh.status !== 'live') return [];
-  const winners = activeBids(ctx, item.id).slice(0, Math.max(0, item.qty - wonCount(ctx, item.id)));
-  ctx.sql.exec("UPDATE auction_items SET status = 'ended', end_at = MIN(end_at, ?), updated_at = ? WHERE id = ?", now, now, item.id);
+  const ranked = rankBids(ctx, activeBids(ctx, item.id));
+  const winners = ranked.slice(0, item.qty), losers = ranked.slice(item.qty);
   const orders: AuctionOrder[] = [];
-  for (const bid of winners) orders.push(createOrder(ctx, item, bid, now));
+  await ctx.append(losers.map(b => ({ kind: 'auction_refund' as CoinKind, holder: b.holder, amount: b.amount, ref: `aucr:${b.id}`, memo: `未得標退回：${item.title}`, actor: 'system' })), undefined, () => {
+    ctx.sql.exec("UPDATE auction_items SET status = 'ended', end_at = MIN(end_at, ?), updated_at = ? WHERE id = ?", now, now, item.id);
+    for (const bid of winners) orders.push(createOrder(ctx, item, bid, now));
+    losers.forEach((b, i) => ctx.sql.exec("UPDATE auction_bids SET status = 'standby', rank = ? WHERE id = ?", i + 1, b.id));
+  });
   for (const order of orders) await sendWinMail(ctx, order, item);
+  losers.forEach((b, i) => { if (b.account.includes('@')) void ctx.mail(b.account, `【福利品】本次未得標：${item.title}`, mailShell('本次未得標', `<p>「<b>${esc(item.title)}</b>」這次沒有得標，你出價的 <b>${money(b.amount)}</b> 已全數退回。</p><p>你目前是<b>候補第 ${i + 1} 順位</b>：若得標者逾期未領，系統會依序遞補並通知你（屆時會再扣款）。</p>`)).catch(() => 'failed'); });
   return orders;
 }
 
 function createOrder(ctx: AuctionCtx, item: AuctionItem, bid: AuctionBid, now: number): AuctionOrder {
   const order: AuctionOrder = {
     id: crypto.randomUUID(), item_id: item.id, holder: bid.holder, account: bid.account, email: bid.account.includes('@') ? bid.account : '', code: newRedeemCode(), price: bid.amount,
-    status: 'pending', created_at: now, redeem_until: now + item.redeem_days * 86_400_000, redeemed_at: 0, redeemed_by: '', mail_status: '', note: ''
+    status: 'pending', created_at: now, redeem_until: untilFor(item, now), redeemed_at: 0, redeemed_by: '', mail_status: '', note: ''
   };
   ctx.sql.exec("UPDATE auction_bids SET status = 'won' WHERE id = ?", bid.id);
   ctx.sql.exec(`INSERT INTO auction_orders(id, item_id, holder, account, email, code, price, status, created_at, redeem_until, mail_status) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, '')`,
@@ -192,19 +207,42 @@ function createOrder(ctx: AuctionCtx, item: AuctionItem, bid: AuctionBid, now: n
   return order;
 }
 
-async function sendWinMail(ctx: AuctionCtx, order: AuctionOrder, item: AuctionItem): Promise<string> {
+/** 得標逾期未領：退幣並取消，再依候補順位遞補（遞補者出價時已同意，這時再扣一次款；餘額不足或被暫停就跳過換下一位）。 */
+async function expireOrders(ctx: AuctionCtx, now: number): Promise<number> {
+  const due = ctx.sql.exec<AuctionOrder>("SELECT o.* FROM auction_orders o JOIN auction_items i ON i.id = o.item_id WHERE i.mode = 'bid' AND o.status = 'pending' AND o.redeem_until < ?", now).toArray();
+  for (const order of due) {
+    const item = auctionGetItem(ctx, order.item_id);
+    if (!item) continue;
+    await ctx.append([{ kind: 'auction_refund', holder: order.holder, amount: order.price, ref: `aucr:order:${order.id}`, memo: `逾期未領退回：${item.title}`, actor: 'system' }], undefined, () => {
+      ctx.sql.exec("UPDATE auction_orders SET status = 'cancelled', note = '逾期未領' WHERE id = ?", order.id);
+    });
+    if (order.email) void ctx.mail(order.email, `【福利品】逾期未領，已取消：${item.title}`, mailShell('逾期未領，已取消', `<p>「<b>${esc(item.title)}</b>」已超過領取期限，得標已取消，<b>${money(order.price)}</b> 已全數退回你的平台幣。</p>`)).catch(() => 'failed');
+    const standby = ctx.sql.exec<AuctionBid>("SELECT * FROM auction_bids WHERE item_id = ? AND status = 'standby' ORDER BY rank ASC", item.id).toArray();
+    for (const bid of standby) {
+      const blocked = getAuctionUser(ctx, bid.holder)?.blocked;
+      if (blocked || ctx.balance(bid.holder) < bid.amount) { ctx.sql.exec("UPDATE auction_bids SET status = 'skipped' WHERE id = ?", bid.id); continue; }
+      let next: AuctionOrder | null = null;
+      await ctx.append([{ kind: 'auction_hold', holder: bid.holder, amount: -bid.amount, ref: `aucs:${bid.id}`, memo: `候補遞補：${item.title}`, actor: 'system' }], undefined, () => { next = createOrder(ctx, item, bid, now); });
+      if (next) await sendWinMail(ctx, next, item, '候補遞補成功');
+      break;
+    }
+  }
+  return due.length;
+}
+
+async function sendWinMail(ctx: AuctionCtx, order: AuctionOrder, item: AuctionItem, lead = ''): Promise<string> {
   if (!order.email) { ctx.sql.exec("UPDATE auction_orders SET mail_status = 'no-email' WHERE id = ?", order.id); return 'no-email'; }
   const until = new Date(order.redeem_until + 8 * 3_600_000).toISOString().slice(0, 10);
   const redeemMode = item.mode === 'redeem';
-  const html = mailShell(redeemMode ? '兌換成功！' : '恭喜得標！', `<p>${esc(order.holder)} 你好，${redeemMode ? `你已兌換「<b>${esc(item.title)}</b>」${order.price ? `（扣除 <b>${money(order.price)}</b>）` : ''}。` : `你以 <b>${money(order.price)}</b> 得標「<b>${esc(item.title)}</b>」。`}</p>
+  const html = mailShell(lead || (redeemMode ? '兌換成功！' : '恭喜得標！'), `<p>${esc(order.holder)} 你好，${redeemMode ? `你已兌換「<b>${esc(item.title)}</b>」${order.price ? `（扣除 <b>${money(order.price)}</b>）` : ''}。` : `你以 <b>${money(order.price)}</b> 得標「<b>${esc(item.title)}</b>」。`}</p>
     <p style="font-size:13px;color:#68756f;margin:14px 0 4px">你的兌換碼</p><p style="font-size:30px;letter-spacing:6px;font-weight:700;margin:0;color:#0f8f61">${order.code}</p>
     <p>請在 <b>${until}</b> 前，出示兌換碼給管理者完成兌換。${item.redeem_note ? `</p><p>兌換方式：${esc(item.redeem_note)}` : ''}</p><p>${redeemMode ? '' : '得標款項已由平台幣扣除，不需再付款。'}也可在福利品頁的「我的福利品」隨時查看兌換碼。</p>`);
-  const status = await ctx.mail(order.email, `【福利品】${redeemMode ? '兌換成功' : '恭喜得標'}：${item.title}`, html).catch(() => 'failed');
+  const status = await ctx.mail(order.email, `【福利品】${lead || (redeemMode ? '兌換成功' : '恭喜得標')}：${item.title}`, html).catch(() => 'failed');
   ctx.sql.exec('UPDATE auction_orders SET mail_status = ? WHERE id = ?', status, order.id);
   return status;
 }
 
-/** 使用者出價（多件：榜上最高的前 N 人得標；榜滿時要高過最低價一階才擠得進去）。 */
+/** 使用者出價：款項先扣（加價只扣差額），截標時才排名；不需要贏過目前最高價，同價並存。 */
 export async function placeBid(ctx: AuctionCtx, input: { itemId: string; holder: string; account: string; amount?: number; now: number }): Promise<Record<string, unknown>> {
   const { holder, account, now } = input;
   if (!holder) throw new Error('這個帳號沒有平台幣帳戶，無法參與競標');
@@ -214,49 +252,23 @@ export async function placeBid(ctx: AuctionCtx, input: { itemId: string; holder:
   if (!item || item.mode !== 'bid') throw new Error('找不到這件福利品');
   if (item.status !== 'live') throw new Error(item.status === 'ended' ? '這件已經結標了' : '這件目前不能出價');
   if (now < item.start_at) throw new Error('還沒開始競標');
-  const active = activeBids(ctx, item.id);
-  const slots = item.qty - wonCount(ctx, item.id);
-  if (slots <= 0) throw new Error('這件已經結標了');
-  const own = active.find(b => b.holder === holder);
-  if (own && item.qty === 1) throw new Error('你目前已經是最高出價者');
-  const min = minBidFor(item, active, slots, holder);
+  const own = activeBids(ctx, item.id).find(b => b.holder === holder);
+  if (own && own.amount / COIN_TENTHS >= item.cap) throw new Error(`你已經出到最高的 ${item.cap} 點了`);
+  const min = own ? Math.min(item.cap, own.amount / COIN_TENTHS + item.step) : item.start_price;
   const points = input.amount === undefined ? min : Number(input.amount);
   if (!Number.isInteger(points) || points < min) throw new Error(`出價至少要 ${min} 點`);
-  if (points > item.cap) throw new Error(`最高只能出到封頂價 ${item.cap} 點`);
+  if (points > item.cap) throw new Error(`最高只能出到 ${item.cap} 點`);
   if ((points - item.start_price) % item.step !== 0) throw new Error(`出價必須是 ${item.start_price} 點起、每次加 ${item.step} 點的階梯`);
-  const tenths = points * COIN_TENTHS;
-  const bidId = crypto.randomUUID();
-  const entries: Array<{ kind: CoinKind; holder: string; amount: number; ref: string; memo: string; actor: string }> = [];
-  const dropped: AuctionBid[] = [];
-  if (own) entries.push({ kind: 'auction_refund', holder, amount: own.amount, ref: `aucr:${own.id}`, memo: `競標加價，退回原出價：${item.title}`, actor: 'system' });
-  // 新出價進榜後若超過名額，榜上最低的一位（同價取後出價者）被擠出並退款
-  const after = [...active.filter(b => b.holder !== holder), { id: bidId, item_id: item.id, holder, account, amount: tenths, at: now, status: 'active' } as AuctionBid]
-    .sort((a, b) => b.amount - a.amount || a.at - b.at);
-  const slotsAfterWin = points >= item.cap ? slots - 1 : slots;       // 出到封頂價：這一位立刻得標，佔掉一個名額
-  const board = points >= item.cap ? after.filter(b => b.id !== bidId) : after;
-  for (const b of board.slice(Math.max(0, slotsAfterWin))) { dropped.push(b); entries.push({ kind: 'auction_refund', holder: b.holder, amount: b.amount, ref: `aucr:${b.id}`, memo: `競標被超標退回：${item.title}`, actor: 'system' }); }
-  entries.push({ kind: 'auction_hold', holder, amount: -tenths, ref: `auc:${item.id}:${bidId}`, memo: `競標出價：${item.title}`, actor: account });
-  const droppedIds = new Set(dropped.map(b => b.id));
-  await ctx.append(entries, () => {
-    const balance = ctx.balance(holder) + (own ? own.amount : 0);   // 加價時原出價會先退回
-    if (balance < tenths) throw new Error(`平台幣不足：目前 ${ctx.balance(holder) / COIN_TENTHS} 點${own ? `（加價時原出價 ${own.amount / COIN_TENTHS} 點會先退回）` : ''}，這次出價需要 ${points} 點`);
+  const tenths = points * COIN_TENTHS, diff = tenths - (own ? own.amount : 0);
+  const bidId = own ? own.id : crypto.randomUUID();
+  await ctx.append([{ kind: 'auction_hold', holder, amount: -diff, ref: `auc:${item.id}:${bidId}:${tenths}`, memo: `競標${own ? '加價' : '出價'}：${item.title}`, actor: account }], () => {
+    const balance = ctx.balance(holder);
+    if (balance < diff) throw new Error(`平台幣不足：目前 ${balance / COIN_TENTHS} 點，這次要多扣 ${diff / COIN_TENTHS} 點`);
   }, () => {
-    if (own) ctx.sql.exec("UPDATE auction_bids SET status = 'refunded' WHERE id = ?", own.id);
-    for (const b of dropped) if (b.id !== own?.id) ctx.sql.exec("UPDATE auction_bids SET status = 'outbid' WHERE id = ?", b.id);
-    ctx.sql.exec("INSERT INTO auction_bids(id, item_id, holder, account, amount, at, status) VALUES (?, ?, ?, ?, ?, ?, 'active')", bidId, item.id, holder, account, tenths, now);
+    if (own) ctx.sql.exec('UPDATE auction_bids SET amount = ?, at = ? WHERE id = ?', tenths, now, own.id);
+    else ctx.sql.exec("INSERT INTO auction_bids(id, item_id, holder, account, amount, at, status) VALUES (?, ?, ?, ?, ?, ?, 'active')", bidId, item.id, holder, account, tenths, now);
   });
-  for (const b of dropped) if (b.id !== own?.id && b.account.includes('@')) {
-    void ctx.mail(b.account, `【福利品】你被超標了：${item.title}`, mailShell('你被超標了', `<p>「<b>${esc(item.title)}</b>」你先前出價的平台幣已全數退回。</p><p>想再爭取，請回福利品頁再出價（目前進榜門檻較高）。</p>`)).catch(() => 'failed');
-  }
-  let order: AuctionOrder | null = null;
-  if (points >= item.cap) {
-    const mineBid = ctx.sql.exec<AuctionBid>('SELECT * FROM auction_bids WHERE id = ?', bidId).toArray()[0];
-    order = createOrder(ctx, item, mineBid, now);                       // 封頂價：立刻得標一件
-    await sendWinMail(ctx, order, item);
-    if (item.qty - wonCount(ctx, item.id) <= 0) await finalizeAuction(ctx, item, now);   // 名額用完，提早結束
-  }
-  const fresh = auctionGetItem(ctx, item.id)!;
-  return { ok: true, won: Boolean(order), code: order?.code || '', item: publicItem(ctx, fresh, holder, now), balance: ctx.balance(holder) / COIN_TENTHS };
+  return { ok: true, won: false, item: publicItem(ctx, auctionGetItem(ctx, item.id)!, holder, now), balance: ctx.balance(holder) / COIN_TENTHS };
 }
 
 /** 管理者：下架／取消（退回所有榜上出價者的平台幣）。 */
@@ -338,12 +350,14 @@ export async function redeemNow(ctx: AuctionCtx, input: { itemId: string; holder
   if (!item || item.mode !== 'redeem') throw new Error('找不到這件福利品');
   if (item.stock <= 0 && item.status !== 'draft') throw new Error('已經兌換完了');
   if (item.status !== 'live') throw new Error('這件目前不能兌換');
+  const mineCount = Number(ctx.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM auction_orders WHERE item_id = ? AND holder = ? AND status != 'cancelled' AND note != ?", item.id, holder, GRANT_NOTE).toArray()[0]?.n) || 0;
+  if (mineCount >= item.round) throw new Error(`這一輪每人限領 ${item.round} 件，有剩的話管理者會再開放下一輪`);
   const used = monthlyUsed(ctx, holder, now);
   if (used >= input.limit) throw new Error(`本月 ${input.limit} 次兌換額度已用完，下個月 1 日重新計算`);
   const cost = item.cost * COIN_TENTHS;
   const order: AuctionOrder = {
     id: crypto.randomUUID(), item_id: item.id, holder, account, email: account.includes('@') ? account : '', code: newRedeemCode(), price: cost,
-    status: 'pending', created_at: now, redeem_until: now + item.redeem_days * 86_400_000, redeemed_at: 0, redeemed_by: '', mail_status: '', note: ''
+    status: 'pending', created_at: now, redeem_until: untilFor(item, now), redeemed_at: 0, redeemed_by: '', mail_status: '', note: ''
   };
   const save = () => {
     ctx.sql.exec(`INSERT INTO auction_orders(id, item_id, holder, account, email, code, price, status, created_at, redeem_until, mail_status) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, '')`,
@@ -394,11 +408,20 @@ export async function grantItem(ctx: AuctionCtx, input: { itemId: string; holder
   if (item.stock <= 0) throw new Error('這件已經沒有庫存');
   const order: AuctionOrder = {
     id: crypto.randomUUID(), item_id: item.id, holder: input.holder, account: input.account, email: input.account.includes('@') ? input.account : '', code: newRedeemCode(), price: 0,
-    status: 'pending', created_at: input.now, redeem_until: input.now + item.redeem_days * 86_400_000, redeemed_at: 0, redeemed_by: '', mail_status: '', note: GRANT_NOTE
+    status: 'pending', created_at: input.now, redeem_until: untilFor(item, input.now), redeemed_at: 0, redeemed_by: '', mail_status: '', note: GRANT_NOTE
   };
   ctx.sql.exec(`INSERT INTO auction_orders(id, item_id, holder, account, email, code, price, status, created_at, redeem_until, mail_status, note) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, '', ?)`,
     order.id, order.item_id, order.holder, order.account, order.email, order.code, 0, order.created_at, order.redeem_until, GRANT_NOTE);
   ctx.sql.exec("UPDATE auction_items SET stock = stock - 1, updated_at = ?, status = CASE WHEN stock - 1 <= 0 THEN 'ended' ELSE status END, end_at = CASE WHEN stock - 1 <= 0 THEN ? ELSE end_at END WHERE id = ?", input.now, input.now, item.id);
   await sendWinMail(ctx, order, item);
   return { ok: true, code: order.code };
+}
+
+/** 管理者：開放下一輪（每人每件可領的上限 +1，最多 3 輪）。 */
+export function openNextRound(ctx: AuctionCtx, itemId: string): number {
+  const item = auctionGetItem(ctx, itemId);
+  if (!item || item.mode !== 'redeem') throw new Error('只有兌換制的福利品有輪次');
+  if (item.round >= 3) throw new Error('已經開放到第 3 輪（每人最多 3 件）');
+  ctx.sql.exec('UPDATE auction_items SET round = round + 1 WHERE id = ?', itemId);
+  return item.round + 1;
 }

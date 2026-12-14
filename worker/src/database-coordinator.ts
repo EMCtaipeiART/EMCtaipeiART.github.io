@@ -25,7 +25,7 @@ import {
 } from './model';
 import { commitGitHubDatabase, loadGitHubDatabase, loadGitHubDatabaseAtCommit, loadGitHubDataFile, appendAuditFile, loadAuditFile, loadBackupFile, saveBackupFile } from './github-store';
 import { auditActor, diffAudit, maskRecipients, type AuditEntry } from './audit';
-import { assertNotBlocked, getAuctionUser, grantItem, setAuctionUser, taipeiMonthKey, userLimit, saveAuctionImage, AUCTION_DEFAULTS, auctionGetItem, monthlyUsed, redeemNow, ensureAuctionV2, cancelAuction, cancelOrder, cleanAuctionInput, endAuctionNow, ensureAuctionTables, extendOrder, placeBid, publicItem, publicOrder, redeemOrder, resendOrderMail, sweepAuctions, type AuctionCtx, type AuctionItem, type AuctionOrder } from './auction';
+import { openNextRound, assertNotBlocked, getAuctionUser, grantItem, setAuctionUser, taipeiMonthKey, userLimit, saveAuctionImage, AUCTION_DEFAULTS, auctionGetItem, monthlyUsed, redeemNow, ensureAuctionV2, cancelAuction, cancelOrder, cleanAuctionInput, endAuctionNow, ensureAuctionTables, extendOrder, placeBid, publicItem, publicOrder, redeemOrder, resendOrderMail, sweepAuctions, type AuctionCtx, type AuctionItem, type AuctionOrder } from './auction';
 import { DUTY_ATTENDEES, DUTY_ERIC_EMAIL, DUTY_ROOM_EMAIL, dutyEventBody, dutyMeetings, dutyMonthKey, dutyOf, isDutyName, type DutyMeeting, type DutyOverrides } from './duty';
 import { syncGold, goldFor, goldResult, goldWalletKey, grantGold, readWallet, type GameGoldResult, type GameGoldWallet } from './game-gold';
 import { addMouseTossMatch, buyTossItem, equipTossItems, MOUSE_TOSS_KEY, mouseTossRows, readBag, tossBagKey, TOSS_LOAD_MAX, TOSS_PRICES, useTossItem, type MouseTossBoard, type TossBag } from './mouse-toss';
@@ -2186,6 +2186,12 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         this.ctx.storage.transactionSync(() => {
           ensureAuctionV2(this.ctx.storage.sql);   // 福利品兌換制（每人每月 N 次）
           this.ctx.storage.sql.exec('INSERT INTO _sql_schema_migrations(version, applied_at) VALUES (?, ?)', 28, new Date().toISOString());
+        });
+      }
+      if (!applied.has(32)) {
+        this.ctx.storage.transactionSync(() => {
+          ensureAuctionV2(this.ctx.storage.sql);   // 福利品：領取期限、輪次、上架確認、候補名次
+          this.ctx.storage.sql.exec('INSERT INTO _sql_schema_migrations(version, applied_at) VALUES (?, ?)', 32, new Date().toISOString());
         });
       }
       if (!applied.has(31)) {
@@ -4569,6 +4575,76 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     return row ? { mime: row.mime, data: row.data } : null;
   }
 
+  private async welfareSettings(): Promise<{ enabled: boolean; amount: number }> {
+    const v = await this.ctx.storage.get<{ enabled?: boolean; amount?: number }>('welfareMonthly');
+    return { enabled: v?.enabled === true, amount: Number.isFinite(Number(v?.amount)) && Number(v?.amount) >= 0 ? Number(v?.amount) : 100 };
+  }
+
+  /** 每月全員發平台幣（預設關閉）：每人每月一次，以帳本 ref 保證不重複；停權者不發。 */
+  private async grantWelfareMonthly(force = false): Promise<{ granted: number; skipped: number; month: string }> {
+    const { enabled, amount } = await this.welfareSettings();
+    const month = taipeiMonthKey(Date.now());
+    if (!force && !enabled) return { granted: 0, skipped: 0, month };
+    if (!force && (await this.ctx.storage.get<string>('welfareLastMonth')) === month) return { granted: 0, skipped: 0, month };
+    if (amount <= 0) return { granted: 0, skipped: 0, month };
+    const { database } = await this.snapshot();
+    return this.serialized(async () => {
+      const ctx = this.auctionCtx();
+      const known = new Set(this.ctx.storage.sql.exec<{ ref: string }>("SELECT ref FROM coin_ledger WHERE ref LIKE ?", `welfare:${month}:%`).toArray().map(r => r.ref));
+      const isTest = (row: Row) => /^local:/i.test(text(row['帳號'])) || /測試/.test(text(row['名字']) + text(row['顯示名']));
+      const names = [...PIXEL_OFFICE_NAMES, ...this.coinStaffRows(database).filter(row => !isTest(row)).map(row => text(row['名字']))];
+      const pending: Array<{ kind: CoinKind; holder: string; amount: number; ref: string; memo: string; actor: string }> = [];
+      let skipped = 0;
+      for (const name of new Set(names)) {
+        const ref = `welfare:${month}:${name}`;
+        if (!name || known.has(ref) || getAuctionUser(ctx, name)?.blocked) { skipped++; continue; }
+        pending.push({ kind: 'earn', holder: name, amount: amount * COIN_TENTHS, ref, memo: '福利品每月平台幣', actor: 'system' });
+      }
+      if (pending.length) await this.coinAppendLocked(pending);
+      if (!force) await this.ctx.storage.put('welfareLastMonth', month);
+      return { granted: pending.length, skipped, month };
+    });
+  }
+
+  /** Cron 每分鐘呼叫（內部用 storage 標記，每月只做一次）。 */
+  async runWelfareMonthlyGrant(): Promise<{ granted: number }> {
+    const r = await this.grantWelfareMonthly(false);
+    return { granted: r.granted };
+  }
+
+  /** 試行報表：發幣、花幣（轉帳不算）、各部門參與、得標集中度、庫存、帳本鏈。 */
+  private async auctionReport(database: DatabaseSnapshot, monthText: string, now: number): Promise<Record<string, unknown>> {
+    const month = /^\d{4}-\d{2}$/.test(monthText) ? monthText : taipeiMonthKey(now);
+    const sql = this.ctx.storage.sql;
+    const [y, m] = month.split('-').map(Number);
+    const from = Date.UTC(y, m - 1, 1) - 8 * 3_600_000, to = Date.UTC(y, m, 1) - 8 * 3_600_000;
+    const sum = (where: string, ...args: unknown[]) => Number(sql.exec<{ n: number | null }>(`SELECT COALESCE(SUM(amount),0) AS n FROM coin_ledger WHERE ${where}`, ...args).toArray()[0]?.n) || 0;
+    const granted = sum('ref LIKE ?', `welfare:${month}:%`);
+    const hold = sum("kind = 'auction_hold' AND at >= ? AND at < ?", from, to);
+    const refund = sum("kind = 'auction_refund' AND at >= ? AND at < ?", from, to);
+    const deptOf = new Map<string, string>();
+    for (const name of PIXEL_OFFICE_NAMES) deptOf.set(name, '設計部');
+    for (const row of this.coinStaffRows(database)) deptOf.set(text(row['名字']), normalizeDepartmentName(row['部門']) || '其他部門');
+    const headcount: Record<string, number> = {};
+    for (const d of deptOf.values()) headcount[d] = (headcount[d] || 0) + 1;
+    const bidders = new Set(sql.exec<{ holder: string }>('SELECT DISTINCT holder FROM auction_bids WHERE at >= ? AND at < ?', from, to).toArray().map(r => r.holder));
+    const orderRows = sql.exec<{ holder: string; status: string; note: string; item_id: string }>('SELECT holder, status, note, item_id FROM auction_orders WHERE created_at >= ? AND created_at < ?', from, to).toArray();
+    const claimers = new Set(orderRows.filter(o => o.status !== 'cancelled').map(o => o.holder));
+    const winners = new Map<string, number>();
+    for (const o of orderRows) if (o.status !== 'cancelled') winners.set(o.holder, (winners.get(o.holder) || 0) + 1);
+    const byDept: Record<string, { headcount: number; bidders: number; claimers: number }> = {};
+    for (const [d, n] of Object.entries(headcount)) byDept[d] = { headcount: n, bidders: 0, claimers: 0 };
+    for (const h of bidders) { const d = deptOf.get(h); if (d && byDept[d]) byDept[d].bidders++; }
+    for (const h of claimers) { const d = deptOf.get(h); if (d && byDept[d]) byDept[d].claimers++; }
+    const byStatus: Record<string, number> = {};
+    for (const o of orderRows) byStatus[o.status] = (byStatus[o.status] || 0) + 1;
+    const total = orderRows.filter(o => o.status !== 'cancelled').length;
+    const top = [...winners.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([holder, count]) => ({ holder, count }));
+    const stock = sql.exec<{ title: string; mode: string; stock: number; qty: number; status: string }>("SELECT title, mode, stock, qty, status FROM auction_items WHERE status IN ('live','draft') ORDER BY created_at DESC LIMIT 100").toArray();
+    const chain = await verifyCoinChain(this.coinEntries());
+    return { month, coins: { granted: granted / 10, hold: hold / 10, refund: refund / 10, spent: (Math.abs(hold) - refund) / 10 }, byDept, orders: { total, byStatus }, winnerTop: top, topShare: total ? Math.round((top[0]?.count || 0) / total * 100) : 0, stock, chain };
+  }
+
   /** Cron 每分鐘呼叫：到時間的競標自動結標（得標、寄兌換碼）。 */
   async runAuctionSweep(): Promise<{ ended: number }> {
     return this.serialized(() => sweepAuctions(this.auctionCtx(), Date.now()));
@@ -4603,20 +4679,20 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         return { ...result, action } as unknown as ApiResult;
       }
       if (action === 'auctionMine') {
-        const bids = sql.exec<{ item_id: string; amount: number; at: number; status: string }>('SELECT item_id, amount, at, status FROM auction_bids WHERE holder = ? ORDER BY at DESC LIMIT 100', holder).toArray()
-          .map(bid => ({ itemId: bid.item_id, title: titleOf(bid.item_id), amount: bid.amount / 10, at: bid.at, status: bid.status }));
+        const bids = sql.exec<{ item_id: string; amount: number; at: number; status: string; rank: number }>('SELECT item_id, amount, at, status, rank FROM auction_bids WHERE holder = ? ORDER BY at DESC LIMIT 100', holder).toArray()
+          .map(bid => ({ itemId: bid.item_id, title: titleOf(bid.item_id), amount: bid.amount / 10, at: bid.at, status: bid.status, rank: bid.rank }));
         return { ok: true, action, me: holder, balance: holder ? this.coinBalance(holder) / 10 : 0, quota: { limit: holder ? userLimit(ctx, holder, (await this.ctx.storage.get<number>('auctionMonthlyLimit') ?? AUCTION_DEFAULTS.monthlyLimit), now) : 0, used: holder ? monthlyUsed(ctx, holder, now) : 0 }, orders: holder ? orders('WHERE holder = ?', holder) : [], bids };
       }
       adminOnly();
       if (action === 'auctionAdminList') {
         const items = sql.exec<AuctionItem>('SELECT * FROM auction_items ORDER BY created_at DESC LIMIT 300').toArray().map(item => publicItem(ctx, item, holder, now, true));
         const mailAccount = text(await this.ctx.storage.get<string>('auctionMailAccount'));
-        return { ok: true, action, items, orders: orders(''), mailAccount, mailConnected: Boolean(mailAccount && this.getGmailTokens(canonicalAccount(mailAccount))), defaults: AUCTION_DEFAULTS, monthlyLimit: (await this.ctx.storage.get<number>('auctionMonthlyLimit') ?? AUCTION_DEFAULTS.monthlyLimit) };
+        return { ok: true, action, items, orders: orders(''), mailAccount, mailConnected: Boolean(mailAccount && this.getGmailTokens(canonicalAccount(mailAccount))), defaults: AUCTION_DEFAULTS, monthlyLimit: (await this.ctx.storage.get<number>('auctionMonthlyLimit') ?? AUCTION_DEFAULTS.monthlyLimit), paused: Boolean(await this.ctx.storage.get<boolean>('auctionPaused')), welfare: await this.welfareSettings() };
       }
       if (action === 'auctionAdminBids') {
         const itemId = text(payload.itemId);
-        const bids = sql.exec<{ holder: string; account: string; amount: number; at: number; status: string }>('SELECT holder, account, amount, at, status FROM auction_bids WHERE item_id = ? ORDER BY at DESC', itemId).toArray();
-        return { ok: true, action, bids: bids.map(bid => ({ holder: bid.holder, account: bid.account, amount: bid.amount / 10, at: bid.at, status: bid.status })) };
+        const bids = sql.exec<{ holder: string; account: string; amount: number; at: number; status: string; rank: number }>('SELECT holder, account, amount, at, status, rank FROM auction_bids WHERE item_id = ? ORDER BY at DESC', itemId).toArray();
+        return { ok: true, action, bids: bids.map(bid => ({ holder: bid.holder, account: bid.account, amount: bid.amount / 10, at: bid.at, status: bid.status, rank: bid.rank })) };
       }
       if (action === 'auctionAdminSave') {
         const id = text(payload.id);
@@ -4627,13 +4703,18 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         if (existing && (existing.status === 'ended' || existing.status === 'cancelled')) throw new Error('已結束的福利品不能再修改');
         const hasBids = existing && existing.mode === 'bid' ?  Number(sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM auction_bids WHERE item_id = ?', existing.id).toArray()[0]?.n) > 0 : false;
         if (existing && existing.mode !== clean.mode) throw new Error('品項建立後不能更改「競標制／兌換制」');
+        const confirmed = payload.confirmed === true || Boolean(existing?.confirmed);
+        if (publish && (!existing || existing.status === 'draft')) {
+          if (await this.ctx.storage.get<boolean>('auctionPaused')) throw new Error('目前已暫停開新標（帳務或庫存確認中），草稿可先存，恢復後再上架');
+          if (!confirmed) throw new Error('上架前請先勾選「已確認不是借測／待退／指定用途公關品」');
+        }
         if (existing && existing.mode === 'redeem') {
-          sql.exec('UPDATE auction_items SET title=?, description=?, image=?, category=?, stock=?, cost=?, redeem_days=?, redeem_note=?, updated_at=?, status=CASE WHEN status=\'ended\' AND ? > 0 THEN \'live\' ELSE status END, end_at=CASE WHEN ? > 0 THEN 0 ELSE end_at END WHERE id=?', clean.title, clean.description, clean.image, clean.category, clean.stock, clean.cost, clean.redeem_days, clean.redeem_note, now, clean.stock, clean.stock, existing.id);
+          sql.exec('UPDATE auction_items SET title=?, description=?, image=?, category=?, stock=?, cost=?, redeem_days=?, redeem_note=?, deadline=?, confirmed=?, updated_at=?, status=CASE WHEN status=\'ended\' AND ? > 0 THEN \'live\' ELSE status END, end_at=CASE WHEN ? > 0 THEN 0 ELSE end_at END WHERE id=?', clean.title, clean.description, clean.image, clean.category, clean.stock, clean.cost, clean.redeem_days, clean.redeem_note, clean.deadline, confirmed ? 1 : 0, now, clean.stock, clean.stock, existing.id);
           if (publish && existing.status === 'draft') sql.exec("UPDATE auction_items SET status = 'live', start_at = ?, end_at = 0 WHERE id = ?", now, existing.id);
           return { ok: true, action, id: existing.id };
         }
         if (existing && hasBids) {
-          sql.exec('UPDATE auction_items SET title = ?, description = ?, image = ?, category = ?, redeem_note = ?, redeem_days = ?, updated_at = ? WHERE id = ?', clean.title, clean.description, clean.image, clean.category, clean.redeem_note, clean.redeem_days, now, existing.id);
+          sql.exec('UPDATE auction_items SET title = ?, description = ?, image = ?, category = ?, redeem_note = ?, redeem_days = ?, deadline = ?, updated_at = ? WHERE id = ?', clean.title, clean.description, clean.image, clean.category, clean.redeem_note, clean.redeem_days, clean.deadline, now, existing.id);
           return { ok: true, action, id: existing.id, note: '已有人出價，價格與時間不可更動，僅更新品名、說明、圖片與兌換設定' };
         }
         const itemId = existing?.id || crypto.randomUUID();
@@ -4644,11 +4725,11 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         }
         if (status === 'live') endAt = clean.mode === 'redeem' ? 0 : startAt + clean.duration_h * 3_600_000;
         if (existing) {
-          sql.exec('UPDATE auction_items SET qty=?, title=?, description=?, image=?, category=?, start_price=?, step=?, cap=?, duration_h=?, redeem_days=?, redeem_note=?, start_at=?, end_at=?, status=?, updated_at=? WHERE id=?',
-            clean.qty, clean.title, clean.description, clean.image, clean.category, clean.start_price, clean.step, clean.cap, clean.duration_h, clean.redeem_days, clean.redeem_note, startAt, endAt, status, now, itemId);
+          sql.exec('UPDATE auction_items SET qty=?, title=?, description=?, image=?, category=?, start_price=?, step=?, cap=?, duration_h=?, redeem_days=?, redeem_note=?, deadline=?, confirmed=?, start_at=?, end_at=?, status=?, updated_at=? WHERE id=?',
+            clean.qty, clean.title, clean.description, clean.image, clean.category, clean.start_price, clean.step, clean.cap, clean.duration_h, clean.redeem_days, clean.redeem_note, clean.deadline, confirmed ? 1 : 0, startAt, endAt, status, now, itemId);
         } else {
-          sql.exec('INSERT INTO auction_items(id, mode, qty, stock, cost, title, description, image, category, start_price, step, cap, duration_h, redeem_days, redeem_note, start_at, end_at, status, created_at, updated_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            itemId, clean.mode, clean.qty, clean.stock, clean.cost, clean.title, clean.description, clean.image, clean.category, clean.start_price, clean.step, clean.cap, clean.duration_h, clean.redeem_days, clean.redeem_note, startAt, endAt, status, now, now, current.account);
+          sql.exec('INSERT INTO auction_items(id, mode, qty, stock, cost, title, description, image, category, start_price, step, cap, duration_h, redeem_days, redeem_note, deadline, confirmed, start_at, end_at, status, created_at, updated_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            itemId, clean.mode, clean.qty, clean.stock, clean.cost, clean.title, clean.description, clean.image, clean.category, clean.start_price, clean.step, clean.cap, clean.duration_h, clean.redeem_days, clean.redeem_note, clean.deadline, confirmed ? 1 : 0, startAt, endAt, status, now, now, current.account);
         }
         return { ok: true, action, id: itemId, status };
       }
@@ -4703,6 +4784,16 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         await this.ctx.storage.put('auctionMonthlyLimit', n);
         return { ok: true, action, limit: n };
       }
+      if (action === 'auctionOpenRound') { const round = openNextRound(ctx, text(payload.id)); return { ok: true, action, round }; }
+      if (action === 'auctionSetPaused') { const on = payload.paused === true; await this.ctx.storage.put('auctionPaused', on); return { ok: true, action, paused: on }; }
+      if (action === 'auctionSetWelfare') {
+        const amount = Math.round(Number(payload.amount));
+        if (!Number.isFinite(amount) || amount < 0 || amount > 1000) throw new Error('每月發放點數請填 0～1000');
+        await this.ctx.storage.put('welfareMonthly', { enabled: payload.enabled === true, amount });
+        return { ok: true, action, welfare: await this.welfareSettings() };
+      }
+      if (action === 'auctionGrantMonthly') return { ok: true, action, ...(await this.grantWelfareMonthly(true)) };
+      if (action === 'auctionReport') return { ok: true, action, ...(await this.auctionReport(database, text(payload.month), now)) };
       if (action === 'auctionSetMail') {
         const account = text(payload.account).toLowerCase();
         if (account && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(account)) throw new Error('寄件信箱格式不正確');

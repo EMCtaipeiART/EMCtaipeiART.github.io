@@ -388,6 +388,10 @@ export default {
     try { const auction = await stub.runAuctionSweep(); if (auction.ended) console.log(JSON.stringify({ event: 'auction-sweep', ...auction })); } catch (error) {
       console.error(JSON.stringify({ event: 'auction-sweep-error', message: error instanceof Error ? error.message : String(error) }));
     }
+    // 福利品每月發幣（預設關閉，開啟後每月一次）。
+    try { const w = await stub.runWelfareMonthlyGrant(); if (w.granted) console.log(JSON.stringify({ event: 'welfare-grant', ...w })); } catch (error) {
+      console.error(JSON.stringify({ event: 'welfare-grant-error', message: error instanceof Error ? error.message : String(error) }));
+    }
     // 小幫手紀錄保留 180 天：每天只清理一次（DO 內自己記日期）。
     try { await stub.runAssistantCleanup(); } catch (error) {
       console.error(JSON.stringify({ event: 'assistant-cleanup-error', message: error instanceof Error ? error.message : String(error) }));
