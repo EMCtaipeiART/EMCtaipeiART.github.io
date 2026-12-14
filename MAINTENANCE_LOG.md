@@ -5840,3 +5840,6 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 - 介面整個重做：沿用 EMC 系統的左側窄欄、品牌綠、白底卡片、深淺色（跟網站左側按鈕）；統一字級、8px 間距、按鈕與卡片規格。檔案：`auction/style.css`、`shop.js`、`admin.js`（原 index/admin.html 內的程式搬出）。
 - 後端：`auction.ts` 的 `redeemNow`／`monthlyUsed`、資料表補 `mode／stock／cost` 欄（migration 28）、action `auctionRedeemNow`／`auctionSetLimit`；測試 `worker/test/auction.test.ts`。
 - 沒有串接 Codex（這個環境沒有 Codex 可呼叫），介面由 Claude 直接依 EMC 系統樣式製作。
+
+## 2026-12-14 福利品通知信改為靠左對齊
+- 信件卡片原本置中（`margin:auto`），改成靠左（`worker/src/auction.ts` 的 `mailShell`）。
