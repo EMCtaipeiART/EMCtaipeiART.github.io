@@ -1,6 +1,6 @@
 import { env, runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { saveAuctionImage, cancelAuction, cancelOrder, cleanAuctionInput, ensureAuctionTables, placeBid, redeemNow, redeemOrder, sweepAuctions, type AuctionCtx } from '../src/auction';
+import { grantItem, setAuctionUser, userLimit, saveAuctionImage, cancelAuction, cancelOrder, cleanAuctionInput, ensureAuctionTables, monthlyUsed, placeBid, redeemNow, redeemOrder, sweepAuctions, type AuctionCtx } from '../src/auction';
 
 async function withCtx(run: (ctx: AuctionCtx, bal: Record<string, number>, mails: string[]) => Promise<void>) {
   const stub = (env.MINIGAME_BOARD as any).getByName('auction-' + crypto.randomUUID());
@@ -130,6 +130,29 @@ describe('福利品競標', () => {
       expect(r.won).toBe(true);                                          // 名額用完，提早結束
       expect(ctx.sql.exec<any>('SELECT status FROM auction_items WHERE id = ?', id).toArray()[0].status).toBe('ended');
       expect(bal.A).toBe(2000); expect(bal.B).toBe(2000);
+    });
+  });
+  it('帳號管理：個人額度覆寫、本月加贈、停權擋下出價與兌換、手動發放不佔次數', async () => {
+    await withCtx(async (ctx, bal) => {
+      const now = Date.now();
+      expect(userLimit(ctx, 'A', 3, now)).toBe(3);
+      setAuctionUser(ctx, { holder: 'A', limit: 5, bonus: 2, blocked: false, note: '', actor: 'admin', now });
+      expect(userLimit(ctx, 'A', 3, now)).toBe(7);
+      expect(userLimit(ctx, 'A', 3, now + 40 * 86_400_000)).toBe(5);       // 加贈只在當月有效
+      setAuctionUser(ctx, { holder: 'B', limit: null, bonus: -5, blocked: false, note: '', actor: 'admin', now });
+      expect(userLimit(ctx, 'B', 3, now)).toBe(0);                         // 不會變負數
+      expect(() => setAuctionUser(ctx, { holder: 'B', limit: null, bonus: 0, blocked: true, note: '', actor: 'admin', now })).toThrow('原因');
+      setAuctionUser(ctx, { holder: 'B', limit: null, bonus: 0, blocked: true, note: '違規轉售', actor: 'admin', now });
+      const bidItem = mk(ctx);
+      await expect(placeBid(ctx, { itemId: bidItem, holder: 'B', account: 'b@x.com', now })).rejects.toThrow('已被暫停');
+      const c = cleanAuctionInput({ title: '咖啡券', mode: 'redeem', stock: 3, cost: 50 });
+      const rid = crypto.randomUUID();
+      ctx.sql.exec("INSERT INTO auction_items(id,mode,stock,cost,title,start_price,step,cap,duration_h,redeem_days,start_at,end_at,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,0,'live',?,?)", rid, 'redeem', c.stock, c.cost, c.title, 100, 100, 300, 48, 30, now - 1, now, now);
+      await expect(redeemNow(ctx, { itemId: rid, holder: 'B', account: 'b@x.com', limit: 3, now })).rejects.toThrow('已被暫停');
+      await grantItem(ctx, { itemId: rid, holder: 'B', account: 'b@x.com', actor: 'admin', now });   // 管理者發放不受停權、不收費、不佔次數
+      expect(bal.B).toBe(5000);
+      expect(monthlyUsed(ctx, 'B', now)).toBe(0);
+      expect(ctx.sql.exec<any>('SELECT stock FROM auction_items WHERE id = ?', rid).toArray()[0].stock).toBe(2);
     });
   });
 });

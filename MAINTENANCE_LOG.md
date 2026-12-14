@@ -5856,3 +5856,8 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 - 規則：榜未滿 → 起標價即可進榜；榜滿 → 要比榜上最低價高一階才擠得進去，被擠出的人平台幣立刻全額退回並收到通知信（同價者後出價的先被擠出）。已在榜上的人可以自己加價（原出價先退回再扣新價）；單件（N=1）仍維持「最高者不能再加價」。出到封頂價者立刻得標一件，名額用完就提早結束；時間到時榜上的人全部得標。取消競標會退回榜上所有人的款項。
 - 前台卡片顯示「共 N 件・榜上 n 人」與「目前進榜價」；後台列表顯示件數與榜上名單。
 - 程式：`worker/src/auction.ts`（`activeBids`／`minBidFor`／`placeBid`／`finalizeAuction`）、資料表補 `qty` 欄（migration 30）；測試 `worker/test/auction.test.ts`。
+
+## 2026-12-14 福利品後台：帳號管理（個別額度、暫停參與、手動發放）
+- 後台新增「帳號管理」分頁（管理者專用）：列出所有有平台幣的同仁與本月已用／額度。可對每位同仁調整：①每月兌換額度覆寫（空白＝跟全站預設）②本月加贈／扣減（僅當月有效，額度最低 0）③暫停參與（不能兌換也不能競標，需寫原因，同仁會看到原因）。
+- 「手動發放兌換品」：管理者選同仁與兌換品，免費發放、不佔每月次數、不受暫停影響，會產生兌換碼並寄通知信、庫存照扣；訂單備註標「管理者發放」，不計入當月已用。
+- 程式：`worker/src/auction.ts`（`userLimit`／`setAuctionUser`／`assertNotBlocked`／`grantItem`）、資料表 `auction_users`（migration 31）、action `auctionUserList`／`auctionUserSet`／`auctionGrant`；測試 `worker/test/auction.test.ts`。

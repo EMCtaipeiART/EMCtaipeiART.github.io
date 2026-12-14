@@ -93,6 +93,9 @@ export function ensureAuctionTables(sql: SqlStorage): void {
     status TEXT NOT NULL DEFAULT 'pending', created_at INTEGER NOT NULL, redeem_until INTEGER NOT NULL, redeemed_at INTEGER NOT NULL DEFAULT 0,
     redeemed_by TEXT NOT NULL DEFAULT '', mail_status TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '')`);
   ensureAuctionV2(sql);
+  sql.exec(`CREATE TABLE IF NOT EXISTS auction_users (
+    holder TEXT PRIMARY KEY, monthly_limit INTEGER, bonus INTEGER NOT NULL DEFAULT 0, bonus_month TEXT NOT NULL DEFAULT '',
+    blocked INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL DEFAULT 0, updated_by TEXT NOT NULL DEFAULT '')`);
   sql.exec('CREATE TABLE IF NOT EXISTS auction_images (id TEXT PRIMARY KEY, mime TEXT NOT NULL, data BLOB NOT NULL, at INTEGER NOT NULL, by TEXT NOT NULL DEFAULT \'\')');
 }
 
@@ -205,6 +208,7 @@ async function sendWinMail(ctx: AuctionCtx, order: AuctionOrder, item: AuctionIt
 export async function placeBid(ctx: AuctionCtx, input: { itemId: string; holder: string; account: string; amount?: number; now: number }): Promise<Record<string, unknown>> {
   const { holder, account, now } = input;
   if (!holder) throw new Error('這個帳號沒有平台幣帳戶，無法參與競標');
+  assertNotBlocked(ctx, holder);
   await sweepAuctions(ctx, now);
   const item = auctionGetItem(ctx, input.itemId);
   if (!item || item.mode !== 'bid') throw new Error('找不到這件福利品');
@@ -322,13 +326,14 @@ export function taipeiMonthStart(now: number): number {
 /** 這個人本月已用掉幾次兌換（只算兌換制、未取消的）。 */
 export function monthlyUsed(ctx: AuctionCtx, holder: string, now: number): number {
   return Number(ctx.sql.exec<{ n: number }>(
-    "SELECT COUNT(*) AS n FROM auction_orders o JOIN auction_items i ON i.id = o.item_id WHERE i.mode = 'redeem' AND o.holder = ? AND o.status != 'cancelled' AND o.created_at >= ?", holder, taipeiMonthStart(now)).toArray()[0]?.n) || 0;
+    "SELECT COUNT(*) AS n FROM auction_orders o JOIN auction_items i ON i.id = o.item_id WHERE i.mode = 'redeem' AND o.holder = ? AND o.status != 'cancelled' AND o.note != '管理者發放' AND o.created_at >= ?", holder, taipeiMonthStart(now)).toArray()[0]?.n) || 0;
 }
 
 /** 兌換制：每人每月限 N 次（N 由管理者設定，預設 3），即時兌換、立刻產生兌換碼。 */
 export async function redeemNow(ctx: AuctionCtx, input: { itemId: string; holder: string; account: string; limit: number; now: number }): Promise<Record<string, unknown>> {
   const { holder, account, now } = input;
   if (!holder) throw new Error('這個帳號沒有平台幣帳戶，無法兌換');
+  assertNotBlocked(ctx, holder);
   const item = auctionGetItem(ctx, input.itemId);
   if (!item || item.mode !== 'redeem') throw new Error('找不到這件福利品');
   if (item.stock <= 0 && item.status !== 'draft') throw new Error('已經兌換完了');
@@ -352,4 +357,48 @@ export async function redeemNow(ctx: AuctionCtx, input: { itemId: string; holder
   else save();
   await sendWinMail(ctx, order, item);
   return { ok: true, code: order.code, left: input.limit - used - 1, balance: ctx.balance(holder) / COIN_TENTHS, item: publicItem(ctx, auctionGetItem(ctx, item.id)!, holder, now) };
+}
+
+export const GRANT_NOTE = '管理者發放';
+export type AuctionUser = { holder: string; monthly_limit: number | null; bonus: number; bonus_month: string; blocked: number; note: string; updated_at: number; updated_by: string };
+export const taipeiMonthKey = (now: number): string => new Date(now + 8 * 3_600_000).toISOString().slice(0, 7);
+export const getAuctionUser = (ctx: AuctionCtx, holder: string): AuctionUser | undefined => ctx.sql.exec<AuctionUser>('SELECT * FROM auction_users WHERE holder = ?', holder).toArray()[0];
+
+/** 這個人本月的兌換額度：個人覆寫（沒有就用全域預設）＋本月加贈。 */
+export function userLimit(ctx: AuctionCtx, holder: string, globalLimit: number, now: number): number {
+  const u = getAuctionUser(ctx, holder);
+  const base = u && u.monthly_limit !== null ? u.monthly_limit : globalLimit;
+  const bonus = u && u.bonus_month === taipeiMonthKey(now) ? u.bonus : 0;
+  return Math.max(0, base + bonus);
+}
+
+export function assertNotBlocked(ctx: AuctionCtx, holder: string): void {
+  const u = getAuctionUser(ctx, holder);
+  if (u?.blocked) throw new Error(`你的福利品參與權限已被暫停${u.note ? `（${u.note}）` : ''}，如有疑問請洽管理者`);
+}
+
+/** 管理者調整某位同仁：每月額度覆寫（null＝跟全域）、本月加贈／扣減、暫停／恢復參與。 */
+export function setAuctionUser(ctx: AuctionCtx, input: { holder: string; limit: number | null; bonus: number; blocked: boolean; note: string; actor: string; now: number }): void {
+  if (input.limit !== null && (!Number.isInteger(input.limit) || input.limit < 0 || input.limit > 100)) throw new Error('每月額度請填 0～100 的整數，或留空使用全站預設');
+  if (!Number.isInteger(input.bonus) || input.bonus < -100 || input.bonus > 100) throw new Error('本月加贈請填 -100～100 的整數');
+  if (input.blocked && input.note.length < 2) throw new Error('暫停參與請寫下原因（至少 2 個字）');
+  ctx.sql.exec(`INSERT INTO auction_users(holder, monthly_limit, bonus, bonus_month, blocked, note, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(holder) DO UPDATE SET monthly_limit = excluded.monthly_limit, bonus = excluded.bonus, bonus_month = excluded.bonus_month, blocked = excluded.blocked, note = excluded.note, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+    input.holder, input.limit, input.bonus, input.bonus ? taipeiMonthKey(input.now) : '', input.blocked ? 1 : 0, input.note.slice(0, 60), input.now, input.actor);
+}
+
+/** 管理者手動發放兌換品給某位同仁：免費、不佔每月次數，產生兌換碼並寄信；庫存照扣。 */
+export async function grantItem(ctx: AuctionCtx, input: { itemId: string; holder: string; account: string; actor: string; now: number }): Promise<Record<string, unknown>> {
+  const item = auctionGetItem(ctx, input.itemId);
+  if (!item || item.mode !== 'redeem') throw new Error('只能發放兌換制的福利品');
+  if (item.stock <= 0) throw new Error('這件已經沒有庫存');
+  const order: AuctionOrder = {
+    id: crypto.randomUUID(), item_id: item.id, holder: input.holder, account: input.account, email: input.account.includes('@') ? input.account : '', code: newRedeemCode(), price: 0,
+    status: 'pending', created_at: input.now, redeem_until: input.now + item.redeem_days * 86_400_000, redeemed_at: 0, redeemed_by: '', mail_status: '', note: GRANT_NOTE
+  };
+  ctx.sql.exec(`INSERT INTO auction_orders(id, item_id, holder, account, email, code, price, status, created_at, redeem_until, mail_status, note) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, '', ?)`,
+    order.id, order.item_id, order.holder, order.account, order.email, order.code, 0, order.created_at, order.redeem_until, GRANT_NOTE);
+  ctx.sql.exec("UPDATE auction_items SET stock = stock - 1, updated_at = ?, status = CASE WHEN stock - 1 <= 0 THEN 'ended' ELSE status END, end_at = CASE WHEN stock - 1 <= 0 THEN ? ELSE end_at END WHERE id = ?", input.now, input.now, item.id);
+  await sendWinMail(ctx, order, item);
+  return { ok: true, code: order.code };
 }

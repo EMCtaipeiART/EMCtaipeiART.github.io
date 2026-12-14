@@ -12,6 +12,7 @@
       $('wallet').textContent=data.wallet?fmt(data.balance)+' 點':'無帳戶';
       const q=data.quota;$('quotaChip').hidden=!data.wallet;$('quota').textContent=`${q.used} / ${q.limit} 次`;
       document.getElementById('adminLink').hidden=!data.admin;
+      if(data.blocked)toast('你的福利品參與權限已被暫停，如有疑問請洽管理者',1);
       const d=data.defaults;
       $('rule').innerHTML=`<b>兌換專區：</b>每人每月最多兌換 <b>${q.limit}</b> 次（每月 1 日重新計算），按下兌換立即取得兌換碼。<br><b>競標專區：</b>${d.startPrice} 點起標、每次加價 ${d.step} 點、出到封頂價立刻得標；出價時先扣平台幣，被超標會全額退回。實際條件以每件標示為準。`;
       render();

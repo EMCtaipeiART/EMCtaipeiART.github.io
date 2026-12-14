@@ -1,14 +1,14 @@
 (()=>{
   const {img,esc,api,fmt,when,toast,token}=AU;
   const $=id=>document.getElementById(id);
-  let d=null,tab='items',editing=null,newMode='redeem',bidsOf=null;
+  let users=null,userEdit=null,d=null,tab='items',editing=null,newMode='redeem',bidsOf=null;
   const STATUS={draft:['草稿','gray'],live:['上架中','green'],ended:['已結束','gray'],cancelled:['已取消','red']};
   const OSTATUS={pending:['待領取','amber'],expired:['逾期未領','red'],redeemed:['已領取',''],cancelled:['已取消','gray']};
   const MAIL={sent:'已寄出',failed:'寄送失敗','no-email':'無信箱',skipped:'未設定寄信','':'—'};
   const badge=([t,c])=>`<span class="badge ${c==='green'?'':c}">${t}</span>`;
   async function load(){
     if(!token()){$('view').innerHTML='<div class="gate"><h2>請先登入設計需求系統（需要管理者權限）</h2><a class="btn pri" href="../">前往登入</a></div>';return}
-    try{d=await api('auctionAdminList');render()}catch(e){$('view').innerHTML=`<div class="gate"><h2>${esc(e.message)}</h2></div>`}
+    try{d=await api('auctionAdminList');if(tab==='users')users=await api('auctionUserList');render()}catch(e){$('view').innerHTML=`<div class="gate"><h2>${esc(e.message)}</h2></div>`}
   }
   const field=(k,label,v,type='text',extra='')=>`<label>${label}<input name="${k}" type="${type}" value="${esc(v??'')}" ${extra}></label>`;
   function form(it){
@@ -39,6 +39,18 @@
     }else if(tab==='redeem'){
       v.innerHTML=`<div class="panel"><h2>輸入兌換碼領取核銷</h2><div class="pad" style="display:flex;gap:8px;flex-wrap:wrap"><input id="code" placeholder="8 碼兌換碼" maxlength="8" style="max-width:240px;text-transform:uppercase"><button class="btn pri" id="doRedeem">核銷</button></div></div>
       <div class="panel"><h2>兌換／得標訂單（${d.orders.length}）</h2>${d.orders.length?`<table><tr><th>同仁</th><th>品項</th><th>點數</th><th>兌換碼</th><th>狀態</th><th>通知信</th><th>操作</th></tr>${d.orders.map(o=>`<tr><td>${esc(o.holder)}<br><small style="color:var(--muted)">${esc(o.email)}</small></td><td>${esc(o.title)}</td><td>${o.price?fmt(o.price):'免費'}</td><td class="code" style="font-size:14px;letter-spacing:2px">${esc(o.code)}</td><td>${badge(OSTATUS[o.status])}<br><small style="color:var(--muted)">${o.status==='redeemed'?when(o.redeemedAt)+'／'+esc(o.redeemedBy):'期限 '+when(o.redeemUntil)}${o.note?'<br>'+esc(o.note):''}</small></td><td>${MAIL[o.mailStatus]||esc(o.mailStatus)}</td><td><div style="display:flex;gap:4px;flex-wrap:wrap">${o.rawStatus==='pending'?`<button class="btn sm pri" data-redeem="${esc(o.code)}">核銷</button><button class="btn sm" data-ext="${esc(o.id)}">延長</button><button class="btn sm" data-resend="${esc(o.id)}">重寄信</button><button class="btn sm warn" data-ocancel="${esc(o.id)}">取消退款</button>`:''}</div></td></tr>`).join('')}</table>`:'<div class="empty">還沒有訂單</div>'}</div>`;
+    }else if(tab==='users'){
+      if(!users){v.innerHTML='<div class="empty">讀取中…</div>';return}
+      const redeemItems=d.items.filter(i=>i.mode==='redeem'&&i.status==='live'&&i.stock>0);
+      const e=userEdit?users.users.find(u=>u.holder===userEdit):null;
+      v.innerHTML=(e?`<div class="panel"><h2>調整「${esc(e.holder)}」</h2><form class="pad form" id="uf"><input type="hidden" name="holder" value="${esc(e.holder)}">
+        <label>每月兌換額度（留空＝使用全站預設 ${users.globalLimit} 次）<input name="limit" type="number" min="0" max="100" value="${e.override??''}"></label>
+        <label>本月加贈（可填負數扣減；僅本月有效）<input name="bonus" type="number" min="-100" max="100" value="${e.bonus}"></label>
+        <label class="wide" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="blocked" style="width:auto;height:auto" ${e.blocked?'checked':''}> 暫停參與（不能兌換、也不能競標）</label>
+        <label class="wide">暫停原因（暫停時必填，同仁會看到）<input name="note" maxlength="60" value="${esc(e.note)}"></label>
+        <div class="wide" style="display:flex;gap:8px"><button class="btn pri" type="submit">儲存</button><button class="btn" type="button" id="uCancel">取消</button></div></form></div>`:'')+
+      `<div class="panel"><h2>手動發放兌換品（免費、不佔每月次數、不受暫停影響）</h2><div class="pad form"><label>同仁<select id="gHolder">${users.users.map(u=>`<option>${esc(u.holder)}</option>`).join('')}</select></label><label>兌換品<select id="gItem">${redeemItems.length?redeemItems.map(i=>`<option value="${esc(i.id)}">${esc(i.title)}（剩 ${i.stock}）</option>`).join(''):'<option value="">沒有可發放的兌換品</option>'}</select></label><div style="display:flex;align-items:flex-end"><button class="btn pri" id="doGrant" ${redeemItems.length?'':'disabled'}>發放並寄通知</button></div></div></div>
+      <div class="panel"><h2>同仁額度與權限（全站預設每月 ${users.globalLimit} 次）</h2><table><tr><th>同仁</th><th>本月已用 / 額度</th><th>狀態</th><th>操作</th></tr>${users.users.map(u=>`<tr><td><b>${esc(u.holder)}</b><br><small style="color:var(--muted)">${esc(u.account)}</small></td><td>${u.used} / ${u.limit}${u.override!==null?' <span class="badge blue">自訂 '+u.override+'</span>':''}${u.bonus?' <span class="badge amber">本月 '+(u.bonus>0?'+':'')+u.bonus+'</span>':''}</td><td>${u.blocked?'<span class="badge red">已暫停</span><br><small>'+esc(u.note)+'</small>':'<span class="badge">正常</span>'}</td><td><button class="btn sm" data-uedit="${esc(u.holder)}">調整額度／權限</button></td></tr>`).join('')}</table></div>`;
     }else{
       v.innerHTML=`<div class="panel"><h2>兌換制：每人每月次數</h2><div class="pad"><div class="note">所有兌換制福利品共用同一份額度，每月 1 日（台北時間）重新計算；取消兌換會把次數還給同仁。競標制不受此限制。</div><div class="form"><label>每人每月可兌換次數<input id="limit" type="number" min="0" max="100" value="${d.monthlyLimit}"></label></div><p><button class="btn pri" id="saveLimit">儲存次數</button></p></div></div>
       <div class="panel"><h2>通知信設定</h2><div class="pad"><div class="note">得標、兌換成功、被超標都會從 <b>welfare@emc-art.com</b> 寄信（與團購站相同的 Brevo／Resend 服務，Worker 需有 <code>BREVO_API_KEY</code> 或 <code>RESEND_API_KEY</code>）。同仁隨時可在前台「我的福利品」看兌換碼，也能在「兌換核銷」按「重寄信」補寄。</div>
@@ -61,7 +73,10 @@
       catch(e){msg.textContent=e.message;toast(e.message,1)}
       return}if(ev.target.id==='modeSel'){newMode=ev.target.value;render()}});
   document.addEventListener('click',async ev=>{
-    const t=ev.target.closest('[data-t]');if(t){tab=t.dataset.t;render();return}
+    const t=ev.target.closest('[data-t]');if(t){tab=t.dataset.t;if(tab==='users'){users=null;render();users=await api('auctionUserList').catch(e=>(toast(e.message,1),null));}render();return}
+    if(ev.target.closest('[data-uedit]')){userEdit=ev.target.closest('[data-uedit]').dataset.uedit;render();scrollTo(0,0);return}
+    if(ev.target.closest('#uCancel')){userEdit=null;render();return}
+    if(ev.target.closest('#doGrant')){const holder=$('gHolder').value,itemId=$('gItem').value;if(itemId&&confirm('確定發放給 '+holder+'？將產生兌換碼並寄通知信。'))run(async()=>{const r=await api('auctionGrant',{holder,itemId});users=await api('auctionUserList');return r},r=>'已發放，兌換碼 '+r.code);return}
     const g=a=>ev.target.closest(`[${a}]`)?.getAttribute(a);
     if(g('data-new')){newMode=g('data-new');editing=0;render();return}
     if(ev.target.closest('#imgClear')){$('imgVal').value='';$('thumb').style.backgroundImage='';$('thumb').textContent='尚未上傳';return}
@@ -83,6 +98,7 @@
     if(ev.target.closest('#saveMail')){run(()=>api('auctionSetMail',{account:$('mailAcc').value.trim()}),'已儲存')}
   });
   document.addEventListener('submit',async ev=>{
+    if(ev.target.id==='uf'){ev.preventDefault();const fd=Object.fromEntries(new FormData(ev.target).entries());await run(async()=>{const r=await api('auctionUserSet',{holder:fd.holder,limit:fd.limit,bonus:+fd.bonus||0,blocked:fd.blocked==='on',note:fd.note||''});users=await api('auctionUserList');userEdit=null;return r},'已儲存');return}
     if(ev.target.id!=='f')return;ev.preventDefault();
     const fd=Object.fromEntries(new FormData(ev.target).entries());
     const it=editing?d.items.find(i=>i.id===editing):null;

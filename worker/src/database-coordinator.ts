@@ -25,7 +25,7 @@ import {
 } from './model';
 import { commitGitHubDatabase, loadGitHubDatabase, loadGitHubDatabaseAtCommit, loadGitHubDataFile, appendAuditFile, loadAuditFile, loadBackupFile, saveBackupFile } from './github-store';
 import { auditActor, diffAudit, maskRecipients, type AuditEntry } from './audit';
-import { saveAuctionImage, AUCTION_DEFAULTS, auctionGetItem, monthlyUsed, redeemNow, ensureAuctionV2, cancelAuction, cancelOrder, cleanAuctionInput, endAuctionNow, ensureAuctionTables, extendOrder, placeBid, publicItem, publicOrder, redeemOrder, resendOrderMail, sweepAuctions, type AuctionCtx, type AuctionItem, type AuctionOrder } from './auction';
+import { assertNotBlocked, getAuctionUser, grantItem, setAuctionUser, taipeiMonthKey, userLimit, saveAuctionImage, AUCTION_DEFAULTS, auctionGetItem, monthlyUsed, redeemNow, ensureAuctionV2, cancelAuction, cancelOrder, cleanAuctionInput, endAuctionNow, ensureAuctionTables, extendOrder, placeBid, publicItem, publicOrder, redeemOrder, resendOrderMail, sweepAuctions, type AuctionCtx, type AuctionItem, type AuctionOrder } from './auction';
 import { DUTY_ATTENDEES, DUTY_ERIC_EMAIL, DUTY_ROOM_EMAIL, dutyEventBody, dutyMeetings, dutyMonthKey, dutyOf, isDutyName, type DutyMeeting, type DutyOverrides } from './duty';
 import { syncGold, goldFor, goldResult, goldWalletKey, grantGold, readWallet, type GameGoldResult, type GameGoldWallet } from './game-gold';
 import { addMouseTossMatch, buyTossItem, equipTossItems, MOUSE_TOSS_KEY, mouseTossRows, readBag, tossBagKey, TOSS_LOAD_MAX, TOSS_PRICES, useTossItem, type MouseTossBoard, type TossBag } from './mouse-toss';
@@ -2186,6 +2186,12 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         this.ctx.storage.transactionSync(() => {
           ensureAuctionV2(this.ctx.storage.sql);   // 福利品兌換制（每人每月 N 次）
           this.ctx.storage.sql.exec('INSERT INTO _sql_schema_migrations(version, applied_at) VALUES (?, ?)', 28, new Date().toISOString());
+        });
+      }
+      if (!applied.has(31)) {
+        this.ctx.storage.transactionSync(() => {
+          ensureAuctionTables(this.ctx.storage.sql);   // 福利品：個別帳號額度與停權（auction_users）
+          this.ctx.storage.sql.exec('INSERT INTO _sql_schema_migrations(version, applied_at) VALUES (?, ?)', 31, new Date().toISOString());
         });
       }
       if (!applied.has(30)) {
@@ -4585,7 +4591,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         const items = sql.exec<AuctionItem>("SELECT * FROM auction_items WHERE status IN ('live', 'ended') ORDER BY CASE status WHEN 'live' THEN 0 ELSE 1 END, end_at ASC LIMIT 200").toArray()
           .filter(item => item.status === 'live' || now - item.end_at < 14 * 86_400_000)
           .map(item => publicItem(ctx, item, holder, now));
-        return { ok: true, action, items, me: holder, balance: holder ? this.coinBalance(holder) / 10 : 0, wallet: Boolean(holder), admin, defaults: AUCTION_DEFAULTS, quota: { limit, used: holder ? monthlyUsed(ctx, holder, now) : 0 } };
+        return { ok: true, action, items, me: holder, balance: holder ? this.coinBalance(holder) / 10 : 0, wallet: Boolean(holder), admin, defaults: AUCTION_DEFAULTS, quota: { limit: holder ? userLimit(ctx, holder, limit, now) : limit, used: holder ? monthlyUsed(ctx, holder, now) : 0 }, blocked: holder ? Boolean(getAuctionUser(ctx, holder)?.blocked) : false };
       }
       if (action === 'auctionBid') {
         const result = await placeBid(ctx, { itemId: text(payload.itemId), holder, account: current.account, amount: payload.amount === undefined ? undefined : Number(payload.amount), now });
@@ -4593,13 +4599,13 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       }
       if (action === 'auctionRedeemNow') {
         const limit = (await this.ctx.storage.get<number>('auctionMonthlyLimit') ?? AUCTION_DEFAULTS.monthlyLimit);
-        const result = await redeemNow(ctx, { itemId: text(payload.itemId), holder, account: current.account, limit, now });
+        const result = await redeemNow(ctx, { itemId: text(payload.itemId), holder, account: current.account, limit: holder ? userLimit(ctx, holder, limit, now) : limit, now });
         return { ...result, action } as unknown as ApiResult;
       }
       if (action === 'auctionMine') {
         const bids = sql.exec<{ item_id: string; amount: number; at: number; status: string }>('SELECT item_id, amount, at, status FROM auction_bids WHERE holder = ? ORDER BY at DESC LIMIT 100', holder).toArray()
           .map(bid => ({ itemId: bid.item_id, title: titleOf(bid.item_id), amount: bid.amount / 10, at: bid.at, status: bid.status }));
-        return { ok: true, action, me: holder, balance: holder ? this.coinBalance(holder) / 10 : 0, quota: { limit: (await this.ctx.storage.get<number>('auctionMonthlyLimit') ?? AUCTION_DEFAULTS.monthlyLimit), used: holder ? monthlyUsed(ctx, holder, now) : 0 }, orders: holder ? orders('WHERE holder = ?', holder) : [], bids };
+        return { ok: true, action, me: holder, balance: holder ? this.coinBalance(holder) / 10 : 0, quota: { limit: holder ? userLimit(ctx, holder, (await this.ctx.storage.get<number>('auctionMonthlyLimit') ?? AUCTION_DEFAULTS.monthlyLimit), now) : 0, used: holder ? monthlyUsed(ctx, holder, now) : 0 }, orders: holder ? orders('WHERE holder = ?', holder) : [], bids };
       }
       adminOnly();
       if (action === 'auctionAdminList') {
@@ -4664,6 +4670,33 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       }
       if (action === 'auctionOrderExtend') { extendOrder(ctx, text(payload.orderId), Number(payload.days)); return { ok: true, action }; }
       if (action === 'auctionOrderResend') return { ok: true, action, mailStatus: await resendOrderMail(ctx, text(payload.orderId)) };
+      if (action === 'auctionUserList') {
+        const globalLimit = (await this.ctx.storage.get<number>('auctionMonthlyLimit') ?? AUCTION_DEFAULTS.monthlyLimit);
+        const isTest = (row: Row) => /^local:/i.test(text(row['帳號'])) || /測試/.test(text(row['名字']) + text(row['顯示名']));
+        const accounts = new Map<string, string>();
+        for (const row of this.coinStaffRows(database)) if (!isTest(row)) accounts.set(text(row['名字']), text(row['帳號']));
+        for (const name of PIXEL_OFFICE_NAMES) if (!accounts.has(name)) accounts.set(name, (database.tables['設定']?.rows || []).find(row => text(row['名字']) === name) ? text((database.tables['設定']?.rows || []).find(row => text(row['名字']) === name)?.['帳號']) : '');
+        const users = [...accounts.entries()].map(([name, account]) => {
+          const u = getAuctionUser(ctx, name);
+          return { holder: name, account, used: monthlyUsed(ctx, name, now), limit: userLimit(ctx, name, globalLimit, now), override: u && u.monthly_limit !== null ? u.monthly_limit : null, bonus: u && u.bonus_month === taipeiMonthKey(now) ? u.bonus : 0, blocked: Boolean(u?.blocked), note: u?.note || '', updatedBy: u?.updated_by || '' };
+        });
+        return { ok: true, action, users, globalLimit };
+      }
+      if (action === 'auctionUserSet') {
+        const holder = text(payload.holder);
+        if (!this.isCoinHolder(database, holder)) throw new Error('找不到這位同仁');
+        const rawLimit = payload.limit === '' || payload.limit === null || payload.limit === undefined ? null : Number(payload.limit);
+        setAuctionUser(ctx, { holder, limit: rawLimit, bonus: Math.round(Number(payload.bonus) || 0), blocked: payload.blocked === true, note: text(payload.note).replace(/\s+/g, ' '), actor: current.account, now });
+        return { ok: true, action };
+      }
+      if (action === 'auctionGrant') {
+        const holder = text(payload.holder);
+        if (!this.isCoinHolder(database, holder)) throw new Error('找不到這位同仁');
+        const row = (database.tables['設定']?.rows || []).find(item => text(item['名字']) === holder);
+        const account = text(row?.['帳號']);
+        const result = await grantItem(ctx, { itemId: text(payload.itemId), holder, account, actor: current.account, now });
+        return { ...result, action } as unknown as ApiResult;
+      }
       if (action === 'auctionSetLimit') {
         const n = Math.round(Number(payload.limit));
         if (!Number.isFinite(n) || n < 0 || n > 100) throw new Error('每月次數請填 0～100');
