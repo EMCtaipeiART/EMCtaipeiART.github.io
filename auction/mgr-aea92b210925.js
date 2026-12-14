@@ -21,7 +21,7 @@
     <div style="display:flex;flex-direction:column;gap:8px"><input type="hidden" name="image" id="imgVal" value="${esc(x.image||'')}"><div style="display:flex;gap:8px;flex-wrap:wrap"><label class="btn" style="cursor:pointer">選擇照片<input type="file" id="imgFile" accept="image/*" hidden></label><button class="btn" type="button" id="imgClear">移除</button></div><small id="imgMsg">JPG／PNG／WebP，會自動壓縮</small></div></div></div>
     <label class="wide">說明<textarea name="description" maxlength="1000">${esc(x.description||'')}</textarea></label>
     ${mode==='redeem'?`${field('stock','可兌換數量（份）',x.stock??df.stock,'number','min=0')}${field('cost','每次兌換需平台幣（點，0＝免費）',x.cost??df.cost,'number','min=0')}`:
-    `${field('startPrice','起標價（點）',x.startPrice??df.startPrice,'number',lock?'disabled':'min=1')}${field('step','每次加價（點）',x.step??df.step,'number',lock?'disabled':'min=1')}${field('cap','封頂價＝直接得標（點）',x.cap??df.cap,'number',lock?'disabled':'min=1')}${field('durationH','競標時數（小時）',x.durationH??df.durationH,'number',lock?'disabled':'min=1')}`}
+    `${field('qty','競標件數（出價最高的前幾位得標）',x.qty??1,'number',lock?'disabled':'min=1 max=200')}${field('startPrice','起標價（點）',x.startPrice??df.startPrice,'number',lock?'disabled':'min=1')}${field('step','每次加價（點）',x.step??df.step,'number',lock?'disabled':'min=1')}${field('cap','封頂價＝直接得標（點）',x.cap??df.cap,'number',lock?'disabled':'min=1')}${field('durationH','競標時數（小時）',x.durationH??df.durationH,'number',lock?'disabled':'min=1')}`}
     ${field('redeemDays','取得兌換碼後的領取期限（天）',x.redeemDays??df.redeemDays,'number','min=1')}${field('redeemNote','領取方式（例：行政櫃台 10:00–17:00）',x.redeemNote,'text','maxlength=300')}
     ${mode==='bid'&&(!it||x.status==='draft')?field('startAt','預約開始時間（空白＝按上架立刻開始）','','datetime-local'):''}
     <div class="wide" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="submit" data-pub="0">儲存${it&&it.status!=='draft'?'':'為草稿'}</button>${!it||x.status==='draft'?'<button class="btn pri" type="submit" data-pub="1">儲存並上架</button>':''}<button class="btn" type="button" id="cancelEdit">取消編輯</button></div></form></div>`;
@@ -31,7 +31,7 @@
     const v=$('view');
     if(tab==='items'){
       const rows=d.items.map(it=>`<tr><td><b>${esc(it.title)}</b><br><small style="color:var(--muted)">${esc(it.category)}</small></td><td>${it.mode==='redeem'?'<span class="badge">兌換制</span>':'<span class="badge blue">競標制</span>'}</td><td>${badge(STATUS[it.status])}${it.phase==='upcoming'?' 預約中':''}</td>
-      <td>${it.mode==='redeem'?`${it.cost?fmt(it.cost)+' 點':'免費'}／剩 ${it.stock} 份`:`${fmt(it.startPrice)} / +${fmt(it.step)} / 封頂 ${fmt(it.cap)}<br><small>${it.bidCount?'最高 '+fmt(it.current)+'（'+esc(it.leader)+'）・'+it.bidCount+' 筆出價':'尚無出價'}</small>`}</td><td>${it.mode==='bid'&&it.endAt?when(it.endAt):'—'}</td>
+      <td>${it.mode==='redeem'?`${it.cost?fmt(it.cost)+' 點':'免費'}／剩 ${it.stock} 份`:`${it.qty>1?it.qty+' 件｜':''}${fmt(it.startPrice)} / +${fmt(it.step)} / 封頂 ${fmt(it.cap)}<br><small>${it.bidCount?'最高 '+fmt(it.current)+'（榜上：'+esc(it.leader)+'）・'+it.bidCount+' 筆出價':'尚無出價'}</small>`}</td><td>${it.mode==='bid'&&it.endAt?when(it.endAt):'—'}</td>
       <td><div style="display:flex;gap:4px;flex-wrap:wrap">${it.status==='draft'||it.status==='live'||(it.mode==='redeem'&&it.status==='ended')?`<button class="btn sm" data-edit="${esc(it.id)}">編輯</button>`:''}${it.status==='draft'?`<button class="btn sm pri" data-pub="${esc(it.id)}">上架</button><button class="btn sm warn" data-del="${esc(it.id)}">刪除</button>`:''}${it.status==='live'&&it.mode==='bid'?`<button class="btn sm" data-end="${esc(it.id)}">提早結標</button>`:''}${it.status==='live'?`<button class="btn sm warn" data-cancel="${esc(it.id)}">下架</button>`:''}${it.mode==='bid'&&it.bidCount?`<button class="btn sm" data-bids="${esc(it.id)}">出價紀錄</button>`:''}</div></td></tr>`).join('');
       v.innerHTML=(editing!==null?form(editing===0?null:d.items.find(i=>i.id===editing)):'<div style="margin-bottom:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" data-new="redeem">＋ 新增兌換品</button><button class="btn" data-new="bid">＋ 新增競標品</button></div>')+
       `<div class="panel"><h2>全部福利品（${d.items.length}）</h2>${d.items.length?`<table><tr><th>品項</th><th>類型</th><th>狀態</th><th>設定</th><th>結標時間</th><th>操作</th></tr>${rows}</table>`:'<div class="empty">還沒有福利品，按上方按鈕新增</div>'}</div>`+
@@ -70,7 +70,7 @@
     if(id=g('data-edit')){editing=id;render();scrollTo(0,0);return}
     if(id=g('data-pub')){if(ev.target.closest('form'))return;const it=d.items.find(i=>i.id===id);return run(()=>api('auctionAdminSave',{...it,id,publish:true}),'已上架')}
     if(id=g('data-del')){if(confirm('刪除這份草稿？'))run(()=>api('auctionAdminDelete',{id}),'已刪除');return}
-    if(id=g('data-end')){if(confirm('提早結標？目前最高出價者將得標。'))run(()=>api('auctionAdminEndNow',{id}),r=>r.won?'已結標並通知得標者':'已結標（無人出價）');return}
+    if(id=g('data-end')){if(confirm('提早結標？目前最高出價者將得標。'))run(()=>api('auctionAdminEndNow',{id}),r=>r.won?`已結標，${r.winners} 位得標並已通知`:'已結標（無人出價）');return}
     if(id=g('data-cancel')){if(confirm('下架這件福利品？競標中的最高出價者平台幣會全額退回（已兌換的訂單不受影響）。'))run(()=>api('auctionAdminCancel',{id}),'已下架');return}
     if(id=g('data-bids')){const r=await api('auctionAdminBids',{itemId:id}).catch(e=>toast(e.message,1));if(r){bidsOf=r.bids;render()}return}
     if(g('data-redeem')){const c=g('data-redeem');if(confirm('確認交付商品並核銷兌換碼 '+c+'？'))run(()=>api('auctionRedeem',{code:c}),'已核銷');return}
@@ -86,7 +86,7 @@
     if(ev.target.id!=='f')return;ev.preventDefault();
     const fd=Object.fromEntries(new FormData(ev.target).entries());
     const it=editing?d.items.find(i=>i.id===editing):null;
-    const body={...(it?{mode:it.mode,startPrice:it.startPrice,step:it.step,cap:it.cap,durationH:it.durationH}:{mode:newMode}),...fd,id:it?it.id:'',publish:ev.submitter?.dataset.pub==='1'};
+    const body={...(it?{mode:it.mode,qty:it.qty,startPrice:it.startPrice,step:it.step,cap:it.cap,durationH:it.durationH}:{mode:newMode}),...fd,id:it?it.id:'',publish:ev.submitter?.dataset.pub==='1'};
     if(it)body.mode=it.mode;
     if(fd.startAt)body.startAt=new Date(fd.startAt).getTime();else delete body.startAt;
     const r=await run(()=>api('auctionAdminSave',body),r=>r.note||(body.publish?'已上架':'已儲存'));

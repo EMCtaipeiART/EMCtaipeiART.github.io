@@ -19,7 +19,7 @@ async function withCtx(run: (ctx: AuctionCtx, bal: Record<string, number>, mails
 const mk = (ctx: AuctionCtx, over: Record<string, unknown> = {}) => {
   const c = cleanAuctionInput({ title: '保溫杯', ...over });
   const id = crypto.randomUUID(), now = Date.now();
-  ctx.sql.exec("INSERT INTO auction_items(id,title,start_price,step,cap,duration_h,redeem_days,start_at,end_at,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,'live',?,?)", id, c.title, c.start_price, c.step, c.cap, c.duration_h, c.redeem_days, now - 1000, now + 3_600_000, now, now);
+  ctx.sql.exec("INSERT INTO auction_items(id,qty,title,start_price,step,cap,duration_h,redeem_days,start_at,end_at,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,'live',?,?)", id, c.qty, c.title, c.start_price, c.step, c.cap, c.duration_h, c.redeem_days, now - 1000, now + 3_600_000, now, now);
   return id;
 };
 
@@ -43,7 +43,7 @@ describe('福利品競標', () => {
       expect(bal.A).toBe(2000); expect(bal.B).toBe(5000);
       await expect(placeBid(ctx, { itemId: id, holder: 'B', account: 'b@x.com', now })).rejects.toThrow('結標');
       expect(mails.some(m => m.startsWith('a@x.com|【福利品】恭喜得標'))).toBe(true);
-      expect(mails.some(m => m.startsWith('b@x.com|【福利品競標】你被超標'))).toBe(true);
+      expect(mails.some(m => m.startsWith('b@x.com|【福利品】你被超標'))).toBe(true);
       const code = String(r.code);
       expect((redeemOrder(ctx, code, 'admin', now) as any).order.status).toBe('redeemed');
       expect(() => redeemOrder(ctx, code, 'admin', now)).toThrow('兌換過');
@@ -99,6 +99,37 @@ describe('福利品競標', () => {
       expect(() => saveAuctionImage(ctx.sql, 'data:image/png;base64,' + 'A'.repeat(1_300_000), 'a', 1)).toThrow('太大');
       expect(cleanAuctionInput({ title: '杯子', image: ok }).image).toBe(ok);
       expect(() => cleanAuctionInput({ title: '杯子', image: 'javascript:alert(1)' })).toThrow();
+    });
+  });
+  it('多件競標：前 N 高者得標、榜滿要高一階才擠得進去、被擠出退款、封頂立刻得標一件', async () => {
+    await withCtx(async (ctx, bal, mails) => {
+      bal.D = 5000;
+      const id = mk(ctx, { qty: 2 }), now = Date.now();
+      await placeBid(ctx, { itemId: id, holder: 'A', account: 'a@x.com', now: now - 3 });
+      await placeBid(ctx, { itemId: id, holder: 'B', account: 'b@x.com', now: now - 2 });
+      expect(bal.A).toBe(4000); expect(bal.B).toBe(4000);
+      await expect(placeBid(ctx, { itemId: id, holder: 'D', account: 'd@x.com', amount: 100, now })).rejects.toThrow('至少要 200');
+      await placeBid(ctx, { itemId: id, holder: 'D', account: 'd@x.com', amount: 200, now: now - 1 });
+      expect(bal.D).toBe(3000); expect(bal.B).toBe(5000);                // 同價者中後出價的 B 被擠出並退款
+      expect(mails.some(m => m.startsWith('b@x.com|【福利品】你被超標'))).toBe(true);
+      const up = await placeBid(ctx, { itemId: id, holder: 'A', account: 'a@x.com', amount: 300, now });   // 已在榜上加價到封頂：立刻得標一件
+      expect(up.won).toBe(true); expect(bal.A).toBe(2000);               // 原 100 先退回、再扣 300
+      expect((up.item as any).slotsLeft).toBe(1);
+      ctx.sql.exec('UPDATE auction_items SET end_at = ?', now - 1);
+      await sweepAuctions(ctx, now);
+      const orders = ctx.sql.exec<any>('SELECT holder FROM auction_orders ORDER BY created_at').toArray().map(o => o.holder).sort();
+      expect(orders).toEqual(['A', 'D']);                                // 兩件：A（封頂）、D（結標時榜上最高）
+      expect(bal.D).toBe(3000);
+    });
+    await withCtx(async (ctx, bal) => {
+      const id = mk(ctx, { qty: 2 }), now = Date.now();
+      await placeBid(ctx, { itemId: id, holder: 'A', account: 'a@x.com', now: now - 2 });
+      await placeBid(ctx, { itemId: id, holder: 'B', account: 'b@x.com', amount: 300, now: now - 1 });
+      await placeBid(ctx, { itemId: id, holder: 'C', account: 'c@x.com', amount: 100, now }).catch(() => 0);
+      const r = await placeBid(ctx, { itemId: id, holder: 'A', account: 'a@x.com', amount: 300, now });
+      expect(r.won).toBe(true);                                          // 名額用完，提早結束
+      expect(ctx.sql.exec<any>('SELECT status FROM auction_items WHERE id = ?', id).toArray()[0].status).toBe('ended');
+      expect(bal.A).toBe(2000); expect(bal.B).toBe(2000);
     });
   });
 });

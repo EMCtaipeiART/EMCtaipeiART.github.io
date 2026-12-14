@@ -28,13 +28,18 @@
     <button class="btn pri block" data-rd="${esc(it.id)}" ${dis?'disabled':''}>${out?'已兌完':noQuota?'本月次數已用完':'立即兌換'}</button></div></div>`;
   }
   function bidCard(it){
-    const open=it.phase==='open',steps=Math.round((it.cap-it.startPrice)/it.step)+1,cur=it.current?Math.round((it.current-it.startPrice)/it.step)+1:0;
+    const open=it.phase==='open',multi=it.qty>1,steps=Math.round((it.cap-it.startPrice)/it.step)+1;
+    const shown=it.iAmLeader?it.myBid:(multi||!it.current?it.nextBid:it.current);
+    const cur=shown?Math.round((shown-it.startPrice)/it.step)+1:0;
     const ladder=Array.from({length:Math.min(steps,12)},(_,i)=>`<i class="${i<cur?'on':''}"></i>`).join('');
-    const state=it.status==='ended'?(it.winner?`<span class="badge amber">已得標：${esc(it.winner)}</span>`:'<span class="badge gray">流標</span>'):it.phase==='upcoming'?'<span class="badge blue">即將開始</span>':it.iAmLeader?'<span class="badge">你是最高出價者</span>':it.bidCount?'<span class="badge amber">有人出價</span>':'<span class="badge gray">尚無人出價</span>';
-    const btn=open?`<button class="btn pri block" data-bid="${esc(it.id)}" ${data.wallet&&!it.iAmLeader?'':'disabled'}>${it.iAmLeader?'目前最高價':`出價 ${fmt(it.nextBid)} 點${it.nextBid>=it.cap?'（直接得標）':''}`}</button>`:'';
-    return `<div class="card ${it.iAmLeader?'lead':''} ${it.status==='ended'?'dim':''}"><div class="pic" style="${it.image?`background-image:url('${esc(img(it.image))}')`:''}">${it.image?'':GIFT}<span class="tag bid">競標</span></div>
+    const state=it.status==='ended'?(it.winner?`<span class="badge amber">已得標：${esc(it.winner)}</span>`:'<span class="badge gray">流標</span>'):it.phase==='upcoming'?'<span class="badge blue">即將開始</span>':it.iAmLeader?`<span class="badge">你在榜上（${fmt(it.myBid)} 點）</span>`:it.bidCount?'<span class="badge amber">有人出價</span>':'<span class="badge gray">尚無人出價</span>';
+    const label=multi?(it.iAmLeader?'你的出價':(it.inBoard>=it.slotsLeft?'目前進榜價':'起標')):(it.current?'目前最高':'起標');
+    const canRaise=it.iAmLeader&&multi&&it.nextBid>it.myBid;
+    const btn=open?`<button class="btn pri block" data-bid="${esc(it.id)}" ${data.wallet&&(!it.iAmLeader||canRaise)?'':'disabled'}>${it.iAmLeader?(canRaise?`加價到 ${fmt(it.nextBid)} 點`:'目前最高價'):`出價 ${fmt(it.nextBid)} 點${it.nextBid>=it.cap?'（直接得標）':''}`}</button>`:'';
+    return `<div class="card ${it.iAmLeader?'lead':''} ${it.status==='ended'?'dim':''}"><div class="pic" style="${it.image?`background-image:url('${esc(img(it.image))}')`:''}">${it.image?'':GIFT}<span class="tag bid">競標${multi?`・${it.qty} 件`:''}</span></div>
     <div class="body"><h3>${esc(it.title)}</h3><div class="desc">${esc(it.description)}</div>
-    <div class="price"><b>${fmt(it.current||it.startPrice)}</b><span>點｜${it.current?'目前最高':'起標'}・封頂 ${fmt(it.cap)}</span></div><div class="ladder">${ladder}</div>
+    <div class="price"><b>${fmt(shown||it.startPrice)}</b><span>點｜${label}・封頂 ${fmt(it.cap)}</span></div><div class="ladder">${ladder}</div>
+    ${multi&&it.status==='live'?`<div class="meta"><span>共 <b>${it.qty}</b> 件，出價最高的前 ${it.qty} 位得標</span><span>榜上 <b>${it.inBoard}</b> 人</span></div>`:''}
     <div class="meta"><span>${state}</span><span data-end="${it.endAt}" data-start="${it.startAt}">${it.status==='live'?'':'結束於 '+when(it.endAt)}</span></div>${it.redeemNote?`<div class="meta">領取：${esc(it.redeemNote)}</div>`:''}${btn}</div></div>`;
   }
   const STATUS={pending:'<span class="badge amber">待領取</span>',expired:'<span class="badge red">已逾期</span>',redeemed:'<span class="badge">已領取</span>',cancelled:'<span class="badge gray">已取消</span>'};
@@ -62,7 +67,7 @@
       await load();return}
     const b=ev.target.closest('[data-bid]');if(!b)return;
     const it=data.items.find(x=>x.id===b.dataset.bid);if(!it)return;
-    if(!confirm(`確定以 ${fmt(it.nextBid)} 點競標「${it.title}」？\n出價會先從你的平台幣扣款，被超標時全額退回。${it.nextBid>=it.cap?'\n這是封頂價，出價後立即得標。':''}`))return;
+    if(!confirm(`確定以 ${fmt(it.nextBid)} 點${it.iAmLeader?'加價':'競標'}「${it.title}」？\n出價會先從你的平台幣扣款（加價時原出價先退回），被擠出榜時全額退回。${it.nextBid>=it.cap?'\n這是封頂價，出價後立即得標。':''}`))return;
     b.disabled=true;
     try{const res=await api('auctionBid',{itemId:it.id,amount:it.nextBid});toast(res.won?`恭喜得標！兌換碼 ${res.code}（也可在「我的福利品」查看）`:'出價成功')}catch(e){toast(e.message,1)}
     await load();

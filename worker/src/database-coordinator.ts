@@ -2188,6 +2188,12 @@ export class DatabaseCoordinator extends DurableObject<Env> {
           this.ctx.storage.sql.exec('INSERT INTO _sql_schema_migrations(version, applied_at) VALUES (?, ?)', 28, new Date().toISOString());
         });
       }
+      if (!applied.has(30)) {
+        this.ctx.storage.transactionSync(() => {
+          ensureAuctionV2(this.ctx.storage.sql);   // 競標件數 qty
+          this.ctx.storage.sql.exec('INSERT INTO _sql_schema_migrations(version, applied_at) VALUES (?, ?)', 30, new Date().toISOString());
+        });
+      }
       if (!applied.has(29)) {
         this.ctx.storage.transactionSync(() => {
           ensureAuctionTables(this.ctx.storage.sql);   // 福利品照片上傳（auction_images）
@@ -4632,17 +4638,17 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         }
         if (status === 'live') endAt = clean.mode === 'redeem' ? 0 : startAt + clean.duration_h * 3_600_000;
         if (existing) {
-          sql.exec('UPDATE auction_items SET title=?, description=?, image=?, category=?, start_price=?, step=?, cap=?, duration_h=?, redeem_days=?, redeem_note=?, start_at=?, end_at=?, status=?, updated_at=? WHERE id=?',
-            clean.title, clean.description, clean.image, clean.category, clean.start_price, clean.step, clean.cap, clean.duration_h, clean.redeem_days, clean.redeem_note, startAt, endAt, status, now, itemId);
+          sql.exec('UPDATE auction_items SET qty=?, title=?, description=?, image=?, category=?, start_price=?, step=?, cap=?, duration_h=?, redeem_days=?, redeem_note=?, start_at=?, end_at=?, status=?, updated_at=? WHERE id=?',
+            clean.qty, clean.title, clean.description, clean.image, clean.category, clean.start_price, clean.step, clean.cap, clean.duration_h, clean.redeem_days, clean.redeem_note, startAt, endAt, status, now, itemId);
         } else {
-          sql.exec('INSERT INTO auction_items(id, mode, stock, cost, title, description, image, category, start_price, step, cap, duration_h, redeem_days, redeem_note, start_at, end_at, status, created_at, updated_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            itemId, clean.mode, clean.stock, clean.cost, clean.title, clean.description, clean.image, clean.category, clean.start_price, clean.step, clean.cap, clean.duration_h, clean.redeem_days, clean.redeem_note, startAt, endAt, status, now, now, current.account);
+          sql.exec('INSERT INTO auction_items(id, mode, qty, stock, cost, title, description, image, category, start_price, step, cap, duration_h, redeem_days, redeem_note, start_at, end_at, status, created_at, updated_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            itemId, clean.mode, clean.qty, clean.stock, clean.cost, clean.title, clean.description, clean.image, clean.category, clean.start_price, clean.step, clean.cap, clean.duration_h, clean.redeem_days, clean.redeem_note, startAt, endAt, status, now, now, current.account);
         }
         return { ok: true, action, id: itemId, status };
       }
       if (action === 'auctionImageUpload') return { ok: true, action, image: saveAuctionImage(sql, text(payload.dataUrl), current.account, now) };
       if (action === 'auctionAdminCancel') { await cancelAuction(ctx, text(payload.id), current.account, now); return { ok: true, action }; }
-      if (action === 'auctionAdminEndNow') { const order = await endAuctionNow(ctx, text(payload.id), now); return { ok: true, action, won: Boolean(order) }; }
+      if (action === 'auctionAdminEndNow') { const orders = await endAuctionNow(ctx, text(payload.id), now); return { ok: true, action, won: orders.length > 0, winners: orders.length }; }
       if (action === 'auctionAdminDelete') {
         const item = auctionGetItem(ctx, text(payload.id));
         if (!item || item.status !== 'draft') throw new Error('只有草稿可以刪除（其他請用「取消」）');
