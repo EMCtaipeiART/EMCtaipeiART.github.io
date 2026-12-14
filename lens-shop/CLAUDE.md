@@ -10,8 +10,8 @@
 ## 🔒 設定規範（不要動，除非使用者明確指名要改）
 這些是「線上服務的設定」，改錯會讓網站、信件或資料壞掉，而且**不在 Git 裡補得回來**：
 
-1. **`wrangler.jsonc` 一律不改**：`name`、`routes`（shop.emc-art.com 網域）、`d1_databases` 的 `database_id`、`assets`（含 `not_found_handling: single-page-application`，網址沒有 `#` 靠它）、`vars`（`MAIL_FROM`、`REPLY_TO`、`SITE_URL`）。要換寄件信箱／網址，先問使用者。
-2. **Secrets 不碰**：`ADMIN_PASSWORD`、`BREVO_API_KEY`（及選用的 `RESEND_API_KEY`）只存在 Cloudflare。不要印出、不要寫進檔案、不要用 `wrangler secret put` 覆蓋或刪除。`.dev.vars` 是本機測試用、已被 `.gitignore`，不要 commit。
+1. **`cloudflare.config.ts`（部署用，2026-12-14 起 cf CLI 1.0）與 `wrangler.jsonc`（wrangler 指令用）一律不改，兩邊內容要一致**：`name`、`routes`（shop.emc-art.com 網域）、`d1_databases` 的 `database_id`、`assets`（含 `not_found_handling: single-page-application`，網址沒有 `#` 靠它）、`vars`（`MAIL_FROM`、`REPLY_TO`、`SITE_URL`）。要換寄件信箱／網址，先問使用者。
+2. **Secrets 不碰**：`ADMIN_PASSWORD`、`BREVO_API_KEY`（及選用的 `RESEND_API_KEY`）只存在 Cloudflare。不要印出、不要寫進檔案、不要用 `cf workers secrets update`／`wrangler secret put` 覆蓋或刪除。`.dev.vars` 是本機測試用、已被 `.gitignore`，不要 commit。
 3. **資料庫不動線上資料**：`schema.sql` 只在新增欄位時才加（`ALTER TABLE`），執行前先問使用者；**不要對線上 D1 執行 DROP／DELETE／UPDATE 整批資料**（`orders`、`kv`、`files` 內有真實訂單、設定與上傳的 Excel／商品圖）。需要試資料用 `--local` 或 `.dev.vars` 的本機環境。
 4. **不要重新上傳／覆蓋 `template.xlsx`、`catalog.json`、商品圖**：這些是管理員在後台上傳的，不在 Git 裡。
 5. **DNS／Email（Brevo、DKIM、DMARC、Email Routing）不在這個專案改**：在 Cloudflare 網頁後台，Claude 不動。
@@ -29,8 +29,8 @@
 - 新環境第一次需對 D1 執行：`ALTER TABLE orders ADD COLUMN campaign TEXT NOT NULL DEFAULT 'lens'`（線上已執行過）。
 
 ## 部署與驗證（在這個資料夾）
-- 部署：`npx wrangler deploy`（只上傳程式與 `public/`；不會動 D1 資料與 secrets）。需要已登入 Cloudflare；沒登入就請使用者在本機執行，不要請他貼 token。
-- 本機預覽：`npx wrangler dev`（用 `.dev.vars` 與本機 D1，不碰線上資料）。
+- 部署：推 main 由 GitHub Actions 跑 `cf deploy`；手動 `npm run deploy`（＝`cf deploy`，只上傳程式與 `public/`；不會動 D1 資料與 secrets）。需要已登入 Cloudflare；沒登入就請使用者在本機執行，不要請他貼 token。
+- 本機預覽：`npm run dev`（＝`cf dev`，用 `.dev.vars` 與本機 D1，不碰線上資料）。
 - 測試下單會寄**真的信**並寫進**線上資料庫**：驗證完要請使用者在後台刪掉測試訂單，不要拿同事的信箱測。
 - 前端改完先用瀏覽器看桌面與手機寬度；網頁快取時加 `?v=數字` 強制重載。
 

@@ -23,17 +23,29 @@ pnpm deploy:dry
 設定方式：
 
 ```bash
-pnpm exec wrangler secret put GITHUB_TOKEN
-pnpm exec wrangler secret put ERP_CLIENT_SECRET
-pnpm exec wrangler secret put ADMIN_LOGIN_PASSWORD
-pnpm exec wrangler secret put NAS_WATCHER_API_KEY
+pnpm exec cf auth login   # 第一次使用 cf 要先登入
+pnpm exec cf workers secrets update GITHUB_TOKEN --worker machi-design-api
+pnpm exec cf workers secrets update ERP_CLIENT_SECRET --worker machi-design-api
+pnpm exec cf workers secrets update ADMIN_LOGIN_PASSWORD --worker machi-design-api
+pnpm exec cf workers secrets update NAS_WATCHER_API_KEY --worker machi-design-api
 ```
+
+`cf` 會在終端機提示輸入值（不顯示、不留在指令紀錄）。舊的 `pnpm exec wrangler secret put <名稱>` 仍可用。
 
 ## 部署
 
+推到 `main` 時 GitHub Actions（`.github/workflows/deploy-worker.yml`）會自動 `cf build` → `cf deploy --prebuilt`。手動部署：
+
 ```bash
-pnpm deploy
+pnpm deploy        # = cf deploy
 ```
+
+### 設定檔（2026-12-14 起改用 cf CLI 1.0）
+
+- 部署設定在 `cloudflare.config.ts`（Worker 名稱、相容性日期、網域與路由、cron、vars、secrets 清單、Durable Object）。`cf` 會忽略 `wrangler.jsonc`。
+- `wrangler.jsonc` 仍保留，因為 `@cloudflare/vitest-pool-workers`（`pnpm test`）與 `wrangler secret` 等指令只讀它。改 binding／vars／路由／cron 時兩個檔都要改。
+- `cf build` 仍委派 wrangler 打包，所以 `wrangler` 要 ≥ 4.163.0。
+- 型別：`worker-configuration.d.ts` 照舊提交在 Git；`pnpm types`（`cf workers types`）會另外產生 `.cloudflare/types/`（不進 Git），目前 tsconfig 尚未切換過去。
 
 正式 API：`https://machi-design-api.machi-chen.workers.dev/api`
 

@@ -6,6 +6,7 @@ backend/media/uploads/
 worker/node_modules/
 worker/.dev.vars
 worker/.wrangler/
+worker/.cloudflare/
 worker/dist/
 .DS_Store
 scripts/nas_design_image_watcher.state/

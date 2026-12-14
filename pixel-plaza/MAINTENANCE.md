@@ -80,7 +80,7 @@
 2. **上線只放需要的檔案到 `main`**（不要整個分支合併，分支和 main 差很多）：`pixel-plaza/`（不含 `ai-views/`、`*.mjs`）、`character-studio/vendor/`。做法：從 `origin/main` 開一個暫存 worktree，把檔案複製過去，commit，`git push origin HEAD:main`（pre-push 會跑瀏覽器煙霧測試，worktree 需要 `node_modules` 的 junction）。
 3. GitHub Pages 由 `.github/workflows/update-database-archive.yml` 發布，**路徑過濾包含 `pixel-plaza/**`、`character-studio/vendor/**`、`archive/**`**；新增別的資料夾要一起加進去。
 4. 發布後約 1–3 分鐘生效（Pages 快取最長 10 分鐘），開著的舊頁面約 1 分鐘內自動重新載入。
-5. **Worker（後端）要另外部署**（`worker/`，`wrangler deploy`，需要 Cloudflare 權限）：新增的 `pixelOfficeProgress`（雲端存檔）必須部署才有效。Worker 的小遊戲檔案已改指向 `archive/EMC-ART-Pixel-Office-2D/`。
+5. **Worker（後端）要另外部署**（`worker/`，`pnpm deploy`＝`cf deploy`，或推 main 自動部署）：新增的 `pixelOfficeProgress`（雲端存檔）必須部署才有效。Worker 的小遊戲檔案已改指向 `archive/EMC-ART-Pixel-Office-2D/`。
 
 ## 7. 常見問題
 

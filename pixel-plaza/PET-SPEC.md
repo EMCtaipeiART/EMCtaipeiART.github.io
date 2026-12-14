@@ -281,7 +281,7 @@ mirror= (view 在 1..3) 且 sin(rel) < 0                 // 圖是朝畫面右�
 儲存（`pixel_office_settings`）：`cat:<名字>`（`{trust, day, daily}`）、`cat:office`（`{belong, bowlAt, waterAt, act}`）、`cat:name`（取名狀態）。
 前端沒有雲端時用 localStorage（`pixelCat:<名字>`）暫存，面板註明「雲端存檔尚未啟用」。進度合併取較大值（`catApplyCloud`）；輪詢到的碗時間也取較大值（避免伺服器舊值把剛餵的碗清空）。
 
-⚠️ 每次改 Worker 都要 `cd worker && npx wrangler deploy`（部署不在 Git 裡）。
+⚠️ 每次改 Worker 都要部署（推 main 自動跑 `cf deploy`，或 `cd worker && pnpm deploy`）。
 
 ---
 
@@ -371,7 +371,7 @@ const PETS = {
 - [ ] 除錯入口 `window.__<id>`。
 
 後端與文件
-- [ ] Worker：新 op／key（參數化 `pet:<id>:...`），加測試，`npx wrangler deploy`。
+- [ ] Worker：新 op／key（參數化 `pet:<id>:...`），加測試，部署 Worker（`pnpm deploy`）。
 - [ ] 更新 `MAINTENANCE.md`、`UI-SPEC.md`、本文件，`MAINTENANCE_LOG.md` 檔尾加一段。
 - [ ] 驗證：`node --check`、預覽截圖、（有後端時）兩個瀏覽器互看。
 

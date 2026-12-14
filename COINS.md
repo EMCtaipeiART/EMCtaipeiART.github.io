@@ -25,7 +25,7 @@
 | `…/app/outfit/page.tsx` | 錢包、轉讓、明細畫面 |
 
 ## 金鑰與登入
-- `COIN_SERVICE_KEY`：設計系統 Worker 與生成器 Worker 各存一份相同的隨機值（`wrangler secret put`，不在 git、不在前端）。只有帶這把金鑰才能 `coinReserve`／`coinRefund`，所以使用者自己打 API 不能扣點、也不能把扣掉的點退給自己。換金鑰要兩邊同時換。
+- `COIN_SERVICE_KEY`：設計系統 Worker 與生成器 Worker 各存一份相同的隨機值（`cf workers secrets update` 或 `wrangler secret put`，不在 git、不在前端）。只有帶這把金鑰才能 `coinReserve`／`coinRefund`，所以使用者自己打 API 不能扣點、也不能把扣掉的點退給自己。換金鑰要兩邊同時換。
 - 登入：前台左側「服裝」把設計系統 token 放在網址 `#t=…`（# 後面不會送到伺服器），生成器頁面收下後存在 sessionStorage 並立刻從網址移除；之後每個 API 以 `x-emc-editor-token` 標頭驗證。
 
 ## 營運注意

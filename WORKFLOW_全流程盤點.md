@@ -35,7 +35,7 @@
 | 元件 | 位置 | 做什麼 |
 |---|---|---|
 | 前台 | `index.html` + `site.js` + `site.css`（GitHub Pages，emc-art.com） | 所有畫面與按鈕 |
-| Worker＋Durable Object | `worker/`，`https://machi-design-api.machi-chen.workers.dev/api` | 所有寫入、權限、寄信、排程、稽核；改完要 `wrangler deploy` |
+| Worker＋Durable Object | `worker/`，`https://machi-design-api.machi-chen.workers.dev/api` | 所有寫入、權限、寄信、排程、稽核；改完要部署（`cf deploy`，推 main 自動） |
 | 資料庫 | repo 內 `backend/data/db.json`（Worker 用 GitHub Contents API commit） | 8 張 JSON 表；Pages 重新部署後前台才讀得到（落後約 1–3 分鐘） |
 | NAS 爬蟲／選擇器 | `scripts/nas_*.mjs`，跑在每位設計師的 Mac（launchd） | 掃 NAS 檔案、壓縮預覽、上傳 Drive |
 | 上傳 Apps Script | `upload/Code.gs`（Google Apps Script，獨立部署） | 把圖片存到 Google Drive，回頭呼叫 Worker `addCaseDesignImages` |
@@ -255,7 +255,7 @@
 | Durable Object 專屬資料 | 每週加密備份到 `do-backup.enc.json`（`data: encrypted backup`），含記事本、專案分配、值日替換 |
 | 限時動態 | 到期／被移除前先備份到 Google Drive 才刪 |
 | 前端部署 | push 到 `main` → GitHub Pages；改 `site.js` 後要跑 `node tools/stamp.cjs` 並提交 `index.html` |
-| Worker 部署 | `cd worker && npx wrangler deploy`（不在 Git 裡） |
+| Worker 部署 | 推 main 由 GitHub Actions 跑 `cf deploy`；手動 `cd worker && pnpm deploy`（cf CLI 1.0，設定在 `cloudflare.config.ts`） |
 | NAS 程式發布 | `node scripts/publish_nas_update.mjs`，各電腦 ≤10 分鐘自動更新 |
 
 ---

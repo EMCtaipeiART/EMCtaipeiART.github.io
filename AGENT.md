@@ -153,7 +153,7 @@ Google 試算表本身（`1cHxWBed715H0XufNhMOOk3hcZPTSpq5rA64-b5m8vWY`）現在
 ## 8. 部署方式
 
 **Cloudflare Worker：**
-- 程式在 `worker/`，Secret 只能用 `wrangler secret put` 或 Cloudflare 控制台設定，不可寫進 Git。
+- 程式在 `worker/`，Secret 只能用 `cf workers secrets update`／`wrangler secret put` 或 Cloudflare 控制台設定，不可寫進 Git。
 - 部署前執行 `pnpm test`、`pnpm check`、`pnpm deploy:dry`；正式部署用 `pnpm deploy`。
 
 **會自動生效（git push 之後）：**
