@@ -4510,7 +4510,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
   private async auctionSendMail(to: string, subject: string, bodyHtml: string): Promise<string> {
     // 與團購站（shop@emc-art.com）同一套：有 BREVO_API_KEY 走 Brevo、有 RESEND_API_KEY 走 Resend，寄件人預設 welfare@emc-art.com（可用 AUCTION_MAIL_FROM 覆寫）
     const mailEnv = this.env as unknown as { BREVO_API_KEY?: string; RESEND_API_KEY?: string; AUCTION_MAIL_FROM?: string };
-    const fromText = text(mailEnv.AUCTION_MAIL_FROM) || 'EMC 福利品競標 <welfare@emc-art.com>';
+    const fromText = text(mailEnv.AUCTION_MAIL_FROM) || 'EMC 福利品 <welfare@emc-art.com>';
     const fromMatch = /^(.*?)\s*<([^>]+)>\s*$/.exec(fromText);
     const fromAddr = fromMatch ? fromMatch[2] : fromText, fromName = fromMatch ? fromMatch[1].replace(/^"|"$/g, '') : '';
     try {

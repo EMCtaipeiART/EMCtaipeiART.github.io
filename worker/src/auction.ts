@@ -126,7 +126,7 @@ export function publicOrder(order: AuctionOrder, title: string, now: number): Re
 
 const money = (tenths: number): string => `${tenths / COIN_TENTHS} 點`;
 const mailShell = (title: string, body: string): string =>
-  `<div style="font-family:-apple-system,'Noto Sans TC',Arial,sans-serif;max-width:520px;margin:0;text-align:left;padding:20px;border:1px solid #dce4df;border-radius:10px"><h2 style="margin:0 0 12px;color:#0f6b4a">${esc(title)}</h2>${body}<p style="color:#8a948f;font-size:12px;margin-top:18px">此信由 EMC 福利品競標系統自動寄出，請勿直接回覆。</p></div>`;
+  `<div style="font-family:-apple-system,'Noto Sans TC',Arial,sans-serif;max-width:520px;margin:0;text-align:left;padding:20px;border:1px solid #dce4df;border-radius:10px"><h2 style="margin:0 0 12px;color:#0f6b4a">${esc(title)}</h2>${body}<p style="color:#8a948f;font-size:12px;margin-top:18px">此信由 EMC 福利品系統自動寄出，請勿直接回覆。</p></div>`;
 
 export async function sweepAuctions(ctx: AuctionCtx, now: number): Promise<{ ended: number }> {
   const due = ctx.sql.exec<AuctionItem>("SELECT * FROM auction_items WHERE status = 'live' AND end_at > 0 AND end_at <= ?", now).toArray();

@@ -5843,3 +5843,6 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 
 ## 2026-12-14 福利品通知信改為靠左對齊
 - 信件卡片原本置中（`margin:auto`），改成靠左（`worker/src/auction.ts` 的 `mailShell`）。
+
+## 2026-12-14 福利品：寄件人名稱改為「EMC 福利品」、移除左側欄「首頁」
+- 通知信寄件人 `EMC 福利品 <welfare@emc-art.com>`、信末改「EMC 福利品系統」；福利品前後台左側欄移除「首頁」（左上角 logo 仍可回首頁）。
