@@ -6630,7 +6630,7 @@ describe('protected reads', () => {
   it('福利品：兌換制上架後列表仍是兌換制（不會變成競標）', async () => {
     const boss = await seedSession('boss.auction@emctaipei.test', 'Boss');
     await seedAccountPermission('boss.auction@emctaipei.test', '管理者', ['database.manage']);
-    const saved = await api({ action: 'auctionAdminSave', mode: 'redeem', title: '咖啡券', stock: 5, cost: 0, publish: true }, boss);
+    const saved = await api({ action: 'auctionAdminSave', mode: 'redeem', title: '咖啡券', stock: 5, cost: 0, publish: true, confirmed: true }, boss);
     expect(saved).toMatchObject({ ok: true, status: 'live' });
     const list = await api({ action: 'auctionAdminList' }, boss) as { items: Array<Record<string, unknown>> };
     expect(list.items.find(i => i.title === '咖啡券')).toMatchObject({ mode: 'redeem', stock: 5, status: 'live', phase: 'open' });
