@@ -1,3 +1,6 @@
+// ⚠️ 2026-12-14 起部署改用 cf CLI 1.0，部署設定以同資料夾的 cloudflare.config.ts 為準（cf 會忽略這個檔）。
+// 這份保留給仍會讀它的工具：@cloudflare/vitest-pool-workers（pnpm test）、wrangler secret put 等 wrangler 指令。
+// 改 binding、vars、路由、cron 時兩邊都要改，內容要一致。
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "machi-design-api",

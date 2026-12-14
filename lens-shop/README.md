@@ -7,14 +7,14 @@
 ## 首次部署
 ```bash
 cd lens-shop && npm install
-npx wrangler d1 create emc-lens-shop        # 把輸出的 database_id 貼進 wrangler.jsonc
+npx wrangler d1 create emc-lens-shop        # 把輸出的 database_id 貼進 cloudflare.config.ts 與 wrangler.jsonc
 npx wrangler d1 execute emc-lens-shop --remote --file=schema.sql
-npx wrangler secret put ADMIN_PASSWORD      # 管理者密碼
-npx wrangler secret put RESEND_API_KEY      # 寄信（Resend，需先驗證 emc-art.com 網域）
-npx wrangler deploy
+npx cf workers secrets update ADMIN_PASSWORD --worker emc-lens-shop   # 管理者密碼（或 npx wrangler secret put）
+npx cf workers secrets update RESEND_API_KEY --worker emc-lens-shop   # 寄信（Resend，需先驗證 emc-art.com 網域）
+npm run deploy                              # = cf deploy（設定在 cloudflare.config.ts）
 ```
-寄件人在 `wrangler.jsonc` 的 `MAIL_FROM`（shop@emc-art.com）。沒設 RESEND_API_KEY 時不寄信，頁面會提示。
-本機測試：建立 `.dev.vars`（`ADMIN_PASSWORD=...`）後 `npx wrangler dev`。
+寄件人在 `cloudflare.config.ts`（及 `wrangler.jsonc`）的 `MAIL_FROM`（shop@emc-art.com）。沒設 RESEND_API_KEY 時不寄信，頁面會提示。
+本機測試：建立 `.dev.vars`（`ADMIN_PASSWORD=...`）後 `npm run dev`（＝`cf dev`）。
 
 ## 使用
 管理 → 上傳 Excel → 設定截止日／匯款帳號 → 同事下單（確認信含修改連結）→ 結單後「一鍵下載彙整 Excel」。

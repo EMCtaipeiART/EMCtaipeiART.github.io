@@ -132,7 +132,7 @@
 沿用辦公室對決的中繼房間 `/duel`（最多 4 人，開打後鎖房）。房主選章節、計算怪物，每秒約 10 次把狀態傳給訪客；每個人自己算開槍命中、自己受的傷害與自己的獎勵（打太超前章節時金幣設上限，`rewardChapter`）。訊息格式版本見 `game.js` 的 `NET_V`（目前 4，版本不同會提示重新整理）。
 
 ## 本機測試
-中繼只放行 `localhost:8787`；本機另開 `wrangler dev` 時用網址參數指過去（只在 localhost 有效）：
+中繼只放行 `localhost:8787`；本機另開 `cd worker && pnpm dev`（＝`cf dev`，預設 8787 埠）時用網址參數指過去（只在 localhost 有效）：
 `?as=名字&api=http://localhost:埠&ws=ws://localhost:埠/duel`。
 `?view=top|fps` 強制視角；`?debug=1` 開啟 `window.FPS`（`FPS.run(秒)` 快轉）。**不要用測試資料打正式後端。**
 

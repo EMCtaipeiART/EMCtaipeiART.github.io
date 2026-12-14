@@ -5806,3 +5806,12 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 - 問題：電腦版之前玩的進度沒有出現在雲端。進度在瀏覽器裡是依「名字」分開存的，而名字會隨進入方式不同（從元宇宙進來、從網站登入、或沒登入時算「訪客」），所以電腦上的舊進度常存在另一個名字底下；登入後讀到的是另一份（可能是空的），舊那份從來沒有被送上雲端。
 - 修正：登入後打開椅戰到底，會把這台電腦上同一個人其他名字、以及沒登入時玩的進度一起合併進來（取較高值、收集取聯集，遊戲幣不動），接著自動和雲端合併；雲端較高的進度不會被蓋掉。沒登入時玩的那份被認領後就從這台電腦移除，不會被第二個帳號重複領走。
 - 程式：`fps/tps/save.js` 的 `createStore`／`myAliases`，測試 `fps/tps-test.mjs`。
+
+## 2026-12-14 Cloudflare 設定改用 cf CLI 1.0 格式
+- 原因：Cloudflare 2026-12-08 發布 cf CLI 1.0，官方建議以 `cloudflare.config.ts` 取代 wrangler 設定檔。Machi 要求把系統上的設定改成新格式。
+- Worker（`worker/`）：用 `cf migrate` 產生 `cloudflare.config.ts`，名稱、相容性日期與旗標、`go.emc-art.com` 網域、`emc-art.com/*` 路由、每分鐘 cron、20 個 vars、7 個 secret 名稱、5 個 Durable Object 綁定、observability、workers.dev／preview 網址都對應保留；Durable Object 由 `migrations`（v1–v5 皆 `new_sqlite_classes`）改成 `exports` 宣告（`storage: "sqlite"`）。`wrangler` 升到 4.173.1（cf 需 ≥ 4.163.0），新增 `cf` 1.1.0；package.json 腳本改成 `cf dev`／`cf build`／`cf deploy`；`.cloudflare/` 不進 Git。
+- 團購站（`lens-shop/`）：同樣產生 `cloudflare.config.ts`（D1、靜態資源與 SPA 設定、smart placement、`shop.emc-art.com`、vars 全保留）與 `wrangler.config.ts`（靜態資源資料夾 `./public`）；secrets 不在設定檔裡，cf 重新部署會保留現有 secrets。
+- GitHub Actions：兩個部署流程改成 `cf build` → `cf deploy --prebuilt --dry-run` → `cf deploy --prebuilt`，沿用原本的 `CLOUDFLARE_API_TOKEN`／`CLOUDFLARE_ACCOUNT_ID`。
+- `wrangler.jsonc` 兩份都保留（加註解）：vitest 測試池、`wrangler secret`、`tools/drink-push.mjs` 的 `wrangler d1 execute` 仍讀它；改設定時兩邊要一致。
+- 沒動：`shortener/`（已停用，網域 10/16 移給主 Worker）、所有 secrets、歷史紀錄裡的舊指令。
+- 文件：CLAUDE.md、ASSISTANT.md、worker/README.md、lens-shop 的 README／CLAUDE.md 等改成新指令（設定 secret：`cf workers secrets update <名稱> --worker <Worker 名稱>`）。

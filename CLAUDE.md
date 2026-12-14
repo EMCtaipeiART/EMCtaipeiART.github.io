@@ -15,7 +15,7 @@
 - 前台：`index.html`（殼）＋ `site.js`（一個大 IIFE，`show(view)` 切頁）＋ `site.css`。改完前端要跑 `node tools/stamp.cjs`（更新 index.html 裡 site.js 的版本雜湊，只認 16 進位），並把 `index.html` 一起 commit。
 - 元宇宙（**現行為 3D 版**）：`pixel-plaza/index.html`（單檔、three.js）。**改之前必讀 `pixel-plaza/MAINTENANCE.md` 與 `pixel-plaza/UI-SPEC.md`**（見檔尾「3D 版」一節）。舊 2D 版已封存到 `archive/EMC-ART-Pixel-Office-2D/`，不要再改它、也不要把舊路徑 `EMC-ART-Pixel-Office/` 寫進新程式。
 - 出氣擂台：`vent-arena/`（Codex 的遊戲，我們加了 `scenes.js`、`dark.css`、`overrides.css`）。
-- Worker 後端改了要 `cd worker && wrangler deploy`（部署不在 Git 裡；沒有 Cloudflare 登入就請使用者在本機部署）。
+- Worker 後端改了要部署：推到 `main` 由 GitHub Actions 自動跑 `cf deploy`；手動則 `cd worker && pnpm deploy`（＝`cf deploy`）。2026-12-14 起改用 **cf CLI 1.0**，部署設定在 `worker/cloudflare.config.ts`（`wrangler.jsonc` 只留給測試與 `wrangler secret`，兩邊要一致）。
 
 ## 工作流程（避免互相蓋掉）
 - **從 `origin/main` 開臨時 worktree 工作**：`git fetch origin && git worktree add --detach <路徑> origin/main`，`node_modules` 用 junction 指回主目錄（Windows：`mklink /J`），改完 `git push origin HEAD:main`，再移除 worktree。主目錄常停在 `codex/character-studio-backup`、還有 Codex 沒提交的檔案（`AGENT.md` 修改、`vent-arena/` 預覽圖、`character-studio/`），**不要動、不要 commit 它們**。
@@ -59,7 +59,7 @@
 - 新增家具：`pbox/table3d/chair3d` 建模＋登記 `rects` 碰撞＋黑色外框，通道 ≥ 1.2 單位；相鄰物件留 1–2px 縫。改座位只動 `SEATS`／`SEATS4`。
 - 隨機物件用 `rng(id)`＋時段，等 `buildOffice()` 蓋完才 `startGameplay()`，不然各人看到不同。
 - UI：綠色主色、HUD 按鈕用 `pk-*` 厚邊漸層＋細線 SVG 圖示、面板關閉鈕一律 `.px-x`；不要用 emoji 當功能圖示、不要混第三種像素圖示風格。
-- 後端：位置沿用 `pixelOfficeUpdate` 的 floor/fx/fy/fdir 協定；個人進度走 `pixelOfficeProgress`（Worker 要另外 `wrangler deploy`）。後端只放行 emc-art.com／github.io／localhost:8787，**測試寫入用模擬後端，別打真實後端**。本機預覽要加 `?as=名字`（僅 localhost 有效）。
+- 後端：位置沿用 `pixelOfficeUpdate` 的 floor/fx/fy/fdir 協定；個人進度走 `pixelOfficeProgress`（Worker 要另外部署，`pnpm deploy`／推 main 自動部署）。後端只放行 emc-art.com／github.io／localhost:8787，**測試寫入用模擬後端，別打真實後端**。本機預覽要加 `?as=名字`（僅 localhost 有效）。
 - 部署：只把 `pixel-plaza/`（不含 `ai-views/`、`*.mjs`）與 `character-studio/vendor/` 放到 `main`；Pages 工作流程的路徑過濾要涵蓋新資料夾。改完同步更新 `UI-SPEC.md`／`MAINTENANCE.md`，並在 `MAINTENANCE_LOG.md` 檔尾記一段。
 - 本機 `EMC-ART-Pixel-Office/` 資料夾只是 2D 時期遺留的未追蹤殘檔（`dist/assets`、`cdn`、`source-history.bundle`），已不屬於 Git，別當成現行版本。
 
@@ -77,7 +77,7 @@
 ## 小幫手（2026-11-19）
 - 小幫手的問答紀錄與額度**只能存在 Durable Object storage（`this.ctx.storage`）**，不可寫進 JSON 快照（會產生 GitHub commit）。詳見 `MAINTENANCE_LOG.md` 的「設計部小幫手（第一期）」。
 - 後端沒有「依登入者過濾可見案件」的函式（前台 `canViewCustomerCases` 才有）；小幫手在 `worker/src/assistant.ts` 移植了一份，前台規則改了要一併改。
-- 部署需要使用者自己執行：`wrangler secret put ANTHROPIC_API_KEY`、`wrangler deploy`。
+- 部署需要使用者自己執行：設定 secret `ANTHROPIC_API_KEY`（`pnpm exec cf workers secrets update <名稱> --worker machi-design-api`（會提示輸入、不顯示），或 `pnpm exec wrangler secret put ANTHROPIC_API_KEY`）、`pnpm deploy`。
 
 ## 系統改動要讓小黃第一時間知道（2026-11-19）
 - 小黃有兩個知識來源：①**系統公告欄**（工具 `getRecentUpdates`，管理者發公告即生效、不必部署）②**內建知識庫** `worker/src/assistant-knowledge.ts`（工具 `getSystemHelp`，要改程式並 `wrangler deploy`）。
@@ -127,7 +127,7 @@
 ## 辦公室翻身記（合成遊戲，2026-11-28 上線）
 - 資料夾 `office-merge/`（https://emc-art.com/office-merge/）。**改之前先讀 `office-merge/README.md`**：換電腦步驟、檔案地圖、使用者定的畫風與數值、後端與部署、未完成事項都在那裡。
 - 本機預覽 `node office-merge/serve.mjs`（含假後端）；改規則跑 `node office-merge/test.mjs`。
-- 平台幣扣款與撿道具回饋在 Worker（`officeMergeEnergy`、`pixelOfficeFun`），改了要 `wrangler deploy`；本機測試用假後端，別打正式後端。
+- 平台幣扣款與撿道具回饋在 Worker（`officeMergeEnergy`、`pixelOfficeFun`），改了要部署 Worker（`pnpm deploy` 或推 main）；本機測試用假後端，別打正式後端。
 - Higgsfield 生圖／配樂會花點數，先報價取得同意。
 - 已知與這個遊戲無關的既有測試失敗（2026-11-28 凌晨，Windows）：`node --test backend/test/*.test.mjs` 35 項、Worker 的「Pixel Office shared state」3 項（跟執行時間有關）。比較前後失敗清單，不要看總數。
 
@@ -151,8 +151,8 @@
 
 ## 雲端與本機分工（2026-12-02 使用者定的）
 - 以**雲端（claude.ai/code，手機即可）為主、本機為備援**。雲端工作階段不需要使用者的電腦開著。
-- 網站與 Worker 都是「推到 `main` 就自動上線」：Pages 由 `site-pages.yml` 部署，Worker 由 `.github/workflows/deploy-worker.yml`（`worker/` 有變動就型別檢查後 `wrangler deploy`，也可在 Actions 頁手動觸發）。需要 GitHub Secrets `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`（已設定、手動部署成功）。**不要把這兩個值寫進任何檔案或對話。**
+- 網站與 Worker 都是「推到 `main` 就自動上線」：Pages 由 `site-pages.yml` 部署，Worker 由 `.github/workflows/deploy-worker.yml`（`worker/` 有變動就型別檢查後 `cf build` → `cf deploy --prebuilt --dry-run` → `cf deploy --prebuilt`，也可在 Actions 頁手動觸發）。需要 GitHub Secrets `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`（已設定、手動部署成功）。**不要把這兩個值寫進任何檔案或對話。**
 - 雲端可做：前台、元宇宙、小遊戲、Worker 程式、文件、一般測試、記 `MAINTENANCE_LOG.md`。改 Worker 先跑 `cd worker && node node_modules/vitest/vitest.mjs run` 與 `tsc --noEmit` 再推，因為自動部署沒有人工確認步驟。
-- 仍要在本機／公司 iMac 做：NAS 監看程式發布（`node scripts/publish_nas_update.mjs`）、真機觸控與縮放實測、Higgsfield／Codex 畫圖、`wrangler secret put`（雲端沒有 Cloudflare 登入）、私有資料庫 `emc-design-data`（雲端環境要先加入該 repo 才能碰）。
+- 仍要在本機／公司 iMac 做：NAS 監看程式發布（`node scripts/publish_nas_update.mjs`）、真機觸控與縮放實測、Higgsfield／Codex 畫圖、設定 Worker secret（`cf workers secrets update` 或 `wrangler secret put`，雲端沒有 Cloudflare 登入）、私有資料庫 `emc-design-data`（雲端環境要先加入該 repo 才能碰）。
 - 避免兩邊互蓋：開工前先 `git pull`（或 fetch 後從 `origin/main` 工作），收工前一定 push；本機主目錄停在 `codex/character-studio-backup` 時不要直接在那裡改 `main` 的東西。有大改動時回本機 `git pull` 一次確認沒有衝突。
 - 雲端工作階段的容器閒置會被回收，改完要 commit＋push 才不會遺失。雲端的開發分支（`claude/...`）只是暫存，上線要推 `main`；使用者已授權照「commit 後直接 push」處理，仍不 force push。

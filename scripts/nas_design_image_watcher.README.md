@@ -94,8 +94,8 @@ node scripts/nas_design_image_watcher.setup.mjs
    部署完會拿到一個 `.../exec` 結尾的網址，這就是等一下要填的
    `appsScriptUploadUrl`。
 4. **部署 Worker**（如果 `NAS_WATCHER_API_KEY` 是新設定的才需要）：
-   `cd worker && npx wrangler secret put NAS_WATCHER_API_KEY`（貼上跟步驟
-   2 同一組字串）→ `npx wrangler deploy`。
+   `cd worker && pnpm exec cf workers secrets update NAS_WATCHER_API_KEY --worker machi-design-api`（貼上跟步驟
+   2 同一組字串）→ `pnpm deploy`。
 
 都做完之後，回來改這支監控程式的設定：
 

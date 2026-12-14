@@ -40,8 +40,20 @@ jobs:
       - name: Type check
         run: pnpm exec tsc --noEmit
 
+      # cf CLI 1.0：設定在 worker/cloudflare.config.ts；先 build，再部署同一份產物
+      - name: Build Worker
+        env:
+          CF_SEND_TELEMETRY: 'false'
+        run: pnpm exec cf build
+
+      - name: Deploy dry run
+        env:
+          CF_SEND_TELEMETRY: 'false'
+        run: pnpm exec cf deploy --prebuilt --dry-run
+
       - name: Deploy Worker
         env:
+          CF_SEND_TELEMETRY: 'false'
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: pnpm exec wrangler deploy
+        run: pnpm exec cf deploy --prebuilt

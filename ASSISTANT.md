@@ -102,7 +102,7 @@
 
 1. **自動（不必做任何事）**：每次 push 到 `main` 後，只要 `MAINTENANCE_LOG.md` 有新段落或 commit 有新標題，30 分鐘內小黃就能透過 `getRecentChanges` 回答「最近改了什麼」，滑過氣泡也會輪流顯示「系統更新」。**所以每次修改都要照規矩在 `MAINTENANCE_LOG.md` 檔尾記一段，寫給人看得懂的話。**
 2. **系統公告**：管理者在後台發公告，立即生效（`getRecentUpdates`），也會出現在首頁提示條與氣泡。
-3. **內建知識庫**：長期成立的規則、入口、玩法，要改 `assistant-knowledge.ts` 並 `wrangler deploy`。
+3. **內建知識庫**：長期成立的規則、入口、玩法，要改 `assistant-knowledge.ts` 並部署 Worker（`cd worker && pnpm deploy`，或推 main 自動部署）。
 4. **後台「教小黃」**（已做）：後台「問題回報 › 小黃（機器人）› 教小黃」新增／編輯補充，存好立刻生效；`getSystemHelp` 會先查補充再查內建說明。同一頁有**試問框**可立刻看小黃現在怎麼回答。小黃答不出來的問題可按「回答這題」直接補。
 
 ## 7. 常見修改怎麼做
@@ -116,8 +116,8 @@
 ## 8. 部署與驗證
 
 - **前台**：從 `origin/main` 開臨時 worktree（見 `CLAUDE.md`），改完 `node tools/stamp.cjs`（更新 `index.html` 的 `site.js?v=`／`site.css?v=` 雜湊，**只認 16 進位**）、commit、`git push origin HEAD:main`；push 前會自動跑瀏覽器煙霧測試。
-- **Worker**：`cd worker && node node_modules/wrangler/bin/wrangler.js deploy`（電腦上沒有全域 `wrangler`，用專案內的；要先 `wrangler login`，可用 `…wrangler.js whoami` 確認）。**不要在停在別的分支的資料夾部署**，會把舊程式佈上去——用 `origin/main` 的乾淨 worktree。
-- **金鑰**：`ANTHROPIC_API_KEY` 是 Worker secret，只需設定一次（`…wrangler.js secret put ANTHROPIC_API_KEY`，`secret list` 可確認）；換電腦或重新部署**不必**重設。
+- **Worker**：`cd worker && pnpm deploy`（＝專案內的 `cf deploy`，cf CLI 1.0；要先 `pnpm exec cf auth login`）。推到 `main` 也會由 GitHub Actions 自動部署。**不要在停在別的分支的資料夾部署**，會把舊程式佈上去——用 `origin/main` 的乾淨 worktree。
+- **金鑰**：`ANTHROPIC_API_KEY` 是 Worker secret，只需設定一次（`pnpm exec cf workers secrets update ANTHROPIC_API_KEY --worker machi-design-api`（會提示輸入、不顯示）；舊指令 `pnpm exec wrangler secret put ANTHROPIC_API_KEY` 仍可用）；換電腦或重新部署**不必**重設。
 - **部署後要等約 1～2 分鐘**新版才會全面生效（Durable Object 換版有延遲）；用 `curl` 打一個新 action，從「Unknown action」變成「請先登入後再執行此操作」就代表生效。
 - **測試**：`cd worker && node node_modules/vitest/vitest.mjs run test/assistant.test.ts test/assistant-changes.test.ts`；整套 `index.test.ts` 有幾個 Pixel Office 時間相關測試不穩定（改動前就有，每次失敗數不同），小黃的測試是穩定的。`node node_modules/typescript/bin/tsc --noEmit` 目前只會有 `index.test.ts` 4330 行附近既有的 3 個錯誤。前台 `npm test` 比較「前後失敗清單」（約 34 個既有失敗）。
 - **畫面驗證**：headless Chrome（`puppeteer-core`，`C:/Program Files/Google/Chrome/Application/chrome.exe`）起靜態伺服器；**攔截所有對真實後端的請求並用模擬資料回應**（只放行讀取），登入用 localStorage 的 `designRequestEditorToken／User／DisplayName／Account` 並設 `designRequestApiUrl` 指向被攔截的 workers.dev 位址。

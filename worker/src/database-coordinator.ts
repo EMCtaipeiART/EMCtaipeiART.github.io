@@ -5703,7 +5703,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     return sendResult.threaded ? { outcome: 'sent' } : { outcome: 'sent', note: '回覆已寄出，但可能沒有正確歸進原本的 Gmail 信件串，請至寄件備份確認' };
   }
 
-  /** Cron Trigger（wrangler.jsonc 的 triggers.crons，每分鐘一次）觸發的入口——找出所有「到期的待寄送排程」
+  /** Cron Trigger（cloudflare.config.ts 的 triggers.scheduled，每分鐘一次）觸發的入口——找出所有「到期的待寄送排程」
    * 逐一寄出。這是公開方法（不是 private），供 index.ts 的 scheduled() 直接用 stub.runScheduledDispatch()
    * 呼叫，不走一般帶 session 的 handle() action 路由（這是背景排程，沒有使用者 session 可言）。
    *
