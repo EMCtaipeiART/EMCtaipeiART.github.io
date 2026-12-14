@@ -25,6 +25,7 @@ import {
 } from './model';
 import { commitGitHubDatabase, loadGitHubDatabase, loadGitHubDatabaseAtCommit, loadGitHubDataFile, appendAuditFile, loadAuditFile, loadBackupFile, saveBackupFile } from './github-store';
 import { auditActor, diffAudit, maskRecipients, type AuditEntry } from './audit';
+import { AUCTION_DEFAULTS, auctionGetItem, cancelAuction, cancelOrder, cleanAuctionInput, endAuctionNow, ensureAuctionTables, extendOrder, placeBid, publicItem, publicOrder, redeemOrder, resendOrderMail, sweepAuctions, type AuctionCtx, type AuctionItem, type AuctionOrder } from './auction';
 import { DUTY_ATTENDEES, DUTY_ERIC_EMAIL, DUTY_ROOM_EMAIL, dutyEventBody, dutyMeetings, dutyMonthKey, dutyOf, isDutyName, type DutyMeeting, type DutyOverrides } from './duty';
 import { syncGold, goldFor, goldResult, goldWalletKey, grantGold, readWallet, type GameGoldResult, type GameGoldWallet } from './game-gold';
 import { addMouseTossMatch, buyTossItem, equipTossItems, MOUSE_TOSS_KEY, mouseTossRows, readBag, tossBagKey, TOSS_LOAD_MAX, TOSS_PRICES, useTossItem, type MouseTossBoard, type TossBag } from './mouse-toss';
@@ -2175,6 +2176,12 @@ export class DatabaseCoordinator extends DurableObject<Env> {
           sql.exec('INSERT INTO _sql_schema_migrations(version, applied_at) VALUES (?, ?)', 26, new Date().toISOString());
         });
       }
+      if (!applied.has(27)) {
+        this.ctx.storage.transactionSync(() => {
+          ensureAuctionTables(this.ctx.storage.sql);   // 2026-12-14 福利品競標
+          this.ctx.storage.sql.exec('INSERT INTO _sql_schema_migrations(version, applied_at) VALUES (?, ?)', 27, new Date().toISOString());
+        });
+      }
     });
   }
 
@@ -4155,7 +4162,12 @@ export class DatabaseCoordinator extends DurableObject<Env> {
 
   /** 依序新增帳本紀錄。precheck 在同一把鎖裡先檢查（例如餘額夠不夠），之後才算雜湊與寫入，不會被別的扣款插隊。 */
   private async coinAppend(inputs: Array<{ kind: CoinKind; holder: string; amount: number; counterparty?: string; ref?: string; memo?: string; actor?: string }>, precheck?: () => void): Promise<CoinEntry[]> {
-    return this.serialized(async () => {
+    return this.serialized(() => this.coinAppendLocked(inputs, precheck));
+  }
+
+  /** 已持有 serialized 鎖時用（福利品競標在同一把鎖裡連續寫帳本與競標資料）；extra 在同一個交易內執行。 */
+  private async coinAppendLocked(inputs: Array<{ kind: CoinKind; holder: string; amount: number; counterparty?: string; ref?: string; memo?: string; actor?: string }>, precheck?: () => void, extra?: () => void): Promise<CoinEntry[]> {
+    {
       precheck?.();
       const sql = this.ctx.storage.sql;
       let prev = sql.exec<{ hash: string }>('SELECT hash FROM coin_ledger ORDER BY seq DESC LIMIT 1').toArray()[0]?.hash || '';
@@ -4173,9 +4185,10 @@ export class DatabaseCoordinator extends DurableObject<Env> {
             entry.id, entry.at, entry.kind, entry.holder, entry.amount, entry.counterparty, entry.ref, entry.memo, entry.actor, entry.prev_hash, entry.hash
           );
         }
+        extra?.();
       });
       return built;
-    });
+    }
   }
 
   /** 班長（管理者與 Machi）處罰：坐在自己的位置上整整 N 天，不能移動、變裝；人物上方顯示原因與剩餘天數。days = 0 解除。 */
@@ -4473,6 +4486,133 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       if (amount < 0 && this.coinBalance(holder) + amount < 0) throw new Error('扣回的點數超過目前餘額');
     });
     return { ok: true, action: 'coinAdjust', holder, amount: tenthsToCoins(amount), balance: tenthsToCoins(this.coinBalance(holder)) };
+  }
+
+  /* ---------------------------------------------------------------------------------------------
+   * 福利品競標（2026-12-14）：邏輯在 auction.ts；這裡負責權限、帳本鎖與寄信（用管理者指定的專用 Gmail 帳號）。
+   * ------------------------------------------------------------------------------------------- */
+  private auctionCtx(): AuctionCtx {
+    return {
+      sql: this.ctx.storage.sql,
+      balance: holder => this.coinBalance(holder),
+      append: (inputs, precheck, extra) => this.coinAppendLocked(inputs, precheck, extra),
+      mail: (to, subject, html) => this.auctionSendMail(to, subject, html)
+    };
+  }
+
+  /** 用「寄件信箱」（後台設定的專用 Gmail 帳號，需先在系統內連接 Gmail）寄信；沒設定就略過，不影響競標。 */
+  private async auctionSendMail(to: string, subject: string, bodyHtml: string): Promise<string> {
+    const account = text(await this.ctx.storage.get<string>('auctionMailAccount'));
+    if (!account) return 'skipped';
+    try {
+      const accessToken = await this.getValidGmailAccessToken(account);
+      const raw = buildGmailRawMessage({ to, subject, bodyHtml, signatureHtml: '', inlineImages: [], attachments: [] });
+      await postGmailMessage(accessToken, raw);
+      return 'sent';
+    } catch (error) {
+      console.error(JSON.stringify({ event: 'auction-mail-error', message: error instanceof Error ? error.message : String(error) }));
+      return 'failed';
+    }
+  }
+
+  /** Cron 每分鐘呼叫：到時間的競標自動結標（得標、寄兌換碼）。 */
+  async runAuctionSweep(): Promise<{ ended: number }> {
+    return this.serialized(() => sweepAuctions(this.auctionCtx(), Date.now()));
+  }
+
+  private async auctionAction(action: string, payload: ApiPayload, database: DatabaseSnapshot, session: SessionRecord | null): Promise<ApiResult> {
+    const current = this.requireSession(session);
+    const admin = hasCapability(database, current, 'database.manage');
+    const now = Date.now();
+    const adminOnly = () => { if (!admin) throw new Error('只有管理者可以操作'); };
+    const holder = this.coinHolderName(database, current);
+    return this.serialized(async () => {
+      const ctx = this.auctionCtx();
+      const sql = this.ctx.storage.sql;
+      await sweepAuctions(ctx, now);
+      const titleOf = (id: string) => auctionGetItem(ctx, id)?.title || '';
+      const orders = (where: string, ...args: unknown[]) => sql.exec<AuctionOrder>(`SELECT * FROM auction_orders ${where} ORDER BY created_at DESC LIMIT 500`, ...args).toArray().map(order => publicOrder(order, titleOf(order.item_id), now));
+      if (action === 'auctionList') {
+        const items = sql.exec<AuctionItem>("SELECT * FROM auction_items WHERE status IN ('live', 'ended') ORDER BY CASE status WHEN 'live' THEN 0 ELSE 1 END, end_at ASC LIMIT 200").toArray()
+          .filter(item => item.status === 'live' || now - item.end_at < 14 * 86_400_000)
+          .map(item => publicItem(ctx, item, holder, now));
+        return { ok: true, action, items, me: holder, balance: holder ? this.coinBalance(holder) / 10 : 0, wallet: Boolean(holder), admin, defaults: AUCTION_DEFAULTS };
+      }
+      if (action === 'auctionBid') {
+        const result = await placeBid(ctx, { itemId: text(payload.itemId), holder, account: current.account, amount: payload.amount === undefined ? undefined : Number(payload.amount), now });
+        return { ...result, action } as unknown as ApiResult;
+      }
+      if (action === 'auctionMine') {
+        const bids = sql.exec<{ item_id: string; amount: number; at: number; status: string }>('SELECT item_id, amount, at, status FROM auction_bids WHERE holder = ? ORDER BY at DESC LIMIT 100', holder).toArray()
+          .map(bid => ({ itemId: bid.item_id, title: titleOf(bid.item_id), amount: bid.amount / 10, at: bid.at, status: bid.status }));
+        return { ok: true, action, me: holder, balance: holder ? this.coinBalance(holder) / 10 : 0, orders: holder ? orders('WHERE holder = ?', holder) : [], bids };
+      }
+      adminOnly();
+      if (action === 'auctionAdminList') {
+        const items = sql.exec<AuctionItem>('SELECT * FROM auction_items ORDER BY created_at DESC LIMIT 300').toArray().map(item => publicItem(ctx, item, holder, now, true));
+        const mailAccount = text(await this.ctx.storage.get<string>('auctionMailAccount'));
+        return { ok: true, action, items, orders: orders(''), mailAccount, mailConnected: Boolean(mailAccount && this.getGmailTokens(canonicalAccount(mailAccount))), defaults: AUCTION_DEFAULTS };
+      }
+      if (action === 'auctionAdminBids') {
+        const itemId = text(payload.itemId);
+        const bids = sql.exec<{ holder: string; account: string; amount: number; at: number; status: string }>('SELECT holder, account, amount, at, status FROM auction_bids WHERE item_id = ? ORDER BY at DESC', itemId).toArray();
+        return { ok: true, action, bids: bids.map(bid => ({ holder: bid.holder, account: bid.account, amount: bid.amount / 10, at: bid.at, status: bid.status })) };
+      }
+      if (action === 'auctionAdminSave') {
+        const id = text(payload.id);
+        const publish = payload.publish === true;
+        const clean = cleanAuctionInput(payload as Record<string, unknown>);
+        const existing = id ? auctionGetItem(ctx, id) : undefined;
+        if (id && !existing) throw new Error('找不到這件福利品');
+        if (existing && (existing.status === 'ended' || existing.status === 'cancelled')) throw new Error('已結束的福利品不能再修改');
+        const hasBids = existing ? Number(sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM auction_bids WHERE item_id = ?', existing.id).toArray()[0]?.n) > 0 : false;
+        if (existing && hasBids) {
+          sql.exec('UPDATE auction_items SET title = ?, description = ?, image = ?, category = ?, redeem_note = ?, redeem_days = ?, updated_at = ? WHERE id = ?', clean.title, clean.description, clean.image, clean.category, clean.redeem_note, clean.redeem_days, now, existing.id);
+          return { ok: true, action, id: existing.id, note: '已有人出價，價格與時間不可更動，僅更新品名、說明、圖片與兌換設定' };
+        }
+        const itemId = existing?.id || crypto.randomUUID();
+        let startAt = existing?.start_at || 0, endAt = existing?.end_at || 0, status: AuctionItem['status'] = existing?.status || 'draft';
+        if (publish && status === 'draft') {
+          const wanted = Number(payload.startAt) || 0;
+          startAt = wanted > now ? wanted : now; status = 'live';
+        }
+        if (status === 'live') endAt = startAt + clean.duration_h * 3_600_000;
+        if (existing) {
+          sql.exec('UPDATE auction_items SET title=?, description=?, image=?, category=?, start_price=?, step=?, cap=?, duration_h=?, redeem_days=?, redeem_note=?, start_at=?, end_at=?, status=?, updated_at=? WHERE id=?',
+            clean.title, clean.description, clean.image, clean.category, clean.start_price, clean.step, clean.cap, clean.duration_h, clean.redeem_days, clean.redeem_note, startAt, endAt, status, now, itemId);
+        } else {
+          sql.exec('INSERT INTO auction_items(id, title, description, image, category, start_price, step, cap, duration_h, redeem_days, redeem_note, start_at, end_at, status, created_at, updated_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            itemId, clean.title, clean.description, clean.image, clean.category, clean.start_price, clean.step, clean.cap, clean.duration_h, clean.redeem_days, clean.redeem_note, startAt, endAt, status, now, now, current.account);
+        }
+        return { ok: true, action, id: itemId, status };
+      }
+      if (action === 'auctionAdminCancel') { await cancelAuction(ctx, text(payload.id), current.account, now); return { ok: true, action }; }
+      if (action === 'auctionAdminEndNow') { const order = await endAuctionNow(ctx, text(payload.id), now); return { ok: true, action, won: Boolean(order) }; }
+      if (action === 'auctionAdminDelete') {
+        const item = auctionGetItem(ctx, text(payload.id));
+        if (!item || item.status !== 'draft') throw new Error('只有草稿可以刪除（其他請用「取消」）');
+        sql.exec('DELETE FROM auction_items WHERE id = ?', item.id);
+        return { ok: true, action };
+      }
+      if (action === 'auctionRedeem') return { ...redeemOrder(ctx, text(payload.code), current.account, now), action } as unknown as ApiResult;
+      if (action === 'auctionOrderCancel') {
+        const reason = text(payload.reason).replace(/\s+/g, ' ');
+        if (reason.length < 2) throw new Error('請寫下取消原因');
+        await cancelOrder(ctx, text(payload.orderId), current.account, reason, now);
+        return { ok: true, action };
+      }
+      if (action === 'auctionOrderExtend') { extendOrder(ctx, text(payload.orderId), Number(payload.days)); return { ok: true, action }; }
+      if (action === 'auctionOrderResend') return { ok: true, action, mailStatus: await resendOrderMail(ctx, text(payload.orderId)) };
+      if (action === 'auctionSetMail') {
+        const account = text(payload.account).toLowerCase();
+        if (account && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(account)) throw new Error('寄件信箱格式不正確');
+        if (account) await this.ctx.storage.put('auctionMailAccount', account); else await this.ctx.storage.delete('auctionMailAccount');
+        let test = '';
+        if (account && payload.test === true) test = await this.auctionSendMail(current.account, '【福利品競標】測試信', '<p>這是一封測試信，代表專用信箱已可正常寄信。</p>');
+        return { ok: true, action, account, test };
+      }
+      throw new Error('未知的競標操作');
+    });
   }
 
   /** 把「2026/10/01 起結束、狀態已完成」的案件積分記成平台幣（每個案件列只記一次）。Cron 定時呼叫，後台也能手動觸發。 */
@@ -6686,6 +6826,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       }
 
       if (action === 'coinMe') return await this.coinMe(database, session);
+      if (action.startsWith('auction')) return await this.auctionAction(action, payload, database, session);
       if (action === 'characterRoster') return this.characterRoster(database, session);
       if (action === 'characterSeatFor') return this.characterSeatFor(payload, database, session);
       if (action === 'personaAvatarSnapshot') return this.personaAvatarSnapshot(payload, database, session);

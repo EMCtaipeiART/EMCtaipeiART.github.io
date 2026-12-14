@@ -378,6 +378,10 @@ export default {
     } catch (error) {
       console.error(JSON.stringify({ event: 'scheduled-mail-dispatch-error', message: error instanceof Error ? error.message : String(error) }));
     }
+    // 福利品競標：到時間自動結標（得標者產生兌換碼並寄信）。
+    try { const auction = await stub.runAuctionSweep(); if (auction.ended) console.log(JSON.stringify({ event: 'auction-sweep', ...auction })); } catch (error) {
+      console.error(JSON.stringify({ event: 'auction-sweep-error', message: error instanceof Error ? error.message : String(error) }));
+    }
     // 小幫手紀錄保留 180 天：每天只清理一次（DO 內自己記日期）。
     try { await stub.runAssistantCleanup(); } catch (error) {
       console.error(JSON.stringify({ event: 'assistant-cleanup-error', message: error instanceof Error ? error.message : String(error) }));

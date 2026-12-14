@@ -1,0 +1,19 @@
+/* 福利品競標：共用（API、登入 token、深淺色、格式化）。深淺色跟網站左側按鈕（localStorage designRequestThemeV1）。 */
+(()=>{
+  const API='https://machi-design-api.machi-chen.workers.dev/api';
+  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const token=()=>{try{if(localStorage.getItem('designRequestEditorLoggedOut')==='1'||sessionStorage.getItem('designRequestEditorLoggedOut')==='1')return '';return localStorage.getItem('designRequestEditorToken')||''}catch(e){return ''}};
+  async function api(action,payload={}){
+    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action,...payload,editorToken:token()}),cache:'no-store'});
+    const d=await r.json();
+    if(!d||d.ok===false)throw new Error(d?.error||'操作失敗');
+    return d;
+  }
+  const fmt=n=>(Math.round(Number(n||0)*10)/10).toLocaleString('zh-TW',{maximumFractionDigits:1});
+  const when=ms=>ms?new Date(ms).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false,month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+  const left=ms=>{if(ms<=0)return '已結束';const s=Math.floor(ms/1000),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return d?`${d} 天 ${h} 小時`:h?`${h} 小時 ${m} 分`:`${m} 分 ${s%60} 秒`};
+  const setTheme=()=>{let t='dark';try{t=localStorage.getItem('designRequestThemeV1')==='light'?'light':'dark'}catch(e){}document.documentElement.dataset.theme=t};
+  setTheme();addEventListener('storage',setTheme);addEventListener('message',e=>{if(e.data&&e.data.type==='pixelOfficeTheme')setTheme()});
+  const toast=(msg,bad)=>{const t=document.createElement('div');t.className='toast'+(bad?' bad':'');t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),3600)};
+  window.AU={API,esc,token,api,fmt,when,left,toast};
+})();

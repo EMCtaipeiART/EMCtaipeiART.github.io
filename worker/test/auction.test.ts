@@ -1,0 +1,72 @@
+import { env, runInDurableObject } from 'cloudflare:test';
+import { describe, expect, it } from 'vitest';
+import { cancelAuction, cancelOrder, cleanAuctionInput, ensureAuctionTables, placeBid, redeemOrder, sweepAuctions, type AuctionCtx } from '../src/auction';
+
+async function withCtx(run: (ctx: AuctionCtx, bal: Record<string, number>, mails: string[]) => Promise<void>) {
+  const stub = (env.MINIGAME_BOARD as any).getByName('auction-' + crypto.randomUUID());
+  await runInDurableObject(stub, async (_i: unknown, state: DurableObjectState) => {
+    ensureAuctionTables(state.storage.sql);
+    const bal: Record<string, number> = { A: 5000, B: 5000, C: 100 };   // 十分之一點
+    const mails: string[] = [];
+    const ctx: AuctionCtx = {
+      sql: state.storage.sql, balance: h => bal[h] || 0,
+      append: async (inputs, precheck, extra) => { precheck?.(); for (const i of inputs) bal[i.holder] = (bal[i.holder] || 0) + i.amount; extra?.(); },
+      mail: async (to, subject) => { mails.push(`${to}|${subject}`); return 'sent'; }
+    };
+    await run(ctx, bal, mails);
+  });
+}
+const mk = (ctx: AuctionCtx, over: Record<string, unknown> = {}) => {
+  const c = cleanAuctionInput({ title: '保溫杯', ...over });
+  const id = crypto.randomUUID(), now = Date.now();
+  ctx.sql.exec("INSERT INTO auction_items(id,title,start_price,step,cap,duration_h,redeem_days,start_at,end_at,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,'live',?,?)", id, c.title, c.start_price, c.step, c.cap, c.duration_h, c.redeem_days, now - 1000, now + 3_600_000, now, now);
+  return id;
+};
+
+describe('福利品競標', () => {
+  it('設定驗證：封頂價要對得上階梯', () => {
+    expect(cleanAuctionInput({ title: '杯子' })).toMatchObject({ start_price: 100, step: 100, cap: 300, duration_h: 48 });
+    expect(() => cleanAuctionInput({ title: '杯子', cap: 250 })).toThrow();
+    expect(() => cleanAuctionInput({ title: '杯' })).toThrow();
+  });
+  it('出價託管、超標退回、封頂立刻得標並產生兌換碼', async () => {
+    await withCtx(async (ctx, bal, mails) => {
+      const id = mk(ctx), now = Date.now();
+      await placeBid(ctx, { itemId: id, holder: 'A', account: 'a@x.com', now });
+      expect(bal.A).toBe(4000);
+      await expect(placeBid(ctx, { itemId: id, holder: 'A', account: 'a@x.com', now })).rejects.toThrow('最高出價者');
+      await expect(placeBid(ctx, { itemId: id, holder: 'C', account: 'c@x.com', now })).rejects.toThrow('平台幣不足');
+      await placeBid(ctx, { itemId: id, holder: 'B', account: 'b@x.com', now });
+      expect(bal.A).toBe(5000); expect(bal.B).toBe(3000);
+      const r = await placeBid(ctx, { itemId: id, holder: 'A', account: 'a@x.com', amount: 300, now });
+      expect(r.won).toBe(true); expect(String(r.code)).toHaveLength(8);
+      expect(bal.A).toBe(2000); expect(bal.B).toBe(5000);
+      await expect(placeBid(ctx, { itemId: id, holder: 'B', account: 'b@x.com', now })).rejects.toThrow('結標');
+      expect(mails.some(m => m.startsWith('a@x.com|【福利品競標】恭喜得標'))).toBe(true);
+      expect(mails.some(m => m.startsWith('b@x.com|【福利品競標】你被超標'))).toBe(true);
+      const code = String(r.code);
+      expect((redeemOrder(ctx, code, 'admin', now) as any).order.status).toBe('redeemed');
+      expect(() => redeemOrder(ctx, code, 'admin', now)).toThrow('兌換過');
+    });
+  });
+  it('時間到自動結標；無人出價流標；取消退款', async () => {
+    await withCtx(async (ctx, bal) => {
+      const id = mk(ctx), empty = mk(ctx), now = Date.now();
+      await placeBid(ctx, { itemId: id, holder: 'B', account: 'b@x.com', now });
+      ctx.sql.exec('UPDATE auction_items SET end_at = ?', now - 1);
+      expect((await sweepAuctions(ctx, now)).ended).toBe(2);
+      const order = ctx.sql.exec<any>('SELECT * FROM auction_orders').toArray()[0];
+      expect(order.holder).toBe('B'); expect(bal.B).toBe(4000);
+      expect(ctx.sql.exec<any>('SELECT status FROM auction_items WHERE id = ?', empty).toArray()[0].status).toBe('ended');
+      await cancelOrder(ctx, order.id, 'admin', '品項已無庫存', now);
+      expect(bal.B).toBe(5000);
+      expect(() => redeemOrder(ctx, order.code, 'admin', now)).toThrow('已取消');
+    });
+    await withCtx(async (ctx, bal) => {
+      const id = mk(ctx), now = Date.now();
+      await placeBid(ctx, { itemId: id, holder: 'A', account: 'a@x.com', now });
+      await cancelAuction(ctx, id, 'admin', now);
+      expect(bal.A).toBe(5000);
+    });
+  });
+});

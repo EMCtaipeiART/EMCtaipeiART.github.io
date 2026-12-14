@@ -5821,3 +5821,12 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 - `wrangler.jsonc` 兩份都保留（加註解）：vitest 測試池、`wrangler secret`、`tools/drink-push.mjs` 的 `wrangler d1 execute` 仍讀它；改設定時兩邊要一致。
 - 沒動：`shortener/`（已停用，網域 10/16 移給主 Worker）、所有 secrets、歷史紀錄裡的舊指令。
 - 文件：CLAUDE.md、ASSISTANT.md、worker/README.md、lens-shop 的 README／CLAUDE.md 等改成新指令（設定 secret：`cf workers secrets update <名稱> --worker <Worker 名稱>`）。
+
+## 2026-12-14 福利品平台幣競標平台（上架、後台、兌換、寄信）
+- 依《公司福利品與平台幣流通 100 點競標提案》製作。注意：企劃書 PDF 的中文字在產生時遺失（字型缺失），只剩數字，所以規則是依數字推定、且每件都可在後台改：**100 點起標、每次加價 100、300 點封頂（出到封頂價立刻得標）、48 小時結標、得標後 30 天內兌換**。與企劃書不符之處請在後台調整，或告訴我改預設值。
+- 運作：出價當下從平台幣帳本扣款（託管，帳本新增類型 `auction_hold`），被超標全額退回（`auction_refund`），得標者的託管款就是購買款；出價者不能連續自己加價；餘額不足不能出價。時間到（Cron 每分鐘 `runAuctionSweep`）自動結標、產生 8 碼兌換碼；無人出價流標。取消競標／取消得標都會退款並寫入帳本。
+- 兌換：得標者在 `auction/index.html`「我的競標」看到兌換碼（也會收到信）；管理者在 `auction/admin.html`「兌換核銷」輸入碼或按鈕核銷，可延長期限、重寄通知、取消並退款。
+- 後台 `auction/admin.html`（需 `database.manage`）：新增／編輯／預約開始／上架／提早結標／取消／刪除草稿、出價紀錄、得標訂單、寄信設定。已有人出價的品項只能改說明、圖片、兌換設定。
+- 寄信：沿用系統既有的 Gmail 寄信機制。需要一個專用信箱（例如 emc.welfare@gmail.com）：在設計需求系統建立該信箱的帳號、登入後於「發信」連接 Gmail，再到後台「寄信設定」填入該信箱（DO storage `auctionMailAccount`）。沒設定時競標照常，只是不寄信。**我無法替你建立信箱，這步要你本人做。**
+- 程式：`worker/src/auction.ts`（規則與資料表）、`database-coordinator.ts` 的 `auctionAction`（action 都以 `auction` 開頭，migration 27）、`index.ts` Cron、`coinAppendLocked`（同一把鎖寫帳本與競標資料）；前台 `auction/`；測試 `worker/test/auction.test.ts`。
+- 需要部署 Worker 才會生效（推 `main` 自動部署）。
