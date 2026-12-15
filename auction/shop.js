@@ -27,7 +27,7 @@
     <div class="meta"><span>${out?'<span class="badge gray">已兌完</span>':`剩餘 <b>${it.stock}</b> 份`}</span>${it.category?`<span class="badge">${esc(it.category)}</span>`:''}</div>
     <div class="meta"><span>第 ${it.round} 輪：每人限領 ${it.round} 件${it.myClaims?`（你已領 ${it.myClaims}）`:''}</span>${it.deadline?`<span>領取至 ${when(it.deadline).slice(0,10)}</span>`:''}</div>
     ${it.redeemNote?`<div class="meta">領取：${esc(it.redeemNote)}</div>`:''}
-    <div class="pay"><div class="row"><span>兌換組數</span><select data-sets="${esc(it.id)}"><option value="1">1 組</option><option value="2">2 組</option><option value="3">3 組</option></select></div>
+    <div class="pay"><div class="row"><select data-sets="${esc(it.id)}"><option value="1">1 組</option><option value="2">2 組</option><option value="3">3 組</option></select><span>兌換組數</span></div>
     <label class="chk"><input type="checkbox" data-pts="${esc(it.id)}" ${noFree?'checked':''}><span>全部用 ${data.pointPrice||5} 點兌換（不用次數）</span></label>
     <small>預設第 1 組用次數，多選的組數每組 ${data.pointPrice||5} 點；每人每月同品項最多 3 組</small></div>
     <button class="btn pri block" data-rd="${esc(it.id)}" ${dis?'disabled':''}>${out?'已兌完':'立即兌換'}</button></div></div>`;
