@@ -5873,3 +5873,6 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 ## 2026-12-15 EMC Asset 資產管理系統起手（emc-asset/）
 - 使用者提供 `emc-asset-cloudflare.zip`（已建置好的第一階段預覽，PGlite 本機資料庫、無後端、無原始碼），原樣放進 `emc-asset/public/`，並比照 `lens-shop/` 加上 `cloudflare.config.ts`、`package.json`、`README.md`（Worker 名稱 `emc-asset`，純靜態資源）。
 - 刻意**沒有**加自動部署 workflow、也沒綁網域：等使用者決定網域與是否上線。下一步見 `emc-asset/README.md`。
+
+## 2026-12-15 EMC Asset 預覽部署
+- 新增 `.github/workflows/deploy-emc-asset.yml`（`emc-asset/` 有變動推 main 就自動 `cf build` → dry-run → `cf deploy`），先部署到 workers.dev，尚未綁網域。
