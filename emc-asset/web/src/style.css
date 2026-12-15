@@ -99,3 +99,6 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--brand);cursor:poi
 .thumbwrap{display:flex}
 .sortable{cursor:pointer;user-select:none}.sortable:hover{color:var(--brand)}
 .bulkbar{display:flex;align-items:center;gap:8px;background:var(--mint);border:1px solid #bfe9d0;border-radius:10px;padding:6px 12px;margin-bottom:8px;font-size:12.5px;flex-wrap:wrap}
+
+.sorticon{margin-left:5px;vertical-align:-2px}
+.sortable{display:inline-flex;align-items:center}

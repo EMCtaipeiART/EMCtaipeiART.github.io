@@ -25,6 +25,15 @@ const NAV = [
 	["reports", "報表中心", false], ["settings", "系統設定", false],
 ];
 
+function SortIcon({ dir }) {
+	return (
+		<svg className="sorticon" viewBox="0 0 10 14" width="9" height="12" aria-hidden fill="none" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+			<path d="M2 5.2L5 2l3 3.2" stroke={dir === "asc" ? "#0b8a5a" : "#c3c9cf"} />
+			<path d="M2 8.8L5 12l3-3.2" stroke={dir === "desc" ? "#0b8a5a" : "#c3c9cf"} />
+		</svg>
+	);
+}
+
 function Login({ onOk }) {
 	const [pw, setPw] = useState(""), [name, setName] = useState(""), [err, setErr] = useState("");
 	async function go(e) {
@@ -81,7 +90,7 @@ function Assets({ admin, goIntake }) {
 	const [data, setData] = useState({ rows: [], total: 0, categories: [], statuses: [] }), [sel, setSel] = useState(null), [all, setAll] = useState(0), [menu, setMenu] = useState(null), [editNow, setEditNow] = useState(0), [sort, setSort] = useState(["", "asc"]), [chk, setChk] = useState(new Set());
 	useEffect(() => { const c = () => setMenu(null); window.addEventListener("click", c); return () => window.removeEventListener("click", c); }, []);
 	const toggleSort = (k) => { setSort(sort[0] === k ? [k, sort[1] === "asc" ? "desc" : "asc"] : [k, "asc"]); setPage(1); };
-	const arrow = (k) => (sort[0] === k ? (sort[1] === "asc" ? " ▲" : " ▼") : "");
+	const arrow = (k) => <SortIcon dir={sort[0] === k ? sort[1] : null} />;
 	const allOn = data.rows.length > 0 && data.rows.every((r) => chk.has(r.id));
 	const toggle = (id) => setChk((c) => { const n = new Set(c); n.has(id) ? n.delete(id) : n.add(id); return n; });
 	const toggleAll = () => setChk(allOn ? new Set() : new Set(data.rows.map((r) => r.id)));
