@@ -2,5 +2,5 @@ node_modules
 .wrangler
 .cloudflare
 .dev.vars
-public
+/public
 web/node_modules

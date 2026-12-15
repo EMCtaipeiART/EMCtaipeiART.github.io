@@ -5906,3 +5906,6 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 - 新增登入：Worker 以 secret `SESSION_SECRET`／`ADMIN_PASSWORD`／`STAFF_PASSWORD` 驗證，未設定時所有 API 拒絕。**需使用者在有 Cloudflare 登入的電腦設定這三個 secret**（步驟見 `emc-asset/README.md`）。
 - 新增「匯入清冊」：瀏覽器解析管理部提供的 .xlsx（文字＋嵌入圖片），分批上傳到 Worker；可重複上傳，不覆蓋人工改過的欄位。真實清冊不放進 repo。
 - 版面依使用者提供的「EMC 管理系統」截圖：小字級、淡綠膠囊、深綠小按鈕。領用／歸還等舊預覽功能尚未移植。
+
+## 2026-12-15 EMC Asset 修正網站圖示與 robots 遺漏
+- `.gitignore` 的 `public` 誤擋到 `web/public`，導致線上缺少 favicon.svg、robots.txt、_headers（左上角 logo 顯示問號）；改成只擋根目錄的 `/public`（建置輸出），並補上這三個檔案。
