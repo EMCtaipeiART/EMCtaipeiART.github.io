@@ -1,0 +1,27 @@
+/* 2026-12-15 版面微調：文字縮小、留白加大（前端無原始碼，以覆蓋變數方式處理） */
+:root{
+  --text-xs:.6875rem;
+  --text-sm:.78125rem;
+  --text-base:.875rem;
+  --text-lg:1rem;
+  --text-xl:1.125rem;
+  --text-2xl:1.3125rem;
+  --spacing:.3rem;
+  --leading-tight:1.35;
+  --leading-relaxed:1.75;
+}
+body{font-size:13.5px;line-height:1.6}
+/* 固定像素字級縮小 */
+.text-\[17px\]{font-size:14px}
+.text-\[19px\]{font-size:15px}
+.text-\[22px\]{font-size:17px}
+.text-\[24px\]{font-size:18px}
+.text-\[26px\]{font-size:19px}
+.text-\[28px\]{font-size:20px}
+@media(min-width:768px){.md\:text-\[32px\]{font-size:22px}}
+/* 側欄：不換行、項目間距加大 */
+aside nav{gap:.35rem}
+aside nav a{white-space:nowrap;gap:.75rem;height:2.6rem}
+aside nav a span{white-space:nowrap}
+/* 內容區留白 */
+main{padding-top:.5rem;padding-bottom:1rem}

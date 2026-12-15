@@ -5879,3 +5879,6 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 
 ## 2026-12-15 EMC Asset 綁定網域
 - `emc-asset` 綁定 `asset.emc-art.com`（custom domain），推 main 自動部署。
+
+## 2026-12-15 EMC Asset 版面縮字與載入加速
+- 無原始碼，故新增 `emc-asset/public/overrides.css` 覆蓋字級變數與固定像素字級、加大間距、側欄文字不換行；`index.html` 載入它，並預載 PGlite 的 wasm／資料檔、字型加 display=swap。之後若取得原始碼，這些要併回樣式。
