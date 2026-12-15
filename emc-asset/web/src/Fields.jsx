@@ -19,9 +19,9 @@ export function DateField({ label, value, set, extra }) {
 
 
 // 下拉選單：從現有資料挑選，也可以選「＋ 新增」自行輸入
-export function Combo({ label, value, set, options = [], hint, req }) {
+export function Combo({ label, value, set, options = [], hint, req, strict }) {
 	const [typing, setTyping] = useState(false);
-	const isNew = typing || (value && !options.includes(value));
+	const isNew = !strict && (typing || (value && !options.includes(value)));
 	return (
 		<label>{label}{req && " *"}
 			{isNew ? (
@@ -31,7 +31,7 @@ export function Combo({ label, value, set, options = [], hint, req }) {
 				<select value={value || ""} onChange={(e) => { if (e.target.value === NEW) { setTyping(true); set(""); } else set(e.target.value); }}>
 					<option value="">請選擇{hint ? "（" + hint + "）" : ""}</option>
 					{options.map((o) => <option key={o} value={o}>{o}</option>)}
-					<option value={NEW}>＋ 新增…</option>
+					{!strict && <option value={NEW}>＋ 新增…</option>}
 				</select>)}
 		</label>
 	);

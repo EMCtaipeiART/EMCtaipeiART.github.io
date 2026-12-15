@@ -286,7 +286,9 @@ function Intake({ done }) {
 function Custody() {
 	const [opt, setOpt] = useState({});
 	useEffect(() => { api("/options").then(setOpt).catch(() => {}); }, []);
-	const [pick, setPick] = useState(null), [who, setWho] = useState(""), [dep, setDep] = useState(""), [msg, setMsg] = useState(""), [info, setInfo] = useState(null);
+	const [pick, setPick] = useState(null), [who, setWho] = useState(""), [dep, setDep] = useState(""), [msg, setMsg] = useState(""), [info, setInfo] = useState(null), [openH, setOpenH] = useState(null), [hAssets, setHAssets] = useState(null);
+	const toggleH = (n) => { if (openH === n) { setOpenH(null); return; } setOpenH(n); setHAssets(null); api("/custody/assets?who=" + encodeURIComponent(n)).then((d) => setHAssets(d.rows)).catch(() => setHAssets([])); };
+	const goAsset = (id) => { location.hash = "#/assets/" + id; };
 	const loadInfo = () => api("/custody").then(setInfo).catch(() => {});
 	useEffect(() => { loadInfo(); }, []);
 	async function act(kind) {
@@ -300,7 +302,7 @@ function Custody() {
 			<Pick pick={pick} setPick={setPick} />
 			{pick && (<div className="form" style={{ marginTop: 14 }}>
 				<b>{pick.name}</b>
-				<Combo label="領用人" value={who} set={setWho} options={opt.custodian} hint="同仁姓名" />
+				<Combo strict label="領用人" value={who} set={(v) => { setWho(v); const f = (opt.staff || []).find((x) => x.name === v); if (f) setDep(f.dept || ""); }} options={(opt.staff || []).map((x) => x.name)} hint="公司通訊錄" />
 				<Combo label="部門" value={dep} set={setDep} options={opt.department} hint="使用部門" />
 				<div><button className="btn primary" onClick={() => act("issue")}>登記領用</button> <button className="btn" onClick={() => act("return")}>登記歸還</button></div>
 			</div>)}
@@ -308,13 +310,18 @@ function Custody() {
 			<h2 className="sec">目前各保管人持有的資產{info ? `（${info.holders.length} 人）` : ""}</h2>
 			{!info ? <p className="muted">載入中…</p> : !info.holders.length ? <p className="empty2">目前沒有登記保管人的資產。</p> :
 				<div className="rows tbl">{info.holders.map((h) => (
-					<div key={h.custodian} className="row" style={{ gridTemplateColumns: "150px 60px minmax(0,1fr)" }}>
+					<div key={h.custodian}>
+					<div className="row clickable" style={{ gridTemplateColumns: "150px 60px minmax(0,1fr) 24px", cursor: "pointer" }} onClick={() => toggleH(h.custodian)}>
 						<span className="nm"><b>{h.custodian}</b>{h.department && <small>{h.department}</small>}</span><span>{h.n} 件</span>
-						<span className="muted">{h.names.join("、")}{h.n > h.names.length ? " …" : ""}</span></div>))}</div>}
+						<span className="muted">{h.names.join("、")}{h.n > h.names.length ? " …" : ""}</span><span className="muted">{openH === h.custodian ? "▲" : "▼"}</span></div>
+					{openH === h.custodian && <div className="holderlist">{!hAssets ? <small className="muted">載入中…</small> : hAssets.map((a) => (
+						<div key={a.id} className="hitem" onClick={() => goAsset(a.id)}><div className="thumb">{a.image_id ? <img loading="lazy" src={`/api/img/${a.image_id}?t=1`} alt="" /> : null}</div>
+							<span className="nm"><b>{a.name}</b><small>{[a.asset_no, a.category, a.location].filter(Boolean).join("・")}</small></span><span className="pill">{STATUS[a.status] || a.status}</span></div>))}</div>}
+					</div>))}</div>}
 			<h2 className="sec">最近領用／歸還紀錄</h2>
 			{!info ? null : !info.recent.length ? <p className="empty2">還沒有領用或歸還紀錄。登記後會顯示在這裡。</p> :
 				<div className="rows tbl">{info.recent.map((e, i) => (
-					<div key={i} className="row" style={{ gridTemplateColumns: "60px minmax(0,1fr) 200px" }}>
+					<div key={i} className="row" style={{ gridTemplateColumns: "60px minmax(0,1fr) 200px", cursor: "pointer" }} onClick={() => goAsset(e.id)} title="點選查看資產詳情">
 						<span className={"pill " + (e.action === "issue" ? "in_use" : "")}>{e.action === "issue" ? "領用" : "歸還"}</span>
 						<span className="nm"><b>{e.name}</b><small>{e.detail}</small></span><span className="muted">{e.at.slice(0, 16)}・{e.actor}</span></div>))}</div>}
 		</div>

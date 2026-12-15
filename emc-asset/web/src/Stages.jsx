@@ -42,7 +42,7 @@ export function Loans({ admin }) {
 	return (<div className="page wide2">
 		<h1>借用管理</h1><p className="muted">資產「暫時」借出、之後要還的情況（例如活動借用器材），會記下歸還日，逾期標紅。長期交由某人保管請用「領用與歸還」。</p>
 		{admin && <div className="form card"><b>登記借出</b><Pick pick={pick} setPick={setPick} />
-			<div className="two"><Combo label="借用人" req value={who} set={setWho} options={opt.custodian} hint="同仁姓名" />
+			<div className="two"><Combo strict label="借用人" req value={who} set={setWho} options={(opt.staff || []).map((x) => x.name)} hint="公司通訊錄" />
 				<DateField label="預計歸還日" value={due} set={setDue} extra={[7, 14, 30].map((n) => <button key={n} type="button" className="btn" onClick={() => setDue(plusDays(n))}>{n} 天</button>)} /></div>
 			<div><button className="btn primary" disabled={!pick || !who} onClick={add}>登記借出</button></div></div>}
 		{(msg || err) && <p className="err">{msg || err}</p>}

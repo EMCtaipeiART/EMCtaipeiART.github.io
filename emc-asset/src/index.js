@@ -382,6 +382,8 @@ export default {
 				const r = await DB.prepare(`SELECT ${f} v, COUNT(*) n FROM assets WHERE ${f} IS NOT NULL AND TRIM(${f})!='' GROUP BY ${f} ORDER BY n DESC LIMIT 200`).all();
 				out[f] = r.results.map((x) => String(x.v).trim()).filter((v, i, a) => v && v.length <= 40 && !v.includes("\n") && a.indexOf(v) === i);
 			}
+			const sf = await DB.prepare("SELECT name, dept, team, title FROM staff ORDER BY emp_no").all().catch(() => ({ results: [] }));
+			out.staff = sf.results;
 			// 各類別下一個建議編號（取同類別現有編號的「前綴＋最大數字」加 1）
 			const nos = await DB.prepare("SELECT category, asset_no FROM assets WHERE asset_no IS NOT NULL AND asset_no GLOB '*[0-9]'").all();
 			const best = {};
@@ -463,6 +465,11 @@ export default {
 			}
 			if (!dry && stmts.length) await DB.batch(stmts);
 			return json(out);
+		}
+		if (p === "/api/custody/assets" && req.method === "GET") {
+			const who = url.searchParams.get("who") || "";
+			const r = await DB.prepare("SELECT id,name,asset_no,category,brand,model,location,status,image_id FROM assets WHERE custodian=? AND status!='disposed' ORDER BY category,name LIMIT 300").bind(who).all();
+			return json({ rows: r.results });
 		}
 		if (p === "/api/custody" && req.method === "GET") {
 			const recent = await DB.prepare("SELECT e.action,e.detail,e.actor,e.at,s.id,s.name,s.asset_no FROM events e JOIN assets s ON s.id=e.asset_id WHERE e.action IN ('issue','return') ORDER BY e.id DESC LIMIT 20").all();

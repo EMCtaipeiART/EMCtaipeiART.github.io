@@ -58,3 +58,6 @@ CREATE INDEX IF NOT EXISTS idx_rec_kind ON records(kind, status);
 CREATE INDEX IF NOT EXISTS idx_rec_asset ON records(asset_id);
 CREATE INDEX IF NOT EXISTS idx_rec_ref ON records(ref);
 CREATE INDEX IF NOT EXISTS idx_assets_image ON assets(image_id);
+
+-- 公司通訊錄（借用人／領用人下拉；資料由管理者匯入，不放進 Git）
+CREATE TABLE IF NOT EXISTS staff (emp_no TEXT PRIMARY KEY, name TEXT NOT NULL, dept TEXT, team TEXT, title TEXT, en TEXT);
