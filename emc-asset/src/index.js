@@ -54,6 +54,7 @@ export default {
 		if (!sess) return json({ error: "未登入" }, 401);
 		const admin = sess.role === "admin";
 		const DB = env.DB;
+		let m;
 
 		if (p === "/api/assets" && req.method === "GET") {
 			const q = (url.searchParams.get("q") || "").trim();
@@ -70,7 +71,40 @@ export default {
 			const sts = await DB.prepare("SELECT status, COUNT(*) n FROM assets GROUP BY status").all();
 			return json({ rows: rows.results, total: total.n, categories: cats.results, statuses: sts.results });
 		}
-		let m;
+
+		if (p === "/api/assets" && req.method === "POST") {
+			if (!admin) return json({ error: "需要管理權限" }, 403);
+			const b = await req.json().catch(() => ({}));
+			if (!b.name || !String(b.name).trim()) return json({ error: "請填寫資產名稱" }, 400);
+			const no = clip(b.asset_no, 60);
+			const key = no ? `${clip(b.category, 60) || "手動"}|${no}` : `手動#${crypto.randomUUID()}`;
+			if (no && (await DB.prepare("SELECT 1 FROM assets WHERE key=?").bind(key).first())) return json({ error: "此類別已有相同編號" }, 409);
+			const st = STATUSES.includes(b.status) ? b.status : "in_stock";
+			const ins = await DB.prepare("INSERT INTO assets(key,asset_no,category,name,brand,model,qty,vendor,purchase_date,price,warranty,location,custodian,department,status,note,source) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'手動入庫')")
+				.bind(key, no, clip(b.category, 60) || "手動", clip(b.name, 200), clip(b.brand), clip(b.model), clip(b.qty, 40), clip(b.vendor), clip(b.purchase_date, 20), clip(b.price, 40), clip(b.warranty), clip(b.location), clip(b.custodian), clip(b.department), st, clip(b.note, 2000)).run();
+			await DB.prepare("INSERT INTO events(asset_id,action,detail,actor) VALUES(?,?,?,?)").bind(ins.meta.last_row_id, "create", "手動入庫", sess.name).run();
+			return json({ id: ins.meta.last_row_id });
+		}
+		if ((m = /^\/api\/assets\/(\d+)\/(issue|return)$/.exec(p)) && req.method === "POST") {
+			if (!admin) return json({ error: "需要管理權限" }, 403);
+			const id = +m[1], cur = await DB.prepare("SELECT status,custodian FROM assets WHERE id=?").bind(id).first();
+			if (!cur) return json({ error: "找不到" }, 404);
+			if (m[2] === "issue") {
+				const b = await req.json().catch(() => ({}));
+				if (!b.custodian) return json({ error: "請填寫領用人" }, 400);
+				if (cur.status === "disposed" || cur.status === "repair") return json({ error: "此資產目前不能領用" }, 409);
+				await DB.batch([
+					DB.prepare("UPDATE assets SET custodian=?,department=COALESCE(?,department),status='in_use',updated_at=datetime('now') WHERE id=?").bind(clip(b.custodian, 60), clip(b.department, 60), id),
+					DB.prepare("INSERT INTO events(asset_id,action,detail,actor) VALUES(?,?,?,?)").bind(id, "issue", `領用人：${clip(b.custodian, 60)}`, sess.name),
+				]);
+			} else {
+				await DB.batch([
+					DB.prepare("UPDATE assets SET custodian=NULL,status='in_stock',updated_at=datetime('now') WHERE id=?").bind(id),
+					DB.prepare("INSERT INTO events(asset_id,action,detail,actor) VALUES(?,?,?,?)").bind(id, "return", `歸還（原保管人：${cur.custodian || "—"}）`, sess.name),
+				]);
+			}
+			return json({ ok: true });
+		}
 		if ((m = /^\/api\/assets\/(\d+)$/.exec(p))) {
 			const id = +m[1];
 			if (req.method === "GET") {

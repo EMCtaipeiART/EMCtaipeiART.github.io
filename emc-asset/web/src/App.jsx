@@ -2,6 +2,29 @@ import { useEffect, useState, useCallback } from "react";
 import { api, STATUS } from "./api.js";
 import Import from "./Import.jsx";
 
+
+const I = (d) => (p) => (<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden {...p}>{d}</svg>);
+const ICON = {
+	overview: I(<><path d="M3 11l9-7 9 7" /><path d="M5 10v10h14V10" /></>),
+	assets: I(<><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" /><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" /></>),
+	intake: I(<><path d="M4 13l2-8h12l2 8" /><path d="M4 13v6h16v-6h-5l-1 2h-4l-1-2z" /></>),
+	custody: I(<><path d="M7 7h13l-3-3M17 17H4l3 3" /></>),
+	loans: I(<><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4" /></>),
+	audits: I(<><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4h6v3H9zM9 14l2 2 4-4" /></>),
+	repairs: I(<><path d="M14.5 6.5a4 4 0 0 0-5 5L4 17l3 3 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-2-.5-.5-2z" /></>),
+	disposals: I(<><path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13M10 11v6M14 11v6" /></>),
+	reports: I(<><path d="M5 20V10M12 20V4M19 20v-7" /></>),
+	settings: I(<><circle cx="12" cy="12" r="3" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" /></>),
+	list: I(<><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" /></>),
+	grid: I(<><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></>),
+	plus: I(<path d="M12 5v14M5 12h14" />),
+};
+const NAV = [
+	["overview", "總覽", false], ["assets", "資產管理", true], ["intake", "資產入庫", true], ["custody", "領用與歸還", true],
+	["loans", "借用管理", false], ["audits", "資產盤點", false], ["repairs", "維修紀錄", false], ["disposals", "報廢管理", false],
+	["reports", "報表中心", false], ["settings", "系統設定", false],
+];
+
 function Login({ onOk }) {
 	const [pw, setPw] = useState(""), [name, setName] = useState(""), [err, setErr] = useState("");
 	async function go(e) {
@@ -52,39 +75,106 @@ function Detail({ id, admin, onClose, onChanged }) {
 	);
 }
 
-function Assets({ admin }) {
-	const [q, setQ] = useState(""), [cat, setCat] = useState(""), [st, setSt] = useState(""), [page, setPage] = useState(1);
-	const [data, setData] = useState({ rows: [], total: 0, categories: [], statuses: [] }), [sel, setSel] = useState(null);
+function Assets({ admin, goIntake }) {
+	const [q, setQ] = useState(""), [cat, setCat] = useState(""), [st, setSt] = useState(""), [page, setPage] = useState(1), [view, setView] = useState("list");
+	const [data, setData] = useState({ rows: [], total: 0, categories: [], statuses: [] }), [sel, setSel] = useState(null), [all, setAll] = useState(0);
 	const load = useCallback(() => {
 		const p = new URLSearchParams({ page, size: 50 }); if (q) p.set("q", q); if (cat) p.set("category", cat); if (st) p.set("status", st);
-		api("/assets?" + p).then(setData);
+		api("/assets?" + p).then((d) => { setData(d); setAll(d.statuses.reduce((n, x) => n + x.n, 0)); });
 	}, [q, cat, st, page]);
 	useEffect(() => { const t = setTimeout(load, 200); return () => clearTimeout(t); }, [load]);
 	const pages = Math.max(1, Math.ceil(data.total / 50));
+	const cnt = (k) => data.statuses.find((x) => x.status === k)?.n ?? 0;
+	const tabs = [["", "全部資產", all], ["in_use", "使用中", cnt("in_use")], ["in_stock", "在庫", cnt("in_stock")], ["repair", "維修中", cnt("repair")], ["disposed", "已報廢", cnt("disposed")]];
 	return (
 		<div className={"split" + (sel ? " open" : "")}>
 			<section className="list">
-				<div className="bar"><h1>資產管理 <span className="count">{data.total}</span></h1></div>
+				<div className="bar"><h1>資產管理 <span className="count">{all}</span></h1>
+					{admin && <button className="btn primary withicon" onClick={goIntake}><ICON.plus width="14" height="14" />新增資產</button>}</div>
+				<div className="tabs">{tabs.map(([k, l, n]) => <button key={k} className={"tab" + (st === k ? " on" : "")} onClick={() => { setSt(k); setPage(1); }}>{l}<span>{n}</span></button>)}</div>
 				<div className="filters">
 					<input placeholder="搜尋名稱、編號、品牌、保管人、位置" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
 					<select value={cat} onChange={(e) => { setCat(e.target.value); setPage(1); }}><option value="">全部類別</option>{data.categories.map((c) => <option key={c.category} value={c.category}>{c.category}（{c.n}）</option>)}</select>
-					<select value={st} onChange={(e) => { setSt(e.target.value); setPage(1); }}><option value="">全部狀態</option>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+					<div className="seg"><button className={view === "list" ? "on" : ""} onClick={() => setView("list")} title="列表"><ICON.list /></button><button className={view === "grid" ? "on" : ""} onClick={() => setView("grid")} title="卡片"><ICON.grid /></button></div>
 				</div>
-				<div className="rows">
-					{data.rows.map((r) => (
-						<div key={r.id} className={"row" + (sel === r.id ? " on" : "")} onClick={() => setSel(r.id)}>
-							<div className="thumb">{r.image_id ? <img loading="lazy" src={`/api/img/${r.image_id}`} alt="" /> : null}</div>
-							<div className="nm"><b>{r.name}</b><small>{[r.asset_no, r.brand, r.model].filter(Boolean).join("・")}</small></div>
-							<div className="cu">{r.custodian || r.location || "—"}</div>
-							<span className={"pill " + r.status}>{STATUS[r.status]}</span>
-						</div>))}
-					{!data.rows.length && <div className="empty">沒有資料。管理者可到「匯入」上傳資產清冊。</div>}
-				</div>
+				{view === "list" ? (
+					<div className="rows">
+						<div className="row head"><span /><span>資產名稱</span><span>保管人／位置</span><span>狀態</span></div>
+						{data.rows.map((r) => (
+							<div key={r.id} className={"row" + (sel === r.id ? " on" : "")} onClick={() => setSel(r.id)}>
+								<div className="thumb">{r.image_id ? <img loading="lazy" src={`/api/img/${r.image_id}`} alt="" /> : null}</div>
+								<div className="nm"><b>{r.name}</b><small>{[r.asset_no, r.brand, r.model].filter(Boolean).join("・")}</small></div>
+								<div className="cu">{r.custodian || r.location || "—"}</div>
+								<span className={"pill " + r.status}>{STATUS[r.status]}</span>
+							</div>))}
+						{!data.rows.length && <div className="empty">沒有資料。管理者可到「匯入清冊」上傳資產清冊。</div>}
+					</div>
+				) : (
+					<div className="cards">
+						{data.rows.map((r) => (
+							<div key={r.id} className={"card" + (sel === r.id ? " on" : "")} onClick={() => setSel(r.id)}>
+								<div className="cimg">{r.image_id ? <img loading="lazy" src={`/api/img/${r.image_id}`} alt="" /> : null}</div>
+								<b>{r.name}</b><small>{[r.asset_no, r.brand].filter(Boolean).join("・") || "—"}</small>
+								<span className={"pill " + r.status}>{STATUS[r.status]}</span>
+							</div>))}
+					</div>
+				)}
 				<div className="pager"><button className="btn" disabled={page <= 1} onClick={() => setPage(page - 1)}>上一頁</button><span>{page} / {pages}</span><button className="btn" disabled={page >= pages} onClick={() => setPage(page + 1)}>下一頁</button></div>
 			</section>
 			{sel && <Detail id={sel} admin={admin} onClose={() => setSel(null)} onChanged={load} />}
 		</div>
 	);
+}
+
+function Intake({ done }) {
+	const [f, setF] = useState({ status: "in_stock" }), [err, setErr] = useState(""), [busy, setBusy] = useState(false);
+	const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+	async function save(e) {
+		e.preventDefault(); setErr(""); setBusy(true);
+		try { await api("/assets", { method: "POST", body: JSON.stringify(f) }); done(); } catch (x) { setErr(x.message); }
+		setBusy(false);
+	}
+	const fields = [["name", "資產名稱 *"], ["asset_no", "資產編號"], ["category", "類別（例：電腦設備）"], ["brand", "品牌"], ["model", "型號／序號"], ["qty", "數量"], ["vendor", "採購單位"], ["purchase_date", "採購日期（YYYY-MM-DD）"], ["price", "採購金額"], ["warranty", "保固"], ["location", "存放位置"], ["custodian", "保管人"], ["department", "部門"]];
+	return (
+		<form className="page" onSubmit={save}>
+			<h1>資產入庫</h1><p className="muted">單筆新增資產。大量資料請用「匯入清冊」。</p>
+			<div className="grid2">{fields.map(([k, l]) => <label key={k}>{l}<input value={f[k] || ""} onChange={set(k)} /></label>)}
+				<label>狀態<select value={f.status} onChange={set("status")}>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label></div>
+			<label className="full">備註<textarea rows="3" value={f.note || ""} onChange={set("note")} /></label>
+			{err && <div className="err">{err}</div>}
+			<button className="btn primary" disabled={busy}>{busy ? "儲存中…" : "完成入庫"}</button>
+		</form>
+	);
+}
+
+function Custody() {
+	const [q, setQ] = useState(""), [rows, setRows] = useState([]), [pick, setPick] = useState(null), [who, setWho] = useState(""), [dep, setDep] = useState(""), [msg, setMsg] = useState("");
+	useEffect(() => { if (!q.trim()) { setRows([]); return; } const t = setTimeout(() => api("/assets?size=10&q=" + encodeURIComponent(q)).then((d) => setRows(d.rows)), 250); return () => clearTimeout(t); }, [q]);
+	async function act(kind) {
+		setMsg("");
+		try { await api(`/assets/${pick.id}/${kind}`, { method: "POST", body: JSON.stringify({ custodian: who, department: dep }) }); setMsg(kind === "issue" ? "已登記領用" : "已登記歸還"); setPick(null); setQ(""); setWho(""); setDep(""); }
+		catch (e) { setMsg(e.message); }
+	}
+	return (
+		<div className="page">
+			<h1>領用與歸還</h1><p className="muted">先搜尋資產，再登記領用或歸還，會寫進該資產的異動紀錄。</p>
+			<input className="wide" placeholder="輸入資產名稱或編號搜尋" value={q} onChange={(e) => setQ(e.target.value)} />
+			<div className="rows pick">{rows.map((r) => (
+				<div key={r.id} className={"row" + (pick?.id === r.id ? " on" : "")} onClick={() => setPick(r)} style={{ gridTemplateColumns: "1fr 120px 70px" }}>
+					<div className="nm"><b>{r.name}</b><small>{[r.asset_no, r.brand].filter(Boolean).join("・")}</small></div><div className="cu">{r.custodian || "—"}</div><span className={"pill " + r.status}>{STATUS[r.status]}</span></div>))}</div>
+			{pick && (<div className="form" style={{ marginTop: 14 }}>
+				<b>{pick.name}</b>
+				<label>領用人<input value={who} onChange={(e) => setWho(e.target.value)} /></label>
+				<label>部門<input value={dep} onChange={(e) => setDep(e.target.value)} /></label>
+				<div><button className="btn primary" onClick={() => act("issue")}>登記領用</button> <button className="btn" onClick={() => act("return")}>登記歸還</button></div>
+			</div>)}
+			{msg && <p className="ok">{msg}</p>}
+		</div>
+	);
+}
+
+function Soon({ name }) {
+	return <div className="page"><h1>{name}</h1><p className="muted">尚未開放，規劃中。</p></div>;
 }
 
 export default function App() {
@@ -98,12 +188,20 @@ export default function App() {
 		<div className="shell">
 			<nav>
 				<div className="brand"><img src="/favicon.svg" width="40" alt="" /><div><b>EMC Asset</b><small>凱曜網路</small></div></div>
-				<a className={tab === "assets" ? "on" : ""} onClick={() => setTab("assets")}>資產管理</a>
-				{admin && <a className={tab === "import" ? "on" : ""} onClick={() => setTab("import")}>匯入清冊</a>}
+				<div className="navlabel">工作區</div>
+				{NAV.map(([k, l, ok]) => { const Ic = ICON[k]; return (
+					<a key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}><Ic /><span>{l}</span>{!ok && <em>尚未開放</em>}</a>); })}
+				{admin && <a className={tab === "import" ? "on" : ""} onClick={() => setTab("import")}><ICON.intake /><span>匯入清冊</span></a>}
 				<div className="grow" />
 				<div className="me">{me.name}<small>{admin ? "管理" : "檢視"}</small><a onClick={async () => { await api("/logout"); setMe(null); }}>登出</a></div>
 			</nav>
-			<main>{tab === "import" && admin ? <Import /> : <Assets admin={admin} />}</main>
+			<main>
+				{tab === "assets" && <Assets admin={admin} goIntake={() => setTab("intake")} />}
+				{tab === "import" && admin && <Import />}
+				{tab === "intake" && (admin ? <Intake done={() => setTab("assets")} /> : <Soon name="資產入庫（僅管理部）" />)}
+				{tab === "custody" && (admin ? <Custody /> : <Soon name="領用與歸還（僅管理部）" />)}
+				{!["assets", "import", "intake", "custody"].includes(tab) && <Soon name={NAV.find((n) => n[0] === tab)?.[1]} />}
+			</main>
 		</div>
 	);
 }
