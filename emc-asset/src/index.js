@@ -325,6 +325,23 @@ export default {
 			const lines = [heads.join(",")].concat(rows.results.map((r) => FIELDS.map((f) => esc(f === "status" ? SN[r.status] : r[f])).concat(esc(r.spec)).join(",")));
 			return new Response("﻿" + lines.join("\r\n"), { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": "attachment; filename=emc-asset.csv", "cache-control": "no-store" } });
 		}
+		if (p === "/api/options" && req.method === "GET") {
+			const out = {};
+			for (const f of ["category", "brand", "vendor", "location", "custodian", "department"]) {
+				const r = await DB.prepare(`SELECT ${f} v, COUNT(*) n FROM assets WHERE ${f} IS NOT NULL AND TRIM(${f})!='' GROUP BY ${f} ORDER BY n DESC LIMIT 200`).all();
+				out[f] = r.results.map((x) => String(x.v).trim()).filter((v, i, a) => v && v.length <= 40 && !v.includes("\n") && a.indexOf(v) === i);
+			}
+			// 各類別下一個建議編號（取同類別現有編號的「前綴＋最大數字」加 1）
+			const nos = await DB.prepare("SELECT category, asset_no FROM assets WHERE asset_no IS NOT NULL AND asset_no GLOB '*[0-9]'").all();
+			const best = {};
+			for (const r of nos.results) {
+				const m = /^(.*?)(\d+)$/.exec(String(r.asset_no).trim()); if (!m) continue;
+				const n = +m[2], b = best[r.category];
+				if (!b || n > b.n) best[r.category] = { pre: m[1], n, w: m[2].length };
+			}
+			out.nextNo = Object.fromEntries(Object.entries(best).map(([c, b]) => [c, b.pre + String(b.n + 1).padStart(b.w, "0")]));
+			return json(out);
+		}
 		if (p === "/api/events" && req.method === "GET") {
 			const rows = await DB.prepare("SELECT e.action,e.detail,e.actor,e.at,s.name,s.asset_no FROM events e LEFT JOIN assets s ON s.id=e.asset_id ORDER BY e.id DESC LIMIT 200").all();
 			return json({ rows: rows.results });

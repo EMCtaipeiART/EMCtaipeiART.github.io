@@ -57,13 +57,24 @@ const EDIT_FIELDS = [["name", "名稱", 1], ["asset_no", "資產編號"], ["cate
 const pickEdit = (a) => Object.fromEntries([...EDIT_FIELDS.map(([k]) => k), "status", "note"].map((k) => [k, a[k] ?? ""]));
 
 function ImageField({ img, setImg }) {
+	const [over, setOver] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState("");
+	async function take(f) {
+		if (!f || !/^image\//.test(f.type)) { setErr("請選擇圖片檔"); return; }
+		setErr(""); setBusy(true);
+		try { setImg(await uploadImage(f)); } catch (x) { setErr(x.message); }
+		setBusy(false);
+	}
+	const onPaste = (e) => { const f = [...(e.clipboardData?.files || [])][0]; if (f) { e.preventDefault(); take(f); } };
 	return (
 		<div className="imgedit">
-			{img ? <img className="photo" src={`/api/img/${img}`} alt="" /> : <div className="photo none">尚無圖片</div>}
-			<div className="imgbtns">
-				<label className="btn">{img ? "更換圖片" : "上傳圖片"}<input type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files[0]; if (!f) return; try { setImg(await uploadImage(f)); } catch (x) { alert(x.message); } e.target.value = ""; }} /></label>
-				{img && <button type="button" className="btn" onClick={() => setImg(null)}>移除圖片</button>}
-			</div>
+			<label className={"drop" + (over ? " over" : "") + (img ? " has" : "")} tabIndex={0} onPaste={onPaste}
+				onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+				onDrop={(e) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files[0]); }}>
+				{img ? <img className="photo" src={`/api/img/${img}`} alt="" /> : <div className="dropmsg"><b>{busy ? "上傳中…" : "點一下選擇照片"}</b><small>也可以把照片拖曳進來，或直接貼上（Ctrl／⌘+V）</small></div>}
+				<input type="file" accept="image/*" hidden onChange={(e) => { take(e.target.files[0]); e.target.value = ""; }} />
+			</label>
+			{img && <div className="imgbtns"><span className="muted">點圖片可更換</span><button type="button" className="btn" onClick={() => setImg(null)}>移除圖片</button></div>}
+			{err && <div className="err">{err}</div>}
 		</div>
 	);
 }
@@ -193,25 +204,65 @@ function Assets({ admin, goIntake }) {
 	);
 }
 
+const addDays = (d, n) => { const t = new Date(d + "T00:00:00"); t.setFullYear(t.getFullYear() + n); return t.toISOString().slice(0, 10); };
+const NEW = "__new__";
+
+// 下拉選單：從現有資料挑選，也可以選「＋ 新增」自行輸入
+function Combo({ label, value, set, options = [], hint, req }) {
+	const [typing, setTyping] = useState(false);
+	const isNew = typing || (value && !options.includes(value));
+	return (
+		<label>{label}{req && " *"}
+			{isNew ? (
+				<div className="comborow"><input autoFocus={typing} value={value || ""} placeholder={hint} onChange={(e) => set(e.target.value)} />
+					{options.length > 0 && <button type="button" className="btn" onClick={() => { setTyping(false); set(""); }}>改選清單</button>}</div>
+			) : (
+				<select value={value || ""} onChange={(e) => { if (e.target.value === NEW) { setTyping(true); set(""); } else set(e.target.value); }}>
+					<option value="">請選擇{hint ? "（" + hint + "）" : ""}</option>
+					{options.map((o) => <option key={o} value={o}>{o}</option>)}
+					<option value={NEW}>＋ 新增…</option>
+				</select>)}
+		</label>
+	);
+}
+
 function Intake({ done }) {
-	const [f, setF] = useState({ status: "in_stock" }), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [img, setImg] = useState(null), [spec, setSpec] = useState([]);
-	const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+	const [f, setF] = useState({ status: "in_stock", qty: "1" }), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [img, setImg] = useState(null), [spec, setSpec] = useState([]), [opt, setOpt] = useState({});
+	useEffect(() => { api("/options").then(setOpt).catch(() => {}); }, []);
+	const put = (k) => (v) => setF((o) => ({ ...o, [k]: v }));
+	const inp = (k) => (e) => put(k)(e.target.value);
+	const nextNo = opt.nextNo?.[f.category];
 	async function save(e) {
 		e.preventDefault(); setErr(""); setBusy(true);
 		try { await api("/assets", { method: "POST", body: JSON.stringify({ ...f, image_id: img, spec: Object.fromEntries(spec.filter(([k]) => k.trim())) }) }); done(); } catch (x) { setErr(x.message); }
 		setBusy(false);
 	}
-	const fields = [["name", "資產名稱 *"], ["asset_no", "資產編號"], ["category", "類別（例：電腦設備）"], ["brand", "品牌"], ["model", "型號／序號"], ["qty", "數量"], ["vendor", "採購單位"], ["purchase_date", "採購日期（YYYY-MM-DD）"], ["price", "採購金額"], ["warranty", "保固"], ["location", "存放位置"], ["custodian", "保管人"], ["department", "部門"]];
 	return (
-		<form className="page" onSubmit={save}>
+		<form className="page intake" onSubmit={save}>
 			<h1>資產入庫</h1><p className="muted">單筆新增資產。大量資料請用「匯入清冊」。</p>
-			<div className="grid2">{fields.map(([k, l]) => <label key={k}>{l}<input value={f[k] || ""} onChange={set(k)} /></label>)}
-				<label>狀態<select value={f.status} onChange={set("status")}>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label></div>
-			<label className="full">備註<textarea rows="3" value={f.note || ""} onChange={set("note")} /></label>
 			<ImageField img={img} setImg={setImg} />
+			<div className="grid2">
+				<label className="full">資產名稱 *<input required autoFocus value={f.name || ""} onChange={inp("name")} placeholder="例如：MacBook Pro 14 吋" /></label>
+				<Combo label="類別" value={f.category} set={put("category")} options={opt.category} hint="例：電腦設備" req />
+				<label>資產編號<div className="comborow"><input value={f.asset_no || ""} onChange={inp("asset_no")} placeholder={nextNo ? "建議 " + nextNo : "選擇類別後可自動帶入"} />
+					<button type="button" className="btn" disabled={!nextNo} onClick={() => put("asset_no")(nextNo)}>自動編號</button></div></label>
+				<Combo label="品牌" value={f.brand} set={put("brand")} options={opt.brand} />
+				<label>型號／序號<input value={f.model || ""} onChange={inp("model")} /></label>
+				<label>數量<div className="stepper"><button type="button" onClick={() => put("qty")(String(Math.max(1, (+f.qty || 1) - 1)))}>−</button><input type="number" min="1" inputMode="numeric" value={f.qty || ""} onChange={inp("qty")} /><button type="button" onClick={() => put("qty")(String((+f.qty || 0) + 1))}>＋</button></div></label>
+				<label>狀態<select value={f.status} onChange={inp("status")}>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+				<Combo label="部門" value={f.department} set={put("department")} options={opt.department} hint="使用／歸屬部門" />
+				<Combo label="保管人" value={f.custodian} set={put("custodian")} options={opt.custodian} />
+				<Combo label="存放位置" value={f.location} set={put("location")} options={opt.location} hint="例：B5、倉庫" />
+				<Combo label="採購單位" value={f.vendor} set={put("vendor")} options={opt.vendor} />
+				<label>採購日期<input type="date" max="2100-12-31" value={f.purchase_date || ""} onChange={(e) => { const v = e.target.value; setF((o) => ({ ...o, purchase_date: v })); }} /></label>
+				<label>保固到期日<div className="comborow"><input type="date" value={f.warranty || ""} onChange={inp("warranty")} />
+					{[1, 2, 3].map((n) => <button key={n} type="button" className="btn" disabled={!f.purchase_date} title="從採購日期起算" onClick={() => put("warranty")(addDays(f.purchase_date, n))}>{n} 年</button>)}</div></label>
+				<label>採購金額<div className="money"><span>NT$</span><input type="number" min="0" step="any" inputMode="decimal" value={f.price || ""} onChange={inp("price")} /></div></label>
+			</div>
+			<label className="full">備註<textarea rows="3" value={f.note || ""} onChange={inp("note")} /></label>
 			<SpecField rows={spec} setRows={setSpec} />
 			{err && <div className="err">{err}</div>}
-			<button className="btn primary" disabled={busy}>{busy ? "儲存中…" : "完成入庫"}</button>
+			<button className="btn primary" disabled={busy || !f.name}>{busy ? "儲存中…" : "完成入庫"}</button>
 		</form>
 	);
 }

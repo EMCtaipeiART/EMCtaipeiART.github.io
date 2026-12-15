@@ -144,3 +144,16 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--brand);cursor:poi
 @media(max-width:900px){.ovw{grid-template-columns:1fr}.ovw .side{position:static;max-height:none}}
 .ovw .cards{grid-template-columns:repeat(5,minmax(0,1fr))}
 @media(max-width:700px){.ovw .cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* 資產入庫：智慧欄位 */
+.page.intake{max-width:760px}
+.drop{display:flex;align-items:center;justify-content:center;border:1.5px dashed #b9c3bd;border-radius:12px;background:#fafcfb;cursor:pointer;min-height:130px;overflow:hidden;transition:.15s}
+.drop:hover,.drop:focus{border-color:var(--brand);background:var(--mint);outline:0}.drop.over{border-color:var(--brand);background:var(--mint);border-style:solid}
+.drop.has{border-style:solid;border-color:var(--line);min-height:0}.drop .photo{max-height:240px;width:auto;max-width:100%;object-fit:contain;display:block}
+.dropmsg{display:flex;flex-direction:column;gap:4px;text-align:center;padding:22px}.dropmsg b{font-size:13.5px;color:var(--brand)}.dropmsg small{font-size:12px}
+.imgedit .imgbtns{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:12px}
+.comborow{display:flex;gap:6px}.comborow input{flex:1;min-width:0}.comborow .btn{white-space:nowrap;padding:0 10px}
+.stepper{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;height:34px}.stepper input{flex:1;min-width:0;border:0;text-align:center;height:100%;-moz-appearance:textfield}.stepper input::-webkit-inner-spin-button{display:none}.stepper button{width:38px;border:0;background:#f4f6f5;cursor:pointer;font-size:15px}.stepper button:hover{background:var(--mint)}
+.money{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px;height:34px;overflow:hidden}.money span{padding:0 10px;background:#f4f6f5;height:100%;display:flex;align-items:center;font-size:12px;color:var(--muted)}.money input{flex:1;border:0;height:100%;min-width:0}
+.page.intake .drop{margin:8px 0 14px}
+.page.intake .grid2 .full,.page.intake .grid2>.full{grid-column:1/-1}.page.intake .grid2{align-items:start}
