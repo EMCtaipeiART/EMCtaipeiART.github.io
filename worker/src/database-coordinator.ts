@@ -25,7 +25,7 @@ import {
 } from './model';
 import { commitGitHubDatabase, loadGitHubDatabase, loadGitHubDatabaseAtCommit, loadGitHubDataFile, appendAuditFile, loadAuditFile, loadBackupFile, saveBackupFile } from './github-store';
 import { auditActor, diffAudit, maskRecipients, type AuditEntry } from './audit';
-import { openNextRound, assertNotBlocked, getAuctionUser, grantItem, setAuctionUser, taipeiMonthKey, userLimit, saveAuctionImage, AUCTION_DEFAULTS, auctionGetItem, monthlyUsed, redeemNow, ensureAuctionV2, cancelAuction, cancelOrder, cleanAuctionInput, endAuctionNow, ensureAuctionTables, extendOrder, placeBid, publicItem, publicOrder, redeemOrder, resendOrderMail, sweepAuctions, type AuctionCtx, type AuctionItem, type AuctionOrder } from './auction';
+import { POINT_PRICE, openNextRound, assertNotBlocked, getAuctionUser, grantItem, setAuctionUser, taipeiMonthKey, userLimit, saveAuctionImage, AUCTION_DEFAULTS, auctionGetItem, monthlyUsed, redeemNow, ensureAuctionV2, cancelAuction, cancelOrder, cleanAuctionInput, endAuctionNow, ensureAuctionTables, extendOrder, placeBid, publicItem, publicOrder, redeemOrder, resendOrderMail, sweepAuctions, type AuctionCtx, type AuctionItem, type AuctionOrder } from './auction';
 import { DUTY_ATTENDEES, DUTY_ERIC_EMAIL, DUTY_ROOM_EMAIL, dutyEventBody, dutyMeetings, dutyMonthKey, dutyOf, isDutyName, type DutyMeeting, type DutyOverrides } from './duty';
 import { syncGold, goldFor, goldResult, goldWalletKey, grantGold, readWallet, type GameGoldResult, type GameGoldWallet } from './game-gold';
 import { addMouseTossMatch, buyTossItem, equipTossItems, MOUSE_TOSS_KEY, mouseTossRows, readBag, tossBagKey, TOSS_LOAD_MAX, TOSS_PRICES, useTossItem, type MouseTossBoard, type TossBag } from './mouse-toss';
@@ -4667,7 +4667,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         const items = sql.exec<AuctionItem>("SELECT * FROM auction_items WHERE status IN ('live', 'ended') ORDER BY CASE status WHEN 'live' THEN 0 ELSE 1 END, end_at ASC LIMIT 200").toArray()
           .filter(item => item.status === 'live' || now - item.end_at < 14 * 86_400_000)
           .map(item => publicItem(ctx, item, holder, now));
-        return { ok: true, action, items, me: holder, balance: holder ? this.coinBalance(holder) / 10 : 0, wallet: Boolean(holder), admin, defaults: AUCTION_DEFAULTS, quota: { limit: holder ? userLimit(ctx, holder, limit, now) : limit, used: holder ? monthlyUsed(ctx, holder, now) : 0 }, blocked: holder ? Boolean(getAuctionUser(ctx, holder)?.blocked) : false };
+        return { ok: true, action, items, me: holder, balance: holder ? this.coinBalance(holder) / 10 : 0, wallet: Boolean(holder), admin, pointPrice: POINT_PRICE, defaults: AUCTION_DEFAULTS, quota: { limit: holder ? userLimit(ctx, holder, limit, now) : limit, used: holder ? monthlyUsed(ctx, holder, now) : 0 }, blocked: holder ? Boolean(getAuctionUser(ctx, holder)?.blocked) : false };
       }
       if (action === 'auctionBid') {
         const result = await placeBid(ctx, { itemId: text(payload.itemId), holder, account: current.account, amount: payload.amount === undefined ? undefined : Number(payload.amount), now });
@@ -4675,7 +4675,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       }
       if (action === 'auctionRedeemNow') {
         const limit = (await this.ctx.storage.get<number>('auctionMonthlyLimit') ?? AUCTION_DEFAULTS.monthlyLimit);
-        const result = await redeemNow(ctx, { itemId: text(payload.itemId), holder, account: current.account, limit: holder ? userLimit(ctx, holder, limit, now) : limit, now });
+        const result = await redeemNow(ctx, { itemId: text(payload.itemId), holder, account: current.account, limit: holder ? userLimit(ctx, holder, limit, now) : limit, now, sets: Number(payload.sets) || 1, usePoints: payload.usePoints === true });
         return { ...result, action } as unknown as ApiResult;
       }
       if (action === 'auctionMine') {

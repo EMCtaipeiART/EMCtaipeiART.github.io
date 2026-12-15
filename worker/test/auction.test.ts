@@ -96,7 +96,7 @@ describe('福利品競標', () => {
       const go = (holder: string) => redeemNow(ctx, { itemId: id, holder, account: holder.toLowerCase() + '@x.com', limit: 3, now });
       await go('A'); openNextRound(ctx, id); await go('A'); openNextRound(ctx, id); const third = await go('A');
       expect(third.left).toBe(0); expect(bal.A).toBe(5000 - 3 * 500);
-      await expect(go('A')).rejects.toThrow('每人限領 3 件');
+      await expect(go('A')).rejects.toThrow('最多 3 組');
       await expect(go('C')).rejects.toThrow('平台幣不足');
       await go('B');                                   // 庫存最後一件
       await expect(go('B')).rejects.toThrow('兌換完');
@@ -166,5 +166,22 @@ describe('福利品：每月發幣與流程開關', () => {
     const stub = (env.DATABASE_COORDINATOR as any).getByName('welfare-' + crypto.randomUUID());
     const off = await stub.runWelfareMonthlyGrant();
     expect(off.granted).toBe(0);                                     // 預設關閉
+  });
+});
+
+describe('福利品：點數兌換', () => {
+  it('次數＋加購、全用點數不扣次數、同品項每月最多 3 組', async () => {
+    await withCtx(async (ctx, bal) => {
+      const c = cleanAuctionInput({ title: '咖啡券', mode: 'redeem', stock: 20, cost: 0 });
+      const id = crypto.randomUUID(), now = Date.now();
+      ctx.sql.exec("INSERT INTO auction_items(id,mode,stock,cost,title,start_price,step,cap,duration_h,redeem_days,start_at,end_at,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,0,'live',?,?)", id, 'redeem', c.stock, 0, c.title, 100, 100, 300, 48, 30, now - 1, now, now);
+      const r = await redeemNow(ctx, { itemId: id, holder: 'A', account: 'a@x.com', limit: 3, now, sets: 3 });
+      expect((r.codes as string[]).length).toBe(3); expect(bal.A).toBe(5000 - 100);   // 第 1 組次數、另 2 組各 5 點
+      expect(monthlyUsed(ctx, 'A', now)).toBe(1);
+      await expect(redeemNow(ctx, { itemId: id, holder: 'A', account: 'a@x.com', limit: 3, now, sets: 1, usePoints: true })).rejects.toThrow('最多 3 組');
+      await redeemNow(ctx, { itemId: id, holder: 'B', account: 'b@x.com', limit: 3, now, sets: 3, usePoints: true });
+      expect(bal.B).toBe(5000 - 150); expect(monthlyUsed(ctx, 'B', now)).toBe(0);   // 全用點數不佔次數
+      await expect(redeemNow(ctx, { itemId: id, holder: 'C', account: 'c@x.com', limit: 3, now, sets: 3, usePoints: true })).rejects.toThrow('平台幣不足');
+    });
   });
 });

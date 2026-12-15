@@ -14,20 +14,22 @@
       document.getElementById('adminLink').hidden=!data.admin;
       if(data.blocked)toast('你的福利品參與權限已被暫停，如有疑問請洽管理者',1);
       const d=data.defaults;
-      $('rule').innerHTML=`<b>兌換專區：</b>每人每月最多兌換 <b>${q.limit}</b> 次（每月 1 日重新計算），按下兌換立即取得兌換碼。<br><b>競標專區：</b>${d.startPrice} 點起標、每次加價 ${d.step} 點（共 ${Math.round((d.cap-d.startPrice)/d.step)+1} 階，最高 ${d.cap} 點）；出價時先扣平台幣、加價只扣差額，截標時依出價高低排序，同價者最久沒得標的人優先；沒得標的全額退回並列為候補，得標者逾期未領會退幣並依序通知候補。實際條件以每件標示為準。`;
+      $('rule').innerHTML=`<b>兌換專區：</b>每人每月有 <b>${q.limit}</b> 次免費兌換額度（每月 1 日重新計算）；也可用 ${data.pointPrice||5} 點平台幣加購，每件每人每月最多 3 組（次數＋加購，或 3 組全用點數、不扣次數）。<br><b>競標專區：</b>${d.startPrice} 點起標、每次加價 ${d.step} 點（共 ${Math.round((d.cap-d.startPrice)/d.step)+1} 階，最高 ${d.cap} 點）；出價時先扣平台幣、加價只扣差額，截標時依出價高低排序，同價者最久沒得標的人優先；沒得標的全額退回並列為候補，得標者逾期未領會退幣並依序通知候補。實際條件以每件標示為準。`;
       render();
     }catch(e){gate(e.message)}
   }
   function redeemCard(it){
     const out=it.phase==='soldout'||it.status==='ended',noQuota=data.quota.used>=data.quota.limit,capped=it.myClaims>=it.round;
-    const dis=out||!data.wallet||noQuota||capped||data.blocked;
+    const dis=out||!data.wallet||data.blocked,noFree=noQuota||capped;
     return `<div class="card ${out?'dim':''}"><div class="pic" style="${it.image?`background-image:url('${esc(img(it.image))}')`:''}">${it.image?'':GIFT}<span class="tag">兌換</span></div>
     <div class="body"><h3>${esc(it.title)}</h3><div class="desc">${esc(it.description)}</div>
     <div class="price"><b>${it.cost?fmt(it.cost):'免費'}</b><span>${it.cost?'點／次':''}</span></div>
     <div class="meta"><span>${out?'<span class="badge gray">已兌完</span>':`剩餘 <b>${it.stock}</b> 份`}</span>${it.category?`<span class="badge">${esc(it.category)}</span>`:''}</div>
     <div class="meta"><span>第 ${it.round} 輪：每人限領 ${it.round} 件${it.myClaims?`（你已領 ${it.myClaims}）`:''}</span>${it.deadline?`<span>領取至 ${when(it.deadline).slice(0,10)}</span>`:''}</div>
     ${it.redeemNote?`<div class="meta">領取：${esc(it.redeemNote)}</div>`:''}
-    <button class="btn pri block" data-rd="${esc(it.id)}" ${dis?'disabled':''}>${out?'已兌完':capped?'本輪已領，等下一輪':noQuota?'本月次數已用完':'立即兌換'}</button></div></div>`;
+    <div class="meta" style="gap:8px;flex-wrap:wrap"><label>組數 <select data-sets="${esc(it.id)}"><option value="1">1 組</option><option value="2">2 組</option><option value="3">3 組</option></select></label><label style="display:flex;gap:4px;align-items:center"><input type="checkbox" data-pts="${esc(it.id)}" ${noFree?'checked':''}> 全部用 ${data.pointPrice||5} 點兌換（不用次數）</label></div>
+    <div class="meta"><small style="color:var(--muted)">預設第 1 組用次數，多選的組數每組 ${data.pointPrice||5} 點；每人每月同品項最多 3 組</small></div>
+    <button class="btn pri block" data-rd="${esc(it.id)}" ${dis?'disabled':''}>${out?'已兌完':'立即兌換'}</button></div></div>`;
   }
   function bidCard(it){
     const open=it.phase==='open',multi=it.qty>1,steps=Math.round((it.cap-it.startPrice)/it.step)+1;
@@ -63,9 +65,11 @@
     const t=ev.target.closest('[data-t]');if(t){tab=t.dataset.t;if(tab==='mine')mine=await api('auctionMine').catch(e=>(toast(e.message,1),null));render();return}
     const r=ev.target.closest('[data-rd]');
     if(r){const it=data.items.find(x=>x.id===r.dataset.rd);if(!it)return;
-      if(!confirm(`確定兌換「${it.title}」？${it.cost?`\n將扣除平台幣 ${it.cost} 點，`:'\n'}並使用本月 1 次兌換額度（本月剩 ${data.quota.limit-data.quota.used} 次）。`))return;
+      const sets=+document.querySelector(`[data-sets="${it.id}"]`).value,pts=document.querySelector(`[data-pts="${it.id}"]`).checked,pp=data.pointPrice||5;
+      const cost=(pts?sets*pp:(it.cost||0)+(sets-1)*pp);
+      if(!confirm(`確定兌換「${it.title}」${sets} 組？\n${pts?`全部用點數，不使用次數，共扣 ${cost} 點。`:`第 1 組使用本月 1 次兌換額度（本月剩 ${data.quota.limit-data.quota.used} 次）${sets>1?`，其餘 ${sets-1} 組每組 ${pp} 點`:''}，共扣 ${cost} 點。`}`))return;
       r.disabled=true;
-      try{const res=await api('auctionRedeemNow',{itemId:it.id});toast(`兌換成功！兌換碼 ${res.code}（也已寄到信箱，可在「我的福利品」查看）`)}catch(e){toast(e.message,1)}
+      try{const res=await api('auctionRedeemNow',{itemId:it.id,sets,usePoints:pts});toast(`兌換成功！兌換碼 ${(res.codes||[res.code]).join('、')}（也已寄到信箱，可在「我的福利品」查看）`)}catch(e){toast(e.message,1)}
       await load();return}
     const b=ev.target.closest('[data-bid]');if(!b)return;
     const it=data.items.find(x=>x.id===b.dataset.bid);if(!it)return;
