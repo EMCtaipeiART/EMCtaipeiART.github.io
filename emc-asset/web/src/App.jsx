@@ -43,10 +43,11 @@ function Login({ onOk }) {
 	);
 }
 
-function Detail({ id, admin, onClose, onChanged }) {
+function Detail({ id, admin, onClose, onChanged, startEdit }) {
 	const [d, setD] = useState(null), [edit, setEdit] = useState(null);
 	const load = useCallback(() => api("/assets/" + id).then(setD), [id]);
 	useEffect(() => { setEdit(null); load(); }, [load]);
+	useEffect(() => { if (startEdit && d && d.asset.id === id) setEdit({ name: d.asset.name, brand: d.asset.brand, location: d.asset.location, custodian: d.asset.custodian, note: d.asset.note, status: d.asset.status }); }, [startEdit, d && d.asset.id]);
 	if (!d) return <aside className="detail" />;
 	const a = d.asset, spec = a.spec ? JSON.parse(a.spec) : {};
 	const rows = [["類別", a.category], ["資產編號", a.asset_no], ["品牌", a.brand], ["型號／序號", a.model], ["數量", a.qty], ["位置", a.location], ["保管人", a.custodian], ["部門", a.department], ["採購單位", a.vendor], ["採購日期", a.purchase_date], ["採購金額", a.price], ["保固", a.warranty], ["備註", a.note], ...Object.entries(spec)].filter(([, v]) => v);
@@ -77,7 +78,9 @@ function Detail({ id, admin, onClose, onChanged }) {
 
 function Assets({ admin, goIntake }) {
 	const [q, setQ] = useState(""), [cat, setCat] = useState(""), [st, setSt] = useState(""), [page, setPage] = useState(1), [view, setView] = useState("list");
-	const [data, setData] = useState({ rows: [], total: 0, categories: [], statuses: [] }), [sel, setSel] = useState(null), [all, setAll] = useState(0);
+	const [data, setData] = useState({ rows: [], total: 0, categories: [], statuses: [] }), [sel, setSel] = useState(null), [all, setAll] = useState(0), [menu, setMenu] = useState(null), [editNow, setEditNow] = useState(0);
+	useEffect(() => { const c = () => setMenu(null); window.addEventListener("click", c); return () => window.removeEventListener("click", c); }, []);
+	async function setStatus(id, status) { setMenu(null); await api("/assets/" + id, { method: "PATCH", body: JSON.stringify({ status }) }); load(); }
 	const load = useCallback(() => {
 		const p = new URLSearchParams({ page, size: 50 }); if (q) p.set("q", q); if (cat) p.set("category", cat); if (st) p.set("status", st);
 		api("/assets?" + p).then((d) => { setData(d); setAll(d.statuses.reduce((n, x) => n + x.n, 0)); });
@@ -99,13 +102,22 @@ function Assets({ admin, goIntake }) {
 				</div>
 				{view === "list" ? (
 					<div className="rows">
-						<div className="row head"><span /><span>資產名稱</span><span>保管人／位置</span><span>狀態</span></div>
+						<div className="row head"><span /><span>資產名稱</span><span>保管人／位置</span><span>狀態</span><span /></div>
 						{data.rows.map((r) => (
 							<div key={r.id} className={"row" + (sel === r.id ? " on" : "")} onClick={() => setSel(r.id)}>
 								<div className="thumb">{r.image_id ? <img loading="lazy" src={`/api/img/${r.image_id}`} alt="" /> : null}</div>
 								<div className="nm"><b>{r.name}</b><small>{[r.asset_no, r.brand, r.model].filter(Boolean).join("・")}</small></div>
 								<div className="cu">{r.custodian || r.location || "—"}</div>
 								<span className={"pill " + r.status}>{STATUS[r.status]}</span>
+								{admin ? (
+									<div className="more" onClick={(e) => e.stopPropagation()}>
+										<button title="更多" onClick={() => setMenu(menu === r.id ? null : r.id)}>⋯</button>
+										{menu === r.id && (<div className="menu">
+											<a onClick={() => { setMenu(null); setSel(r.id); setEditNow((n) => n + 1); }}>編輯</a>
+											<div className="mlabel">變更狀態</div>
+											{Object.entries(STATUS).filter(([k]) => k !== r.status).map(([k, v]) => <a key={k} onClick={() => setStatus(r.id, k)}>改為{v}</a>)}
+										</div>)}
+									</div>) : <span />}
 							</div>))}
 						{!data.rows.length && <div className="empty">沒有資料。管理者可到「匯入清冊」上傳資產清冊。</div>}
 					</div>
@@ -121,7 +133,7 @@ function Assets({ admin, goIntake }) {
 				)}
 				<div className="pager"><button className="btn" disabled={page <= 1} onClick={() => setPage(page - 1)}>上一頁</button><span>{page} / {pages}</span><button className="btn" disabled={page >= pages} onClick={() => setPage(page + 1)}>下一頁</button></div>
 			</section>
-			{sel && <Detail id={sel} admin={admin} onClose={() => setSel(null)} onChanged={load} />}
+			{sel && <Detail id={sel} admin={admin} onClose={() => setSel(null)} onChanged={load} startEdit={editNow} key={sel + ":" + editNow} />}
 		</div>
 	);
 }
