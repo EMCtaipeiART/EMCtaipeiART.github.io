@@ -7,6 +7,7 @@ export default defineConfig({
 		name: "emc-asset",
 		compatibilityDate: "2025-01-01",
 		assets: {
+			directory: "./public",
 			notFoundHandling: "single-page-application",
 		},
 		env: {
