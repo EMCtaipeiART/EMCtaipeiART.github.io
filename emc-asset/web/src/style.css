@@ -166,3 +166,11 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--brand);cursor:poi
 .card>div:last-child:not(.rows):not(.form){margin-top:6px}.card .form,.card.form{gap:10px}.card a.btn{display:inline-block;text-decoration:none;margin-top:6px}
 .card .two+div,.card .two+.rows{margin-top:10px}.card>b{margin-bottom:2px}
 .form label,.grid2 label,.card label{gap:4px}.card label>.comborow,.card label>select,.card label>input{margin-top:0}
+
+.matchnote{font-size:12px;color:var(--muted);margin:-4px 0 8px}.matchnote a{margin-left:10px;color:var(--brand);cursor:pointer}
+.matchall{font-size:12px}.matchall a{color:var(--brand);cursor:pointer;margin:0 3px}
+.row.skel{pointer-events:none}.row.skel i{display:block;height:14px;border-radius:6px;background:linear-gradient(90deg,#eef1f0,#f7f9f8,#eef1f0);background-size:200% 100%;animation:sk 1.2s infinite}@keyframes sk{to{background-position:-200% 0}}
+.qrbox{display:flex;gap:12px;align-items:center;margin:12px 0;padding:10px;border:1px solid var(--line);border-radius:12px;background:#fff}.qrbox small{display:block;color:var(--muted);margin:2px 0 6px;font-size:11.5px}
+.dact{display:flex;gap:8px}.btn.danger-o{color:#ae2e24;border-color:#f0c9c6}.btn.danger-o:hover{background:#fde8e8}
+.note{font-size:12.5px;color:var(--muted);background:#f4f7f5;border-radius:8px;padding:8px 12px;margin:8px 0}
+.empty2{padding:18px 4px;color:var(--muted);font-size:12.5px}

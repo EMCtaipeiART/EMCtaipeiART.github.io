@@ -30,6 +30,12 @@ async function readSession(req, env) {
 }
 const STATUSES = ["in_use", "in_stock", "repair", "disposed"];
 const FIELDS = ["asset_no", "category", "name", "brand", "model", "qty", "vendor", "purchase_date", "price", "warranty", "location", "custodian", "department", "status", "note"];
+// 匯入的分頁名稱 → 正式類別（新增分頁時沿用原名）
+const CATEGORY_MAP = { "相機、攝影器材": "攝影器材", "攝影器材與直播設備清單": "攝影器材", "燈具器材": "燈光器材", "對講機器材": "對講與收音器材", "電腦清單": "電腦設備", "桌機、筆電": "電腦設備", "電腦螢幕": "電腦設備", "已報廢_桌機、筆電": "電腦設備", "辦公室器材清單": "辦公設備", "承揚辦公室": "辦公設備", "活動道具清單": "活動道具", "器材": "器材設備（待分類）", "器材與設備清單": "器材設備（待分類）", "設備": "器材設備（待分類）" };
+const normCat = (c) => (c && CATEGORY_MAP[String(c).trim()]) || c;
+const defaultStatus = (custodian, category) => (custodian && String(custodian).trim()) || category === "辦公設備" ? "in_use" : "in_stock";
+const SN = { in_use: "使用中", in_stock: "在庫", repair: "維修中", disposed: "已報廢" };
+const MASTER = ["category", "brand", "department", "location", "custodian", "vendor"];
 const clip = (v, n = 500) => (v == null ? null : String(v).slice(0, n));
 
 export default {
@@ -78,7 +84,18 @@ export default {
 
 		if (p === "/api/assets/bulk" && req.method === "POST") {
 			if (!admin) return json({ error: "需要管理權限" }, 403);
-			const { ids, status } = await req.json().catch(() => ({}));
+			const { ids, status, filter } = await req.json().catch(() => ({}));
+			if (filter && STATUSES.includes(status)) {
+				const w = ["status!=?1"], a = [status];
+				if (filter.q) { w.push(`(name LIKE ?${a.length + 1} OR asset_no LIKE ?${a.length + 1} OR brand LIKE ?${a.length + 1} OR model LIKE ?${a.length + 1} OR custodian LIKE ?${a.length + 1} OR location LIKE ?${a.length + 1})`); a.push(`%${String(filter.q).trim()}%`); }
+				if (filter.category) { w.push(`category = ?${a.length + 1}`); a.push(String(filter.category)); }
+				if (filter.status) { w.push(`status = ?${a.length + 1}`); a.push(String(filter.status)); }
+				if (w.length < 2) return json({ error: "請先設定篩選條件" }, 400);
+				const where = w.join(" AND ");
+				await DB.prepare(`INSERT INTO events(asset_id,action,detail,actor) SELECT id,'edit','狀態：'||status||' → '||?${a.length + 1}||'（批次）',? FROM assets WHERE ${where}`.replace(`?${a.length + 1}||`, "'" + SN[status] + "'||").replace("'狀態：'||status||", "'狀態：'||CASE status WHEN 'in_use' THEN '使用中' WHEN 'in_stock' THEN '在庫' WHEN 'repair' THEN '維修中' ELSE '已報廢' END||").replace(",? FROM", ",'" + String(sess.name).replace(/'/g, "''") + "' FROM")).bind(...a).run();
+				const r = await DB.prepare(`UPDATE assets SET status=?1,updated_at=datetime('now') WHERE ${where}`).bind(...a).run();
+				return json({ ok: true, n: r.meta.changes });
+			}
 			if (!Array.isArray(ids) || !ids.length || ids.length > 200 || !STATUSES.includes(status)) return json({ error: "參數不正確" }, 400);
 			const clean = ids.map(Number).filter((n) => Number.isInteger(n) && n > 0);
 			await DB.batch(clean.flatMap((id) => [
@@ -136,27 +153,34 @@ export default {
 				if (!admin) return json({ error: "需要管理權限" }, 403);
 				const b = await req.json().catch(() => ({}));
 				const sets = [], a = [], ch = [];
+				const cur = await DB.prepare("SELECT * FROM assets WHERE id=?").bind(id).first();
+				if (!cur) return json({ error: "找不到" }, 404);
+				const LBL = { name: "名稱", asset_no: "編號", category: "類別", brand: "品牌", model: "型號", qty: "數量", vendor: "採購單位", purchase_date: "採購日期", price: "金額", warranty: "保固", location: "位置", custodian: "保管人", department: "部門", status: "狀態", note: "備註", spec: "其他欄位", image: "圖片" };
+				const diffs = [];
 				for (const f of ["name", "asset_no", "category", "brand", "model", "qty", "vendor", "purchase_date", "price", "warranty", "location", "custodian", "department", "status", "note"]) {
 					if (f === "name" && b.name != null && !String(b.name).trim()) return json({ error: "名稱不可空白" }, 400);
 					if (!(f in b)) continue;
 					if (f === "status" && !STATUSES.includes(b[f])) return json({ error: "狀態不正確" }, 400);
-					sets.push(`${f}=?`); a.push(clip(b[f])); ch.push(f);
+					const nv = clip(b[f]) === "" ? null : clip(b[f]);
+					if ((cur[f] ?? null) === nv) continue;
+					diffs.push(`${LBL[f]}：${f === "status" ? SN[cur[f]] : clip(cur[f], 40) ?? "空"} → ${f === "status" ? SN[nv] : clip(nv, 40) ?? "空"}`);
+					sets.push(`${f}=?`); a.push(nv); ch.push(f);
 				}
 				if ("spec" in b) {
 					const sp = b.spec && typeof b.spec === "object" ? Object.entries(b.spec).filter(([k, v]) => String(k).trim() && v != null && String(v).trim() !== "").slice(0, 40) : [];
-					sets.push("spec=?"); a.push(sp.length ? JSON.stringify(Object.fromEntries(sp.map(([k, v]) => [String(k).trim().slice(0, 40), String(v).slice(0, 300)]))) : null); ch.push("spec");
+					sets.push("spec=?"); a.push(sp.length ? JSON.stringify(Object.fromEntries(sp.map(([k, v]) => [String(k).trim().slice(0, 40), String(v).slice(0, 300)]))) : null); ch.push("spec"); diffs.push("其他欄位已修改");
 				}
 				let oldImg = null;
 				if ("image_id" in b) {
 					const nid = b.image_id == null ? null : +b.image_id;
 					if (nid !== null && !(Number.isInteger(nid) && (await DB.prepare("SELECT 1 FROM images WHERE id=?").bind(nid).first()))) return json({ error: "圖片不存在" }, 400);
 					oldImg = (await DB.prepare("SELECT image_id FROM assets WHERE id=?").bind(id).first())?.image_id ?? null;
-					sets.push("image_id=?"); a.push(nid); ch.push("image");
+					if ((cur.image_id ?? null) !== nid) { sets.push("image_id=?"); a.push(nid); ch.push("image"); diffs.push("圖片已更換"); }
 				}
-				if (!sets.length) return json({ error: "沒有可更新欄位" }, 400);
+				if (!sets.length) return json({ ok: true, unchanged: true });
 				await DB.batch([
 					DB.prepare(`UPDATE assets SET ${sets.join(",")}, updated_at=datetime('now') WHERE id=?`).bind(...a, id),
-					DB.prepare("INSERT INTO events(asset_id,action,detail,actor) VALUES(?,?,?,?)").bind(id, "edit", ch.map((f) => `${f}=${clip(b[f], 80)}`).join("；"), sess.name),
+					DB.prepare("INSERT INTO events(asset_id,action,detail,actor) VALUES(?,?,?,?)").bind(id, "edit", clip(diffs.join("；"), 480), sess.name),
 				]);
 				// 舊圖若已沒有任何資產使用就刪除（匯入時同一張圖可能被多筆共用）
 				if (oldImg && "image_id" in b && oldImg !== b.image_id) {
@@ -189,7 +213,8 @@ export default {
 				if (!r.key || !r.name) continue;
 				const ex = await DB.prepare("SELECT id,image_id FROM assets WHERE key=?").bind(r.key).first();
 				const vals = FIELDS.map((f) => clip(r[f], f === "note" ? 2000 : 500));
-				if (!STATUSES.includes(vals[FIELDS.indexOf("status")])) vals[FIELDS.indexOf("status")] = "in_use";
+				vals[FIELDS.indexOf("category")] = normCat(vals[FIELDS.indexOf("category")]);
+				if (!STATUSES.includes(vals[FIELDS.indexOf("status")]) || (!ex && vals[FIELDS.indexOf("status")] === "in_use" && !r.statusExplicit)) vals[FIELDS.indexOf("status")] = defaultStatus(vals[FIELDS.indexOf("custodian")], vals[FIELDS.indexOf("category")]);
 				const spec = r.spec && Object.keys(r.spec).length ? JSON.stringify(r.spec).slice(0, 4000) : null;
 				if (ex) {
 					// 重複上傳：更新資料，但不覆蓋人工改過的狀態／保管人
@@ -310,8 +335,15 @@ export default {
 			]);
 			const sts = await DB.prepare("SELECT status, COUNT(*) n FROM assets GROUP BY status").all();
 			const cats = await DB.prepare("SELECT category, COUNT(*) n FROM assets GROUP BY category ORDER BY n DESC").all();
-			const recent = await DB.prepare("SELECT e.action,e.detail,e.actor,e.at,s.name FROM events e LEFT JOIN assets s ON s.id=e.asset_id ORDER BY e.id DESC LIMIT 12").all();
-			return json({ total, loans, overdue, repairs, disposals: disp, audits, statuses: sts.results, categories: cats.results, recent: recent.results });
+			const recent = await DB.prepare("SELECT e.action,e.detail,e.actor,e.at,s.name FROM events e LEFT JOIN assets s ON s.id=e.asset_id WHERE e.action!='import' ORDER BY e.id DESC LIMIT 12").all();
+			// 批次匯入合併成一筆（依分鐘）
+			const imp = await DB.prepare("SELECT substr(at,1,16) m, COUNT(*) n, MAX(at) at, MAX(actor) actor FROM events WHERE action='import' GROUP BY m ORDER BY m DESC LIMIT 3").all();
+			const merged = [...recent.results, ...imp.results.map((x) => ({ action: "import", name: `批次匯入 ${x.n} 筆`, detail: null, actor: x.actor, at: x.at }))].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 12);
+			const GD = "warranty GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'";
+			const wsoon = await one(`SELECT COUNT(*) n FROM assets WHERE status!='disposed' AND ${GD} AND warranty>=date('now','+8 hours') AND warranty<=date('now','+8 hours','+60 days')`);
+			const wexp = await one(`SELECT COUNT(*) n FROM assets WHERE status!='disposed' AND ${GD} AND warranty<date('now','+8 hours')`);
+			const val = await DB.prepare("SELECT COUNT(*) n, SUM(CAST(REPLACE(price,',','') AS REAL)) s FROM assets WHERE status!='disposed' AND price GLOB '[0-9]*'").first();
+			return json({ warrantySoon: wsoon, warrantyExpired: wexp, valueSum: val.s || 0, valueCount: val.n, total, loans, overdue, repairs, disposals: disp, audits, statuses: sts.results, categories: cats.results, recent: merged });
 		}
 		if (p === "/api/export.csv" && req.method === "GET") {
 			const cat = url.searchParams.get("category"), st = url.searchParams.get("status");
@@ -341,6 +373,29 @@ export default {
 			}
 			out.nextNo = Object.fromEntries(Object.entries(best).map(([c, b]) => [c, b.pre + String(b.n + 1).padStart(b.w, "0")]));
 			return json(out);
+		}
+		if ((m = /^\/api\/assets\/(\d+)$/.exec(p)) && req.method === "DELETE") {
+			if (!admin) return json({ error: "需要管理權限" }, 403);
+			const id = +m[1], r = await DB.prepare("SELECT image_id,name FROM assets WHERE id=?").bind(id).first();
+			if (!r) return json({ error: "找不到" }, 404);
+			await DB.batch([DB.prepare("DELETE FROM records WHERE asset_id=?").bind(id), DB.prepare("DELETE FROM events WHERE asset_id=?").bind(id), DB.prepare("DELETE FROM assets WHERE id=?").bind(id)]);
+			if (r.image_id && !(await DB.prepare("SELECT 1 FROM assets WHERE image_id=? LIMIT 1").bind(r.image_id).first())) await DB.prepare("DELETE FROM images WHERE id=?").bind(r.image_id).run();
+			return json({ ok: true });
+		}
+		if (p === "/api/master" && req.method === "GET") {
+			const f = url.searchParams.get("field");
+			if (!MASTER.includes(f)) return json({ error: "參數不正確" }, 400);
+			const r = await DB.prepare(`SELECT ${f} v, COUNT(*) n FROM assets WHERE ${f} IS NOT NULL AND TRIM(${f})!='' GROUP BY ${f} ORDER BY n DESC, v`).all();
+			return json({ rows: r.results });
+		}
+		if (p === "/api/master/rename" && req.method === "POST") {
+			if (!admin) return json({ error: "需要管理權限" }, 403);
+			const b = await req.json().catch(() => ({}));
+			if (!MASTER.includes(b.field) || !clip(b.from, 200)) return json({ error: "參數不正確" }, 400);
+			const to = clip(b.to, 200)?.trim() || null;
+			if (b.field === "category" && !to) return json({ error: "類別不可清空" }, 400);
+			const r = await DB.prepare(`UPDATE assets SET ${b.field}=?,updated_at=datetime('now') WHERE ${b.field}=?`).bind(to, b.from).run();
+			return json({ ok: true, n: r.meta.changes });
 		}
 		if (p === "/api/events" && req.method === "GET") {
 			const rows = await DB.prepare("SELECT e.action,e.detail,e.actor,e.at,s.name,s.asset_no FROM events e LEFT JOIN assets s ON s.id=e.asset_id ORDER BY e.id DESC LIMIT 200").all();

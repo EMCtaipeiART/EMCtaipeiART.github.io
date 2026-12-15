@@ -2,8 +2,9 @@ import { useEffect, useState, useCallback } from "react";
 import { api, STATUS } from "./api.js";
 import Import from "./Import.jsx";
 import { uploadImage } from "./img.js";
+import QRCode from "qrcode";
 import { Combo, DateField, isDate, isNum, addDays } from "./Fields.jsx";
-import { Loans, Repairs, Disposals, Audits, Overview, Reports, Settings } from "./Stages.jsx";
+import { Pick, Loans, Repairs, Disposals, Audits, Overview, Reports, Settings } from "./Stages.jsx";
 
 
 const I = (d) => (p) => (<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden {...p}>{d}</svg>);
@@ -95,6 +96,22 @@ function SpecField({ rows, setRows }) {
 	);
 }
 
+function Qr({ id, name, no }) {
+	const [url, setUrl] = useState("");
+	const link = `${location.origin}/#/asset/${id}`;
+	useEffect(() => { QRCode.toDataURL(link, { margin: 1, width: 220 }).then(setUrl); }, [link]);
+	function print() {
+		const w = window.open("", "_blank", "width=420,height=520");
+		if (!w) return;
+		const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+		w.document.write(`<title>標籤</title><body style="font-family:-apple-system,'PingFang TC',sans-serif;margin:0;display:flex;justify-content:center"><div style="width:6cm;border:1px solid #000;padding:8px;margin:12px;text-align:center"><img src="${url}" style="width:5cm"/><div style="font-size:13px;font-weight:700;margin-top:4px">${esc(name)}</div><div style="font-size:12px">${esc(no || "#" + id)}</div><div style="font-size:10px;color:#555">凱曜網路 EMC Asset</div></div><script>onload=()=>setTimeout(()=>print(),150)<\/script></body>`);
+		w.document.close();
+	}
+	return <div className="qrbox">{url && <img src={url} width="96" height="96" alt="QR Code" />}<div><b>資產標籤</b><small>用手機相機掃描可直接開啟這筆資產</small><button type="button" className="btn" onClick={print}>列印標籤</button></div></div>;
+}
+
+const money = (v) => (/^\d+(\.\d+)?$/.test(String(v)) ? "NT$ " + Number(v).toLocaleString("en-US") : v);
+
 function Detail({ id, admin, onClose, onChanged, startEdit }) {
 	const [d, setD] = useState(null), [edit, setEdit] = useState(null), [opt, setOpt] = useState({});
 	useEffect(() => { if (edit && !opt.category) api("/options").then(setOpt).catch(() => {}); }, [!!edit]);
@@ -103,7 +120,7 @@ function Detail({ id, admin, onClose, onChanged, startEdit }) {
 	useEffect(() => { if (startEdit && d && d.asset.id === id) setEdit({ ...pickEdit(d.asset), _spec: Object.entries(d.asset.spec ? JSON.parse(d.asset.spec) : {}), _img: d.asset.image_id }); }, [startEdit, d && d.asset.id]);
 	if (!d) return <aside className="detail" />;
 	const a = d.asset, spec = a.spec ? JSON.parse(a.spec) : {};
-	const rows = [["類別", a.category], ["資產編號", a.asset_no], ["品牌", a.brand], ["型號／序號", a.model], ["數量", a.qty], ["位置", a.location], ["保管人", a.custodian], ["部門", a.department], ["採購單位", a.vendor], ["採購日期", a.purchase_date], ["採購金額", a.price], ["保固", a.warranty], ["備註", a.note], ...Object.entries(spec)].filter(([, v]) => v);
+	const rows = [["類別", a.category], ["資產編號", a.asset_no], ["品牌", a.brand], ["型號／序號", a.model], ["數量", a.qty], ["位置", a.location], ["保管人", a.custodian], ["部門", a.department], ["採購單位", a.vendor], ["採購日期", a.purchase_date], ["採購金額", money(a.price)], ["保固", a.warranty], ["備註", a.note], ...Object.entries(spec)].filter(([, v]) => v);
 	async function save() {
 		const { _spec, _img, ...fields } = edit;
 		await api("/assets/" + id, { method: "PATCH", body: JSON.stringify({ ...fields, spec: Object.fromEntries(_spec.filter(([k]) => k.trim())), image_id: _img ?? null }) });
@@ -123,39 +140,48 @@ function Detail({ id, admin, onClose, onChanged, startEdit }) {
 				</div>
 			) : (<>
 				<dl>{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{String(v)}</dd></div>)}</dl>
-				{admin && <button className="btn" onClick={() => setEdit({ ...pickEdit(a), _spec: Object.entries(spec), _img: a.image_id })}>編輯</button>}
+				<Qr id={a.id} name={a.name} no={a.asset_no} />
+				{admin && <div className="dact"><button className="btn" onClick={() => setEdit({ ...pickEdit(a), _spec: Object.entries(spec), _img: a.image_id })}>編輯</button><button className="btn danger-o" onClick={async () => { if (!confirm(`確定要刪除「${a.name}」嗎？\n這筆資產與它的異動紀錄會一併移除，無法復原。\n（只是不用了，請改用「報廢管理」。）`)) return; await api("/assets/" + a.id, { method: "DELETE" }); onClose(); onChanged(); }}>刪除</button></div>}
 				{d.events.length > 0 && <details className="evlog"><summary><svg className="chev" viewBox="0 0 10 10" width="9" height="9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 1.5L6.5 5 3 8.5" /></svg>異動紀錄（{d.events.length}）</summary>{d.events.map((e, i) => <div className="ev" key={i}>{e.at.slice(0, 16)}　{e.actor}　{e.action === "import" ? "匯入 " + (e.detail || "") : e.detail}</div>)}</details>}
 			</>)}
 		</aside>
 	);
 }
 
-function Assets({ admin, goIntake }) {
+function Assets({ admin, goIntake, initialSel }) {
 	const [q, setQ] = useState(""), [cat, setCat] = useState(""), [st, setSt] = useState(""), [page, setPage] = useState(1), [view, setView] = useState("list");
-	const [data, setData] = useState({ rows: [], total: 0, categories: [], statuses: [] }), [sel, setSel] = useState(null), [all, setAll] = useState(0), [menu, setMenu] = useState(null), [editNow, setEditNow] = useState(0), [sort, setSort] = useState(["", "asc"]), [chk, setChk] = useState(new Set());
+	const [data, setData] = useState({ rows: [], total: 0, categories: [], statuses: [] }), [ready, setReady] = useState(false), [bulkAll, setBulkAll] = useState(false), [busy, setBusy] = useState(false), [sel, setSel] = useState(initialSel || null), [all, setAll] = useState(0), [menu, setMenu] = useState(null), [editNow, setEditNow] = useState(0), [sort, setSort] = useState(["", "asc"]), [chk, setChk] = useState(new Set());
 	useEffect(() => { const c = () => setMenu(null); window.addEventListener("click", c); return () => window.removeEventListener("click", c); }, []);
 	const toggleSort = (k) => { setSort(sort[0] === k ? [k, sort[1] === "asc" ? "desc" : "asc"] : [k, "asc"]); setPage(1); };
 	const arrow = (k) => <SortIcon dir={sort[0] === k ? sort[1] : null} />;
 	const allOn = data.rows.length > 0 && data.rows.every((r) => chk.has(r.id));
 	const toggle = (id) => setChk((c) => { const n = new Set(c); n.has(id) ? n.delete(id) : n.add(id); return n; });
 	const toggleAll = () => setChk(allOn ? new Set() : new Set(data.rows.map((r) => r.id)));
-	async function bulk(status) { await api("/assets/bulk", { method: "POST", body: JSON.stringify({ ids: [...chk], status }) }); setChk(new Set()); load(); }
-	async function setStatus(id, status) { setMenu(null); await api("/assets/" + id, { method: "PATCH", body: JSON.stringify({ status }) }); load(); }
+	async function bulk(status, matching) {
+		const n = matching ? data.total : chk.size;
+		if (!confirm(`將${matching ? "符合條件的" : "已選的"} ${n} 筆資產改為「${STATUS[status]}」，確定嗎？`)) return;
+		await api("/assets/bulk", { method: "POST", body: JSON.stringify(matching ? { status, filter: { q, category: cat, status: st } } : { ids: [...chk], status }) });
+		setChk(new Set()); load();
+	}
+	async function setStatus(id, status) { setMenu(null); if (!confirm(`確定改為「${STATUS[status]}」嗎？`)) return; await api("/assets/" + id, { method: "PATCH", body: JSON.stringify({ status }) }); load(); }
 	const load = useCallback(() => {
 		const p = new URLSearchParams({ page, size: 50 }); if (q) p.set("q", q); if (cat) p.set("category", cat); if (st) p.set("status", st);
 		if (sort[0]) { p.set("sort", sort[0]); p.set("dir", sort[1]); }
-		api("/assets?" + p).then((d) => { setData(d); setAll(d.statuses.reduce((n, x) => n + x.n, 0)); });
+		setBusy(true);
+		api("/assets?" + p).then((d) => { setData(d); setReady(true); setAll(d.statuses.reduce((n, x) => n + x.n, 0)); }).finally(() => setBusy(false));
 	}, [q, cat, st, page, sort]);
 	useEffect(() => { const t = setTimeout(load, 200); return () => clearTimeout(t); }, [load]);
+	useEffect(() => { if (initialSel) setSel(initialSel); }, [initialSel]);
 	const pages = Math.max(1, Math.ceil(data.total / 50));
 	const cnt = (k) => data.statuses.find((x) => x.status === k)?.n ?? 0;
 	const tabs = [["", "全部資產", all], ["in_use", "使用中", cnt("in_use")], ["in_stock", "在庫", cnt("in_stock")], ["repair", "維修中", cnt("repair")], ["disposed", "已報廢", cnt("disposed")]];
 	return (
 		<div className={"split" + (sel ? " open" : "")}>
 			<section className="list">
-				<div className="bar"><h1>資產管理 <span className="count">{all}</span></h1>
+				<div className="bar"><h1>資產管理 <span className="count">{ready ? all : "…"}</span></h1>
 					{admin && <button className="btn primary withicon" onClick={goIntake}><ICON.plus width="14" height="14" />新增資產</button>}</div>
 				<div className="tabs">{tabs.map(([k, l, n]) => <button key={k} className={"tab" + (st === k ? " on" : "")} onClick={() => { setSt(k); setPage(1); }}>{l}<span>{n}</span></button>)}</div>
+				{ready && (q || cat || st) && <div className="matchnote">{busy ? "搜尋中…" : `符合條件 ${data.total} 筆`}<a onClick={() => { setQ(""); setCat(""); setSt(""); setPage(1); }}>清除條件</a></div>}
 				<div className="filters">
 					<input placeholder="搜尋名稱、編號、品牌、保管人、位置" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
 					<select value={cat} onChange={(e) => { setCat(e.target.value); setPage(1); }}><option value="">全部類別</option>{data.categories.map((c) => <option key={c.category} value={c.category}>{c.category}（{c.n}）</option>)}</select>
@@ -163,7 +189,8 @@ function Assets({ admin, goIntake }) {
 				</div>
 				{view === "list" ? (
 					<>
-					{admin && chk.size > 0 && (<div className="bulkbar"><b>已選 {chk.size} 筆</b><span>批次改為：</span>{Object.entries(STATUS).map(([k, v]) => <button key={k} className="btn" onClick={() => bulk(k)}>{v}</button>)}<button className="btn" onClick={() => setChk(new Set())}>取消選取</button></div>)}
+					{admin && chk.size > 0 && (<div className="bulkbar"><b>已選 {chk.size} 筆</b><span>批次改為：</span>{Object.entries(STATUS).map(([k, v]) => <button key={k} className="btn" onClick={() => bulk(k)}>{v}</button>)}<button className="btn" onClick={() => setChk(new Set())}>取消選取</button>{data.total > chk.size && (q || cat || st) && <span className="matchall">或對<a onClick={() => setBulkAll(true)}>符合條件的全部 {data.total} 筆</a>操作</span>}</div>)}
+					{admin && bulkAll && (<div className="bulkbar"><b>符合條件的全部 {data.total} 筆</b><span>批次改為：</span>{Object.entries(STATUS).map(([k, v]) => <button key={k} className="btn" onClick={async () => { await bulk(k, true); setBulkAll(false); }}>{v}</button>)}<button className="btn" onClick={() => setBulkAll(false)}>取消</button></div>)}
 					<div className="rows">
 						<div className="row head"><label className="ck"><input type="checkbox" checked={allOn} onChange={toggleAll} /></label><span className="sortable namehead" onClick={() => toggleSort("name")}>資產名稱{arrow("name")}</span><span className="sortable" onClick={() => toggleSort("category")}>類別{arrow("category")}</span><span className="sortable" onClick={() => toggleSort("holder")}>保管人／位置{arrow("holder")}</span><span className="sortable" onClick={() => toggleSort("status")}>狀態{arrow("status")}</span><span /></div>
 						{data.rows.map((r) => (
@@ -184,7 +211,8 @@ function Assets({ admin, goIntake }) {
 										</div>)}
 									</div>) : <span />}
 							</div>))}
-						{!data.rows.length && <div className="empty">沒有資料。管理者可到「匯入清冊」上傳資產清冊。</div>}
+						{!ready && [0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="row skel"><i /><i /><i /></div>)}
+						{ready && !data.rows.length && <div className="empty">{q || cat || st ? "查無符合的資產，請換個關鍵字或清除條件。" : "沒有資料。管理者可到「匯入清冊」上傳資產清冊。"}</div>}
 					</div>
 					</>
 				) : (
@@ -255,20 +283,16 @@ function Intake({ done }) {
 function Custody() {
 	const [opt, setOpt] = useState({});
 	useEffect(() => { api("/options").then(setOpt).catch(() => {}); }, []);
-	const [q, setQ] = useState(""), [rows, setRows] = useState([]), [pick, setPick] = useState(null), [who, setWho] = useState(""), [dep, setDep] = useState(""), [msg, setMsg] = useState("");
-	useEffect(() => { if (!q.trim()) { setRows([]); return; } const t = setTimeout(() => api("/assets?size=10&q=" + encodeURIComponent(q)).then((d) => setRows(d.rows)), 250); return () => clearTimeout(t); }, [q]);
+	const [pick, setPick] = useState(null), [who, setWho] = useState(""), [dep, setDep] = useState(""), [msg, setMsg] = useState("");
 	async function act(kind) {
 		setMsg("");
-		try { await api(`/assets/${pick.id}/${kind}`, { method: "POST", body: JSON.stringify({ custodian: who, department: dep }) }); setMsg(kind === "issue" ? "已登記領用" : "已登記歸還"); setPick(null); setQ(""); setWho(""); setDep(""); }
+		try { await api(`/assets/${pick.id}/${kind}`, { method: "POST", body: JSON.stringify({ custodian: who, department: dep }) }); setMsg(kind === "issue" ? "已登記領用" : "已登記歸還"); setPick(null); setWho(""); setDep(""); }
 		catch (e) { setMsg(e.message); }
 	}
 	return (
 		<div className="page">
-			<h1>領用與歸還</h1><p className="muted">先搜尋資產，再登記領用或歸還，會寫進該資產的異動紀錄。</p>
-			<input className="wide" placeholder="輸入資產名稱或編號搜尋" value={q} onChange={(e) => setQ(e.target.value)} />
-			<div className="rows pick">{rows.map((r) => (
-				<div key={r.id} className={"row" + (pick?.id === r.id ? " on" : "")} onClick={() => setPick(r)} style={{ gridTemplateColumns: "1fr 120px 70px" }}>
-					<div className="nm"><b>{r.name}</b><small>{[r.asset_no, r.brand].filter(Boolean).join("・")}</small></div><div className="cu">{r.custodian || "—"}</div><span className={"pill " + r.status}>{STATUS[r.status]}</span></div>))}</div>
+			<h1>領用與歸還</h1><p className="muted">資產「長期」交給某人保管時登記領用（保管人會更新）；人員離職或不用時登記歸還。只是暫時借出、要還的，請改用「借用管理」。</p>
+			<Pick pick={pick} setPick={setPick} />
 			{pick && (<div className="form" style={{ marginTop: 14 }}>
 				<b>{pick.name}</b>
 				<Combo label="領用人" value={who} set={setWho} options={opt.custodian} hint="同仁姓名" />
@@ -285,7 +309,10 @@ function Soon({ name }) {
 }
 
 export default function App() {
-	const [me, setMe] = useState(undefined), [tab, setTab] = useState("assets");
+	const parse = () => { const h = location.hash.replace(/^#\/?/, "").split("/"); return h[0] === "asset" && +h[1] ? { tab: "assets", asset: +h[1] } : { tab: h[0] || "assets", asset: null }; };
+	const [me, setMe] = useState(undefined), [route, setRoute] = useState(parse);
+	useEffect(() => { const f = () => setRoute(parse()); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
+	const tab = route.tab, setTab = (t) => { location.hash = "/" + t; };
 	const refresh = () => api("/me").then(setMe).catch(() => setMe(null));
 	useEffect(() => { refresh(); }, []);
 	if (me === undefined) return <div className="login muted">載入中…</div>;
@@ -303,7 +330,7 @@ export default function App() {
 				<div className="me">{me.name}<small>{admin ? "管理" : "檢視"}</small><a onClick={async () => { await api("/logout"); setMe(null); }}>登出</a></div>
 			</nav>
 			<main>
-				{tab === "assets" && <Assets admin={admin} goIntake={() => setTab("intake")} />}
+				{tab === "assets" && <Assets admin={admin} goIntake={() => setTab("intake")} initialSel={route.asset} />}
 				{tab === "import" && admin && <Import />}
 				{tab === "intake" && (admin ? <Intake done={() => setTab("assets")} /> : <Soon name="資產入庫（僅管理部）" />)}
 				{tab === "custody" && (admin ? <Custody /> : <Soon name="領用與歸還（僅管理部）" />)}

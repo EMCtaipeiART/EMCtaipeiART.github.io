@@ -2,7 +2,20 @@
   "name": "emc-asset-web",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "vite", "build": "vite build", "test": "node test/parse.test.mjs" },
-  "dependencies": { "fflate": "^0.8.2", "react": "^18.3.1", "react-dom": "^18.3.1" },
-  "devDependencies": { "@vitejs/plugin-react": "^4.3.4", "@xmldom/xmldom": "^0.9.8", "vite": "^6.0.0" }
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "node test/parse.test.mjs"
+  },
+  "dependencies": {
+    "fflate": "^0.8.2",
+    "qrcode": "^1.5.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "@xmldom/xmldom": "^0.9.8",
+    "vite": "^6.0.0"
+  }
 }

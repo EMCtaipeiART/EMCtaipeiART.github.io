@@ -4,15 +4,22 @@ import { Combo, DateField, Chips, plusDays } from "./Fields.jsx";
 
 const today = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
 
-function Pick({ pick, setPick }) {
-	const [q, setQ] = useState(""), [rows, setRows] = useState([]);
-	useEffect(() => { if (!q.trim()) { setRows([]); return; } const t = setTimeout(() => api("/assets?size=8&q=" + encodeURIComponent(q)).then((d) => setRows(d.rows)), 250); return () => clearTimeout(t); }, [q]);
+export function Pick({ pick, setPick }) {
+	const [q, setQ] = useState(""), [rows, setRows] = useState(null), [busy, setBusy] = useState(false);
+	useEffect(() => {
+		if (!q.trim()) { setRows(null); setBusy(false); return; }
+		setBusy(true);
+		const t = setTimeout(() => api("/assets?size=8&q=" + encodeURIComponent(q)).then((d) => setRows(d.rows)).finally(() => setBusy(false)), 250);
+		return () => clearTimeout(t);
+	}, [q]);
 	if (pick) return <div className="pickd"><b>{pick.name}</b><small>{[pick.asset_no, pick.brand].filter(Boolean).join("・")}</small><a onClick={() => setPick(null)}>更換</a></div>;
 	return (<div>
-		<input className="wide" placeholder="輸入資產名稱或編號搜尋" value={q} onChange={(e) => setQ(e.target.value)} />
-		<div className="rows pick">{rows.map((r) => (
+		<input className="wide" placeholder="輸入資產名稱、編號或品牌搜尋" value={q} onChange={(e) => setQ(e.target.value)} />
+		{q.trim() && busy && <div className="empty2">搜尋中…</div>}
+		{q.trim() && !busy && rows && !rows.length && <div className="empty2">查無「{q.trim()}」相關資產，請換個關鍵字（可輸入名稱、編號、品牌、保管人）。</div>}
+		{rows && rows.length > 0 && <div className="rows pick">{rows.map((r) => (
 			<div key={r.id} className="row" onClick={() => { setPick(r); setQ(""); }} style={{ gridTemplateColumns: "1fr 120px 70px" }}>
-				<div className="nm"><b>{r.name}</b><small>{[r.asset_no, r.brand].filter(Boolean).join("・")}</small></div><div className="cu">{r.custodian || "—"}</div><span className={"pill " + r.status}>{STATUS[r.status]}</span></div>))}</div>
+				<div className="nm"><b>{r.name}</b><small>{[r.asset_no, r.brand, r.category].filter(Boolean).join("・")}</small></div><div className="cu">{r.custodian || r.location || "—"}</div><span className={"pill " + r.status}>{STATUS[r.status]}</span></div>))}</div>}
 	</div>);
 }
 
@@ -51,7 +58,7 @@ export function Loans({ admin }) {
 	async function add() { setMsg(""); try { await api("/records", { method: "POST", body: JSON.stringify({ kind: "loan", asset_id: pick?.id, who, a: due }) }); setPick(null); setWho(""); setDue(""); load(); } catch (e) { setMsg(e.message); } }
 	async function back(id) { try { await api("/records/" + id, { method: "PATCH", body: "{}" }); load(); } catch (e) { setMsg(e.message); } }
 	return (<div className="page wide2">
-		<h1>借用管理</h1><p className="muted">登記資產借出與歸還，逾期會標示紅色。</p>
+		<h1>借用管理</h1><p className="muted">資產「暫時」借出、之後要還的情況（例如活動借用器材），會記下歸還日，逾期標紅。長期交由某人保管請用「領用與歸還」。</p>
 		{admin && <div className="form card"><b>登記借出</b><Pick pick={pick} setPick={setPick} />
 			<div className="two"><Combo label="借用人" req value={who} set={setWho} options={opt.custodian} hint="同仁姓名" />
 				<DateField label="預計歸還日" value={due} set={setDue} extra={[7, 14, 30].map((n) => <button key={n} type="button" className="btn" onClick={() => setDue(plusDays(n))}>{n} 天</button>)} /></div>
@@ -161,7 +168,8 @@ export function Overview({ go }) {
 		<div className="ovw"><div>
 		<div className="cards">{card("資產總數", s.total, "assets")}{card("使用中", n("in_use"))}{card("在庫", n("in_stock"))}{card("維修中", n("repair"), "repairs")}{card("已報廢", n("disposed"), "disposals")}</div>
 		<h2 className="sec">待處理</h2>
-		<div className="cards">{card("借出中", s.loans, "loans")}{card("逾期未還", s.overdue, "loans", s.overdue ? "warn" : "")}{card("維修中案件", s.repairs, "repairs")}{card("待核准報廢", s.disposals, "disposals", s.disposals ? "warn" : "")}{card("進行中盤點", s.audits, "audits")}</div>
+		<div className="cards">{card("借出中", s.loans, "loans")}{card("逾期未還", s.overdue, "loans", s.overdue ? "warn" : "")}{card("維修中案件", s.repairs, "repairs")}{card("待核准報廢", s.disposals, "disposals", s.disposals ? "warn" : "")}{card("進行中盤點", s.audits, "audits")}{card("保固 60 天內到期", s.warrantySoon, "", s.warrantySoon ? "warn" : "")}{card("保固已過期", s.warrantyExpired)}</div>
+		<p className="note">已填金額的資產 {s.valueCount} 筆（占 {s.total ? Math.round((s.valueCount / s.total) * 100) : 0}%），合計 NT$ {Number(s.valueSum).toLocaleString("en-US")}；未填金額的資產不計入。保固只統計填寫為日期格式的資產。</p>
 		<h2 className="sec">各類別數量</h2>{s.categories.map((c) => <div key={c.category} className="cbar"><span>{c.category || "（未分類）"}</span><i style={{ width: (c.n / max) * 100 + "%" }} /><em>{c.n}</em></div>)}
 		</div><div className="side"><h2 className="sec">最近異動</h2>{s.recent.map((e, i) => <div key={i} className="ev"><b>{ACT[e.action] || e.action}</b> {e.name || "（已刪除）"}<small>{e.detail ? "・" + e.detail : ""}<br />{e.actor}・{e.at}</small></div>)}</div></div>
 	</div>);
@@ -183,16 +191,29 @@ export function Reports() {
 	</div>);
 }
 
+const MASTER = [["category", "類別"], ["brand", "品牌"], ["department", "部門"], ["location", "存放位置"], ["custodian", "保管人"], ["vendor", "採購單位"]];
+
 export function Settings({ admin, me }) {
-	const [cats, setCats] = useState([]), [msg, setMsg] = useState("");
-	const load = () => api("/assets?size=1").then((d) => setCats(d.categories));
-	useEffect(() => { load(); }, []);
-	async function rename(c) { const to = prompt(`把「${c.category}」改名為：`, c.category); if (!to || to === c.category) return; try { await api("/categories/rename", { method: "POST", body: JSON.stringify({ from: c.category, to }) }); load(); } catch (e) { setMsg(e.message); } }
+	const [field, setField] = useState("category"), [rows, setRows] = useState(null), [msg, setMsg] = useState(""), [pick, setPick] = useState(new Set()), [q, setQ] = useState("");
+	const load = useCallback(() => { setRows(null); setPick(new Set()); api("/master?field=" + field).then((d) => setRows(d.rows)); }, [field]);
+	useEffect(() => { load(); }, [load]);
+	const label = MASTER.find((m) => m[0] === field)[1];
+	async function ren(from, to) { setMsg(""); try { const r = await api("/master/rename", { method: "POST", body: JSON.stringify({ field, from, to }) }); setMsg(`已更新 ${r.n} 筆資產`); load(); } catch (e) { setMsg(e.message); } }
+	async function rename(v) { const to = prompt(`把「${v}」改名為（與其他項目同名即合併；留空＝清除這個欄位的值）：`, v); if (to === null || to === v) return; if (!to.trim() && !confirm(`確定清除所有「${v}」的${label}嗎？`)) return; ren(v, to); }
+	async function merge() { const names = [...pick]; const to = prompt(`把已選的 ${names.length} 個${label}合併為：`, names[0]); if (!to || !to.trim()) return; for (const n of names) if (n !== to.trim()) await ren(n, to.trim()); }
+	const list = (rows || []).filter((r) => !q || r.v.toLowerCase().includes(q.toLowerCase()));
 	return (<div className="page wide2">
 		<h1>系統設定</h1><p className="muted">目前登入：{me.name}（{admin ? "管理" : "檢視"}）。</p>
-		<div className="form card"><b>資產類別</b><p className="muted">類別來自匯入的分頁名稱；管理者可改名（會同步更新該類別所有資產）。</p>
-			{msg && <p className="err">{msg}</p>}
-			<div className="rows tbl">{cats.map((c) => <div key={c.category} className="row" style={{ gridTemplateColumns: "minmax(0,1fr) 60px 60px" }}><span>{c.category || "（未分類）"}</span><span>{c.n} 筆</span>{admin && c.category ? <button className="btn" onClick={() => rename(c)}>改名</button> : <span />}</div>)}</div></div>
-		<div className="form card"><b>帳號與權限</b><p className="muted">管理者可新增、編輯、借用、維修、盤點、報廢；檢視帳號只能查詢。登入密碼存在 Cloudflare secret，請在 Cloudflare 重新設定（ADMIN_PASSWORD／STAFF_PASSWORD），不會顯示在系統內。</p></div>
+		<div className="card"><b>主檔管理</b><p className="muted">資料庫裡實際用到的各種值。重複、拼錯或寫成欄位名稱的值，可改名、合併或清除（會同步更新所有相關資產，並影響下拉選單與報表統計）。</p>
+			<div className="tabs2">{MASTER.map(([k, l]) => <a key={k} className={field === k ? "on" : ""} onClick={() => setField(k)}>{l}</a>)}</div>
+			<input className="wide" placeholder={`搜尋${label}`} value={q} onChange={(e) => setQ(e.target.value)} />
+			{msg && <p className="ok">{msg}</p>}
+			{admin && pick.size > 1 && <div className="bulkbar"><b>已選 {pick.size} 項</b><button className="btn primary" onClick={merge}>合併成一項</button><button className="btn" onClick={() => setPick(new Set())}>取消選取</button></div>}
+			{!rows ? <p className="muted">載入中…</p> : !list.length ? <p className="muted">沒有資料</p> :
+				<div className="rows tbl">{list.map((r) => <div key={r.v} className="row" style={{ gridTemplateColumns: "26px minmax(0,1fr) 60px 120px" }}>
+					{admin ? <input type="checkbox" checked={pick.has(r.v)} onChange={() => setPick((p) => { const n = new Set(p); n.has(r.v) ? n.delete(r.v) : n.add(r.v); return n; })} /> : <span />}
+					<span>{r.v}</span><span className="muted">{r.n} 筆</span>
+					{admin ? <span><button className="btn" onClick={() => rename(r.v)}>改名／合併</button></span> : <span />}</div>)}</div>}</div>
+		<div className="card"><b>帳號與權限</b><p className="muted">管理者可新增、編輯、借用、維修、盤點、報廢、刪除；檢視帳號只能查詢。登入密碼由系統管理員在雲端設定，不會顯示在系統內。</p></div>
 	</div>);
 }
