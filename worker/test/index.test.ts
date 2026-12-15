@@ -6635,4 +6635,10 @@ describe('protected reads', () => {
     const list = await api({ action: 'auctionAdminList' }, boss) as { items: Array<Record<string, unknown>> };
     expect(list.items.find(i => i.title === '咖啡券')).toMatchObject({ mode: 'redeem', stock: 5, status: 'live', phase: 'open' });
   });
+
+  it('福利品：沒登入也能瀏覽列表，但不能出價', async () => {
+    const guest = await api({ action: 'auctionList' }) as { ok: boolean; guest?: boolean; items: unknown[] };
+    expect(guest).toMatchObject({ ok: true, guest: true });
+    expect(await api({ action: 'auctionBid', itemId: 'x' })).toMatchObject({ ok: false });
+  });
 });

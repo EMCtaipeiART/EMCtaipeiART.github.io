@@ -5,13 +5,13 @@
   const GIFT='<svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1.5S10 8 12 8zm0 0c2-4 6-4 6-1.5S14 8 12 8z"/></svg>';
   const gate=m=>{$('view').innerHTML=`<div class="gate"><h2>${esc(m)}</h2><a class="btn pri" href="../">前往登入</a></div>`};
   async function load(){
-    if(!token()){gate('請先登入設計需求系統');return}
     try{
       data=await api('auctionList');
       if(tab==='mine')mine=await api('auctionMine');
-      $('wallet').textContent=data.wallet?fmt(data.balance)+' 點':'無帳戶';
+      $('wallet').textContent=data.wallet?fmt(data.balance)+' 點':(data.guest?'訪客瀏覽':'無帳戶');
       const q=data.quota;$('quotaChip').hidden=!data.wallet;$('quota').textContent=`${q.used} / ${q.limit} 次`;
       document.getElementById('adminLink').hidden=!data.admin;
+      if(data.guest&&!window.__gt){window.__gt=1;toast('目前為訪客瀏覽，登入後才能出價與兌換')}
       if(data.blocked)toast('你的福利品參與權限已被暫停，如有疑問請洽管理者',1);
       const d=data.defaults;
       $('rule').innerHTML=`<b>兌換專區：</b>每人每月有 <b>${q.limit}</b> 次免費兌換額度（每月 1 日重新計算）；也可用 ${data.pointPrice||5} 點平台幣加購，每件每人每月最多 3 組（次數＋加購，或 3 組全用點數、不扣次數）。<br><b>競標專區：</b>${d.startPrice} 點起標、每次加價 ${d.step} 點（共 ${Math.round((d.cap-d.startPrice)/d.step)+1} 階，最高 ${d.cap} 點）；出價時先扣平台幣、加價只扣差額，截標時依出價高低排序，同價者最久沒得標的人優先；沒得標的全額退回並列為候補，得標者逾期未領會退幣並依序通知候補。實際條件以每件標示為準。`;

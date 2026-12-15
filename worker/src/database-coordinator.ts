@@ -4651,6 +4651,17 @@ export class DatabaseCoordinator extends DurableObject<Env> {
   }
 
   private async auctionAction(action: string, payload: ApiPayload, database: DatabaseSnapshot, session: SessionRecord | null): Promise<ApiResult> {
+    if (!session && action === 'auctionList') {   // 展示用：沒登入也能瀏覽福利品列表（不能出價／兌換）
+      return this.serialized(async () => {
+        const ctx = this.auctionCtx(), now = Date.now();
+        await sweepAuctions(ctx, now);
+        const items = this.ctx.storage.sql.exec<AuctionItem>("SELECT * FROM auction_items WHERE status IN ('live', 'ended') ORDER BY CASE status WHEN 'live' THEN 0 ELSE 1 END, end_at ASC LIMIT 200").toArray()
+          .filter(item => item.status === 'live' || now - item.end_at < 14 * 86_400_000)
+          .map(item => publicItem(ctx, item, '', now));
+        const limit = (await this.ctx.storage.get<number>('auctionMonthlyLimit') ?? AUCTION_DEFAULTS.monthlyLimit);
+        return { ok: true, action, items, me: '', balance: 0, wallet: false, admin: false, guest: true, pointPrice: POINT_PRICE, defaults: AUCTION_DEFAULTS, quota: { limit, used: 0 }, blocked: false };
+      });
+    }
     const current = this.requireSession(session);
     const admin = hasCapability(database, current, 'database.manage');
     const now = Date.now();
