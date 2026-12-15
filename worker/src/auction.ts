@@ -146,7 +146,10 @@ export function publicItem(ctx: AuctionCtx, item: AuctionItem, me: string, now: 
   const orders = ctx.sql.exec<AuctionOrder>("SELECT * FROM auction_orders WHERE item_id = ? AND status != 'cancelled' ORDER BY created_at DESC", item.id).toArray();
   const mine = active.find(b => b.holder === me);
   const myClaims = item.mode === 'redeem' ? orders.filter(o => o.holder === me && o.note !== GRANT_NOTE && o.note !== POINT_NOTE).length : 0;
+  const monthStart = taipeiMonthStart(now);
+  const myMonth = item.mode === 'redeem' ? orders.filter(o => o.holder === me && o.note !== GRANT_NOTE && o.created_at >= monthStart).length : 0;
   const out: Record<string, unknown> = {
+    myMonth, pointMax: POINT_MAX,
     id: item.id, mode: item.mode, stock: item.stock, cost: item.cost, qty: item.qty, round: item.round, myClaims, deadline: item.deadline, inBoard: active.length,
     title: item.title, description: item.description, image: item.image, category: item.category,
     startPrice: item.start_price, step: item.step, cap: item.cap, durationH: item.duration_h, redeemDays: item.redeem_days, redeemNote: item.redeem_note,
