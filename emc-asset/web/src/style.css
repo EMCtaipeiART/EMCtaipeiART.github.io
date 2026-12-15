@@ -133,6 +133,9 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--brand);cursor:poi
 .stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:2px}.stat b{font-size:22px;font-weight:700}.stat small{font-size:12px}.stat.warn b{color:#ae2e24}
 .sec{margin:20px 0 6px;font-size:14px}
 .two2{display:grid;grid-template-columns:1fr 1fr;gap:24px}
-.bar{display:grid;grid-template-columns:130px 1fr 36px;align-items:center;gap:8px;font-size:12px;margin:4px 0}.bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bar i{height:8px;border-radius:4px;background:var(--brand);min-width:2px}.bar em{font-style:normal;color:var(--muted);text-align:right}
+.cbar{display:grid;grid-template-columns:130px 1fr 36px;align-items:center;gap:8px;font-size:12px;margin:4px 0}.cbar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cbar i{height:8px;border-radius:4px;background:var(--brand);min-width:2px}.cbar em{font-style:normal;color:var(--muted);text-align:right}
 .ev{font-size:12.5px;padding:6px 0;border-bottom:1px solid #f0f2f4}
 @media(max-width:800px){.two2,.card .two,.two{grid-template-columns:1fr}}
+
+.ovw{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px;align-items:start}.ovw .side{border-left:1px solid var(--line);padding-left:20px}.ovw .side .sec{margin-top:0}
+@media(max-width:900px){.ovw{grid-template-columns:1fr}.ovw .side{border:0;padding:0}}
