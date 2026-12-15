@@ -25,3 +25,6 @@ aside nav a{white-space:nowrap;gap:.75rem;height:2.6rem}
 aside nav a span{white-space:nowrap}
 /* 內容區留白 */
 main{padding-top:.5rem;padding-bottom:1rem}
+/* 列表呼吸空間 */
+table td{padding-top:1rem;padding-bottom:1rem}
+table th{padding-top:.9rem;padding-bottom:.9rem}
