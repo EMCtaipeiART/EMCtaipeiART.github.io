@@ -132,7 +132,8 @@ export default {
 				if (!admin) return json({ error: "需要管理權限" }, 403);
 				const b = await req.json().catch(() => ({}));
 				const sets = [], a = [], ch = [];
-				for (const f of ["name", "brand", "model", "location", "custodian", "department", "status", "note", "qty"]) {
+				for (const f of ["name", "asset_no", "category", "brand", "model", "qty", "vendor", "purchase_date", "price", "warranty", "location", "custodian", "department", "status", "note"]) {
+					if (f === "name" && b.name != null && !String(b.name).trim()) return json({ error: "名稱不可空白" }, 400);
 					if (!(f in b)) continue;
 					if (f === "status" && !STATUSES.includes(b[f])) return json({ error: "狀態不正確" }, 400);
 					sets.push(`${f}=?`); a.push(clip(b[f])); ch.push(f);

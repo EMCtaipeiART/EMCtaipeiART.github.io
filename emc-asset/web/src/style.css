@@ -110,3 +110,5 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--brand);cursor:poi
 .evlog summary:hover{color:var(--brand)}
 .evlog .chev{color:#9aa4ad;transition:transform .15s}
 .evlog[open] .chev{transform:rotate(90deg);color:var(--brand)}
+
+.grid2.edit{margin:0 0 10px;gap:8px}.grid2.edit input,.grid2.edit select{width:100%}.span2{grid-column:1 / -1}

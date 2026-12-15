@@ -52,11 +52,14 @@ function Login({ onOk }) {
 	);
 }
 
+const EDIT_FIELDS = [["name", "名稱", 1], ["asset_no", "資產編號"], ["category", "類別"], ["brand", "品牌"], ["model", "型號／序號"], ["qty", "數量"], ["vendor", "採購單位"], ["purchase_date", "採購日期"], ["price", "採購金額"], ["warranty", "保固"], ["location", "存放位置"], ["custodian", "保管人"], ["department", "部門"]];
+const pickEdit = (a) => Object.fromEntries([...EDIT_FIELDS.map(([k]) => k), "status", "note"].map((k) => [k, a[k] ?? ""]));
+
 function Detail({ id, admin, onClose, onChanged, startEdit }) {
 	const [d, setD] = useState(null), [edit, setEdit] = useState(null);
 	const load = useCallback(() => api("/assets/" + id).then(setD), [id]);
 	useEffect(() => { setEdit(null); load(); }, [load]);
-	useEffect(() => { if (startEdit && d && d.asset.id === id) setEdit({ name: d.asset.name, brand: d.asset.brand, location: d.asset.location, custodian: d.asset.custodian, note: d.asset.note, status: d.asset.status }); }, [startEdit, d && d.asset.id]);
+	useEffect(() => { if (startEdit && d && d.asset.id === id) setEdit(pickEdit(d.asset)); }, [startEdit, d && d.asset.id]);
 	if (!d) return <aside className="detail" />;
 	const a = d.asset, spec = a.spec ? JSON.parse(a.spec) : {};
 	const rows = [["類別", a.category], ["資產編號", a.asset_no], ["品牌", a.brand], ["型號／序號", a.model], ["數量", a.qty], ["位置", a.location], ["保管人", a.custodian], ["部門", a.department], ["採購單位", a.vendor], ["採購日期", a.purchase_date], ["採購金額", a.price], ["保固", a.warranty], ["備註", a.note], ...Object.entries(spec)].filter(([, v]) => v);
@@ -71,14 +74,16 @@ function Detail({ id, admin, onClose, onChanged, startEdit }) {
 			<div className="dtitle"><h2>{a.name}</h2><span className={"pill " + a.status}>{STATUS[a.status]}</span></div>
 			{edit ? (
 				<div className="form">
-					{[["name", "名稱"], ["brand", "品牌"], ["location", "位置"], ["custodian", "保管人"], ["note", "備註"]].map(([k, l]) => (
-						<label key={k}>{l}<input value={edit[k] ?? ""} onChange={(e) => setEdit({ ...edit, [k]: e.target.value })} /></label>))}
-					<label>狀態<select value={edit.status} onChange={(e) => setEdit({ ...edit, status: e.target.value })}>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+					<div className="grid2 edit">
+						{EDIT_FIELDS.map(([k, l, full]) => <label key={k} className={full ? "span2" : ""}>{l}<input value={edit[k] ?? ""} onChange={(e) => setEdit({ ...edit, [k]: e.target.value })} /></label>)}
+						<label>狀態<select value={edit.status} onChange={(e) => setEdit({ ...edit, status: e.target.value })}>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+						<label className="span2">備註<textarea rows="3" value={edit.note ?? ""} onChange={(e) => setEdit({ ...edit, note: e.target.value })} /></label>
+					</div>
 					<div><button className="btn primary" onClick={save}>儲存</button> <button className="btn" onClick={() => setEdit(null)}>取消</button></div>
 				</div>
 			) : (<>
 				<dl>{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{String(v)}</dd></div>)}</dl>
-				{admin && <button className="btn" onClick={() => setEdit({ name: a.name, brand: a.brand, location: a.location, custodian: a.custodian, note: a.note, status: a.status })}>編輯</button>}
+				{admin && <button className="btn" onClick={() => setEdit(pickEdit(a))}>編輯</button>}
 				{d.events.length > 0 && <details className="evlog"><summary><svg className="chev" viewBox="0 0 10 10" width="9" height="9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 1.5L6.5 5 3 8.5" /></svg>異動紀錄（{d.events.length}）</summary>{d.events.map((e, i) => <div className="ev" key={i}>{e.at.slice(0, 16)}　{e.actor}　{e.action === "import" ? "匯入 " + (e.detail || "") : e.detail}</div>)}</details>}
 			</>)}
 		</aside>
