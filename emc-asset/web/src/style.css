@@ -178,7 +178,7 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--brand);cursor:poi
 .splash{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:var(--muted)}.spin{width:26px;height:26px;border:3px solid #dfe8e2;border-top-color:var(--brand);border-radius:50%;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 
 .holderlist{background:var(--bg2,#f6f8f6);padding:6px 10px 10px 40px;border-bottom:1px solid var(--line,#e5e7e5)}
-.hitem{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 8px;border-radius:8px;cursor:pointer}
+.hitem{display:grid;grid-template-columns:22px 44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 8px;border-radius:8px}
 .hitem:hover{background:rgba(21,158,49,.08)}
 .hitem .thumb{width:40px;height:40px}
 
@@ -189,3 +189,6 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--brand);cursor:poi
 .drawer-panel{position:relative;width:min(520px,100%);background:#fff;overflow-y:auto;box-shadow:-8px 0 24px rgba(0,0,0,.12);padding:12px 0 0}
 .drawer-panel .detail{border-left:0;height:auto;position:static;overflow:visible}
 .drawer-back{margin:0 20px 4px}
+
+.hbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 8px 8px;font-size:12.5px}
+.hstatus{height:30px;font-size:12.5px}

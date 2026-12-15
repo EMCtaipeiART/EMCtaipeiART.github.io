@@ -287,8 +287,15 @@ function Custody() {
 	const [opt, setOpt] = useState({});
 	useEffect(() => { api("/options").then(setOpt).catch(() => {}); }, []);
 	const [pick, setPick] = useState(null), [who, setWho] = useState(""), [dep, setDep] = useState(""), [msg, setMsg] = useState(""), [info, setInfo] = useState(null), [openH, setOpenH] = useState(null), [hAssets, setHAssets] = useState(null);
-	const toggleH = (n) => { if (openH === n) { setOpenH(null); return; } setOpenH(n); setHAssets(null); api("/custody/assets?who=" + encodeURIComponent(n)).then((d) => setHAssets(d.rows)).catch(() => setHAssets([])); };
-	const [view, setView] = useState(null);
+	const toggleH = (n) => { setHSel(new Set()); if (openH === n) { setOpenH(null); return; } setOpenH(n); setHAssets(null); api("/custody/assets?who=" + encodeURIComponent(n)).then((d) => setHAssets(d.rows)).catch(() => setHAssets([])); };
+	const [view, setView] = useState(null), [hSel, setHSel] = useState(new Set());
+	const reloadH = (n) => { loadInfo(); api("/custody/assets?who=" + encodeURIComponent(n)).then((d) => setHAssets(d.rows)).catch(() => {}); };
+	const hStatus = async (n, ids, status) => {
+		if (!status || !ids.length) return;
+		if (!confirm(`將 ${ids.length} 筆資產改為「${STATUS[status]}」，確定嗎？`)) return;
+		try { await api("/assets/bulk", { method: "POST", body: JSON.stringify({ ids, status }) }); setHSel(new Set()); reloadH(n); } catch (e) { setMsg(e.message); }
+	};
+	const hToggle = (id) => setHSel((s0) => { const x = new Set(s0); x.has(id) ? x.delete(id) : x.add(id); return x; });
 	const goAsset = (id) => setView(id);
 	const loadInfo = () => api("/custody").then(setInfo).catch(() => {});
 	useEffect(() => { loadInfo(); }, []);
@@ -316,9 +323,14 @@ function Custody() {
 					<div className="row clickable" style={{ gridTemplateColumns: "150px 60px minmax(0,1fr) 24px", cursor: "pointer" }} onClick={() => toggleH(h.custodian)}>
 						<span className="nm"><b>{h.custodian}</b>{h.department && <small>{h.department}</small>}</span><span>{h.n} 件</span>
 						<span className="muted">{h.names.join("、")}{h.n > h.names.length ? " …" : ""}</span><svg className={"hchev" + (openH === h.custodian ? " open" : "")} viewBox="0 0 10 10" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M2 3.5L5 6.8 8 3.5" /></svg></div>
-					{openH === h.custodian && <div className="holderlist">{!hAssets ? <small className="muted">載入中…</small> : hAssets.map((a) => (
-						<div key={a.id} className="hitem" onClick={() => goAsset(a.id)}><div className="thumb">{a.image_id ? <img loading="lazy" src={`/api/img/${a.image_id}?t=1`} alt="" /> : null}</div>
-							<span className="nm"><b>{a.name}</b><small>{[a.asset_no, a.category, a.location].filter(Boolean).join("・")}</small></span><span className="pill">{STATUS[a.status] || a.status}</span></div>))}</div>}
+					{openH === h.custodian && <div className="holderlist">{!hAssets ? <small className="muted">載入中…</small> : (<>
+						<div className="hbar"><label className="ck"><input type="checkbox" checked={hAssets.length > 0 && hSel.size === hAssets.length} onChange={(e) => setHSel(e.target.checked ? new Set(hAssets.map((x) => x.id)) : new Set())} /></label>
+							{hSel.size ? <><b>已選 {hSel.size} 筆</b><span>批次改為：</span>{Object.entries(STATUS).map(([k, v]) => <button key={k} className="btn" onClick={() => hStatus(h.custodian, [...hSel], k)}>{v}</button>)}</> : <span className="muted">全選／勾選後可批次改狀態</span>}</div>
+						{hAssets.map((a) => (
+						<div key={a.id} className="hitem"><label className="ck"><input type="checkbox" checked={hSel.has(a.id)} onChange={() => hToggle(a.id)} /></label>
+							<div className="thumb" onClick={() => goAsset(a.id)}>{a.image_id ? <img loading="lazy" src={`/api/img/${a.image_id}?t=1`} alt="" /> : null}</div>
+							<span className="nm" onClick={() => goAsset(a.id)} style={{ cursor: "pointer" }}><b>{a.name}</b><small>{[a.asset_no, a.category, a.location].filter(Boolean).join("・")}</small></span>
+							<select className="hstatus" value={a.status} onChange={(e) => hStatus(h.custodian, [a.id], e.target.value)}>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>))}</>)}</div>}
 					</div>))}</div>}
 			<h2 className="sec">最近領用／歸還紀錄</h2>
 			{!info ? null : !info.recent.length ? <p className="empty2">還沒有領用或歸還紀錄。登記後會顯示在這裡。</p> :
