@@ -138,11 +138,27 @@ export default {
 					if (f === "status" && !STATUSES.includes(b[f])) return json({ error: "狀態不正確" }, 400);
 					sets.push(`${f}=?`); a.push(clip(b[f])); ch.push(f);
 				}
+				if ("spec" in b) {
+					const sp = b.spec && typeof b.spec === "object" ? Object.entries(b.spec).filter(([k, v]) => String(k).trim() && v != null && String(v).trim() !== "").slice(0, 40) : [];
+					sets.push("spec=?"); a.push(sp.length ? JSON.stringify(Object.fromEntries(sp.map(([k, v]) => [String(k).trim().slice(0, 40), String(v).slice(0, 300)]))) : null); ch.push("spec");
+				}
+				let oldImg = null;
+				if ("image_id" in b) {
+					const nid = b.image_id == null ? null : +b.image_id;
+					if (nid !== null && !(Number.isInteger(nid) && (await DB.prepare("SELECT 1 FROM images WHERE id=?").bind(nid).first()))) return json({ error: "圖片不存在" }, 400);
+					oldImg = (await DB.prepare("SELECT image_id FROM assets WHERE id=?").bind(id).first())?.image_id ?? null;
+					sets.push("image_id=?"); a.push(nid); ch.push("image");
+				}
 				if (!sets.length) return json({ error: "沒有可更新欄位" }, 400);
 				await DB.batch([
 					DB.prepare(`UPDATE assets SET ${sets.join(",")}, updated_at=datetime('now') WHERE id=?`).bind(...a, id),
 					DB.prepare("INSERT INTO events(asset_id,action,detail,actor) VALUES(?,?,?,?)").bind(id, "edit", ch.map((f) => `${f}=${clip(b[f], 80)}`).join("；"), sess.name),
 				]);
+				// 舊圖若已沒有任何資產使用就刪除（匯入時同一張圖可能被多筆共用）
+				if (oldImg && "image_id" in b && oldImg !== b.image_id) {
+					const still = await DB.prepare("SELECT 1 FROM assets WHERE image_id=? LIMIT 1").bind(oldImg).first();
+					if (!still) await DB.prepare("DELETE FROM images WHERE id=?").bind(oldImg).run();
+				}
 				return json({ ok: true });
 			}
 		}

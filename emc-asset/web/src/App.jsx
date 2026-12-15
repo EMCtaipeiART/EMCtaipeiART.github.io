@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { api, STATUS } from "./api.js";
 import Import from "./Import.jsx";
+import { uploadImage } from "./img.js";
 
 
 const I = (d) => (p) => (<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden {...p}>{d}</svg>);
@@ -59,18 +60,27 @@ function Detail({ id, admin, onClose, onChanged, startEdit }) {
 	const [d, setD] = useState(null), [edit, setEdit] = useState(null);
 	const load = useCallback(() => api("/assets/" + id).then(setD), [id]);
 	useEffect(() => { setEdit(null); load(); }, [load]);
-	useEffect(() => { if (startEdit && d && d.asset.id === id) setEdit(pickEdit(d.asset)); }, [startEdit, d && d.asset.id]);
+	useEffect(() => { if (startEdit && d && d.asset.id === id) setEdit({ ...pickEdit(d.asset), _spec: Object.entries(d.asset.spec ? JSON.parse(d.asset.spec) : {}), _img: d.asset.image_id }); }, [startEdit, d && d.asset.id]);
 	if (!d) return <aside className="detail" />;
 	const a = d.asset, spec = a.spec ? JSON.parse(a.spec) : {};
 	const rows = [["類別", a.category], ["資產編號", a.asset_no], ["品牌", a.brand], ["型號／序號", a.model], ["數量", a.qty], ["位置", a.location], ["保管人", a.custodian], ["部門", a.department], ["採購單位", a.vendor], ["採購日期", a.purchase_date], ["採購金額", a.price], ["保固", a.warranty], ["備註", a.note], ...Object.entries(spec)].filter(([, v]) => v);
 	async function save() {
-		await api("/assets/" + id, { method: "PATCH", body: JSON.stringify(edit) });
+		const { _spec, _img, ...fields } = edit;
+		await api("/assets/" + id, { method: "PATCH", body: JSON.stringify({ ...fields, spec: Object.fromEntries(_spec.filter(([k]) => k.trim())), image_id: _img ?? null }) });
 		setEdit(null); load(); onChanged();
 	}
 	return (
 		<aside className="detail">
 			<div className="dhead"><b>資產詳情</b><button className="x" onClick={onClose}>✕</button></div>
-			{a.image_id && <img className="photo" src={`/api/img/${a.image_id}`} alt="" />}
+			{edit ? (
+				<div className="imgedit">
+					{edit._img ? <img className="photo" src={`/api/img/${edit._img}`} alt="" /> : <div className="photo none">尚無圖片</div>}
+					<div className="imgbtns">
+						<label className="btn">更換圖片<input type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files[0]; if (!f) return; try { const nid = await uploadImage(f); setEdit((x) => ({ ...x, _img: nid })); } catch (x) { alert(x.message); } e.target.value = ""; }} /></label>
+						{edit._img && <button type="button" className="btn" onClick={() => setEdit({ ...edit, _img: null })}>移除圖片</button>}
+					</div>
+				</div>
+			) : a.image_id && <img className="photo" src={`/api/img/${a.image_id}`} alt="" />}
 			<div className="dtitle"><h2>{a.name}</h2><span className={"pill " + a.status}>{STATUS[a.status]}</span></div>
 			{edit ? (
 				<div className="form">
@@ -79,11 +89,21 @@ function Detail({ id, admin, onClose, onChanged, startEdit }) {
 						<label>狀態<select value={edit.status} onChange={(e) => setEdit({ ...edit, status: e.target.value })}>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
 						<label className="span2">備註<textarea rows="3" value={edit.note ?? ""} onChange={(e) => setEdit({ ...edit, note: e.target.value })} /></label>
 					</div>
+					<div className="specedit">
+						<div className="mlabel0">其他欄位（規格、CPU、RAM、顏色…）</div>
+						{edit._spec.map(([k, v], i) => (
+							<div className="specrow" key={i}>
+								<input placeholder="欄位名稱" value={k} onChange={(e) => setEdit({ ...edit, _spec: edit._spec.map((x, n) => (n === i ? [e.target.value, x[1]] : x)) })} />
+								<input placeholder="內容" value={v} onChange={(e) => setEdit({ ...edit, _spec: edit._spec.map((x, n) => (n === i ? [x[0], e.target.value] : x)) })} />
+								<button type="button" className="x" title="刪除" onClick={() => setEdit({ ...edit, _spec: edit._spec.filter((_, n) => n !== i) })}>✕</button>
+							</div>))}
+						<button type="button" className="btn" onClick={() => setEdit({ ...edit, _spec: [...edit._spec, ["", ""]] })}>＋ 新增欄位</button>
+					</div>
 					<div><button className="btn primary" onClick={save}>儲存</button> <button className="btn" onClick={() => setEdit(null)}>取消</button></div>
 				</div>
 			) : (<>
 				<dl>{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{String(v)}</dd></div>)}</dl>
-				{admin && <button className="btn" onClick={() => setEdit(pickEdit(a))}>編輯</button>}
+				{admin && <button className="btn" onClick={() => setEdit({ ...pickEdit(a), _spec: Object.entries(spec), _img: a.image_id })}>編輯</button>}
 				{d.events.length > 0 && <details className="evlog"><summary><svg className="chev" viewBox="0 0 10 10" width="9" height="9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 1.5L6.5 5 3 8.5" /></svg>異動紀錄（{d.events.length}）</summary>{d.events.map((e, i) => <div className="ev" key={i}>{e.at.slice(0, 16)}　{e.actor}　{e.action === "import" ? "匯入 " + (e.detail || "") : e.detail}</div>)}</details>}
 			</>)}
 		</aside>

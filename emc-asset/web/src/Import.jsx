@@ -1,14 +1,7 @@
 import { useRef, useState } from "react";
 import { openWorkbook, listSheets, extractSheet, readMedia } from "./xlsx.js";
 
-async function shrink(u8) {
-	const bmp = await createImageBitmap(new Blob([u8]));
-	const s = Math.min(1, 900 / Math.max(bmp.width, bmp.height));
-	const c = document.createElement("canvas");
-	c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
-	c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
-	return new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.8));
-}
+import { shrink } from "./img.js";
 
 export default function Import() {
 	const [wb, setWb] = useState(null), [fname, setFname] = useState(""), [sel, setSel] = useState({});
