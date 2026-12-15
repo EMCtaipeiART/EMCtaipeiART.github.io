@@ -28,3 +28,11 @@ main{padding-top:.5rem;padding-bottom:1rem}
 /* 列表呼吸空間 */
 table td{padding-top:1rem;padding-bottom:1rem}
 table th{padding-top:.9rem;padding-bottom:.9rem}
+/* 凱曜品牌色 #159e31 */
+:root{
+  --color-brand:#159e31;
+  --color-brand-600:#118528;
+  --color-brand-700:#0d6a20;
+  --color-mint:#e8f6ea;
+  --color-mint-strong:#d9f0dd;
+}
