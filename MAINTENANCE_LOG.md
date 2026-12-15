@@ -5900,3 +5900,9 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 
 ## 2026-12-15 EMC Asset 列表與詳情同畫面
 - 寬螢幕（≥1280px）時左右兩欄各自限制在視窗高度內：中間列表自行捲動、右側詳情壓縮（縮圖、列距、依視窗高度縮放）到一頁看完，不再整頁捲動。
+
+## 2026-12-15 EMC Asset 重建前端並接上 D1
+- 舊預覽版（編譯檔、瀏覽器內 PGlite）改為原始碼重建：`emc-asset/web/`（React＋Vite）、`emc-asset/src/index.js`（Worker API）、D1 資料庫 `emc-asset`（id 08c36416-c480-4bde-86af-b7edc46d29c9，已建表；圖片存 `images` 表）。
+- 新增登入：Worker 以 secret `SESSION_SECRET`／`ADMIN_PASSWORD`／`STAFF_PASSWORD` 驗證，未設定時所有 API 拒絕。**需使用者在有 Cloudflare 登入的電腦設定這三個 secret**（步驟見 `emc-asset/README.md`）。
+- 新增「匯入清冊」：瀏覽器解析管理部提供的 .xlsx（文字＋嵌入圖片），分批上傳到 Worker；可重複上傳，不覆蓋人工改過的欄位。真實清冊不放進 repo。
+- 版面依使用者提供的「EMC 管理系統」截圖：小字級、淡綠膠囊、深綠小按鈕。領用／歸還等舊預覽功能尚未移植。

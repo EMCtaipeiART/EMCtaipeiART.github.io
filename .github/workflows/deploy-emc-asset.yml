@@ -26,6 +26,11 @@ jobs:
           cache: npm
           cache-dependency-path: emc-asset/package-lock.json
       - run: npm ci
+      - name: Build web (Vite → public/)
+        run: cd web && npm ci && npm run build
+      - run: node --check src/index.js
+      - name: Parser test (no real files in repo; syntax only)
+        run: node --check web/src/xlsx.js
       - name: Build
         env:
           CF_SEND_TELEMETRY: 'false'

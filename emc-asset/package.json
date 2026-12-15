@@ -3,10 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "cf dev",
+    "build:web": "cd web && npm ci && npm run build",
+    "dev": "npm run build:web && wrangler dev",
     "build": "cf build",
     "deploy:dry": "cf deploy --dry-run",
-    "deploy": "cf deploy"
+    "deploy": "npm run build:web && cf deploy"
   },
   "devDependencies": {
     "cf": "^1.1.0",

@@ -1,7 +1,7 @@
 import { bindings, defineConfig } from "cf/config";
 
-// 第一階段預覽：純靜態（資料存在瀏覽器內的 PGlite），尚未接後端。
-// 第二階段接 Worker + D1 時，再加 entrypoint、DB 綁定與 runWorkerFirst: ["/api/*"]。
+// 密碼類 secret（SESSION_SECRET、ADMIN_PASSWORD、STAFF_PASSWORD）不放這裡，
+// 用 `npx cf workers secrets update <名稱> --worker emc-asset`（或 wrangler secret put）設定。
 export default defineConfig({
 	worker: {
 		name: "emc-asset",
@@ -10,8 +10,13 @@ export default defineConfig({
 		domains: ["asset.emc-art.com"],
 		assets: {
 			notFoundHandling: "single-page-application",
+			runWorkerFirst: ["/api/*"],
 		},
 		env: {
+			DB: bindings.d1({
+				name: "emc-asset",
+				id: "08c36416-c480-4bde-86af-b7edc46d29c9",
+			}),
 			ASSETS: bindings.assets(),
 		},
 	},

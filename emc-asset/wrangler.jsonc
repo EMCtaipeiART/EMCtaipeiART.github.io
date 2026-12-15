@@ -1,0 +1,8 @@
+// 部署設定以 cloudflare.config.ts 為準（cf 會忽略這個檔）；這份給 wrangler d1 execute、secret put、本機 dev 用，兩邊要一致。
+{
+  "name": "emc-asset",
+  "main": "src/index.js",
+  "compatibility_date": "2025-01-01",
+  "assets": { "directory": "./public", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
+  "d1_databases": [{ "binding": "DB", "database_name": "emc-asset", "database_id": "08c36416-c480-4bde-86af-b7edc46d29c9" }]
+}

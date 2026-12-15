@@ -1,3 +1,6 @@
 node_modules
 .wrangler
 .cloudflare
+.dev.vars
+public
+web/node_modules
