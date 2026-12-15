@@ -6,8 +6,8 @@ export default defineConfig({
 	worker: {
 		name: "emc-asset",
 		compatibilityDate: "2025-01-01",
+		entrypoint: "src/index.js",
 		assets: {
-			directory: "./public",
 			notFoundHandling: "single-page-application",
 		},
 		env: {
