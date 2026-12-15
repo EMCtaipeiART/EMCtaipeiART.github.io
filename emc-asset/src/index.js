@@ -205,6 +205,138 @@ export default {
 			}
 			return json({ added, updated });
 		}
+		// ───── 第二、三階段：借用／維修／盤點／報廢／總覽／報表／設定 ─────
+		if (p === "/api/records" && req.method === "GET") {
+			const kind = url.searchParams.get("kind"), st = url.searchParams.get("status"), ref = +url.searchParams.get("ref") || null;
+			if (!["loan", "repair", "disposal", "audit", "audit_item"].includes(kind)) return json({ error: "參數不正確" }, 400);
+			const w = ["r.kind=?1"], a = [kind];
+			if (st) { w.push(`r.status=?${a.length + 1}`); a.push(st); }
+			if (ref) { w.push(`r.ref=?${a.length + 1}`); a.push(ref); }
+			const rows = await DB.prepare(`SELECT r.*, s.name AS asset_name, s.asset_no, s.category, s.location, s.status AS asset_status, s.image_id,
+				(SELECT COUNT(*) FROM records i WHERE i.ref=r.id AND i.kind='audit_item') AS n_all,
+				(SELECT COUNT(*) FROM records i WHERE i.ref=r.id AND i.kind='audit_item' AND i.status='pending') AS n_pending,
+				(SELECT COUNT(*) FROM records i WHERE i.ref=r.id AND i.kind='audit_item' AND i.status='missing') AS n_missing
+				FROM records r LEFT JOIN assets s ON s.id=r.asset_id WHERE ${w.join(" AND ")} ORDER BY (r.status IN ('open','pending')) DESC, r.id DESC LIMIT 500`).bind(...a).all();
+			return json({ rows: rows.results });
+		}
+		if (p === "/api/records" && req.method === "POST") {
+			if (!admin) return json({ error: "需要管理權限" }, 403);
+			const b = await req.json().catch(() => ({}));
+			const ev = (id, action, detail) => DB.prepare("INSERT INTO events(asset_id,action,detail,actor) VALUES(?,?,?,?)").bind(id, action, clip(detail, 300), sess.name);
+			if (b.kind === "audit") {
+				const name = clip(b.a, 100); if (!name) return json({ error: "請填寫盤點名稱" }, 400);
+				const cat = clip(b.b, 60) || null;
+				const r = await DB.prepare("INSERT INTO records(kind,status,a,b,actor) VALUES('audit','open',?,?,?)").bind(name, cat, sess.name).run();
+				const tid = r.meta.last_row_id;
+				await DB.prepare("INSERT INTO records(kind,asset_id,ref,status,actor) SELECT 'audit_item',id,?,'pending',? FROM assets WHERE status!='disposed' AND (?3 IS NULL OR category=?3)").bind(tid, sess.name, cat).run();
+				return json({ id: tid });
+			}
+			const aid = +b.asset_id, asset = Number.isInteger(aid) ? await DB.prepare("SELECT id,status,name FROM assets WHERE id=?").bind(aid).first() : null;
+			if (!asset) return json({ error: "請先選擇資產" }, 400);
+			if (b.kind === "loan") {
+				if (asset.status === "disposed") return json({ error: "已報廢的資產不能借用" }, 400);
+				if (!clip(b.who)) return json({ error: "請填寫借用人" }, 400);
+				if (await DB.prepare("SELECT 1 FROM records WHERE kind='loan' AND status='open' AND asset_id=?").bind(aid).first()) return json({ error: "這項資產目前已借出" }, 409);
+				const r = await DB.prepare("INSERT INTO records(kind,asset_id,status,who,a,note,actor) VALUES('loan',?,'open',?,?,?,?)").bind(aid, clip(b.who, 60), clip(b.a, 20), clip(b.note, 500), sess.name).run();
+				await ev(aid, "loan", `借出給 ${clip(b.who, 60)}，預計 ${clip(b.a, 20) || "未定"} 歸還`).run();
+				return json({ id: r.meta.last_row_id });
+			}
+			if (b.kind === "repair") {
+				if (asset.status === "disposed") return json({ error: "已報廢的資產不能報修" }, 400);
+				if (!clip(b.a)) return json({ error: "請填寫故障說明" }, 400);
+				if (await DB.prepare("SELECT 1 FROM records WHERE kind='repair' AND status='open' AND asset_id=?").bind(aid).first()) return json({ error: "這項資產已有進行中的維修" }, 409);
+				const r = await DB.prepare("INSERT INTO records(kind,asset_id,status,who,a,note,actor) VALUES('repair',?,'open',?,?,?,?)").bind(aid, clip(b.who, 80), clip(b.a, 500), clip(b.note, 500), sess.name).run();
+				await DB.batch([DB.prepare("UPDATE assets SET status='repair',updated_at=datetime('now') WHERE id=?").bind(aid), ev(aid, "repair", `報修：${clip(b.a, 100)}`)]);
+				return json({ id: r.meta.last_row_id });
+			}
+			if (b.kind === "disposal") {
+				if (asset.status === "disposed") return json({ error: "這項資產已報廢" }, 400);
+				if (!clip(b.a)) return json({ error: "請填寫報廢原因" }, 400);
+				if (await DB.prepare("SELECT 1 FROM records WHERE kind='disposal' AND status='open' AND asset_id=?").bind(aid).first()) return json({ error: "已有待核准的報廢申請" }, 409);
+				const r = await DB.prepare("INSERT INTO records(kind,asset_id,status,who,a,actor) VALUES('disposal',?,'open',?,?,?)").bind(aid, clip(b.who, 60) || sess.name, clip(b.a, 500), sess.name).run();
+				await ev(aid, "disposal", `申請報廢：${clip(b.a, 100)}`).run();
+				return json({ id: r.meta.last_row_id });
+			}
+			return json({ error: "參數不正確" }, 400);
+		}
+		if ((m = /^\/api\/records\/(\d+)$/.exec(p)) && req.method === "PATCH") {
+			if (!admin) return json({ error: "需要管理權限" }, 403);
+			const id = +m[1], b = await req.json().catch(() => ({}));
+			const r = await DB.prepare("SELECT * FROM records WHERE id=?").bind(id).first();
+			if (!r) return json({ error: "找不到" }, 404);
+			const ev = (aid, action, detail) => DB.prepare("INSERT INTO events(asset_id,action,detail,actor) VALUES(?,?,?,?)").bind(aid, action, clip(detail, 300), sess.name);
+			const close = (st) => DB.prepare("UPDATE records SET status=?,closed_at=datetime('now') WHERE id=?").bind(st, id);
+			if (r.kind === "audit_item") {
+				if (!["found", "missing", "pending"].includes(b.status)) return json({ error: "參數不正確" }, 400);
+				await DB.prepare("UPDATE records SET status=?,note=?,closed_at=datetime('now') WHERE id=?").bind(b.status, clip(b.note, 300), id).run();
+				return json({ ok: true });
+			}
+			if (r.status !== "open") return json({ error: "這筆已結案" }, 409);
+			if (r.kind === "audit") {
+				await DB.prepare("UPDATE records SET status='closed',closed_at=datetime('now') WHERE id=?").bind(id).run();
+				return json({ ok: true });
+			}
+			if (r.kind === "loan") {
+				await DB.batch([close("closed"), ev(r.asset_id, "return", `${r.who} 已歸還`)]);
+				return json({ ok: true });
+			}
+			if (r.kind === "repair") {
+				const to = STATUSES.includes(b.status) && b.status !== "repair" ? b.status : "in_use";
+				await DB.batch([
+					DB.prepare("UPDATE records SET status='closed',closed_at=datetime('now'),b=?,note=COALESCE(?,note) WHERE id=?").bind(clip(b.b, 40), clip(b.note, 500), id),
+					DB.prepare("UPDATE assets SET status=?,updated_at=datetime('now') WHERE id=?").bind(to, r.asset_id),
+					ev(r.asset_id, "repair_done", `維修完成${b.b ? "，費用 " + clip(b.b, 40) : ""}，狀態改為 ${to}`),
+				]);
+				return json({ ok: true });
+			}
+			if (r.kind === "disposal") {
+				if (b.approve) {
+					await DB.batch([close("closed"), DB.prepare("UPDATE assets SET status='disposed',updated_at=datetime('now') WHERE id=?").bind(r.asset_id), ev(r.asset_id, "disposed", `核准報廢：${clip(r.a, 100)}`)]);
+				} else {
+					await DB.batch([close("rejected"), ev(r.asset_id, "disposal", "報廢申請未核准")]);
+				}
+				return json({ ok: true });
+			}
+		}
+		if (p === "/api/stats" && req.method === "GET") {
+			const one = async (sql) => (await DB.prepare(sql).first()).n;
+			const [total, loans, overdue, repairs, disp, audits] = await Promise.all([
+				one("SELECT COUNT(*) n FROM assets"),
+				one("SELECT COUNT(*) n FROM records WHERE kind='loan' AND status='open'"),
+				one("SELECT COUNT(*) n FROM records WHERE kind='loan' AND status='open' AND a IS NOT NULL AND a!='' AND a<date('now','+8 hours')"),
+				one("SELECT COUNT(*) n FROM records WHERE kind='repair' AND status='open'"),
+				one("SELECT COUNT(*) n FROM records WHERE kind='disposal' AND status='open'"),
+				one("SELECT COUNT(*) n FROM records WHERE kind='audit' AND status='open'"),
+			]);
+			const sts = await DB.prepare("SELECT status, COUNT(*) n FROM assets GROUP BY status").all();
+			const cats = await DB.prepare("SELECT category, COUNT(*) n FROM assets GROUP BY category ORDER BY n DESC").all();
+			const recent = await DB.prepare("SELECT e.action,e.detail,e.actor,e.at,s.name FROM events e LEFT JOIN assets s ON s.id=e.asset_id ORDER BY e.id DESC LIMIT 12").all();
+			return json({ total, loans, overdue, repairs, disposals: disp, audits, statuses: sts.results, categories: cats.results, recent: recent.results });
+		}
+		if (p === "/api/export.csv" && req.method === "GET") {
+			const cat = url.searchParams.get("category"), st = url.searchParams.get("status");
+			const w = [], a = [];
+			if (cat) { w.push(`category=?${a.length + 1}`); a.push(cat); }
+			if (st) { w.push(`status=?${a.length + 1}`); a.push(st); }
+			const rows = await DB.prepare(`SELECT ${FIELDS.join(",")},spec FROM assets ${w.length ? "WHERE " + w.join(" AND ") : ""} ORDER BY category,id`).bind(...a).all();
+			const heads = ["編號", "類別", "名稱", "品牌", "型號", "數量", "廠商", "購入日", "價格", "保固", "位置", "保管人", "部門", "狀態", "備註", "其他欄位"];
+			const esc = (v) => { let s = v == null ? "" : String(v); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+			const SN = { in_use: "使用中", in_stock: "在庫", repair: "維修中", disposed: "已報廢" };
+			const lines = [heads.join(",")].concat(rows.results.map((r) => FIELDS.map((f) => esc(f === "status" ? SN[r.status] : r[f])).concat(esc(r.spec)).join(",")));
+			return new Response("﻿" + lines.join("\r\n"), { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": "attachment; filename=emc-asset.csv", "cache-control": "no-store" } });
+		}
+		if (p === "/api/events" && req.method === "GET") {
+			const rows = await DB.prepare("SELECT e.action,e.detail,e.actor,e.at,s.name,s.asset_no FROM events e LEFT JOIN assets s ON s.id=e.asset_id ORDER BY e.id DESC LIMIT 200").all();
+			return json({ rows: rows.results });
+		}
+		if (p === "/api/categories/rename" && req.method === "POST") {
+			if (!admin) return json({ error: "需要管理權限" }, 403);
+			const b = await req.json().catch(() => ({}));
+			const from = clip(b.from, 60), to = clip(b.to, 60)?.trim();
+			if (!from || !to) return json({ error: "請填寫名稱" }, 400);
+			const r = await DB.prepare("UPDATE assets SET category=?,updated_at=datetime('now') WHERE category=?").bind(to, from).run();
+			return json({ ok: true, n: r.meta.changes });
+		}
 		return json({ error: "not found" }, 404);
 	},
 };

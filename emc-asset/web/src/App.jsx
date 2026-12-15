@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from "react";
 import { api, STATUS } from "./api.js";
 import Import from "./Import.jsx";
 import { uploadImage } from "./img.js";
+import { Loans, Repairs, Disposals, Audits, Overview, Reports, Settings } from "./Stages.jsx";
 
 
 const I = (d) => (p) => (<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden {...p}>{d}</svg>);
@@ -21,9 +22,9 @@ const ICON = {
 	plus: I(<path d="M12 5v14M5 12h14" />),
 };
 const NAV = [
-	["overview", "總覽", false], ["assets", "資產管理", true], ["intake", "資產入庫", true], ["custody", "領用與歸還", true],
-	["loans", "借用管理", false], ["audits", "資產盤點", false], ["repairs", "維修紀錄", false], ["disposals", "報廢管理", false],
-	["reports", "報表中心", false], ["settings", "系統設定", false],
+	["overview", "總覽", true], ["assets", "資產管理", true], ["intake", "資產入庫", true], ["custody", "領用與歸還", true],
+	["loans", "借用管理", true], ["audits", "資產盤點", true], ["repairs", "維修紀錄", true], ["disposals", "報廢管理", true],
+	["reports", "報表中心", true], ["settings", "系統設定", true],
 ];
 
 function SortIcon({ dir }) {
@@ -269,7 +270,13 @@ export default function App() {
 				{tab === "import" && admin && <Import />}
 				{tab === "intake" && (admin ? <Intake done={() => setTab("assets")} /> : <Soon name="資產入庫（僅管理部）" />)}
 				{tab === "custody" && (admin ? <Custody /> : <Soon name="領用與歸還（僅管理部）" />)}
-				{!["assets", "import", "intake", "custody"].includes(tab) && <Soon name={NAV.find((n) => n[0] === tab)?.[1]} />}
+				{tab === "overview" && <Overview go={setTab} />}
+				{tab === "loans" && <Loans admin={admin} />}
+				{tab === "audits" && <Audits admin={admin} />}
+				{tab === "repairs" && <Repairs admin={admin} />}
+				{tab === "disposals" && <Disposals admin={admin} />}
+				{tab === "reports" && <Reports />}
+				{tab === "settings" && <Settings admin={admin} me={me} />}
 			</main>
 		</div>
 	);

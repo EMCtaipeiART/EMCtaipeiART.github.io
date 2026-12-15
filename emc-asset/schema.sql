@@ -38,3 +38,21 @@ CREATE TABLE IF NOT EXISTS events (
   at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_events_asset ON events(asset_id);
+-- 第二、三階段：借用／維修／盤點／報廢共用一張紀錄表
+CREATE TABLE IF NOT EXISTS records (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL,                -- loan / repair / disposal / audit / audit_item
+  asset_id INTEGER,                  -- audit 任務本身沒有資產
+  ref INTEGER,                       -- audit_item 指向 audit 任務
+  status TEXT NOT NULL DEFAULT 'open', -- open / closed / rejected；audit_item：pending / found / missing
+  who TEXT,                          -- 借用人／維修廠商／申請人
+  a TEXT,                            -- loan 預計歸還日／repair 故障說明／disposal 原因／audit 任務名稱
+  b TEXT,                            -- repair 費用／audit 範圍（類別）
+  note TEXT,
+  actor TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  closed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_rec_kind ON records(kind, status);
+CREATE INDEX IF NOT EXISTS idx_rec_asset ON records(asset_id);
+CREATE INDEX IF NOT EXISTS idx_rec_ref ON records(ref);

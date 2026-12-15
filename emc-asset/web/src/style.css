@@ -118,3 +118,21 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--brand);cursor:poi
 .specedit{display:flex;flex-direction:column;gap:6px;margin:4px 0 12px}.mlabel0{font-size:12px;color:var(--muted)}
 .specrow{display:grid;grid-template-columns:110px 1fr 22px;gap:6px;align-items:center}.specrow input{width:100%}
 .page .imgedit{max-width:340px;margin:6px 0 12px}.page .specedit{max-width:520px}
+/* 第二、三階段頁面 */
+.page.wide2{max-width:980px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:12px 0}
+.card .two,.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tabs2{display:flex;gap:6px;margin:14px 0 8px}.tabs2 a{font-size:12px;padding:4px 12px;border-radius:99px;background:#f0f2f4;color:#5a646d;cursor:pointer}.tabs2 a.on{background:var(--pill);color:var(--brand);font-weight:600}
+.tbl .row{cursor:default}.tbl .row:hover{background:none}.tbl .cell{min-width:0}.tbl .cell small{display:block}
+.late{color:#ae2e24}.g{color:var(--brand)}.err{color:#ae2e24;font-size:12.5px}
+.btn.danger{background:#ae2e24;border-color:#ae2e24;color:#fff}
+.pickd{display:flex;gap:10px;align-items:baseline;padding:8px 10px;background:var(--mint);border-radius:8px;font-size:13px}.pickd a{margin-left:auto;cursor:pointer;color:var(--brand);font-size:12px}
+.backlink,.lnk{cursor:pointer;color:var(--brand);font-size:12.5px}.lnk{font-weight:600;font-size:13px}
+.stats{display:flex;gap:16px;font-size:13px;margin:8px 0}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin:8px 0}
+.stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:2px}.stat b{font-size:22px;font-weight:700}.stat small{font-size:12px}.stat.warn b{color:#ae2e24}
+.sec{margin:20px 0 6px;font-size:14px}
+.two2{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.bar{display:grid;grid-template-columns:130px 1fr 36px;align-items:center;gap:8px;font-size:12px;margin:4px 0}.bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bar i{height:8px;border-radius:4px;background:var(--brand);min-width:2px}.bar em{font-style:normal;color:var(--muted);text-align:right}
+.ev{font-size:12.5px;padding:6px 0;border-bottom:1px solid #f0f2f4}
+@media(max-width:800px){.two2,.card .two,.two{grid-template-columns:1fr}}
