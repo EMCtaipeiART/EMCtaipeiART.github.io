@@ -102,3 +102,11 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--brand);cursor:poi
 
 .sorticon{margin-left:5px;vertical-align:-2px}
 .sortable{display:inline-flex;align-items:center}
+
+.namehead{grid-column:2 / 4}
+.evlog{margin-top:10px;font-size:12.5px}
+.evlog summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;color:#4a535c;padding:4px 0;user-select:none}
+.evlog summary::-webkit-details-marker{display:none}
+.evlog summary:hover{color:var(--brand)}
+.evlog .chev{color:#9aa4ad;transition:transform .15s}
+.evlog[open] .chev{transform:rotate(90deg);color:var(--brand)}
