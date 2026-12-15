@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { api, STATUS } from "./api.js";
+import { Combo, DateField, Chips, plusDays } from "./Fields.jsx";
 
 const today = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
 
@@ -13,6 +14,12 @@ function Pick({ pick, setPick }) {
 			<div key={r.id} className="row" onClick={() => { setPick(r); setQ(""); }} style={{ gridTemplateColumns: "1fr 120px 70px" }}>
 				<div className="nm"><b>{r.name}</b><small>{[r.asset_no, r.brand].filter(Boolean).join("・")}</small></div><div className="cu">{r.custodian || "—"}</div><span className={"pill " + r.status}>{STATUS[r.status]}</span></div>))}</div>
 	</div>);
+}
+
+function useOpt() {
+	const [o, setO] = useState({});
+	useEffect(() => { api("/options").then(setO).catch(() => {}); }, []);
+	return o;
 }
 
 function useRecords(kind, status) {
@@ -40,13 +47,14 @@ const day = (s) => (s || "").slice(0, 10);
 
 export function Loans({ admin }) {
 	const [v, setV] = useState("open"), [rows, load, err] = useRecords("loan", v);
-	const [pick, setPick] = useState(null), [who, setWho] = useState(""), [due, setDue] = useState(""), [msg, setMsg] = useState("");
+	const opt = useOpt(), [pick, setPick] = useState(null), [who, setWho] = useState(""), [due, setDue] = useState(""), [msg, setMsg] = useState("");
 	async function add() { setMsg(""); try { await api("/records", { method: "POST", body: JSON.stringify({ kind: "loan", asset_id: pick?.id, who, a: due }) }); setPick(null); setWho(""); setDue(""); load(); } catch (e) { setMsg(e.message); } }
 	async function back(id) { try { await api("/records/" + id, { method: "PATCH", body: "{}" }); load(); } catch (e) { setMsg(e.message); } }
 	return (<div className="page wide2">
 		<h1>借用管理</h1><p className="muted">登記資產借出與歸還，逾期會標示紅色。</p>
 		{admin && <div className="form card"><b>登記借出</b><Pick pick={pick} setPick={setPick} />
-			<div className="two"><label>借用人<input value={who} onChange={(e) => setWho(e.target.value)} /></label><label>預計歸還日<input type="date" value={due} onChange={(e) => setDue(e.target.value)} /></label></div>
+			<div className="two"><Combo label="借用人" req value={who} set={setWho} options={opt.custodian} hint="同仁姓名" />
+				<DateField label="預計歸還日" value={due} set={setDue} extra={[7, 14, 30].map((n) => <button key={n} type="button" className="btn" onClick={() => setDue(plusDays(n))}>{n} 天</button>)} /></div>
 			<div><button className="btn primary" disabled={!pick || !who} onClick={add}>登記借出</button></div></div>}
 		{(msg || err) && <p className="err">{msg || err}</p>}
 		<Tabs tabs={[["open", "借出中"], ["closed", "已歸還"]]} v={v} set={setV} />
@@ -60,14 +68,15 @@ export function Loans({ admin }) {
 
 export function Repairs({ admin }) {
 	const [v, setV] = useState("open"), [rows, load, err] = useRecords("repair", v);
-	const [pick, setPick] = useState(null), [issue, setIssue] = useState(""), [vendor, setVendor] = useState(""), [msg, setMsg] = useState("");
+	const opt = useOpt(), [pick, setPick] = useState(null), [issue, setIssue] = useState(""), [vendor, setVendor] = useState(""), [msg, setMsg] = useState("");
 	async function add() { setMsg(""); try { await api("/records", { method: "POST", body: JSON.stringify({ kind: "repair", asset_id: pick?.id, a: issue, who: vendor }) }); setPick(null); setIssue(""); setVendor(""); load(); } catch (e) { setMsg(e.message); } }
 	async function done(r) { const cost = prompt("維修費用（可留空）", ""); if (cost === null) return; try { await api("/records/" + r.id, { method: "PATCH", body: JSON.stringify({ b: cost }) }); load(); } catch (e) { setMsg(e.message); } }
 	return (<div className="page wide2">
 		<h1>維修紀錄</h1><p className="muted">報修後資產狀態會變成「維修中」，維修完成後自動回到「使用中」。</p>
 		{admin && <div className="form card"><b>登記報修</b><Pick pick={pick} setPick={setPick} />
-			<label>故障說明<input value={issue} onChange={(e) => setIssue(e.target.value)} /></label>
-			<label>送修廠商（可留空）<input value={vendor} onChange={(e) => setVendor(e.target.value)} /></label>
+			<label>故障說明<input value={issue} onChange={(e) => setIssue(e.target.value)} placeholder="簡述故障狀況" /></label>
+			<Chips items={["無法開機", "螢幕破裂", "電池異常", "配件遺失", "異音／過熱", "按鍵失靈"]} set={setIssue} />
+			<Combo label="送修廠商（可留空）" value={vendor} set={setVendor} options={opt.vendor} hint="廠商名稱" />
 			<div><button className="btn primary" disabled={!pick || !issue} onClick={add}>登記報修</button></div></div>}
 		{(msg || err) && <p className="err">{msg || err}</p>}
 		<Tabs tabs={[["open", "維修中"], ["closed", "已完成"]]} v={v} set={setV} />
@@ -86,7 +95,8 @@ export function Disposals({ admin }) {
 	return (<div className="page wide2">
 		<h1>報廢管理</h1><p className="muted">先提出報廢申請，核准後資產才會變成「已報廢」並寫進異動紀錄。</p>
 		{admin && <div className="form card"><b>提出報廢申請</b><Pick pick={pick} setPick={setPick} />
-			<label>報廢原因<input value={why} onChange={(e) => setWhy(e.target.value)} /></label>
+			<label>報廢原因<input value={why} onChange={(e) => setWhy(e.target.value)} placeholder="簡述報廢原因" /></label>
+			<Chips items={["老舊淘汰", "損壞無法維修", "維修成本過高", "遺失", "規格不符使用"]} set={setWhy} />
 			<div><button className="btn primary" disabled={!pick || !why} onClick={add}>送出申請</button></div></div>}
 		{(msg || err) && <p className="err">{msg || err}</p>}
 		<Tabs tabs={[["open", "待核准"], ["disposed", "已處理"]]} v={v} set={setV} />
@@ -120,9 +130,9 @@ function AuditRun({ audit, admin, back }) {
 }
 
 export function Audits({ admin }) {
-	const [rows, load, err] = useRecords("audit"), [open, setOpen] = useState(null), [name, setName] = useState(""), [cat, setCat] = useState(""), [cats, setCats] = useState([]), [msg, setMsg] = useState("");
+	const [rows, load, err] = useRecords("audit"), [open, setOpen] = useState(null), [name, setName] = useState(() => { const d = new Date(Date.now() + 8 * 3600e3); return `${d.getUTCFullYear()} 年 ${d.getUTCMonth() + 1} 月盤點`; }), [cat, setCat] = useState(""), [cats, setCats] = useState([]), [msg, setMsg] = useState("");
 	useEffect(() => { api("/assets?size=1").then((d) => setCats(d.categories)); }, []);
-	async function add() { setMsg(""); try { await api("/records", { method: "POST", body: JSON.stringify({ kind: "audit", a: name, b: cat }) }); setName(""); setCat(""); load(); } catch (e) { setMsg(e.message); } }
+	async function add() { setMsg(""); try { await api("/records", { method: "POST", body: JSON.stringify({ kind: "audit", a: name, b: cat }) }); setCat(""); load(); } catch (e) { setMsg(e.message); } }
 	if (open) return <AuditRun audit={open} admin={admin} back={() => { setOpen(null); load(); }} />;
 	return (<div className="page wide2">
 		<h1>資產盤點</h1><p className="muted">建立盤點任務後，逐項標示「找到」或「遺失」，遺失的項目可回頭處理。</p>

@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from "react";
 import { api, STATUS } from "./api.js";
 import Import from "./Import.jsx";
 import { uploadImage } from "./img.js";
+import { Combo, DateField, isDate, isNum, addDays } from "./Fields.jsx";
 import { Loans, Repairs, Disposals, Audits, Overview, Reports, Settings } from "./Stages.jsx";
 
 
@@ -203,42 +204,6 @@ function Assets({ admin, goIntake }) {
 	);
 }
 
-const addDays = (d, n) => { const t = new Date(d + "T00:00:00"); t.setFullYear(t.getFullYear() + n); return t.toISOString().slice(0, 10); };
-const NEW = "__new__";
-
-// 下拉選單：從現有資料挑選，也可以選「＋ 新增」自行輸入
-function Combo({ label, value, set, options = [], hint, req }) {
-	const [typing, setTyping] = useState(false);
-	const isNew = typing || (value && !options.includes(value));
-	return (
-		<label>{label}{req && " *"}
-			{isNew ? (
-				<div className="comborow"><input autoFocus={typing} value={value || ""} placeholder={hint} onChange={(e) => set(e.target.value)} />
-					{options.length > 0 && <button type="button" className="btn" onClick={() => { setTyping(false); set(""); }}>改選清單</button>}</div>
-			) : (
-				<select value={value || ""} onChange={(e) => { if (e.target.value === NEW) { setTyping(true); set(""); } else set(e.target.value); }}>
-					<option value="">請選擇{hint ? "（" + hint + "）" : ""}</option>
-					{options.map((o) => <option key={o} value={o}>{o}</option>)}
-					<option value={NEW}>＋ 新增…</option>
-				</select>)}
-		</label>
-	);
-}
-
-const isDate = (v) => !v || /^\d{4}-\d{2}-\d{2}$/.test(v);
-const isNum = (v) => !v || /^\d+(\.\d+)?$/.test(String(v));
-
-// 日期：標準格式用日曆；舊資料（例如「110.06購入」）先原樣顯示，可一鍵改用日曆
-function DateField({ label, value, set, extra }) {
-	const [legacy, setLegacy] = useState(!isDate(value));
-	return (
-		<label>{label}
-			{legacy ? <div className="comborow"><input value={value || ""} onChange={(e) => set(e.target.value)} /><button type="button" className="btn" onClick={() => { setLegacy(false); set(""); }}>改用日曆</button></div>
-				: <div className="comborow"><input type="date" value={value || ""} onChange={(e) => set(e.target.value)} />{extra}</div>}
-		</label>
-	);
-}
-
 function AssetFields({ f, setF, opt }) {
 	const put = (k) => (v) => setF((o) => ({ ...o, [k]: v }));
 	const inp = (k) => (e) => put(k)(e.target.value);
@@ -268,6 +233,7 @@ function AssetFields({ f, setF, opt }) {
 function Intake({ done }) {
 	const [f, setF] = useState({ status: "in_stock", qty: "1" }), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [img, setImg] = useState(null), [spec, setSpec] = useState([]), [opt, setOpt] = useState({});
 	useEffect(() => { api("/options").then(setOpt).catch(() => {}); }, []);
+	const inp = (k) => (e) => setF((o) => ({ ...o, [k]: e.target.value }));
 	async function save(e) {
 		e.preventDefault(); setErr(""); setBusy(true);
 		try { await api("/assets", { method: "POST", body: JSON.stringify({ ...f, image_id: img, spec: Object.fromEntries(spec.filter(([k]) => k.trim())) }) }); done(); } catch (x) { setErr(x.message); }
@@ -287,6 +253,8 @@ function Intake({ done }) {
 }
 
 function Custody() {
+	const [opt, setOpt] = useState({});
+	useEffect(() => { api("/options").then(setOpt).catch(() => {}); }, []);
 	const [q, setQ] = useState(""), [rows, setRows] = useState([]), [pick, setPick] = useState(null), [who, setWho] = useState(""), [dep, setDep] = useState(""), [msg, setMsg] = useState("");
 	useEffect(() => { if (!q.trim()) { setRows([]); return; } const t = setTimeout(() => api("/assets?size=10&q=" + encodeURIComponent(q)).then((d) => setRows(d.rows)), 250); return () => clearTimeout(t); }, [q]);
 	async function act(kind) {
@@ -303,8 +271,8 @@ function Custody() {
 					<div className="nm"><b>{r.name}</b><small>{[r.asset_no, r.brand].filter(Boolean).join("・")}</small></div><div className="cu">{r.custodian || "—"}</div><span className={"pill " + r.status}>{STATUS[r.status]}</span></div>))}</div>
 			{pick && (<div className="form" style={{ marginTop: 14 }}>
 				<b>{pick.name}</b>
-				<label>領用人<input value={who} onChange={(e) => setWho(e.target.value)} /></label>
-				<label>部門<input value={dep} onChange={(e) => setDep(e.target.value)} /></label>
+				<Combo label="領用人" value={who} set={setWho} options={opt.custodian} hint="同仁姓名" />
+				<Combo label="部門" value={dep} set={setDep} options={opt.department} hint="使用部門" />
 				<div><button className="btn primary" onClick={() => act("issue")}>登記領用</button> <button className="btn" onClick={() => act("return")}>登記歸還</button></div>
 			</div>)}
 			{msg && <p className="ok">{msg}</p>}

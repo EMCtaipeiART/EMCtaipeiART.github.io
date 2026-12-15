@@ -162,3 +162,7 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--brand);cursor:poi
 @media(max-width:800px){.row{grid-template-columns:26px 48px 1fr 64px 28px}.row>.cu,.row.head>span:nth-child(3),.row.head>span:nth-child(4){display:none}.namehead{grid-column:2 / 3}}
 .detail .edit .grid2,.detail .edit .grid2{grid-template-columns:1fr 1fr}.detail .grid2 .full{grid-column:1/-1}.detail .grid2{align-items:start}.detail .comborow .btn{padding:0 8px}
 .detail .edit .grid2,.detail .grid2{grid-template-columns:minmax(0,1fr)}.detail .edit label,.detail .grid2>*{min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 4px}.chip{border:1px solid var(--line);background:#fff;border-radius:99px;font-size:12px;padding:3px 11px;cursor:pointer;color:#4a535c}.chip:hover{border-color:var(--brand);color:var(--brand);background:var(--mint)}
+.card>div:last-child:not(.rows):not(.form){margin-top:6px}.card .form,.card.form{gap:10px}.card a.btn{display:inline-block;text-decoration:none;margin-top:6px}
+.card .two+div,.card .two+.rows{margin-top:10px}.card>b{margin-bottom:2px}
+.form label,.grid2 label,.card label{gap:4px}.card label>.comborow,.card label>select,.card label>input{margin-top:0}
