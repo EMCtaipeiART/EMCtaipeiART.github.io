@@ -7,6 +7,7 @@ export default defineConfig({
 		name: "emc-asset",
 		compatibilityDate: "2025-01-01",
 		entrypoint: "src/index.js",
+		domains: ["asset.emc-art.com"],
 		assets: {
 			notFoundHandling: "single-page-application",
 		},

@@ -17,7 +17,7 @@ cd emc-asset && npm install && npm run dev   # = cf dev
 ```bash
 cd emc-asset && npm install && npm run deploy:dry && npm run deploy
 ```
-要綁網域就在 `cloudflare.config.ts` 加 `domains: ["asset.emc-art.com"]`（網域待使用者決定）。
+已綁定 `asset.emc-art.com`（`cloudflare.config.ts` 的 `domains`）。
 
 ## 下一步（待決定）
 1. 取得前端原始碼（zip 內只有編譯檔，要繼續改畫面必須有原始碼，或改為在此重建）。

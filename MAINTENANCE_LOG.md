@@ -5876,3 +5876,6 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 
 ## 2026-12-15 EMC Asset 預覽部署
 - 新增 `.github/workflows/deploy-emc-asset.yml`（`emc-asset/` 有變動推 main 就自動 `cf build` → dry-run → `cf deploy`），先部署到 workers.dev，尚未綁網域。
+
+## 2026-12-15 EMC Asset 綁定網域
+- `emc-asset` 綁定 `asset.emc-art.com`（custom domain），推 main 自動部署。
