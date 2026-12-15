@@ -36,3 +36,16 @@ table th{padding-top:.9rem;padding-bottom:.9rem}
   --color-mint:#e8f6ea;
   --color-mint-strong:#d9f0dd;
 }
+/* 字體：英數字用蘋果系統無襯線（SF），中文接 PingFang／Noto Sans TC */
+:root{
+  --font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue","Segoe UI",Roboto,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  --font-mono:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue","Segoe UI",Roboto,"Noto Sans TC","PingFang TC",sans-serif;
+}
+body,button,input,select,textarea{font-feature-settings:"tnum" 1}
+.font-mono{letter-spacing:.01em;font-size:.9em}
+/* 資產列表：縮圖、選框、操作鈕再縮小 */
+tbody .h-\[60px\].w-\[92px\]{height:42px;width:64px;border-radius:6px}
+tbody .size-\[18px\],thead .size-\[18px\]{width:15px;height:15px;border-width:1.5px;border-radius:3px}
+tbody button.size-9{width:1.9rem;height:1.9rem}
+tbody .size-9 svg{width:16px;height:16px}
+table td .size-2{width:7px;height:7px}
