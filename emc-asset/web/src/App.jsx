@@ -166,13 +166,14 @@ function Assets({ admin, goIntake }) {
 					<>
 					{admin && chk.size > 0 && (<div className="bulkbar"><b>已選 {chk.size} 筆</b><span>批次改為：</span>{Object.entries(STATUS).map(([k, v]) => <button key={k} className="btn" onClick={() => bulk(k)}>{v}</button>)}<button className="btn" onClick={() => setChk(new Set())}>取消選取</button></div>)}
 					<div className="rows">
-						<div className="row head"><label className="ck"><input type="checkbox" checked={allOn} onChange={toggleAll} /></label><span className="sortable namehead" onClick={() => toggleSort("name")}>資產名稱{arrow("name")}</span><span className="sortable" onClick={() => toggleSort("holder")}>保管人／位置{arrow("holder")}</span><span className="sortable" onClick={() => toggleSort("status")}>狀態{arrow("status")}</span><span /></div>
+						<div className="row head"><label className="ck"><input type="checkbox" checked={allOn} onChange={toggleAll} /></label><span className="sortable namehead" onClick={() => toggleSort("name")}>資產名稱{arrow("name")}</span><span className="sortable" onClick={() => toggleSort("category")}>類別{arrow("category")}</span><span className="sortable" onClick={() => toggleSort("holder")}>保管人／位置{arrow("holder")}</span><span className="sortable" onClick={() => toggleSort("status")}>狀態{arrow("status")}</span><span /></div>
 						{data.rows.map((r) => (
 							<div key={r.id} className={"row" + (sel === r.id ? " on" : "")} onClick={() => setSel(r.id)}>
 								<div className="thumbwrap" onClick={(e) => e.stopPropagation()}><label className="ck"><input type="checkbox" checked={chk.has(r.id)} onChange={() => toggle(r.id)} /></label></div>
 								<div className="thumb">{r.image_id ? <img loading="lazy" src={`/api/img/${r.image_id}`} alt="" /> : null}</div>
 								<div className="nm"><b>{r.name}</b><small>{[r.asset_no, r.brand, r.model].filter(Boolean).join("・")}</small></div>
-								<div className="cu">{r.custodian || r.location || "—"}</div>
+								<div className="cu cat" title={r.category}>{r.category || "—"}</div>
+								<div className={"cu" + (r.custodian || r.location ? "" : " none")}>{r.custodian || r.location || "未填"}</div>
 								<span className={"pill " + r.status}>{STATUS[r.status]}</span>
 								{admin ? (
 									<div className="more" onClick={(e) => e.stopPropagation()}>
