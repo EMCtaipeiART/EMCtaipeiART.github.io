@@ -56,6 +56,33 @@ function Login({ onOk }) {
 const EDIT_FIELDS = [["name", "名稱", 1], ["asset_no", "資產編號"], ["category", "類別"], ["brand", "品牌"], ["model", "型號／序號"], ["qty", "數量"], ["vendor", "採購單位"], ["purchase_date", "採購日期"], ["price", "採購金額"], ["warranty", "保固"], ["location", "存放位置"], ["custodian", "保管人"], ["department", "部門"]];
 const pickEdit = (a) => Object.fromEntries([...EDIT_FIELDS.map(([k]) => k), "status", "note"].map((k) => [k, a[k] ?? ""]));
 
+function ImageField({ img, setImg }) {
+	return (
+		<div className="imgedit">
+			{img ? <img className="photo" src={`/api/img/${img}`} alt="" /> : <div className="photo none">尚無圖片</div>}
+			<div className="imgbtns">
+				<label className="btn">{img ? "更換圖片" : "上傳圖片"}<input type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files[0]; if (!f) return; try { setImg(await uploadImage(f)); } catch (x) { alert(x.message); } e.target.value = ""; }} /></label>
+				{img && <button type="button" className="btn" onClick={() => setImg(null)}>移除圖片</button>}
+			</div>
+		</div>
+	);
+}
+
+function SpecField({ rows, setRows }) {
+	return (
+		<div className="specedit">
+			<div className="mlabel0">其他欄位（規格、CPU、RAM、顏色…）</div>
+			{rows.map(([k, v], i) => (
+				<div className="specrow" key={i}>
+					<input placeholder="欄位名稱" value={k} onChange={(e) => setRows(rows.map((x, n) => (n === i ? [e.target.value, x[1]] : x)))} />
+					<input placeholder="內容" value={v} onChange={(e) => setRows(rows.map((x, n) => (n === i ? [x[0], e.target.value] : x)))} />
+					<button type="button" className="x" title="刪除" onClick={() => setRows(rows.filter((_, n) => n !== i))}>✕</button>
+				</div>))}
+			<button type="button" className="btn" onClick={() => setRows([...rows, ["", ""]])}>＋ 新增欄位</button>
+		</div>
+	);
+}
+
 function Detail({ id, admin, onClose, onChanged, startEdit }) {
 	const [d, setD] = useState(null), [edit, setEdit] = useState(null);
 	const load = useCallback(() => api("/assets/" + id).then(setD), [id]);
@@ -72,15 +99,7 @@ function Detail({ id, admin, onClose, onChanged, startEdit }) {
 	return (
 		<aside className="detail">
 			<div className="dhead"><b>資產詳情</b><button className="x" onClick={onClose}>✕</button></div>
-			{edit ? (
-				<div className="imgedit">
-					{edit._img ? <img className="photo" src={`/api/img/${edit._img}`} alt="" /> : <div className="photo none">尚無圖片</div>}
-					<div className="imgbtns">
-						<label className="btn">更換圖片<input type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files[0]; if (!f) return; try { const nid = await uploadImage(f); setEdit((x) => ({ ...x, _img: nid })); } catch (x) { alert(x.message); } e.target.value = ""; }} /></label>
-						{edit._img && <button type="button" className="btn" onClick={() => setEdit({ ...edit, _img: null })}>移除圖片</button>}
-					</div>
-				</div>
-			) : a.image_id && <img className="photo" src={`/api/img/${a.image_id}`} alt="" />}
+			{edit ? <ImageField img={edit._img} setImg={(v) => setEdit((x) => ({ ...x, _img: v }))} /> : a.image_id && <img className="photo" src={`/api/img/${a.image_id}`} alt="" />}
 			<div className="dtitle"><h2>{a.name}</h2><span className={"pill " + a.status}>{STATUS[a.status]}</span></div>
 			{edit ? (
 				<div className="form">
@@ -89,16 +108,7 @@ function Detail({ id, admin, onClose, onChanged, startEdit }) {
 						<label>狀態<select value={edit.status} onChange={(e) => setEdit({ ...edit, status: e.target.value })}>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
 						<label className="span2">備註<textarea rows="3" value={edit.note ?? ""} onChange={(e) => setEdit({ ...edit, note: e.target.value })} /></label>
 					</div>
-					<div className="specedit">
-						<div className="mlabel0">其他欄位（規格、CPU、RAM、顏色…）</div>
-						{edit._spec.map(([k, v], i) => (
-							<div className="specrow" key={i}>
-								<input placeholder="欄位名稱" value={k} onChange={(e) => setEdit({ ...edit, _spec: edit._spec.map((x, n) => (n === i ? [e.target.value, x[1]] : x)) })} />
-								<input placeholder="內容" value={v} onChange={(e) => setEdit({ ...edit, _spec: edit._spec.map((x, n) => (n === i ? [x[0], e.target.value] : x)) })} />
-								<button type="button" className="x" title="刪除" onClick={() => setEdit({ ...edit, _spec: edit._spec.filter((_, n) => n !== i) })}>✕</button>
-							</div>))}
-						<button type="button" className="btn" onClick={() => setEdit({ ...edit, _spec: [...edit._spec, ["", ""]] })}>＋ 新增欄位</button>
-					</div>
+					<SpecField rows={edit._spec} setRows={(v) => setEdit({ ...edit, _spec: v })} />
 					<div><button className="btn primary" onClick={save}>儲存</button> <button className="btn" onClick={() => setEdit(null)}>取消</button></div>
 				</div>
 			) : (<>
@@ -184,11 +194,11 @@ function Assets({ admin, goIntake }) {
 }
 
 function Intake({ done }) {
-	const [f, setF] = useState({ status: "in_stock" }), [err, setErr] = useState(""), [busy, setBusy] = useState(false);
+	const [f, setF] = useState({ status: "in_stock" }), [err, setErr] = useState(""), [busy, setBusy] = useState(false), [img, setImg] = useState(null), [spec, setSpec] = useState([]);
 	const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 	async function save(e) {
 		e.preventDefault(); setErr(""); setBusy(true);
-		try { await api("/assets", { method: "POST", body: JSON.stringify(f) }); done(); } catch (x) { setErr(x.message); }
+		try { await api("/assets", { method: "POST", body: JSON.stringify({ ...f, image_id: img, spec: Object.fromEntries(spec.filter(([k]) => k.trim())) }) }); done(); } catch (x) { setErr(x.message); }
 		setBusy(false);
 	}
 	const fields = [["name", "資產名稱 *"], ["asset_no", "資產編號"], ["category", "類別（例：電腦設備）"], ["brand", "品牌"], ["model", "型號／序號"], ["qty", "數量"], ["vendor", "採購單位"], ["purchase_date", "採購日期（YYYY-MM-DD）"], ["price", "採購金額"], ["warranty", "保固"], ["location", "存放位置"], ["custodian", "保管人"], ["department", "部門"]];
@@ -198,6 +208,8 @@ function Intake({ done }) {
 			<div className="grid2">{fields.map(([k, l]) => <label key={k}>{l}<input value={f[k] || ""} onChange={set(k)} /></label>)}
 				<label>狀態<select value={f.status} onChange={set("status")}>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label></div>
 			<label className="full">備註<textarea rows="3" value={f.note || ""} onChange={set("note")} /></label>
+			<ImageField img={img} setImg={setImg} />
+			<SpecField rows={spec} setRows={setSpec} />
 			{err && <div className="err">{err}</div>}
 			<button className="btn primary" disabled={busy}>{busy ? "儲存中…" : "完成入庫"}</button>
 		</form>

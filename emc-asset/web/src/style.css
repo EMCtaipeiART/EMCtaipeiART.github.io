@@ -117,3 +117,4 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--brand);cursor:poi
 .imgbtns{display:flex;gap:8px;margin:8px 0 4px}.imgbtns .btn{cursor:pointer}
 .specedit{display:flex;flex-direction:column;gap:6px;margin:4px 0 12px}.mlabel0{font-size:12px;color:var(--muted)}
 .specrow{display:grid;grid-template-columns:110px 1fr 22px;gap:6px;align-items:center}.specrow input{width:100%}
+.page .imgedit{max-width:340px;margin:6px 0 12px}.page .specedit{max-width:520px}

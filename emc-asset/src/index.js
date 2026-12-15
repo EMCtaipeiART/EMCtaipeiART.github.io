@@ -95,8 +95,12 @@ export default {
 			const key = no ? `${clip(b.category, 60) || "手動"}|${no}` : `手動#${crypto.randomUUID()}`;
 			if (no && (await DB.prepare("SELECT 1 FROM assets WHERE key=?").bind(key).first())) return json({ error: "此類別已有相同編號" }, 409);
 			const st = STATUSES.includes(b.status) ? b.status : "in_stock";
-			const ins = await DB.prepare("INSERT INTO assets(key,asset_no,category,name,brand,model,qty,vendor,purchase_date,price,warranty,location,custodian,department,status,note,source) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'手動入庫')")
-				.bind(key, no, clip(b.category, 60) || "手動", clip(b.name, 200), clip(b.brand), clip(b.model), clip(b.qty, 40), clip(b.vendor), clip(b.purchase_date, 20), clip(b.price, 40), clip(b.warranty), clip(b.location), clip(b.custodian), clip(b.department), st, clip(b.note, 2000)).run();
+			const spEntries = b.spec && typeof b.spec === "object" ? Object.entries(b.spec).filter(([k, v]) => String(k).trim() && v != null && String(v).trim() !== "").slice(0, 40) : [];
+			const spec = spEntries.length ? JSON.stringify(Object.fromEntries(spEntries.map(([k, v]) => [String(k).trim().slice(0, 40), String(v).slice(0, 300)]))) : null;
+			let img = b.image_id == null ? null : +b.image_id;
+			if (img !== null && !(Number.isInteger(img) && (await DB.prepare("SELECT 1 FROM images WHERE id=?").bind(img).first()))) return json({ error: "圖片不存在" }, 400);
+			const ins = await DB.prepare("INSERT INTO assets(key,asset_no,category,name,brand,model,qty,vendor,purchase_date,price,warranty,location,custodian,department,status,note,spec,image_id,source) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'手動入庫')")
+				.bind(key, no, clip(b.category, 60) || "手動", clip(b.name, 200), clip(b.brand), clip(b.model), clip(b.qty, 40), clip(b.vendor), clip(b.purchase_date, 20), clip(b.price, 40), clip(b.warranty), clip(b.location), clip(b.custodian), clip(b.department), st, clip(b.note, 2000), spec, img).run();
 			await DB.prepare("INSERT INTO events(asset_id,action,detail,actor) VALUES(?,?,?,?)").bind(ins.meta.last_row_id, "create", "手動入庫", sess.name).run();
 			return json({ id: ins.meta.last_row_id });
 		}
