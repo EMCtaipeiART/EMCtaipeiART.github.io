@@ -1,28 +1,9 @@
 import { useEffect, useState, useCallback } from "react";
 import { api, STATUS } from "./api.js";
 import { downloadXlsx } from "./sheetio.js";
-import { Combo, DateField, Chips, plusDays } from "./Fields.jsx";
+import { Combo, DateField, Chips, plusDays, Pick } from "./Fields.jsx";
 
 const today = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
-
-export function Pick({ pick, setPick }) {
-	const [q, setQ] = useState(""), [rows, setRows] = useState(null), [busy, setBusy] = useState(false);
-	useEffect(() => {
-		if (!q.trim()) { setRows(null); setBusy(false); return; }
-		setBusy(true);
-		const t = setTimeout(() => api("/assets?size=8&q=" + encodeURIComponent(q)).then((d) => setRows(d.rows)).finally(() => setBusy(false)), 250);
-		return () => clearTimeout(t);
-	}, [q]);
-	if (pick) return <div className="pickd"><b>{pick.name}</b><small>{[pick.asset_no, pick.brand].filter(Boolean).join("・")}</small><a onClick={() => setPick(null)}>更換</a></div>;
-	return (<div>
-		<input className="wide" placeholder="輸入資產名稱、編號或品牌搜尋" value={q} onChange={(e) => setQ(e.target.value)} />
-		{q.trim() && busy && <div className="empty2">搜尋中…</div>}
-		{q.trim() && !busy && rows && !rows.length && <div className="empty2">查無「{q.trim()}」相關資產，請換個關鍵字（可輸入名稱、編號、品牌、保管人）。</div>}
-		{rows && rows.length > 0 && <div className="rows pick">{rows.map((r) => (
-			<div key={r.id} className="row" onClick={() => { setPick(r); setQ(""); }} style={{ gridTemplateColumns: "1fr 120px 70px" }}>
-				<div className="nm"><b>{r.name}</b><small>{[r.asset_no, r.brand, r.category].filter(Boolean).join("・")}</small></div><div className="cu">{r.custodian || r.location || "—"}</div><span className={"pill " + r.status}>{STATUS[r.status]}</span></div>))}</div>}
-	</div>);
-}
 
 function useOpt() {
 	const [o, setO] = useState({});

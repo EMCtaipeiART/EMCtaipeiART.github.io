@@ -74,11 +74,13 @@ export default {
 			const sk = SORTS[url.searchParams.get("sort")], dir = url.searchParams.get("dir") === "desc" ? "DESC" : "ASC";
 			const order = sk ? `${sk} ${dir}, id` : "category, id";
 			const where = w.length ? "WHERE " + w.join(" AND ") : "";
-			const rows = await DB.prepare(`SELECT id,asset_no,category,name,brand,model,qty,location,custodian,status,image_id FROM assets ${where} ORDER BY ${order} LIMIT ${size} OFFSET ${(page - 1) * size}`).bind(...a).all();
-			const total = await DB.prepare(`SELECT COUNT(*) n FROM assets ${where}`).bind(...a).first();
-			const cats = await DB.prepare("SELECT category, COUNT(*) n FROM assets GROUP BY category ORDER BY category").all();
-			const sts = await DB.prepare("SELECT status, COUNT(*) n FROM assets GROUP BY status").all();
-			return json({ rows: rows.results, total: total.n, categories: cats.results, statuses: sts.results });
+			const [rows, total, cats, sts] = await DB.batch([
+				DB.prepare(`SELECT id,asset_no,category,name,brand,model,qty,location,custodian,status,image_id FROM assets ${where} ORDER BY ${order} LIMIT ${size} OFFSET ${(page - 1) * size}`).bind(...a),
+				DB.prepare(`SELECT COUNT(*) n FROM assets ${where}`).bind(...a),
+				DB.prepare("SELECT category, COUNT(*) n FROM assets GROUP BY category ORDER BY category"),
+				DB.prepare("SELECT status, COUNT(*) n FROM assets GROUP BY status"),
+			]);
+			return json({ rows: rows.results, total: total.results[0].n, categories: cats.results, statuses: sts.results });
 		}
 
 
@@ -191,10 +193,24 @@ export default {
 			}
 		}
 		if ((m = /^\/api\/img\/(\d+)$/.exec(p))) {
-			const r = await DB.prepare("SELECT mime,data FROM images WHERE id=?").bind(+m[1]).first();
+			const wantThumb = url.searchParams.get("t") === "1";
+			const r = await DB.prepare(wantThumb ? "SELECT mime, COALESCE(thumb, data) AS data FROM images WHERE id=?" : "SELECT mime,data FROM images WHERE id=?").bind(+m[1]).first();
 			if (!r) return new Response("not found", { status: 404 });
 			const bytes = r.data instanceof ArrayBuffer ? new Uint8Array(r.data) : Uint8Array.from(r.data);
-			return new Response(bytes, { headers: { "content-type": r.mime, "cache-control": "private, max-age=86400" } });
+			return new Response(bytes, { headers: { "content-type": r.mime, "cache-control": "private, max-age=31536000, immutable" } });
+		}
+		if (p === "/api/thumbs" && req.method === "GET") {
+			if (!admin) return json({ error: "需要管理權限" }, 403);
+			const r = await DB.prepare("SELECT id FROM images WHERE thumb IS NULL ORDER BY id LIMIT 40").all();
+			const left = await DB.prepare("SELECT COUNT(*) n FROM images WHERE thumb IS NULL").first();
+			return json({ ids: r.results.map((x) => x.id), left: left.n });
+		}
+		if ((m = /^\/api\/thumb\/(\d+)$/.exec(p)) && req.method === "PUT") {
+			if (!admin) return json({ error: "需要管理權限" }, 403);
+			const buf = await req.arrayBuffer();
+			if (!buf.byteLength || buf.byteLength > 80e3) return json({ error: "縮圖不合規格" }, 400);
+			await DB.prepare("UPDATE images SET thumb=? WHERE id=?").bind(buf, +m[1]).run();
+			return json({ ok: true });
 		}
 		if (p === "/api/import/image" && req.method === "POST") {
 			if (!admin) return json({ error: "需要管理權限" }, 403);
@@ -333,16 +349,17 @@ export default {
 				one("SELECT COUNT(*) n FROM records WHERE kind='disposal' AND status='open'"),
 				one("SELECT COUNT(*) n FROM records WHERE kind='audit' AND status='open'"),
 			]);
-			const sts = await DB.prepare("SELECT status, COUNT(*) n FROM assets GROUP BY status").all();
-			const cats = await DB.prepare("SELECT category, COUNT(*) n FROM assets GROUP BY category ORDER BY n DESC").all();
-			const recent = await DB.prepare("SELECT e.action,e.detail,e.actor,e.at,s.name FROM events e LEFT JOIN assets s ON s.id=e.asset_id WHERE e.action!='import' ORDER BY e.id DESC LIMIT 12").all();
-			// 批次匯入合併成一筆（依分鐘）
-			const imp = await DB.prepare("SELECT substr(at,1,16) m, COUNT(*) n, MAX(at) at, MAX(actor) actor FROM events WHERE action='import' GROUP BY m ORDER BY m DESC LIMIT 3").all();
-			const merged = [...recent.results, ...imp.results.map((x) => ({ action: "import", name: `批次匯入 ${x.n} 筆`, detail: null, actor: x.actor, at: x.at }))].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 12);
 			const GD = "warranty GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'";
-			const wsoon = await one(`SELECT COUNT(*) n FROM assets WHERE status!='disposed' AND ${GD} AND warranty>=date('now','+8 hours') AND warranty<=date('now','+8 hours','+60 days')`);
-			const wexp = await one(`SELECT COUNT(*) n FROM assets WHERE status!='disposed' AND ${GD} AND warranty<date('now','+8 hours')`);
-			const val = await DB.prepare("SELECT COUNT(*) n, SUM(CAST(REPLACE(price,',','') AS REAL)) s FROM assets WHERE status!='disposed' AND price GLOB '[0-9]*'").first();
+			const [sts, cats, recent, imp, wsoon, wexp, val] = await Promise.all([
+				DB.prepare("SELECT status, COUNT(*) n FROM assets GROUP BY status").all(),
+				DB.prepare("SELECT category, COUNT(*) n FROM assets GROUP BY category ORDER BY n DESC").all(),
+				DB.prepare("SELECT e.action,e.detail,e.actor,e.at,s.name FROM events e LEFT JOIN assets s ON s.id=e.asset_id WHERE e.action!='import' ORDER BY e.id DESC LIMIT 12").all(),
+				DB.prepare("SELECT substr(at,1,16) m, COUNT(*) n, MAX(at) at, MAX(actor) actor FROM events WHERE action='import' GROUP BY m ORDER BY m DESC LIMIT 3").all(),
+				one(`SELECT COUNT(*) n FROM assets WHERE status!='disposed' AND ${GD} AND warranty>=date('now','+8 hours') AND warranty<=date('now','+8 hours','+60 days')`),
+				one(`SELECT COUNT(*) n FROM assets WHERE status!='disposed' AND ${GD} AND warranty<date('now','+8 hours')`),
+				DB.prepare("SELECT COUNT(*) n, SUM(CAST(REPLACE(price,',','') AS REAL)) s FROM assets WHERE status!='disposed' AND price GLOB '[0-9]*'").first(),
+			]);
+			const merged = [...recent.results, ...imp.results.map((x) => ({ action: "import", name: `批次匯入 ${x.n} 筆`, detail: null, actor: x.actor, at: x.at }))].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 12);
 			return json({ warrantySoon: wsoon, warrantyExpired: wexp, valueSum: val.s || 0, valueCount: val.n, total, loans, overdue, repairs, disposals: disp, audits, statuses: sts.results, categories: cats.results, recent: merged });
 		}
 		if (p === "/api/export.csv" && req.method === "GET") {

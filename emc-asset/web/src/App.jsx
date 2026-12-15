@@ -1,11 +1,12 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, lazy, Suspense } from "react";
 import { api, STATUS } from "./api.js";
-import Import from "./Import.jsx";
-import { uploadImage } from "./img.js";
-import { downloadXlsx } from "./sheetio.js";
-import QRCode from "qrcode";
+const Import = lazy(() => import("./Import.jsx"));
+import { uploadImage, backfillThumbs } from "./img.js";
 import { Combo, DateField, isDate, isNum, addDays } from "./Fields.jsx";
-import { Pick, Loans, Repairs, Disposals, Audits, Overview, Reports, Settings } from "./Stages.jsx";
+import { Pick } from "./Fields.jsx";
+const L = (n) => lazy(() => import("./Stages.jsx").then((m) => ({ default: m[n] })));
+const Loans = L("Loans"), Repairs = L("Repairs"), Disposals = L("Disposals"), Audits = L("Audits"), Overview = L("Overview"), Reports = L("Reports"), Settings = L("Settings");
+const downloadXlsx = () => import("./sheetio.js").then((m) => m.downloadXlsx());
 
 
 const I = (d) => (p) => (<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden {...p}>{d}</svg>);
@@ -100,7 +101,7 @@ function SpecField({ rows, setRows }) {
 function Qr({ id, name, no }) {
 	const [url, setUrl] = useState("");
 	const link = `${location.origin}/#/asset/${id}`;
-	useEffect(() => { QRCode.toDataURL(link, { margin: 1, width: 220 }).then(setUrl); }, [link]);
+	useEffect(() => { import("qrcode").then((m) => m.default.toDataURL(link, { margin: 1, width: 220 })).then(setUrl); }, [link]);
 	function print() {
 		const w = window.open("", "_blank", "width=420,height=520");
 		if (!w) return;
@@ -173,6 +174,7 @@ function Assets({ admin, goIntake, goImport, initialSel }) {
 	}, [q, cat, st, page, sort]);
 	useEffect(() => { const t = setTimeout(load, 200); return () => clearTimeout(t); }, [load]);
 	useEffect(() => { if (initialSel) setSel(initialSel); }, [initialSel]);
+	useEffect(() => { history.replaceState(null, "", "#/assets" + (sel ? "/" + sel : "")); }, [sel]);
 	const pages = Math.max(1, Math.ceil(data.total / 50));
 	const cnt = (k) => data.statuses.find((x) => x.status === k)?.n ?? 0;
 	const tabs = [["", "全部資產", all], ["in_use", "使用中", cnt("in_use")], ["in_stock", "在庫", cnt("in_stock")], ["repair", "維修中", cnt("repair")], ["disposed", "已報廢", cnt("disposed")]];
@@ -197,7 +199,7 @@ function Assets({ admin, goIntake, goImport, initialSel }) {
 						{data.rows.map((r) => (
 							<div key={r.id} className={"row" + (sel === r.id ? " on" : "")} onClick={() => setSel(r.id)}>
 								<div className="thumbwrap" onClick={(e) => e.stopPropagation()}><label className="ck"><input type="checkbox" checked={chk.has(r.id)} onChange={() => toggle(r.id)} /></label></div>
-								<div className="thumb">{r.image_id ? <img loading="lazy" src={`/api/img/${r.image_id}`} alt="" /> : null}</div>
+								<div className="thumb">{r.image_id ? <img loading="lazy" decoding="async" src={`/api/img/${r.image_id}?t=1`} alt="" /> : null}</div>
 								<div className="nm"><b>{r.name}</b><small>{[r.asset_no, r.brand, r.model].filter(Boolean).join("・")}</small></div>
 								<div className="cu cat" title={r.category}>{r.category || "—"}</div>
 								<div className={"cu" + (r.custodian || r.location ? "" : " none")}>{r.custodian || r.location || "未填"}</div>
@@ -220,7 +222,7 @@ function Assets({ admin, goIntake, goImport, initialSel }) {
 					<div className="cards">
 						{data.rows.map((r) => (
 							<div key={r.id} className={"card" + (sel === r.id ? " on" : "")} onClick={() => setSel(r.id)}>
-								<div className="cimg">{r.image_id ? <img loading="lazy" src={`/api/img/${r.image_id}`} alt="" /> : null}</div>
+								<div className="cimg">{r.image_id ? <img loading="lazy" decoding="async" src={`/api/img/${r.image_id}?t=1`} alt="" /> : null}</div>
 								<b>{r.name}</b><small>{[r.asset_no, r.brand].filter(Boolean).join("・") || "—"}</small>
 								<span className={"pill " + r.status}>{STATUS[r.status]}</span>
 							</div>))}
@@ -319,18 +321,23 @@ function Custody() {
 	);
 }
 
+function Splash() {
+	return <div className="splash"><img src="/favicon.svg" width="48" alt="" /><div className="spin" /><small>載入中…</small></div>;
+}
+
 function Soon({ name }) {
 	return <div className="page"><h1>{name}</h1><p className="muted">尚未開放，規劃中。</p></div>;
 }
 
 export default function App() {
-	const parse = () => { const h = location.hash.replace(/^#\/?/, "").split("/"); return h[0] === "asset" && +h[1] ? { tab: "assets", asset: +h[1] } : { tab: h[0] || "assets", asset: null }; };
+	const parse = () => { const h = location.hash.replace(/^#\/?/, "").split("/"); return (h[0] === "asset" || h[0] === "assets") && +h[1] ? { tab: "assets", asset: +h[1] } : { tab: h[0] === "asset" ? "assets" : h[0] || "assets", asset: null }; };
 	const [me, setMe] = useState(undefined), [route, setRoute] = useState(parse);
 	useEffect(() => { const f = () => setRoute(parse()); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
 	const tab = route.tab, setTab = (t) => { location.hash = "/" + t; };
 	const refresh = () => api("/me").then(setMe).catch(() => setMe(null));
 	useEffect(() => { refresh(); }, []);
-	if (me === undefined) return <div className="login muted">載入中…</div>;
+	useEffect(() => { if (me?.role === "admin") setTimeout(backfillThumbs, 3000); }, [me && me.role]);
+	if (me === undefined) return <Splash />;
 	if (!me) return <Login onOk={refresh} />;
 	const admin = me.role === "admin";
 	return (
@@ -344,7 +351,7 @@ export default function App() {
 				<div className="grow" />
 				<div className="me">{me.name}<small>{admin ? "管理" : "檢視"}</small><a onClick={async () => { await api("/logout"); setMe(null); }}>登出</a></div>
 			</nav>
-			<main>
+			<main><Suspense fallback={<div className="page"><div className="spin" style={{ margin: "40px auto" }} /></div>}>
 				{tab === "assets" && <Assets admin={admin} goIntake={() => setTab("intake")} goImport={() => setTab("import")} initialSel={route.asset} />}
 				{tab === "import" && admin && <Import />}
 				{tab === "intake" && (admin ? <Intake done={() => setTab("assets")} /> : <Soon name="資產入庫（僅管理部）" />)}
@@ -356,7 +363,7 @@ export default function App() {
 				{tab === "disposals" && <Disposals admin={admin} />}
 				{tab === "reports" && <Reports />}
 				{tab === "settings" && <Settings admin={admin} me={me} />}
-			</main>
+			</Suspense></main>
 		</div>
 	);
 }

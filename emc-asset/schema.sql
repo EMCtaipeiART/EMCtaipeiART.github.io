@@ -2,6 +2,7 @@ CREATE TABLE IF NOT EXISTS images (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   mime TEXT NOT NULL,
   data BLOB NOT NULL,
+  thumb BLOB,                        -- 列表用縮圖（200px）
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE TABLE IF NOT EXISTS assets (
@@ -56,3 +57,4 @@ CREATE TABLE IF NOT EXISTS records (
 CREATE INDEX IF NOT EXISTS idx_rec_kind ON records(kind, status);
 CREATE INDEX IF NOT EXISTS idx_rec_asset ON records(asset_id);
 CREATE INDEX IF NOT EXISTS idx_rec_ref ON records(ref);
+CREATE INDEX IF NOT EXISTS idx_assets_image ON assets(image_id);
