@@ -160,3 +160,5 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--brand);cursor:poi
 .row{grid-template-columns:26px 64px minmax(0,1fr) 130px 140px 70px 32px}
 .cu.cat{color:var(--muted);font-size:12px}.cu.none{color:#b4bcc3}
 @media(max-width:800px){.row{grid-template-columns:26px 48px 1fr 64px 28px}.row>.cu,.row.head>span:nth-child(3),.row.head>span:nth-child(4){display:none}.namehead{grid-column:2 / 3}}
+.detail .edit .grid2,.detail .edit .grid2{grid-template-columns:1fr 1fr}.detail .grid2 .full{grid-column:1/-1}.detail .grid2{align-items:start}.detail .comborow .btn{padding:0 8px}
+.detail .edit .grid2,.detail .grid2{grid-template-columns:minmax(0,1fr)}.detail .edit label,.detail .grid2>*{min-width:0}
