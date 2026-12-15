@@ -7,7 +7,7 @@
   const MAIL={sent:'已寄出',failed:'寄送失敗','no-email':'無信箱',skipped:'未設定寄信','':'—'};
   const badge=([t,c])=>`<span class="badge ${c==='green'?'':c}">${t}</span>`;
   async function load(){
-    if(!token()){$('view').innerHTML='<div class="gate"><h2>請先登入設計需求系統（需要管理者權限）</h2><a class="btn pri" href="../">前往登入</a></div>';return}
+    if(!token()){$('view').innerHTML='<div class="gate"><h2>請先登入（需要管理者權限）</h2><div id="gBtn" style="display:flex;justify-content:center;margin-top:12px"></div></div>';AU.googleLogin($('gBtn'),load);return}
     try{d=await api('auctionAdminList');if(tab==='users')users=await api('auctionUserList');if(tab==='report'&&!report)report=await api('auctionReport',{});render()}catch(e){$('view').innerHTML=`<div class="gate"><h2>${esc(e.message)}</h2></div>`}
   }
   const field=(k,label,v,type='text',extra='')=>`<label>${label}<input name="${k}" type="${type}" value="${esc(v??'')}" ${extra}></label>`;
