@@ -288,7 +288,8 @@ function Custody() {
 	useEffect(() => { api("/options").then(setOpt).catch(() => {}); }, []);
 	const [pick, setPick] = useState(null), [who, setWho] = useState(""), [dep, setDep] = useState(""), [msg, setMsg] = useState(""), [info, setInfo] = useState(null), [openH, setOpenH] = useState(null), [hAssets, setHAssets] = useState(null);
 	const toggleH = (n) => { if (openH === n) { setOpenH(null); return; } setOpenH(n); setHAssets(null); api("/custody/assets?who=" + encodeURIComponent(n)).then((d) => setHAssets(d.rows)).catch(() => setHAssets([])); };
-	const goAsset = (id) => { location.hash = "#/assets/" + id; };
+	const [view, setView] = useState(null);
+	const goAsset = (id) => setView(id);
 	const loadInfo = () => api("/custody").then(setInfo).catch(() => {});
 	useEffect(() => { loadInfo(); }, []);
 	async function act(kind) {
@@ -307,13 +308,14 @@ function Custody() {
 				<div><button className="btn primary" onClick={() => act("issue")}>登記領用</button> <button className="btn" onClick={() => act("return")}>登記歸還</button></div>
 			</div>)}
 			{msg && <p className="ok">{msg}</p>}
+			{view && <div className="drawer"><div className="drawer-bg" onClick={() => setView(null)} /><div className="drawer-panel"><button className="btn drawer-back" onClick={() => setView(null)}>← 返回領用與歸還</button><Detail id={view} admin onClose={() => setView(null)} onChanged={loadInfo} key={view} /></div></div>}
 			<h2 className="sec">目前各保管人持有的資產{info ? `（${info.holders.length} 人）` : ""}</h2>
 			{!info ? <p className="muted">載入中…</p> : !info.holders.length ? <p className="empty2">目前沒有登記保管人的資產。</p> :
 				<div className="rows tbl">{info.holders.map((h) => (
 					<div key={h.custodian}>
 					<div className="row clickable" style={{ gridTemplateColumns: "150px 60px minmax(0,1fr) 24px", cursor: "pointer" }} onClick={() => toggleH(h.custodian)}>
 						<span className="nm"><b>{h.custodian}</b>{h.department && <small>{h.department}</small>}</span><span>{h.n} 件</span>
-						<span className="muted">{h.names.join("、")}{h.n > h.names.length ? " …" : ""}</span><span className="muted">{openH === h.custodian ? "▲" : "▼"}</span></div>
+						<span className="muted">{h.names.join("、")}{h.n > h.names.length ? " …" : ""}</span><svg className={"hchev" + (openH === h.custodian ? " open" : "")} viewBox="0 0 10 10" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M2 3.5L5 6.8 8 3.5" /></svg></div>
 					{openH === h.custodian && <div className="holderlist">{!hAssets ? <small className="muted">載入中…</small> : hAssets.map((a) => (
 						<div key={a.id} className="hitem" onClick={() => goAsset(a.id)}><div className="thumb">{a.image_id ? <img loading="lazy" src={`/api/img/${a.image_id}?t=1`} alt="" /> : null}</div>
 							<span className="nm"><b>{a.name}</b><small>{[a.asset_no, a.category, a.location].filter(Boolean).join("・")}</small></span><span className="pill">{STATUS[a.status] || a.status}</span></div>))}</div>}
