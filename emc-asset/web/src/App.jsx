@@ -177,7 +177,7 @@ function Assets({ admin, goIntake, goImport, initialSel }) {
 	useEffect(() => { history.replaceState(null, "", "#/assets" + (sel ? "/" + sel : "")); }, [sel]);
 	const pages = Math.max(1, Math.ceil(data.total / 50));
 	const cnt = (k) => data.statuses.find((x) => x.status === k)?.n ?? 0;
-	const tabs = [["", "全部資產", all], ["in_use", "使用中", cnt("in_use")], ["in_stock", "在庫", cnt("in_stock")], ["repair", "維修中", cnt("repair")], ["disposed", "已報廢", cnt("disposed")]];
+	const tabs = [["", "全部資產", ready ? all : "…"], ["in_use", "使用中", ready ? cnt("in_use") : "…"], ["in_stock", "在庫", ready ? cnt("in_stock") : "…"], ["repair", "維修中", ready ? cnt("repair") : "…"], ["disposed", "已報廢", ready ? cnt("disposed") : "…"]];
 	return (
 		<div className={"split" + (sel ? " open" : "")}>
 			<section className="list">

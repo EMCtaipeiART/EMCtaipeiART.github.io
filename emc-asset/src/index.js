@@ -32,6 +32,8 @@ const STATUSES = ["in_use", "in_stock", "repair", "disposed"];
 const FIELDS = ["asset_no", "category", "name", "brand", "model", "qty", "vendor", "purchase_date", "price", "warranty", "location", "custodian", "department", "status", "note"];
 // 匯入的分頁名稱 → 正式類別（新增分頁時沿用原名）
 const CATEGORY_MAP = { "相機、攝影器材": "攝影器材", "攝影器材與直播設備清單": "攝影器材", "燈具器材": "燈光器材", "對講機器材": "對講與收音器材", "電腦清單": "電腦設備", "桌機、筆電": "電腦設備", "電腦螢幕": "電腦設備", "已報廢_桌機、筆電": "電腦設備", "辦公室器材清單": "辦公設備", "承揚辦公室": "辦公設備", "活動道具清單": "活動道具", "器材": "器材設備（待分類）", "器材與設備清單": "器材設備（待分類）", "設備": "器材設備（待分類）" };
+const NAME_CAT = [[/路由|交換器|switch|AP |無線基地|網路|NAS|防火牆/i, "網路設備"], [/線|轉接|延長線|充電|電源|轉換|讀卡|記憶卡|隨身碟|硬碟|支架|腳架|背帶/i, "線材與配件"], [/投影|電視|喇叭|音響|麥克風|螢幕|會議|視訊|HDMI/i, "視聽與會議設備"], [/冰箱|微波|烤箱|咖啡|飲水|電鍋|吸塵|風扇|暖氣|冷氣|除濕|熱水壺/, "家電與生活設備"], [/燈/, "燈光器材"], [/相機|鏡頭|攝影|GoPro|空拍/i, "攝影器材"], [/筆電|電腦|主機|平板|iPad|鍵盤|滑鼠/i, "電腦設備"]];
+const refineCat = (cat, name) => { if (cat !== "器材設備（待分類）") return cat; const h = NAME_CAT.find(([re]) => re.test(name || "")); return h ? h[1] : cat; };
 const normCat = (c) => (c && CATEGORY_MAP[String(c).trim()]) || c;
 const defaultStatus = (custodian, category) => (custodian && String(custodian).trim()) || category === "辦公設備" ? "in_use" : "in_stock";
 const SN = { in_use: "使用中", in_stock: "在庫", repair: "維修中", disposed: "已報廢" };
@@ -229,7 +231,7 @@ export default {
 				if (!r.key || !r.name) continue;
 				const ex = await DB.prepare("SELECT id,image_id FROM assets WHERE key=?").bind(r.key).first();
 				const vals = FIELDS.map((f) => clip(r[f], f === "note" ? 2000 : 500));
-				vals[FIELDS.indexOf("category")] = normCat(vals[FIELDS.indexOf("category")]);
+				vals[FIELDS.indexOf("category")] = refineCat(normCat(vals[FIELDS.indexOf("category")]), vals[FIELDS.indexOf("name")]);
 				if (!STATUSES.includes(vals[FIELDS.indexOf("status")]) || (!ex && vals[FIELDS.indexOf("status")] === "in_use" && !r.statusExplicit)) vals[FIELDS.indexOf("status")] = defaultStatus(vals[FIELDS.indexOf("custodian")], vals[FIELDS.indexOf("category")]);
 				const spec = r.spec && Object.keys(r.spec).length ? JSON.stringify(r.spec).slice(0, 4000) : null;
 				if (ex) {
