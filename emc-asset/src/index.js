@@ -64,14 +64,29 @@ export default {
 			if (q) { w.push("(name LIKE ?1 OR asset_no LIKE ?1 OR brand LIKE ?1 OR model LIKE ?1 OR custodian LIKE ?1 OR location LIKE ?1)"); a.push(`%${q}%`); }
 			if (cat) { w.push(`category = ?${a.length + 1}`); a.push(cat); }
 			if (st) { w.push(`status = ?${a.length + 1}`); a.push(st); }
+			const SORTS = { name: "name", holder: "COALESCE(custodian, location, '')", status: "status", category: "category" };
+			const sk = SORTS[url.searchParams.get("sort")], dir = url.searchParams.get("dir") === "desc" ? "DESC" : "ASC";
+			const order = sk ? `${sk} ${dir}, id` : "category, id";
 			const where = w.length ? "WHERE " + w.join(" AND ") : "";
-			const rows = await DB.prepare(`SELECT id,asset_no,category,name,brand,model,qty,location,custodian,status,image_id FROM assets ${where} ORDER BY category, id LIMIT ${size} OFFSET ${(page - 1) * size}`).bind(...a).all();
+			const rows = await DB.prepare(`SELECT id,asset_no,category,name,brand,model,qty,location,custodian,status,image_id FROM assets ${where} ORDER BY ${order} LIMIT ${size} OFFSET ${(page - 1) * size}`).bind(...a).all();
 			const total = await DB.prepare(`SELECT COUNT(*) n FROM assets ${where}`).bind(...a).first();
 			const cats = await DB.prepare("SELECT category, COUNT(*) n FROM assets GROUP BY category ORDER BY category").all();
 			const sts = await DB.prepare("SELECT status, COUNT(*) n FROM assets GROUP BY status").all();
 			return json({ rows: rows.results, total: total.n, categories: cats.results, statuses: sts.results });
 		}
 
+
+		if (p === "/api/assets/bulk" && req.method === "POST") {
+			if (!admin) return json({ error: "需要管理權限" }, 403);
+			const { ids, status } = await req.json().catch(() => ({}));
+			if (!Array.isArray(ids) || !ids.length || ids.length > 200 || !STATUSES.includes(status)) return json({ error: "參數不正確" }, 400);
+			const clean = ids.map(Number).filter((n) => Number.isInteger(n) && n > 0);
+			await DB.batch(clean.flatMap((id) => [
+				DB.prepare("UPDATE assets SET status=?,updated_at=datetime('now') WHERE id=?").bind(status, id),
+				DB.prepare("INSERT INTO events(asset_id,action,detail,actor) VALUES(?,?,?,?)").bind(id, "edit", `status=${status}（批次）`, sess.name),
+			]));
+			return json({ ok: true, n: clean.length });
+		}
 		if (p === "/api/assets" && req.method === "POST") {
 			if (!admin) return json({ error: "需要管理權限" }, 403);
 			const b = await req.json().catch(() => ({}));

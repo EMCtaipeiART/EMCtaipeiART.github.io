@@ -90,3 +90,12 @@ input[type=checkbox]{height:auto}textarea{min-height:34px}
 .menu a{padding:6px 10px;border-radius:6px;cursor:pointer;font-size:12.5px}.menu a:hover{background:var(--mint)}
 .mlabel{font-size:11px;color:var(--muted);padding:6px 10px 2px}
 @media(max-width:800px){.row{grid-template-columns:48px 1fr 64px 28px}}
+
+/* 多選框與排序 */
+.row{grid-template-columns:26px 64px minmax(0,1fr) 150px 70px 32px}
+@media(max-width:800px){.row{grid-template-columns:26px 48px 1fr 64px 28px}}
+.ck{display:flex;align-items:center;justify-content:center;cursor:pointer}
+input[type=checkbox]{width:15px;height:15px;accent-color:var(--brand);cursor:pointer;padding:0}
+.thumbwrap{display:flex}
+.sortable{cursor:pointer;user-select:none}.sortable:hover{color:var(--brand)}
+.bulkbar{display:flex;align-items:center;gap:8px;background:var(--mint);border:1px solid #bfe9d0;border-radius:10px;padding:6px 12px;margin-bottom:8px;font-size:12.5px;flex-wrap:wrap}

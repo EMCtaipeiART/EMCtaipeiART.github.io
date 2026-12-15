@@ -78,13 +78,20 @@ function Detail({ id, admin, onClose, onChanged, startEdit }) {
 
 function Assets({ admin, goIntake }) {
 	const [q, setQ] = useState(""), [cat, setCat] = useState(""), [st, setSt] = useState(""), [page, setPage] = useState(1), [view, setView] = useState("list");
-	const [data, setData] = useState({ rows: [], total: 0, categories: [], statuses: [] }), [sel, setSel] = useState(null), [all, setAll] = useState(0), [menu, setMenu] = useState(null), [editNow, setEditNow] = useState(0);
+	const [data, setData] = useState({ rows: [], total: 0, categories: [], statuses: [] }), [sel, setSel] = useState(null), [all, setAll] = useState(0), [menu, setMenu] = useState(null), [editNow, setEditNow] = useState(0), [sort, setSort] = useState(["", "asc"]), [chk, setChk] = useState(new Set());
 	useEffect(() => { const c = () => setMenu(null); window.addEventListener("click", c); return () => window.removeEventListener("click", c); }, []);
+	const toggleSort = (k) => { setSort(sort[0] === k ? [k, sort[1] === "asc" ? "desc" : "asc"] : [k, "asc"]); setPage(1); };
+	const arrow = (k) => (sort[0] === k ? (sort[1] === "asc" ? " ▲" : " ▼") : "");
+	const allOn = data.rows.length > 0 && data.rows.every((r) => chk.has(r.id));
+	const toggle = (id) => setChk((c) => { const n = new Set(c); n.has(id) ? n.delete(id) : n.add(id); return n; });
+	const toggleAll = () => setChk(allOn ? new Set() : new Set(data.rows.map((r) => r.id)));
+	async function bulk(status) { await api("/assets/bulk", { method: "POST", body: JSON.stringify({ ids: [...chk], status }) }); setChk(new Set()); load(); }
 	async function setStatus(id, status) { setMenu(null); await api("/assets/" + id, { method: "PATCH", body: JSON.stringify({ status }) }); load(); }
 	const load = useCallback(() => {
 		const p = new URLSearchParams({ page, size: 50 }); if (q) p.set("q", q); if (cat) p.set("category", cat); if (st) p.set("status", st);
+		if (sort[0]) { p.set("sort", sort[0]); p.set("dir", sort[1]); }
 		api("/assets?" + p).then((d) => { setData(d); setAll(d.statuses.reduce((n, x) => n + x.n, 0)); });
-	}, [q, cat, st, page]);
+	}, [q, cat, st, page, sort]);
 	useEffect(() => { const t = setTimeout(load, 200); return () => clearTimeout(t); }, [load]);
 	const pages = Math.max(1, Math.ceil(data.total / 50));
 	const cnt = (k) => data.statuses.find((x) => x.status === k)?.n ?? 0;
@@ -101,10 +108,13 @@ function Assets({ admin, goIntake }) {
 					<div className="seg"><button className={view === "list" ? "on" : ""} onClick={() => setView("list")} title="列表"><ICON.list /></button><button className={view === "grid" ? "on" : ""} onClick={() => setView("grid")} title="卡片"><ICON.grid /></button></div>
 				</div>
 				{view === "list" ? (
+					<>
+					{admin && chk.size > 0 && (<div className="bulkbar"><b>已選 {chk.size} 筆</b><span>批次改為：</span>{Object.entries(STATUS).map(([k, v]) => <button key={k} className="btn" onClick={() => bulk(k)}>{v}</button>)}<button className="btn" onClick={() => setChk(new Set())}>取消選取</button></div>)}
 					<div className="rows">
-						<div className="row head"><span /><span>資產名稱</span><span>保管人／位置</span><span>狀態</span><span /></div>
+						<div className="row head"><label className="ck"><input type="checkbox" checked={allOn} onChange={toggleAll} /></label><span /><span className="sortable" onClick={() => toggleSort("name")}>資產名稱{arrow("name")}</span><span className="sortable" onClick={() => toggleSort("holder")}>保管人／位置{arrow("holder")}</span><span className="sortable" onClick={() => toggleSort("status")}>狀態{arrow("status")}</span><span /></div>
 						{data.rows.map((r) => (
 							<div key={r.id} className={"row" + (sel === r.id ? " on" : "")} onClick={() => setSel(r.id)}>
+								<div className="thumbwrap" onClick={(e) => e.stopPropagation()}><label className="ck"><input type="checkbox" checked={chk.has(r.id)} onChange={() => toggle(r.id)} /></label></div>
 								<div className="thumb">{r.image_id ? <img loading="lazy" src={`/api/img/${r.image_id}`} alt="" /> : null}</div>
 								<div className="nm"><b>{r.name}</b><small>{[r.asset_no, r.brand, r.model].filter(Boolean).join("・")}</small></div>
 								<div className="cu">{r.custodian || r.location || "—"}</div>
@@ -121,6 +131,7 @@ function Assets({ admin, goIntake }) {
 							</div>))}
 						{!data.rows.length && <div className="empty">沒有資料。管理者可到「匯入清冊」上傳資產清冊。</div>}
 					</div>
+					</>
 				) : (
 					<div className="cards">
 						{data.rows.map((r) => (
