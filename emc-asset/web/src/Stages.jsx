@@ -146,10 +146,10 @@ export function Overview({ go }) {
 	const card = (l, v, to, cls = "") => <a className={"stat " + cls} onClick={() => to && go(to)}><b>{v}</b><small>{l}</small></a>;
 	const max = Math.max(1, ...s.categories.map((c) => c.n));
 	const ACT = { create: "入庫", import: "匯入", edit: "編輯", issue: "領用", return: "歸還", loan: "借出", repair: "報修", repair_done: "維修完成", disposal: "報廢申請", disposed: "報廢" };
-	return (<div className="page wide2" style={{maxWidth:1180}}>
+	return (<div className="page wide2" style={{maxWidth:"none"}}>
 		<h1>總覽</h1><p className="muted">資產現況與待處理事項。</p>
-		<div className="cards">{card("資產總數", s.total, "assets")}{card("使用中", n("in_use"))}{card("在庫", n("in_stock"))}{card("維修中", n("repair"), "repairs")}{card("已報廢", n("disposed"), "disposals")}</div>
 		<div className="ovw"><div>
+		<div className="cards">{card("資產總數", s.total, "assets")}{card("使用中", n("in_use"))}{card("在庫", n("in_stock"))}{card("維修中", n("repair"), "repairs")}{card("已報廢", n("disposed"), "disposals")}</div>
 		<h2 className="sec">待處理</h2>
 		<div className="cards">{card("借出中", s.loans, "loans")}{card("逾期未還", s.overdue, "loans", s.overdue ? "warn" : "")}{card("維修中案件", s.repairs, "repairs")}{card("待核准報廢", s.disposals, "disposals", s.disposals ? "warn" : "")}{card("進行中盤點", s.audits, "audits")}</div>
 		<h2 className="sec">各類別數量</h2>{s.categories.map((c) => <div key={c.category} className="cbar"><span>{c.category || "（未分類）"}</span><i style={{ width: (c.n / max) * 100 + "%" }} /><em>{c.n}</em></div>)}
