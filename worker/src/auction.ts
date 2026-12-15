@@ -145,7 +145,7 @@ export function publicItem(ctx: AuctionCtx, item: AuctionItem, me: string, now: 
   const top = active[0];
   const orders = ctx.sql.exec<AuctionOrder>("SELECT * FROM auction_orders WHERE item_id = ? AND status != 'cancelled' ORDER BY created_at DESC", item.id).toArray();
   const mine = active.find(b => b.holder === me);
-  const myClaims = item.mode === 'redeem' ? orders.filter(o => o.holder === me && o.note !== GRANT_NOTE).length : 0;
+  const myClaims = item.mode === 'redeem' ? orders.filter(o => o.holder === me && o.note !== GRANT_NOTE && o.note !== POINT_NOTE).length : 0;
   const out: Record<string, unknown> = {
     id: item.id, mode: item.mode, stock: item.stock, cost: item.cost, qty: item.qty, round: item.round, myClaims, deadline: item.deadline, inBoard: active.length,
     title: item.title, description: item.description, image: item.image, category: item.category,
@@ -338,39 +338,56 @@ export function taipeiMonthStart(now: number): number {
 /** 這個人本月已用掉幾次兌換（只算兌換制、未取消的）。 */
 export function monthlyUsed(ctx: AuctionCtx, holder: string, now: number): number {
   return Number(ctx.sql.exec<{ n: number }>(
-    "SELECT COUNT(*) AS n FROM auction_orders o JOIN auction_items i ON i.id = o.item_id WHERE i.mode = 'redeem' AND o.holder = ? AND o.status != 'cancelled' AND o.note != '管理者發放' AND o.created_at >= ?", holder, taipeiMonthStart(now)).toArray()[0]?.n) || 0;
+    "SELECT COUNT(*) AS n FROM auction_orders o JOIN auction_items i ON i.id = o.item_id WHERE i.mode = 'redeem' AND o.holder = ? AND o.status != 'cancelled' AND o.note NOT IN ('管理者發放', '點數兌換') AND o.created_at >= ?", holder, taipeiMonthStart(now)).toArray()[0]?.n) || 0;
 }
 
-/** 兌換制：每人每月限 N 次（N 由管理者設定，預設 3），即時兌換、立刻產生兌換碼。 */
-export async function redeemNow(ctx: AuctionCtx, input: { itemId: string; holder: string; account: string; limit: number; now: number }): Promise<Record<string, unknown>> {
+export const POINT_NOTE = '點數兌換';
+export const POINT_PRICE = 5;   // 點數兌換一組的平台幣
+export const POINT_MAX = 3;     // 同品項每人每月最多幾組（含次數兌換的）
+
+/** 兌換制：每月 N 次免費額度；也可用 5 點平台幣加購（最多再加 2 組，合計 3 組），或 3 組全部用點數、不用次數。 */
+export async function redeemNow(ctx: AuctionCtx, input: { itemId: string; holder: string; account: string; limit: number; now: number; sets?: number; usePoints?: boolean }): Promise<Record<string, unknown>> {
   const { holder, account, now } = input;
+  const sets = Math.round(Number(input.sets) || 1), pointsOnly = input.usePoints === true;
+  if (sets < 1 || sets > POINT_MAX) throw new Error(`一次最多兌換 ${POINT_MAX} 組`);
   if (!holder) throw new Error('這個帳號沒有平台幣帳戶，無法兌換');
   assertNotBlocked(ctx, holder);
   const item = auctionGetItem(ctx, input.itemId);
   if (!item || item.mode !== 'redeem') throw new Error('找不到這件福利品');
   if (item.stock <= 0 && item.status !== 'draft') throw new Error('已經兌換完了');
   if (item.status !== 'live') throw new Error('這件目前不能兌換');
-  const mineCount = Number(ctx.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM auction_orders WHERE item_id = ? AND holder = ? AND status != 'cancelled' AND note != ?", item.id, holder, GRANT_NOTE).toArray()[0]?.n) || 0;
-  if (mineCount >= item.round) throw new Error(`這一輪每人限領 ${item.round} 件，有剩的話管理者會再開放下一輪`);
+  if (item.stock < sets) throw new Error(`庫存只剩 ${item.stock} 份`);
+  const mine = ctx.sql.exec<{ note: string; created_at: number }>("SELECT note, created_at FROM auction_orders WHERE item_id = ? AND holder = ? AND status != 'cancelled' AND note != ?", item.id, holder, GRANT_NOTE).toArray();
+  const quotaCount = mine.filter(o => o.note !== POINT_NOTE).length;
+  const monthTotal = mine.filter(o => o.created_at >= taipeiMonthStart(now)).length;
+  if (monthTotal + sets > POINT_MAX) throw new Error(`同一件福利品每人每月最多 ${POINT_MAX} 組（含次數與點數），你本月已兌換 ${monthTotal} 組`);
   const used = monthlyUsed(ctx, holder, now);
-  if (used >= input.limit) throw new Error(`本月 ${input.limit} 次兌換額度已用完，下個月 1 日重新計算`);
-  const cost = item.cost * COIN_TENTHS;
-  const order: AuctionOrder = {
-    id: crypto.randomUUID(), item_id: item.id, holder, account, email: account.includes('@') ? account : '', code: newRedeemCode(), price: cost,
-    status: 'pending', created_at: now, redeem_until: untilFor(item, now), redeemed_at: 0, redeemed_by: '', mail_status: '', note: ''
-  };
+  if (!pointsOnly) {
+    if (quotaCount >= item.round) throw new Error(`這一輪每人限領 ${item.round} 件（次數兌換），有剩的話管理者會再開放下一輪；也可改用 ${POINT_PRICE} 點兌換`);
+    if (used >= input.limit) throw new Error(`本月 ${input.limit} 次兌換額度已用完，可改用 ${POINT_PRICE} 點兌換，或下個月 1 日重新計算`);
+  }
+  const orders: AuctionOrder[] = [];
+  for (let i = 0; i < sets; i++) {
+    const viaPoints = pointsOnly || i > 0;
+    orders.push({
+      id: crypto.randomUUID(), item_id: item.id, holder, account, email: account.includes('@') ? account : '', code: newRedeemCode(), price: (viaPoints ? POINT_PRICE : item.cost) * COIN_TENTHS,
+      status: 'pending', created_at: now, redeem_until: untilFor(item, now), redeemed_at: 0, redeemed_by: '', mail_status: '', note: viaPoints ? POINT_NOTE : ''
+    });
+  }
+  const total = orders.reduce((n, o) => n + o.price, 0);
   const save = () => {
-    ctx.sql.exec(`INSERT INTO auction_orders(id, item_id, holder, account, email, code, price, status, created_at, redeem_until, mail_status) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, '')`,
-      order.id, order.item_id, order.holder, order.account, order.email, order.code, order.price, order.created_at, order.redeem_until);
-    ctx.sql.exec("UPDATE auction_items SET stock = stock - 1, updated_at = ?, status = CASE WHEN stock - 1 <= 0 THEN 'ended' ELSE status END, end_at = CASE WHEN stock - 1 <= 0 THEN ? ELSE end_at END WHERE id = ?", now, now, item.id);
+    for (const order of orders) ctx.sql.exec(`INSERT INTO auction_orders(id, item_id, holder, account, email, code, price, status, created_at, redeem_until, mail_status, note) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, '', ?)`,
+      order.id, order.item_id, order.holder, order.account, order.email, order.code, order.price, order.created_at, order.redeem_until, order.note);
+    ctx.sql.exec("UPDATE auction_items SET stock = stock - ?, updated_at = ?, status = CASE WHEN stock - ? <= 0 THEN 'ended' ELSE status END, end_at = CASE WHEN stock - ? <= 0 THEN ? ELSE end_at END WHERE id = ?", sets, now, sets, sets, now, item.id);
   };
   const guard = () => {
-    if (ctx.balance(holder) < cost) throw new Error(`平台幣不足：目前 ${ctx.balance(holder) / COIN_TENTHS} 點，需要 ${item.cost} 點`);
+    if (ctx.balance(holder) < total) throw new Error(`平台幣不足：目前 ${ctx.balance(holder) / COIN_TENTHS} 點，需要 ${total / COIN_TENTHS} 點`);
   };
-  if (cost > 0) await ctx.append([{ kind: 'auction_hold', holder, amount: -cost, ref: `aucx:${order.id}`, memo: `福利品兌換：${item.title}`, actor: account }], guard, save);
-  else save();
-  await sendWinMail(ctx, order, item);
-  return { ok: true, code: order.code, left: input.limit - used - 1, balance: ctx.balance(holder) / COIN_TENTHS, item: publicItem(ctx, auctionGetItem(ctx, item.id)!, holder, now) };
+  const entries = orders.filter(o => o.price > 0).map(o => ({ kind: 'auction_hold' as const, holder, amount: -o.price, ref: `aucx:${o.id}`, memo: `福利品兌換：${item.title}${o.note ? '（點數）' : ''}`, actor: account }));
+  if (entries.length) await ctx.append(entries, guard, save); else save();
+  for (const order of orders) await sendWinMail(ctx, order, item);
+  const quotaUsed = pointsOnly ? 0 : 1;
+  return { ok: true, code: orders[0].code, codes: orders.map(o => o.code), sets, left: input.limit - used - quotaUsed, balance: ctx.balance(holder) / COIN_TENTHS, item: publicItem(ctx, auctionGetItem(ctx, item.id)!, holder, now) };
 }
 
 export const GRANT_NOTE = '管理者發放';
