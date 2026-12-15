@@ -37,16 +37,15 @@ function SortIcon({ dir }) {
 }
 
 function Login({ onOk }) {
-	const [pw, setPw] = useState(""), [name, setName] = useState(""), [err, setErr] = useState("");
+	const [pw, setPw] = useState(""), [err, setErr] = useState("");
 	async function go(e) {
 		e.preventDefault(); setErr("");
-		try { await api("/login", { method: "POST", body: JSON.stringify({ password: pw, name }) }); onOk(); } catch (x) { setErr(x.message); }
+		try { await api("/login", { method: "POST", body: JSON.stringify({ password: pw }) }); onOk(); } catch (x) { setErr(x.message); }
 	}
 	return (
 		<form className="login" onSubmit={go}>
 			<img src="/favicon.svg" width="56" alt="" />
 			<h1>EMC Asset</h1><p className="muted">凱曜網路資產管理</p>
-			<input placeholder="姓名（記錄操作者用）" value={name} onChange={(e) => setName(e.target.value)} />
 			<input type="password" placeholder="密碼" value={pw} onChange={(e) => setPw(e.target.value)} autoFocus />
 			{err && <div className="err">{err}</div>}
 			<button className="btn primary" type="submit">登入</button>
