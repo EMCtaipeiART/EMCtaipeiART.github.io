@@ -2,7 +2,7 @@
 (()=>{
   const API='https://machi-design-api.machi-chen.workers.dev/api';
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const token=()=>{try{if(localStorage.getItem('designRequestEditorLoggedOut')==='1'||sessionStorage.getItem('designRequestEditorLoggedOut')==='1')return '';return localStorage.getItem('designRequestEditorToken')||''}catch(e){return ''}};
+  const token=()=>{try{if(localStorage.getItem('designRequestEditorLoggedOut')==='1'||sessionStorage.getItem('designRequestEditorLoggedOut')==='1')return '';return localStorage.getItem('designRequestEditorToken')||localStorage.getItem('auctionPassToken')||''}catch(e){return ''}};
   async function api(action,payload={}){
     const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action,...payload,editorToken:token()}),cache:'no-store'});
     const d=await r.json();
@@ -17,20 +17,13 @@
   const toast=(msg,bad)=>{const t=document.createElement('div');t.className='toast'+(bad?' bad':'');t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),3600)};
   const img=v=>v&&v.startsWith('img:')?API+'-image?id='+encodeURIComponent(v.slice(4)):v||'';
 
-  /* 在本頁直接用 Google 信箱登入（不跳回首頁）：用 Google 官方按鈕，回來的憑證交給後端 googleLogin，存成與主站相同的登入資料。 */
-  const GCID='501170620928-dh3e431763b4ah8crq7kirmsu8m17bdj.apps.googleusercontent.com';
-  function saveLogin(d){
-    const st=d.settings||{},put={designRequestEditorUser:d.user,designRequestEditorDisplayName:st.displayName||st['顯示名']||st.name||st['名字']||d.user,designRequestEditorAccount:d.account||d.email||'',designRequestEditorToken:d.token,designRequestEditorGroup:st.designType||st['設計類型']||st.designGroup||'',designRequestEditorDepartment:st.department||st['部門']||'',designRequestEditorRawGroup:st.group||st['組別']||''};
-    try{localStorage.setItem('v5SessionBackup',JSON.stringify(put));localStorage.removeItem('designRequestEditorLoggedOut');sessionStorage.removeItem('designRequestEditorLoggedOut');for(const [k,v] of Object.entries(put)){if(v){localStorage.setItem(k,v);sessionStorage.setItem(k,v)}else{localStorage.removeItem(k);sessionStorage.removeItem(k)}}}catch(e){}
+  /* 福利品密碼登入：進站登入（主站）或直接輸入密碼；密碼身分只能用在福利品。 */
+  function loginBox(onDone,title){
+    const d=document.createElement('div');d.className='panel';
+    d.innerHTML=`<div class="pad" style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap"><div><b>${title||'登入後才能出價與兌換'}</b><br><small style="color:var(--muted)">可進站登入，或直接輸入福利品密碼</small></div><form style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="password" name="pw" placeholder="福利品密碼" autocomplete="current-password" style="width:180px"><button class="btn pri" type="submit">登入</button><a class="btn" href="../">進站登入</a></form></div>`;
+    d.querySelector('form').onsubmit=async e=>{e.preventDefault();const pw=e.target.pw.value;if(!pw)return;try{const r=await api('auctionPassLogin',{password:pw});localStorage.setItem('auctionPassToken',r.token);localStorage.setItem('auctionPassName',r.name+(r.level==='admin'?'（管理者）':''));onDone()}catch(x){toast(x.message,1)}};
+    return d;
   }
-  function googleLogin(slot,onDone){
-    const go=()=>{try{
-      google.accounts.id.initialize({client_id:GCID,ux_mode:'popup',auto_select:false,callback:async r=>{try{const d=await api('googleLogin',{credential:r.credential||''});if(!d.token)throw new Error(d.error||'登入沒有完成');saveLogin(d);onDone()}catch(e){toast('登入失敗：'+e.message,1)}}});
-      slot.innerHTML='';google.accounts.id.renderButton(slot,{type:'standard',theme:'outline',size:'large',shape:'pill',text:'signin_with',locale:'zh-TW',width:280});
-    }catch(e){slot.innerHTML='<small>Google 登入元件載入失敗，請重新整理再試</small>'}};
-    if(window.google&&google.accounts&&google.accounts.id)return go();
-    let t=document.getElementById('gsiScript');if(!t){t=document.createElement('script');t.id='gsiScript';t.src='https://accounts.google.com/gsi/client';t.async=true;document.head.appendChild(t)}
-    t.addEventListener('load',go,{once:true});
-  }
-  window.AU={img,API,esc,token,api,fmt,when,left,toast,googleLogin};
+  async function passLogout(){try{await api('auctionPassLogout')}catch(e){}localStorage.removeItem('auctionPassToken');localStorage.removeItem('auctionPassName');location.reload()}
+  window.AU={img,API,esc,token,api,fmt,when,left,toast,loginBox,passLogout};
 })();

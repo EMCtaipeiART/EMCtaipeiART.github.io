@@ -7,7 +7,7 @@
   const MAIL={sent:'已寄出',failed:'寄送失敗','no-email':'無信箱',skipped:'未設定寄信','':'—'};
   const badge=([t,c])=>`<span class="badge ${c==='green'?'':c}">${t}</span>`;
   async function load(){
-    if(!token()){$('view').innerHTML='<div class="gate"><h2>請先登入（需要管理者權限）</h2><div id="gBtn" style="display:flex;justify-content:center;margin-top:12px"></div></div>';AU.googleLogin($('gBtn'),load);return}
+    if(!token()){$('view').innerHTML='';$('view').appendChild(AU.loginBox(load,'請登入（需要管理者權限）'));return}
     try{d=await api('auctionAdminList');if(tab==='users')users=await api('auctionUserList');if(tab==='report'&&!report)report=await api('auctionReport',{});render()}catch(e){$('view').innerHTML=`<div class="gate"><h2>${esc(e.message)}</h2></div>`}
   }
   const field=(k,label,v,type='text',extra='')=>`<label>${label}<input name="${k}" type="${type}" value="${esc(v??'')}" ${extra}></label>`;
@@ -62,7 +62,7 @@
       <div class="panel"><h2>庫存</h2>${r.stock.length?`<table><tr><th>品項</th><th>類型</th><th>狀態</th><th>剩餘</th></tr>${r.stock.map(x=>`<tr><td>${esc(x.title)}</td><td>${x.mode==='redeem'?'兌換制':'競標制'}</td><td>${STATUS[x.status]?STATUS[x.status][0]:x.status}</td><td>${x.mode==='redeem'?x.stock+' 份':x.qty+' 件'}</td></tr>`).join('')}</table>`:'<div class="empty">沒有上架或草稿中的品項</div>'}</div>
       <div class="panel"><h2>帳務檢查</h2><div class="pad">${r.chain&&r.chain.ok?'<span class="badge">平台幣帳本鏈完整</span>':'<span class="badge red">帳本鏈異常，請先停開新標並通知工程</span>'}</div></div>`;
     }else{
-      v.innerHTML=`<div class="panel"><h2>停開新標</h2><div class="pad"><div class="note">庫存缺口或帳務異常時先暫停：暫停期間不能上架新品項（草稿可先存），已在進行的不受影響。目前：<b>${d.paused?'已暫停':'正常'}</b></div><p><button class="btn ${d.paused?'pri':'warn'}" id="togglePause">${d.paused?'恢復開新標':'暫停開新標'}</button></p></div></div>
+      v.innerHTML=passPanel()+`<div class="panel"><h2>停開新標</h2><div class="pad"><div class="note">庫存缺口或帳務異常時先暫停：暫停期間不能上架新品項（草稿可先存），已在進行的不受影響。目前：<b>${d.paused?'已暫停':'正常'}</b></div><p><button class="btn ${d.paused?'pri':'warn'}" id="togglePause">${d.paused?'恢復開新標':'暫停開新標'}</button></p></div></div>
       <div class="panel"><h2>每月全員發放平台幣</h2><div class="pad"><div class="note">開啟後，每月 1 日起（台北時間）自動發給每位同仁（停權者不發），同月不重複。預設關閉。</div><div class="form"><label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="wEnabled" style="width:auto;height:auto" ${d.welfare.enabled?'checked':''}> 啟用每月發放</label><label>每人每月點數<input id="wAmount" type="number" min="0" max="1000" value="${d.welfare.amount}"></label></div><p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="saveWelfare">儲存</button><button class="btn" id="grantNow">立即補發本月（已發過的不重複）</button></p></div></div>
       <div class="panel"><h2>兌換制：每人每月次數</h2><div class="pad"><div class="note">所有兌換制福利品共用同一份額度，每月 1 日（台北時間）重新計算；取消兌換會把次數還給同仁。競標制不受此限制。</div><div class="form"><label>每人每月可兌換次數<input id="limit" type="number" min="0" max="100" value="${d.monthlyLimit}"></label></div><p><button class="btn pri" id="saveLimit">儲存次數</button></p></div></div>
       <div class="panel"><h2>通知信設定</h2><div class="pad"><div class="note">得標、兌換成功、被超標都會從 <b>welfare@emc-art.com</b> 寄信（與團購站相同的 Brevo／Resend 服務，Worker 需有 <code>BREVO_API_KEY</code> 或 <code>RESEND_API_KEY</code>）。同仁隨時可在前台「我的福利品」看兌換碼，也能在「兌換核銷」按「重寄信」補寄。</div>
@@ -70,6 +70,16 @@
       <details><summary style="cursor:pointer;color:var(--muted)">備援：Gmail 寄件信箱（一般不用填）</summary><div class="form" style="margin-top:10px"><label>Gmail 帳號（尚未設定寄信服務時才使用）<input id="mailAcc" value="${esc(d.mailAccount)}"></label></div><p><button class="btn" id="saveMail">儲存備援信箱</button></p></details></div></div>`;
     }
   }
+  let passes=null;
+  function passPanel(){
+    if(!passes)return '<div class="panel"><h2>福利品密碼</h2><div class="empty">讀取中…</div></div>';
+    const e=passEdit===null?null:(passEdit==='new'?{id:'',name:'',level:'user'}:passes.find(g=>g.id===passEdit));
+    return `<div class="panel"><h2>福利品密碼（進站登入以外，也能直接輸入密碼）</h2><div class="pad"><div class="note">每組密碼有名稱與權限：<b>管理者</b>可進後台，<b>一般</b>只能出價與兌換（身分名稱＝這組的名稱）。密碼只存雜湊，看不到原文，忘記請直接重設；密碼身分只能用在福利品，登入後 12 小時失效。</div>
+    ${passes.length?`<table><tr><th>名稱</th><th>權限</th><th>操作</th></tr>${passes.map(g=>`<tr><td><b>${esc(g.name)}</b></td><td>${g.level==='admin'?'<span class="badge amber">管理者</span>':'<span class="badge">一般</span>'}</td><td><div style="display:flex;gap:4px"><button class="btn sm" data-pedit="${esc(g.id)}">編輯／重設密碼</button><button class="btn sm warn" data-pdel="${esc(g.id)}">刪除</button></div></td></tr>`).join('')}</table>`:'<div class="empty">還沒有密碼，按下方新增</div>'}
+    ${e?`<form class="form" id="pf" style="margin-top:14px"><input type="hidden" name="id" value="${esc(e.id)}"><label>名稱<input name="name" maxlength="20" required value="${esc(e.name)}"></label><label>權限<select name="level"><option value="user" ${e.level==='user'?'selected':''}>一般（可出價兌換）</option><option value="admin" ${e.level==='admin'?'selected':''}>管理者（可進後台）</option></select></label><label class="wide">${e.id?'新密碼（留空＝不改）':'密碼（至少 6 個字元）'}<input name="password" type="text" autocomplete="off" ${e.id?'':'required'}></label><div class="wide" style="display:flex;gap:8px"><button class="btn pri" type="submit">儲存</button><button class="btn" type="button" id="pCancel">取消</button></div></form>`:'<p style="margin-top:12px"><button class="btn pri" id="pNew">＋ 新增一組密碼</button></p>'}</div></div>`;
+  }
+  let passEdit=null;
+  async function loadPasses(){passes=(await api('auctionPassList')).groups;render()}
   async function run(fn,ok){try{const r=await fn();if(ok)toast(typeof ok==='function'?ok(r):ok);await load();return r}catch(e){toast(e.message,1)}}
   async function shrink(file){
     const url=URL.createObjectURL(file),im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('無法讀取這張圖片'));i.src=url});
@@ -85,7 +95,7 @@
       catch(e){msg.textContent=e.message;toast(e.message,1)}
       return}if(ev.target.id==='modeSel'){newMode=ev.target.value;render()}});
   document.addEventListener('click',async ev=>{
-    const t=ev.target.closest('[data-t]');if(t){tab=t.dataset.t;if(tab==='users'){users=null;render();users=await api('auctionUserList').catch(e=>(toast(e.message,1),null));}if(tab==='report'){report=null;render();report=await api('auctionReport',{}).catch(e=>(toast(e.message,1),null))}render();return}
+    const t=ev.target.closest('[data-t]');if(t){tab=t.dataset.t;if(tab==='users'){users=null;render();users=await api('auctionUserList').catch(e=>(toast(e.message,1),null));}if(tab==='settings')loadPasses().catch(e=>toast(e.message,1));if(tab==='report'){report=null;render();report=await api('auctionReport',{}).catch(e=>(toast(e.message,1),null))}render();return}
     if(ev.target.closest('[data-uedit]')){userEdit=ev.target.closest('[data-uedit]').dataset.uedit;render();scrollTo(0,0);return}
     if(ev.target.closest('#uCancel')){userEdit=null;render();return}
     if(ev.target.closest('#doGrant')){const holder=$('gHolder').value,itemId=$('gItem').value;if(itemId&&confirm('確定發放給 '+holder+'？將產生兌換碼並寄通知信。'))run(async()=>{const r=await api('auctionGrant',{holder,itemId});users=await api('auctionUserList');return r},r=>'已發放，兌換碼 '+r.code);return}
@@ -106,6 +116,10 @@
     if(id=g('data-resend')){run(()=>api('auctionOrderResend',{orderId:id}),r=>'通知信：'+(MAIL[r.mailStatus]||r.mailStatus));return}
     if(id=g('data-ocancel')){const reason=prompt('取消原因（款項全額退回，兌換制的次數與庫存一併回復）：');if(reason)run(()=>api('auctionOrderCancel',{orderId:id,reason}),'已取消並退款');return}
     if(id=g('data-round')){if(confirm('開放下一輪？每人可多領 1 件（仍受每月次數限制）。'))run(()=>api('auctionOpenRound',{id}),r=>'已開放第 '+r.round+' 輪');return}
+    if(ev.target.closest('#pNew')){passEdit='new';render();return}
+    if(g('data-pedit')){passEdit=g('data-pedit');render();return}
+    if(ev.target.closest('#pCancel')){passEdit=null;render();return}
+    if(g('data-pdel')){if(confirm('刪除這組密碼？使用這組密碼登入的人會立刻失效。'))run(async()=>{await api('auctionPassDelete',{id:g('data-pdel')});await loadPasses()},'已刪除');return}
     if(ev.target.closest('#togglePause')){run(()=>api('auctionSetPaused',{paused:!d.paused}),'已更新');return}
     if(ev.target.closest('#saveWelfare')){run(()=>api('auctionSetWelfare',{enabled:$('wEnabled').checked,amount:+$('wAmount').value}),'已儲存');return}
     if(ev.target.closest('#grantNow')){if(confirm('立即發放本月平台幣給所有同仁（已發過的不重複）？'))run(()=>api('auctionGrantMonthly',{}),r=>`已發給 ${r.granted} 人，略過 ${r.skipped} 人`);return}
@@ -115,6 +129,7 @@
     if(ev.target.closest('#saveMail')){run(()=>api('auctionSetMail',{account:$('mailAcc').value.trim()}),'已儲存')}
   });
   document.addEventListener('submit',async ev=>{
+    if(ev.target.id==='pf'){ev.preventDefault();const fd=Object.fromEntries(new FormData(ev.target).entries());await run(async()=>{await api('auctionPassSave',fd);passEdit=null;await loadPasses()},'已儲存');return}
     if(ev.target.id==='uf'){ev.preventDefault();const fd=Object.fromEntries(new FormData(ev.target).entries());await run(async()=>{const r=await api('auctionUserSet',{holder:fd.holder,limit:fd.limit,bonus:+fd.bonus||0,blocked:fd.blocked==='on',note:fd.note||''});users=await api('auctionUserList');userEdit=null;return r},'已儲存');return}
     if(ev.target.id!=='f')return;ev.preventDefault();
     const fd=Object.fromEntries(new FormData(ev.target).entries());
