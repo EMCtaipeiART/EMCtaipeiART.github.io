@@ -699,6 +699,8 @@ function commitMessage(action: string, session: SessionRecord | null): string {
   return `data: ${action} via Cloudflare Worker (${actor})`;
 }
 
+interface AuctionPassGroup { id: string; name: string; level: 'admin' | 'user'; salt: string; hash: string; ver: number; updatedAt: number }
+
 async function sha256Base64Url(value: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
   const bytes = new Uint8Array(digest);
@@ -4650,8 +4652,33 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     return this.serialized(() => sweepAuctions(this.auctionCtx(), Date.now()));
   }
 
-  private async auctionAction(action: string, payload: ApiPayload, database: DatabaseSnapshot, session: SessionRecord | null): Promise<ApiResult> {
-    if (!session && action === 'auctionList') {   // 展示用：沒登入也能瀏覽福利品列表（不能出價／兌換）
+  /** 福利品專用密碼身分（不是主站帳號，只能用在福利品的操作）。 */
+  private async auctionPassFor(payload: ApiPayload): Promise<{ id: string; name: string; level: 'admin' | 'user' } | null> {
+    const token = sessionToken(payload);
+    if (!token) return null;
+    const rec = await this.ctx.storage.get<{ id: string; ver: number; exp: number }>('auctionPassTok:' + await sha256Base64Url(token));
+    if (!rec || rec.exp < Date.now()) return null;
+    const group = ((await this.ctx.storage.get<AuctionPassGroup[]>('auctionPasswords')) || []).find(g => g.id === rec.id);
+    return group && group.ver === rec.ver ? { id: group.id, name: group.name, level: group.level } : null;
+  }
+
+  private async auctionPassLogin(payload: ApiPayload, context: RequestContext): Promise<ApiResult> {
+    await this.assertLoginRate(context);
+    const password = text(payload.password);
+    const groups = (await this.ctx.storage.get<AuctionPassGroup[]>('auctionPasswords')) || [];
+    let found: AuctionPassGroup | undefined;
+    for (const g of groups) if (password && await secureEqual(await sha256Base64Url(`${g.salt}:${password}`), g.hash)) found = g;
+    if (!found) return { ok: false, action: 'auctionPassLogin', error: '密碼不正確' };
+    const token = randomToken();
+    await this.ctx.storage.put('auctionPassTok:' + await sha256Base64Url(token), { id: found.id, ver: found.ver, exp: Date.now() + 12 * 3_600_000 });
+    return { ok: true, action: 'auctionPassLogin', token, name: found.name, level: found.level };
+  }
+
+  private async auctionAction(action: string, payload: ApiPayload, database: DatabaseSnapshot, session: SessionRecord | null, context?: RequestContext): Promise<ApiResult> {
+    if (action === 'auctionPassLogin' && context) return this.auctionPassLogin(payload, context);
+    const pass = session ? null : await this.auctionPassFor(payload);
+    if (action === 'auctionPassLogout') { const t = sessionToken(payload); if (t) await this.ctx.storage.delete('auctionPassTok:' + await sha256Base64Url(t)); return { ok: true, action }; }
+    if (!session && !pass && action === 'auctionList') {   // 展示用：沒登入也能瀏覽福利品列表（不能出價／兌換）
       return this.serialized(async () => {
         const ctx = this.auctionCtx(), now = Date.now();
         await sweepAuctions(ctx, now);
@@ -4662,11 +4689,11 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         return { ok: true, action, items, me: '', balance: 0, wallet: false, admin: false, guest: true, pointPrice: POINT_PRICE, defaults: AUCTION_DEFAULTS, quota: { limit, used: 0 }, blocked: false };
       });
     }
-    const current = this.requireSession(session);
-    const admin = hasCapability(database, current, 'database.manage');
+    const current: SessionRecord = pass ? { user: pass.name, account: `pass:${pass.id}`, provider: 'password', expiresAt: Date.now() + 3_600_000 } : this.requireSession(session);
+    const admin = pass ? pass.level === 'admin' : hasCapability(database, current, 'database.manage');
     const now = Date.now();
     const adminOnly = () => { if (!admin) throw new Error('只有管理者可以操作'); };
-    const holder = this.coinHolderName(database, current);
+    const holder = pass ? pass.name : this.coinHolderName(database, current);
     return this.serialized(async () => {
       const ctx = this.auctionCtx();
       const sql = this.ctx.storage.sql;
@@ -4796,6 +4823,28 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         return { ok: true, action, limit: n };
       }
       if (action === 'auctionOpenRound') { const round = openNextRound(ctx, text(payload.id)); return { ok: true, action, round }; }
+      if (action === 'auctionPassList') return { ok: true, action, groups: ((await this.ctx.storage.get<AuctionPassGroup[]>('auctionPasswords')) || []).map(g => ({ id: g.id, name: g.name, level: g.level, updatedAt: g.updatedAt })) };
+      if (action === 'auctionPassSave') {
+        const groups = (await this.ctx.storage.get<AuctionPassGroup[]>('auctionPasswords')) || [];
+        const name = text(payload.name).slice(0, 20), level: 'admin' | 'user' = payload.level === 'admin' ? 'admin' : 'user', password = text(payload.password);
+        if (!name) throw new Error('請填這組密碼的名稱');
+        if (groups.some(g => g.name === name && g.id !== text(payload.id))) throw new Error('名稱重複了');
+        const existing = groups.find(g => g.id === text(payload.id));
+        if (!existing && password.length < 6) throw new Error('密碼至少 6 個字元');
+        if (password && password.length < 6) throw new Error('密碼至少 6 個字元');
+        if (password) for (const g of groups) if (g.id !== existing?.id && await secureEqual(await sha256Base64Url(`${g.salt}:${password}`), g.hash)) throw new Error('這個密碼已被其他組使用');
+        if (existing && existing.level === 'admin' && level !== 'admin' && groups.filter(g => g.level === 'admin').length < 2 && current.account.startsWith('pass:')) throw new Error('至少要保留一組管理者密碼');
+        const salt = password ? randomToken().slice(0, 16) : existing!.salt;
+        const hash = password ? await sha256Base64Url(`${salt}:${password}`) : existing!.hash;
+        const next: AuctionPassGroup = { id: existing?.id || crypto.randomUUID(), name, level, salt, hash, ver: (existing?.ver || 0) + (password || (existing && existing.level !== level) ? 1 : 0), updatedAt: now };
+        await this.ctx.storage.put('auctionPasswords', existing ? groups.map(g => g.id === existing.id ? next : g) : [...groups, next]);
+        return { ok: true, action };
+      }
+      if (action === 'auctionPassDelete') {
+        const groups = (await this.ctx.storage.get<AuctionPassGroup[]>('auctionPasswords')) || [];
+        await this.ctx.storage.put('auctionPasswords', groups.filter(g => g.id !== text(payload.id)));
+        return { ok: true, action };
+      }
       if (action === 'auctionSetPaused') { const on = payload.paused === true; await this.ctx.storage.put('auctionPaused', on); return { ok: true, action, paused: on }; }
       if (action === 'auctionSetWelfare') {
         const amount = Math.round(Number(payload.amount));
@@ -7028,7 +7077,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       }
 
       if (action === 'coinMe') return await this.coinMe(database, session);
-      if (action.startsWith('auction')) return await this.auctionAction(action, payload, database, session);
+      if (action.startsWith('auction')) return await this.auctionAction(action, payload, database, session, context);
       if (action === 'characterRoster') return this.characterRoster(database, session);
       if (action === 'characterSeatFor') return this.characterSeatFor(payload, database, session);
       if (action === 'personaAvatarSnapshot') return this.personaAvatarSnapshot(payload, database, session);

@@ -6641,4 +6641,19 @@ describe('protected reads', () => {
     expect(guest).toMatchObject({ ok: true, guest: true });
     expect(await api({ action: 'auctionBid', itemId: 'x' })).toMatchObject({ ok: false });
   });
+
+  it('福利品：密碼組只能用在福利品，管理者組可進後台、一般組不行', async () => {
+    const boss = await seedSession('boss.pass@emctaipei.test', 'Boss');
+    await seedAccountPermission('boss.pass@emctaipei.test', '管理者', ['database.manage']);
+    expect(await api({ action: 'auctionPassSave', name: '展示管理', level: 'admin', password: 'demo-admin-1' }, boss)).toMatchObject({ ok: true });
+    expect(await api({ action: 'auctionPassSave', name: '展示同仁', level: 'user', password: 'demo-user-1' }, boss)).toMatchObject({ ok: true });
+    expect(await api({ action: 'auctionPassLogin', password: 'wrong-pass' })).toMatchObject({ ok: false });
+    const adm = await api({ action: 'auctionPassLogin', password: 'demo-admin-1' }) as { ok: boolean; token: string };
+    expect(adm.ok).toBe(true);
+    expect(await api({ action: 'auctionAdminList' }, adm.token)).toMatchObject({ ok: true });
+    const usr = await api({ action: 'auctionPassLogin', password: 'demo-user-1' }) as { token: string };
+    expect(await api({ action: 'auctionAdminList' }, usr.token)).toMatchObject({ ok: false });
+    expect(await api({ action: 'auctionList' }, usr.token)).toMatchObject({ ok: true });
+    expect(await api({ action: 'sessionDatabase' }, adm.token)).toMatchObject({ ok: false });   // 不能拿去讀主站資料
+  });
 });
