@@ -5869,3 +5869,7 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 - 設定頁新增「每月全員發放平台幣」（**預設關閉**，預設 100 點；以帳本 ref `welfare:YYYY-MM:姓名` 保證同月不重複，停權者不發；Cron 每分鐘檢查、每月只做一次，也可手動補發）。
 - 新增「試行報表」分頁：本月發幣／扣款／退回／實際花掉（轉帳不算）、各部門出價與領取人數、得標集中度、庫存、帳本鏈檢查。
 - 資料庫 migration 32（deadline／round／confirmed／bids.rank 欄位）。Worker 測試 `worker/test/auction.test.ts` 已依新規則改寫。
+
+## 2026-12-15 EMC Asset 資產管理系統起手（emc-asset/）
+- 使用者提供 `emc-asset-cloudflare.zip`（已建置好的第一階段預覽，PGlite 本機資料庫、無後端、無原始碼），原樣放進 `emc-asset/public/`，並比照 `lens-shop/` 加上 `cloudflare.config.ts`、`package.json`、`README.md`（Worker 名稱 `emc-asset`，純靜態資源）。
+- 刻意**沒有**加自動部署 workflow、也沒綁網域：等使用者決定網域與是否上線。下一步見 `emc-asset/README.md`。
