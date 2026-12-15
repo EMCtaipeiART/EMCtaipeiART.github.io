@@ -42,7 +42,7 @@ export function openWorkbook(u8, DP = globalThis.DOMParser) {
 	return { u8, sheets, ss, meta, txt, parse };
 }
 
-function readSheet(wb, sh) {
+export function readSheet(wb, sh) {
 	const xml = strFromU8(unzipSync(wb.u8, { filter: (f) => f.name === sh.path })[sh.path]);
 	const doc = wb.parse(xml);
 	const rows = new Map();
@@ -86,6 +86,7 @@ export function listSheets(wb) {
 	return wb.sheets.map((s) => ({ name: s.name, skip: SKIP.test(s.name) }));
 }
 
+const out_n = (c) => (c >= 0 ? "2" : "");
 const cleanCat = (n) => n.replace(/^資產清單_/, "").replace(/\(舊\)$/, "").replace(/（舊）$/, "").trim();
 
 export function extractSheet(wb, sheetName) {
@@ -106,9 +107,27 @@ export function extractSheet(wb, sheetName) {
 		if (f) (cols[f] ||= []).push(+c);
 		else if (!/^(圖片|產品照|顏色|尺寸)$/.test(norm(v)) || true) extra[c] = String(v).replace(/\s+/g, " ").trim();
 	}
+	// 第二層表頭（例：外觀描述底下的「顏色／尺寸／圖片」）與沒有表頭但有資料的欄位，都收進規格，避免漏資料
+	const sub = rows.get(hr + 1) || {};
+	const subIsHeader = Object.values(sub).length > 0 && Object.values(sub).every((v) => typeof v === "string" && v.length <= 4);
+	const known = new Set([...Object.values(cols).flat(), ...Object.keys(extra).map(Number)]);
+	const dataRows = nums.filter((r) => r > hr + (subIsHeader ? 1 : 0));
+	const seenCols = new Set();
+	for (const r of dataRows) for (const c of Object.keys(rows.get(r))) seenCols.add(+c);
+	for (const c of seenCols) {
+		if (known.has(c)) continue;
+		const subName = subIsHeader ? sub[c] : null;
+		if (subName === "圖片") continue;
+		if (subName) extra[c] = String(subName);
+		else {
+			const sample = dataRows.map((r) => rows.get(r)[c]).find((v) => v != null);
+			extra[c] = typeof sample === "string" && /^\d+月\d+[號日]?$/.test(sample.trim()) ? "更新日期" : typeof sample === "string" && /^(承揚|凱曜|運釀)$/.test(sample.trim()) ? "事業體" : (/^(備註|說明)/.test(String(Object.values(rows.get(hr))[0] ?? "")) ? "備註" : `備註${out_n(c)}`);
+		}
+	}
 	const disposed = /報廢/.test(sheetName);
 	const cat = cleanCat(sheetName);
 	const out = [];
+	const usedKeys = new Set();
 	for (const r of nums) {
 		if (r <= hr) continue;
 		const row = rows.get(r);
@@ -122,13 +141,20 @@ export function extractSheet(wb, sheetName) {
 		const name2 = get("name2");
 		const spec = {};
 		if (name2 && name2 !== rec.name) spec["品項"] = name2;
-		for (const [c, h] of Object.entries(extra)) if (row[c] != null && String(row[c]).trim() !== "" && !/^(更新日期|更新日)/.test(h)) {
+		for (const [c, h] of Object.entries(extra)) if (row[c] != null && String(row[c]).trim() !== "") {
 			const v = row[c];
 			spec[h] = typeof v === "number" && /日期/.test(h) && v > 20000 && v < 80000 ? serialToDate(v) : String(v).trim().slice(0, 300);
 		}
-		const hasData = rec.name && (rec.asset_no || rec.brand || rec.model || get("name") || get("name2") || rec.qty);
-		if (!hasData) continue;
-		out.push({ ...rec, category: cat, status: disposed ? "disposed" : "in_use", spec, key: rec.asset_no ? `${cat}|${rec.asset_no}` : `${cat}#${r}`, imagePath: imgs.get(r) || null, row: r });
+		const stText = get("status");
+		if (stText) spec["狀態說明"] = stText;
+		if (subIsHeader && r === hr + 1) continue;
+		const hasAny = Object.keys(row).length >= 2 || rec.asset_no || rec.name;
+		if (!hasAny) continue;
+		if (!rec.name) rec.name = `（未命名）${cat} 第${r}列`;
+		const base = rec.asset_no ? `${cat}|${rec.asset_no}` : `${cat}#${r}`;
+		const key = usedKeys.has(base) ? `${base}#r${r}` : base;
+		usedKeys.add(key);
+		out.push({ ...rec, category: cat, status: disposed ? "disposed" : "in_use", spec, key, imagePath: imgs.get(r) || null, row: r });
 	}
 	return { sheet: sheetName, rows: out, hasImages: imgs.size };
 }
