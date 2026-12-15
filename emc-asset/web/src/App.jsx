@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from "react";
 import { api, STATUS } from "./api.js";
 import Import from "./Import.jsx";
 import { uploadImage } from "./img.js";
+import { downloadXlsx } from "./sheetio.js";
 import QRCode from "qrcode";
 import { Combo, DateField, isDate, isNum, addDays } from "./Fields.jsx";
 import { Pick, Loans, Repairs, Disposals, Audits, Overview, Reports, Settings } from "./Stages.jsx";
@@ -148,7 +149,7 @@ function Detail({ id, admin, onClose, onChanged, startEdit }) {
 	);
 }
 
-function Assets({ admin, goIntake, initialSel }) {
+function Assets({ admin, goIntake, goImport, initialSel }) {
 	const [q, setQ] = useState(""), [cat, setCat] = useState(""), [st, setSt] = useState(""), [page, setPage] = useState(1), [view, setView] = useState("list");
 	const [data, setData] = useState({ rows: [], total: 0, categories: [], statuses: [] }), [ready, setReady] = useState(false), [bulkAll, setBulkAll] = useState(false), [busy, setBusy] = useState(false), [sel, setSel] = useState(initialSel || null), [all, setAll] = useState(0), [menu, setMenu] = useState(null), [editNow, setEditNow] = useState(0), [sort, setSort] = useState(["", "asc"]), [chk, setChk] = useState(new Set());
 	useEffect(() => { const c = () => setMenu(null); window.addEventListener("click", c); return () => window.removeEventListener("click", c); }, []);
@@ -179,7 +180,7 @@ function Assets({ admin, goIntake, initialSel }) {
 		<div className={"split" + (sel ? " open" : "")}>
 			<section className="list">
 				<div className="bar"><h1>資產管理 <span className="count">{ready ? all : "…"}</span></h1>
-					{admin && <button className="btn primary withicon" onClick={goIntake}><ICON.plus width="14" height="14" />新增資產</button>}</div>
+					<div className="barbtns"><button className="btn" onClick={() => downloadXlsx().catch((e) => alert(e.message))}>匯出清冊</button>{admin && <button className="btn" onClick={goImport}>匯入清冊</button>}{admin && <button className="btn primary withicon" onClick={goIntake}><ICON.plus width="14" height="14" />新增資產</button>}</div></div>
 				<div className="tabs">{tabs.map(([k, l, n]) => <button key={k} className={"tab" + (st === k ? " on" : "")} onClick={() => { setSt(k); setPage(1); }}>{l}<span>{n}</span></button>)}</div>
 				{ready && (q || cat || st) && <div className="matchnote">{busy ? "搜尋中…" : `符合條件 ${data.total} 筆`}<a onClick={() => { setQ(""); setCat(""); setSt(""); setPage(1); }}>清除條件</a></div>}
 				<div className="filters">
@@ -283,14 +284,16 @@ function Intake({ done }) {
 function Custody() {
 	const [opt, setOpt] = useState({});
 	useEffect(() => { api("/options").then(setOpt).catch(() => {}); }, []);
-	const [pick, setPick] = useState(null), [who, setWho] = useState(""), [dep, setDep] = useState(""), [msg, setMsg] = useState("");
+	const [pick, setPick] = useState(null), [who, setWho] = useState(""), [dep, setDep] = useState(""), [msg, setMsg] = useState(""), [info, setInfo] = useState(null);
+	const loadInfo = () => api("/custody").then(setInfo).catch(() => {});
+	useEffect(() => { loadInfo(); }, []);
 	async function act(kind) {
 		setMsg("");
-		try { await api(`/assets/${pick.id}/${kind}`, { method: "POST", body: JSON.stringify({ custodian: who, department: dep }) }); setMsg(kind === "issue" ? "已登記領用" : "已登記歸還"); setPick(null); setWho(""); setDep(""); }
+		try { await api(`/assets/${pick.id}/${kind}`, { method: "POST", body: JSON.stringify({ custodian: who, department: dep }) }); setMsg(kind === "issue" ? "已登記領用" : "已登記歸還"); loadInfo(); setPick(null); setWho(""); setDep(""); }
 		catch (e) { setMsg(e.message); }
 	}
 	return (
-		<div className="page">
+		<div className="page wide2">
 			<h1>領用與歸還</h1><p className="muted">資產「長期」交給某人保管時登記領用（保管人會更新）；人員離職或不用時登記歸還。只是暫時借出、要還的，請改用「借用管理」。</p>
 			<Pick pick={pick} setPick={setPick} />
 			{pick && (<div className="form" style={{ marginTop: 14 }}>
@@ -300,6 +303,18 @@ function Custody() {
 				<div><button className="btn primary" onClick={() => act("issue")}>登記領用</button> <button className="btn" onClick={() => act("return")}>登記歸還</button></div>
 			</div>)}
 			{msg && <p className="ok">{msg}</p>}
+			<h2 className="sec">目前各保管人持有的資產{info ? `（${info.holders.length} 人）` : ""}</h2>
+			{!info ? <p className="muted">載入中…</p> : !info.holders.length ? <p className="empty2">目前沒有登記保管人的資產。</p> :
+				<div className="rows tbl">{info.holders.map((h) => (
+					<div key={h.custodian} className="row" style={{ gridTemplateColumns: "150px 60px minmax(0,1fr)" }}>
+						<span className="nm"><b>{h.custodian}</b>{h.department && <small>{h.department}</small>}</span><span>{h.n} 件</span>
+						<span className="muted">{h.names.join("、")}{h.n > h.names.length ? " …" : ""}</span></div>))}</div>}
+			<h2 className="sec">最近領用／歸還紀錄</h2>
+			{!info ? null : !info.recent.length ? <p className="empty2">還沒有領用或歸還紀錄。登記後會顯示在這裡。</p> :
+				<div className="rows tbl">{info.recent.map((e, i) => (
+					<div key={i} className="row" style={{ gridTemplateColumns: "60px minmax(0,1fr) 200px" }}>
+						<span className={"pill " + (e.action === "issue" ? "in_use" : "")}>{e.action === "issue" ? "領用" : "歸還"}</span>
+						<span className="nm"><b>{e.name}</b><small>{e.detail}</small></span><span className="muted">{e.at.slice(0, 16)}・{e.actor}</span></div>))}</div>}
 		</div>
 	);
 }
@@ -325,12 +340,12 @@ export default function App() {
 				<div className="navlabel">工作區</div>
 				{NAV.map(([k, l, ok]) => { const Ic = ICON[k]; return (
 					<a key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}><Ic /><span>{l}</span>{!ok && <em>尚未開放</em>}</a>); })}
-				{admin && <a className={tab === "import" ? "on" : ""} onClick={() => setTab("import")}><ICON.intake /><span>匯入清冊</span></a>}
+				{admin && <a className={tab === "import" ? "on" : ""} onClick={() => setTab("import")}><ICON.intake /><span>匯入／匯出清冊</span></a>}
 				<div className="grow" />
 				<div className="me">{me.name}<small>{admin ? "管理" : "檢視"}</small><a onClick={async () => { await api("/logout"); setMe(null); }}>登出</a></div>
 			</nav>
 			<main>
-				{tab === "assets" && <Assets admin={admin} goIntake={() => setTab("intake")} initialSel={route.asset} />}
+				{tab === "assets" && <Assets admin={admin} goIntake={() => setTab("intake")} goImport={() => setTab("import")} initialSel={route.asset} />}
 				{tab === "import" && admin && <Import />}
 				{tab === "intake" && (admin ? <Intake done={() => setTab("assets")} /> : <Soon name="資產入庫（僅管理部）" />)}
 				{tab === "custody" && (admin ? <Custody /> : <Soon name="領用與歸還（僅管理部）" />)}

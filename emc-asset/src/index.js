@@ -397,6 +397,59 @@ export default {
 			const r = await DB.prepare(`UPDATE assets SET ${b.field}=?,updated_at=datetime('now') WHERE ${b.field}=?`).bind(to, b.from).run();
 			return json({ ok: true, n: r.meta.changes });
 		}
+		if (p === "/api/export" && req.method === "GET") {
+			const rows = await DB.prepare(`SELECT id,${FIELDS.join(",")},spec FROM assets ORDER BY category,id`).all();
+			return json({ rows: rows.results });
+		}
+		if (p === "/api/assets/sync" && req.method === "POST") {
+			if (!admin) return json({ error: "需要管理權限" }, 403);
+			const { rows, dry } = await req.json().catch(() => ({}));
+			if (!Array.isArray(rows) || rows.length > 150) return json({ error: "一次最多 150 筆" }, 400);
+			const SF = ["asset_no", "category", "name", "brand", "model", "qty", "vendor", "purchase_date", "price", "warranty", "location", "custodian", "department", "status", "note"];
+			const LBL = { name: "名稱", asset_no: "編號", category: "類別", brand: "品牌", model: "型號", qty: "數量", vendor: "採購單位", purchase_date: "採購日期", price: "金額", warranty: "保固", location: "位置", custodian: "保管人", department: "部門", status: "狀態", note: "備註", spec: "其他欄位" };
+			const RS = Object.fromEntries(Object.entries(SN).map(([k, v]) => [v, k]));
+			const out = { added: 0, updated: 0, same: 0, errors: [], samples: [] };
+			const stmts = [];
+			for (let i = 0; i < rows.length; i++) {
+				const r = rows[i], line = r._line || i + 1;
+				const nv = {};
+				for (const f of SF) if (f in r) { let v = r[f] == null ? null : String(r[f]).trim(); if (v === "") v = null; if (f === "status" && v) v = RS[v] || v; nv[f] = v == null ? null : v.slice(0, f === "note" ? 2000 : 500); }
+				if ("status" in nv && nv.status && !STATUSES.includes(nv.status)) { out.errors.push(`第 ${line} 列：狀態「${r.status}」不正確（可填 使用中／在庫／維修中／已報廢）`); continue; }
+				let spec;
+				if ("spec" in r) { const ent = String(r.spec || "").split(/\r?\n/).map((l) => { const m = /^\s*([^：:=]+?)\s*[：:=]\s*(.+?)\s*$/.exec(l); return m ? [m[1].slice(0, 40), m[2].slice(0, 300)] : null; }).filter(Boolean).slice(0, 40); spec = ent.length ? JSON.stringify(Object.fromEntries(ent)) : null; }
+				const id = r.id ? +r.id : 0;
+				if (id) {
+					const cur = await DB.prepare("SELECT * FROM assets WHERE id=?").bind(id).first();
+					if (!cur) { out.errors.push(`第 ${line} 列：找不到 ID ${id} 的資產`); continue; }
+					if ("name" in nv && !nv.name) { out.errors.push(`第 ${line} 列：名稱不可空白`); continue; }
+					const sets = [], a = [], diffs = [];
+					const cv = (f) => (cur[f] === "" ? null : cur[f] ?? null);
+					for (const f of Object.keys(nv)) if (cv(f) !== nv[f]) { sets.push(`${f}=?`); a.push(nv[f]); diffs.push(`${LBL[f]}：${f === "status" ? SN[cur[f]] : clip(cv(f), 30) ?? "空"} → ${f === "status" ? SN[nv[f]] : clip(nv[f], 30) ?? "空"}`); }
+					if (spec !== undefined && (cur.spec ?? null) !== spec) { sets.push("spec=?"); a.push(spec); diffs.push("其他欄位已修改"); }
+					if (!sets.length) { out.same++; continue; }
+					out.updated++; if (out.samples.length < 15) out.samples.push(`${cur.name}　${diffs.join("；")}`);
+					if (!dry) stmts.push(DB.prepare(`UPDATE assets SET ${sets.join(",")},updated_at=datetime('now') WHERE id=?`).bind(...a, id), DB.prepare("INSERT INTO events(asset_id,action,detail,actor) VALUES(?,?,?,?)").bind(id, "edit", clip("（清冊上傳）" + diffs.join("；"), 480), sess.name));
+				} else {
+					if (!nv.name) { out.errors.push(`第 ${line} 列：新增資產需要填名稱`); continue; }
+					out.added++; if (out.samples.length < 15) out.samples.push(`新增：${nv.name}`);
+					if (!dry) {
+						const st = STATUSES.includes(nv.status) ? nv.status : defaultStatus(nv.custodian, normCat(nv.category));
+						const cat = normCat(nv.category) || "手動";
+						const key = nv.asset_no ? `${cat}|${nv.asset_no}` : `手動#${crypto.randomUUID()}`;
+						if (nv.asset_no && (await DB.prepare("SELECT 1 FROM assets WHERE key=?").bind(key).first())) { out.errors.push(`第 ${line} 列：此類別已有編號 ${nv.asset_no}（要更新請保留 ID 欄）`); out.added--; continue; }
+						const ins = await DB.prepare("INSERT INTO assets(key,asset_no,category,name,brand,model,qty,vendor,purchase_date,price,warranty,location,custodian,department,status,note,spec,source) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'清冊上傳')").bind(key, nv.asset_no ?? null, cat, nv.name, nv.brand ?? null, nv.model ?? null, nv.qty ?? null, nv.vendor ?? null, nv.purchase_date ?? null, nv.price ?? null, nv.warranty ?? null, nv.location ?? null, nv.custodian ?? null, nv.department ?? null, st, nv.note ?? null, spec ?? null).run();
+						stmts.push(DB.prepare("INSERT INTO events(asset_id,action,detail,actor) VALUES(?,?,?,?)").bind(ins.meta.last_row_id, "create", "清冊上傳", sess.name));
+					}
+				}
+			}
+			if (!dry && stmts.length) await DB.batch(stmts);
+			return json(out);
+		}
+		if (p === "/api/custody" && req.method === "GET") {
+			const recent = await DB.prepare("SELECT e.action,e.detail,e.actor,e.at,s.id,s.name,s.asset_no FROM events e JOIN assets s ON s.id=e.asset_id WHERE e.action IN ('issue','return') ORDER BY e.id DESC LIMIT 20").all();
+			const holders = await DB.prepare("SELECT custodian, department, COUNT(*) n, GROUP_CONCAT(name, '｜') names FROM assets WHERE custodian IS NOT NULL AND TRIM(custodian)!='' AND status!='disposed' GROUP BY custodian ORDER BY n DESC, custodian LIMIT 100").all();
+			return json({ recent: recent.results, holders: holders.results.map((h) => ({ custodian: h.custodian, department: h.department, n: h.n, names: String(h.names).split("｜").slice(0, 4) })) });
+		}
 		if (p === "/api/events" && req.method === "GET") {
 			const rows = await DB.prepare("SELECT e.action,e.detail,e.actor,e.at,s.name,s.asset_no FROM events e LEFT JOIN assets s ON s.id=e.asset_id ORDER BY e.id DESC LIMIT 200").all();
 			return json({ rows: rows.results });

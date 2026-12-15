@@ -174,3 +174,4 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--brand);cursor:poi
 .dact{display:flex;gap:8px}.btn.danger-o{color:#ae2e24;border-color:#f0c9c6}.btn.danger-o:hover{background:#fde8e8}
 .note{font-size:12.5px;color:var(--muted);background:#f4f7f5;border-radius:8px;padding:8px 12px;margin:8px 0}
 .empty2{padding:18px 4px;color:var(--muted);font-size:12.5px}
+.barbtns{display:flex;gap:8px;align-items:center}.btnrow{display:flex;gap:10px;margin-top:8px}.prev{margin-top:12px}.log.err{color:#ae2e24}

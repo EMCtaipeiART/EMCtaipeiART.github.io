@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { api, STATUS } from "./api.js";
+import { downloadXlsx } from "./sheetio.js";
 import { Combo, DateField, Chips, plusDays } from "./Fields.jsx";
 
 const today = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
@@ -184,7 +185,7 @@ export function Reports() {
 		<div className="form card"><b>資產清冊</b>
 			<div className="two"><label>類別<select value={cat} onChange={(e) => setCat(e.target.value)}><option value="">全部</option>{cats.map((c) => <option key={c.category} value={c.category}>{c.category}</option>)}</select></label>
 				<label>狀態<select value={st} onChange={(e) => setSt(e.target.value)}><option value="">全部</option>{Object.entries(STATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label></div>
-			<div><a className="btn primary" href={href} download>下載 CSV</a></div></div>
+			<div className="btnrow"><button className="btn primary" onClick={() => downloadXlsx()}>下載完整清冊 (.xlsx)</button><a className="btn" href={href} download>下載篩選結果 (.csv)</a></div></div>
 		<div className="form card"><b>異動紀錄（最近 200 筆）</b>
 			{!ev ? <div><button className="btn" onClick={() => api("/events").then((d) => setEv(d.rows))}>顯示</button></div>
 				: <div className="rows tbl">{ev.map((e, i) => <div key={i} className="row" style={{ gridTemplateColumns: "130px minmax(0,1fr) 70px 80px" }}><span>{e.at}</span><span className="nm"><b>{e.name || "—"}</b><small>{e.detail}</small></span><span>{e.action}</span><span>{e.actor}</span></div>)}</div>}</div>
