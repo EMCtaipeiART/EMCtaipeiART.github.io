@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS records (
   a TEXT,                            -- loan 預計歸還日／repair 故障說明／disposal 原因／audit 任務名稱
   b TEXT,                            -- repair 費用／audit 範圍（類別）
   note TEXT,
+  prev TEXT,                         -- loan／repair 開始前的資產狀態（結案時還原用）
   actor TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   closed_at TEXT
