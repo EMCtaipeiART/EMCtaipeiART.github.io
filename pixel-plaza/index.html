@@ -2960,7 +2960,7 @@ function xhatStep(c){
   const top = spriteTop(c.tex); if (top === null) { c.hat.visible = false; return; }
   const geo = c.sprite.geometry; if (!geo.boundingBox) geo.computeBoundingBox(); const bb = geo.boundingBox, k = WORLD_H * 224 / 240 / 6;
   c.hat.visible = c.sprite.visible; c.hat.rotation.y = c.face;
-  c.hat.position.set(0, c.sprite.position.y + (bb.max.y - (bb.max.y - bb.min.y) * top) * c.sprite.scale.y - .15 * k * 1.12, 0);
+  c.hat.position.set(0, c.sprite.position.y + (bb.max.y - (bb.max.y - bb.min.y) * top) * c.sprite.scale.y - (kind === 'hat' ? .85 : .5) * k * 1.12, 0);
 }
 function setXhat(v){
   const c = player; if (!c || !ownPlayer(c)) return; const before = c.xhat; c.xhat = v; c.xhatAt = Date.now(); profSig = ''; renderProf();
