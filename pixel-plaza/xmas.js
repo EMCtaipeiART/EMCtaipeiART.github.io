@@ -15,6 +15,30 @@ const SPOTS4 = [[1335, 135, 1.15, true], [35, 40, 1.0, false], [528, 640, .82, f
 
 // ---------- 聖誕老人裝（傅思凱 Eric 的立體模型）：模型載入後、拆關節前呼叫，改衣服顏色並加上帽子、鬍子、毛邊、腰帶扣 ----------
 // 座標是模型單位（身高約 6，臉朝 +z）；零件名稱沿用 machi_<部位>__<材質>，遊戲的外框與動作才會自動套用
+// 聖誕頭飾（自己選戴聖誕帽或麋鹿角）：座標用人物模型的尺寸（身高約 6），原點在頭頂戴的位置（帽緣高度）
+export function xmasHead(kind){
+  const g = new THREE.Group(), mats = {}, mat = c => mats[c] ||= new THREE.MeshStandardMaterial({color:c, roughness:.85});
+  const add = (geo, c, x = 0, y = 0, z = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat(c)); m.position.set(x, y, z); m.rotation.z = rz; g.add(m); return m; };
+  if (kind === 'hat') {   // 沿著往右後方垂下的曲線一圈圈疊成的軟帽
+    const path = new THREE.CatmullRomCurve3([[0, -.03, -.01], [.05, .72, -.11], [.35, 1.37, -.31], [1.05, 1.52, -.51], [1.75, .97, -.56]].map(p => new THREE.Vector3(...p)));
+    const R = 18, S = 24, pos = [], ix = [], frames = path.computeFrenetFrames(R, false), v = new THREE.Vector3();
+    for (let i = 0; i <= R; i++) { const t = i / R, c = path.getPointAt(t), r = .1 + 1.3 * Math.pow(1 - t, 1.35);
+      for (let j = 0; j <= S; j++) { const a = j / S * Math.PI * 2; v.copy(c).addScaledVector(frames.normals[i], Math.cos(a) * r).addScaledVector(frames.binormals[i], Math.sin(a) * r); pos.push(v.x, v.y, v.z); } }
+    for (let i = 0; i < R; i++) for (let j = 0; j < S; j++) { const a = i * (S + 1) + j, b = a + S + 1; ix.push(a, a + 1, b, b, a + 1, b + 1); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(ix); geo.computeVertexNormals(); add(geo, 0xd42a33).material.side = THREE.DoubleSide;
+    const brim = new THREE.TorusGeometry(1.33, .21, 10, 36); brim.rotateX(Math.PI / 2 - .12); add(brim, 0xfbfdff, 0, 0, -.02);
+    add(new THREE.SphereGeometry(.32, 12, 9), 0xfbfdff, 1.82, .87, -.56);
+  } else {   // 麋鹿角：紅色髮圈＋左右兩支鹿角、小耳朵
+    const band = new THREE.TorusGeometry(1.2, .09, 8, 32, Math.PI); add(band, 0xd42a33, 0, -.55, 0);
+    for (const d of [-1, 1]) {
+      const bar = (len, r, x, y, a) => add(new THREE.CylinderGeometry(r * .8, r, len, 8), 0xa9713f, d * x, y, 0, -d * a);
+      bar(1.15, .17, .82, .85, .35); bar(.6, .13, 1.27, 1.25, 1.15); bar(.55, .12, .72, 1.42, -.45);
+      for (const [x, y] of [[1.02, 1.4], [1.52, 1.36], [.6, 1.67]]) add(new THREE.SphereGeometry(.13, 8, 6), 0xa9713f, d * x, y);
+      const ear = add(new THREE.SphereGeometry(.3, 10, 8), 0xa9713f, d * 1.38, .2, 0, -d * .9); ear.scale.set(.6, 1.25, .5);
+    }
+  }
+  return g;
+}
 export function santaSuit(root){
   const mats = {}, mat = (name, color) => mats[name] ||= Object.assign(new THREE.MeshStandardMaterial({color}), {name});
   const RED = 0xd42a33, DARK = 0x9c1c26, FUR = 0xfbfdff, GOLD = 0xffc733;
@@ -24,15 +48,6 @@ export function santaSuit(root){
   let id = 0;
   const add = (part, key, color, geo, x, y, z) => { geo.translate(x, y, z); const m = new THREE.Mesh(geo, mat(key, color)); m.name = 'machi_' + part + '__' + key + '_' + (id++); root.add(m); };
   const fluff = (part, x, y, z, r, sx = 1, sy = 1, sz = 1) => { const g = new THREE.SphereGeometry(r, 12, 9); g.scale(sx, sy, sz); add(part, 'santa_fur', FUR, g, x, y, z); };
-  // 帽子：沿著往右後方垂下的曲線一圈圈疊成的軟帽
-  { const path = new THREE.CatmullRomCurve3([[0, 5.0, -.05], [.05, 5.75, -.15], [.35, 6.4, -.35], [1.05, 6.55, -.55], [1.75, 6.0, -.6]].map(p => new THREE.Vector3(...p)));
-    const R = 18, S = 24, pos = [], ix = [], frames = path.computeFrenetFrames(R, false), v = new THREE.Vector3();
-    for (let i = 0; i <= R; i++) { const t = i / R, c = path.getPointAt(t), r = .1 + 1.4 * Math.pow(1 - t, 1.35);
-      for (let j = 0; j <= S; j++) { const a = j / S * Math.PI * 2; v.copy(c).addScaledVector(frames.normals[i], Math.cos(a) * r).addScaledVector(frames.binormals[i], Math.sin(a) * r); pos.push(v.x, v.y, v.z); } }
-    for (let i = 0; i < R; i++) for (let j = 0; j < S; j++) { const a = i * (S + 1) + j, b = a + S + 1; ix.push(a, a + 1, b, b, a + 1, b + 1); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals(); add('head', 'santa_hat', RED, g, 0, 0, 0);
-    const brim = new THREE.TorusGeometry(1.44, .25, 10, 36); brim.rotateX(Math.PI / 2 - .12); add('head', 'santa_fur', FUR, brim, 0, 5.03, -.04);
-    fluff('head', 1.82, 5.9, -.6, .36); }
   // 鬍子：沿下巴一圈毛球＋兩撇小鬍子（不蓋到眼鏡與眼睛）
   for (let i = 0; i <= 8; i++) { const a = (i / 8 - .5) * 2.5, side = Math.abs(i - 4) / 4; fluff('head', Math.sin(a) * 1.18, 2.78 + side * side * .72, Math.cos(a) * 1.08 + .12, .34 - side * .13); }
   for (const x of [-.34, 0, .34]) fluff('head', x, 2.55 - (x ? 0 : .14), 1.12, .3);

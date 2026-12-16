@@ -548,7 +548,7 @@ button,summary,select,label[for],input[type=file],.cui-story,.mplay,.cp-story .t
 import * as THREE from 'three';
 import {mergeGeometries, mergeVertices} from '../character-studio/vendor/BufferGeometryUtils.js';
 import {makePet} from './pets3d.js?v=10';
-import {createXmas, santaSuit} from './xmas.js?v=6';
+import {createXmas, santaSuit, xmasHead} from './xmas.js?v=7';
 import {dressPet} from './xmas-pets.js?v=4';
 import {makePet as makeGenPet, hasPet as hasGenPet} from './pets3d-gen.js?v=19';   // 兩隻貓和兩隻狗都用生成版模型
 import {RoundedBoxGeometry} from '../character-studio/vendor/RoundedBoxGeometry.js';
@@ -1904,6 +1904,7 @@ async function attach3d(c){
     const gltf = await new GLTFLoader().loadAsync(MODEL3D[c.name].url);
     if (c.dress) c.dress(gltf.scene);   // 節日造型：拆關節前先改衣服、加配件
     gltf.scene.updateMatrixWorld(true);
+    { const box = new THREE.Box3(), one = new THREE.Box3(); gltf.scene.traverse(o => { if (o.isMesh && o.name.startsWith('machi_head__')) box.union(one.setFromObject(o)); }); if (!box.isEmpty()) c.headBox = box; }
     const light = new THREE.Vector3(-.4, .75, .55).normalize(), tinted = [], parts = {};
     const flatMat = new THREE.MeshBasicMaterial({vertexColors:true}), inkMat = new THREE.MeshBasicMaterial({color:0x0b0807, side:THREE.BackSide});
     // 外框往鏡頭後方退一點：外輪廓維持完整粗細，手指、鞋帶等小零件不會糊成一團
@@ -2234,6 +2235,7 @@ addEventListener('pagehide', () => { try { if (player && live.ok) { const l = la
 function remoteFromState(c, e){
   if (e.binge) { const m = {...c.binge}; for (const k in BINGE_MS) if (Number(e.binge[k]) > (m[k] || 0)) m[k] = Number(e.binge[k]); c.binge = m; }
   c.best = Number.isFinite(e.bestStreak) ? e.bestStreak : 0; if (!(c.titleAt && Date.now() - c.titleAt < 20000)) c.title = typeof e.title === 'string' ? e.title : '';
+  if (!(c.xhatAt && Date.now() - c.xhatAt < 20000)) c.xhat = ['antler', 'none'].includes(e.xhat) ? e.xhat : 'hat';
   if (c === player) return;
   c.lv = Number.isFinite(e.lv) ? e.lv : 0; c.streak = Number.isFinite(e.streak) ? e.streak : 0;   // 同事的等級與連續上線天數（名牌顯示用）
   const stale = e.floor4At && Date.now() - e.floor4At >= REMOTE_STALE_MS, away = ['toilet', 'meeting'].includes(c.status) || ['toilet', 'meeting'].includes(e.status);   // 人已離線（久沒回報）但狀態是廁所／會議：不要再用舊位置把人放回座位，交給狀態安排
@@ -2875,7 +2877,7 @@ function rideSet(c, i){
 }
 function rideEnd(c){
   if (c.ride == null) return; c.ride = null; if (c.sitting && c.sitting.kind === 'sleigh') c.sitting = null; c.holder.position.y = 0;
-  if (c.rideFrom) { c.holder.position.set(c.rideFrom.x, 0, c.rideFrom.z); c.rideFrom = null; }
+  const back = c.rideFrom || c.home || elevSpot(floorOf(c)); c.holder.position.set(back.x, 0, back.z); c.rideFrom = null;
   if (c === player) { posSent.t = 0; posSent.x = -99; posSent.wx = -99; posSent.ride = null; target = null; }
 }
 function rideClick(i){
@@ -2888,7 +2890,14 @@ function rideClick(i){
   rideSet(c, i); c.rideFrom = from; target = null; wantSeat = null; posSent.t = 0;
   showQuote('', '🛷 出發！按方向鍵或點地面就下車');
 }
-function rideStep(){   // 雪橇移動完之後把乘客放到長椅上
+function outsideRescue(c){   // 沒坐雪橇卻站在圍牆外（任何原因）：送回座位或電梯口，不會卡住
+  if (!c || c.ride != null) return; const p = c.holder.position, f4 = floorOf(c) === 4;
+  const [x0, x1, z0, z1] = f4 ? [(FX4 + F4_X0) * U, (FX4 + F4_X1) * U, F4_Z0 * U, F4_Z1 * U] : [0, 1201 * U, -100 * U, 1560 * U];
+  if (p.x >= x0 - .5 && p.x <= x1 + .5 && p.z >= z0 - .5 && p.z <= z1 + .5) return;
+  const back = c.home || elevSpot(f4 ? 4 : 5); p.set(back.x, 0, back.z); target = null; posSent.t = 0; posSent.x = -99;
+}
+function rideStep(){
+  outsideRescue(player);   // 雪橇移動完之後把乘客放到長椅上
   for (const c of Object.values(chars)) {
     if (c.ride == null) continue; const sl = xmas && xmas.sleighs[c.ride];
     if (!sl || (c !== player && (!c.remote || Date.now() - c.remote.at >= REMOTE_STALE_MS)) || AWAY.has(c.status)) { rideEnd(c); if (c !== player) { c.remote = null; c.appliedStatus = null; applyStatus(c); } continue; }
@@ -2901,7 +2910,7 @@ function rideStep(){   // 雪橇移動完之後把乘客放到長椅上
 let wantSeat = null;   // 點椅子／馬桶：走過去自動坐下；要起身直接走動
 function sitAt(c, st){ c.holder.position.set(st.x, 0, st.z); sitDown(c); }
 function select(name){
-  const prev = player; if (prev) rideEnd(prev); player = chars[name]; player.remote = null; posSent.t = 0; target = null; player.holder.visible = !AWAY.has(player.status);
+  const prev = player; if (prev) rideEnd(prev); if (chars[name]) rideEnd(chars[name]); player = chars[name]; player.remote = null; posSent.t = 0; target = null; player.holder.visible = !AWAY.has(player.status);
   { const p = player.holder.position, o = camOff(); camPos.set(p.x + o.x, o.y, p.z + o.z); look.copy(p); }   // 換人時鏡頭直接跳過去（人物可能在另一層）
   if (prev && prev !== player) { if (!prev.home) prev.freeUntil = Date.now() + 5000; prev.appliedStatus = null; applyStatus(prev); }   // 沒座位的人放手後：不要被自己剛回報的位置定住
   for (const c of Object.values(chars)) { c.btn.classList.toggle('on', c === player); c.wander = c !== player && !SEATS[c.name] && !c.sitting; }
@@ -2928,8 +2937,38 @@ const _cam = new THREE.Vector3(), _tilt = new THREE.Quaternion(), _z = new THREE
 const TILT = 0, STRETCH = 1 / Math.cos(Math.atan(8.4 / 9.4)), _e = new THREE.Euler(0, 0, 0, 'YXZ');   // 垂直站立：不再後傾（避免穿進桌子、牆），高度拉長 STRETCH 倍抵消俯視縮短
    // 後傾約 22°：夠像站著的人，又不會讓上半身穿進後方物件
 function updateBillboards(){ _e.set(-TILT, camYaw, 0); for (const m of billboards) { m.quaternion.setFromEuler(_e); m.scale.y = STRETCH; } }   // 道具方向固定（永遠朝南），只有人物會轉向
+// ───────── 聖誕頭飾：紙片人和立體人物戴同一套立體帽子／麋鹿角；自己可選，預設聖誕帽 ─────────
+const spriteTops = new WeakMap();
+function spriteTop(tex){   // 站姿圖裡最高的不透明像素（0＝貼圖格最上緣）
+  if (spriteTops.has(tex)) return spriteTops.get(tex);
+  const im = tex.image; if (!im || !im.width) return null; let top = .06;
+  try { const w = Math.round(im.width * tex.repeat.x), h = Math.round(im.height * tex.repeat.y), cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d'); x.drawImage(im, 0, 0);
+    const d = x.getImageData(0, 0, w, h).data; for (let y = 0; y < h; y++) { let n = 0; for (let i = 0; i < w; i++) if (d[(y * w + i) * 4 + 3] > 128) n++; if (n > w * .08) { top = y / h; break; } } } catch (e) {}
+  spriteTops.set(tex, top); return top;
+}
+function xhatStep(c){
+  if (!XMAS_ON) return;
+  const kind = c.xhat || 'hat', solid = Boolean(c.m3d), head = solid && c.m3d.J.head, key = kind + (solid ? '3' : '2');
+  if (c.hatKey !== key) {
+    if (c.hat) { c.hat.removeFromParent(); c.hat.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); c.hat = null; }
+    c.hatKey = key;
+    if (kind !== 'none') { c.hat = xmasHead(kind); c.hat.userData.noShift = true; c.hat.traverse(o => o.userData.noMask = o.userData.noShift = true); (head || c.holder).add(c.hat);
+      if (!head) { const k = WORLD_H * 224 / 240 / 6; c.hat.scale.set(k, k * 1.12, k); } }
+  }
+  if (!c.hat) return;
+  if (head) { const b = c.headBox, at = (MODEL3D[c.name].pivot || PIVOT3D).head; c.hat.position.set((b ? (b.min.x + b.max.x) / 2 : 0) - at[0], (b ? b.max.y : 6) - .7 - at[1], -at[2]); return; }
+  const top = spriteTop(c.tex); if (top === null) { c.hat.visible = false; return; }
+  const geo = c.sprite.geometry; if (!geo.boundingBox) geo.computeBoundingBox(); const bb = geo.boundingBox, k = WORLD_H * 224 / 240 / 6;
+  c.hat.visible = c.sprite.visible; c.hat.rotation.y = c.face;
+  c.hat.position.set(0, c.sprite.position.y + (bb.max.y - (bb.max.y - bb.min.y) * top) * c.sprite.scale.y - .15 * k * 1.12, 0);
+}
+function setXhat(v){
+  const c = player; if (!c || !ownPlayer(c)) return; const before = c.xhat; c.xhat = v; c.xhatAt = Date.now(); profSig = ''; renderProf();
+  if (live.ok && activeToken()) post({action:'pixelOfficeUpdate', name:c.name, patch:{xhat:v}}).catch(() => { c.xhat = before; c.xhatAt = 0; showQuote('', '頭飾沒有存成功，請再試一次'); });
+}
 function updateSprite(c, dt){
   if (c.m3d) c.m3d.update(dt);
+  xhatStep(c);
   // 依角色朝向與鏡頭的相對角度，挑選 12 個面向中最接近的一格
   c.holder.getWorldPosition(_cam); _cam.subVectors(camera.position, _cam);
   const toCam = Math.atan2(_cam.x, _cam.z);
@@ -3825,9 +3864,11 @@ function renderProf(){
     + (c.message ? '<div class="pf-row pf-say">「' + esc(c.message) + '」</div>' : ''))
     + (m ? '<div class="pf-row"><span class="pf-grow">🎧 ' + esc(m.title || '音樂') + '</span><button type="button" id="pfPlay">' + (playing ? '暫停' : '播放') + '</button></div>' : '')
     + (mine.length ? '<div class="pf-row"><span class="pf-grow">限時動態 ' + mine.length + ' 則</span><button type="button" id="pfStory">觀看</button></div>' : '')
+    + (me && XMAS_ON ? '<div class="pf-row"><span class="pf-grow">聖誕頭飾</span>' + [['hat', '聖誕帽'], ['antler', '麋鹿角'], ['none', '不戴']].map(([v, t]) => '<button type="button" class="pf-xhat" data-v="' + v + '"' + ((c.xhat || 'hat') === v ? ' style="background:#1c9a52;color:#fff"' : '') + '>' + t + '</button>').join('') + '</div>' : '')
     + (adminHome && !me ? '<div class="pf-row pf-admin"><button type="button" id="pfCtl">切換操控</button></div>' : '');
   const q = sel => $('profPanel').querySelector(sel);
   q('.pf-x').onclick = profClose;
+  $('profPanel').querySelectorAll('.pf-xhat').forEach(b => b.onclick = () => setXhat(b.dataset.v));
   if (q('#pfPlay')) q('#pfPlay').onclick = () => { toggleMusic(c); setTimeout(renderProf, 100); };
   if (q('#pfStory')) q('#pfStory').onclick = () => { profClose(); openStory(c.name); };
   if (q('#pfCtl')) q('#pfCtl').onclick = () => { profClose(); select(c.name); };
@@ -4840,7 +4881,7 @@ function tick(){
     }
     if (dir.lengthSq() > .01 || target) { player.actAt = Date.now(); staffBackCheck(); if (AWAY.has(player.status)) releaseAway(player); }   // 有操作就解除「用餐／下班…」，不會卡住不能動
     if (!radial.hidden || !$('sv').hidden || AWAY.has(player.status) || elevBusy || expBusy) { dir.set(0, 0, 0); target = null; }   // 角色頁面開著時人物不跟著走
-    if (player.ride != null && (dir.lengthSq() > 1e-4 || target || AWAY.has(player.status) || elevBusy || expBusy)) { const to = target; rideEnd(player); target = to; }
+    if (player.ride != null && (dir.lengthSq() > 1e-4 || target || AWAY.has(player.status) || elevBusy || expBusy)) rideEnd(player);   // 點地面只下車，不往車外的點走
     if (player.sitting && dir.lengthSq() > 1e-4) standUp(player);
     if (player.dancing && (dir.lengthSq() > .01 || target || player.sitting || AWAY.has(player.status) || elevBusy || expBusy)) player.dancing = false;
     if (!player.sitting) { unstick(player); moveChar(player, dir, bingeOn(player, 'slow') && !bingeOn(player, 'ball') ? WALK_SPEED * .55 : run ? RUN_SPEED : WALK_SPEED, dt); }

@@ -3616,6 +3616,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     if ('streak' in patch) { const streak = Math.floor(Number(patch.streak)); if (!Number.isFinite(streak) || streak < 0 || streak > 9999) throw new Error('連續天數不正確'); Object.assign(state, pixelOfficeMergeStreak(state, streak, Date.now())); }
     // 自選稱號：只存代號（l50、h_flush…），文字在前端；空字串＝跟著目前等級
     if ('title' in patch) { const title = text(patch.title); if (!/^[a-z0-9_]{0,16}$/.test(title)) throw new Error('稱號不正確'); state.title = title; }
+    if ('xhat' in patch) { const xhat = text(patch.xhat); if (!['hat', 'antler', 'none'].includes(xhat)) throw new Error('頭飾不正確'); state.xhat = xhat; }   // 聖誕頭飾
     if ('binge' in patch) {
       const key = text(patch.binge);
       if (!Object.hasOwn(PIXEL_BINGE_MS, key)) throw new Error('零食反應不正確');
