@@ -373,6 +373,8 @@ function Soon({ name }) {
 export default function App() {
 	const parse = () => { const [pathPart, qs = ""] = location.hash.replace(/^#\/?/, "").split("?"); const h = pathPart.split("/"), q = new URLSearchParams(qs); return (h[0] === "asset" || h[0] === "assets") && +h[1] ? { tab: "assets", asset: +h[1], q } : { tab: h[0] === "asset" ? "assets" : h[0] || "assets", asset: null, q }; };
 	const [me, setMe] = useState(undefined), [route, setRoute] = useState(parse);
+	const [menuOpen, setMenuOpen] = useState(false);
+	useEffect(() => { setMenuOpen(false); window.scrollTo(0, 0); }, [route.tab, route.asset]);
 	useEffect(() => { const f = () => setRoute(parse()); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
 	const tab = route.tab, setTab = (t) => { location.hash = "/" + t; };
 	const refresh = () => api("/me").then(setMe).catch(() => setMe(null));
@@ -383,14 +385,17 @@ export default function App() {
 	const admin = me.role === "admin";
 	return (
 		<div className="shell">
-			<nav>
-				<div className="brand"><img src="/favicon.svg" width="40" alt="" /><div><b>EMC Asset</b><small>凱曜網路</small></div></div>
+			<nav className={menuOpen ? "open" : ""}>
+				<div className="brand"><img src="/favicon.svg" width="40" alt="" /><div><b>EMC Asset</b><small>凱曜網路</small></div>
+					<button className="menubtn" aria-label="選單" onClick={() => setMenuOpen(!menuOpen)}><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>{menuOpen ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}</svg></button></div>
+				<div className="navbody">
 				<div className="navlabel">工作區</div>
 				{NAV.map(([k, l, ok]) => { const Ic = ICON[k]; return (
 					<a key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}><Ic /><span>{l}</span>{!ok && <em>尚未開放</em>}</a>); })}
 				{admin && <a className={tab === "import" ? "on" : ""} onClick={() => setTab("import")}><ICON.intake /><span>匯入／匯出清冊</span></a>}
 				<div className="grow" />
 				<div className="me">{me.name}<small>{admin ? "管理" : "檢視"}</small><a onClick={async () => { await api("/logout"); setMe(null); }}>登出</a></div>
+				</div>
 			</nav>
 			<main><Suspense fallback={<div className="page"><div className="spin" style={{ margin: "40px auto" }} /></div>}>
 				{tab === "assets" && <Assets admin={admin} goIntake={() => setTab("intake")} goImport={() => setTab("import")} initialSel={route.asset} initW={route.q.get("w")} initS={route.q.get("s")} key={"a" + (route.q.get("s") || "") + (route.q.get("w") || "")} />}
