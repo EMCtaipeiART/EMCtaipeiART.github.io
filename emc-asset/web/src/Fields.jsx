@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { api, STATUS } from "./api.js";
 
 export const addDays = (d, n) => { const t = new Date(d + "T00:00:00"); t.setFullYear(t.getFullYear() + n); return t.toISOString().slice(0, 10); };
@@ -19,7 +19,12 @@ export function DateField({ label, value, set, extra }) {
 
 
 // 下拉選單：從現有資料挑選，也可以選「＋ 新增」自行輸入
-export function Combo({ label, value, set, options = [], hint, req, strict }) {
+// 下拉選單排序：英文（A–Z，不分大小寫）在前，中文（注音）在後，數字／符號最前
+const COL = new Intl.Collator(["en", "zh-Hant-u-co-zhuyin"], { sensitivity: "base", numeric: true });
+const rank = (t) => (/^[A-Za-z]/.test(t) ? 1 : /^[\u3400-\u9fff]/.test(t) ? 2 : 0);
+export const sortOptions = (list) => [...list].sort((a, b) => rank(a) - rank(b) || COL.compare(a, b));
+export function Combo({ label, value, set, options: opts0 = [], hint, req, strict }) {
+	const options = useMemo(() => sortOptions(opts0), [opts0]);
 	const [typing, setTyping] = useState(false);
 	const isNew = !strict && (typing || (value && !options.includes(value)));
 	return (
