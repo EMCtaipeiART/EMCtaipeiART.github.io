@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { api, STATUS } from "./api.js";
 
 export const addDays = (d, n) => { const t = new Date(d + "T00:00:00"); t.setFullYear(t.getFullYear() + n); return t.toISOString().slice(0, 10); };
@@ -61,16 +61,27 @@ export function AssetPanel({ id, onClose }) {
 		api("/assets/" + id).then((r) => { panelCache.set(id, r); if (!off) setD(r); }).catch(() => {});
 		return () => { off = true; };
 	}, [id]);
+	const ref = useRef(null), [pos, setPos] = useState(null);
+	useEffect(() => {
+		const calc = () => {
+			const el = ref.current, f = el && el.closest(".form"); if (!f) return;
+			const r = f.getBoundingClientRect();
+			if (innerWidth - r.right - 16 >= 320) setPos({ position: "fixed", left: r.right + 16, top: Math.max(16, r.top), width: 320, maxHeight: "calc(100dvh - 32px)", overflowY: "auto", margin: 0, zIndex: 20, boxShadow: "0 8px 28px rgba(0,0,0,.12)" }); else setPos(null);
+		};
+		calc(); addEventListener("resize", calc); addEventListener("scroll", calc, true);
+		const t = setInterval(calc, 500);
+		return () => { removeEventListener("resize", calc); removeEventListener("scroll", calc, true); clearInterval(t); };
+	}, [id]);
 	if (!id) return null;
 	const a = d && d.asset;
-	if (!a || a.id !== id) return <aside className="apanel"><small className="muted">載入中…</small></aside>;
+	if (!a || a.id !== id) return <aside ref={ref} style={pos || undefined} className="apanel"><small className="muted">載入中…</small></aside>;
 	const today = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
 	let tone = "ok", can = "可借出", why = a.status === "in_use" ? "使用中，借出前請確認保管人同意" : "在庫，可直接借出";
 	if (a.status === "disposed") { tone = "no"; can = "不可借"; why = "已報廢"; }
 	else if (a.status === "repair") { tone = "no"; can = "不可借"; why = "維修中" + (d.repair ? `：${d.repair.issue || ""}` : ""); }
 	else if (d.loan) { tone = "warn"; can = "借出中"; why = `借給 ${d.loan.who}，預計 ${d.loan.due || "未定"} 歸還${d.loan.due && d.loan.due < today ? "（已逾期）" : ""}`; }
 	const rows = [["類別", a.category], ["資產編號", a.asset_no], ["品牌", a.brand], ["型號／序號", a.model], ["數量", a.qty], ["採購單位", a.vendor], ["採購日期", a.purchase_date], ["金額", a.price], ["保固", a.warranty], ["部門", a.department], ["備註", a.note]].filter(([, v]) => v != null && String(v).trim() !== "");
-	return (<aside className="apanel">
+	return (<aside ref={ref} style={pos || undefined} className="apanel">
 		<div className="dhead"><b>資產明細</b>{onClose && <button className="x" onClick={onClose}>✕</button>}</div>
 		{a.image_id && <img className="photo" src={`/api/img/${a.image_id}?t=1`} alt="" />}
 		<div className="dtitle"><h2>{a.name}</h2><span className={"pill " + a.status}>{STATUS[a.status]}</span></div>
