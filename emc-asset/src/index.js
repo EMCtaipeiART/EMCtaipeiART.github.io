@@ -44,6 +44,14 @@ const clip = (v, n = 500) => (v == null ? null : String(v).slice(0, n));
 const EMP = (f) => `(a.${f} IS NULL OR TRIM(a.${f})='')`;
 const VALID_DATE = "COALESCE(a.warranty,'') GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'";
 const GAP_FROM = "FROM assets a LEFT JOIN cat_rules r ON r.category=a.category WHERE a.status!='disposed'";
+// 多關鍵字（空白分隔）：每個字詞都要在名稱／編號／品牌／型號／保管人／位置／類別／部門其中之一出現
+const SEARCH_COLS = ["name", "asset_no", "brand", "model", "custodian", "location", "category", "department"];
+function searchWhere(q, a, w) {
+	for (const t of String(q || "").split(/\s+/).filter(Boolean).slice(0, 6)) {
+		a.push(`%${t}%`); const i = a.length;
+		w.push("(" + SEARCH_COLS.map((c) => `${c} LIKE ?${i}`).join(" OR ") + ")");
+	}
+}
 const GAP = {
 	location: `${EMP("location")} AND (COALESCE(r.need_location,1)=1 OR (COALESCE(r.need_custodian,0)=1 AND a.status='in_stock'))`,
 	custodian: `${EMP("custodian")} AND COALESCE(r.need_custodian,0)=1 AND a.status='in_use'`,
@@ -102,7 +110,7 @@ export default {
 			const cat = url.searchParams.get("category"), st = url.searchParams.get("status");
 			const page = Math.max(1, +url.searchParams.get("page") || 1), size = Math.min(100, +url.searchParams.get("size") || 50);
 			const w = [], a = [];
-			if (q) { w.push("(name LIKE ?1 OR asset_no LIKE ?1 OR brand LIKE ?1 OR model LIKE ?1 OR custodian LIKE ?1 OR location LIKE ?1)"); a.push(`%${q}%`); }
+			searchWhere(q, a, w);
 			if (cat) { w.push(`category = ?${a.length + 1}`); a.push(cat); }
 			if (st) { w.push(`status = ?${a.length + 1}`); a.push(st); }
 			const wf = url.searchParams.get("w");
@@ -130,7 +138,7 @@ export default {
 			let targets;
 			if (filter) {
 				const w = ["status!=?1"], a = [status];
-				if (filter.q) { w.push(`(name LIKE ?${a.length + 1} OR asset_no LIKE ?${a.length + 1} OR brand LIKE ?${a.length + 1} OR model LIKE ?${a.length + 1} OR custodian LIKE ?${a.length + 1} OR location LIKE ?${a.length + 1})`); a.push(`%${String(filter.q).trim()}%`); }
+				if (filter.q) searchWhere(filter.q, a, w);
 				if (filter.category) { w.push(`category = ?${a.length + 1}`); a.push(String(filter.category)); }
 				if (filter.status) { w.push(`status = ?${a.length + 1}`); a.push(String(filter.status)); }
 				if (w.length < 2) return json({ error: "請先設定篩選條件" }, 400);
@@ -156,7 +164,8 @@ export default {
 			if (!b.name || !String(b.name).trim()) return json({ error: "請填寫資產名稱" }, 400);
 			const no = clip(b.asset_no, 60);
 			const key = no ? `${clip(b.category, 60) || "手動"}|${no}` : `手動#${crypto.randomUUID()}`;
-			if (no && (await DB.prepare("SELECT 1 FROM assets WHERE key=?").bind(key).first())) return json({ error: "此類別已有相同編號" }, 409);
+			if (no && (await DB.prepare("SELECT 1 FROM assets WHERE key=? OR asset_no=?").bind(key, no).first())) return json({ error: `資產編號「${no}」已被使用，請換一個（自動編號會避開已用的號碼）` }, 409);
+			if (!clip(b.category, 60)) return json({ error: "請選擇類別" }, 400);
 			const st = STATUSES.includes(b.status) ? b.status : "in_stock";
 			const spEntries = b.spec && typeof b.spec === "object" ? Object.entries(b.spec).filter(([k, v]) => String(k).trim() && v != null && String(v).trim() !== "").slice(0, 40) : [];
 			const spec = spEntries.length ? JSON.stringify(Object.fromEntries(spEntries.map(([k, v]) => [String(k).trim().slice(0, 40), String(v).slice(0, 300)]))) : null;
@@ -174,6 +183,7 @@ export default {
 			if (m[2] === "issue") {
 				const b = await req.json().catch(() => ({}));
 				if (!b.custodian) return json({ error: "請填寫領用人" }, 400);
+				if (cur.custodian && cur.custodian !== b.custodian && !b.transfer) return json({ error: `目前由「${cur.custodian}」保管，請確認要轉移` }, 409);
 				if (cur.status === "disposed" || cur.status === "repair") return json({ error: "此資產目前不能領用" }, 409);
 				const lo = await DB.prepare("SELECT who FROM records WHERE kind='loan' AND status='open' AND asset_id=?").bind(id).first();
 				if (lo) return json({ error: `目前借給「${lo.who}」，請先歸還` }, 409);
@@ -221,6 +231,7 @@ export default {
 						extra = pl.stmts;
 					}
 				}
+				if ("asset_no" in b && clip(b.asset_no) && clip(b.asset_no) !== cur.asset_no && (await DB.prepare("SELECT name FROM assets WHERE asset_no=? AND id!=?").bind(clip(b.asset_no), id).first())) return json({ error: `資產編號「${clip(b.asset_no)}」已被其他資產使用` }, 409);
 				for (const f of ["name", "asset_no", "category", "brand", "model", "qty", "vendor", "purchase_date", "price", "warranty", "location", "custodian", "department", "note"]) {
 					if (f === "name" && b.name != null && !String(b.name).trim()) return json({ error: "名稱不可空白" }, 400);
 					if (!(f in b)) continue;
@@ -241,6 +252,7 @@ export default {
 					oldImg = (await DB.prepare("SELECT image_id FROM assets WHERE id=?").bind(id).first())?.image_id ?? null;
 					if ((cur.image_id ?? null) !== nid) { sets.push("image_id=?"); a.push(nid); ch.push("image"); diffs.push("圖片已更換"); }
 				}
+				if (ch.includes("custodian") && !("status" in b) && cur.status === "in_stock" && clip(b.custodian)) { sets.push("status=?"); a.push("in_use"); diffs.push("狀態：在庫 → 使用中（已指定保管人）"); }
 				if (!sets.length && !extra.length) return json({ ok: true, unchanged: true });
 				await DB.batch([
 					...(sets.length ? [
@@ -348,6 +360,9 @@ export default {
 				if (asset.status === "repair") return json({ error: "維修中的資產不能借出，請等維修完成" }, 409);
 				if (await DB.prepare("SELECT 1 FROM records WHERE kind='disposal' AND status='open' AND asset_id=?").bind(aid).first()) return json({ error: "這項資產有待核准的報廢申請，不能借出" }, 409);
 				if (!clip(b.who)) return json({ error: "請填寫借用人" }, 400);
+				const dueD = clip(b.a, 20), todayTw = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+				if (!/^\d{4}-\d{2}-\d{2}$/.test(dueD || "")) return json({ error: "請填寫預計歸還日" }, 400);
+				if (dueD < todayTw) return json({ error: "預計歸還日不能早於今天" }, 400);
 				if (await DB.prepare("SELECT 1 FROM records WHERE kind='loan' AND status='open' AND asset_id=?").bind(aid).first()) return json({ error: "這項資產目前已借出" }, 409);
 				const r = await DB.prepare("INSERT INTO records(kind,asset_id,status,who,a,note,prev,actor) VALUES('loan',?,'open',?,?,?,?,?)").bind(aid, clip(b.who, 60), clip(b.a, 20), clip(b.note, 500), asset.status, sess.name).run();
 				await DB.batch([DB.prepare("UPDATE assets SET status='in_use',updated_at=datetime('now') WHERE id=?").bind(aid), ev(aid, "loan", `借出給 ${clip(b.who, 60)}，預計 ${clip(b.a, 20) || "未定"} 歸還`)]);
@@ -372,6 +387,14 @@ export default {
 				return json({ id: r.meta.last_row_id });
 			}
 			return json({ error: "參數不正確" }, 400);
+		}
+		if ((m = /^\/api\/records\/(\d+)$/.exec(p)) && req.method === "DELETE") {
+			if (!admin) return json({ error: "需要管理權限" }, 403);
+			const r = await DB.prepare("SELECT kind FROM records WHERE id=?").bind(+m[1]).first();
+			if (!r) return json({ error: "找不到" }, 404);
+			if (r.kind !== "audit") return json({ error: "只有盤點任務可以刪除" }, 400);
+			await DB.batch([DB.prepare("DELETE FROM records WHERE kind='audit_item' AND ref=?").bind(+m[1]), DB.prepare("DELETE FROM records WHERE id=?").bind(+m[1])]);
+			return json({ ok: true });
 		}
 		if ((m = /^\/api\/records\/(\d+)$/.exec(p)) && req.method === "PATCH") {
 			if (!admin) return json({ error: "需要管理權限" }, 403);
@@ -417,6 +440,12 @@ export default {
 				return json({ ok: true });
 			}
 		}
+		if (p === "/api/audits/preview" && req.method === "GET") {
+			const cond = ["1=1"], ca = [];
+			for (const [k, col] of [["cat", "category"], ["loc", "location"], ["dept", "department"]]) { const v = url.searchParams.get(k); if (v) { ca.push(v); cond.push(`${col}=?${ca.length}`); } }
+			const r = await DB.prepare(`SELECT SUM(CASE WHEN status!='disposed' THEN 1 ELSE 0 END) n, SUM(CASE WHEN status='disposed' THEN 1 ELSE 0 END) disposed FROM assets WHERE ${cond.join(" AND ")}`).bind(...ca).first();
+			return json({ n: r.n || 0, disposed: r.disposed || 0 });
+		}
 		if ((m = /^\/api\/audits\/(\d+)\/scan$/.exec(p)) && req.method === "POST") {
 			if (!admin) return json({ error: "需要管理權限" }, 403);
 			const tid = +m[1], b = await req.json().catch(() => ({}));
@@ -427,7 +456,11 @@ export default {
 			let asset = null;
 			const mm = /asset[s]?\/(\d+)/.exec(code);
 			if (mm) asset = await DB.prepare("SELECT id,name,asset_no,location,custodian,department,status FROM assets WHERE id=?").bind(+mm[1]).first();
-			else if (code) asset = await DB.prepare("SELECT id,name,asset_no,location,custodian,department,status FROM assets WHERE asset_no=? ORDER BY id LIMIT 1").bind(code).first();
+			else if (code) {
+				const hits = (await DB.prepare("SELECT id,name,asset_no,category,location,custodian,department,status FROM assets WHERE asset_no=? ORDER BY id LIMIT 5").bind(code).all()).results;
+				if (hits.length > 1) return json({ error: `編號「${code}」有 ${hits.length} 筆資產（${hits.map((h) => h.category + "：" + h.name).join("、")}），請掃資產標籤的 QR Code` }, 409);
+				asset = hits[0];
+			}
 			if (!asset) return json({ error: `找不到資產「${code.slice(0, 40)}」` }, 404);
 			if (asset.status === "disposed") return json({ error: `「${asset.name}」已報廢，不列入盤點` }, 409);
 			const loc = clip(b.loc, 60) || null, who = clip(b.who, 60) || null;
@@ -485,6 +518,7 @@ export default {
 			if (!admin) return json({ error: "需要管理權限" }, 403);
 			const kid = +m[1], b = await req.json().catch(() => ({})), who = clip(b.who, 60), due = clip(b.a, 20);
 			if (!who) return json({ error: "請填寫借用人" }, 400);
+			if (!/^\d{4}-\d{2}-\d{2}$/.test(due || "") || due < new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10)) return json({ error: "請填寫今天或之後的預計歸還日" }, 400);
 			const kit = await DB.prepare("SELECT id,name FROM kits WHERE id=?").bind(kid).first();
 			if (!kit) return json({ error: "找不到套組" }, 404);
 			const items = (await DB.prepare("SELECT s.id,s.name,s.status,(SELECT 1 FROM records WHERE kind='loan' AND status='open' AND asset_id=s.id LIMIT 1) loaned,(SELECT 1 FROM records WHERE kind='disposal' AND status='open' AND asset_id=s.id LIMIT 1) disp FROM kit_items k JOIN assets s ON s.id=k.asset_id WHERE k.kit_id=?").bind(kid).all()).results;
@@ -617,7 +651,8 @@ export default {
 				const n = +m[2], b = best[r.category];
 				if (!b || n > b.n) best[r.category] = { pre: m[1], n, w: m[2].length };
 			}
-			out.nextNo = Object.fromEntries(Object.entries(best).map(([c, b]) => [c, b.pre + String(b.n + 1).padStart(b.w, "0")]));
+			const used = new Set(nos.results.map((r) => String(r.asset_no).trim()));
+			out.nextNo = Object.fromEntries(Object.entries(best).map(([c, b]) => { let n = b.n + 1, s = b.pre + String(n).padStart(b.w, "0"); while (used.has(s)) { n++; s = b.pre + String(n).padStart(b.w, "0"); } return [c, s]; }));
 			return json(out);
 		}
 		if ((m = /^\/api\/assets\/(\d+)$/.exec(p)) && req.method === "DELETE") {

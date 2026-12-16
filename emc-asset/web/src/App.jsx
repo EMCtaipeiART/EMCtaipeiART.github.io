@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, lazy, Suspense } from "react";
-import { api, STATUS } from "./api.js";
+import { api, STATUS, tw } from "./api.js";
 const Import = lazy(() => import("./Import.jsx"));
 import { uploadImage, backfillThumbs } from "./img.js";
 import { Combo, DateField, isDate, isNum, addDays } from "./Fields.jsx";
@@ -158,15 +158,15 @@ function Detail({ id, admin, onClose, onChanged, startEdit }) {
 				<dl>{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{String(v)}</dd></div>)}</dl>
 				<Qr id={a.id} name={a.name} no={a.asset_no} />
 				{admin && <div className="dact"><button className="btn" onClick={() => setEdit({ ...pickEdit(a), _spec: Object.entries(spec), _img: a.image_id })}>編輯</button><button className="btn danger-o" onClick={async () => { if (!confirm(`確定要刪除「${a.name}」嗎？\n這筆資產與它的異動紀錄會一併移除，無法復原。\n（只是不用了，請改用「報廢管理」。）`)) return; try { await api("/assets/" + a.id, { method: "DELETE" }); onClose(); onChanged(); } catch (e) { alert(e.message); } }}>刪除</button></div>}
-				{d.events.length > 0 && <details className="evlog"><summary><svg className="chev" viewBox="0 0 10 10" width="9" height="9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 1.5L6.5 5 3 8.5" /></svg>異動紀錄（{d.events.length}）</summary>{d.events.map((e, i) => <div className="ev" key={i}>{e.at.slice(0, 16)}　{e.actor}　{e.action === "import" ? "匯入 " + (e.detail || "") : e.detail}</div>)}</details>}
+				{d.events.length > 0 && <details className="evlog"><summary><svg className="chev" viewBox="0 0 10 10" width="9" height="9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 1.5L6.5 5 3 8.5" /></svg>異動紀錄（{d.events.length}）</summary>{d.events.map((e, i) => <div className="ev" key={i}>{tw(e.at)}　{e.actor}　{e.action === "import" ? "匯入 " + (e.detail || "") : e.detail}</div>)}</details>}
 			</>)}
 		</aside>
 	);
 }
 
 const skippedMsg = (r) => (r && r.skipped && r.skipped.length ? `已更新 ${r.n} 筆；${r.skipped.length} 筆因借用中等原因未變更：\n` + r.skipped.slice(0, 8).map((x) => `・${x.name}：${x.reason}`).join("\n") + (r.skipped.length > 8 ? "\n…" : "") : "");
-function Assets({ admin, goIntake, goImport, initialSel, initW }) {
-	const [q, setQ] = useState(""), [cat, setCat] = useState(""), [st, setSt] = useState(""), [page, setPage] = useState(1), [view, setView] = useState("list"), [w, setW] = useState(initW || "");
+function Assets({ admin, goIntake, goImport, initialSel, initW, initS }) {
+	const [q, setQ] = useState(""), [cat, setCat] = useState(""), [st, setSt] = useState(initS || ""), [page, setPage] = useState(1), [view, setView] = useState("list"), [w, setW] = useState(initW || "");
 	const [data, setData] = useState({ rows: [], total: 0, categories: [], statuses: [] }), [ready, setReady] = useState(false), [bulkAll, setBulkAll] = useState(false), [busy, setBusy] = useState(false), [sel, setSel] = useState(initialSel || null), [all, setAll] = useState(0), [menu, setMenu] = useState(null), [editNow, setEditNow] = useState(0), [sort, setSort] = useState(["", "asc"]), [chk, setChk] = useState(new Set());
 	useEffect(() => { const c = () => setMenu(null); window.addEventListener("click", c); return () => window.removeEventListener("click", c); }, []);
 	const toggleSort = (k) => { setSort(sort[0] === k ? [k, sort[1] === "asc" ? "desc" : "asc"] : [k, "asc"]); setPage(1); };
@@ -296,7 +296,7 @@ function Intake({ done }) {
 			<label className="full">備註<textarea rows="3" value={f.note || ""} onChange={inp("note")} /></label>
 			<SpecField rows={spec} setRows={setSpec} />
 			{err && <div className="err">{err}</div>}
-			<button className="btn primary" disabled={busy || !f.name}>{busy ? "儲存中…" : "完成入庫"}</button>
+			<div className="dact"><button className="btn primary" disabled={busy || !f.name || !f.category}>{busy ? "儲存中…" : "完成入庫"}</button><button type="button" className="btn" onClick={done}>取消</button>{(!f.name || !f.category) && <small className="muted">請先填「名稱」和「類別」才能入庫</small>}</div>
 		</form>
 	);
 }
@@ -319,8 +319,10 @@ function Custody() {
 	useEffect(() => { loadInfo(); }, []);
 	async function act(kind) {
 		setMsg("");
-		try { await api(`/assets/${pick.id}/${kind}`, { method: "POST", body: JSON.stringify({ custodian: who, department: dep }) }); setMsg(kind === "issue" ? "已登記領用" : "已登記歸還"); loadInfo(); setPick(null); setWho(""); setDep(""); }
-		catch (e) { setMsg(e.message); }
+		let transfer = false;
+		if (kind === "issue" && pick.custodian && pick.custodian !== who) { if (!confirm(`「${pick.name}」目前由 ${pick.custodian} 保管。\n要轉移給 ${who} 嗎？`)) return; transfer = true; }
+		try { await api(`/assets/${pick.id}/${kind}`, { method: "POST", body: JSON.stringify({ custodian: who, department: dep, transfer }) }); setMsg(kind === "issue" ? "已登記領用" : "已登記歸還"); loadInfo(); setPick(null); setWho(""); setDep(""); }
+		catch (e) { setMsg("！" + e.message); }
 	}
 	return (
 		<div className="page wide2">
@@ -328,11 +330,11 @@ function Custody() {
 			<Pick pick={pick} setPick={setPick} />
 			{pick && (<div className="form" style={{ marginTop: 14 }}>
 				<b>{pick.name}</b>
-				<Combo strict label="領用人" value={who} set={(v) => { setWho(v); const f = (opt.staff || []).find((x) => x.name === v); if (f) setDep(f.dept || ""); }} options={(opt.staff || []).map((x) => x.name)} hint="公司通訊錄" />
+				<Combo strict label="領用人" value={who} set={(v) => { setWho(v); const f = (opt.staff || []).find((x) => x.name === v); if (f && f.dept !== "負責人") setDep(f.dept || ""); }} options={(opt.staff || []).map((x) => x.name)} hint="公司通訊錄" />
 				<Combo label="部門" value={dep} set={setDep} options={opt.department} hint="使用部門" />
 				<div><button className="btn primary" onClick={() => act("issue")}>登記領用</button> <button className="btn" onClick={() => act("return")}>登記歸還</button></div>
 			</div>)}
-			{msg && <p className="ok">{msg}</p>}
+			{msg && <p className={msg.startsWith("！") ? "err" : "ok"}>{msg.replace(/^！/, "")}</p>}
 			{view && <div className="drawer"><div className="drawer-bg" onClick={() => setView(null)} /><div className="drawer-panel"><button className="btn drawer-back" onClick={() => setView(null)}>← 返回領用與歸還</button><Detail id={view} admin onClose={() => setView(null)} onChanged={loadInfo} key={view} /></div></div>}
 			<h2 className="sec">目前各保管人持有的資產{info ? `（${info.holders.length} 人）` : ""}</h2>
 			{!info ? <p className="muted">載入中…</p> : !info.holders.length ? <p className="empty2">目前沒有登記保管人的資產。</p> :
@@ -355,7 +357,7 @@ function Custody() {
 				<div className="rows tbl">{info.recent.map((e, i) => (
 					<div key={i} className="row" style={{ gridTemplateColumns: "60px minmax(0,1fr) 200px", cursor: "pointer" }} onClick={() => goAsset(e.id)} title="點選查看資產詳情">
 						<span className={"pill " + (e.action === "issue" ? "in_use" : "")}>{e.action === "issue" ? "領用" : "歸還"}</span>
-						<span className="nm"><b>{e.name}</b><small>{e.detail}</small></span><span className="muted">{e.at.slice(0, 16)}・{e.actor}</span></div>))}</div>}
+						<span className="nm"><b>{e.name}</b><small>{e.detail}</small></span><span className="muted">{tw(e.at)}・{e.actor}</span></div>))}</div>}
 		</div>
 	);
 }
@@ -391,7 +393,7 @@ export default function App() {
 				<div className="me">{me.name}<small>{admin ? "管理" : "檢視"}</small><a onClick={async () => { await api("/logout"); setMe(null); }}>登出</a></div>
 			</nav>
 			<main><Suspense fallback={<div className="page"><div className="spin" style={{ margin: "40px auto" }} /></div>}>
-				{tab === "assets" && <Assets admin={admin} goIntake={() => setTab("intake")} goImport={() => setTab("import")} initialSel={route.asset} initW={route.q.get("w")} key={"a" + (route.q.get("w") || "")} />}
+				{tab === "assets" && <Assets admin={admin} goIntake={() => setTab("intake")} goImport={() => setTab("import")} initialSel={route.asset} initW={route.q.get("w")} initS={route.q.get("s")} key={"a" + (route.q.get("s") || "") + (route.q.get("w") || "")} />}
 				{tab === "import" && admin && <Import />}
 				{tab === "intake" && (admin ? <Intake done={() => setTab("assets")} /> : <Soon name="資產入庫（僅管理部）" />)}
 				{tab === "custody" && (admin ? <Custody /> : <Soon name="領用與歸還（僅管理部）" />)}
@@ -404,6 +406,7 @@ export default function App() {
 				{tab === "disposals" && <Disposals admin={admin} />}
 				{tab === "reports" && <Reports />}
 				{tab === "settings" && <Settings admin={admin} me={me} />}
+				{!["assets","import","intake","custody","overview","loans","audits","handover","gaps","repairs","disposals","reports","settings"].includes(tab) && <div className="page"><h1>找不到這個頁面</h1><p className="muted">網址可能打錯了。<a className="lnk" onClick={() => setTab("overview")}>回到總覽</a></p></div>}
 			</Suspense></main>
 		</div>
 	);

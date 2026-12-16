@@ -5,3 +5,7 @@ export async function api(path, opt = {}) {
 	return j;
 }
 export const STATUS = { in_use: "使用中", in_stock: "在庫", repair: "維修中", disposed: "已報廢" };
+
+// 資料庫時間是 UTC，顯示一律換成台北時間
+export const tw = (s) => { if (!s) return ""; const d = new Date(String(s).replace(" ", "T") + "Z"); return isNaN(d) ? String(s) : new Date(d.getTime() + 8 * 3600e3).toISOString().slice(0, 16).replace("T", " "); };
+export const ACTION_ZH = { create: "入庫", import: "匯入", edit: "編輯", issue: "領用", return: "歸還", loan: "借出", repair: "報修", repair_done: "維修完成", disposal: "報廢申請", disposed: "報廢", handover: "交接" };

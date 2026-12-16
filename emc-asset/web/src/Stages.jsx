@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
-import { api, STATUS } from "./api.js";
+import { api, STATUS, tw, ACTION_ZH } from "./api.js";
 import { downloadXlsx } from "./sheetio.js";
 import { Combo, DateField, Chips, plusDays, Pick } from "./Fields.jsx";
 import { KitPanel } from "./Ops.jsx";
@@ -33,22 +33,22 @@ function Table({ cols, rows, empty }) {
 	</div>);
 }
 const AssetCell = (r) => <span className="nm"><b>{r.asset_name}</b><small>{[r.asset_no, r.category, r.set_name && "套組：" + r.set_name].filter(Boolean).join("・")}</small></span>;
-const day = (s) => (s || "").slice(0, 10);
+const day = (s) => tw(s).slice(0, 10);
 
 export function Loans({ admin, filter }) {
 	const [v, setV] = useState(filter === "overdue" ? "overdue" : "open"), [rows0, load, err] = useRecords("loan", v === "closed" ? "closed" : "open");
 	const rows = rows0 && (v === "overdue" ? rows0.filter((r) => r.a && r.a < today()) : rows0);
 	const opt = useOpt(), [pick, setPick] = useState(null), [who, setWho] = useState(""), [due, setDue] = useState(""), [msg, setMsg] = useState("");
-	async function add() { setMsg(""); try { await api("/records", { method: "POST", body: JSON.stringify({ kind: "loan", asset_id: pick?.id, who, a: due }) }); setPick(null); setWho(""); setDue(""); load(); } catch (e) { setMsg(e.message); } }
-	async function back(id) { try { await api("/records/" + id, { method: "PATCH", body: "{}" }); load(); } catch (e) { setMsg(e.message); } }
+	async function add() { setMsg(""); if (due < today()) return setMsg("預計歸還日不能早於今天"); try { await api("/records", { method: "POST", body: JSON.stringify({ kind: "loan", asset_id: pick?.id, who, a: due }) }); setMsg("已登記借出"); setPick(null); setWho(""); setDue(""); load(); } catch (e) { setMsg(e.message); } }
+	async function back(id) { try { await api("/records/" + id, { method: "PATCH", body: "{}" }); setMsg("已登記歸還"); load(); } catch (e) { setMsg(e.message); } }
 	return (<div className="page wide2">
 		<h1>借用管理</h1><p className="muted">資產「暫時」借出、之後要還的情況（例如活動借用器材），會記下歸還日，逾期標紅。長期交由某人保管請用「領用與歸還」。</p>
 		{admin && <div className="form card"><b>登記借出</b><Pick pick={pick} setPick={setPick} />
 			<div className="two"><Combo strict label="借用人" req value={who} set={setWho} options={(opt.staff || []).map((x) => x.name)} hint="公司通訊錄" />
-				<DateField label="預計歸還日" value={due} set={setDue} extra={[7, 14, 30].map((n) => <button key={n} type="button" className="btn" onClick={() => setDue(plusDays(n))}>{n} 天</button>)} /></div>
-			<div><button className="btn primary" disabled={!pick || !who} onClick={add}>登記借出</button></div></div>}
+				<DateField label="預計歸還日 *" value={due} set={setDue} extra={[7, 14, 30].map((n) => <button key={n} type="button" className="btn" onClick={() => setDue(plusDays(n))}>{n} 天</button>)} /></div>
+			<div><button className="btn primary" disabled={!pick || !who || !due} onClick={add}>登記借出</button></div></div>}
 		<KitPanel admin={admin} onChanged={load} />
-		{(msg || err) && <p className="err">{msg || err}</p>}
+		{(msg || err) && <p className={/^已/.test(msg) ? "ok" : "err"}>{msg || err}</p>}
 		<Tabs tabs={[["open", "借出中"], ["overdue", "逾期未還"], ["closed", "已歸還"]]} v={v} set={setV} />
 		<Table rows={rows} empty={v === "overdue" ? "目前沒有逾期未還的借用" : "目前沒有紀錄"} cols={[
 			{ h: "資產", w: "minmax(0,1fr)", f: AssetCell }, { h: "借用人", w: "90px", f: (r) => r.who },
@@ -64,7 +64,7 @@ export function Repairs({ admin }) {
 	async function add() { setMsg(""); try { await api("/records", { method: "POST", body: JSON.stringify({ kind: "repair", asset_id: pick?.id, a: issue, who: vendor }) }); setPick(null); setIssue(""); setVendor(""); load(); } catch (e) { setMsg(e.message); } }
 	async function done(r) { const cost = prompt("維修費用（可留空）", ""); if (cost === null) return; try { await api("/records/" + r.id, { method: "PATCH", body: JSON.stringify({ b: cost }) }); load(); } catch (e) { setMsg(e.message); } }
 	return (<div className="page wide2">
-		<h1>維修紀錄</h1><p className="muted">報修後資產狀態會變成「維修中」，維修完成後自動回到「使用中」。</p>
+		<h1>維修紀錄</h1><p className="muted">報修後資產狀態會變成「維修中」，維修完成後會還原成報修前的狀態（在庫或使用中）。</p>
 		{admin && <div className="form card"><b>登記報修</b><Pick pick={pick} setPick={setPick} />
 			<label>故障說明<input value={issue} onChange={(e) => setIssue(e.target.value)} placeholder="簡述故障狀況" /></label>
 			<Chips items={["無法開機", "螢幕破裂", "電池異常", "配件遺失", "異音／過熱", "按鍵失靈"]} set={setIssue} />
@@ -194,7 +194,11 @@ export function Audits({ admin }) {
 	const [rows, load, err] = useRecords("audit"), [open, setOpen] = useState(null), [name, setName] = useState(() => { const d = new Date(Date.now() + 8 * 3600e3); return `${d.getUTCFullYear()} 年 ${d.getUTCMonth() + 1} 月盤點`; }), [cat, setCat] = useState(""), [loc, setLoc] = useState(""), [dept, setDept] = useState(""), [cats, setCats] = useState([]), [msg, setMsg] = useState("");
 	const opt = useOpt();
 	useEffect(() => { api("/assets?size=1").then((d) => setCats(d.categories)); }, []);
-	async function add() { setMsg(""); try { await api("/records", { method: "POST", body: JSON.stringify({ kind: "audit", a: name, cat, loc, dept }) }); setCat(""); setLoc(""); setDept(""); load(); } catch (e) { setMsg(e.message); } }
+	const [pv, setPv] = useState(null);
+	useEffect(() => { setPv(null); const t = setTimeout(() => api("/audits/preview?" + new URLSearchParams({ cat, loc, dept })).then(setPv).catch(() => {}), 150); return () => clearTimeout(t); }, [cat, loc, dept]);
+	const defName = () => { const d = new Date(Date.now() + 8 * 3600e3); return `${d.getUTCFullYear()} 年 ${d.getUTCMonth() + 1} 月盤點`; };
+	async function add() { setMsg(""); try { await api("/records", { method: "POST", body: JSON.stringify({ kind: "audit", a: name, cat, loc, dept }) }); setMsg("已建立盤點任務"); setName(defName()); setCat(""); setLoc(""); setDept(""); load(); } catch (e) { setMsg(e.message); } }
+	async function delAudit(r) { if (!confirm(`刪除盤點任務「${r.a}」？\n任務與掃描紀錄會移除，不影響資產本身。`)) return; try { await api("/records/" + r.id, { method: "DELETE" }); load(); } catch (e) { setMsg(e.message); } }
 	if (open) return <AuditRun audit={open} admin={admin} back={() => { setOpen(null); load(); }} />;
 	return (<div className="page wide2">
 		<h1>資產盤點</h1><p className="muted">先選要盤點的位置或部門建立任務，再用手機掃資產標籤的 QR Code 標記「找到」。沒掃到的不會直接算遺失，結案前可複盤「未掃到、位置不符、保管人不符」。</p>
@@ -203,12 +207,13 @@ export function Audits({ admin }) {
 			<div className="two"><label>位置（可留空）<select value={loc} onChange={(e) => setLoc(e.target.value)}><option value="">不限位置</option>{(opt.location || []).map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
 				<label>部門（可留空）<select value={dept} onChange={(e) => setDept(e.target.value)}><option value="">不限部門</option>{(opt.department || []).map((x) => <option key={x} value={x}>{x}</option>)}</select></label></div>
 			<label>類別（可留空）<select value={cat} onChange={(e) => setCat(e.target.value)}><option value="">全部類別（不含已報廢）</option>{cats.map((c) => <option key={c.category} value={c.category}>{c.category}（{c.n}）</option>)}</select></label>
-			<div><button className="btn primary" disabled={!name} onClick={add}>建立</button></div></div>}
-		{(msg || err) && <p className="err">{msg || err}</p>}
+			<p className="note" style={{ margin: 0 }}>{pv ? `應盤 ${pv.n} 筆${pv.disposed ? `（已排除報廢 ${pv.disposed} 筆；維修中、借出中仍列入盤點）` : "（維修中、借出中仍列入盤點）"}` : "計算中…"}</p>
+			<div><button className="btn primary" disabled={!name || !pv || !pv.n} onClick={add}>建立</button></div></div>}
+		{(msg || err) && <p className={/^已/.test(msg) ? "ok" : "err"}>{msg || err}</p>}
 		<Table rows={rows} empty="還沒有盤點任務" cols={[
 			{ h: "任務", w: "minmax(0,1fr)", f: (r) => <a className="lnk" onClick={() => setOpen(r)}>{r.a}</a> }, { h: "範圍", w: "170px", f: (r) => r.b || "全部" },
 			{ h: "進度", w: "150px", f: (r) => `${r.n_all - r.n_pending}/${r.n_all}${r.n_missing ? `・遺失 ${r.n_missing}` : ""}` },
-			{ h: "建立日", w: "90px", f: (r) => day(r.created_at) }, { h: "", w: "60px", f: (r) => r.status === "open" ? "進行中" : "已結束" }]} />
+			{ h: "建立日", w: "90px", f: (r) => day(r.created_at) }, { h: "", w: "110px", f: (r) => <>{r.status === "open" ? "進行中" : "已結束"}{admin && <> <a className="lnk" onClick={() => delAudit(r)}>刪除</a></>}</> }]} />
 	</div>);
 }
 
@@ -223,7 +228,7 @@ export function Overview({ go }) {
 	return (<div className="page wide2" style={{maxWidth:"none"}}>
 		<h1>總覽</h1><p className="muted">資產現況與待處理事項。</p>
 		<div className="ovw"><div>
-		<div className="cards">{card("資產總數", s.total, "assets")}{card("使用中", n("in_use"))}{card("在庫", n("in_stock"))}{card("維修中", n("repair"), "repairs")}{card("已報廢", n("disposed"), "disposals")}</div>
+		<div className="cards">{card("資產總數", s.total, "assets")}{card("使用中", n("in_use"), "assets?s=in_use")}{card("在庫", n("in_stock"), "assets?s=in_stock")}{card("維修中", n("repair"), "repairs")}{card("已報廢", n("disposed"), "disposals")}</div>
 		<h2 className="sec">資料待補與保固判定</h2>
 		<div className="cards">{card("缺存放位置", s.gaps.location, "gaps?k=location", s.gaps.location ? "warn" : "")}{card("缺保管人", s.gaps.custodian, "gaps?k=custodian", s.gaps.custodian ? "warn" : "")}{card("保固資料不足", s.gaps.warrantyUnknown, "gaps?k=warranty")}{card("保固確定未到期", s.gaps.warrantyOk)}</div>
 		<p className="note">依各類別規則計算（共用器材要有存放位置、個人配發電腦要有保管人），規則可在「資料待補」頁調整。「保固資料不足」是沒填或不是日期格式，無法判定是否到期；「確定未到期」是有日期且超過 60 天。</p>
@@ -231,7 +236,7 @@ export function Overview({ go }) {
 		<div className="cards">{card("借出中", s.loans, "loans")}{card("逾期未還", s.overdue, "loans?f=overdue", s.overdue ? "warn" : "")}{card("維修中案件", s.repairs, "repairs")}{card("待核准報廢", s.disposals, "disposals", s.disposals ? "warn" : "")}{card("進行中盤點", s.audits, "audits")}{card("保固 60 天內到期", s.warrantySoon, "assets?w=soon", s.warrantySoon ? "warn" : "")}{card("保固已過期", s.warrantyExpired, "assets?w=expired")}</div>
 		<p className="note">已填金額的資產 {s.valueCount} 筆（占 {s.total ? Math.round((s.valueCount / s.total) * 100) : 0}%），合計 NT$ {Number(s.valueSum).toLocaleString("en-US")}；未填金額的資產不計入。保固只統計填寫為日期格式的資產。</p>
 		<h2 className="sec">各類別數量</h2>{s.categories.map((c) => <div key={c.category} className="cbar"><span>{c.category || "（未分類）"}</span><i style={{ width: (c.n / max) * 100 + "%" }} /><em>{c.n}</em></div>)}
-		</div><div className="side"><h2 className="sec">最近異動</h2>{s.recent.map((e, i) => <div key={i} className="ev"><b>{ACT[e.action] || e.action}</b> {e.name || "（已刪除）"}<small>{e.detail ? "・" + e.detail : ""}<br />{e.actor}・{e.at}</small></div>)}</div></div>
+		</div><div className="side"><h2 className="sec">最近異動</h2>{s.recent.map((e, i) => <div key={i} className="ev"><b>{ACT[e.action] || e.action}</b> {e.name || "（已刪除）"}<small>{e.detail ? "・" + e.detail : ""}<br />{e.actor}・{tw(e.at)}</small></div>)}</div></div>
 	</div>);
 }
 
@@ -247,7 +252,7 @@ export function Reports() {
 			<div className="btnrow"><button className="btn primary" onClick={() => downloadXlsx()}>下載完整清冊 (.xlsx)</button><a className="btn" href={href} download>下載篩選結果 (.csv)</a></div></div>
 		<div className="form card"><b>異動紀錄（最近 200 筆）</b>
 			{!ev ? <div><button className="btn" onClick={() => api("/events").then((d) => setEv(d.rows))}>顯示</button></div>
-				: <div className="rows tbl">{ev.map((e, i) => <div key={i} className="row" style={{ gridTemplateColumns: "130px minmax(0,1fr) 70px 80px" }}><span>{e.at}</span><span className="nm"><b>{e.name || "—"}</b><small>{e.detail}</small></span><span>{e.action}</span><span>{e.actor}</span></div>)}</div>}</div>
+				: <div className="rows tbl">{ev.map((e, i) => <div key={i} className="row" style={{ gridTemplateColumns: "130px minmax(0,1fr) 70px 80px" }}><span>{tw(e.at)}</span><span className="nm"><b>{e.name || "—"}</b><small>{e.detail}</small></span><span>{ACTION_ZH[e.action] || e.action}</span><span>{e.actor}</span></div>)}</div>}</div>
 	</div>);
 }
 
