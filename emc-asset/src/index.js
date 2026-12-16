@@ -624,7 +624,9 @@ export default {
 			if (!admin) return json({ error: "需要管理權限" }, 403);
 			const id = +m[1], r = await DB.prepare("SELECT image_id,name FROM assets WHERE id=?").bind(id).first();
 			if (!r) return json({ error: "找不到" }, 404);
-			await DB.batch([DB.prepare("DELETE FROM records WHERE asset_id=?").bind(id), DB.prepare("DELETE FROM events WHERE asset_id=?").bind(id), DB.prepare("DELETE FROM assets WHERE id=?").bind(id)]);
+			const lo = await DB.prepare("SELECT who FROM records WHERE kind='loan' AND status='open' AND asset_id=?").bind(id).first();
+			if (lo) return json({ error: `目前借給「${lo.who}」，請先歸還再刪除` }, 409);
+			await DB.batch([DB.prepare("DELETE FROM kit_items WHERE asset_id=?").bind(id), DB.prepare("DELETE FROM records WHERE asset_id=?").bind(id), DB.prepare("DELETE FROM events WHERE asset_id=?").bind(id), DB.prepare("DELETE FROM assets WHERE id=?").bind(id)]);
 			if (r.image_id && !(await DB.prepare("SELECT 1 FROM assets WHERE image_id=? LIMIT 1").bind(r.image_id).first())) await DB.prepare("DELETE FROM images WHERE id=?").bind(r.image_id).run();
 			return json({ ok: true });
 		}

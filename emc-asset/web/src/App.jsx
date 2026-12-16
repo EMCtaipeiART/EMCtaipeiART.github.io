@@ -157,7 +157,7 @@ function Detail({ id, admin, onClose, onChanged, startEdit }) {
 				<AvailBox a={a} loan={d.loan} repair={d.repair} />
 				<dl>{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{String(v)}</dd></div>)}</dl>
 				<Qr id={a.id} name={a.name} no={a.asset_no} />
-				{admin && <div className="dact"><button className="btn" onClick={() => setEdit({ ...pickEdit(a), _spec: Object.entries(spec), _img: a.image_id })}>編輯</button><button className="btn danger-o" onClick={async () => { if (!confirm(`確定要刪除「${a.name}」嗎？\n這筆資產與它的異動紀錄會一併移除，無法復原。\n（只是不用了，請改用「報廢管理」。）`)) return; await api("/assets/" + a.id, { method: "DELETE" }); onClose(); onChanged(); }}>刪除</button></div>}
+				{admin && <div className="dact"><button className="btn" onClick={() => setEdit({ ...pickEdit(a), _spec: Object.entries(spec), _img: a.image_id })}>編輯</button><button className="btn danger-o" onClick={async () => { if (!confirm(`確定要刪除「${a.name}」嗎？\n這筆資產與它的異動紀錄會一併移除，無法復原。\n（只是不用了，請改用「報廢管理」。）`)) return; try { await api("/assets/" + a.id, { method: "DELETE" }); onClose(); onChanged(); } catch (e) { alert(e.message); } }}>刪除</button></div>}
 				{d.events.length > 0 && <details className="evlog"><summary><svg className="chev" viewBox="0 0 10 10" width="9" height="9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 1.5L6.5 5 3 8.5" /></svg>異動紀錄（{d.events.length}）</summary>{d.events.map((e, i) => <div className="ev" key={i}>{e.at.slice(0, 16)}　{e.actor}　{e.action === "import" ? "匯入 " + (e.detail || "") : e.detail}</div>)}</details>}
 			</>)}
 		</aside>
@@ -180,6 +180,7 @@ function Assets({ admin, goIntake, goImport, initialSel, initW }) {
 		const r = await api("/assets/bulk", { method: "POST", body: JSON.stringify(matching ? { status, filter: { q, category: cat, status: st } } : { ids: [...chk], status }) });
 		setChk(new Set()); load(); const m = skippedMsg(r); if (m) alert(m);
 	}
+	async function delAsset(r) { setMenu(null); if (!confirm(`確定要刪除「${r.name}」嗎？\n這筆資產與它的異動紀錄會一併移除，無法復原。\n（只是不用了，請改用「報廢管理」。）`)) return; try { await api("/assets/" + r.id, { method: "DELETE" }); if (sel === r.id) setSel(null); load(); } catch (e) { alert(e.message); } }
 	async function setStatus(id, status) { setMenu(null); if (!confirm(`確定改為「${STATUS[status]}」嗎？`)) return; try { await api("/assets/" + id, { method: "PATCH", body: JSON.stringify({ status }) }); } catch (e) { alert(e.message); } load(); }
 	const load = useCallback(() => {
 		const p = new URLSearchParams({ page, size: 50 }); if (q) p.set("q", q); if (cat) p.set("category", cat); if (st) p.set("status", st); if (w) p.set("w", w);
@@ -225,6 +226,7 @@ function Assets({ admin, goIntake, goImport, initialSel, initW }) {
 										<button title="更多" onClick={() => setMenu(menu === r.id ? null : r.id)}>⋯</button>
 										{menu === r.id && (<div className="menu">
 											<a onClick={() => { setMenu(null); setSel(r.id); setEditNow((n) => n + 1); }}>編輯</a>
+											<a className="danger-a" onClick={() => delAsset(r)}>刪除…</a>
 											<div className="mlabel">變更狀態</div>
 											{Object.entries(STATUS).filter(([k]) => k !== r.status).map(([k, v]) => <a key={k} onClick={() => setStatus(r.id, k)}>改為{v}</a>)}
 										</div>)}
