@@ -381,13 +381,15 @@ export function createXmas({scene, rects, blocked, chairSeats, U, FX4, floor4, f
     return {body:body.done(), thigh:thigh.done(), shin:shin.done()}; })();
   // 雪橇：紅色車身＋金色滑板，後面載一袋禮物
   const sleigh = (() => { const k = kit();
-    for (const d of [-.42, .42]) { k.box(.07, .07, 1.45, C.gold, d, .06, 0); k.box(.07, .07, .26, C.gold, d, .16, .8, true); k.box(.07, .2, .07, C.gold, d, .28, .9); for (const z of [-.45, .4]) k.box(.06, .22, .06, C.gold, d, .19, z, false); }
+    for (const d of [-.42, .42]) { k.box(.07, .07, 1.9, C.gold, d, .06, -.22); k.box(.07, .07, .26, C.gold, d, .16, .8, true); k.box(.07, .2, .07, C.gold, d, .28, .9); for (const z of [-.45, .4]) k.box(.06, .22, .06, C.gold, d, .19, z, false); }
     k.box(.92, .12, 1.15, C.darkRed, 0, .36, -.05);
     for (const d of [-.45, .45]) { k.box(.08, .3, 1.15, C.red, d, .55, -.05); k.box(.1, .05, 1.17, C.gold, d, .72, -.05, false); }
     k.box(.92, .46, .1, C.red, 0, .63, .5); k.box(.94, .06, .12, C.gold, 0, .88, .5, false);
     k.box(.92, .68, .1, C.red, 0, .74, -.62); k.box(.94, .06, .12, C.gold, 0, 1.1, -.62, false);
-    k.ball(.36, C.wood, -.08, .78, -.3, true, 1.05); k.cyl(.1, .17, .16, C.wood, -.08, 1.2, -.3); k.cyl(.12, .12, .05, C.gold, -.08, 1.17, -.3, false);
-    for (const [x, z, s, c, r] of [[.24, -.25, .3, C.green, .4], [.1, .12, .34, C.blue, -.3], [-.22, .18, .26, C.cream, .6]]) { k.box(s, s * .8, s, c, x, .42 + s * .4, z, true, r); k.box(s * .22, s * .82, s * 1.02, C.gold, x, .42 + s * .4, z, false, r); }
+    k.box(.82, .1, .42, C.green, 0, .47, -.34); k.box(.82, .03, .05, C.gold, 0, .53, -.13, false);   // 乘客長椅
+    k.box(.92, .1, .52, C.darkRed, 0, .36, -.96); k.box(.92, .2, .08, C.red, 0, .5, -1.2);   // 車尾置物架
+    k.ball(.3, C.wood, -.16, .7, -.95, true, 1.05); k.cyl(.09, .14, .14, C.wood, -.16, 1.04, -.95); k.cyl(.1, .1, .05, C.gold, -.16, 1.01, -.95, false);
+    for (const [x, z, s, c, r] of [[.24, -.84, .28, C.green, .4], [.22, -1.07, .22, C.blue, -.3], [-.02, -.74, .2, C.cream, .6]]) { k.box(s, s * .8, s, c, x, .42 + s * .4, z, true, r); k.box(s * .22, s * .82, s * 1.02, C.gold, x, .42 + s * .4, z, false, r); }
     return k.done(); })();
   const walkers = [];
   const loopOf = (pts, ox) => { const P = pts.map(([x, y]) => [(x + ox) * U, y * U]), L = P.map((p, i) => { const q = P[(i + 1) % P.length]; return Math.hypot(q[0] - p[0], q[1] - p[1]); }); return {P, L, len:L.reduce((a, b) => a + b, 0)}; };
@@ -407,13 +409,14 @@ export function createXmas({scene, rects, blocked, chairSeats, U, FX4, floor4, f
       trunk.position.y = .03 + Math.abs(Math.sin(beat)) * .13; trunk.rotation.x = Math.sin(beat + .9) * .09;
       spray.forEach((m, n) => { const f = (t * 1.8 + n / 5) % 1; m.position.set(Math.sin(n * 2.4) * (.12 + f * .4), .04 + Math.sin(f * Math.PI) * .26, -.55 - f * .9); m.scale.setScalar(.18 * (1 - f) + .02); }); }, tag);
   }
-  const teams = [];
+  const teams = [], sleighs = [];   // sleighs：可以讓人物坐上去兜風
   function team(route, speed, offset, i){   // 兩隻麋鹿一前一後拉一台雪橇；韁繩每幀接在三者之間
     const lead = reindeer(route, speed, offset, i, 1.05, 'deer-team'), wheel = reindeer(route, speed, offset - 1.75, i + 1, 1.05, 'deer-team');
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body); piece(body, sleigh);
     const sled = walker(g, route, speed, offset - 3.75, t => { body.position.y = Math.abs(Math.sin(t * 4 + i)) * .025; body.rotation.z = Math.sin(t * 2.1 + i) * .025; }, 'sleigh');
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(8 * 3), 3));
     const reins = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({color:C.darkRed})); reins.frustumCulled = false; reins.userData.noShift = reins.userData.noMask = true; scene.add(reins);
+    sleighs.push({g, floor:route.floor});
     teams.push({sled, wheel, lead, geo});
   }
   const rv = new THREE.Vector3();
@@ -424,7 +427,7 @@ export function createXmas({scene, rects, blocked, chairSeats, U, FX4, floor4, f
       p.needsUpdate = true; }
   }
   FLOORS.forEach(({f:[x0, x1, z0, z1]}, fi) => {
-    const a = x0 - LANE, b = x1 + LANE, c = z0 - LANE, d = z1 + LANE, ring = {P:[[a, c], [b, c], [b, d], [a, d]], L:[b - a, d - c, b - a, d - c], len:2 * (b - a + d - c)};
+    const a = x0 - LANE, b = x1 + LANE, c = z0 - LANE, d = z1 + LANE, ring = {P:[[a, c], [b, c], [b, d], [a, d]], L:[b - a, d - c, b - a, d - c], len:2 * (b - a + d - c), floor:fi ? 4 : 5};
     for (let i = 0; i < 2; i++) team(ring, 4.2, i * ring.len / 2, i * 2 + fi * 5);   // 露台兩隊雪橇
     reindeer(ring, 4.2, ring.len / 4, fi + 3, 1.15, 'deer-out');                        // 露台落單的一隻
     reindeer(loopOf(DEER_IN[fi], fi ? FX4 : 0), 2.6, 0, fi + 7, .85, 'deer-in');
@@ -437,7 +440,7 @@ export function createXmas({scene, rects, blocked, chairSeats, U, FX4, floor4, f
       const p = P[i], q = P[(i + 1) % P.length], f = d / L[i], dx = (q[0] - p[0]) / L[i], dz = (q[1] - p[1]) / L[i];
       at.set(p[0] + (q[0] - p[0]) * f, 0, p[1] + (q[1] - p[1]) * f);
       let sx = 0, sz = 0;   // 靠近人物時往旁邊讓一下（只影響自己畫面）
-      for (const c of folk) { if (!c.holder.visible) continue; const ex = at.x - c.holder.position.x, ez = at.z - c.holder.position.z, near = 1.3 - Math.hypot(ex, ez); if (near > 0) { const side = (ex * -dz + ez * dx) >= 0 ? 1 : -1; sx += -dz * side * near * .8; sz += dx * side * near * .8; } }
+      for (const c of folk) { if (!c.holder.visible || c.ride != null) continue; const ex = at.x - c.holder.position.x, ez = at.z - c.holder.position.z, near = 1.3 - Math.hypot(ex, ez); if (near > 0) { const side = (ex * -dz + ez * dx) >= 0 ? 1 : -1; sx += -dz * side * near * .8; sz += dx * side * near * .8; } }
       w.ox += (Math.max(-.8, Math.min(.8, sx)) - w.ox) * .08; w.oz += (Math.max(-.8, Math.min(.8, sz)) - w.oz) * .08;
       w.g.position.set(at.x + w.ox, 0, at.z + w.oz);
       const turn = Math.atan2(dx, dz) - w.g.rotation.y; w.g.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * .14;
@@ -512,5 +515,5 @@ export function createXmas({scene, rects, blocked, chairSeats, U, FX4, floor4, f
     flakeU.time.value = (ms / 1000) % 3600; flakeU.center.value.copy(center); flakeU.scale.value = renderer.getDrawingBufferSize(size).y;
     glow.forEach((m, i) => m.color.setScalar(1.05 + .75 * Math.pow(Math.max(0, Math.sin(ms / 520 + i * Math.PI * 2 / 3)), 2)));
   }
-  return {update, flatten, walkers, routes:{ginger:[...GINGER5.map(r => r), ...GINGER4.map(r => r.map(([x, y]) => [x + FX4, y]))], deer:[DEER_IN[0], DEER_IN[1].map(([x, y]) => [x + FX4, y])]}, zones, flakes, counts:{neon:neonN, piles:piles.length, flakes:N, bulbs:bulbs.reduce((s, b) => s + b.length, 0), meshes:added.length}};
+  return {update, flatten, walkers, sleighs, routes:{ginger:[...GINGER5.map(r => r), ...GINGER4.map(r => r.map(([x, y]) => [x + FX4, y]))], deer:[DEER_IN[0], DEER_IN[1].map(([x, y]) => [x + FX4, y])]}, zones, flakes, counts:{neon:neonN, piles:piles.length, flakes:N, bulbs:bulbs.reduce((s, b) => s + b.length, 0), meshes:added.length}};
 }
