@@ -255,7 +255,7 @@ async function handle(req, env, ctx) {
     if (b.action === 'cancel') {
       await env.DB.batch([
         env.DB.prepare('DELETE FROM orders WHERE campaign=?').bind(id),
-        env.DB.prepare('DELETE FROM kv WHERE k IN (?,?,?,?,?,?,?)').bind(kk(id, 'settings'), kk(id, 'pimgs'), kk(id, 'fill'), kk(id, 'filledIds'), kk(id, 'members'), kk(id, 'platOrders'), kk(id, 'platAsk')),
+        env.DB.prepare('DELETE FROM kv WHERE k IN (?,?,?,?,?,?,?,?)').bind(kk(id, 'settings'), kk(id, 'pimgs'), kk(id, 'fill'), kk(id, 'filledIds'), kk(id, 'members'), kk(id, 'platOrders'), kk(id, 'platAsk'), kk(id, 'track')),
         env.DB.prepare('DELETE FROM files WHERE substr(k,1,?)=?').bind(id.length + 1, id + '/'),
       ]);
       await setKV(env, 'campaigns', list.filter((c) => c.id !== id)); await edgePurge(id);
@@ -281,7 +281,35 @@ async function handle(req, env, ctx) {
       const po = await getKV(env, kk(c.id, 'platOrders'), null); const seen = await getKV(env, kk(c.id, 'platSeen'), 0);
       out.push({ cid: c.id, link: cat.link, at: po && po.at ? (typeof po.at === 'number' ? po.at : Date.parse(po.at)) : 0, seen });
     }
-    return json({ now: Date.now(), targets: out });
+    // 訂單進度：團主下單後追蹤到送達。截止／開團 8 小時內的 Uber Eats 團（已結單的也要），送達後不再列
+    const track = [];
+    for (const c of camps.slice(-60)) {
+      const cat = await getCatalog(env, c.id); if (!cat || !cat.linkOnly || cat.platform !== 'ubereats') continue;
+      const ref = deadlineMs(await getSettings(env, c.id)) || Date.parse(c.createdAt || '');
+      if (!(ref > Date.now() - 8 * 36e5)) continue;
+      if (((await getKV(env, kk(c.id, 'track'), null)) || {}).done) continue;
+      const draft = (String(cat.link).match(/group-orders\/([0-9a-f-]{36})/) || [])[1];
+      if (draft) track.push({ cid: c.id, draft });
+    }
+    return json({ now: Date.now(), targets: out, track });
+  }
+  // 擴充功能回報訂單進度（只收狀態文字、預計時間、進度段數，不收地址／外送員資料）
+  if (path === '/api/fill/track' && method === 'POST') {
+    if (!sameKey(req.headers.get('x-fill-key'), env.FILL_KEY)) return err('未授權', 401);
+    const b = await req.json().catch(() => ({})); const cl = (x) => String(x == null ? '' : x).slice(0, 40);
+    for (const x of (Array.isArray(b.items) ? b.items : []).slice(0, 20)) {
+      const id = String(x.cid || ''); if (!camps.some((c) => c.id === id)) continue;
+      const prev = await getKV(env, kk(id, 'track'), null);
+      if (x.active) await setKV(env, kk(id, 'track'), { at: Date.now(), status: cl(x.status), eta: cl(x.eta), step: Math.max(0, Math.min(10, Math.round(Number(x.step) || 0))), total: Math.max(0, Math.min(10, Math.round(Number(x.total) || 0))) });
+      else if (prev && !prev.done) { const miss = (prev.miss || 0) + 1; await setKV(env, kk(id, 'track'), miss >= 3 ? { ...prev, miss, done: true, doneAt: Date.now() } : { ...prev, miss }); } // 連續 3 次不在進行中清單才算結束
+    }
+    return json({ ok: true });
+  }
+  // 公開讀取訂單進度（地圖聊天室卡片跨網域讀取）
+  if (path === '/api/track' && method === 'GET') {
+    const t = await getKV(env, kk(cid, 'track'), null);
+    const show = t && Date.now() - (t.doneAt || t.at) < (t.done ? 6 * 36e5 : 3 * 36e5);
+    return json({ track: show ? { status: t.status, eta: t.eta, step: t.step, total: t.total, done: !!t.done, at: t.at } : null }, 200, { 'cache-control': 'no-store', 'access-control-allow-origin': 'https://map.emc-art.com' });
   }
   if (path === '/api/fill/filled' && method === 'POST') { // 把已在別處填過的訂單編號記入（避免重複填）
     if (!sameKey(req.headers.get('x-fill-key'), env.FILL_KEY)) return err('未授權', 401);
@@ -687,7 +715,7 @@ async function handle(req, env, ctx) {
       if (!camps.some((c) => c.id === id)) return err('找不到這個團購', 404);
       await env.DB.batch([
         env.DB.prepare('DELETE FROM orders WHERE campaign=?').bind(id),
-        env.DB.prepare('DELETE FROM kv WHERE k IN (?,?,?,?,?,?,?)').bind(kk(id, 'settings'), kk(id, 'pimgs'), kk(id, 'fill'), kk(id, 'filledIds'), kk(id, 'members'), kk(id, 'platOrders'), kk(id, 'platAsk')),
+        env.DB.prepare('DELETE FROM kv WHERE k IN (?,?,?,?,?,?,?,?)').bind(kk(id, 'settings'), kk(id, 'pimgs'), kk(id, 'fill'), kk(id, 'filledIds'), kk(id, 'members'), kk(id, 'platOrders'), kk(id, 'platAsk'), kk(id, 'track')),
         env.DB.prepare('DELETE FROM files WHERE substr(k,1,?)=? OR substr(k,1,?)=?').bind(id.length + 1, id + '/', id.length + 8, 'img/' + id + '_lim'),
       ]);
       for (const t of ['chat', 'chat_presence']) { try { await env.DB.prepare('DELETE FROM ' + t + ' WHERE campaign=?').bind(id).run(); } catch {} }
