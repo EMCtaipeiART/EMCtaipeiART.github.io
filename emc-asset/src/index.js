@@ -735,7 +735,7 @@ export default {
 		}
 		if (p === "/api/custody" && req.method === "GET") {
 			const recent = await DB.prepare("SELECT e.action,e.detail,e.actor,e.at,s.id,s.name,s.asset_no FROM events e JOIN assets s ON s.id=e.asset_id WHERE e.action IN ('issue','return') ORDER BY e.id DESC LIMIT 20").all();
-			const holders = await DB.prepare("SELECT custodian, department, COUNT(*) n, GROUP_CONCAT(name, '｜') names FROM assets WHERE custodian IS NOT NULL AND TRIM(custodian)!='' AND status!='disposed' GROUP BY custodian ORDER BY n DESC, custodian LIMIT 100").all();
+			const holders = await DB.prepare("SELECT a.custodian, COALESCE((SELECT TRIM(s.dept||CASE WHEN s.team IS NOT NULL THEN '・'||s.team ELSE '' END) FROM staff s WHERE s.name=a.custodian LIMIT 1), MAX(a.department)) department, COUNT(*) n, GROUP_CONCAT(a.name, '｜') names FROM assets a WHERE a.custodian IS NOT NULL AND TRIM(a.custodian)!='' AND a.status!='disposed' GROUP BY a.custodian ORDER BY n DESC, a.custodian LIMIT 100").all();
 			return json({ recent: recent.results, holders: holders.results.map((h) => ({ custodian: h.custodian, department: h.department, n: h.n, names: String(h.names).split("｜").slice(0, 4) })) });
 		}
 		if (p === "/api/events" && req.method === "GET") {
