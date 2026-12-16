@@ -314,7 +314,7 @@ async function handle(req, env, ctx) {
       const { next, msg } = stepTrack(await getKV(env, kk(id, 'track'), null), x, Date.now());
       if (!next) continue;
       await setKV(env, kk(id, 'track'), next);
-      if (msg) { await ensureChat(env); await env.DB.prepare('INSERT INTO chat(campaign,name,text,img,at,sid,up) VALUES(?,?,?,?,?,?,?)').bind(id, '外送通知', msg, '', now(), 'system', Date.now()).run(); }
+      if (msg) { await ensureChat(env); await env.DB.prepare('INSERT INTO chat(campaign,name,text,img,at,sid,up) VALUES(?,?,?,?,?,?,?)').bind(id, '外送通知', msg, '', now(), 'system', Date.now()).run(); await pushMap(env, { action: 'notice', cid: id, text: msg }); }
     }
     return json({ ok: true });
   }
