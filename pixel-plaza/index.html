@@ -548,7 +548,7 @@ button,summary,select,label[for],input[type=file],.cui-story,.mplay,.cp-story .t
 import * as THREE from 'three';
 import {mergeGeometries, mergeVertices} from '../character-studio/vendor/BufferGeometryUtils.js';
 import {makePet} from './pets3d.js?v=10';
-import {createXmas, santaSuit, xmasHead} from './xmas.js?v=7';
+import {createXmas, santaSuit, xmasHead} from './xmas.js?v=8';
 import {dressPet} from './xmas-pets.js?v=4';
 import {makePet as makeGenPet, hasPet as hasGenPet} from './pets3d-gen.js?v=19';   // 兩隻貓和兩隻狗都用生成版模型
 import {RoundedBoxGeometry} from '../character-studio/vendor/RoundedBoxGeometry.js';
@@ -1202,7 +1202,7 @@ async function buildOffice(){
   reflow5F(); doors3d(); upgradeMaterials();
   await xmasReady;
   if (XMAS_ON) xmas = createXmas({scene, rects, blocked, chairSeats, U, FX4, floor4:[F4_X0, F4_X1, F4_Z0, F4_Z1], fridges, wallBoxes, outlineMat, HULL_LAYER, FLAT, themeHooks, dark:themeNow === 'dark', doors:DOORS, now:syncNow, people:() => Object.values(chars)});   // 聖誕碰撞要在 startGameplay 之前登記
-  if (xmas) xmas.sleighs.forEach((sl, i) => { const hit = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.7, 2.6), new THREE.MeshBasicMaterial({transparent:true, opacity:0, depthWrite:false})); hit.position.set(0, .85, -.2); hit.userData.noMask = hit.userData.noShift = true; hit.userData.pickRoot = sl.g; sl.g.userData.pick = {kind:'sleigh', i}; sl.g.add(hit); pickables.push(sl.g); });
+  if (xmas) xmas.sleighs.forEach((sl, i) => { const hit = new THREE.Mesh(sl.deer ? new THREE.BoxGeometry(1.1, 2, 1.4) : new THREE.BoxGeometry(1.4, 1.7, 2.6), new THREE.MeshBasicMaterial({transparent:true, opacity:0, depthWrite:false})); hit.position.set(0, sl.deer ? 1 : .85, sl.deer ? 0 : -.2); hit.userData.noMask = hit.userData.noShift = true; hit.userData.pickRoot = sl.g; sl.g.userData.pick = {kind:'sleigh', i}; sl.g.add(hit); pickables.push(sl.g); });
   dropCache.clear(); noteCache.clear(); startGameplay();   // 場景（含四樓）全部蓋好、碰撞都齊了才開始算道具：否則每個人載入的時間點不同，算出來的位置會不一樣
 }
 // 辦公室細節：依家具／顏色合併幾何，共用材質與貼圖；局部群組保留入座收起與 reflow 語意。
@@ -2895,12 +2895,12 @@ function rideClick(i){
   if (c.ride === i) { rideEnd(c, true); return; }
   if (floorOf(c) !== sl.floor) return;
   const others = Object.values(chars).filter(o => o !== c && o.ride === i);
-  if (others.some(rideOnline)) { showQuote('', '這台雪橇有人坐了，換一台或等一下'); return; }
+  if (others.some(rideOnline)) { showQuote('', sl.deer ? '這隻麋鹿有人騎了，換一隻或等一下' : '這台雪橇有人坐了，換一台或等一下'); return; }
   for (const o of others) { rideEnd(o, true); o.remote = null; o.appliedStatus = null; applyStatus(o); }   // 人不在線上：接手他的位子
   const from = c.ride != null ? c.rideFrom : {x:c.holder.position.x, z:c.holder.position.z};
   if (c.sitting) releaseSeat(c);
   rideSet(c, i); c.rideFrom = from; target = null; wantSeat = null; posSent.t = 0; rideSave(c, i);
-  showQuote('', '🛷 出發！按方向鍵或點地面就下車');
+  showQuote('', sl.deer ? '🦌 出發！按方向鍵或點地面就下來' : '🛷 出發！按方向鍵或點地面就下車');
 }
 function outsideRescue(c){   // 沒坐雪橇卻站在圍牆外（任何原因）：送回座位或電梯口，不會卡住
   if (!c || c.ride != null) return; const p = c.holder.position, f4 = floorOf(c) === 4;
@@ -2913,10 +2913,11 @@ function rideStep(){
   for (const c of Object.values(chars)) {
     if (c.ride == null) continue; const sl = xmas && xmas.sleighs[c.ride];
     if (!sl) { if (xmas || !XMAS_ON) { rideEnd(c); c.appliedStatus = null; if (c !== player) applyStatus(c); } continue; }   // 聖誕佈置結束：回座位
-    if (c === player && Object.values(chars).some(o => o !== c && o.ride === c.ride && rideOnline(o) && o.name < c.name)) { rideEnd(c, true); showQuote('', '有人同時搶到這台雪橇了，換一台吧'); continue; }   // 兩人幾乎同時上車：依名字順序留一位
-    const yaw = sl.g.rotation.y, back = -.3, x = sl.g.position.x + Math.sin(yaw) * back, z = sl.g.position.z + Math.cos(yaw) * back;
+    if (c === player && Object.values(chars).some(o => o !== c && o.ride === c.ride && rideOnline(o) && o.name < c.name)) { rideEnd(c, true); showQuote('', '有人同時搶到這個位子了，換一個吧'); continue; }   // 兩人幾乎同時上車：依名字順序留一位
+    const yaw = sl.g.rotation.y, back = sl.deer ? -.12 * sl.scale : -.3, up = sl.deer ? (.5 + sl.trunk.position.y) * sl.scale : .06,   // 麋鹿：跨坐在背上、跟著一起上下跳
+      x = sl.g.position.x + Math.sin(yaw) * back, z = sl.g.position.z + Math.cos(yaw) * back;
     if (!c.sitting || c.sitting.kind !== 'sleigh') c.sitting = {kind:'sleigh', fwd:0, by:c};
-    Object.assign(c.sitting, {x, z, face:yaw}); c.holder.position.set(x, .06, z); c.face = yaw; c.moving = 0; c.holder.visible = true;   // 下班、離線也照樣在車上
+    Object.assign(c.sitting, {x, z, face:yaw}); c.holder.position.set(x, up, z); c.face = yaw; c.moving = 0; c.holder.visible = true;   // 下班、離線也照樣在車上
   }
 }
 

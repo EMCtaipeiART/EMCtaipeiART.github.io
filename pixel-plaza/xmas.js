@@ -419,12 +419,14 @@ export function createXmas({scene, rects, blocked, chairSeats, U, FX4, floor4, f
     // 四條腿：右前、左前、右後、左後；前後兩對錯開半步，同一對左右再差一點（奔跑步態）
     const legs = [[-.19, .24, 0], [.19, .24, .55], [-.19, -.34, Math.PI], [.19, -.34, Math.PI + .55]].map(([x, z, lag]) => { const hip = piece(trunk, deer.thigh, x, .57, z); return {hip, knee:piece(hip, deer.shin, 0, -.27, 0), lag}; });
     const spray = [0, 1, 2, 3, 4].map(n => { const m = new THREE.Mesh(mound.body, solidMat); run.add(m); return m; });
-    return walker(g, route, speed, offset, t => { const beat = t * speed * 2.3 + i * 1.3;
+    const w = walker(g, route, speed, offset, t => { const beat = t * speed * 2.3 + i * 1.3;
       for (const {hip, knee, lag} of legs) { const a = beat + lag; hip.rotation.x = -Math.sin(a) * .8; knee.rotation.x = .12 + Math.max(0, Math.cos(a)) * 1.25; }   // 往前擺時收膝、著地時伸直
       trunk.position.y = .03 + Math.abs(Math.sin(beat)) * .13; trunk.rotation.x = Math.sin(beat + .9) * .09;
       spray.forEach((m, n) => { const f = (t * 1.8 + n / 5) % 1; m.position.set(Math.sin(n * 2.4) * (.12 + f * .4), .04 + Math.sin(f * Math.PI) * .26, -.55 - f * .9); m.scale.setScalar(.18 * (1 - f) + .02); }); }, tag);
+    mounts.push({g, floor:route.floor, deer:true, scale, trunk});   // 麋鹿也可以騎
+    return w;
   }
-  const teams = [], sleighs = [];   // sleighs：可以讓人物坐上去兜風
+  const teams = [], sleighs = [], mounts = [];   // sleighs、mounts：可以讓人物坐／騎上去兜風
   function team(route, speed, offset, i){   // 兩隻麋鹿一前一後拉一台雪橇；韁繩每幀接在三者之間
     const lead = reindeer(route, speed, offset, i, 1.05, 'deer-team'), wheel = reindeer(route, speed, offset - 1.75, i + 1, 1.05, 'deer-team');
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body); piece(body, sleigh);
@@ -445,7 +447,7 @@ export function createXmas({scene, rects, blocked, chairSeats, U, FX4, floor4, f
     const a = x0 - LANE, b = x1 + LANE, c = z0 - LANE, d = z1 + LANE, ring = {P:[[a, c], [b, c], [b, d], [a, d]], L:[b - a, d - c, b - a, d - c], len:2 * (b - a + d - c), floor:fi ? 4 : 5};
     for (let i = 0; i < 2; i++) team(ring, 4.2, i * ring.len / 2, i * 2 + fi * 5);   // 露台兩隊雪橇
     reindeer(ring, 4.2, ring.len / 4, fi + 3, 1.15, 'deer-out');                        // 露台落單的一隻
-    reindeer(loopOf(DEER_IN[fi], fi ? FX4 : 0), 2.6, 0, fi + 7, .85, 'deer-in');
+    reindeer(Object.assign(loopOf(DEER_IN[fi], fi ? FX4 : 0), {floor:fi ? 4 : 5}), 2.6, 0, fi + 7, .85, 'deer-in');
   });
   const at = new THREE.Vector3();
   function moveWalkers(ms){
@@ -530,5 +532,5 @@ export function createXmas({scene, rects, blocked, chairSeats, U, FX4, floor4, f
     flakeU.time.value = (ms / 1000) % 3600; flakeU.center.value.copy(center); flakeU.scale.value = renderer.getDrawingBufferSize(size).y;
     glow.forEach((m, i) => m.color.setScalar(1.05 + .75 * Math.pow(Math.max(0, Math.sin(ms / 520 + i * Math.PI * 2 / 3)), 2)));
   }
-  return {update, flatten, walkers, sleighs, routes:{ginger:[...GINGER5.map(r => r), ...GINGER4.map(r => r.map(([x, y]) => [x + FX4, y]))], deer:[DEER_IN[0], DEER_IN[1].map(([x, y]) => [x + FX4, y])]}, zones, flakes, counts:{neon:neonN, piles:piles.length, flakes:N, bulbs:bulbs.reduce((s, b) => s + b.length, 0), meshes:added.length}};
+  return {update, flatten, walkers, sleighs:sleighs.concat(mounts), routes:{ginger:[...GINGER5.map(r => r), ...GINGER4.map(r => r.map(([x, y]) => [x + FX4, y]))], deer:[DEER_IN[0], DEER_IN[1].map(([x, y]) => [x + FX4, y])]}, zones, flakes, counts:{neon:neonN, piles:piles.length, flakes:N, bulbs:bulbs.reduce((s, b) => s + b.length, 0), meshes:added.length}};
 }
