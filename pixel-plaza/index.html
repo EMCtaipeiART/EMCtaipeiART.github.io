@@ -2214,7 +2214,7 @@ function pushPosition(){
     const msg = {fx:f4 ? 3100 : 100, fy:RIDE_FY + c.ride};
     if (wsPos.ok && wsPos.send && now - (posSent.wt || 0) > 2000) { posSent.wt = now; wsPos.send({t:'p', ...msg, d:'down'}); }
     if (posSent.ride === c.ride && now - posSent.t <= POS_BEAT_MS) return;
-    posSent.ride = c.ride; posSent.t = now; post({action:'pixelOfficeUpdate', name:c.name, patch:{floor:4, ...msg, fdir:'down'}}).catch(() => { posSent.t = 0; });
+    posSent.ride = c.ride; posSent.t = now; post({action:'pixelOfficeUpdate', name:c.name, patch:{floor:4, ...msg, fdir:'down', ride:c.ride}}).catch(() => { posSent.t = 0; });
     return;
   }
   if (wsPos.ok && wsPos.send) {   // 即時通道：直接送位置（約 70ms 一次）；HTTP 存檔降頻：走動中 2.5 秒一次，停下來立刻補存，心跳照舊
@@ -2238,7 +2238,7 @@ function remoteFromState(c, e){
   if (e.floor4At > (c.seenAt || 0)) c.seenAt = e.floor4At;
   if (!(c.rideAt && Date.now() - c.rideAt < 15000)) {   // 剛在本機上下車時，先不被舊資料蓋掉
     if (Number.isInteger(e.ride)) { if (c.ride !== e.ride) rideSet(c, e.ride); }
-    else if (c.ride != null && !(c.remote && c.remote.wsLocal && performance.now() - c.remote.wsLocal < 3000)) { rideEnd(c); c.remote = null; c.appliedStatus = null; }
+    else if (c !== player && c.ride != null && !(c.remote && c.remote.wsLocal && performance.now() - c.remote.wsLocal < 3000)) { rideEnd(c); c.remote = null; c.appliedStatus = null; }
   }
   if (!(c.xhatAt && Date.now() - c.xhatAt < 20000)) c.xhat = ['antler', 'none'].includes(e.xhat) ? e.xhat : 'hat';
   if (c === player) return;
@@ -2892,14 +2892,14 @@ function rideEnd(c, save){
 }
 function rideClick(i){
   const c = player, sl = xmas && xmas.sleighs[i]; if (!c || !sl || AWAY.has(c.status) || elevBusy || expBusy) return;
-  if (c.ride === i) { rideEnd(c, true); return; }
+  if (c.ride === i) { if (performance.now() - (c.rideOn || 0) > 1500) rideEnd(c, true); return; }
   if (floorOf(c) !== sl.floor) return;
   const others = Object.values(chars).filter(o => o !== c && o.ride === i);
   if (others.some(rideOnline)) { showQuote('', sl.deer ? '這隻麋鹿有人騎了，換一隻或等一下' : '這台雪橇有人坐了，換一台或等一下'); return; }
   for (const o of others) { rideEnd(o, true); o.remote = null; o.appliedStatus = null; applyStatus(o); }   // 人不在線上：接手他的位子
   const from = c.ride != null ? c.rideFrom : {x:c.holder.position.x, z:c.holder.position.z};
   if (c.sitting) releaseSeat(c);
-  rideSet(c, i); c.rideFrom = from; target = null; wantSeat = null; posSent.t = 0; rideSave(c, i);
+  rideSet(c, i); c.rideFrom = from; c.rideArmed = false; c.rideOn = performance.now(); target = null; wantSeat = null; posSent.t = 0; rideSave(c, i);
   showQuote('', sl.deer ? '🦌 出發！按方向鍵或點地面就下來' : '🛷 出發！按方向鍵或點地面就下車');
 }
 function outsideRescue(c){   // 沒坐雪橇卻站在圍牆外（任何原因）：送回座位或電梯口，不會卡住
@@ -4895,7 +4895,7 @@ function tick(){
     }
     if (dir.lengthSq() > .01 || target) { player.actAt = Date.now(); staffBackCheck(); if (AWAY.has(player.status)) releaseAway(player); }   // 有操作就解除「用餐／下班…」，不會卡住不能動
     if (!radial.hidden || !$('sv').hidden || AWAY.has(player.status) || elevBusy || expBusy) { dir.set(0, 0, 0); target = null; }   // 角色頁面開著時人物不跟著走
-    if (player.ride != null && (dir.lengthSq() > 1e-4 || target || elevBusy || expBusy)) rideEnd(player, true);   // 點地面只下車，不往車外的點走
+    if (player.ride != null) { if (dir.lengthSq() <= 1e-4) player.rideArmed = true; if ((player.rideArmed !== false && dir.lengthSq() > 1e-4) || target || elevBusy || expBusy) rideEnd(player, true); }   // 上車時還按著的方向鍵要先放開才算   // 點地面只下車，不往車外的點走
     if (player.sitting && dir.lengthSq() > 1e-4) standUp(player);
     if (player.dancing && (dir.lengthSq() > .01 || target || player.sitting || AWAY.has(player.status) || elevBusy || expBusy)) player.dancing = false;
     if (!player.sitting) { unstick(player); moveChar(player, dir, bingeOn(player, 'slow') && !bingeOn(player, 'ball') ? WALK_SPEED * .55 : run ? RUN_SPEED : WALK_SPEED, dt); }
