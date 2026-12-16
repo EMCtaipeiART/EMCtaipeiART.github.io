@@ -327,7 +327,7 @@ function Custody() {
 	return (
 		<div className="page wide2">
 			<h1>領用與歸還</h1><p className="muted">資產「長期」交給某人保管時登記領用（保管人會更新）；人員離職或不用時登記歸還。只是暫時借出、要還的，請改用「借用管理」。</p>
-			<Pick pick={pick} setPick={setPick} />
+			<Pick pick={pick} setPick={setPick} preview />
 			{pick && (<div className="form" style={{ marginTop: 14 }}>
 				<b>{pick.name}</b>
 				<Combo strict label="領用人" value={who} set={(v) => { setWho(v); const f = (opt.staff || []).find((x) => x.name === v); if (f && f.dept !== "負責人") setDep(f.dept || ""); }} options={(opt.staff || []).map((x) => x.name)} hint="公司通訊錄" />

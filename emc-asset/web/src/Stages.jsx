@@ -43,7 +43,7 @@ export function Loans({ admin, filter }) {
 	async function back(id) { try { await api("/records/" + id, { method: "PATCH", body: "{}" }); setMsg("已登記歸還"); load(); } catch (e) { setMsg(e.message); } }
 	return (<div className="page wide2">
 		<h1>借用管理</h1><p className="muted">資產「暫時」借出、之後要還的情況（例如活動借用器材），會記下歸還日，逾期標紅。長期交由某人保管請用「領用與歸還」。</p>
-		{admin && <div className="form card"><b>登記借出</b><Pick pick={pick} setPick={setPick} />
+		{admin && <div className="form card"><b>登記借出</b><Pick pick={pick} setPick={setPick} preview />
 			<div className="two"><Combo strict label="借用人" req value={who} set={setWho} options={(opt.staff || []).map((x) => x.name)} hint="公司通訊錄" />
 				<DateField label="預計歸還日 *" value={due} set={setDue} extra={[7, 14, 30].map((n) => <button key={n} type="button" className="btn" onClick={() => setDue(plusDays(n))}>{n} 天</button>)} /></div>
 			<div><button className="btn primary" disabled={!pick || !who || !due} onClick={add}>登記借出</button></div></div>}
@@ -65,7 +65,7 @@ export function Repairs({ admin }) {
 	async function done(r) { const cost = prompt("維修費用（可留空）", ""); if (cost === null) return; try { await api("/records/" + r.id, { method: "PATCH", body: JSON.stringify({ b: cost }) }); load(); } catch (e) { setMsg(e.message); } }
 	return (<div className="page wide2">
 		<h1>維修紀錄</h1><p className="muted">報修後資產狀態會變成「維修中」，維修完成後會還原成報修前的狀態（在庫或使用中）。</p>
-		{admin && <div className="form card"><b>登記報修</b><Pick pick={pick} setPick={setPick} />
+		{admin && <div className="form card"><b>登記報修</b><Pick pick={pick} setPick={setPick} preview />
 			<label>故障說明<input value={issue} onChange={(e) => setIssue(e.target.value)} placeholder="簡述故障狀況" /></label>
 			<Chips items={["無法開機", "螢幕破裂", "電池異常", "配件遺失", "異音／過熱", "按鍵失靈"]} set={setIssue} />
 			<Combo label="送修廠商（可留空）" value={vendor} set={setVendor} options={opt.vendor} hint="廠商名稱" />
@@ -86,7 +86,7 @@ export function Disposals({ admin }) {
 	async function decide(id, approve) { if (approve && !confirm("核准後資產會改為「已報廢」，確定嗎？")) return; try { await api("/records/" + id, { method: "PATCH", body: JSON.stringify({ approve }) }); load(); } catch (e) { setMsg(e.message); } }
 	return (<div className="page wide2">
 		<h1>報廢管理</h1><p className="muted">先提出報廢申請，核准後資產才會變成「已報廢」並寫進異動紀錄。</p>
-		{admin && <div className="form card"><b>提出報廢申請</b><Pick pick={pick} setPick={setPick} />
+		{admin && <div className="form card"><b>提出報廢申請</b><Pick pick={pick} setPick={setPick} preview />
 			<label>報廢原因<input value={why} onChange={(e) => setWhy(e.target.value)} placeholder="簡述報廢原因" /></label>
 			<Chips items={["老舊淘汰", "損壞無法維修", "維修成本過高", "遺失", "規格不符使用"]} set={setWhy} />
 			<div><button className="btn primary" disabled={!pick || !why} onClick={add}>送出申請</button></div></div>}
