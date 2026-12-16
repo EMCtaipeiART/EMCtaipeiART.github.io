@@ -468,6 +468,11 @@ body:has(#app .ld-in) #ldg:not(.send){display:none}
 .lgat{margin-top:14px;font-size:12px;color:var(--m)}.lgerr{background:#fff1f1;color:#b42323;border-radius:10px;padding:8px 12px;font-size:13px;margin-bottom:12px}
 @media(max-width:800px){.lgsteps{grid-template-columns:1fr}.lggrid{grid-template-columns:1fr}.lgmain{min-width:0;width:100%;font-size:17px}.lgbtns{flex-direction:column;align-items:stretch}.lgleave{text-align:center}}
 </style>
+<style>.trk-bar{display:flex;gap:6px;margin-top:10px}.trk-bar i{flex:1;height:8px;border-radius:99px;background:#dfeae2;position:relative;overflow:hidden}.trk-bar i.on{background:#159E31}
+.trk-bar i.now::after{content:'';position:absolute;inset:0;border-radius:99px;background:linear-gradient(90deg,#159E31,#5fd67c);transform-origin:left;animation:trkFill 1.8s ease-in-out infinite}
+.trk-sc{display:inline-block;animation:trkRide .7s ease-in-out infinite alternate}.trk-dots b{animation:trkDot 1.2s infinite}.trk-dots b:nth-child(2){animation-delay:.2s}.trk-dots b:nth-child(3){animation-delay:.4s}
+@keyframes trkFill{0%{transform:scaleX(0);opacity:1}75%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}@keyframes trkRide{from{transform:translate(-2px,0)}to{transform:translate(3px,-2px) rotate(-4deg)}}@keyframes trkDot{0%,60%,100%{opacity:.2}30%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.trk-sc,.trk-dots b,.trk-bar i.now::after{animation:none}}</style>
 </head>
 <body>
 <header><div class="bar"><div class="logo"><span class="mk">EMC</span><span id="logo">凱曜團購平台</span></div><div class="dl" id="dl"></div><nav id="nav"></nav></div></header>
@@ -629,6 +634,13 @@ async function openLinkGroup(){
  drawList()}
 // 塑膠袋／提袋不是飲料，不算杯數（金額照算）
 const isBag=n=>/(塑膠袋|朔膠袋|購物袋|背心袋|提袋|紙袋|環保袋)/.test(String(n||''));
+// Uber Eats 訂單進度（團主下單後由擴充功能回報）
+function trackHtml(t){if(!t)return'';const hm=new Date(t.at).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour12:false,hour:'2-digit',minute:'2-digit'});
+ if(t.done)return'<div class="card" style="margin-top:14px"><h3 style="margin:0">✅ 外送已結束</h3><div class="sub" style="margin-top:4px">Uber Eats 訂單已完成</div></div>';
+ const n=t.total||5,bar=Array.from({length:n},(_,i)=>'<i class="'+(i<t.step?'on':i===t.step?'now':'')+'"></i>').join('');
+ return'<div class="card trkc" style="margin-top:14px"><h3 style="margin:0"><span class="trk-sc">🛵</span> '+esc(String(t.status||'訂單處理中').replace(/[….]+$/,''))+'<span class="trk-dots"><b>.</b><b>.</b><b>.</b></span></h3>'+(t.eta?'<div style="margin-top:4px">預計送達 <b>'+esc(t.eta)+'</b></div>':'')+'<div class="trk-bar">'+bar+'</div><div class="sub" style="margin-top:6px">更新於 <span class="trk-hm">'+hm+'</span></div></div>'}
+// 內容沒變只更新時間，動畫才不會每次讀取就從頭跳一次
+function drawTrack(el,t){const k=t?[t.status,t.eta,t.step,t.total,t.done].join('|'):'';if(el.dataset.k===k){const x=el.querySelector('.trk-hm');if(x)x.textContent=new Date(t.at).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour12:false,hour:'2-digit',minute:'2-digit'});return}el.dataset.k=k;el.innerHTML=trackHtml(t)}
 function viewLinkGroup(){const c=st.cat,s=st.set||{},cm=(st.camps||[]).find(x=>x.id===st.cid)||{};const over=cm.ended||cm.closed;const nd=c.platform==='nidin',pl=nd?'你訂':'Uber Eats';
  const canRead=true; // 你訂與 Uber Eats 都由系統自動讀取
  $('#app').innerHTML=`${closedBanner()}
@@ -636,13 +648,15 @@ function viewLinkGroup(){const c=st.cat,s=st.set||{},cm=(st.camps||[]).find(x=>x
   <p>${esc(c.store||'')}　${nd?'點餐與付款都在你訂進行，這裡會顯示目前的訂單。':'點餐與付款都在 Uber Eats 進行，這裡會自動顯示目前的訂單。'}</p>
   ${over?'':`<button class="lgwhite" id="lgo"><span>前往${pl}點餐</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><div class="lgsub">${nd?'點餐後回到這裡，訂單會自動出現':'點餐後回到這裡，訂單會自動出現'}</div>`}
   <div class="hcd"><small>${over?'本次飲料團已結單':'飲料團截止時間'}</small><div class="dd">${dlFull()}</div><div class="dsub">${over?'':'距離截止還有'}</div><div class="cdn" id="cdn">${cdHtml()}</div></div></div></section>
+ <div id="trk"></div>
  <div class="lggrid">${canRead?`<section class="card lgord"><div class="lgordh"><h3>目前訂單<em>${nd?'來自你訂，自動更新':'來自 Uber Eats，自動更新'}</em></h3></div><div id="pob"><div class="lgempty">讀取中…</div></div></section>`:''}</div>${bankHtml()?`<section class="card" style="margin-top:12px"><h3 style="margin:0 0 8px">匯款資訊</h3><p style="margin:0">${bankHtml()}</p></section>`:''}`;
  const go2=$('#lgo');if(go2)go2.onclick=()=>{if(st.user)api('/join',{method:'POST'}).catch(()=>{});/* 記進「我參加過的團」 */try{window.open(c.link,'_blank','noopener')}catch(_){location.href=c.link}};
  if(canRead){const draw=d=>{const el=$('#pob');if(!el)return;const L=d&&d.orders||[];if(!d||!d.at){el.innerHTML='<div class="lgempty">還沒有資料<br><small>'+(nd?'正在讀取平台上的訂單，請稍候':'正在讀取 Uber Eats 的訂單，請稍候（有人開著這個頁面就會自動更新）')+'</small></div>';return}
    const tot=L.reduce((a,o)=>a+(o.total||0),0),cups=L.reduce((a,o)=>a+o.items.reduce((b,l)=>b+(isBag(l.name)?0:l.qty),0),0);
    el.innerHTML=(d.ok===false?'<div class="lgerr">上次讀取失敗：'+esc(d.note||'')+'</div>':'')+(L.length?`<div class="lgsum"><div><b>${L.length}</b><span>人點餐</span></div><div><b>${cups}</b><span>杯</span></div><div><b>${tot?'$'+tot:'—'}</b><span>合計</span></div></div><div class="lglist">${L.map(o=>`<div class="lgrow"><div class="lgwho"><i>${esc(String(o.name).slice(0,1))}</i><b>${esc(o.name)}</b>${o.total?`<em>NT$ ${o.total}</em>`:''}</div><ul>${o.items.map(l=>`<li><span>${esc(l.name)}${l.opts?`<small>${esc(l.opts)}</small>`:''}</span><b>×${l.qty}${l.price?`　NT$ ${l.price*l.qty}`:''}</b></li>`).join('')}</ul></div>`).join('')}</div>`:'<div class="lgempty">'+(nd?'目前平台上還沒有人點餐':'讀到的購物車裡還沒有人點餐')+'</div>')+`<div class="lgat">更新於 ${new Date(d.at).toLocaleString('zh-TW',{hour12:false,month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}　${nd?'每 15 秒自動更新，資料來自你訂':'每 15 秒自動更新，資料來自 Uber Eats，可能與實際有時間差'}</div>`};
   const load=()=>api('/plat-orders?c='+encodeURIComponent(st.cid)).then(draw).catch(e=>{const el=$('#pob');if(el)el.innerHTML='<div class="lgempty">'+esc(e.message)+'</div>'});load();
-  const tk=()=>{if(!$('#pob')){clearInterval(window._lgiv);return}if(!document.hidden)load()};clearInterval(window._lgiv);window._lgiv=setInterval(tk,10000);document.removeEventListener('visibilitychange',window._lgvc||(()=>{}));window._lgvc=()=>{if(!document.hidden&&$('#pob'))load()};document.addEventListener('visibilitychange',window._lgvc)}}
+  const trk=()=>api('/track?c='+encodeURIComponent(st.cid)).then(d=>{const el=$('#trk');if(el)drawTrack(el,d&&d.track)}).catch(()=>{});if(!nd)trk();
+  const tk=()=>{if(!$('#pob')){clearInterval(window._lgiv);return}if(!document.hidden){load();if(!nd)trk()}};clearInterval(window._lgiv);window._lgiv=setInterval(tk,10000);document.removeEventListener('visibilitychange',window._lgvc||(()=>{}));window._lgvc=()=>{if(!document.hidden&&$('#pob'))load()};document.addEventListener('visibilitychange',window._lgvc)}}
 
 function openNewCampaign(){const bg=document.createElement('div');bg.className='modalbg';bg.innerHTML=`<div class="modal" style="max-width:780px;width:94vw;max-height:90vh;overflow:auto"><h3 style="margin-top:0">我要開團</h3><p class="muted">選擇團購類型：隱眼團上傳報價 Excel；飲料團貼上 Uber Eats／你訂揪團連結，系統自動解析店名與菜單。</p><div id="newp">
    <div class="chips" id="ntype"><span class="chip on" data-t="lens">隱眼團</span><span class="chip" data-t="linkgrp">飲料團</span><span class="chip" data-t="manual">自訂團</span></div>
