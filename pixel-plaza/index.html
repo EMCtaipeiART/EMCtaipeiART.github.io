@@ -548,7 +548,7 @@ button,summary,select,label[for],input[type=file],.cui-story,.mplay,.cp-story .t
 import * as THREE from 'three';
 import {mergeGeometries, mergeVertices} from '../character-studio/vendor/BufferGeometryUtils.js';
 import {makePet} from './pets3d.js?v=10';
-import {createXmas, santaSuit, xmasHead} from './xmas.js?v=7';
+import {createXmas, santaSuit, xmasHead} from './xmas.js?v=9';
 import {dressPet} from './xmas-pets.js?v=4';
 import {makePet as makeGenPet, hasPet as hasGenPet} from './pets3d-gen.js?v=19';   // 兩隻貓和兩隻狗都用生成版模型
 import {RoundedBoxGeometry} from '../character-studio/vendor/RoundedBoxGeometry.js';
@@ -1202,7 +1202,8 @@ async function buildOffice(){
   reflow5F(); doors3d(); upgradeMaterials();
   await xmasReady;
   if (XMAS_ON) xmas = createXmas({scene, rects, blocked, chairSeats, U, FX4, floor4:[F4_X0, F4_X1, F4_Z0, F4_Z1], fridges, wallBoxes, outlineMat, HULL_LAYER, FLAT, themeHooks, dark:themeNow === 'dark', doors:DOORS, now:syncNow, people:() => Object.values(chars)});   // 聖誕碰撞要在 startGameplay 之前登記
-  if (xmas) xmas.sleighs.forEach((sl, i) => { const hit = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.7, 2.6), new THREE.MeshBasicMaterial({transparent:true, opacity:0, depthWrite:false})); hit.position.set(0, .85, -.2); hit.userData.noMask = hit.userData.noShift = true; hit.userData.pickRoot = sl.g; sl.g.userData.pick = {kind:'sleigh', i}; sl.g.add(hit); pickables.push(sl.g); });
+  if (xmas) xmas.gingers.forEach((gb, i) => { const hit = new THREE.Mesh(new THREE.BoxGeometry(.8, 1.2, .8), new THREE.MeshBasicMaterial({transparent:true, opacity:0, depthWrite:false})); hit.position.y = .55; hit.userData.noMask = hit.userData.noShift = true; hit.userData.pickRoot = gb.g; gb.g.userData.pick = {kind:'ginger', i}; gb.g.add(hit); pickables.push(gb.g); });
+  if (xmas) xmas.sleighs.forEach((sl, i) => { const hit = new THREE.Mesh(sl.deer ? new THREE.BoxGeometry(1.1, 2, 1.4) : new THREE.BoxGeometry(1.4, 1.7, 2.6), new THREE.MeshBasicMaterial({transparent:true, opacity:0, depthWrite:false})); hit.position.set(0, sl.deer ? 1 : .85, sl.deer ? 0 : -.2); hit.userData.noMask = hit.userData.noShift = true; hit.userData.pickRoot = sl.g; sl.g.userData.pick = {kind:'sleigh', i}; sl.g.add(hit); pickables.push(sl.g); });
   dropCache.clear(); noteCache.clear(); startGameplay();   // 場景（含四樓）全部蓋好、碰撞都齊了才開始算道具：否則每個人載入的時間點不同，算出來的位置會不一樣
 }
 // 辦公室細節：依家具／顏色合併幾何，共用材質與貼圖；局部群組保留入座收起與 reflow 語意。
@@ -2214,7 +2215,7 @@ function pushPosition(){
     const msg = {fx:f4 ? 3100 : 100, fy:RIDE_FY + c.ride};
     if (wsPos.ok && wsPos.send && now - (posSent.wt || 0) > 2000) { posSent.wt = now; wsPos.send({t:'p', ...msg, d:'down'}); }
     if (posSent.ride === c.ride && now - posSent.t <= POS_BEAT_MS) return;
-    posSent.ride = c.ride; posSent.t = now; post({action:'pixelOfficeUpdate', name:c.name, patch:{floor:4, ...msg, fdir:'down'}}).catch(() => { posSent.t = 0; });
+    posSent.ride = c.ride; posSent.t = now; post({action:'pixelOfficeUpdate', name:c.name, patch:{floor:4, ...msg, fdir:'down', ride:c.ride}}).catch(() => { posSent.t = 0; });
     return;
   }
   if (wsPos.ok && wsPos.send) {   // 即時通道：直接送位置（約 70ms 一次）；HTTP 存檔降頻：走動中 2.5 秒一次，停下來立刻補存，心跳照舊
@@ -2238,7 +2239,7 @@ function remoteFromState(c, e){
   if (e.floor4At > (c.seenAt || 0)) c.seenAt = e.floor4At;
   if (!(c.rideAt && Date.now() - c.rideAt < 15000)) {   // 剛在本機上下車時，先不被舊資料蓋掉
     if (Number.isInteger(e.ride)) { if (c.ride !== e.ride) rideSet(c, e.ride); }
-    else if (c.ride != null && !(c.remote && c.remote.wsLocal && performance.now() - c.remote.wsLocal < 3000)) { rideEnd(c); c.remote = null; c.appliedStatus = null; }
+    else if (c !== player && c.ride != null && !(c.remote && c.remote.wsLocal && performance.now() - c.remote.wsLocal < 3000)) { rideEnd(c); c.remote = null; c.appliedStatus = null; }
   }
   if (!(c.xhatAt && Date.now() - c.xhatAt < 20000)) c.xhat = ['antler', 'none'].includes(e.xhat) ? e.xhat : 'hat';
   if (c === player) return;
@@ -2892,15 +2893,15 @@ function rideEnd(c, save){
 }
 function rideClick(i){
   const c = player, sl = xmas && xmas.sleighs[i]; if (!c || !sl || AWAY.has(c.status) || elevBusy || expBusy) return;
-  if (c.ride === i) { rideEnd(c, true); return; }
+  if (c.ride === i) { if (performance.now() - (c.rideOn || 0) > 1500) rideEnd(c, true); return; }
   if (floorOf(c) !== sl.floor) return;
   const others = Object.values(chars).filter(o => o !== c && o.ride === i);
-  if (others.some(rideOnline)) { showQuote('', '這台雪橇有人坐了，換一台或等一下'); return; }
+  if (others.some(rideOnline)) { showQuote('', sl.deer ? '這隻麋鹿有人騎了，換一隻或等一下' : '這台雪橇有人坐了，換一台或等一下'); return; }
   for (const o of others) { rideEnd(o, true); o.remote = null; o.appliedStatus = null; applyStatus(o); }   // 人不在線上：接手他的位子
   const from = c.ride != null ? c.rideFrom : {x:c.holder.position.x, z:c.holder.position.z};
   if (c.sitting) releaseSeat(c);
-  rideSet(c, i); c.rideFrom = from; target = null; wantSeat = null; posSent.t = 0; rideSave(c, i);
-  showQuote('', '🛷 出發！按方向鍵或點地面就下車');
+  rideSet(c, i); c.rideFrom = from; c.rideArmed = false; c.rideOn = performance.now(); target = null; wantSeat = null; posSent.t = 0; rideSave(c, i);
+  showQuote('', sl.deer ? '🦌 出發！按方向鍵或點地面就下來' : '🛷 出發！按方向鍵或點地面就下車');
 }
 function outsideRescue(c){   // 沒坐雪橇卻站在圍牆外（任何原因）：送回座位或電梯口，不會卡住
   if (!c || c.ride != null) return; const p = c.holder.position, f4 = floorOf(c) === 4;
@@ -2913,10 +2914,11 @@ function rideStep(){
   for (const c of Object.values(chars)) {
     if (c.ride == null) continue; const sl = xmas && xmas.sleighs[c.ride];
     if (!sl) { if (xmas || !XMAS_ON) { rideEnd(c); c.appliedStatus = null; if (c !== player) applyStatus(c); } continue; }   // 聖誕佈置結束：回座位
-    if (c === player && Object.values(chars).some(o => o !== c && o.ride === c.ride && rideOnline(o) && o.name < c.name)) { rideEnd(c, true); showQuote('', '有人同時搶到這台雪橇了，換一台吧'); continue; }   // 兩人幾乎同時上車：依名字順序留一位
-    const yaw = sl.g.rotation.y, back = -.3, x = sl.g.position.x + Math.sin(yaw) * back, z = sl.g.position.z + Math.cos(yaw) * back;
+    if (c === player && Object.values(chars).some(o => o !== c && o.ride === c.ride && rideOnline(o) && o.name < c.name)) { rideEnd(c, true); showQuote('', '有人同時搶到這個位子了，換一個吧'); continue; }   // 兩人幾乎同時上車：依名字順序留一位
+    const yaw = sl.g.rotation.y, back = sl.deer ? -.12 * sl.scale : -.3, up = sl.deer ? (.5 + sl.trunk.position.y) * sl.scale : .06,   // 麋鹿：跨坐在背上、跟著一起上下跳
+      x = sl.g.position.x + Math.sin(yaw) * back, z = sl.g.position.z + Math.cos(yaw) * back;
     if (!c.sitting || c.sitting.kind !== 'sleigh') c.sitting = {kind:'sleigh', fwd:0, by:c};
-    Object.assign(c.sitting, {x, z, face:yaw}); c.holder.position.set(x, .06, z); c.face = yaw; c.moving = 0; c.holder.visible = true;   // 下班、離線也照樣在車上
+    Object.assign(c.sitting, {x, z, face:yaw}); c.holder.position.set(x, up, z); c.face = yaw; c.moving = 0; c.holder.visible = true;   // 下班、離線也照樣在車上
   }
 }
 
@@ -3046,7 +3048,7 @@ renderer.domElement.addEventListener('wheel', e => { if (player) { e.preventDefa
 // 可點選範圍：只有自己人物周圍「人物身高的三倍」以內的物件／人物才能點（太遠的點不到，避免人物一直跑去很遠的地方）；點自己的人物不受限，管理者切換人物不受限
 const CLICK_RANGE = 3 * 2.2;
 function pickInRange(h, pk){
-  if (!player || !h.point || (pk && (pk.kind === 'portal' || pk.kind === 'arcade' || pk.kind === 'hoopsbin' || pk.kind === 'duelrack' || pk.kind === 'fpsrack' || pk.kind === 'sleigh' || pk.kind === 'kartchair' || pk.kind === 'tosstarget'))) return true;
+  if (!player || !h.point || (pk && (pk.kind === 'portal' || pk.kind === 'arcade' || pk.kind === 'hoopsbin' || pk.kind === 'duelrack' || pk.kind === 'fpsrack' || pk.kind === 'sleigh' || pk.kind === 'ginger' || pk.kind === 'kartchair' || pk.kind === 'tosstarget'))) return true;
   if (pk && pk.kind === 'char') return true;   // 點人物看介紹不受距離限制（操控仍只限自己與管理者）
   return Math.hypot(h.point.x - player.holder.position.x, h.point.z - player.holder.position.z) <= CLICK_RANGE;
 }
@@ -3094,7 +3096,7 @@ function onPick(e){
     const far = ray.intersectObjects(pickables, true).find(h => { const r = h.object.userData.pickRoot || h.object, pk = r.userData.pick; return r.visible !== false && pk && (pk.kind === 'drop' || pk.kind === 'note') && !pickInRange(h, pk); });
     if (far) { showQuote('', rnd(['離太遠啦～走過去一點才撿得到，別偷懶！', '手伸不了那麼長，走近一點再撿吧 🚶', '想撿就親自走過去，隔空撿不到喔！', '這件寶貝有點遠，邁開腳步靠近它吧～'])); return; }
   }
-  if (hit) { const root = hit.object.userData.pickRoot || hit.object, pk = (root.userData.pick); if (pk) { if (pk.kind === 'drop') collectDrop(pk.d); else if (pk.kind === 'note') collectNote(pk.n); else if (pk.kind === 'proj') toggleProjector(pk.p); else if (pk.kind === 'char') { clickChar = pk.c; clickUntil = performance.now() + 3000; wheelClose(); profOpen(pk.c); if (false) { const c = pk.c, st = STATUS[c.status] || STATUS.present; showQuote(c.name + '・' + st[1] + ' ' + st[0], [c.mood ? '心情：' + (MOOD[c.mood] || c.mood) : '', c.message ? '留言：' + c.message : ''].filter(Boolean).join('　') || (live.ok ? '（即時資料）' : '（模擬資料）')); } } else if (pk.kind === 'sleigh') rideClick(pk.i); else if (pk.kind === 'poop') flushPoop(pk.p); else if (pk.kind === 'fridge') fridgeInteract(); else if (pk.kind === 'cat') CATS.find(c => c.id === pk.id).click(); else if (pk.kind === 'catbowl') CATS.find(c => c.id === pk.id).bowlClick(); else if (pk.kind === 'petpoop') CATS.find(c => c.id === pk.id).poopClick(); else if (pk.kind === 'portal') expEnter(); else if (pk.kind === 'arcade') expEnter('deadline'); else if (pk.kind === 'hoopsbin') expEnter('hoops'); else if (pk.kind === 'duelrack') expEnter('duel'); else if (pk.kind === 'fpsrack') expEnter('fps'); else if (pk.kind === 'kartchair') expEnter('kart'); else if (pk.kind === 'tosstarget') expEnter('toss'); else if (pk.kind === 'elev') elevInteract(); else if (pk.kind === 'seat') { const st = pk.seat || chairSeats.filter(q => q.kind === 'toilet').sort((a, b) => Math.hypot(a.x - pk.at.x, a.z - pk.at.z) - Math.hypot(b.x - pk.at.x, b.z - pk.at.z))[0]; if (st && player && !st.by && !st.hidden) { wantSeat = st; target = new THREE.Vector3(st.x, 0, st.z); } } return; } }
+  if (hit) { const root = hit.object.userData.pickRoot || hit.object, pk = (root.userData.pick); if (pk) { if (pk.kind === 'drop') collectDrop(pk.d); else if (pk.kind === 'note') collectNote(pk.n); else if (pk.kind === 'proj') toggleProjector(pk.p); else if (pk.kind === 'char') { clickChar = pk.c; clickUntil = performance.now() + 3000; wheelClose(); profOpen(pk.c); if (false) { const c = pk.c, st = STATUS[c.status] || STATUS.present; showQuote(c.name + '・' + st[1] + ' ' + st[0], [c.mood ? '心情：' + (MOOD[c.mood] || c.mood) : '', c.message ? '留言：' + c.message : ''].filter(Boolean).join('　') || (live.ok ? '（即時資料）' : '（模擬資料）')); } } else if (pk.kind === 'sleigh') rideClick(pk.i); else if (pk.kind === 'ginger') { if (xmas.gingers[pk.i].poke()) showQuote('', rnd(['哎呀！🍪', '薑餅人跌倒了～', '我的糖霜！', '等一下，我自己爬得起來！'])); } else if (pk.kind === 'poop') flushPoop(pk.p); else if (pk.kind === 'fridge') fridgeInteract(); else if (pk.kind === 'cat') CATS.find(c => c.id === pk.id).click(); else if (pk.kind === 'catbowl') CATS.find(c => c.id === pk.id).bowlClick(); else if (pk.kind === 'petpoop') CATS.find(c => c.id === pk.id).poopClick(); else if (pk.kind === 'portal') expEnter(); else if (pk.kind === 'arcade') expEnter('deadline'); else if (pk.kind === 'hoopsbin') expEnter('hoops'); else if (pk.kind === 'duelrack') expEnter('duel'); else if (pk.kind === 'fpsrack') expEnter('fps'); else if (pk.kind === 'kartchair') expEnter('kart'); else if (pk.kind === 'tosstarget') expEnter('toss'); else if (pk.kind === 'elev') elevInteract(); else if (pk.kind === 'seat') { const st = pk.seat || chairSeats.filter(q => q.kind === 'toilet').sort((a, b) => Math.hypot(a.x - pk.at.x, a.z - pk.at.z) - Math.hypot(b.x - pk.at.x, b.z - pk.at.z))[0]; if (st && player && !st.by && !st.hidden) { wantSeat = st; target = new THREE.Vector3(st.x, 0, st.z); } } return; } }
   radialClose(); wantSeat = null; fridgeWant = false; wantElev = false; wheelClose();
   const p = new THREE.Vector3();
   if (e.pointerType === 'mouse') return;   // 桌面版：點地面不再自動走過去（用 WASD／方向鍵），只有點可點物件（椅子、馬桶、電梯…）才會走；手機（觸控）維持點地面走過去
@@ -4894,7 +4896,7 @@ function tick(){
     }
     if (dir.lengthSq() > .01 || target) { player.actAt = Date.now(); staffBackCheck(); if (AWAY.has(player.status)) releaseAway(player); }   // 有操作就解除「用餐／下班…」，不會卡住不能動
     if (!radial.hidden || !$('sv').hidden || AWAY.has(player.status) || elevBusy || expBusy) { dir.set(0, 0, 0); target = null; }   // 角色頁面開著時人物不跟著走
-    if (player.ride != null && (dir.lengthSq() > 1e-4 || target || elevBusy || expBusy)) rideEnd(player, true);   // 點地面只下車，不往車外的點走
+    if (player.ride != null) { if (dir.lengthSq() <= 1e-4) player.rideArmed = true; if ((player.rideArmed !== false && dir.lengthSq() > 1e-4) || target || elevBusy || expBusy) rideEnd(player, true); }   // 上車時還按著的方向鍵要先放開才算   // 點地面只下車，不往車外的點走
     if (player.sitting && dir.lengthSq() > 1e-4) standUp(player);
     if (player.dancing && (dir.lengthSq() > .01 || target || player.sitting || AWAY.has(player.status) || elevBusy || expBusy)) player.dancing = false;
     if (!player.sitting) { unstick(player); moveChar(player, dir, bingeOn(player, 'slow') && !bingeOn(player, 'ball') ? WALK_SPEED * .55 : run ? RUN_SPEED : WALK_SPEED, dt); }

@@ -3617,9 +3617,9 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     // 自選稱號：只存代號（l50、h_flush…），文字在前端；空字串＝跟著目前等級
     if ('title' in patch) { const title = text(patch.title); if (!/^[a-z0-9_]{0,16}$/.test(title)) throw new Error('稱號不正確'); state.title = title; }
     if ('xhat' in patch) { const xhat = text(patch.xhat); if (!['hat', 'antler', 'none'].includes(xhat)) throw new Error('頭飾不正確'); state.xhat = xhat; }   // 聖誕頭飾
-    if ('ride' in patch) {   // 聖誕雪橇座位（0～3）；-1＝下車
+    if ('ride' in patch) {   // 聖誕雪橇座位（0～3）與麋鹿（4～15）；-1＝下車
       const ride = Number(patch.ride);
-      if (!Number.isInteger(ride) || ride < -1 || ride > 3) throw new Error('雪橇座位不正確');
+      if (!Number.isInteger(ride) || ride < -1 || ride > 15) throw new Error('雪橇座位不正確');
       if (ride < 0) delete state.ride; else state.ride = ride;
     }
     if ('binge' in patch) {

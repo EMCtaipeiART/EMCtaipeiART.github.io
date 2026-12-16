@@ -15,6 +15,18 @@ const rid = (n = 16) => { const b = crypto.getRandomValues(new Uint8Array(n)); r
 const DEFAULTS = { shopName: '隱形眼鏡團購', deadline: '', closed: false, bankName: '', bankAccount: '', accountName: '', linePay: '', notes: '', siteUrl: '', goal: '', drinkLink: '' };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// 外送進度狀態轉換：送達時回傳一則聊天室通知（每團只發一次）
+function stepTrack(prev, x, t) {
+  const cl = (v) => String(v == null ? '' : v).slice(0, 40), num = (v) => Math.max(0, Math.min(10, Math.round(Number(v) || 0)));
+  let next = null;
+  if (x.active) next = { at: t, status: cl(x.status), eta: cl(x.eta), step: num(x.step), total: num(x.total), ...(prev && prev.told ? { told: true } : {}) };
+  else if (prev && !prev.done) { const miss = (prev.miss || 0) + 1; next = miss >= 3 ? { ...prev, miss, done: true, doneAt: t } : { ...prev, miss }; } // 連續 3 次不在進行中清單才算結束
+  if (!next || next.told) return { next, msg: '' };
+  const arrived = x.active && /已送達|已經送達|已抵達|訂單已完成|delivered|enjoy/i.test(next.status);
+  if (!arrived && !next.done) return { next, msg: '' };
+  // 訂單從清單消失時，進度還很前面可能是被取消，不說「已送達」
+  return { next: { ...next, told: true }, msg: arrived || next.step >= 2 ? '🎉 飲料送到了！快來拿～' : '這張 Uber Eats 訂單已結束（可能已取消），請向團主確認。' };
+}
 let chatReady = false;
 async function ensureChat(env) {
   if (chatReady) return;
@@ -299,9 +311,10 @@ async function handle(req, env, ctx) {
     const b = await req.json().catch(() => ({})); const cl = (x) => String(x == null ? '' : x).slice(0, 40);
     for (const x of (Array.isArray(b.items) ? b.items : []).slice(0, 20)) {
       const id = String(x.cid || ''); if (!camps.some((c) => c.id === id)) continue;
-      const prev = await getKV(env, kk(id, 'track'), null);
-      if (x.active) await setKV(env, kk(id, 'track'), { at: Date.now(), status: cl(x.status), eta: cl(x.eta), step: Math.max(0, Math.min(10, Math.round(Number(x.step) || 0))), total: Math.max(0, Math.min(10, Math.round(Number(x.total) || 0))) });
-      else if (prev && !prev.done) { const miss = (prev.miss || 0) + 1; await setKV(env, kk(id, 'track'), miss >= 3 ? { ...prev, miss, done: true, doneAt: Date.now() } : { ...prev, miss }); } // 連續 3 次不在進行中清單才算結束
+      const { next, msg } = stepTrack(await getKV(env, kk(id, 'track'), null), x, Date.now());
+      if (!next) continue;
+      await setKV(env, kk(id, 'track'), next);
+      if (msg) { await ensureChat(env); await env.DB.prepare('INSERT INTO chat(campaign,name,text,img,at,sid,up) VALUES(?,?,?,?,?,?,?)').bind(id, '外送通知', msg, '', now(), 'system', Date.now()).run(); await pushMap(env, { action: 'notice', cid: id, text: msg }); }
     }
     return json({ ok: true });
   }
