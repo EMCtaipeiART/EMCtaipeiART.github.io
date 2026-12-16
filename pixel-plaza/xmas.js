@@ -15,6 +15,30 @@ const SPOTS4 = [[1335, 135, 1.15, true], [35, 40, 1.0, false], [528, 640, .82, f
 
 // ---------- 聖誕老人裝（傅思凱 Eric 的立體模型）：模型載入後、拆關節前呼叫，改衣服顏色並加上帽子、鬍子、毛邊、腰帶扣 ----------
 // 座標是模型單位（身高約 6，臉朝 +z）；零件名稱沿用 machi_<部位>__<材質>，遊戲的外框與動作才會自動套用
+// 聖誕頭飾（自己選戴聖誕帽或麋鹿角）：座標用人物模型的尺寸（身高約 6），原點在頭頂戴的位置（帽緣高度）
+export function xmasHead(kind){
+  const g = new THREE.Group(), mats = {}, mat = c => mats[c] ||= new THREE.MeshStandardMaterial({color:c, roughness:.85});
+  const add = (geo, c, x = 0, y = 0, z = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat(c)); m.position.set(x, y, z); m.rotation.z = rz; g.add(m); return m; };
+  if (kind === 'hat') {   // 沿著往右後方垂下的曲線一圈圈疊成的軟帽
+    const path = new THREE.CatmullRomCurve3([[0, -.03, -.01], [.05, .72, -.11], [.35, 1.37, -.31], [1.05, 1.52, -.51], [1.75, .97, -.56]].map(p => new THREE.Vector3(...p)));
+    const R = 18, S = 24, pos = [], ix = [], frames = path.computeFrenetFrames(R, false), v = new THREE.Vector3();
+    for (let i = 0; i <= R; i++) { const t = i / R, c = path.getPointAt(t), r = .1 + 1.3 * Math.pow(1 - t, 1.35);
+      for (let j = 0; j <= S; j++) { const a = j / S * Math.PI * 2; v.copy(c).addScaledVector(frames.normals[i], Math.cos(a) * r).addScaledVector(frames.binormals[i], Math.sin(a) * r); pos.push(v.x, v.y, v.z); } }
+    for (let i = 0; i < R; i++) for (let j = 0; j < S; j++) { const a = i * (S + 1) + j, b = a + S + 1; ix.push(a, a + 1, b, b, a + 1, b + 1); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(ix); geo.computeVertexNormals(); add(geo, 0xd42a33).material.side = THREE.DoubleSide;
+    const brim = new THREE.TorusGeometry(1.33, .21, 10, 36); brim.rotateX(Math.PI / 2 - .12); add(brim, 0xfbfdff, 0, 0, -.02);
+    add(new THREE.SphereGeometry(.32, 12, 9), 0xfbfdff, 1.82, .87, -.56);
+  } else {   // 麋鹿角：紅色髮圈＋左右兩支鹿角、小耳朵
+    const band = new THREE.TorusGeometry(1.2, .09, 8, 32, Math.PI); add(band, 0xd42a33, 0, -.55, 0);
+    for (const d of [-1, 1]) {
+      const bar = (len, r, x, y, a) => add(new THREE.CylinderGeometry(r * .8, r, len, 8), 0xa9713f, d * x, y, 0, -d * a);
+      bar(1.15, .17, .82, .85, .35); bar(.6, .13, 1.27, 1.25, 1.15); bar(.55, .12, .72, 1.42, -.45);
+      for (const [x, y] of [[1.02, 1.4], [1.52, 1.36], [.6, 1.67]]) add(new THREE.SphereGeometry(.13, 8, 6), 0xa9713f, d * x, y);
+      const ear = add(new THREE.SphereGeometry(.3, 10, 8), 0xa9713f, d * 1.38, .2, 0, -d * .9); ear.scale.set(.6, 1.25, .5);
+    }
+  }
+  return g;
+}
 export function santaSuit(root){
   const mats = {}, mat = (name, color) => mats[name] ||= Object.assign(new THREE.MeshStandardMaterial({color}), {name});
   const RED = 0xd42a33, DARK = 0x9c1c26, FUR = 0xfbfdff, GOLD = 0xffc733;
@@ -24,15 +48,6 @@ export function santaSuit(root){
   let id = 0;
   const add = (part, key, color, geo, x, y, z) => { geo.translate(x, y, z); const m = new THREE.Mesh(geo, mat(key, color)); m.name = 'machi_' + part + '__' + key + '_' + (id++); root.add(m); };
   const fluff = (part, x, y, z, r, sx = 1, sy = 1, sz = 1) => { const g = new THREE.SphereGeometry(r, 12, 9); g.scale(sx, sy, sz); add(part, 'santa_fur', FUR, g, x, y, z); };
-  // 帽子：沿著往右後方垂下的曲線一圈圈疊成的軟帽
-  { const path = new THREE.CatmullRomCurve3([[0, 5.0, -.05], [.05, 5.75, -.15], [.35, 6.4, -.35], [1.05, 6.55, -.55], [1.75, 6.0, -.6]].map(p => new THREE.Vector3(...p)));
-    const R = 18, S = 24, pos = [], ix = [], frames = path.computeFrenetFrames(R, false), v = new THREE.Vector3();
-    for (let i = 0; i <= R; i++) { const t = i / R, c = path.getPointAt(t), r = .1 + 1.4 * Math.pow(1 - t, 1.35);
-      for (let j = 0; j <= S; j++) { const a = j / S * Math.PI * 2; v.copy(c).addScaledVector(frames.normals[i], Math.cos(a) * r).addScaledVector(frames.binormals[i], Math.sin(a) * r); pos.push(v.x, v.y, v.z); } }
-    for (let i = 0; i < R; i++) for (let j = 0; j < S; j++) { const a = i * (S + 1) + j, b = a + S + 1; ix.push(a, a + 1, b, b, a + 1, b + 1); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals(); add('head', 'santa_hat', RED, g, 0, 0, 0);
-    const brim = new THREE.TorusGeometry(1.44, .25, 10, 36); brim.rotateX(Math.PI / 2 - .12); add('head', 'santa_fur', FUR, brim, 0, 5.03, -.04);
-    fluff('head', 1.82, 5.9, -.6, .36); }
   // 鬍子：沿下巴一圈毛球＋兩撇小鬍子（不蓋到眼鏡與眼睛）
   for (let i = 0; i <= 8; i++) { const a = (i / 8 - .5) * 2.5, side = Math.abs(i - 4) / 4; fluff('head', Math.sin(a) * 1.18, 2.78 + side * side * .72, Math.cos(a) * 1.08 + .12, .34 - side * .13); }
   for (const x of [-.34, 0, .34]) fluff('head', x, 2.55 - (x ? 0 : .14), 1.12, .3);
@@ -381,13 +396,15 @@ export function createXmas({scene, rects, blocked, chairSeats, U, FX4, floor4, f
     return {body:body.done(), thigh:thigh.done(), shin:shin.done()}; })();
   // 雪橇：紅色車身＋金色滑板，後面載一袋禮物
   const sleigh = (() => { const k = kit();
-    for (const d of [-.42, .42]) { k.box(.07, .07, 1.45, C.gold, d, .06, 0); k.box(.07, .07, .26, C.gold, d, .16, .8, true); k.box(.07, .2, .07, C.gold, d, .28, .9); for (const z of [-.45, .4]) k.box(.06, .22, .06, C.gold, d, .19, z, false); }
+    for (const d of [-.42, .42]) { k.box(.07, .07, 1.9, C.gold, d, .06, -.22); k.box(.07, .07, .26, C.gold, d, .16, .8, true); k.box(.07, .2, .07, C.gold, d, .28, .9); for (const z of [-.45, .4]) k.box(.06, .22, .06, C.gold, d, .19, z, false); }
     k.box(.92, .12, 1.15, C.darkRed, 0, .36, -.05);
     for (const d of [-.45, .45]) { k.box(.08, .3, 1.15, C.red, d, .55, -.05); k.box(.1, .05, 1.17, C.gold, d, .72, -.05, false); }
     k.box(.92, .46, .1, C.red, 0, .63, .5); k.box(.94, .06, .12, C.gold, 0, .88, .5, false);
     k.box(.92, .68, .1, C.red, 0, .74, -.62); k.box(.94, .06, .12, C.gold, 0, 1.1, -.62, false);
-    k.ball(.36, C.wood, -.08, .78, -.3, true, 1.05); k.cyl(.1, .17, .16, C.wood, -.08, 1.2, -.3); k.cyl(.12, .12, .05, C.gold, -.08, 1.17, -.3, false);
-    for (const [x, z, s, c, r] of [[.24, -.25, .3, C.green, .4], [.1, .12, .34, C.blue, -.3], [-.22, .18, .26, C.cream, .6]]) { k.box(s, s * .8, s, c, x, .42 + s * .4, z, true, r); k.box(s * .22, s * .82, s * 1.02, C.gold, x, .42 + s * .4, z, false, r); }
+    k.box(.82, .1, .42, C.green, 0, .47, -.34); k.box(.82, .03, .05, C.gold, 0, .53, -.13, false);   // 乘客長椅
+    k.box(.92, .1, .52, C.darkRed, 0, .36, -.96); k.box(.92, .2, .08, C.red, 0, .5, -1.2);   // 車尾置物架
+    k.ball(.3, C.wood, -.16, .7, -.95, true, 1.05); k.cyl(.09, .14, .14, C.wood, -.16, 1.04, -.95); k.cyl(.1, .1, .05, C.gold, -.16, 1.01, -.95, false);
+    for (const [x, z, s, c, r] of [[.24, -.84, .28, C.green, .4], [.22, -1.07, .22, C.blue, -.3], [-.02, -.74, .2, C.cream, .6]]) { k.box(s, s * .8, s, c, x, .42 + s * .4, z, true, r); k.box(s * .22, s * .82, s * 1.02, C.gold, x, .42 + s * .4, z, false, r); }
     return k.done(); })();
   const walkers = [];
   const loopOf = (pts, ox) => { const P = pts.map(([x, y]) => [(x + ox) * U, y * U]), L = P.map((p, i) => { const q = P[(i + 1) % P.length]; return Math.hypot(q[0] - p[0], q[1] - p[1]); }); return {P, L, len:L.reduce((a, b) => a + b, 0)}; };
@@ -407,13 +424,14 @@ export function createXmas({scene, rects, blocked, chairSeats, U, FX4, floor4, f
       trunk.position.y = .03 + Math.abs(Math.sin(beat)) * .13; trunk.rotation.x = Math.sin(beat + .9) * .09;
       spray.forEach((m, n) => { const f = (t * 1.8 + n / 5) % 1; m.position.set(Math.sin(n * 2.4) * (.12 + f * .4), .04 + Math.sin(f * Math.PI) * .26, -.55 - f * .9); m.scale.setScalar(.18 * (1 - f) + .02); }); }, tag);
   }
-  const teams = [];
+  const teams = [], sleighs = [];   // sleighs：可以讓人物坐上去兜風
   function team(route, speed, offset, i){   // 兩隻麋鹿一前一後拉一台雪橇；韁繩每幀接在三者之間
     const lead = reindeer(route, speed, offset, i, 1.05, 'deer-team'), wheel = reindeer(route, speed, offset - 1.75, i + 1, 1.05, 'deer-team');
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body); piece(body, sleigh);
     const sled = walker(g, route, speed, offset - 3.75, t => { body.position.y = Math.abs(Math.sin(t * 4 + i)) * .025; body.rotation.z = Math.sin(t * 2.1 + i) * .025; }, 'sleigh');
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(8 * 3), 3));
     const reins = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({color:C.darkRed})); reins.frustumCulled = false; reins.userData.noShift = reins.userData.noMask = true; scene.add(reins);
+    sleighs.push({g, floor:route.floor});
     teams.push({sled, wheel, lead, geo});
   }
   const rv = new THREE.Vector3();
@@ -424,7 +442,7 @@ export function createXmas({scene, rects, blocked, chairSeats, U, FX4, floor4, f
       p.needsUpdate = true; }
   }
   FLOORS.forEach(({f:[x0, x1, z0, z1]}, fi) => {
-    const a = x0 - LANE, b = x1 + LANE, c = z0 - LANE, d = z1 + LANE, ring = {P:[[a, c], [b, c], [b, d], [a, d]], L:[b - a, d - c, b - a, d - c], len:2 * (b - a + d - c)};
+    const a = x0 - LANE, b = x1 + LANE, c = z0 - LANE, d = z1 + LANE, ring = {P:[[a, c], [b, c], [b, d], [a, d]], L:[b - a, d - c, b - a, d - c], len:2 * (b - a + d - c), floor:fi ? 4 : 5};
     for (let i = 0; i < 2; i++) team(ring, 4.2, i * ring.len / 2, i * 2 + fi * 5);   // 露台兩隊雪橇
     reindeer(ring, 4.2, ring.len / 4, fi + 3, 1.15, 'deer-out');                        // 露台落單的一隻
     reindeer(loopOf(DEER_IN[fi], fi ? FX4 : 0), 2.6, 0, fi + 7, .85, 'deer-in');
@@ -437,7 +455,7 @@ export function createXmas({scene, rects, blocked, chairSeats, U, FX4, floor4, f
       const p = P[i], q = P[(i + 1) % P.length], f = d / L[i], dx = (q[0] - p[0]) / L[i], dz = (q[1] - p[1]) / L[i];
       at.set(p[0] + (q[0] - p[0]) * f, 0, p[1] + (q[1] - p[1]) * f);
       let sx = 0, sz = 0;   // 靠近人物時往旁邊讓一下（只影響自己畫面）
-      for (const c of folk) { if (!c.holder.visible) continue; const ex = at.x - c.holder.position.x, ez = at.z - c.holder.position.z, near = 1.3 - Math.hypot(ex, ez); if (near > 0) { const side = (ex * -dz + ez * dx) >= 0 ? 1 : -1; sx += -dz * side * near * .8; sz += dx * side * near * .8; } }
+      for (const c of folk) { if (!c.holder.visible || c.ride != null) continue; const ex = at.x - c.holder.position.x, ez = at.z - c.holder.position.z, near = 1.3 - Math.hypot(ex, ez); if (near > 0) { const side = (ex * -dz + ez * dx) >= 0 ? 1 : -1; sx += -dz * side * near * .8; sz += dx * side * near * .8; } }
       w.ox += (Math.max(-.8, Math.min(.8, sx)) - w.ox) * .08; w.oz += (Math.max(-.8, Math.min(.8, sz)) - w.oz) * .08;
       w.g.position.set(at.x + w.ox, 0, at.z + w.oz);
       const turn = Math.atan2(dx, dz) - w.g.rotation.y; w.g.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * .14;
@@ -512,5 +530,5 @@ export function createXmas({scene, rects, blocked, chairSeats, U, FX4, floor4, f
     flakeU.time.value = (ms / 1000) % 3600; flakeU.center.value.copy(center); flakeU.scale.value = renderer.getDrawingBufferSize(size).y;
     glow.forEach((m, i) => m.color.setScalar(1.05 + .75 * Math.pow(Math.max(0, Math.sin(ms / 520 + i * Math.PI * 2 / 3)), 2)));
   }
-  return {update, flatten, walkers, routes:{ginger:[...GINGER5.map(r => r), ...GINGER4.map(r => r.map(([x, y]) => [x + FX4, y]))], deer:[DEER_IN[0], DEER_IN[1].map(([x, y]) => [x + FX4, y])]}, zones, flakes, counts:{neon:neonN, piles:piles.length, flakes:N, bulbs:bulbs.reduce((s, b) => s + b.length, 0), meshes:added.length}};
+  return {update, flatten, walkers, sleighs, routes:{ginger:[...GINGER5.map(r => r), ...GINGER4.map(r => r.map(([x, y]) => [x + FX4, y]))], deer:[DEER_IN[0], DEER_IN[1].map(([x, y]) => [x + FX4, y])]}, zones, flakes, counts:{neon:neonN, piles:piles.length, flakes:N, bulbs:bulbs.reduce((s, b) => s + b.length, 0), meshes:added.length}};
 }
