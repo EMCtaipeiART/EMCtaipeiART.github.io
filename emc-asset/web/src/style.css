@@ -203,3 +203,7 @@ input[type=checkbox]{width:15px;height:15px;accent-color:var(--brand);cursor:poi
 .scanres{margin-top:10px;padding:10px 12px;border-radius:10px;background:#eaf7ee;border:1px solid #bfe3c9;display:grid;gap:2px}.scanres small{color:#5b6670}.scanres em{font-style:normal;color:#b26a00;font-weight:600;font-size:12.5px}
 .scanres.warn{background:#fff7e8;border-color:#f0d9a8}.scanres.bad{background:#fdeeee;border-color:#f0c4c4;color:#a33}
 .cu.loaned.late{color:#c0392b}.stat.idle{cursor:default}.stat.link{cursor:pointer}
+
+.kitrow{display:grid;grid-template-columns:22px minmax(0,1fr) 50px;gap:8px;align-items:center;padding:4px 0}.kitrow small{display:block;color:#6b7680}.kitrow em{font-style:normal;font-size:12px}
+.kitline{display:grid;grid-template-columns:150px minmax(0,1fr) 40px;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}.kitline small{color:#6b7680}
+.chip.on{background:var(--brand);color:#fff;border-color:var(--brand)}.kitpanel{margin:12px 0}

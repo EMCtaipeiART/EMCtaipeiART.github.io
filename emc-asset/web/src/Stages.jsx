@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from "react";
 import { api, STATUS } from "./api.js";
 import { downloadXlsx } from "./sheetio.js";
 import { Combo, DateField, Chips, plusDays, Pick } from "./Fields.jsx";
+import { KitPanel } from "./Ops.jsx";
 
 const today = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
 
@@ -31,7 +32,7 @@ function Table({ cols, rows, empty }) {
 		{rows.map((r) => <div key={r.id} className="row" style={g}>{cols.map((c) => <span key={c.h} className="cell">{c.f(r)}</span>)}</div>)}
 	</div>);
 }
-const AssetCell = (r) => <span className="nm"><b>{r.asset_name}</b><small>{[r.asset_no, r.category].filter(Boolean).join("・")}</small></span>;
+const AssetCell = (r) => <span className="nm"><b>{r.asset_name}</b><small>{[r.asset_no, r.category, r.set_name && "套組：" + r.set_name].filter(Boolean).join("・")}</small></span>;
 const day = (s) => (s || "").slice(0, 10);
 
 export function Loans({ admin, filter }) {
@@ -46,6 +47,7 @@ export function Loans({ admin, filter }) {
 			<div className="two"><Combo strict label="借用人" req value={who} set={setWho} options={(opt.staff || []).map((x) => x.name)} hint="公司通訊錄" />
 				<DateField label="預計歸還日" value={due} set={setDue} extra={[7, 14, 30].map((n) => <button key={n} type="button" className="btn" onClick={() => setDue(plusDays(n))}>{n} 天</button>)} /></div>
 			<div><button className="btn primary" disabled={!pick || !who} onClick={add}>登記借出</button></div></div>}
+		<KitPanel admin={admin} onChanged={load} />
 		{(msg || err) && <p className="err">{msg || err}</p>}
 		<Tabs tabs={[["open", "借出中"], ["overdue", "逾期未還"], ["closed", "已歸還"]]} v={v} set={setV} />
 		<Table rows={rows} empty={v === "overdue" ? "目前沒有逾期未還的借用" : "目前沒有紀錄"} cols={[
@@ -222,6 +224,9 @@ export function Overview({ go }) {
 		<h1>總覽</h1><p className="muted">資產現況與待處理事項。</p>
 		<div className="ovw"><div>
 		<div className="cards">{card("資產總數", s.total, "assets")}{card("使用中", n("in_use"))}{card("在庫", n("in_stock"))}{card("維修中", n("repair"), "repairs")}{card("已報廢", n("disposed"), "disposals")}</div>
+		<h2 className="sec">資料待補與保固判定</h2>
+		<div className="cards">{card("缺存放位置", s.gaps.location, "gaps?k=location", s.gaps.location ? "warn" : "")}{card("缺保管人", s.gaps.custodian, "gaps?k=custodian", s.gaps.custodian ? "warn" : "")}{card("保固資料不足", s.gaps.warrantyUnknown, "gaps?k=warranty")}{card("保固確定未到期", s.gaps.warrantyOk)}</div>
+		<p className="note">依各類別規則計算（共用器材要有存放位置、個人配發電腦要有保管人），規則可在「資料待補」頁調整。「保固資料不足」是沒填或不是日期格式，無法判定是否到期；「確定未到期」是有日期且超過 60 天。</p>
 		<h2 className="sec">待處理</h2>
 		<div className="cards">{card("借出中", s.loans, "loans")}{card("逾期未還", s.overdue, "loans?f=overdue", s.overdue ? "warn" : "")}{card("維修中案件", s.repairs, "repairs")}{card("待核准報廢", s.disposals, "disposals", s.disposals ? "warn" : "")}{card("進行中盤點", s.audits, "audits")}{card("保固 60 天內到期", s.warrantySoon, "assets?w=soon", s.warrantySoon ? "warn" : "")}{card("保固已過期", s.warrantyExpired, "assets?w=expired")}</div>
 		<p className="note">已填金額的資產 {s.valueCount} 筆（占 {s.total ? Math.round((s.valueCount / s.total) * 100) : 0}%），合計 NT$ {Number(s.valueSum).toLocaleString("en-US")}；未填金額的資產不計入。保固只統計填寫為日期格式的資產。</p>

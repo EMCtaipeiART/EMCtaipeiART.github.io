@@ -62,3 +62,9 @@ CREATE INDEX IF NOT EXISTS idx_assets_image ON assets(image_id);
 
 -- 公司通訊錄（借用人／領用人下拉；資料由管理者匯入，不放進 Git）
 CREATE TABLE IF NOT EXISTS staff (emp_no TEXT PRIMARY KEY, name TEXT NOT NULL, dept TEXT, team TEXT, title TEXT, en TEXT);
+
+-- 資料待補規則、套組、整組借用
+CREATE TABLE IF NOT EXISTS cat_rules (category TEXT PRIMARY KEY, need_location INTEGER NOT NULL DEFAULT 1, need_custodian INTEGER NOT NULL DEFAULT 0, need_warranty INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS kits (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, note TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS kit_items (kit_id INTEGER NOT NULL, asset_id INTEGER NOT NULL, PRIMARY KEY (kit_id, asset_id));
+CREATE TABLE IF NOT EXISTS loan_sets (id INTEGER PRIMARY KEY AUTOINCREMENT, kit_id INTEGER, name TEXT, who TEXT, due TEXT, actor TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')));

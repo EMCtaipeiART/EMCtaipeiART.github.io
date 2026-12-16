@@ -40,6 +40,17 @@ const SN = { in_use: "使用中", in_stock: "在庫", repair: "維修中", dispo
 const MASTER = ["category", "brand", "department", "location", "custodian", "vendor"];
 const clip = (v, n = 500) => (v == null ? null : String(v).slice(0, n));
 
+// ── 資料待補規則（依類別，見 cat_rules；沒設定的類別預設只要求位置）──
+const EMP = (f) => `(a.${f} IS NULL OR TRIM(a.${f})='')`;
+const VALID_DATE = "COALESCE(a.warranty,'') GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'";
+const GAP_FROM = "FROM assets a LEFT JOIN cat_rules r ON r.category=a.category WHERE a.status!='disposed'";
+const GAP = {
+	location: `${EMP("location")} AND (COALESCE(r.need_location,1)=1 OR (COALESCE(r.need_custodian,0)=1 AND a.status='in_stock'))`,
+	custodian: `${EMP("custodian")} AND COALESCE(r.need_custodian,0)=1 AND a.status='in_use'`,
+	warranty: `COALESCE(r.need_warranty,0)=1 AND NOT (${VALID_DATE})`,
+};
+const WARR_OK = `${VALID_DATE} AND a.warranty>date('now','+8 hours','+60 days')`;
+
 // ── 統一狀態規則：資產狀態與借用／維修紀錄一起更新 ──
 async function statusCtx(DB) {
 	const [l, r] = await Promise.all([
@@ -302,15 +313,15 @@ export default {
 		// ───── 第二、三階段：借用／維修／盤點／報廢／總覽／報表／設定 ─────
 		if (p === "/api/records" && req.method === "GET") {
 			const kind = url.searchParams.get("kind"), st = url.searchParams.get("status"), ref = +url.searchParams.get("ref") || null;
-			if (!["loan", "repair", "disposal", "audit", "audit_item"].includes(kind)) return json({ error: "參數不正確" }, 400);
+			if (!["loan", "repair", "disposal", "audit", "audit_item", "handover"].includes(kind)) return json({ error: "參數不正確" }, 400);
 			const w = ["r.kind=?1"], a = [kind];
 			if (st) { w.push(`r.status=?${a.length + 1}`); a.push(st); }
 			if (ref) { w.push(`r.ref=?${a.length + 1}`); a.push(ref); }
-			const rows = await DB.prepare(`SELECT r.*, s.name AS asset_name, s.asset_no, s.category, s.location, s.custodian AS asset_custodian, s.department AS asset_department, s.status AS asset_status, s.image_id,
+			const rows = await DB.prepare(`SELECT r.*, ls.name AS set_name, s.name AS asset_name, s.asset_no, s.category, s.location, s.custodian AS asset_custodian, s.department AS asset_department, s.status AS asset_status, s.image_id,
 				(SELECT COUNT(*) FROM records i WHERE i.ref=r.id AND i.kind='audit_item') AS n_all,
 				(SELECT COUNT(*) FROM records i WHERE i.ref=r.id AND i.kind='audit_item' AND i.status='pending') AS n_pending,
 				(SELECT COUNT(*) FROM records i WHERE i.ref=r.id AND i.kind='audit_item' AND i.status='missing') AS n_missing
-				FROM records r LEFT JOIN assets s ON s.id=r.asset_id WHERE ${w.join(" AND ")} ORDER BY (r.status IN ('open','pending')) DESC, r.id DESC LIMIT 500`).bind(...a).all();
+				FROM records r LEFT JOIN assets s ON s.id=r.asset_id LEFT JOIN loan_sets ls ON r.kind='loan' AND ls.id=r.ref WHERE ${w.join(" AND ")} ORDER BY (r.status IN ('open','pending')) DESC, r.id DESC LIMIT 500`).bind(...a).all();
 			return json({ rows: rows.results });
 		}
 		if (p === "/api/records" && req.method === "POST") {
@@ -375,7 +386,7 @@ export default {
 				return json({ ok: true });
 			}
 			if (r.status !== "open") return json({ error: "這筆已結案" }, 409);
-			if (r.kind === "audit") {
+			if (r.kind === "audit" || r.kind === "handover") {
 				await DB.prepare("UPDATE records SET status='closed',closed_at=datetime('now') WHERE id=?").bind(id).run();
 				return json({ ok: true });
 			}
@@ -427,6 +438,133 @@ export default {
 			const locBad = !!(loc && (asset.location || "") !== loc), whoBad = !!(who && (asset.custodian || "") !== who);
 			return json({ asset, extra, already, locBad, whoBad });
 		}
+		if (p === "/api/gaps" && req.method === "GET") {
+			const kind = url.searchParams.get("kind") || "location", dept = url.searchParams.get("dept");
+			if (!GAP[kind]) return json({ error: "參數不正確" }, 400);
+			const [sumRes, byDept] = await Promise.all([
+				DB.prepare(`SELECT ${Object.keys(GAP).map((k) => `SUM(CASE WHEN ${GAP[k]} THEN 1 ELSE 0 END) ${k}`).join(",")}, SUM(CASE WHEN ${WARR_OK} THEN 1 ELSE 0 END) warrantyOk ${GAP_FROM}`).first(),
+				DB.prepare(`SELECT COALESCE(NULLIF(TRIM(a.department),''),'（未填部門）') d, COUNT(*) n ${GAP_FROM} AND ${GAP[kind]} GROUP BY d ORDER BY n DESC`).all(),
+			]);
+			let where = `${GAP[kind]}`, bind = [];
+			if (dept) { if (dept === "（未填部門）") where += " AND (a.department IS NULL OR TRIM(a.department)='')"; else { where += " AND a.department=?"; bind.push(dept); } }
+			const rows = await DB.prepare(`SELECT a.id,a.name,a.asset_no,a.category,a.location,a.custodian,a.department,a.status,a.warranty,a.image_id ${GAP_FROM} AND ${where} ORDER BY a.category,a.id LIMIT 400`).bind(...bind).all();
+			return json({ rows: rows.results, summary: sumRes, byDept: byDept.results });
+		}
+		if (p === "/api/rules" && req.method === "GET") {
+			const r = await DB.prepare("SELECT c.category, COUNT(*) n, COALESCE(MAX(x.need_location),1) need_location, COALESCE(MAX(x.need_custodian),0) need_custodian, COALESCE(MAX(x.need_warranty),0) need_warranty FROM (SELECT DISTINCT category FROM assets WHERE category IS NOT NULL) c JOIN assets s ON s.category=c.category LEFT JOIN cat_rules x ON x.category=c.category GROUP BY c.category ORDER BY n DESC").all();
+			return json({ rows: r.results });
+		}
+		if (p === "/api/rules" && req.method === "PUT") {
+			if (!admin) return json({ error: "需要管理權限" }, 403);
+			const b = await req.json().catch(() => ({})), cat = clip(b.category, 60);
+			if (!cat) return json({ error: "參數不正確" }, 400);
+			await DB.prepare("INSERT INTO cat_rules(category,need_location,need_custodian,need_warranty) VALUES(?,?,?,?) ON CONFLICT(category) DO UPDATE SET need_location=excluded.need_location,need_custodian=excluded.need_custodian,need_warranty=excluded.need_warranty").bind(cat, b.need_location ? 1 : 0, b.need_custodian ? 1 : 0, b.need_warranty ? 1 : 0).run();
+			return json({ ok: true });
+		}
+		// ── 套組 ──
+		const kitItems = async (kid) => (await DB.prepare("SELECT s.id,s.name,s.asset_no,s.status,s.category FROM kit_items k JOIN assets s ON s.id=k.asset_id WHERE k.kit_id=? ORDER BY s.category,s.id").bind(kid).all()).results;
+		if (p === "/api/kits" && req.method === "GET") {
+			const ks = (await DB.prepare("SELECT id,name,note FROM kits ORDER BY id DESC").all()).results;
+			const its = (await DB.prepare("SELECT k.kit_id,s.id,s.name,s.asset_no,s.status,s.category,(SELECT who FROM records WHERE kind='loan' AND status='open' AND asset_id=s.id LIMIT 1) loan_who FROM kit_items k JOIN assets s ON s.id=k.asset_id ORDER BY s.category,s.id").all()).results;
+			return json({ rows: ks.map((k) => ({ ...k, items: its.filter((x) => x.kit_id === k.id) })) });
+		}
+		if (p === "/api/kits" && req.method === "POST") {
+			if (!admin) return json({ error: "需要管理權限" }, 403);
+			const b = await req.json().catch(() => ({})), name = clip(b.name, 60), ids = [...new Set((b.asset_ids || []).map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 40);
+			if (!name || ids.length < 2) return json({ error: "請填寫套組名稱，並至少加入 2 件資產" }, 400);
+			const r = await DB.prepare("INSERT INTO kits(name,note) VALUES(?,?)").bind(name, clip(b.note, 200)).run(), kid = r.meta.last_row_id;
+			await DB.batch(ids.map((id) => DB.prepare("INSERT OR IGNORE INTO kit_items(kit_id,asset_id) VALUES(?,?)").bind(kid, id)));
+			return json({ id: kid });
+		}
+		if ((m = /^\/api\/kits\/(\d+)$/.exec(p)) && req.method === "DELETE") {
+			if (!admin) return json({ error: "需要管理權限" }, 403);
+			await DB.batch([DB.prepare("DELETE FROM kit_items WHERE kit_id=?").bind(+m[1]), DB.prepare("DELETE FROM kits WHERE id=?").bind(+m[1])]);
+			return json({ ok: true });
+		}
+		if ((m = /^\/api\/kits\/(\d+)\/loan$/.exec(p)) && req.method === "POST") {
+			if (!admin) return json({ error: "需要管理權限" }, 403);
+			const kid = +m[1], b = await req.json().catch(() => ({})), who = clip(b.who, 60), due = clip(b.a, 20);
+			if (!who) return json({ error: "請填寫借用人" }, 400);
+			const kit = await DB.prepare("SELECT id,name FROM kits WHERE id=?").bind(kid).first();
+			if (!kit) return json({ error: "找不到套組" }, 404);
+			const items = (await DB.prepare("SELECT s.id,s.name,s.status,(SELECT 1 FROM records WHERE kind='loan' AND status='open' AND asset_id=s.id LIMIT 1) loaned,(SELECT 1 FROM records WHERE kind='disposal' AND status='open' AND asset_id=s.id LIMIT 1) disp FROM kit_items k JOIN assets s ON s.id=k.asset_id WHERE k.kit_id=?").bind(kid).all()).results;
+			const ok = [], skipped = [];
+			for (const it of items) {
+				if (it.status === "disposed") skipped.push({ name: it.name, reason: "已報廢" });
+				else if (it.status === "repair") skipped.push({ name: it.name, reason: "維修中" });
+				else if (it.loaned) skipped.push({ name: it.name, reason: "已借出" });
+				else if (it.disp) skipped.push({ name: it.name, reason: "有待核准報廢申請" });
+				else ok.push(it);
+			}
+			if (!ok.length) return json({ error: "套組內的資產目前都不能借出：" + skipped.map((x) => `${x.name}（${x.reason}）`).join("、") }, 409);
+			const ls = await DB.prepare("INSERT INTO loan_sets(kit_id,name,who,due,actor) VALUES(?,?,?,?,?)").bind(kid, kit.name, who, due, sess.name).run(), sid = ls.meta.last_row_id;
+			await DB.batch(ok.flatMap((it) => [
+				DB.prepare("INSERT INTO records(kind,asset_id,ref,status,who,a,prev,actor) VALUES('loan',?,?,'open',?,?,?,?)").bind(it.id, sid, who, due, it.status, sess.name),
+				DB.prepare("UPDATE assets SET status='in_use',updated_at=datetime('now') WHERE id=?").bind(it.id),
+				DB.prepare("INSERT INTO events(asset_id,action,detail,actor) VALUES(?,?,?,?)").bind(it.id, "loan", `整組借出（${kit.name}）給 ${who}，預計 ${due || "未定"} 歸還`, sess.name),
+			]));
+			return json({ id: sid, n: ok.length, skipped });
+		}
+		if (p === "/api/loansets" && req.method === "GET") {
+			const rows = (await DB.prepare("SELECT l.id lid,l.status,l.asset_id,l.ref,l.closed_at,s.name,s.asset_no,s.category,t.name set_name,t.who,t.due,t.created_at FROM records l JOIN loan_sets t ON t.id=l.ref JOIN assets s ON s.id=l.asset_id WHERE l.kind='loan' AND l.ref IN (SELECT ref FROM records WHERE kind='loan' AND status='open' AND ref IS NOT NULL) ORDER BY l.ref DESC,s.category,s.id").all()).results;
+			const out = new Map();
+			for (const r of rows) { if (!out.has(r.ref)) out.set(r.ref, { id: r.ref, name: r.set_name, who: r.who, due: r.due, created_at: r.created_at, items: [] }); out.get(r.ref).items.push({ lid: r.lid, asset_id: r.asset_id, name: r.name, asset_no: r.asset_no, category: r.category, status: r.status }); }
+			return json({ rows: [...out.values()] });
+		}
+		if ((m = /^\/api\/loansets\/(\d+)\/return$/.exec(p)) && req.method === "POST") {
+			if (!admin) return json({ error: "需要管理權限" }, 403);
+			const sid = +m[1], b = await req.json().catch(() => ({})), ids = (b.ids || []).map(Number).filter(Number.isInteger);
+			if (!ids.length) return json({ error: "請勾選已歸還的項目" }, 400);
+			const ls = (await DB.prepare(`SELECT id,asset_id,who,prev FROM records WHERE kind='loan' AND status='open' AND ref=? AND id IN (${ids.map(() => "?").join(",")})`).bind(sid, ...ids).all()).results;
+			if (!ls.length) return json({ error: "這些項目已經結案" }, 409);
+			await DB.batch(ls.flatMap((r) => [
+				DB.prepare("UPDATE records SET status='closed',closed_at=datetime('now'),note=COALESCE(?,note) WHERE id=?").bind(clip(b.note, 200), r.id),
+				DB.prepare("INSERT INTO events(asset_id,action,detail,actor) VALUES(?,?,?,?)").bind(r.asset_id, "return", `${r.who} 已歸還（整組點交）`, sess.name),
+				DB.prepare("UPDATE assets SET status='in_stock',updated_at=datetime('now') WHERE id=? AND status='in_use' AND ?='in_stock' AND (custodian IS NULL OR TRIM(custodian)='')").bind(r.asset_id, r.prev || ""),
+			]));
+			const left = (await DB.prepare("SELECT COUNT(*) n FROM records WHERE kind='loan' AND status='open' AND ref=?").bind(sid).first()).n;
+			return json({ ok: true, n: ls.length, left });
+		}
+		// ── 人員交接 ──
+		if (p === "/api/handover" && req.method === "GET") {
+			const who = clip(url.searchParams.get("who"), 60) || "";
+			if (!who) return json({ error: "請選擇人員" }, 400);
+			const [assets, loans] = await Promise.all([
+				DB.prepare("SELECT id,name,asset_no,category,location,status FROM assets WHERE custodian=? AND status!='disposed' ORDER BY category,id").bind(who).all(),
+				DB.prepare("SELECT l.id,l.asset_id,l.a due,l.created_at,s.name,s.asset_no,s.category FROM records l JOIN assets s ON s.id=l.asset_id WHERE l.kind='loan' AND l.status='open' AND l.who=? ORDER BY l.id").bind(who).all(),
+			]);
+			return json({ assets: assets.results, loans: loans.results });
+		}
+		if (p === "/api/handover" && req.method === "POST") {
+			if (!admin) return json({ error: "需要管理權限" }, 403);
+			const b = await req.json().catch(() => ({})), from = clip(b.who, 60), to = clip(b.to, 60), date = clip(b.date, 20) || null, items = Array.isArray(b.items) ? b.items.slice(0, 300) : [];
+			if (!from || !items.length) return json({ error: "請選擇人員並處理至少一項" }, 400);
+			if (items.some((x) => x.act === "transfer") && !to) return json({ error: "選了「轉交」要填接手人" }, 400);
+			const st = [], log = [];
+			const ev = (aid, d) => DB.prepare("INSERT INTO events(asset_id,action,detail,actor) VALUES(?,?,?,?)").bind(aid, "handover", clip(d, 300), sess.name);
+			const aIds = items.filter((x) => x.t === "asset").map((x) => +x.id), lIds = items.filter((x) => x.t === "loan").map((x) => +x.id);
+			const have = new Set(aIds.length ? (await DB.prepare(`SELECT id FROM assets WHERE custodian=? AND id IN (${aIds.map(() => "?").join(",")})`).bind(from, ...aIds).all()).results.map((x) => x.id) : []);
+			const haveL = new Map((lIds.length ? (await DB.prepare(`SELECT id,asset_id,prev FROM records WHERE kind='loan' AND status='open' AND who=? AND id IN (${lIds.map(() => "?").join(",")})`).bind(from, ...lIds).all()).results : []).map((x) => [x.id, x]));
+			let pending = 0;
+			for (const it of items) {
+				const act = ["transfer", "return", "pending"].includes(it.act) ? it.act : null; if (!act) continue;
+				const id = +it.id, note = clip(it.note, 100);
+				if (act === "pending") { pending++; log.push({ t: it.t, id, act, name: it.name, note }); continue; }
+				if (it.t === "asset" && have.has(id)) {
+					if (act === "transfer") st.push(DB.prepare("UPDATE assets SET custodian=?,updated_at=datetime('now') WHERE id=?").bind(to, id), ev(id, `交接：${from} → ${to}${date ? `（${date}）` : ""}`));
+					else st.push(DB.prepare("UPDATE assets SET custodian=NULL,status=CASE WHEN status='in_use' THEN 'in_stock' ELSE status END,updated_at=datetime('now') WHERE id=?").bind(id), ev(id, `交接收回：${from} 歸還${date ? `（${date}）` : ""}`));
+					log.push({ t: "asset", id, act, name: it.name });
+				} else if (it.t === "loan" && haveL.has(id)) {
+					const l = haveL.get(id);
+					if (act === "transfer") st.push(DB.prepare("UPDATE records SET who=? WHERE id=?").bind(to, id), ev(l.asset_id, `借用轉交：${from} → ${to}`));
+					else st.push(DB.prepare("UPDATE records SET status='closed',closed_at=datetime('now') WHERE id=?").bind(id), ev(l.asset_id, `${from} 交接時歸還`), DB.prepare("UPDATE assets SET status='in_stock',updated_at=datetime('now') WHERE id=? AND status='in_use' AND ?='in_stock' AND (custodian IS NULL OR TRIM(custodian)='')").bind(l.asset_id, l.prev || ""));
+					log.push({ t: "loan", id, act, name: it.name });
+				}
+			}
+			st.push(DB.prepare("INSERT INTO records(kind,status,who,a,b,note,actor) VALUES('handover',?,?,?,?,?,?)").bind(pending ? "open" : "closed", from, to, date, JSON.stringify(log).slice(0, 4000), sess.name));
+			for (let i = 0; i < st.length; i += 90) await DB.batch(st.slice(i, i + 90));
+			return json({ ok: true, pending });
+		}
 		if (p === "/api/stats" && req.method === "GET") {
 			const one = async (sql) => (await DB.prepare(sql).first()).n;
 			const [total, loans, overdue, repairs, disp, audits] = await Promise.all([
@@ -448,7 +586,8 @@ export default {
 				DB.prepare("SELECT COUNT(*) n, SUM(CAST(REPLACE(price,',','') AS REAL)) s FROM assets WHERE status!='disposed' AND price GLOB '[0-9]*'").first(),
 			]);
 			const merged = [...recent.results, ...imp.results.map((x) => ({ action: "import", name: `批次匯入 ${x.n} 筆`, detail: null, actor: x.actor, at: x.at }))].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 12);
-			return json({ warrantySoon: wsoon, warrantyExpired: wexp, valueSum: val.s || 0, valueCount: val.n, total, loans, overdue, repairs, disposals: disp, audits, statuses: sts.results, categories: cats.results, recent: merged });
+			const gp = await DB.prepare(`SELECT ${Object.keys(GAP).map((k) => `SUM(CASE WHEN ${GAP[k]} THEN 1 ELSE 0 END) ${k}`).join(",")}, SUM(CASE WHEN ${WARR_OK} THEN 1 ELSE 0 END) warrantyOk ${GAP_FROM}`).first();
+			return json({ gaps: { location: gp.location || 0, custodian: gp.custodian || 0, warrantyUnknown: gp.warranty || 0, warrantyOk: gp.warrantyOk || 0 }, warrantySoon: wsoon, warrantyExpired: wexp, valueSum: val.s || 0, valueCount: val.n, total, loans, overdue, repairs, disposals: disp, audits, statuses: sts.results, categories: cats.results, recent: merged });
 		}
 		if (p === "/api/export.csv" && req.method === "GET") {
 			const cat = url.searchParams.get("category"), st = url.searchParams.get("status");

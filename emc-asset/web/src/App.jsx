@@ -5,6 +5,8 @@ import { uploadImage, backfillThumbs } from "./img.js";
 import { Combo, DateField, isDate, isNum, addDays } from "./Fields.jsx";
 import { Pick } from "./Fields.jsx";
 const L = (n) => lazy(() => import("./Stages.jsx").then((m) => ({ default: m[n] })));
+const O = (n) => lazy(() => import("./Ops.jsx").then((m) => ({ default: m[n] })));
+const Gaps = O("Gaps"), Handover = O("Handover");
 const Loans = L("Loans"), Repairs = L("Repairs"), Disposals = L("Disposals"), Audits = L("Audits"), Overview = L("Overview"), Reports = L("Reports"), Settings = L("Settings");
 const downloadXlsx = () => import("./sheetio.js").then((m) => m.downloadXlsx());
 
@@ -16,6 +18,8 @@ const ICON = {
 	intake: I(<><path d="M4 13l2-8h12l2 8" /><path d="M4 13v6h16v-6h-5l-1 2h-4l-1-2z" /></>),
 	custody: I(<><path d="M7 7h13l-3-3M17 17H4l3 3" /></>),
 	loans: I(<><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4" /></>),
+	gaps: I(<><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 8h6M9 12h6M9 16h3" /></>),
+	handover: I(<><path d="M5 8h12l-3-3" /><path d="M19 16H7l3 3" /></>),
 	audits: I(<><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4h6v3H9zM9 14l2 2 4-4" /></>),
 	repairs: I(<><path d="M14.5 6.5a4 4 0 0 0-5 5L4 17l3 3 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-2-.5-.5-2z" /></>),
 	disposals: I(<><path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13M10 11v6M14 11v6" /></>),
@@ -27,7 +31,7 @@ const ICON = {
 };
 const NAV = [
 	["overview", "總覽", true], ["assets", "資產管理", true], ["intake", "資產入庫", true], ["custody", "領用與歸還", true],
-	["loans", "借用管理", true], ["audits", "資產盤點", true], ["repairs", "維修紀錄", true], ["disposals", "報廢管理", true],
+	["loans", "借用管理", true], ["handover", "人員交接", true], ["gaps", "資料待補", true], ["audits", "資產盤點", true], ["repairs", "維修紀錄", true], ["disposals", "報廢管理", true],
 	["reports", "報表中心", true], ["settings", "系統設定", true],
 ];
 
@@ -392,6 +396,8 @@ export default function App() {
 				{tab === "overview" && <Overview go={setTab} />}
 				{tab === "loans" && <Loans admin={admin} filter={route.q.get("f")} key={"l" + (route.q.get("f") || "")} />}
 				{tab === "audits" && <Audits admin={admin} />}
+				{tab === "handover" && <Handover admin={admin} />}
+				{tab === "gaps" && <Gaps admin={admin} kind0={route.q.get("k")} dept0={route.q.get("d")} key={"g" + (route.q.get("k") || "") + (route.q.get("d") || "")} />}
 				{tab === "repairs" && <Repairs admin={admin} />}
 				{tab === "disposals" && <Disposals admin={admin} />}
 				{tab === "reports" && <Reports />}
