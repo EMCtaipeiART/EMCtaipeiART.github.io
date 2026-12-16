@@ -2240,6 +2240,7 @@ function remoteFromState(c, e){
   const fresh = e.floor4At && Date.now() - e.floor4At < (c.home ? REMOTE_PARK_MS : REMOTE_STALE_MS) && !(e.floor4At <= (c.freeUntil || 0)) && Number.isFinite(e.f4x) && Number.isFinite(e.f4y) && !(stale && away);
   if (fresh) {
     const f4 = e.f4x >= 3000, tx = (f4 ? e.f4x - 3100 + FX4 : e.f4x) * U, tz = (f4 ? e.f4y - 100 : e.f4y) * U;
+    if (e.f4y >= RIDE_FY && Date.now() - e.floor4At >= REMOTE_STALE_MS) { rideEnd(c); c.remote = null; c.appliedStatus = null; return; }   // 乘客離線超過 3 分鐘就讓出座位
     if (e.f4y >= RIDE_FY) { if (c.ride !== e.f4y - RIDE_FY) rideSet(c, e.f4y - RIDE_FY); c.remote = {x:tx, z:tz, at:e.floor4At, dir:'', buf:[], off:0}; return; }
     if (c.ride != null) { if (c.remote && c.remote.wsLocal && performance.now() - c.remote.wsLocal < 3000) return; rideEnd(c); c.remote = null; }
     const prev = c.remote, first = !prev, same = prev && prev.at === e.floor4At, buf = prev ? prev.buf : [];
@@ -2890,7 +2891,8 @@ function rideClick(i){
 function rideStep(){   // 雪橇移動完之後把乘客放到長椅上
   for (const c of Object.values(chars)) {
     if (c.ride == null) continue; const sl = xmas && xmas.sleighs[c.ride];
-    if (!sl || (c !== player && !c.remote) || AWAY.has(c.status)) { rideEnd(c); continue; }
+    if (!sl || (c !== player && (!c.remote || Date.now() - c.remote.at >= REMOTE_STALE_MS)) || AWAY.has(c.status)) { rideEnd(c); if (c !== player) { c.remote = null; c.appliedStatus = null; applyStatus(c); } continue; }
+    if (c === player && Object.values(chars).some(o => o !== c && o.ride === c.ride && o.name < c.name)) { rideEnd(c); showQuote('', '有人同時搶到這台雪橇了，換一台吧'); continue; }   // 兩人幾乎同時上車：依名字順序留一位
     const yaw = sl.g.rotation.y, back = -.3, x = sl.g.position.x + Math.sin(yaw) * back, z = sl.g.position.z + Math.cos(yaw) * back;
     if (!c.sitting || c.sitting.kind !== 'sleigh') c.sitting = {kind:'sleigh', fwd:0, by:c};
     Object.assign(c.sitting, {x, z, face:yaw}); c.holder.position.set(x, .06, z); c.face = yaw; c.moving = 0;
