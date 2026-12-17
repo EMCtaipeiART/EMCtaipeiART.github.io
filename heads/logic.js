@@ -96,7 +96,7 @@ export function clearScore(bases, n, combo, fever, mult = 1, comboPer = 1) {
   return Math.round(sum * linkMult(n) * comboMult(combo, comboPer) * (fever ? FEVER_MULT : 1) * mult);
 }
 export const bubbleFor = n => n >= 13 ? 'star' : n >= 10 ? 'big' : n >= 7 ? 'small' : '';
-export const BUBBLE_R = { small: 62, big: 92, star: 150 };
+export const BUBBLE_R = { small: 62, big: 92, star: 150, time: 70 };
 
 // 一局的遊戲幣與經驗
 export const goldForScore = score => Math.max(50, Math.min(400, Math.round(score / 1000)));

@@ -43,3 +43,8 @@ https://emc-art.com/heads/ ・元宇宙右上「小遊戲」面板也有入口�
 - 技能數值改了要跑平衡模擬：本機 `python3 -m http.server 8787` 在 repo 根目錄，用 Playwright 開 `http://localhost:8787/heads/?as=Machi`，在頁面裡 `import('/heads/game.js')`，`paused=true` 後手動呼叫 `step(1/120)`，機器人每 0.45 秒連最長的一條、技能好了就放，每位跑 10 局比平均分。2026-12-17 的結果大多在平均 ±15% 內；李明庭（泡泡）與吳冠賢（萬用連）機器人不會善用，實際玩起來比模擬強。
 - 本機（localhost）不打正式後端，`?as=名字` 可以指定身分；`window.__heads` 看存檔與遊戲狀態。
 - 色彩照根目錄 `CLAUDE.md` 的小遊戲規範（深色＝深綠、淺色＝淺綠，跟網站深淺色按鈕）。
+
+## 第三版補充（2026-12-17）
+- 泡泡 `drawBubble` 是立體玻璃球；大頭有光暈與「×5」徽章。
+- 時鐘泡泡 `size:'time'`：`TIME_BUBBLE_SEC=3`、`TIME_BONUS_MAX=15`（game.js），生成條件在 clearLink（連 9 顆以上 50%、每 10 連擊）；`this.extra` 記這局加了幾秒，hud 的 total 會加上去。
+- 防誤放大：index.html 開頭的腳本，`#play` 內非按鈕 touchstart preventDefault、多指擋、dblclick 擋；不要攔 touchend。
