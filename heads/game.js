@@ -8,7 +8,8 @@ const COUNT = 46, GRAV = 2000, STEP = 1 / 120;
 const CENTER = { x: W / 2, y: H * 0.6 };
 const BIG_R = 54;
 const LINK_REACH = 1.62;          // 兩顆頭中心距離 ≤（半徑和）× 這個值就能連（原 1.32，Machi 嫌太難勾）
-const BIG_CHANCE = .05, BIG_MAX = 2;  // 補新頭時隨機掉下大頭（算 5 顆、分數 ×5）
+const BIG_CHANCE = .05, BIG_MAX = 2;
+const TIME_BUBBLE_SEC = 3, TIME_BONUS_MAX = 15;   // 時鐘泡泡：戳破 +3 秒，一局最多加 15 秒  // 補新頭時隨機掉下大頭（算 5 顆、分數 ×5）
 
 export class Game {
   /**
@@ -24,7 +25,7 @@ export class Game {
     this.rand = rng(opts.seed || (Date.now() >>> 0));
     this.heads = []; this.fx = []; this.texts = []; this.chain = []; this.uid = 1;
     this.time = GAME_SECONDS + (this.items.includes('time') ? 5 : 0);
-    this.clock = 0; this.score = 0; this.combo = 0; this.lastClear = -9; this.maxCombo = 0;
+    this.clock = 0; this.extra = 0; this.timeBubbles = 0; this.score = 0; this.combo = 0; this.lastClear = -9; this.maxCombo = 0;
     this.fever = 0; this.feverGauge = 0; this.fevers = 0; this.gauge = 0; this.skills = 0; this.longest = 0; this.cleared = 0;
     this.need = gaugeOf(this.main, this.skillLv);
     this.until = { freeze: 0, wild: 0, combo: 0, boost: 0, coin: 0, pull: 0, cutin: 0 };
@@ -45,7 +46,7 @@ export class Game {
     const h = { id: this.uid++, t, x, y, vx: (this.rand() - .5) * 120, vy: 0, a: (this.rand() - .5) * 1.6, w: (this.rand() - .5) * 6, r: 32 + this.rand() * 6, kind: 'head', big: false, sticker: 0, die: 0, pop: 0, wob: this.rand() * 6.28, born: this.clock };
     this.heads.push(h); return h;
   }
-  toBubble(h, size) { if (!h) return; h.kind = 'bubble'; h.size = size; h.r = size === 'star' ? 40 : size === 'big' ? 36 : 32; h.t = ''; h.sticker = 0; h.big = false; }
+  toBubble(h, size) { if (!h) return; h.kind = 'bubble'; h.size = size; h.r = size === 'star' ? 40 : size === 'big' ? 36 : size === 'time' ? 34 : 32; h.t = ''; h.sticker = 0; h.big = false; }
   live() { return this.heads.filter(h => !h.die); }
   liveHeads() { return this.heads.filter(h => !h.die && h.kind === 'head'); }
   alive() { return this.phase !== 'done'; }
@@ -164,6 +165,10 @@ export class Game {
     this.text(end.x, end.y - 20, (sticker > 1 ? `×${sticker} ` : '') + pts.toLocaleString('en-US'), n >= 7 ? 1.4 : 1);
     const b = bubbleFor(n);
     if (b) setTimeout(() => { if (!this.alive()) return; const h = this.add('', end.x, end.y); this.toBubble(h, b); h.pop = 1; this.sound?.('bubble'); }, chain.length * 35 + 80);
+    // 時鐘泡泡：連 9 顆以上一半機率、每 10 連擊必出（場上最多 2 顆、還能加時間才出）
+    const wantTime = (n >= 9 && this.rand() < .5) || (this.combo > 0 && this.combo % 10 === 0);
+    if (wantTime && this.phase === 'play' && this.extra + this.timeBubbles * TIME_BUBBLE_SEC < TIME_BONUS_MAX && this.heads.filter(o => o.size === 'time' && !o.die).length < 2)
+      setTimeout(() => { if (!this.alive()) return; const h = this.add('', end.x + 20, end.y - 30); this.toBubble(h, 'time'); h.pop = 1; this.sound?.('bubble'); }, chain.length * 35 + 220);
     this.sound?.('clear', n);
     this.fx.push({ type: 'ring', x: end.x, y: end.y, r: 70 + n * 6, color: 'rgba(255,255,255,.95)', t: this.clock, life: .45 });
     if (n >= 7) { this.hitstop = .09; this.flash = 1; this.fx.push({ type: 'ring', x: end.x, y: end.y, r: 160 + n * 8, color: byId[chain[0].t]?.color || '#ffd166', t: this.clock, life: .6 }); }
@@ -198,9 +203,15 @@ export class Game {
   }
   popBubble(h) {
     if (h.die) return;
-    const r = BUBBLE_R[h.size] || 62;
+    const r = BUBBLE_R[h.size] || 70;
     this.kill(h);
-    this.ring(h.x, h.y, r, '#bfe9ff');
+    this.ring(h.x, h.y, r, h.size === 'time' ? '#8ff0b0' : h.size === 'star' ? '#ffd166' : '#bfe9ff');
+    this.fx.push({ type: 'ring', x: h.x, y: h.y, r: r * .6, color: 'rgba(255,255,255,.95)', t: this.clock, life: .35 });
+    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28, v = 220 + this.rand() * 160; this.fx.push({ type: 'drop', x: h.x, y: h.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 4 + this.rand() * 4, color: h.size === 'time' ? '#b8ffd0' : h.size === 'star' ? '#ffe9a0' : '#d8f3ff', t: this.clock, life: .5 }); }
+    if (h.size === 'time' && this.phase === 'play') {   // 時鐘泡泡：延長遊戲時間（一局最多 +15 秒）
+      const add = Math.min(TIME_BUBBLE_SEC, TIME_BONUS_MAX - this.extra);
+      if (add > 0) { this.extra += add; this.time += add; this.onCard?.(`+${add} 秒！`, 'time'); this.sound?.('go'); this.flash = .6; }
+    }
     const list = this.liveHeads().filter(o => Math.hypot(o.x - h.x, o.y - h.y) < r + o.r * .4);
     this.clearSet(list, h.size === 'star' ? '★' : '');
     this.sound?.('pop'); this.shake = h.size === 'small' ? 3 : 7;
@@ -467,11 +478,12 @@ export class Game {
   burst(h) {
     const color = h.kind === 'bubble' ? '#bfe9ff' : (byId[h.t]?.color || '#ffffff');
     for (let i = 0; i < 7; i++) { const a = this.rand() * 6.28, s = 120 + this.rand() * 220; this.fx.push({ type: 'dot', x: h.x, y: h.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 4 + this.rand() * 5, color, t: this.clock, life: .55 }); }
-    for (let i = 0; i < 3; i++) { const a = this.rand() * 6.28, s = 60 + this.rand() * 140; this.fx.push({ type: 'star', x: h.x, y: h.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 80, r: 7 + this.rand() * 6, rot: this.rand() * 6, t: this.clock, life: .7 }); }
+    if (h.big) { this.fx.push({ type: 'ring', x: h.x, y: h.y, r: 150, color: '#ffd23f', t: this.clock, life: .6 }); this.flash = Math.max(this.flash || 0, .7); this.shake = Math.max(this.shake, 7); }
+    for (let i = 0; i < (h.big ? 14 : 3); i++) { const a = this.rand() * 6.28, s = 60 + this.rand() * (h.big ? 320 : 140); this.fx.push({ type: 'star', x: h.x, y: h.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 80, r: 7 + this.rand() * 6, rot: this.rand() * 6, t: this.clock, life: .7 }); }
     this.fx.push({ type: 'ghost', h: { ...h }, t: this.clock, life: .25 });
   }
   hud() {
-    return { score: this.score, time: this.time, total: GAME_SECONDS + (this.items.includes('time') ? 5 : 0), gauge: this.gauge, need: this.need,
+    return { score: this.score, time: this.time, total: GAME_SECONDS + (this.items.includes('time') ? 5 : 0) + this.extra, gauge: this.gauge, need: this.need,
       fever: this.fever, feverGauge: this.feverGauge, combo: this.combo, ready: this.skillReady(), aim: this.aim ? { kind: this.aim.kind, taps: this.aim.taps } : null,
       frozen: this.clock < this.until.freeze && this.phase === 'play', coins: this.bonusCoins, canShuffle: this.canShuffle(), danger: this.phase === 'play' && this.time <= 10, phase: this.phase, boost: this.clock < this.until.boost, wild: this.clock < this.until.wild };
   }
@@ -513,6 +525,13 @@ export class Game {
       g.globalAlpha = linking && !inChain && !same ? .55 : 1;
       if (inChain || h.big) { g.shadowColor = inChain ? 'rgba(255,255,255,.95)' : 'rgba(255,210,80,.9)'; g.shadowBlur = (inChain ? 22 : 16) * k; }
       else if (same) { g.shadowColor = 'rgba(255,255,255,.6)'; g.shadowBlur = 10 * k; }
+      if (h.big && !h.die) {   // 大頭：背後金色光暈＋旋轉光芒
+        g.save(); g.translate(h.x, h.y); g.globalCompositeOperation = 'lighter'; const R0 = h.r * 1.55;
+        const ag = g.createRadialGradient(0, 0, h.r * .5, 0, 0, R0); ag.addColorStop(0, 'rgba(255,210,80,.55)'); ag.addColorStop(1, 'rgba(255,210,80,0)');
+        g.fillStyle = ag; g.beginPath(); g.arc(0, 0, R0, 0, 6.29); g.fill(); g.rotate(c * .8);
+        g.fillStyle = 'rgba(255,240,170,.35)'; for (let i = 0; i < 8; i++) { g.rotate(Math.PI / 4); g.beginPath(); g.moveTo(-6, h.r * .8); g.lineTo(6, h.r * .8); g.lineTo(0, R0 * 1.05); g.fill(); }
+        g.restore();
+      }
       if (h.kind === 'bubble') this.drawBubble(g, h, rx, c);
       else this.drawHead(g, h, rx, ry);
       g.shadowBlur = 0; g.globalAlpha = 1;
@@ -578,18 +597,42 @@ export class Game {
       const s = rx * .55; g.beginPath(); g.roundRect(rx * .25, -ry * .95, s, s, 4); g.fill(); g.stroke();
       g.fillStyle = '#6b4a00'; g.font = `900 ${Math.round(s * .5)}px system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('×' + h.sticker, rx * .25 + s / 2, -ry * .95 + s / 2);
     }
-    if (h.big) { g.strokeStyle = 'rgba(255,215,90,.9)'; g.lineWidth = 4; g.setLineDash([8, 7]); g.lineDashOffset = -this.clock * 30; g.beginPath(); g.ellipse(0, 0, rx + 5, ry + 5, 0, 0, 6.29); g.stroke(); g.setLineDash([]); }
+    if (h.big) {   // 大頭：右上金色「×5」立體徽章（不跟頭一起轉）
+      g.rotate(-(h.a || 0)); const bx = rx * .62, by = -ry * .72, br = 15;
+      g.fillStyle = '#8a5300'; g.beginPath(); g.arc(bx, by + 3, br, 0, 6.29); g.fill();
+      const bg = g.createRadialGradient(bx - 4, by - 6, 2, bx, by, br); bg.addColorStop(0, '#fff7c0'); bg.addColorStop(.5, '#ffd23f'); bg.addColorStop(1, '#f59e0b');
+      g.fillStyle = bg; g.beginPath(); g.arc(bx, by, br, 0, 6.29); g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#fff'; g.stroke();
+      g.font = '700 15px "Fredoka",system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = '#8a5300'; g.strokeText('×5', bx, by + 1); g.fillStyle = '#fff'; g.fillText('×5', bx, by + 1);
+    }
     g.restore();
   }
+  /** 立體泡泡：球體漸層＋外圈發光＋彩虹反光＋下方倒影，字是立體字；會軟軟地抖 */
   drawBubble(g, h, r, c) {
-    g.save(); g.translate(h.x, h.y + Math.sin(c * 3 + h.id) * 2);
-    const gr = g.createRadialGradient(-r * .35, -r * .4, r * .1, 0, 0, r);
-    gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(.45, h.size === 'star' ? 'rgba(255,225,120,.75)' : 'rgba(170,225,255,.6)'); gr.addColorStop(1, h.size === 'star' ? 'rgba(255,170,60,.85)' : 'rgba(90,170,255,.75)');
-    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r, 0, 6.29); g.fill();
-    g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 3; g.stroke();
-    g.fillStyle = '#fff'; g.beginPath(); g.ellipse(-r * .38, -r * .42, r * .2, r * .12, -.6, 0, 6.29); g.fill();
-    g.font = `900 ${Math.round(r * .62)}px system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = h.size === 'star' ? '#8a5300' : '#1b5fa8'; g.fillText(h.size === 'star' ? '★' : h.size === 'big' ? '大' : '泡', 0, 2);
+    const pal = { small: ['#e6f7ff', '#7fd0ff', '#2f8de0'], big: ['#efe6ff', '#a98bff', '#5b3fd6'], star: ['#fff8d0', '#ffd23f', '#e07b00'], time: ['#e6fff0', '#5fe08a', '#138a48'] }[h.size] || ['#e6f7ff', '#7fd0ff', '#2f8de0'];
+    const wob = Math.sin(c * 5 + h.id) * .04;
+    g.save(); g.translate(h.x, h.y + Math.sin(c * 3 + h.id) * 2); g.scale(1 + wob, 1 - wob);
+    g.shadowColor = pal[1]; g.shadowBlur = 18 * this.k;
+    const gr = g.createRadialGradient(-r * .35, -r * .4, r * .08, 0, 0, r);
+    gr.addColorStop(0, pal[0]); gr.addColorStop(.55, pal[1]); gr.addColorStop(1, pal[2]);
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r, 0, 6.29); g.fill(); g.shadowBlur = 0;
+    g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.95)'; g.stroke();
+    if (g.createConicGradient) {   // 慢慢轉的彩虹反光
+      const cg = g.createConicGradient(c * 1.5, 0, 0); ['#ff7ab633', '#ffd16633', '#8ff0b033', '#6fd3ff33', '#c99bff33', '#ff7ab633'].forEach((col, i) => cg.addColorStop(i / 5, col));
+      g.fillStyle = cg; g.beginPath(); g.arc(0, 0, r * .96, 0, 6.29); g.fill();
+    }
+    g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.ellipse(-r * .38, -r * .45, r * .26, r * .14, -.6, 0, 6.29); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.arc(-r * .62, -r * .12, r * .07, 0, 6.29); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 2.5; g.beginPath(); g.arc(0, 0, r * .8, .5, 1.6); g.stroke();
+    if (h.size === 'time') {   // 時鐘面
+      g.fillStyle = '#ffffffe6'; g.beginPath(); g.arc(0, 2, r * .5, 0, 6.29); g.fill(); g.strokeStyle = '#138a48'; g.lineWidth = 3; g.stroke();
+      g.lineCap = 'round'; g.beginPath(); g.moveTo(0, 2); g.lineTo(0, 2 - r * .32); g.moveTo(0, 2); const a = c * 3; g.lineTo(Math.cos(a) * r * .26, 2 + Math.sin(a) * r * .26); g.stroke();
+      g.font = `700 ${Math.round(r * .42)}px "Fredoka",system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = '#0d4a28'; g.strokeText('+3', 0, r * .78); g.fillStyle = '#fff'; g.fillText('+3', 0, r * .78);
+    } else {
+      const t = h.size === 'star' ? '★' : h.size === 'big' ? '大' : '泡';
+      g.font = `700 ${Math.round(r * .7)}px "Fredoka","Huninn",system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.lineJoin = 'round'; g.lineWidth = 6; g.strokeStyle = pal[2]; g.strokeText(t, 0, 4); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillText(t, 0, 6);
+      g.fillStyle = '#fff'; g.fillText(t, 0, 3);
+    }
     g.restore();
   }
   badge(g, x, y, s) {
@@ -606,6 +649,7 @@ export class Game {
     else if (f.type === 'band') { g.globalAlpha = .55 * (1 - p); g.fillStyle = f.color; g.fillRect(0, f.y - f.h / 2, W, f.h); }
     else if (f.type === 'cross') { g.globalAlpha = .55 * (1 - p); g.fillStyle = f.color; g.fillRect(0, f.y - f.w / 2, W, f.w); g.fillRect(f.x - f.w / 2, 0, f.w, H); }
     else if (f.type === 'x') { g.globalAlpha = .5 * (1 - p); g.strokeStyle = f.color; g.lineWidth = f.w * 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(CENTER.x - 500, CENTER.y - 500); g.lineTo(CENTER.x + 500, CENTER.y + 500); g.moveTo(CENTER.x + 500, CENTER.y - 500); g.lineTo(CENTER.x - 500, CENTER.y + 500); g.stroke(); }
+    else if (f.type === 'drop') { const tt = c - f.t; g.globalAlpha = 1 - p; g.fillStyle = f.color; g.beginPath(); g.arc(f.x + f.vx * tt, f.y + f.vy * tt + 400 * tt * tt, f.r * (1 - p * .6), 0, 6.29); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke(); }
     else if (f.type === 'star') {
       const tt = c - f.t; g.globalAlpha = 1 - p; g.translate(f.x + f.vx * tt, f.y + f.vy * tt + 260 * tt * tt); g.rotate(f.rot + tt * 6); g.fillStyle = '#fff6b0';
       const r = f.r * (1 - p * .4); g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, rr = i % 2 ? r * .45 : r; g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } g.fill();

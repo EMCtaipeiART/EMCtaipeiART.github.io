@@ -4,16 +4,19 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<style>html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}button,a,[role=button]{touch-action:manipulation}</style>
+<style>html,body{touch-action:manipulation;-webkit-text-size-adjust:100%;-webkit-touch-callout:none}#play,#play *{touch-action:none}button,a,[role=button]{touch-action:manipulation}</style>
 <script>/* 手機防誤放大：禁止雙指縮放（iOS 會忽略 viewport 設定，要自己擋）；不攔 touchend，免得吃掉連點 */
 (function(){var p=function(e){e.preventDefault()};['gesturestart','gesturechange','gestureend'].forEach(function(n){document.addEventListener(n,p,{passive:false})});
-document.addEventListener('touchmove',function(e){if(e.touches.length>1&&e.cancelable)e.preventDefault()},{passive:false});})();</script>
+document.addEventListener('touchmove',function(e){if(e.touches.length>1&&e.cancelable)e.preventDefault()},{passive:false});
+/* 玩得太快時 iOS 會把連續點擊當成「點兩下放大」或雙指縮放：多指一律擋；遊戲畫面中不是按鈕的地方，touchstart 也擋（按鈕照常可按） */
+document.addEventListener('touchstart',function(e){if(!e.cancelable)return;if(e.touches.length>1){e.preventDefault();return}var t=e.target;if(t.closest&&t.closest('#play')&&!t.closest('button,a,input,select,[role=button]'))e.preventDefault()},{passive:false});
+document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:false});})();</script>
 <script>try{var t=localStorage.getItem('designRequestThemeV1');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <meta name="color-scheme" content="light dark">
 <title>頭頭是道｜辦公室大頭連連消</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Huninn&display=swap">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <div id="app">
@@ -120,6 +123,6 @@ document.addEventListener('touchmove',function(e){if(e.touches.length>1&&e.cance
   <div class="toast" id="toast" role="status"></div>
 </div>
 <script src="../assets/game-gold.js?v=1"></script>
-<script type="module" src="main.js?v=4"></script>
+<script type="module" src="main.js?v=5"></script>
 </body>
 </html>

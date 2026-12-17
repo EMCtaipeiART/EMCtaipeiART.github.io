@@ -154,6 +154,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
 .card.big b{font-size:62px;color:#ffb020;text-shadow:0 5px 0 #0d2a1c,0 0 22px #ffd23f,0 10px 24px #000a}
 .card.max b{font-size:68px;color:#ff7ab6;text-shadow:0 5px 0 #0d2a1c,0 0 26px #fff,0 10px 24px #000a;animation:hue .6s linear infinite}
 .card.fever b{font-size:56px;color:#ff7ab6;text-shadow:0 5px 0 #0d2a1c,0 0 24px #ffd23f,0 10px 24px #000a;animation:hue .6s linear infinite}
+.card.time b{font-size:60px;color:#5fe08a;text-shadow:0 5px 0 #0d2a1c,0 0 24px #b8ffd0,0 10px 24px #000a}
 .card.ready b{font-size:56px;color:#fff}
 .card.go b{font-size:86px;color:#ffd23f}
 .card.warn b{font-size:44px;color:#ff6b6b}
