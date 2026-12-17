@@ -226,6 +226,7 @@ function cutin(id, name) {
 }
 $('skillB').addEventListener('click', () => { if (game?.useSkill()) play('skill'); });
 $('shuffleB').addEventListener('click', () => { if (game?.shuffle()) play('magic'); });
+$('nudgeB').addEventListener('click', () => { if (game?.nudge()) play('bubble'); });
 addEventListener('keydown', e => {
   if ($('play').hidden || !game) return;
   if (e.code === 'Space') { e.preventDefault(); game.useSkill(); }
