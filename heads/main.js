@@ -1,7 +1,7 @@
 // 頭頭是道：畫面切換、存檔、轉蛋、商店、遊戲幣同步。
 import { CHARS, GROUPS, ITEMS, byId, GACHA_PRICE, STARTER_PULLS, DUP_REFUND, SKILL_MAX, LEVEL_MAX, skillText, gaugeOf, expNeed, addExp,
   goldForScore, expForScore, pull, applyPull, freshSave, readSave, boardTypes, weekKey, rng } from './logic.js';
-import { Game } from './game.js?v=5';
+import { Game } from './game.js?v=6';
 import { ready, facesFor, faceUrl } from './chars.js';
 import { play, setSound, unlock } from './audio.js';
 
@@ -243,7 +243,8 @@ function startGame(items) {
   game?.destroy();
   rollReset();
   game = new Game({ canvas: $('cv'), types, main: save.main, skillLv: o.skill, levels, faces: facesFor(types), items, sound: play,
-    onHud: hud, onEnd: end, onCutin: cutin, onCard: card });
+    onHud: hud, onEnd: end, onCutin: cutin, onCard: card, onFever: feverFx });
+  lastReady = false; $('play').classList.remove('fever-on'); $('feverIn').hidden = true;
   const guests = types.filter(t => !save.owned[t] && byId[t]);
   $('statusTip').textContent = guests.length ? `客串：${guests.join('、')}（收集到就能當主角）` : `盤面：${types.join('、')}`;
 }
@@ -267,8 +268,12 @@ function hud(s) {
   rollTo('score', s.score); rollTo('coin', goldForScore(s.score) + Math.min(300, Math.round(s.coins || 0)));
   const t = $('timer'); $('timerN').textContent = Math.ceil(s.time); $('timerFill').style.strokeDashoffset = 263.9 * (1 - Math.min(1, s.time / s.total));
   t.classList.toggle('low', s.time <= 10); t.classList.toggle('frozen', s.frozen);
-  $('feverFill').style.width = `${Math.min(100, s.feverGauge / 120 * 100)}%`;
+  // Fever 中：條變成倒數（從滿慢慢減少）並顯示剩幾秒；平常是集氣
+  $('feverFill').style.width = s.fever > 0 ? `${s.fever / s.feverMax * 100}%` : `${Math.min(100, s.feverGauge / 120 * 100)}%`;
+  $('feverTxt').textContent = s.fever > 0 ? `FEVER ${s.fever.toFixed(1)}` : 'FEVER';
   $('feverBar').classList.toggle('on', s.fever > 0); $('board').classList.toggle('fever', s.fever > 0);
+  if (s.ready && !lastReady && s.phase === 'play') skillReadyFx();
+  lastReady = s.ready;
   $('skillRing').style.strokeDashoffset = 276.5 * (1 - Math.min(1, s.gauge / s.need));
   $('skillB').classList.toggle('ready', s.ready);
   const tip = $('aimTip');
@@ -279,6 +284,22 @@ function hud(s) {
   if (s.phase === 'play') $('statusTip').textContent = s.boost ? '分數加倍中！' : s.wild ? '任兩種頭都能連！' : s.frozen ? '時間停止中' : s.ready ? '技能好了，按左下大頭！' : `再消 ${Math.max(0, s.need - s.gauge)} 顆 ${save.main} 就能放技能`;
   else $('statusTip').textContent = s.phase === 'ready' ? '準備開工…' : '下班結算中…';
   $('play').classList.toggle('danger', Boolean(s.danger));
+}
+/** Fever 進場：全畫面彩虹橫幅＋光芒，整個遊戲畫面換成彩虹色系直到結束 */
+let lastReady = false;
+function feverFx(on) {
+  $('play').classList.toggle('fever-on', on);
+  if (!on) { card('FEVER 結束', 'small'); return; }
+  const f = $('feverIn'); f.hidden = true; void f.offsetWidth; f.hidden = false;
+  navigator.vibrate?.([40, 60, 40, 60, 80]);
+  clearTimeout(feverFx.t); feverFx.t = setTimeout(() => { f.hidden = true; }, 1600);
+}
+/** 技能集滿：技能鈕爆光＋「技能 OK！」提示泡泡＋音效＋震動 */
+function skillReadyFx() {
+  const b = $('skillB'); b.classList.remove('just'); void b.offsetWidth; b.classList.add('just');
+  const c = $('skillCall'); c.classList.remove('on'); void c.offsetWidth; c.classList.add('on');
+  play('magic'); navigator.vibrate?.([30, 50, 30]);
+  clearTimeout(skillReadyFx.t); skillReadyFx.t = setTimeout(() => c.classList.remove('on'), 2600);
 }
 /** 遊戲字卡：粗圓體大字從畫面中間彈出（kind 決定顏色與大小） */
 function card(text, kind) {
@@ -292,7 +313,7 @@ function cutin(id, name) {
   c.hidden = true; void c.offsetWidth; c.hidden = false;
   clearTimeout(cutin.t); cutin.t = setTimeout(() => { c.hidden = true; }, 1100);
 }
-$('skillB').addEventListener('click', () => { if (game?.useSkill()) play('skill'); });
+$('skillB').addEventListener('click', () => { if (game?.useSkill()) { play('skill'); $('skillCall').classList.remove('on'); } });
 $('shuffleB').addEventListener('click', () => { if (game?.shuffle()) play('magic'); });
 $('nudgeB').addEventListener('click', () => { if (game?.nudge()) play('bubble'); });
 addEventListener('keydown', e => {
