@@ -135,34 +135,79 @@ $('boxGrid').addEventListener('click', e => {
 $('cMain').addEventListener('click', () => { save.main = sel; persist(); paintBox(); paintHome(); play('magic'); toast(`主角換成 ${save.main}`); });
 
 // ---- 轉蛋 ----
+// 演出等級：新角色＝金色彩虹（彩帶＋NEW!）、技能升級＝藍色、技能已滿退幣＝白色
 const pullRand = rng((Date.now() ^ (Math.random() * 2 ** 32)) >>> 0);
+let pulling = false;
+const TIER = { new: 'gold', skill: 'blue', refund: 'plain' };
+const CAP_COLORS = ['#ff8fb1', '#ffd166', '#6fd3ff', '#7be39a', '#c99bff', '#ff9f80', '#9ad0ff', '#ffb3e6', '#a8f0c8'];
+$('globe').innerHTML = CAP_COLORS.map((c, i) => `<i style="--c:${c};--x:${[14, 56, 98, 30, 74, 116, 44, 88, 62][i]}px;--y:${[102, 112, 100, 62, 70, 58, 24, 26, 140][i]}px;--r:${i * 47}deg"></i>`).join('');
 function paintGacha() {
   const free = save.starter > 0;
   $('gachaNote').textContent = free ? `新手禮：還有 ${save.starter} 次免費轉蛋（前 ${STARTER_PULLS} 次保證是新角色）` : `一次 ${fmt(GACHA_PRICE)} 遊戲幣・重複的會升技能，技能滿級改退 ${DUP_REFUND} 遊戲幣`;
-  $('pullB').textContent = free ? '免費轉一次！' : `轉一次（${fmt(GACHA_PRICE)}）`;
-  $('pullB').disabled = !free && save.coins < GACHA_PRICE;
+  $('pullB').innerHTML = free ? '免費轉一次！' : `轉一次<small><i class="coin-ico"></i>${fmt(GACHA_PRICE)}</small>`;
+  $('pullB').disabled = pulling || (!free && save.coins < GACHA_PRICE);
+  $('pull10B').hidden = free; $('pull10B').innerHTML = `十連轉<small><i class="coin-ico"></i>${fmt(GACHA_PRICE * 10)}</small>`;
+  $('pull10B').disabled = pulling || save.coins < GACHA_PRICE * 10;
+  $('pullB').parentNode.classList.toggle('one', free);
 }
-$('gachaB').addEventListener('click', () => { $('reveal').hidden = true; $('machine').hidden = false; $('capsule').hidden = true; paintGacha(); open('gachaM'); });
-let pulling = false;
-$('pullB').addEventListener('click', async () => {
-  if (pulling) return;
-  const free = save.starter > 0;
-  if (!free && !spend(GACHA_PRICE)) { toast('遊戲幣不夠'); return; }
-  if (free) save.starter--;
-  pulling = true; unlock();
+function gachaIdle() { $('reveal').hidden = true; $('multi').hidden = true; $('machine').hidden = false; $('capsule').hidden = true; $('gStage').className = 'g-stage'; }
+$('gachaB').addEventListener('click', () => { gachaIdle(); paintGacha(); open('gachaM'); });
+function confetti(n = 60) {
+  const box = $('confetti'), cols = ['#ff4f8b', '#ffd23f', '#2f9bff', '#2fcf6a', '#a35cff', '#ff7a2f', '#ffffff'];
+  for (let i = 0; i < n; i++) {
+    const p = document.createElement('i'), a = Math.random() * Math.PI * 2, d = 120 + Math.random() * 200;
+    p.style.cssText = `--c:${cols[i % cols.length]};--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d - 60}px;--rot:${Math.random() * 720 - 360}deg;--d:${.9 + Math.random() * .7}s;--w:${6 + Math.random() * 6}px`;
+    if (i % 3 === 0) p.className = 'round';
+    box.append(p); setTimeout(() => p.remove(), 1800);
+  }
+}
+function flash() { const f = $('gFlash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
+async function crank(times) {
+  const m = $('machine'); m.classList.remove('spin'); void m.offsetWidth; m.classList.add('spin');
+  for (let i = 0; i < times * 4; i++) { play('tick'); await wait(110); }
+  m.classList.remove('spin');
+}
+function resultText(res) {
+  return res.result === 'new' ? 'NEW! 新角色' : res.result === 'skill' ? `技能 UP! Lv.${save.owned[res.id].skill}` : `技能已滿・退 ${DUP_REFUND} 遊戲幣`;
+}
+async function pullOne(free) {
   const res = applyPull(save, pull(save.owned, pullRand, free)); persist();
-  $('pullB').disabled = true; $('reveal').hidden = true; $('machine').hidden = false;
-  const m = $('machine'), cap = $('capsule');
-  m.classList.add('spin'); play('tap');
-  await wait(650); m.classList.remove('spin');
-  cap.style.setProperty('--cap', byId[res.id].color); cap.className = 'capsule'; cap.hidden = false; play('bubble');
-  await wait(700); cap.classList.add('shake'); await wait(1000); cap.classList.add('open'); play('gacha');
-  await wait(380); cap.hidden = true;
-  $('rFace').src = faceUrl(res.id); $('rName').textContent = res.id;
-  $('rWhat').textContent = res.result === 'new' ? 'NEW！新角色' : res.result === 'skill' ? `技能升級 Lv.${save.owned[res.id].skill}` : `技能已滿，退回 ${DUP_REFUND} 遊戲幣`;
-  $('machine').hidden = true; $('reveal').hidden = false;
-  pulling = false; paintGacha(); paintCoins(); syncGold();
-});
+  const tier = TIER[res.result], cap = $('capsule');
+  await crank(2);
+  cap.className = `capsule ${tier}`; cap.style.setProperty('--cap', tier === 'gold' ? '#ffd23f' : tier === 'blue' ? '#59b8ff' : '#e6e6e6'); cap.hidden = false; play('bubble');
+  await wait(800);
+  $('machine').hidden = true; cap.classList.add('front'); await wait(450);
+  cap.classList.add('shake'); play('tap'); await wait(tier === 'gold' ? 1300 : 700);
+  if (tier === 'gold') { cap.classList.add('glow'); play('magic'); await wait(500); }
+  cap.classList.add('open'); flash(); play(tier === 'plain' ? 'pop' : 'gacha'); await wait(260); cap.hidden = true;
+  $('rFace').src = faceUrl(res.id); $('rName').textContent = res.id; $('rWhat').textContent = resultText(res);
+  $('gStage').className = `g-stage ${tier}`; $('reveal').hidden = false;
+  if (tier === 'gold') { confetti(70); setTimeout(() => confetti(40), 450); } else if (tier === 'blue') confetti(24);
+}
+async function pullTen() {
+  const list = []; for (let i = 0; i < 10; i++) list.push(applyPull(save, pull(save.owned, pullRand, false)));
+  persist();
+  await crank(3);
+  $('machine').hidden = true; const box = $('multi');
+  box.innerHTML = list.map((r, i) => `<div class="mcell ${TIER[r.result]}" style="--i:${i}"><div class="capsule mini ${TIER[r.result]}" style="--cap:${TIER[r.result] === 'gold' ? '#ffd23f' : TIER[r.result] === 'blue' ? '#59b8ff' : '#e6e6e6'}"><i class="top"></i><i class="bottom"></i><i class="shine"></i></div><img src="${faceUrl(r.id)}" alt=""><b>${r.id}</b><span>${r.result === 'new' ? 'NEW!' : r.result === 'skill' ? `技能 Lv.${save.owned[r.id].skill}` : `+${DUP_REFUND}`}</span></div>`).join('');
+  box.hidden = false; play('bubble'); await wait(900);
+  const cells = [...box.children];
+  for (let i = 0; i < cells.length; i++) { cells[i].classList.add('open'); play(list[i].result === 'new' ? 'card' : 'pop'); await wait(list[i].result === 'new' ? 320 : 170); }
+  const nNew = list.filter(r => r.result === 'new').length;
+  flash(); if (nNew) { $('gStage').className = 'g-stage gold multi-on'; confetti(80); play('gacha'); } else $('gStage').className = 'g-stage blue multi-on';
+  toast(nNew ? `十連轉：${nNew} 位新角色！` : '十連轉：大家的技能都升級了');
+}
+async function doPull(ten) {
+  if (pulling) return;
+  const free = !ten && save.starter > 0, price = ten ? GACHA_PRICE * 10 : GACHA_PRICE;
+  if (!free && !spend(price)) { toast('遊戲幣不夠'); return; }
+  if (free) save.starter--;
+  pulling = true; unlock(); paintGacha(); gachaIdle();
+  try { if (ten) await pullTen(); else await pullOne(free); }
+  finally { pulling = false; paintGacha(); paintCoins(); syncGold(); }
+}
+$('pullB').addEventListener('click', () => doPull(false));
+$('pull10B').addEventListener('click', () => doPull(true));
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 // ---- 開局道具 ----
@@ -310,7 +355,7 @@ $('exitB').addEventListener('click', e => { if (embedded) { e.preventDefault(); 
 paintHome();
 ready.then(() => {
   paintHome();
-  if (save.starter > 0 && (!save.main || save.starter === STARTER_PULLS)) { $('reveal').hidden = true; $('machine').hidden = false; paintGacha(); open('gachaM'); toast(`歡迎！新手禮送你 ${save.starter} 次免費轉蛋`); }
+  if (save.starter > 0 && (!save.main || save.starter === STARTER_PULLS)) { gachaIdle(); paintGacha(); open('gachaM'); toast(`歡迎！新手禮送你 ${save.starter} 次免費轉蛋`); }
   else if (save.starter > 0) toast(`還有 ${save.starter} 次免費轉蛋`);
   syncGold(); loadRank();
 });

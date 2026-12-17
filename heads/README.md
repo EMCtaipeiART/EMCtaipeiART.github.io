@@ -48,3 +48,4 @@ https://emc-art.com/heads/ ・元宇宙右上「小遊戲」面板也有入口�
 - 泡泡 `drawBubble` 是立體玻璃球；大頭有光暈與「×5」徽章。
 - 時鐘泡泡 `size:'time'`：`TIME_BUBBLE_SEC=3`、`TIME_BONUS_MAX=15`（game.js），生成條件在 clearLink（連 9 顆以上 50%、每 10 連擊）；`this.extra` 記這局加了幾秒，hud 的 total 會加上去。
 - 防誤放大：index.html 開頭的腳本，`#play` 內非按鈕 touchstart preventDefault、多指擋、dblclick 擋；不要攔 touchend。
+- 轉蛋演出（main.js `pullOne`／`pullTen`）：結果等級 `TIER`（new→gold、skill→blue、refund→plain）只影響演出，不影響機率；機台與搖桿圖在 `heads/gacha/`。十連轉＝連續 10 次一般轉蛋（不保底）。
