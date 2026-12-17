@@ -197,7 +197,7 @@ function startGame(items) {
   $('skillFace').src = faceUrl(save.main);
   game?.destroy();
   game = new Game({ canvas: $('cv'), types, main: save.main, skillLv: o.skill, levels, faces: facesFor(types), items, sound: play,
-    onHud: hud, onEnd: end, onCutin: cutin });
+    onHud: hud, onEnd: end, onCutin: cutin, onCard: card });
   const guests = types.filter(t => !save.owned[t] && byId[t]);
   $('statusTip').textContent = guests.length ? `客串：${guests.join('、')}（收集到就能當主角）` : `盤面：${types.join('、')}`;
 }
@@ -217,7 +217,15 @@ function hud(s) {
   if (s.combo !== lastCombo) { cb.firstChild.textContent = s.combo >= 2 ? s.combo : ''; cb.classList.toggle('on', s.combo >= 2); cb.classList.remove('bump'); void cb.offsetWidth; cb.classList.add('bump'); lastCombo = s.combo; }
   $('shuffleB').disabled = !s.canShuffle;
   if (s.phase === 'play') $('statusTip').textContent = s.boost ? '分數加倍中！' : s.wild ? '任兩種頭都能連！' : s.frozen ? '時間停止中' : s.ready ? '技能好了，按左下大頭！' : `再消 ${Math.max(0, s.need - s.gauge)} 顆 ${save.main} 就能放技能`;
-  else $('statusTip').textContent = '下班結算中…';
+  else $('statusTip').textContent = s.phase === 'ready' ? '準備開工…' : '下班結算中…';
+  $('play').classList.toggle('danger', Boolean(s.danger));
+}
+/** 遊戲字卡：粗圓體大字從畫面中間彈出（kind 決定顏色與大小） */
+function card(text, kind) {
+  const el = $('card'); el.className = 'card'; void el.offsetWidth;
+  el.firstChild.textContent = text; el.className = `card on ${kind}`;
+  if (kind !== 'count' && kind !== 'ready') play('card');
+  clearTimeout(card.t); card.t = setTimeout(() => { el.className = 'card'; }, kind === 'ready' ? 1100 : kind === 'count' ? 800 : 1000);
 }
 function cutin(id, name) {
   const c = $('cutin'); $('cutFace').src = faceUrl(id); $('cutName').textContent = name;

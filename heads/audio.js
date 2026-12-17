@@ -29,6 +29,10 @@ export function play(name, n = 0) {
     case 'tap': tone(700, .06, 'triangle', .1); break;
     case 'gacha': [0, 7, 12, 19, 24].forEach((s, i) => tone(440 * 2 ** (s / 12), .22, 'triangle', .13, i * .09)); break;
     case 'tick': tone(1200, .04, 'square', .05); break;
+    case 'beat': tone(110, .16, 'sine', .4, 0, .55); tone(95, .2, 'sine', .3, .17, .55); break;
+    case 'warn': tone(880, .14, 'square', .09); tone(110, .2, 'sine', .4, 0, .5); break;
+    case 'go': [0, 7, 12].forEach((s, i) => tone(523 * 2 ** (s / 12), .16, 'square', .08, i * .05)); break;
+    case 'card': tone(660, .1, 'triangle', .12); tone(990, .14, 'triangle', .1, .06); break;
   }
 }
 export const unlock = () => ctx();
