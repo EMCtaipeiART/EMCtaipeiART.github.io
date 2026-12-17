@@ -1,0 +1,63 @@
+// 規則測試：node heads/test.mjs（不需要瀏覽器）。技能平衡模擬要開瀏覽器跑，做法寫在 README.md。
+import assert from 'node:assert/strict';
+import { CHARS, byId, GROUPS, SKILL_MAX, STARTER_PULLS, GACHA_PRICE, DUP_REFUND, skillText, gaugeOf, clearScore, linkMult, bubbleFor,
+  pull, applyPull, freshSave, readSave, boardTypes, addExp, expNeed, LEVEL_MAX, goldForScore, weekKey, rng, isGhost, SAVE_VERSION } from './logic.js';
+
+let n = 0; const t = (name, fn) => { fn(); n++; console.log('✓', name); };
+
+t('24 位角色、名字不重複、每位都有技能文字', () => {
+  assert.equal(CHARS.length, 24);
+  assert.equal(new Set(CHARS.map(c => c.id)).size, 24);
+  assert.equal(CHARS.filter(c => c.group === '寵物').length, 4);
+  for (const c of CHARS) {
+    assert.ok(GROUPS.includes(c.group), c.id);
+    for (let lv = 1; lv <= SKILL_MAX; lv++) { assert.ok(skillText(c.id, lv).length > 4, c.id); assert.ok(gaugeOf(c.id, lv) >= 5, c.id); }
+    assert.ok(gaugeOf(c.id, 6) <= gaugeOf(c.id, 1), `${c.id} 技能升級後量表不能變長`);
+  }
+});
+t('分數：連越長每顆越值錢', () => {
+  assert.equal(linkMult(3), 1);
+  assert.ok(clearScore(Array(10).fill(100), 10, 0, false) / 10 > clearScore(Array(3).fill(100), 3, 0, false) / 3);
+  assert.equal(clearScore([100, 100, 100], 3, 0, true), 900);
+  assert.equal(bubbleFor(6), ''); assert.equal(bubbleFor(7), 'small'); assert.equal(bubbleFor(10), 'big'); assert.equal(bubbleFor(13), 'star');
+});
+t('新手轉蛋：前 5 次一定是新角色', () => {
+  for (let seed = 1; seed < 50; seed++) {
+    const save = freshSave('Machi'), r = rng(seed);
+    for (let i = 0; i < STARTER_PULLS; i++) assert.equal(applyPull(save, pull(save.owned, r, true)).result, 'new');
+    assert.equal(Object.keys(save.owned).length, 1 + STARTER_PULLS);
+  }
+});
+t('重複的升技能，滿級退遊戲幣', () => {
+  const save = freshSave('Anna'), only = () => 0;   // 一直抽到第一位（Machi）
+  applyPull(save, pull(save.owned, only));
+  for (let i = 1; i < SKILL_MAX; i++) assert.equal(applyPull(save, pull(save.owned, only)).result, 'skill');
+  assert.equal(save.owned.Machi.skill, SKILL_MAX);
+  const coins = save.coins; assert.equal(applyPull(save, pull(save.owned, only)).result, 'refund'); assert.equal(save.coins, coins + DUP_REFUND);
+});
+t('訪客沒有角色，本人一開始就有自己', () => {
+  assert.equal(freshSave('').main, ''); assert.equal(freshSave('廖秦葦').main, '廖秦葦');
+  assert.equal(freshSave('坂本龍喵').main, '坂本龍喵', 'freshSave 本身不擋，身分判斷在 main.js 只認同事');
+});
+t('盤面 5 種：沒收集滿時請沒收集到的同事客串，不放透明人', () => {
+  const save = freshSave('Machi'), types = boardTypes(save, rng(3));
+  assert.equal(types.length, 5); assert.equal(types[0], 'Machi'); assert.equal(new Set(types).size, 5);
+  assert.ok(types.every(id => byId[id] && !isGhost(id)));
+  assert.equal(boardTypes(save, rng(3), true).length, 4);
+});
+t('存檔：版本不符或壞掉就重來，數值會被夾住', () => {
+  assert.equal(readSave({ v: 0, coins: 999 }, 'Machi').coins, 0);
+  const s = readSave({ v: SAVE_VERSION, coins: -5, owned: { Machi: { lv: 999, exp: -1, skill: 99 }, 假人: { lv: 1 } }, main: '假人' }, 'Machi');
+  assert.equal(s.coins, 0); assert.equal(s.owned.Machi.lv, LEVEL_MAX); assert.equal(s.owned.Machi.skill, SKILL_MAX); assert.ok(!s.owned['假人']); assert.equal(s.main, 'Machi');
+});
+t('經驗與等級', () => {
+  assert.deepEqual(addExp(1, 0, expNeed(1)), { lv: 2, exp: 0, up: 1 });
+  assert.equal(addExp(LEVEL_MAX - 1, 0, 1e9).lv, LEVEL_MAX);
+});
+t('一局遊戲幣 50～400、週代號從週一開始', () => {
+  assert.equal(goldForScore(0), 50); assert.equal(goldForScore(1e9), 400); assert.equal(goldForScore(250000), 250);
+  assert.equal(weekKey(Date.UTC(2026, 11, 20, 15)), '2026-12-14');   // 台北 12/20（日）23:00 → 那週一 12/14
+  assert.equal(weekKey(Date.UTC(2026, 11, 20, 16)), '2026-12-21');   // 台北 12/21（一）00:00
+});
+assert.ok(GACHA_PRICE > 0);
+console.log(`全部 ${n} 項通過`);
