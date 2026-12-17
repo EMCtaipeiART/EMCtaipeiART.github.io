@@ -96,12 +96,12 @@ export class Game {
     const h = this.hit(p);
     if (!h) return;
     if (h.kind === 'bubble') { this.popBubble(h); return; }
-    this.chain = [h]; this.lastP = p; this.pointer = p; h.pop = .6; this.sound?.('pick', 0); navigator.vibrate?.(6);
+    this.chain = [h]; this.tip = h; this.lastP = p; this.pointer = p; h.pop = .6; this.sound?.('pick', 0); navigator.vibrate?.(6);
   }
-  canJoin(h) {
-    const last = this.chain[this.chain.length - 1];
+  /** end：要接在哪一端（預設尾端）；連線兩端都可以繼續加長 */
+  canJoin(h, end = this.chain[this.chain.length - 1]) {
     if (h.kind !== 'head' || this.chain.includes(h)) return false;
-    if (Math.hypot(h.x - last.x, h.y - last.y) > (h.r + last.r) * LINK_REACH) return false;
+    if (Math.hypot(h.x - end.x, h.y - end.y) > (h.r + end.r) * LINK_REACH) return false;
     if (this.clock < this.until.wild) {
       const set = new Set(this.chain.map(c => c.t)); set.add(h.t);
       return set.size <= this.wildTypes;
@@ -116,17 +116,20 @@ export class Game {
     this.lastP = p; this.pointer = p;
   }
   moveTo(p) {
-    const last = this.chain[this.chain.length - 1];
-    // 先找手指附近「能接上」的同種頭（判定圈放大），找不到才看手指正下方那顆（用來回拖取消）
-    let best = null, bd = 1e9;
+    // 找手指附近能接上的同種頭（判定圈放大）；尾端接不上就看頭端，所以往反方向拖也能繼續加長（Machi 要的）。
+    // 手指滑回連線上不會取消，放開時不滿 3 顆才不算。
+    const last = this.chain[this.chain.length - 1], first = this.chain[0];
+    let best = null, bd = 1e9, atHead = false;
     for (const h of this.heads) {
-      if (h.die || h.kind !== 'head' || h === last) continue;
+      if (h.die || h.kind !== 'head' || this.chain.includes(h)) continue;
       const d = Math.hypot(h.x - p.x, h.y - p.y);
-      if (d < h.r * 1.3 && d < bd && this.canJoin(h)) { bd = d; best = h; }
+      if (d >= h.r * 1.3 || d >= bd) continue;
+      if (this.canJoin(h, last)) { bd = d; best = h; atHead = false; }
+      else if (this.chain.length > 1 && this.canJoin(h, first)) { bd = d; best = h; atHead = true; }
     }
-    if (best) { this.chain.push(best); best.pop = .6; this.sound?.('pick', this.chain.length); navigator.vibrate?.(6); return; }
-    const h = this.hit(p, .85);
-    if (h && this.chain.length > 1 && h === this.chain[this.chain.length - 2]) { this.chain.pop(); this.sound?.('pick', this.chain.length); }
+    if (!best) return;
+    if (atHead) this.chain.unshift(best); else this.chain.push(best);
+    this.tip = best; best.pop = .6; this.sound?.('pick', this.chain.length); navigator.vibrate?.(6);
   }
   up() {
     this.lastP = null; this.pointer = null;
@@ -319,6 +322,13 @@ export class Game {
 
   // ---------- 洗牌（右下黃色鈕）：盤面上的頭互換種類、全部彈一下；不限次數，冷卻 1.5 秒 ----------
   canShuffle() { return this.phase === 'play' && !this.paused && !this.aim && this.clock >= this.until.cutin && this.clock >= (this.shuffleT || 0); }
+  /** 搖一搖：頭不換種類，只往上輕彈、轉一下，卡住時把頭鬆開；冷卻 0.6 秒 */
+  nudge() {
+    if (this.phase !== 'play' || this.paused || this.aim || this.clock < this.until.cutin || this.clock < (this.nudgeT || 0)) return false;
+    this.nudgeT = this.clock + .6; this.chain = [];
+    for (const h of this.liveHeads()) { h.vy -= 160 + this.rand() * 260; h.vx += (this.rand() - .5) * 340; h.w += (this.rand() - .5) * 10; }
+    this.shake = 5; return true;
+  }
   shuffle() {
     if (!this.canShuffle()) return false;
     this.shuffleT = this.clock + 1.5; this.chain = [];
@@ -494,7 +504,7 @@ export class Game {
     }
     // 連線
     if (this.chain.length && this.pointer) {   // 從最後一顆到手指的淡線，看得出正在拉
-      const l = this.chain[this.chain.length - 1]; g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 6; g.lineCap = 'round'; g.setLineDash([2, 12]);
+      const l = this.tip && this.chain.includes(this.tip) ? this.tip : this.chain[this.chain.length - 1]; g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 6; g.lineCap = 'round'; g.setLineDash([2, 12]);
       g.beginPath(); g.moveTo(l.x, l.y); g.lineTo(this.pointer.x, this.pointer.y); g.stroke(); g.setLineDash([]);
     }
     if (this.chain.length > 1) {
@@ -509,7 +519,7 @@ export class Game {
         const a = this.chain[i - 1], b = this.chain[i], f = (c * 2.2 + i * .37) % 1;
         g.fillStyle = '#fff'; g.beginPath(); g.arc(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, 4.5, 0, 6.29); g.fill();
       }
-      const last = this.chain[this.chain.length - 1], n = this.chain.reduce((a, h) => a + (h.big ? 5 : 1), 0);
+      const last = this.tip && this.chain.includes(this.tip) ? this.tip : this.chain[this.chain.length - 1], n = this.chain.reduce((a, h) => a + (h.big ? 5 : 1), 0);
       this.badge(g, last.x + last.r * .7, last.y - last.r * .8, String(n));
     }
     // 特效

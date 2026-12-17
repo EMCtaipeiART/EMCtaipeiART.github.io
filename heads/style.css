@@ -140,6 +140,10 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
 .skill-btn.ready{animation:wiggle 1s ease-in-out infinite;box-shadow:0 0 0 4px #ffd23f,0 0 22px #ffd23f}
 .skill-btn.ready .go-tag{transform:translateX(-50%) scale(1)}
 .skill-btn.ready .ring .fill{stroke:#ffd23f}
+.tools{display:flex;align-items:flex-end;gap:6px;flex:none}
+.tools .yb.round:not(.big){width:52px;height:52px}
+.tools .yb.round:not(.big) svg{width:22px;height:22px}
+.tools .yb small{font-size:10px}
 /* 技能特寫：畫面變暗、彩色光芒轉圈、大頭發光 */
 .cutin{position:fixed;inset:0;z-index:15;display:grid;place-items:center;pointer-events:none;background:radial-gradient(circle,#0000 0,#000a 70%),#0008;animation:fadeIO 1.1s ease both;overflow:hidden}
 .cutin .rays{position:absolute;left:50%;top:42%;width:150vmin;height:150vmin;margin:-75vmin 0 0 -75vmin;border-radius:50%;background:radial-gradient(circle,#fff8 0,#ffd23f55 22%,transparent 62%),repeating-conic-gradient(from 0deg,#ff7ab688 0 6deg,transparent 6deg 15deg,#ffd16688 15deg 21deg,transparent 21deg 30deg,#6fd3ff88 30deg 36deg,transparent 36deg 45deg);animation:rays 5s linear infinite;-webkit-mask:radial-gradient(circle,#000 18%,transparent 70%);mask:radial-gradient(circle,#000 18%,transparent 70%)}
@@ -287,6 +291,8 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
   .rank-list img{width:40px;height:40px}
   .me-face{width:64px;height:64px}
   .col-top{grid-template-columns:96px 1fr}
-  .col-face{width:96px;height:96px}
+  .col-face{width:96px;height:96px  .tools .yb.round:not(.big){width:46px;height:46px}
+  .tools .yb.round.big{width:60px;height:60px}
+}
 }
 @media (max-height:640px){.me-face{width:52px;height:52px}.rank-card{margin-top:8px}}
