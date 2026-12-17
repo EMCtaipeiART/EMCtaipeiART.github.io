@@ -1,6 +1,6 @@
 // 頭頭是道：畫面切換、存檔、轉蛋、商店、遊戲幣同步。
 import { CHARS, GROUPS, ITEMS, byId, GACHA_PRICE, STARTER_PULLS, DUP_REFUND, SKILL_MAX, LEVEL_MAX, skillText, gaugeOf, expNeed, addExp,
-  goldForScore, expForScore, pull, applyPull, freshSave, readSave, boardTypes, weekKey, rng } from './logic.js';
+  goldForScore, expForScore, pull, applyPull, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng } from './logic.js';
 import { Game } from './game.js?v=6';
 import { ready, facesFor, faceUrl } from './chars.js';
 import { play, setSound, unlock } from './audio.js';
@@ -32,17 +32,39 @@ function identify() {
     if (localStorage.getItem('designRequestEditorLoggedOut') !== '1' && get('designRequestEditorToken'))
       return match(get('designRequestEditorDisplayName')) || match(get('designRequestEditorUser'));
   } catch (e) {}
-  return '';
+  // 隔天元宇宙帶來的身分過期、或直接開網址時：沿用上次在這台裝置認出的人，存檔才不會變成訪客
+  try { return match(localStorage.getItem('headsLastMe')); } catch (e) { return ''; }
 }
 const me = identify();
+try { if (me) localStorage.setItem('headsLastMe', me); } catch (e) {}
 const SAVE_KEY = 'headsSave:' + (me || 'guest');
 
 // ---- 存檔 ----
 let save;
 try { save = readSave(JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'), me); } catch (e) { save = freshSave(me); }
+// 認領這台裝置上的訪客存檔（以前沒認出身分時玩的進度），合併後不會重複加
+if (me) try {
+  const g = JSON.parse(localStorage.getItem('headsSave:guest') || 'null');
+  if (g && g.v === save.v && Object.keys(g.owned || {}).length) { const c = save.coins; save = mergeSave(save, g, me); save.coins = Math.max(c, Number(g.coins) || 0); }
+} catch (e) {}
 if (save.week !== weekKey()) { save.week = weekKey(); save.weekBest = 0; }
-function persist() { save.at = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
-persist();
+let cloudT = 0;
+function persist() { save.at = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} clearTimeout(cloudT); cloudT = setTimeout(cloudSync, 1500); }
+// ---- 雲端存檔（登入的人）：角色收藏、等級、技能、免費轉蛋次數、最高分；伺服器只增不減，換裝置或清掉瀏覽器資料也找得回來 ----
+let cloudBusy = false;
+async function cloudSync() {
+  if (!online() || cloudBusy) return; cloudBusy = true;
+  try {
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, cache: 'no-store',
+      body: JSON.stringify({ action: 'headsSave', op: 'sync', save: cloudPart(save), token: GG.token() }) });
+    const j = await r.json();
+    if (j.ok && j.save) {
+      const before = JSON.stringify(cloudPart(save)), coins = save.coins, gold = save.gold;
+      save = mergeSave(save, j.save, me); save.coins = coins; if (gold) save.gold = gold;
+      if (JSON.stringify(cloudPart(save)) !== before) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} paintHome?.(); }
+    }
+  } catch (e) {} finally { cloudBusy = false; }
+}
 
 // ---- 遊戲幣：登入者的金幣＝跨遊戲錢包的鏡像（assets/game-gold.js），訪客只存本機 ----
 const GG = window.GameGold;
@@ -51,6 +73,7 @@ const wallet = GG && GG.wallet({ game: 'heads', getSave: () => save, send: GG.po
   onReply: r => { if (r.capped) toast('今天的遊戲幣已領滿，明天再來'); } });
 const syncGold = () => { if (online() && wallet) wallet.sync(); };
 if (GG) GG.absorb(save);
+persist();
 
 // ---- 小工具 ----
 let toastT = 0;

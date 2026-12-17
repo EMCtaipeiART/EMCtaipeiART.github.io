@@ -1,6 +1,6 @@
 // 規則測試：node heads/test.mjs（不需要瀏覽器）。技能平衡模擬要開瀏覽器跑，做法寫在 README.md。
 import assert from 'node:assert/strict';
-import { CHARS, byId, GROUPS, SKILL_MAX, STARTER_PULLS, GACHA_PRICE, DUP_REFUND, skillText, gaugeOf, clearScore, linkMult, bubbleFor,
+import { mergeSave, CHARS, byId, GROUPS, SKILL_MAX, STARTER_PULLS, GACHA_PRICE, DUP_REFUND, skillText, gaugeOf, clearScore, linkMult, bubbleFor,
   pull, applyPull, freshSave, readSave, boardTypes, addExp, expNeed, LEVEL_MAX, goldForScore, weekKey, rng, isGhost, SAVE_VERSION } from './logic.js';
 
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('✓', name); };
@@ -58,6 +58,15 @@ t('一局遊戲幣 50～400、週代號從週一開始', () => {
   assert.equal(goldForScore(0), 50); assert.equal(goldForScore(1e9), 400); assert.equal(goldForScore(250000), 250);
   assert.equal(weekKey(Date.UTC(2026, 11, 20, 15)), '2026-12-14');   // 台北 12/20（日）23:00 → 那週一 12/14
   assert.equal(weekKey(Date.UTC(2026, 11, 20, 16)), '2026-12-21');   // 台北 12/21（一）00:00
+});
+t('存檔合併只增不減（訪客存檔、雲端、另一台裝置）', () => {
+  const a = readSave({ v: SAVE_VERSION, coins: 100, owned: { Machi: { lv: 3, exp: 5, skill: 1 } }, main: 'Machi', starter: 0, best: 900, at: 100 }, 'Machi');
+  const b = { owned: { Machi: { lv: 1, exp: 0, skill: 4 }, Anna: { lv: 2, exp: 0, skill: 1 } }, main: 'Anna', starter: 5, best: 300, coins: 9999, at: 200 };
+  const m = mergeSave(a, b, 'Machi');
+  assert.deepEqual(Object.keys(m.owned).sort(), ['Anna', 'Machi']);
+  assert.deepEqual(m.owned.Machi, { lv: 3, exp: 5, skill: 4 });
+  assert.equal(m.starter, 0); assert.equal(m.best, 900); assert.equal(m.coins, 100); assert.equal(m.main, 'Anna');
+  assert.deepEqual(mergeSave(m, b, 'Machi').owned, m.owned);   // 重複合併不會變多
 });
 assert.ok(GACHA_PRICE > 0);
 console.log(`全部 ${n} 項通過`);

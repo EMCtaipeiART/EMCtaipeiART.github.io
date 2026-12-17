@@ -1,3 +1,4 @@
+import { cleanHeadsSave, mergeHeadsSave, type HeadsSave } from './heads-save';
 import { safeDesk, seatOf, padOf } from '../../office-merge/desk-items.js';
 import { badges, safeLayout } from '../../office-merge/gallery.js';
 import { codeGithubSource } from './code-github-source';
@@ -4108,6 +4109,19 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     return { ok: true, action, week, ranks: list.slice(0, 30).map((e, i) => ({ rank: i + 1, name: e.name, score: e.score, main: e.main })) } as ApiResult;
   }
 
+  /** 頭頭是道雲端存檔：登入的人送上本機進度，和雲端的只增不減地合併後回傳 */
+  private async headsSave(payload: ApiPayload): Promise<ApiResult> {
+    const action = 'headsSave';
+    const name = await this.minigameViewer(sessionToken(payload));
+    if (!name) return { ok: false, action, error: '請先登入前台帳號' } as ApiResult;
+    const key = 'heads-save:' + name;
+    const old = await this.ctx.storage.get<HeadsSave>(key);
+    if (text(payload.op) !== 'sync') return { ok: true, action, save: old || null } as ApiResult;
+    const merged = mergeHeadsSave(old, cleanHeadsSave(payload.save));
+    await this.ctx.storage.put(key, merged);
+    return { ok: true, action, save: merged } as ApiResult;
+  }
+
   async minigameViewer(token: string): Promise<string> {
     if (!token) return '';
     try {
@@ -6934,6 +6948,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       }
       if (action === 'gameGold') return await this.gameGold(payload);
       if (action === 'headsRank') return await this.headsRank(payload);
+      if (action === 'headsSave') return await this.headsSave(payload);
       if (action === 'mouseTossShop') return await this.mouseTossShop(payload);
       /* 辦公室丟鼠大賽戰績榜：所有人讀得到；只有登入帳號送得出戰績，名字取自登入身分。 */
       if (action === 'mouseTossRank') {

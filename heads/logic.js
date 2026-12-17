@@ -151,6 +151,31 @@ export function readSave(raw, me) {
   save.items = (Array.isArray(raw.items) ? raw.items : []).filter(id => ITEMS.some(i => i.id === id));
   return save;
 }
+/** 合併兩份存檔（同一人不同裝置／訪客存檔／雲端）：只增不減。角色取等級與技能較高的、免費轉蛋取剩較少的、
+ *  最高分與統計取大的；主角與音效跟著比較新的那份。遊戲幣不在這裡合併（雲端錢包管），回傳沿用 a 的 coins。 */
+export function mergeSave(a, b, me) {
+  if (!b || typeof b !== 'object') return a;
+  const B = readSave({ ...freshSave(me), ...b, v: SAVE_VERSION, coins: 0 }, me);
+  const out = { ...a, owned: { ...a.owned }, stats: { ...a.stats } };
+  for (const [id, o] of Object.entries(B.owned)) {
+    const m = out.owned[id];
+    if (!m) { out.owned[id] = { ...o }; continue; }
+    const hi = o.lv > m.lv || (o.lv === m.lv && o.exp > m.exp) ? o : m;
+    out.owned[id] = { lv: hi.lv, exp: hi.exp, skill: Math.max(m.skill, o.skill) };
+  }
+  out.starter = Math.min(a.starter, B.starter);
+  out.best = Math.max(a.best || 0, B.best || 0);
+  for (const k of Object.keys(out.stats)) out.stats[k] = Math.max(Number(out.stats[k]) || 0, Number(B.stats[k]) || 0);
+  if (B.week && B.week === a.week) out.weekBest = Math.max(a.weekBest || 0, B.weekBest || 0);
+  else if (B.week && B.week > (a.week || '')) { out.week = B.week; out.weekBest = B.weekBest || 0; }
+  const newer = (Number(B.at) || 0) > (Number(a.at) || 0);
+  if (newer && out.owned[B.main]) out.main = B.main;
+  if (newer) out.sound = B.sound;
+  if (!out.owned[out.main]) out.main = Object.keys(out.owned)[0] || '';
+  return out;
+}
+/** 上傳雲端的部分（不含遊戲幣與道具） */
+export const cloudPart = s => ({ owned: s.owned, main: s.main, starter: s.starter, best: s.best, week: s.week, weekBest: s.weekBest, stats: s.stats, sound: s.sound, at: s.at });
 const clampInt = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(Number(v)) || lo));
 
 /** 這週的代號（台北時間，週一開始），週紀錄用 */
