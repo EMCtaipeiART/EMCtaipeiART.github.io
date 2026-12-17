@@ -502,7 +502,7 @@ export class Game {
       g.beginPath(); this.chain.forEach((h, i) => i ? g.lineTo(h.x, h.y) : g.moveTo(h.x, h.y));
       g.shadowColor = 'rgba(255,255,255,1)'; g.shadowBlur = 24 * k;
       g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 18; g.stroke(); g.shadowBlur = 0;
-      g.strokeStyle = byId[this.chain[0].t]?.color || '#5fe08a'; g.lineWidth = 9; g.stroke();
+      g.strokeStyle = this.faces[this.chain[0].t]?.ring || byId[this.chain[0].t]?.color || '#5fe08a'; g.lineWidth = 9; g.stroke();
       g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 3; g.stroke();
       // 沿線流動的光點
       for (let i = 1; i < this.chain.length; i++) {
@@ -532,7 +532,7 @@ export class Game {
     const img = this.faces[h.t];
     g.save(); g.translate(h.x, h.y);
     g.rotate(h.a || 0);
-    const f = img?.plush ? 1.14 : 1;   // 玩偶圖不是正圓，畫大一點讓頭和頭貼在一起
+    const f = img?.ring ? 1.22 : img?.plush ? 1.14 : 1;   // 玩偶圖不是正圓，畫大一點讓頭和頭貼在一起
     if (img) g.drawImage(img, -rx * f, -ry * f, rx * 2 * f, ry * 2 * f);
     else { g.fillStyle = '#ddd'; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 6.29); g.fill(); }
     if (h.sticker) {
