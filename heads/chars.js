@@ -6,7 +6,7 @@ const CHAR_API = 'https://emc-ai-stage-classifier.machi-chen.workers.dev/api/pub
 const CACHE = 'plazaCloudChars';   // 和元宇宙、翻身記共用的人物清單快取
 const SIZE = 192;
 const faces = {}, raw = {}, plush = {};
-const PLUSH = id => `./plush/${encodeURIComponent(id)}.webp?v=1`;
+const PLUSH = id => `./plush/${encodeURIComponent(id)}.webp?v=2`;
 
 async function cloudList() {
   let j = null;
@@ -62,11 +62,27 @@ async function load(id, cloud) {
   faces[id] = bake(raw[id], c?.color || '#dfe6e2', Boolean(c?.img));
 }
 
+/** 遊戲盤面用：玩偶外圍加一圈該格的顏色描邊（Machi：有些頭太像，用不同顏色外框區分） */
+const RING = ['#ff4f8b', '#ffb020', '#2f9bff', '#2fcf6a', '#a35cff', '#ff7a2f'];
+function outlined(src, color) {
+  const c = document.createElement('canvas'); c.width = c.height = SIZE;
+  const g = c.getContext('2d'), m = document.createElement('canvas'); m.width = m.height = SIZE;
+  const mg = m.getContext('2d'), pad = 9, s = (SIZE - pad * 2) / SIZE;
+  // 描邊：把玩偶剪影往 16 個方向各推一點，填成純色
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; mg.drawImage(src, pad + Math.cos(a) * 7, pad + Math.sin(a) * 7, SIZE * s, SIZE * s); }
+  mg.globalCompositeOperation = 'source-in'; mg.fillStyle = color; mg.fillRect(0, 0, SIZE, SIZE);
+  g.drawImage(m, 0, 0);
+  g.drawImage(src, pad, pad, SIZE * s, SIZE * s);
+  c.plush = true; c.ring = color; return c;
+}
 export const ready = cloudList().then(cloud => Promise.all([...CHARS.map(c => c.id), GHOST].map(id => load(id, cloud))));
 /** 這局要用的圖：透明人可能有好幾種（透明人、透明人2…），都用同一張圖但外框顏色不同 */
 export function facesFor(types) {
   const out = {}, ghostColors = ['#d7e3dc', '#e3dccf', '#d7dbe8', '#e8d7df'];
-  types.forEach((t, i) => { out[t] = faces[t] || (plush[GHOST] ? bakePlush(plush[GHOST], `hue-rotate(${i * 70}deg) saturate(1.6)`) : bake(raw[GHOST], ghostColors[i % 4], false)); });
+  types.forEach((t, i) => {
+    const f = faces[t] || (plush[GHOST] ? bakePlush(plush[GHOST], `hue-rotate(${i * 70}deg) saturate(1.6)`) : bake(raw[GHOST], ghostColors[i % 4], false));
+    out[t] = f.plush ? outlined(f, RING[i % RING.length]) : f;
+  });
   return out;
 }
 export const face = id => faces[id];
