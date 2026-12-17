@@ -196,15 +196,30 @@ function startGame(items) {
   const levels = Object.fromEntries(Object.entries(save.owned).map(([id, v]) => [id, v.lv]));
   $('skillFace').src = faceUrl(save.main);
   game?.destroy();
+  rollReset();
   game = new Game({ canvas: $('cv'), types, main: save.main, skillLv: o.skill, levels, faces: facesFor(types), items, sound: play,
     onHud: hud, onEnd: end, onCutin: cutin, onCard: card });
   const guests = types.filter(t => !save.owned[t] && byId[t]);
   $('statusTip').textContent = guests.length ? `客串：${guests.join('、')}（收集到就能當主角）` : `盤面：${types.join('、')}`;
 }
 let lastCombo = 0;
+/** 分數與遊戲幣跑表：數字一路滾上去，跳分時跳出「+N」、分數框彈一下、金幣轉一圈 */
+const roll = { score: { el: 'scoreN', box: 'score-cap', shown: 0, to: 0 }, coin: { el: 'coinRun', box: 'coinPill', shown: 0, to: 0 } };
+function rollReset() { for (const k in roll) { roll[k].shown = roll[k].to = 0; $(roll[k].el).textContent = '0'; } $('scorePops').textContent = ''; }
+function rollTo(k, v) {
+  const r = roll[k]; if (v === r.to) return;
+  const d = v - r.to; r.to = v;
+  const box = k === 'score' ? $('scoreN').parentNode : $('coinPill'); box.classList.remove('bump'); void box.offsetWidth; box.classList.add('bump');
+  if (k === 'score' && d > 0) { const p = document.createElement('i'); p.textContent = '+' + fmt(d); if (d >= 3000) p.className = 'big'; $('scorePops').append(p); setTimeout(() => p.remove(), 900); }
+  if (!rollTo.on) { rollTo.on = true; requestAnimationFrame(rollStep); }
+}
+function rollStep() {
+  let busy = false;
+  for (const k in roll) { const r = roll[k]; if (r.shown === r.to) continue; const gap = r.to - r.shown; r.shown = Math.abs(gap) < 2 ? r.to : r.shown + Math.ceil(gap * .18); $(r.el).textContent = fmt(r.shown); busy = true; }
+  if (busy) requestAnimationFrame(rollStep); else rollTo.on = false;
+}
 function hud(s) {
-  if ($('scoreN').textContent !== fmt(s.score)) { $('scoreN').textContent = fmt(s.score); const c = $('scoreN').parentNode; c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
-  $('coinRun').textContent = fmt(goldForScore(s.score) + Math.min(300, Math.round(s.coins || 0)));
+  rollTo('score', s.score); rollTo('coin', goldForScore(s.score) + Math.min(300, Math.round(s.coins || 0)));
   const t = $('timer'); $('timerN').textContent = Math.ceil(s.time); $('timerFill').style.strokeDashoffset = 263.9 * (1 - Math.min(1, s.time / s.total));
   t.classList.toggle('low', s.time <= 10); t.classList.toggle('frozen', s.frozen);
   $('feverFill').style.width = `${Math.min(100, s.feverGauge / 120 * 100)}%`;
@@ -262,15 +277,23 @@ function end(r) {
   $('rLv').textContent = `Lv.${o.lv}`; $('rExp').style.width = '0';
   $('rUp').textContent = next.up ? `升級！Lv.${before} → Lv.${o.lv}` : `經驗 +${gain}`;
   $('rList').innerHTML = [['最長連線', r.longest], ['技能', r.skills + ' 次'], ['Fever', r.fevers + ' 次'], ['最高連擊', r.maxCombo]].map(([a, b]) => `<li><span>${a}</span><b>${b}</b></li>`).join('');
-  $('rCoin').textContent = fmt(gold);
-  $('resultM').hidden = false;
-  countUp($('rScore'), r.score);
+  $('rCoin').textContent = '0';
+  const sheet = $('resultM').firstElementChild; sheet.classList.remove('best', 'show'); void sheet.offsetWidth;
+  $('rBest').hidden = true; $('resultM').hidden = false; sheet.classList.add('show');
+  // 結算演出：分數跑表（滴滴聲）→ 新紀錄印章 → 遊戲幣跑表
+  countUp($('rScore'), r.score, 1500, true, () => {
+    const sc = $('rScore'); sc.classList.remove('land'); void sc.offsetWidth; sc.classList.add('land');
+    if (best) { $('rBest').hidden = false; sheet.classList.add('best'); }
+    countUp($('rCoin'), gold, 700, true, () => { const c = $('rCoinBox'); c.classList.remove('land'); void c.offsetWidth; c.classList.add('land'); play('go'); });
+  });
   setTimeout(() => { $('rExp').style.width = o.lv >= LEVEL_MAX ? '100%' : `${o.exp / expNeed(o.lv) * 100}%`; }, 300);
   if (best) play('gacha');
 }
-function countUp(el, to) {
-  const t0 = performance.now(), dur = 900;
-  const f = t => { const p = Math.min(1, (t - t0) / dur); el.textContent = fmt(to * (1 - (1 - p) ** 3)); if (p < 1) requestAnimationFrame(f); };
+function countUp(el, to, dur = 900, ticks = false, done) {
+  const t0 = performance.now(); let last = 0;
+  const f = t => { const p = Math.min(1, (t - t0) / dur); el.textContent = fmt(Math.round(to * (1 - (1 - p) ** 3)));
+    if (ticks && t - last > 70 && p < 1) { last = t; play('tick'); }
+    if (p < 1) requestAnimationFrame(f); else done?.(); };
   requestAnimationFrame(f);
 }
 function backHome() { $('resultM').hidden = true; $('play').hidden = true; $('home').hidden = false; paintHome(); }
