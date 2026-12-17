@@ -6245,6 +6245,20 @@ describe('頭頭是道每週排名', () => {
   });
 });
 
+describe('頭頭是道雲端存檔', () => {
+  it('needs a login and merges progress from two devices without losing anything', async () => {
+    expect(await api({ action: 'headsSave', op: 'sync', save: {} })).toMatchObject({ ok: false });
+    const admin = await login();
+    await api({ action: 'headsSave', op: 'sync', token: admin, save: { owned: { Machi: { lv: 3, exp: 10, skill: 1 }, Anna: { lv: 1, exp: 0, skill: 2 } }, main: 'Machi', starter: 2, best: 900, stats: { games: 4 }, at: 100 } });
+    const r = await api({ action: 'headsSave', op: 'sync', token: admin, save: { owned: { Machi: { lv: 1, exp: 0, skill: 3 }, 北泡泡: { lv: 1, exp: 0, skill: 1 } }, main: '北泡泡', starter: 5, best: 300, stats: { games: 1 }, at: 200 } }) as { save: { owned: Record<string, { lv: number; skill: number }>; starter: number; best: number; main: string; stats: { games: number } } };
+    expect(Object.keys(r.save.owned).sort()).toEqual(['Anna', 'Machi', '北泡泡'].sort());
+    expect(r.save.owned.Machi).toMatchObject({ lv: 3, skill: 3 });
+    expect(r.save).toMatchObject({ starter: 2, best: 900, main: '北泡泡' });
+    expect(r.save.stats.games).toBe(4);
+    expect(await api({ action: 'headsSave', op: 'get', token: admin })).toMatchObject({ ok: true, save: { best: 900 } });
+  });
+});
+
 describe('出氣擂台排行榜', () => {
   it('shows anonymous scores as 未登入使用者, keeps one best per signed-in user and mode, and validates scores', async () => {
     expect(await api({ action: 'ventArenaRanking' })).toMatchObject({ ok: true, items: [] });
