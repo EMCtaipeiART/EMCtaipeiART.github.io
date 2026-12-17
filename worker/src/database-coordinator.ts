@@ -4083,6 +4083,31 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     return { ok: !error, action, ...(error ? { error } : {}), stock: bag.stock, load: bag.load, balance: wallet.balance, prices: TOSS_PRICES, loadMax: TOSS_LOAD_MAX };
   }
 
+  /** 頭頭是道每週排名（台北時間週一起算）：所有人讀得到；送成績要登入（minigameViewer），每人每週只留最高分，存 DO storage。 */
+  private async headsRank(payload: ApiPayload): Promise<ApiResult> {
+    const action = 'headsRank';
+    const d = new Date(Date.now() + 8 * 3600_000), day = (d.getUTCDay() + 6) % 7;
+    const week = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - day)).toISOString().slice(0, 10);
+    const key = 'heads-rank:' + week;
+    let list = (await this.ctx.storage.get<Array<{ name: string; score: number; main: string; at: number }>>(key)) || [];
+    if (text(payload.op) === 'save') {
+      const name = await this.minigameViewer(sessionToken(payload));
+      if (!name) return { ok: false, action, error: '請先登入前台帳號' } as ApiResult;
+      const score = Math.floor(Number(payload.score));
+      if (!Number.isFinite(score) || score < 1 || score > 5_000_000) return { ok: false, action, error: '成績不正確' } as ApiResult;
+      const main = text(payload.main).slice(0, 12);
+      const i = list.findIndex(e => e.name === name);
+      if (i < 0) list.push({ name, score, main, at: Date.now() });
+      else if (score > list[i].score) list[i] = { name, score, main, at: Date.now() };
+      list = list.sort((a, b) => b.score - a.score).slice(0, 100);
+      await this.ctx.storage.put(key, list);
+      // 上上週以前的榜清掉，storage 不無限長
+      const old = new Date(Date.parse(week) - 14 * 86400_000).toISOString().slice(0, 10);
+      await this.ctx.storage.delete('heads-rank:' + old);
+    }
+    return { ok: true, action, week, ranks: list.slice(0, 30).map((e, i) => ({ rank: i + 1, name: e.name, score: e.score, main: e.main })) } as ApiResult;
+  }
+
   async minigameViewer(token: string): Promise<string> {
     if (!token) return '';
     try {
@@ -6908,6 +6933,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         return { ok: true, action, items: await this.ventArenaTop(), ...(gold ? { gold } : {}) };
       }
       if (action === 'gameGold') return await this.gameGold(payload);
+      if (action === 'headsRank') return await this.headsRank(payload);
       if (action === 'mouseTossShop') return await this.mouseTossShop(payload);
       /* 辦公室丟鼠大賽戰績榜：所有人讀得到；只有登入帳號送得出戰績，名字取自登入身分。 */
       if (action === 'mouseTossRank') {

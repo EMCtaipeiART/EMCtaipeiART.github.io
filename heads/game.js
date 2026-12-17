@@ -2,7 +2,8 @@
 import { GAME_SECONDS, MIN_LINK, FEVER_NEED, FEVER_SECONDS, COMBO_GAP, BUBBLE_R, byId, baseScore, clearScore, bubbleFor,
   skillVal, gaugeOf, isGhost, rng } from './logic.js';
 
-export const W = 400, H = 600;            // 世界座標（畫面依容器縮放）
+export const W = 400;
+export let H = 600;                       // 世界座標：寬固定 400，高依開局時外框比例 560～720（瘦長手機瓶子也跟著變高，不留空白）
 const COUNT = 46, GRAV = 2000, STEP = 1 / 120;
 const CENTER = { x: W / 2, y: H * 0.6 };
 const BIG_R = 54;
@@ -16,6 +17,9 @@ export class Game {
    */
   constructor(opts) {
     Object.assign(this, opts);
+    const fb = this.canvas.parentElement.getBoundingClientRect();
+    H = fb.width > 0 ? Math.round(Math.max(560, Math.min(720, W * (fb.height - 24) / (fb.width - 24)))) : 600;
+    CENTER.y = H * .6; this.count = Math.round(COUNT * H / 600);
     this.ctx = this.canvas.getContext('2d');
     this.rand = rng(opts.seed || (Date.now() >>> 0));
     this.heads = []; this.fx = []; this.texts = []; this.chain = []; this.uid = 1;
@@ -28,7 +32,7 @@ export class Game {
     this.pullType = ''; this.pullSet = null;
     this.aim = null; this.shake = 0; this.phase = 'play'; this.paused = false; this.spawnT = 0; this.endT = 0;
     this.scoreMult = this.items.includes('score') ? 1.1 : 1;
-    for (let i = 0; i < COUNT; i++) this.add(this.pick(), 30 + this.rand() * (W - 60), H - 40 - i * 13 - this.rand() * 10);
+    for (let i = 0; i < this.count; i++) this.add(this.pick(), 30 + this.rand() * (W - 60), H - 40 - i * 13 - this.rand() * 10);
     if (this.items.includes('bubble')) this.toBubble(this.heads[this.heads.length - 1], 'big');
     this.bind(); this.resize();
     this.last = performance.now(); this.acc = 0;
@@ -65,6 +69,11 @@ export class Game {
     removeEventListener('resize', this.onResize);
   }
   resize() {
+    // 畫布固定 2:3：依外框可用空間算出最大的 2:3 尺寸（CSS 的 aspect-ratio＋max-width 在窄螢幕會被拉長）
+    const box = this.canvas.parentElement.getBoundingClientRect(), cs = getComputedStyle(this.canvas.parentElement);
+    const bw = box.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), bh = box.height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const cw = Math.min(bw, bh * W / H);
+    this.canvas.style.width = cw + 'px'; this.canvas.style.height = cw * H / W + 'px';
     const r = this.canvas.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
     this.canvas.width = Math.max(1, Math.round(r.width * dpr)); this.canvas.height = Math.max(1, Math.round(r.height * dpr));
     this.k = this.canvas.width / W;
@@ -308,6 +317,18 @@ export class Game {
     return best;
   }
 
+  // ---------- 洗牌（右下黃色鈕）：盤面上的頭互換種類、全部彈一下；不限次數，冷卻 1.5 秒 ----------
+  canShuffle() { return this.phase === 'play' && !this.paused && !this.aim && this.clock >= this.until.cutin && this.clock >= (this.shuffleT || 0); }
+  shuffle() {
+    if (!this.canShuffle()) return false;
+    this.shuffleT = this.clock + 1.5; this.chain = [];
+    const list = this.liveHeads().filter(h => !h.big), types = list.map(h => h.t);
+    for (let i = types.length - 1; i > 0; i--) { const j = Math.floor(this.rand() * (i + 1)); [types[i], types[j]] = [types[j], types[i]]; }
+    list.forEach((h, i) => { h.t = types[i]; h.pop = 1; h.vy -= 350 + this.rand() * 350; h.vx += (this.rand() - .5) * 300; h.w += (this.rand() - .5) * 14; });
+    this.fx.push({ type: 'ring', x: CENTER.x, y: CENTER.y, r: 260, color: 'rgba(255,255,255,.8)', t: this.clock, life: .5 });
+    return true;
+  }
+
   // ---------- 迴圈 ----------
   frame(t) {
     if (this.phase === 'done') return;
@@ -340,7 +361,7 @@ export class Game {
     // 移除已消掉的、補新頭
     for (const h of this.heads) if (h.die && c >= h.die && !h.gone) { h.gone = c; this.burst(h); }
     this.heads = this.heads.filter(h => !h.gone || c - h.gone < 0);
-    const missing = COUNT - this.heads.filter(h => !h.die).length;
+    const missing = this.count - this.heads.filter(h => !h.die).length;
     this.spawnT -= dt;
     if (missing > 0 && this.spawnT <= 0) {
       const h = this.add(this.pick(), 40 + this.rand() * (W - 80), -40 - this.rand() * 40); this.spawnT = 0.035;
@@ -352,7 +373,7 @@ export class Game {
       if (h.die) continue;
       h.vy += GRAV * dt;
       if (pull && this.pullSet?.has(h.id)) { const dx = CENTER.x - h.x, dy = CENTER.y - h.y, d = Math.hypot(dx, dy) || 1; h.vx += dx / d * 5200 * dt; h.vy += dy / d * 5200 * dt - GRAV * dt * .8; }
-      h.vx *= .992; h.vy *= .992; h.w *= .985;
+      h.vx *= .992; h.vy *= .992; h.w *= .985; h.w -= h.a * 6 * dt; if (h.a > .8) { h.a = .8; h.w = Math.min(h.w, 0); } else if (h.a < -.8) { h.a = -.8; h.w = Math.max(h.w, 0); }   // 歪的頭會慢慢轉回來一點，不會整顆倒過來
       h.x += h.vx * dt; h.y += h.vy * dt; h.a += h.w * dt;
       if (h.pop) h.pop = Math.max(0, h.pop - dt * 3);
     }
@@ -427,7 +448,7 @@ export class Game {
   hud() {
     return { score: this.score, time: this.time, total: GAME_SECONDS + (this.items.includes('time') ? 5 : 0), gauge: this.gauge, need: this.need,
       fever: this.fever, feverGauge: this.feverGauge, combo: this.combo, ready: this.skillReady(), aim: this.aim ? { kind: this.aim.kind, taps: this.aim.taps } : null,
-      frozen: this.clock < this.until.freeze && this.phase === 'play', phase: this.phase, boost: this.clock < this.until.boost, wild: this.clock < this.until.wild };
+      frozen: this.clock < this.until.freeze && this.phase === 'play', coins: this.bonusCoins, canShuffle: this.canShuffle(), phase: this.phase, boost: this.clock < this.until.boost, wild: this.clock < this.until.wild };
   }
   finish() {
     if (this.phase === 'done') return;
@@ -464,7 +485,7 @@ export class Game {
       const sq = Math.max(-.12, Math.min(.12, h.vy / 3500));
       const rx = h.r * s * breathe * (1 + sq * .6), ry = h.r * s * breathe * (1 - sq);
       const same = linking && (h.t === linking || wild);
-      g.globalAlpha = linking && !inChain && !same ? .4 : 1;
+      g.globalAlpha = linking && !inChain && !same ? .55 : 1;
       if (inChain || h.big) { g.shadowColor = inChain ? 'rgba(255,255,255,.95)' : 'rgba(255,210,80,.9)'; g.shadowBlur = (inChain ? 22 : 16) * k; }
       else if (same) { g.shadowColor = 'rgba(255,255,255,.6)'; g.shadowBlur = 10 * k; }
       if (h.kind === 'bubble') this.drawBubble(g, h, rx, c);
