@@ -5466,7 +5466,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         {k:'exp',t:'設計部遠征隊',u:'expedition/'}/* 2026-11-13 */
       ];
       function gameUrl(g){if(g.k==='merge')return mergeUrl();let n='';try{n=String(viewerPayload().name||'')}catch(err){}return g.u+(n?'?me='+encodeURIComponent(n):'')}
-      function gamesMenuHtml(){return `<div class="as-games${S.gamesOpen?' open':''}"><button type="button" class="as-merge as-games-btn" data-as="games" aria-haspopup="true" aria-expanded="${S.gamesOpen?'true':'false'}">小遊戲<i class="as-caret" aria-hidden="true"></i></button>${S.gamesOpen?`<div class="as-games-menu" role="menu">${AS_GAMES.map(g=>`<a role="menuitem" class="as-game${g.k==='merge'?' is-merge':''}" data-as-game="${g.k}" href="${esc(gameUrl(g))}" target="_blank" rel="noopener">${esc(g.t)}</a>`).join('')}</div>`:''}</div>`}
+      function gamesMenuHtml(){return `<div class="as-games${S.gamesOpen?' open':''}"><button type="button" class="as-merge as-games-btn" data-as="games" aria-haspopup="true" aria-expanded="${S.gamesOpen?'true':'false'}">小遊戲<i class="as-caret" aria-hidden="true"></i></button>${S.gamesOpen?`<div class="as-games-menu" role="menu">${AS_GAMES.map(g=>`<a role="menuitem" class="as-game${g.k==='merge'?' is-merge':g.k==='heads'?' is-heads':''}" data-as-game="${g.k}" href="${esc(gameUrl(g))}" target="_blank" rel="noopener">${esc(g.t)}</a>`).join('')}</div>`:''}</div>`}
       function render(){
         if(!loggedIn()||!assistantOn()){const el=document.getElementById('asHelper');if(el)el.remove();const h=document.getElementById('asHello');if(h)h.remove();S.fabShown=false;return}
         applyPick();

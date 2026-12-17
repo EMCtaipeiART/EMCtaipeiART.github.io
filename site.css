@@ -1965,4 +1965,7 @@ html[data-theme="dark"] .dr-cls-thumb{background:#26302c;border-color:#2c3431}
     .as-game.is-merge::before{content:"";width:18px;height:18px;background:url(office-merge/items/s7.png) center/contain no-repeat}
     html[data-theme="dark"] .as-games-menu{background:#1d2321;box-shadow:0 12px 30px rgba(0,0,0,.5)}
     html[data-theme="dark"] .as-game.is-merge{color:#ffbd4f}
+    .as-game.is-heads{display:flex;align-items:center;gap:6px;color:#e0478c}
+    .as-game.is-heads::before{content:"";width:18px;height:18px;background:url(heads/plush/%E5%8C%97%E6%B3%A1%E6%B3%A1.webp) center/contain no-repeat}
+    html[data-theme="dark"] .as-game.is-heads{color:#ff8fc0}
     @keyframes asGamesIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
