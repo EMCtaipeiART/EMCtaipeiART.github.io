@@ -2,10 +2,13 @@
 import { GAME_SECONDS, MIN_LINK, FEVER_NEED, FEVER_SECONDS, COMBO_GAP, BUBBLE_R, byId, baseScore, clearScore, bubbleFor,
   skillVal, gaugeOf, isGhost, rng } from './logic.js';
 
-export const W = 400, H = 600;            // 世界座標（畫面依容器縮放）
+export const W = 400;
+export let H = 600;                       // 世界座標：寬固定 400，高依開局時外框比例 560～720（瘦長手機瓶子也跟著變高，不留空白）
 const COUNT = 46, GRAV = 2000, STEP = 1 / 120;
 const CENTER = { x: W / 2, y: H * 0.6 };
-const BIG_R = 60;
+const BIG_R = 54;
+const LINK_REACH = 1.62;          // 兩顆頭中心距離 ≤（半徑和）× 這個值就能連（原 1.32，Machi 嫌太難勾）
+const BIG_CHANCE = .05, BIG_MAX = 2;  // 補新頭時隨機掉下大頭（算 5 顆、分數 ×5）
 
 export class Game {
   /**
@@ -14,6 +17,9 @@ export class Game {
    */
   constructor(opts) {
     Object.assign(this, opts);
+    const fb = this.canvas.parentElement.getBoundingClientRect();
+    H = fb.width > 0 ? Math.round(Math.max(560, Math.min(720, W * (fb.height - 24) / (fb.width - 24)))) : 600;
+    CENTER.y = H * .6; this.count = Math.round(COUNT * H / 600);
     this.ctx = this.canvas.getContext('2d');
     this.rand = rng(opts.seed || (Date.now() >>> 0));
     this.heads = []; this.fx = []; this.texts = []; this.chain = []; this.uid = 1;
@@ -26,7 +32,7 @@ export class Game {
     this.pullType = ''; this.pullSet = null;
     this.aim = null; this.shake = 0; this.phase = 'play'; this.paused = false; this.spawnT = 0; this.endT = 0;
     this.scoreMult = this.items.includes('score') ? 1.1 : 1;
-    for (let i = 0; i < COUNT; i++) this.add(this.pick(), 30 + this.rand() * (W - 60), H - 40 - i * 13 - this.rand() * 10);
+    for (let i = 0; i < this.count; i++) this.add(this.pick(), 30 + this.rand() * (W - 60), H - 40 - i * 13 - this.rand() * 10);
     if (this.items.includes('bubble')) this.toBubble(this.heads[this.heads.length - 1], 'big');
     this.bind(); this.resize();
     this.last = performance.now(); this.acc = 0;
@@ -36,7 +42,7 @@ export class Game {
   // ---------- 物件 ----------
   pick() { return this.types[Math.floor(this.rand() * this.types.length)]; }
   add(t, x, y) {
-    const h = { id: this.uid++, t, x, y, vx: 0, vy: 0, r: 31 + this.rand() * 6, kind: 'head', big: false, sticker: 0, die: 0, pop: 0, wob: this.rand() * 6.28, born: this.clock };
+    const h = { id: this.uid++, t, x, y, vx: (this.rand() - .5) * 120, vy: 0, a: (this.rand() - .5) * 1.6, w: (this.rand() - .5) * 6, r: 30 + this.rand() * 8, kind: 'head', big: false, sticker: 0, die: 0, pop: 0, wob: this.rand() * 6.28, born: this.clock };
     this.heads.push(h); return h;
   }
   toBubble(h, size) { if (!h) return; h.kind = 'bubble'; h.size = size; h.r = size === 'star' ? 40 : size === 'big' ? 36 : 32; h.t = ''; h.sticker = 0; h.big = false; }
@@ -63,12 +69,23 @@ export class Game {
     removeEventListener('resize', this.onResize);
   }
   resize() {
+    // 畫布固定 2:3：依外框可用空間算出最大的 2:3 尺寸（CSS 的 aspect-ratio＋max-width 在窄螢幕會被拉長）
+    const box = this.canvas.parentElement.getBoundingClientRect(), cs = getComputedStyle(this.canvas.parentElement);
+    const bw = box.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), bh = box.height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const cw = Math.min(bw, bh * W / H);
+    this.canvas.style.width = cw + 'px'; this.canvas.style.height = cw * H / W + 'px';
     const r = this.canvas.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
     this.canvas.width = Math.max(1, Math.round(r.width * dpr)); this.canvas.height = Math.max(1, Math.round(r.height * dpr));
     this.k = this.canvas.width / W;
+    // 光影層（只在尺寸改變時畫一次）：上方打光、四周暗角
+    const L = this.light = document.createElement('canvas'); L.width = W; L.height = H; const g = L.getContext('2d');
+    let gr = g.createRadialGradient(W * .5, -H * .1, 20, W * .5, H * .1, H * .75);
+    gr.addColorStop(0, 'rgba(255,255,240,.32)'); gr.addColorStop(1, 'rgba(255,255,240,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    gr = g.createRadialGradient(W / 2, H / 2, H * .35, W / 2, H / 2, H * .75);
+    gr.addColorStop(0, 'rgba(0,20,10,0)'); gr.addColorStop(1, 'rgba(0,20,10,.28)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
   }
   world(e) { const r = this.canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
-  hit(p, slack = 1.12) {
+  hit(p, slack = 1.2) {
     let best = null, bd = 1e9;
     for (const h of this.heads) { if (h.die) continue; const d = Math.hypot(h.x - p.x, h.y - p.y); if (d < h.r * slack && d < bd) { bd = d; best = h; } }
     return best;
@@ -79,12 +96,12 @@ export class Game {
     const h = this.hit(p);
     if (!h) return;
     if (h.kind === 'bubble') { this.popBubble(h); return; }
-    this.chain = [h]; this.sound?.('pick', 0);
+    this.chain = [h]; this.lastP = p; this.pointer = p; h.pop = .6; this.sound?.('pick', 0); navigator.vibrate?.(6);
   }
   canJoin(h) {
     const last = this.chain[this.chain.length - 1];
     if (h.kind !== 'head' || this.chain.includes(h)) return false;
-    if (Math.hypot(h.x - last.x, h.y - last.y) > (h.r + last.r) * 1.32) return false;
+    if (Math.hypot(h.x - last.x, h.y - last.y) > (h.r + last.r) * LINK_REACH) return false;
     if (this.clock < this.until.wild) {
       const set = new Set(this.chain.map(c => c.t)); set.add(h.t);
       return set.size <= this.wildTypes;
@@ -92,13 +109,27 @@ export class Game {
     return h.t === this.chain[0].t;
   }
   move(p) {
-    if (!this.chain.length || this.phase !== 'play') return;
-    const h = this.hit(p, 1.0);
-    if (!h) return;
-    if (this.chain.length > 1 && h === this.chain[this.chain.length - 2]) { this.chain.pop(); this.sound?.('pick', this.chain.length); return; }
-    if (this.canJoin(h)) { this.chain.push(h); this.sound?.('pick', this.chain.length); }
+    if (!this.chain.length || this.phase !== 'play') { this.lastP = p; return; }
+    // 手指滑很快時兩次事件之間會跳過頭：沿路每 8 單位取一個點檢查
+    const from = this.lastP || p, steps = Math.max(1, Math.ceil(Math.hypot(p.x - from.x, p.y - from.y) / 8));
+    for (let i = 1; i <= steps; i++) this.moveTo({ x: from.x + (p.x - from.x) * i / steps, y: from.y + (p.y - from.y) * i / steps });
+    this.lastP = p; this.pointer = p;
+  }
+  moveTo(p) {
+    const last = this.chain[this.chain.length - 1];
+    // 先找手指附近「能接上」的同種頭（判定圈放大），找不到才看手指正下方那顆（用來回拖取消）
+    let best = null, bd = 1e9;
+    for (const h of this.heads) {
+      if (h.die || h.kind !== 'head' || h === last) continue;
+      const d = Math.hypot(h.x - p.x, h.y - p.y);
+      if (d < h.r * 1.3 && d < bd && this.canJoin(h)) { bd = d; best = h; }
+    }
+    if (best) { this.chain.push(best); best.pop = .6; this.sound?.('pick', this.chain.length); navigator.vibrate?.(6); return; }
+    const h = this.hit(p, .85);
+    if (h && this.chain.length > 1 && h === this.chain[this.chain.length - 2]) { this.chain.pop(); this.sound?.('pick', this.chain.length); }
   }
   up() {
+    this.lastP = null; this.pointer = null;
     if (!this.chain.length) return;
     const chain = this.chain; this.chain = [];
     const n = chain.reduce((a, h) => a + (h.big ? 5 : 1), 0);
@@ -128,7 +159,9 @@ export class Game {
     const b = bubbleFor(n);
     if (b) setTimeout(() => { if (!this.alive()) return; const h = this.add('', end.x, end.y); this.toBubble(h, b); h.pop = 1; this.sound?.('bubble'); }, chain.length * 35 + 80);
     this.sound?.('clear', n);
-    if (n >= 10) this.shake = 8;
+    this.fx.push({ type: 'ring', x: end.x, y: end.y, r: 70 + n * 6, color: 'rgba(255,255,255,.95)', t: this.clock, life: .45 });
+    if (n >= 7) { this.hitstop = .09; this.flash = 1; this.fx.push({ type: 'ring', x: end.x, y: end.y, r: 160 + n * 8, color: byId[chain[0].t]?.color || '#ffd166', t: this.clock, life: .6 }); }
+    if (n >= 10) this.shake = 9;
   }
   /** 技能、泡泡消掉一批（不看連線長度，固定 1.2 倍） */
   clearSet(list, label = '') {
@@ -284,10 +317,23 @@ export class Game {
     return best;
   }
 
+  // ---------- 洗牌（右下黃色鈕）：盤面上的頭互換種類、全部彈一下；不限次數，冷卻 1.5 秒 ----------
+  canShuffle() { return this.phase === 'play' && !this.paused && !this.aim && this.clock >= this.until.cutin && this.clock >= (this.shuffleT || 0); }
+  shuffle() {
+    if (!this.canShuffle()) return false;
+    this.shuffleT = this.clock + 1.5; this.chain = [];
+    const list = this.liveHeads().filter(h => !h.big), types = list.map(h => h.t);
+    for (let i = types.length - 1; i > 0; i--) { const j = Math.floor(this.rand() * (i + 1)); [types[i], types[j]] = [types[j], types[i]]; }
+    list.forEach((h, i) => { h.t = types[i]; h.pop = 1; h.vy -= 350 + this.rand() * 350; h.vx += (this.rand() - .5) * 300; h.w += (this.rand() - .5) * 14; });
+    this.fx.push({ type: 'ring', x: CENTER.x, y: CENTER.y, r: 260, color: 'rgba(255,255,255,.8)', t: this.clock, life: .5 });
+    return true;
+  }
+
   // ---------- 迴圈 ----------
   frame(t) {
     if (this.phase === 'done') return;
-    const dt = Math.min(.05, (t - this.last) / 1000); this.last = t;
+    let dt = Math.min(.05, (t - this.last) / 1000); this.last = t;
+    if (this.hitstop > 0) { this.hitstop -= dt; dt *= .25; }   // 長連線消除時頓一下，打擊感
     if (!this.paused) { this.acc += dt; while (this.acc >= STEP) { this.step(STEP); this.acc -= STEP; } }
     this.draw();
     this.raf = requestAnimationFrame(tt => this.frame(tt));
@@ -315,17 +361,20 @@ export class Game {
     // 移除已消掉的、補新頭
     for (const h of this.heads) if (h.die && c >= h.die && !h.gone) { h.gone = c; this.burst(h); }
     this.heads = this.heads.filter(h => !h.gone || c - h.gone < 0);
-    const missing = COUNT - this.heads.filter(h => !h.die).length;
+    const missing = this.count - this.heads.filter(h => !h.die).length;
     this.spawnT -= dt;
-    if (missing > 0 && this.spawnT <= 0) { this.add(this.pick(), 40 + this.rand() * (W - 80), -40 - this.rand() * 40); this.spawnT = 0.035; }
+    if (missing > 0 && this.spawnT <= 0) {
+      const h = this.add(this.pick(), 40 + this.rand() * (W - 80), -40 - this.rand() * 40); this.spawnT = 0.035;
+      if (this.phase === 'play' && this.rand() < BIG_CHANCE && this.heads.filter(o => o.big && !o.die).length < BIG_MAX) { h.big = true; h.r = BIG_R; h.y -= 30; }
+    }
     // 物理
     const hs = this.heads, pull = c < this.until.pull;
     for (const h of hs) {
       if (h.die) continue;
       h.vy += GRAV * dt;
       if (pull && this.pullSet?.has(h.id)) { const dx = CENTER.x - h.x, dy = CENTER.y - h.y, d = Math.hypot(dx, dy) || 1; h.vx += dx / d * 5200 * dt; h.vy += dy / d * 5200 * dt - GRAV * dt * .8; }
-      h.vx *= .992; h.vy *= .992;
-      h.x += h.vx * dt; h.y += h.vy * dt;
+      h.vx *= .992; h.vy *= .992; h.w *= .985; h.w -= h.a * 6 * dt; if (h.a > .8) { h.a = .8; h.w = Math.min(h.w, 0); } else if (h.a < -.8) { h.a = -.8; h.w = Math.max(h.w, 0); }   // 歪的頭會慢慢轉回來一點，不會整顆倒過來
+      h.x += h.vx * dt; h.y += h.vy * dt; h.a += h.w * dt;
       if (h.pop) h.pop = Math.max(0, h.pop - dt * 3);
     }
     for (let it = 0; it < 3; it++) {
@@ -341,6 +390,8 @@ export class Game {
           a.x -= nx * over * wa * 2; a.y -= ny * over * wa * 2; b.x += nx * over * wb * 2; b.y += ny * over * wb * 2;
           const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
           if (rv < 0) { const imp = rv * 0.6; a.vx += nx * imp * wa; a.vy += ny * imp * wa; b.vx -= nx * imp * wb; b.vy -= ny * imp * wb; }
+          const tv = (b.vx - a.vx) * -ny + (b.vy - a.vy) * nx;   // 擦過時互相帶動旋轉
+          a.w += tv / a.r * .02; b.w -= tv / b.r * .02;
         }
         this.walls(a);
       }
@@ -353,12 +404,13 @@ export class Game {
       else if ((this.stuck = (this.stuck || 0) + .5) >= 1.5) { this.unstick(); this.stuck = 0; }
     }
     if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 30);
+    if (this.flash > 0) this.flash = Math.max(0, this.flash - dt * 5);
     this.fx = this.fx.filter(f => c - f.t < (f.life || .6));
     this.texts = this.texts.filter(s => c - s.t < 1.1);
     this.hudT = (this.hudT || 0) - dt;
     if (this.hudT <= 0) { this.hudT = 1 / 20; this.onHud?.(this.hud()); }
   }
-  neighbors(h, list) { return list.filter(o => o !== h && Math.hypot(o.x - h.x, o.y - h.y) <= (o.r + h.r) * 1.32); }
+  neighbors(h, list) { return list.filter(o => o !== h && Math.hypot(o.x - h.x, o.y - h.y) <= (o.r + h.r) * LINK_REACH); }
   hasMove() {
     const list = this.liveHeads().filter(h => h.y > 0);
     for (const h of list) {
@@ -379,7 +431,7 @@ export class Game {
     const R0 = 90;
     if (h.x < h.r) { h.x = h.r; if (h.vx < 0) h.vx *= -.2; }
     if (h.x > W - h.r) { h.x = W - h.r; if (h.vx > 0) h.vx *= -.2; }
-    if (h.y > H - h.r) { h.y = H - h.r; if (h.vy > 0) h.vy *= -.15; h.vx *= .96; }
+    if (h.y > H - h.r) { h.y = H - h.r; if (h.vy > 0) h.vy *= -.15; h.vx *= .96; h.w += (h.vx / h.r - h.w) * .1; }   // 在底部滾動
     for (const cx of [R0, W - R0]) {   // 瓶底兩個圓角
       if ((cx === R0 ? h.x < R0 : h.x > W - R0) && h.y > H - R0) {
         const dx = h.x - cx, dy = h.y - (H - R0), d = Math.hypot(dx, dy), lim = R0 - h.r;
@@ -390,12 +442,13 @@ export class Game {
   burst(h) {
     const color = h.kind === 'bubble' ? '#bfe9ff' : (byId[h.t]?.color || '#ffffff');
     for (let i = 0; i < 7; i++) { const a = this.rand() * 6.28, s = 120 + this.rand() * 220; this.fx.push({ type: 'dot', x: h.x, y: h.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 4 + this.rand() * 5, color, t: this.clock, life: .55 }); }
+    for (let i = 0; i < 3; i++) { const a = this.rand() * 6.28, s = 60 + this.rand() * 140; this.fx.push({ type: 'star', x: h.x, y: h.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 80, r: 7 + this.rand() * 6, rot: this.rand() * 6, t: this.clock, life: .7 }); }
     this.fx.push({ type: 'ghost', h: { ...h }, t: this.clock, life: .25 });
   }
   hud() {
     return { score: this.score, time: this.time, total: GAME_SECONDS + (this.items.includes('time') ? 5 : 0), gauge: this.gauge, need: this.need,
       fever: this.fever, feverGauge: this.feverGauge, combo: this.combo, ready: this.skillReady(), aim: this.aim ? { kind: this.aim.kind, taps: this.aim.taps } : null,
-      frozen: this.clock < this.until.freeze && this.phase === 'play', phase: this.phase, boost: this.clock < this.until.boost, wild: this.clock < this.until.wild };
+      frozen: this.clock < this.until.freeze && this.phase === 'play', coins: this.bonusCoins, canShuffle: this.canShuffle(), phase: this.phase, boost: this.clock < this.until.boost, wild: this.clock < this.until.wild };
   }
   finish() {
     if (this.phase === 'done') return;
@@ -414,6 +467,13 @@ export class Game {
     const linking = this.chain.length ? this.chain[0].t : '', wild = c < this.until.wild;
     // 頭
     const sorted = [...this.heads].sort((a, b) => (a.big - b.big));
+    // 接觸陰影（不跟著頭轉，固定在下方，讓頭有份量）
+    g.fillStyle = 'rgba(10,40,25,.22)';
+    for (const h of sorted) { if (h.gone || (h.die && c >= h.die)) continue; g.beginPath(); g.ellipse(h.x + h.r * .08, h.y + h.r * .62, h.r * .86, h.r * .42, 0, 0, 6.29); g.fill(); }
+    if (this.fever > 0) {   // Fever：盤面泛彩虹光
+      const hue = (c * 90) % 360, fg = g.createLinearGradient(0, 0, W, H);
+      fg.addColorStop(0, `hsla(${hue},90%,65%,.16)`); fg.addColorStop(1, `hsla(${(hue + 120) % 360},90%,65%,.16)`); g.fillStyle = fg; g.fillRect(-20, -20, W + 40, H + 40);
+    }
     for (const h of sorted) {
       if (h.gone) continue;
       let s = 1;
@@ -424,17 +484,31 @@ export class Game {
       const breathe = 1 + Math.sin(c * 2.2 + h.wob) * .015;
       const sq = Math.max(-.12, Math.min(.12, h.vy / 3500));
       const rx = h.r * s * breathe * (1 + sq * .6), ry = h.r * s * breathe * (1 - sq);
-      g.globalAlpha = linking && !inChain && !wild && h.t !== linking ? .45 : 1;
+      const same = linking && (h.t === linking || wild);
+      g.globalAlpha = linking && !inChain && !same ? .55 : 1;
+      if (inChain || h.big) { g.shadowColor = inChain ? 'rgba(255,255,255,.95)' : 'rgba(255,210,80,.9)'; g.shadowBlur = (inChain ? 22 : 16) * k; }
+      else if (same) { g.shadowColor = 'rgba(255,255,255,.6)'; g.shadowBlur = 10 * k; }
       if (h.kind === 'bubble') this.drawBubble(g, h, rx, c);
       else this.drawHead(g, h, rx, ry);
-      g.globalAlpha = 1;
+      g.shadowBlur = 0; g.globalAlpha = 1;
     }
     // 連線
+    if (this.chain.length && this.pointer) {   // 從最後一顆到手指的淡線，看得出正在拉
+      const l = this.chain[this.chain.length - 1]; g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 6; g.lineCap = 'round'; g.setLineDash([2, 12]);
+      g.beginPath(); g.moveTo(l.x, l.y); g.lineTo(this.pointer.x, this.pointer.y); g.stroke(); g.setLineDash([]);
+    }
     if (this.chain.length > 1) {
       g.lineCap = g.lineJoin = 'round';
       g.beginPath(); this.chain.forEach((h, i) => i ? g.lineTo(h.x, h.y) : g.moveTo(h.x, h.y));
-      g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 16; g.stroke();
-      g.strokeStyle = byId[this.chain[0].t]?.color || '#5fe08a'; g.lineWidth = 8; g.stroke();
+      g.shadowColor = 'rgba(255,255,255,1)'; g.shadowBlur = 24 * k;
+      g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 18; g.stroke(); g.shadowBlur = 0;
+      g.strokeStyle = byId[this.chain[0].t]?.color || '#5fe08a'; g.lineWidth = 9; g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 3; g.stroke();
+      // 沿線流動的光點
+      for (let i = 1; i < this.chain.length; i++) {
+        const a = this.chain[i - 1], b = this.chain[i], f = (c * 2.2 + i * .37) % 1;
+        g.fillStyle = '#fff'; g.beginPath(); g.arc(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, 4.5, 0, 6.29); g.fill();
+      }
       const last = this.chain[this.chain.length - 1], n = this.chain.reduce((a, h) => a + (h.big ? 5 : 1), 0);
       this.badge(g, last.x + last.r * .7, last.y - last.r * .8, String(n));
     }
@@ -451,12 +525,15 @@ export class Game {
     if (this.aim) {
       g.fillStyle = 'rgba(10,30,20,.18)'; g.fillRect(0, 0, W, H);
     }
+    g.drawImage(this.light, 0, 0);
+    if (this.flash > 0) { g.fillStyle = `rgba(255,255,255,${this.flash * .35})`; g.fillRect(-20, -20, W + 40, H + 40); }
   }
   drawHead(g, h, rx, ry) {
     const img = this.faces[h.t];
     g.save(); g.translate(h.x, h.y);
-    g.fillStyle = 'rgba(0,0,0,.12)'; g.beginPath(); g.ellipse(0, ry * .92, rx * .8, ry * .18, 0, 0, 6.29); g.fill();
-    if (img) g.drawImage(img, -rx, -ry, rx * 2, ry * 2);
+    g.rotate(h.a || 0);
+    const f = img?.plush ? 1.14 : 1;   // 玩偶圖不是正圓，畫大一點讓頭和頭貼在一起
+    if (img) g.drawImage(img, -rx * f, -ry * f, rx * 2 * f, ry * 2 * f);
     else { g.fillStyle = '#ddd'; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 6.29); g.fill(); }
     if (h.sticker) {
       g.rotate(.2); g.fillStyle = '#ffe066'; g.strokeStyle = '#c99a00'; g.lineWidth = 2;
@@ -491,6 +568,10 @@ export class Game {
     else if (f.type === 'band') { g.globalAlpha = .55 * (1 - p); g.fillStyle = f.color; g.fillRect(0, f.y - f.h / 2, W, f.h); }
     else if (f.type === 'cross') { g.globalAlpha = .55 * (1 - p); g.fillStyle = f.color; g.fillRect(0, f.y - f.w / 2, W, f.w); g.fillRect(f.x - f.w / 2, 0, f.w, H); }
     else if (f.type === 'x') { g.globalAlpha = .5 * (1 - p); g.strokeStyle = f.color; g.lineWidth = f.w * 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(CENTER.x - 500, CENTER.y - 500); g.lineTo(CENTER.x + 500, CENTER.y + 500); g.moveTo(CENTER.x + 500, CENTER.y - 500); g.lineTo(CENTER.x - 500, CENTER.y + 500); g.stroke(); }
+    else if (f.type === 'star') {
+      const tt = c - f.t; g.globalAlpha = 1 - p; g.translate(f.x + f.vx * tt, f.y + f.vy * tt + 260 * tt * tt); g.rotate(f.rot + tt * 6); g.fillStyle = '#fff6b0';
+      const r = f.r * (1 - p * .4); g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, rr = i % 2 ? r * .45 : r; g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } g.fill();
+    }
     else if (f.type === 'paw') {
       g.globalAlpha = 1 - p * p; g.translate(f.x, f.y - (1 - Math.min(1, p * 4)) * 200); g.fillStyle = '#ffcf8a'; g.strokeStyle = '#7a4a1a'; g.lineWidth = 5;
       const r = f.r * .55; g.beginPath(); g.ellipse(0, r * .25, r, r * .85, 0, 0, 6.29); g.fill(); g.stroke();

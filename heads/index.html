@@ -11,7 +11,7 @@ document.addEventListener('touchmove',function(e){if(e.touches.length>1&&e.cance
 <script>try{var t=localStorage.getItem('designRequestThemeV1');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <meta name="color-scheme" content="light dark">
 <title>頭頭是道｜辦公室大頭連連消</title>
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <div id="app">
@@ -19,23 +19,23 @@ document.addEventListener('touchmove',function(e){if(e.touches.length>1&&e.cance
   <section id="home" class="screen">
     <header class="bar">
       <a class="pill icon" id="exitB" href="../pixel-plaza/" aria-label="離開"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>
+      <h1 class="logo" aria-label="頭頭是道"><span>頭</span><span>頭</span><span>是</span><span>道</span></h1>
       <div class="coin pill" id="coinPill"><i class="coin-ico"></i><b id="coinN">0</b></div>
       <button class="pill icon" id="soundB" type="button" aria-label="音效"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10H4z"/><path class="wave" d="M16 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11"/></svg></button>
     </header>
-    <h1 class="logo" aria-label="頭頭是道"><span>頭</span><span>頭</span><span>是</span><span>道</span></h1>
-    <p class="tagline">連起同一張臉，連越長越好玩</p>
-    <div class="hero">
-      <div class="stage"><img id="heroFace" alt=""><i class="shadow"></i></div>
-      <div class="hero-card">
-        <div class="hero-name"><b id="heroName">—</b><small id="heroGroup"></small></div>
-        <div class="lv"><span id="heroLv">Lv.1</span><div class="meter"><i id="heroExp"></i></div></div>
-        <div class="skill-card"><div><b id="heroSkill">—</b><span class="sk-lv" id="heroSkillLv">技能 Lv.1</span></div><p id="heroSkillText"></p><small id="heroGauge"></small></div>
-      </div>
+    <div class="rank-card felt">
+      <div class="rank-head"><b>本週排名</b><small id="rankLeft"></small></div>
+      <ol class="rank-list" id="rankList"></ol>
     </div>
-    <div class="records"><span>最高分 <b id="bestN">0</b></span><span>本週 <b id="weekN">0</b></span></div>
+    <button class="me-strip" id="meStrip" type="button">
+      <span class="me-face"><img id="heroFace" alt=""></span>
+      <span class="me-info"><b id="heroName">—</b><span class="lv"><span id="heroLv">Lv.1</span><span class="meter"><i id="heroExp"></i></span></span>
+        <small><b id="heroSkill">—</b>・<span id="heroSkillLv">技能 Lv.1</span></small></span>
+      <span class="me-best"><small>最高分</small><b id="bestN">0</b><small>本週 <b id="weekN">0</b></small></span>
+    </button>
     <nav class="dock">
-      <button class="fat side" id="boxB" type="button"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="4"/><circle cx="16.5" cy="10.5" r="3"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M15 15.2c2.8-.4 5.4.9 6.5 4.8"/></svg>角色</button>
-      <button class="fat go" id="playB" type="button">開始</button>
+      <button class="fat side" id="boxB" type="button"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="4"/><circle cx="16.5" cy="10.5" r="3"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M15 15.2c2.8-.4 5.4.9 6.5 4.8"/></svg>收藏</button>
+      <button class="fat yb go" id="playB" type="button">開始遊戲</button>
       <button class="fat side" id="gachaB" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><circle cx="12" cy="12" r="2.4"/></svg>轉蛋<i class="dot" id="gachaDot" hidden></i></button>
     </nav>
     <p class="who" id="who"></p>
@@ -44,22 +44,23 @@ document.addEventListener('touchmove',function(e){if(e.touches.length>1&&e.cance
   <!-- 遊戲中 -->
   <section id="play" class="screen" hidden>
     <div class="hud">
-      <div class="hud-row">
-        <div class="score-box"><small>分數</small><b id="scoreN">0</b></div>
-        <div class="timer" id="timer"><i id="timerFill"></i><b id="timerN">60</b></div>
-        <button class="pill icon" id="pauseB" type="button" aria-label="暫停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
-      </div>
-      <div class="fever" id="feverBar"><i id="feverFill"></i><span>FEVER</span></div>
+      <div class="dial" id="timer"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" class="track"/><circle cx="50" cy="50" r="42" class="fill" id="timerFill"/></svg><b id="timerN">60</b></div>
+      <div class="score-cap"><b id="scoreN">0</b><span class="coin-mini"><i class="coin-ico"></i><b id="coinRun">0</b></span></div>
+      <button class="yb round" id="pauseB" type="button" aria-label="暫停"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
     </div>
-    <div class="board" id="board"><canvas id="cv"></canvas><div class="aim-tip" id="aimTip" hidden></div><div class="combo" id="comboN"></div></div>
+    <div class="board felt" id="board"><canvas id="cv"></canvas><div class="aim-tip" id="aimTip" hidden></div><div class="combo" id="comboN"><b></b><span>COMBO</span></div></div>
     <div class="play-foot">
-      <div class="status" id="statusTip"></div>
       <button class="skill-btn" id="skillB" type="button" aria-label="放技能">
         <svg viewBox="0 0 100 100" class="ring"><circle cx="50" cy="50" r="44" class="track"/><circle cx="50" cy="50" r="44" class="fill" id="skillRing"/></svg>
         <img id="skillFace" alt=""><span class="go-tag">技能！</span>
       </button>
+      <div class="mid">
+        <div class="fever" id="feverBar"><i id="feverFill"></i><span>FEVER</span></div>
+        <div class="status" id="statusTip"></div>
+      </div>
+      <button class="yb round big" id="shuffleB" type="button" aria-label="洗牌"><svg viewBox="0 0 24 24"><path d="M4 7h3c4 0 6 10 10 10h3M4 17h3c1.6 0 2.8-1.6 3.8-3.4M13.2 10.4C14.2 8.6 15.4 7 17 7h3M17 4l3 3-3 3M17 14l3 3-3 3"/></svg><small>洗牌</small></button>
     </div>
-    <div class="cutin" id="cutin" hidden><div class="cut-band"><img id="cutFace" alt=""><b id="cutName"></b></div></div>
+    <div class="cutin" id="cutin" hidden><i class="rays"></i><div class="cut-in"><img id="cutFace" alt=""><b id="cutName"></b></div></div>
   </section>
 
   <!-- 彈出視窗 -->
@@ -70,18 +71,20 @@ document.addEventListener('touchmove',function(e){if(e.touches.length>1&&e.cance
     <button class="fat go wide" id="goB" type="button">出發！</button>
   </div></div>
 
-  <div class="modal" id="boxM" hidden><div class="sheet pop tall">
+  <div class="modal" id="boxM" hidden><div class="sheet pop tall col">
     <button class="px-x" data-close type="button" aria-label="關閉"></button>
-    <h2>角色</h2><p class="dim" id="boxCount"></p>
+    <div class="col-top felt">
+      <div class="col-face"><img id="cFace" alt=""></div>
+      <div class="col-info">
+        <h2 id="cName"></h2>
+        <div class="lv"><span id="cLv"></span><div class="meter"><i id="cExp"></i></div></div>
+        <div class="sk"><b id="cSkill"></b><span class="pips" id="cPips"></span><span class="sk-lv" id="cSkillLv"></span></div>
+        <p id="cSkillText"></p><small class="gauge" id="cGauge"></small>
+      </div>
+      <button class="fat yb go" id="cMain" type="button">設為主角</button>
+    </div>
+    <p class="dim" id="boxCount"></p><p class="dim hint" id="cHint"></p>
     <div class="box" id="boxGrid"></div>
-  </div></div>
-
-  <div class="modal" id="charM" hidden><div class="sheet pop">
-    <button class="px-x" data-close type="button" aria-label="關閉"></button>
-    <div class="char-top"><img id="cFace" alt=""><div><h2 id="cName"></h2><small id="cGroup"></small><div class="lv"><span id="cLv"></span><div class="meter"><i id="cExp"></i></div></div></div></div>
-    <div class="skill-card"><div><b id="cSkill"></b><span class="sk-lv" id="cSkillLv"></span></div><p id="cSkillText"></p><small id="cGauge"></small></div>
-    <p class="dim" id="cHint"></p>
-    <button class="fat go wide" id="cMain" type="button">設為主角</button>
   </div></div>
 
   <div class="modal" id="gachaM" hidden><div class="sheet pop">
@@ -114,6 +117,6 @@ document.addEventListener('touchmove',function(e){if(e.touches.length>1&&e.cance
   <div class="toast" id="toast" role="status"></div>
 </div>
 <script src="../assets/game-gold.js?v=1"></script>
-<script type="module" src="main.js?v=1"></script>
+<script type="module" src="main.js?v=2"></script>
 </body>
 </html>

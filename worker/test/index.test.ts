@@ -6232,6 +6232,19 @@ describe('聖誕節場景開關', () => {
   });
 });
 
+describe('頭頭是道每週排名', () => {
+  it('anyone can read; saving needs a login, keeps one best per person and validates scores', async () => {
+    expect(await api({ action: 'headsRank' })).toMatchObject({ ok: true, ranks: [] });
+    expect(await api({ action: 'headsRank', op: 'save', score: 1000, main: 'Machi' })).toMatchObject({ ok: false });
+    const admin = await login();
+    await api({ action: 'headsRank', op: 'save', score: 5000, main: 'Machi', token: admin });
+    const r = await api({ action: 'headsRank', op: 'save', score: 3000, main: 'Anna', token: admin }) as { ranks: Array<{ score: number; main: string; rank: number }> };
+    expect(r.ranks).toHaveLength(1);
+    expect(r.ranks[0]).toMatchObject({ rank: 1, score: 5000, main: 'Machi' });
+    expect(await api({ action: 'headsRank', op: 'save', score: 9_999_999, token: admin })).toMatchObject({ ok: false });
+  });
+});
+
 describe('出氣擂台排行榜', () => {
   it('shows anonymous scores as 未登入使用者, keeps one best per signed-in user and mode, and validates scores', async () => {
     expect(await api({ action: 'ventArenaRanking' })).toMatchObject({ ok: true, items: [] });

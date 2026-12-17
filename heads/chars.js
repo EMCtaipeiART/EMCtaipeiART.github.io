@@ -1,11 +1,12 @@
-// 大頭圖：和元宇宙同一份「最新角色」（角色工坊發佈過的用雲端圖集，沒有的用 pixel-plaza/sprites-hd），
-// 寵物用小幫手頭像。每位烘成一張 192px 的圓形大頭（淺色底＋白邊＋角色色外框），遊戲每幀只貼圖。
+// 大頭圖：優先用 heads/plush/<id>.webp（Higgsfield 依每人最新造型做的絨毛玩偶大頭，透明底、已裁到外框）。
+// 沒有玩偶圖的（新同事）退回舊做法：雲端圖集或 pixel-plaza/sprites-hd 裁頭、烘成圓形大頭。遊戲每幀只貼圖。
 import { CHARS, GHOST, byId } from './logic.js';
 
 const CHAR_API = 'https://emc-ai-stage-classifier.machi-chen.workers.dev/api/public/characters';
 const CACHE = 'plazaCloudChars';   // 和元宇宙、翻身記共用的人物清單快取
 const SIZE = 192;
-const faces = {}, raw = {};
+const faces = {}, raw = {}, plush = {};
+const PLUSH = id => `./plush/${encodeURIComponent(id)}.webp?v=1`;
 
 async function cloudList() {
   let j = null;
@@ -44,8 +45,17 @@ export function shade(hex, f) {
   return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
 }
 
+/** 玩偶圖：等比縮進正方形，寬度約等於碰撞圓的直徑 ×1.12（看起來飽滿、頭跟頭會微微疊在一起） */
+function bakePlush(img, filter = '') {
+  const c = document.createElement('canvas'); c.width = c.height = SIZE;
+  const g = c.getContext('2d'), s = Math.min(SIZE / img.width, SIZE / img.height);
+  g.imageSmoothingQuality = 'high'; if (filter) g.filter = filter;
+  g.drawImage(img, (SIZE - img.width * s) / 2, (SIZE - img.height * s) / 2, img.width * s, img.height * s);
+  c.plush = true; return c;
+}
 async function load(id, cloud) {
   const c = byId[id];
+  try { plush[id] = await image(PLUSH(id)); faces[id] = bakePlush(plush[id]); return; } catch (e) {}
   const sources = c?.img ? [c.img] : [];
   if (!c?.img) { if (cloud[id]) sources.push(`${CHAR_API}/${encodeURIComponent(id)}/atlas-hd.png?v=${cloud[id]}`); sources.push(`../pixel-plaza/sprites-hd/${encodeURIComponent(id)}.webp`, `../pixel-plaza/sprites-hd/${encodeURIComponent(GHOST)}.webp`); }
   for (const src of sources) { try { raw[id] = await image(src); break; } catch (e) {} }
@@ -56,7 +66,7 @@ export const ready = cloudList().then(cloud => Promise.all([...CHARS.map(c => c.
 /** 這局要用的圖：透明人可能有好幾種（透明人、透明人2…），都用同一張圖但外框顏色不同 */
 export function facesFor(types) {
   const out = {}, ghostColors = ['#d7e3dc', '#e3dccf', '#d7dbe8', '#e8d7df'];
-  types.forEach((t, i) => { out[t] = faces[t] || bake(raw[GHOST], ghostColors[i % 4], false); });
+  types.forEach((t, i) => { out[t] = faces[t] || (plush[GHOST] ? bakePlush(plush[GHOST], `hue-rotate(${i * 70}deg) saturate(1.6)`) : bake(raw[GHOST], ghostColors[i % 4], false)); });
   return out;
 }
 export const face = id => faces[id];

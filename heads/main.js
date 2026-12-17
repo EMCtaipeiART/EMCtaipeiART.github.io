@@ -63,48 +63,76 @@ function spend(n) { if (save.coins < n) return false; save.coins -= n; persist()
 function paintCoins() { $('coinN').textContent = fmt(save.coins); }
 
 // ---- 首頁 ----
-function paintHero(id, img, name, group, lv, exp, skill, skillLv, text, gauge) {
-  const c = byId[id], o = save.owned[id] || { lv: 1, exp: 0, skill: 1 };
-  $(img).src = faceUrl(id); $(name).textContent = id; if (group) $(group).textContent = c.group;
-  $(lv).textContent = `Lv.${o.lv}`; $(exp).style.width = o.lv >= LEVEL_MAX ? '100%' : `${o.exp / expNeed(o.lv) * 100}%`;
-  $(skill).textContent = c.skill.name; $(skillLv).textContent = `技能 Lv.${o.skill}`;
-  $(text).textContent = skillText(id, o.skill);
-  $(gauge).textContent = `${c.skill.type}型・消 ${gaugeOf(id, o.skill)} 顆 ${id} 可放一次`;
-}
 function paintHome() {
   paintCoins();
   $('soundB').classList.toggle('off', !save.sound); setSound(save.sound);
   $('bestN').textContent = fmt(save.best); $('weekN').textContent = fmt(save.weekBest);
   $('gachaDot').hidden = !(save.starter > 0 || save.coins >= GACHA_PRICE);
-  const main = save.main;
+  const main = save.main, o = save.owned[main];
   $('playB').disabled = !main;
-  if (main) paintHero(main, 'heroFace', 'heroName', 'heroGroup', 'heroLv', 'heroExp', 'heroSkill', 'heroSkillLv', 'heroSkillText', 'heroGauge');
-  else { $('heroFace').src = faceUrl('透明人'); $('heroName').textContent = '還沒有角色'; $('heroGroup').textContent = ''; $('heroSkill').textContent = '先去轉蛋'; $('heroSkillText').textContent = `新手禮：免費轉蛋 ${save.starter} 次`; $('heroGauge').textContent = ''; $('heroLv').textContent = ''; }
+  $('heroFace').src = faceUrl(main || '透明人');
+  $('heroName').textContent = main || '還沒有角色';
+  $('heroLv').textContent = o ? `Lv.${o.lv}` : '';
+  $('heroExp').style.width = !o ? '0' : o.lv >= LEVEL_MAX ? '100%' : `${o.exp / expNeed(o.lv) * 100}%`;
+  $('heroSkill').textContent = main ? byId[main].skill.name : '先去轉蛋';
+  $('heroSkillLv').textContent = o ? `技能 Lv.${o.skill}` : `免費轉蛋 ${save.starter} 次`;
+  paintRank();
   $('who').textContent = me ? (online() ? `${me}・遊戲幣和其他小遊戲共用` : `${me}・登入設計需求系統後，遊戲幣才會存到雲端`) : '訪客模式：進度只存在這台裝置';
 }
-$('heroFace').addEventListener('click', () => { const i = $('heroFace'); i.classList.remove('boing'); void i.offsetWidth; i.classList.add('boing'); play('pick', 4); });
+$('meStrip').addEventListener('click', () => { if (!save.main) { $('gachaB').click(); return; } paintBox(save.main); open('boxM'); });
+
+// ---- 每週排名（Worker headsRank；所有人讀得到，登入的人送成績）----
+const API = 'https://machi-design-api.machi-chen.workers.dev/api';
+let ranks = null, rankAt = 0;
+async function loadRank(body = {}) {
+  if (local) return;
+  try {
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ action: 'headsRank', ...body }), cache: 'no-store' });
+    const j = await r.json(); if (j?.ok) { ranks = j.ranks || []; rankAt = Date.now(); paintRank(); }
+  } catch (e) {}
+}
+function paintRank() {
+  const d = new Date(Date.now() + 8 * 3600_000), left = 7 - (d.getUTCDay() + 6) % 7;
+  $('rankLeft').textContent = `剩 ${left} 天`;
+  let list = ranks ? ranks.slice() : [];
+  // 自己的本週成績（還沒上傳或本機預覽）也放進去比
+  if (me && save.weekBest > 0 && !list.some(r => r.name === me)) list.push({ name: me, score: save.weekBest, main: save.main });
+  if (me) list = list.map(r => r.name === me && save.weekBest > r.score ? { ...r, score: save.weekBest, main: save.main } : r);
+  list.sort((a, b) => b.score - a.score);
+  if (!list.length) { $('rankList').innerHTML = `<li class="rank-empty">${ranks || local ? '本週還沒有人上榜<br>玩一局搶第一！' : '讀取排名中…'}</li>`; return; }
+  $('rankList').innerHTML = list.slice(0, 30).map((r, i) => `<li class="${r.name === me ? 'me' : ''}" style="animation-delay:${i * 40}ms"><span class="no">${i + 1}</span><img src="${faceUrl(byId[r.main] ? r.main : byId[r.name] ? r.name : '透明人')}" alt=""><span class="nm"><b>${esc(r.name)}</b><small>${byId[r.main] ? '主角 ' + esc(r.main) : ''}</small></span><span class="sc">${fmt(r.score)}</span></li>`).join('');
+}
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 $('soundB').addEventListener('click', () => { save.sound = !save.sound; setSound(save.sound); persist(); paintHome(); play('tap'); });
 
-// ---- 角色 ----
-function paintBox() {
-  const owned = Object.keys(save.owned).length;
+// ---- 收藏：上方是選到的角色（大圖、等級、技能），下方是全部角色格子 ----
+let sel = '';
+function paintBox(pick) {
+  sel = pick || sel || save.main || CHARS[0].id;
+  const owned = Object.keys(save.owned).length, c = byId[sel], o = save.owned[sel];
   $('boxCount').textContent = `已收集 ${owned} / ${CHARS.length} 位・轉到重複的會升技能等級`;
-  $('boxGrid').innerHTML = GROUPS.map(g => `<section><h3>${g}</h3><div class="box-row">${CHARS.filter(c => c.group === g).map(c => {
+  $('cFace').src = faceUrl(sel); $('cFace').style.filter = o ? '' : 'brightness(0) opacity(.3)';
+  $('cName').textContent = o ? sel : '？？？';
+  $('cLv').textContent = o ? `Lv.${o.lv}` : 'Lv.-'; $('cExp').style.width = !o ? '0' : o.lv >= LEVEL_MAX ? '100%' : `${o.exp / expNeed(o.lv) * 100}%`;
+  const sk = o?.skill || 1;
+  $('cSkill').textContent = c.skill.name; $('cSkillLv').textContent = `技能 Lv.${sk}`;
+  $('cPips').innerHTML = Array.from({ length: SKILL_MAX }, (_, i) => `<i class="${i < sk && o ? 'on' : ''}"></i>`).join('');
+  $('cSkillText').textContent = skillText(sel, sk);
+  $('cGauge').textContent = `${c.skill.type}型・消 ${gaugeOf(sel, sk)} 顆可放一次`;
+  $('cHint').textContent = !o ? '還沒轉到這位，去轉蛋看看' : o.skill < SKILL_MAX ? `再轉到 ${SKILL_MAX - o.skill} 次可練滿技能` : '技能已練滿！';
+  $('cMain').disabled = !o || sel === save.main; $('cMain').textContent = sel === save.main ? '目前的主角' : o ? '設為主角' : '還沒收集到';
+  $('boxGrid').innerHTML = `<div class="box-row">${CHARS.map(c => {
     const o = save.owned[c.id];
-    return `<button class="cell${o ? '' : ' locked'}${c.id === save.main ? ' main' : ''}" data-id="${c.id}" type="button"><img src="${faceUrl(c.id)}" alt="">${o ? `<i class="sl">S${o.skill}</i>` : ''}<span>${o ? c.id : '？？？'}</span></button>`;
-  }).join('')}</div></section>`).join('');
+    return `<button class="cell${o ? '' : ' locked'}${c.id === save.main ? ' main' : ''}${c.id === sel ? ' sel' : ''}" data-id="${c.id}" type="button"><img src="${faceUrl(c.id)}" alt="">${o ? `<i class="sl">Lv${o.lv}</i>` : ''}<span>${o ? c.id : '？？？'}</span></button>`;
+  }).join('')}</div>`;
 }
-$('boxB').addEventListener('click', () => { paintBox(); open('boxM'); });
+$('boxB').addEventListener('click', () => { paintBox(save.main); open('boxM'); });
 $('boxGrid').addEventListener('click', e => {
   const b = e.target.closest('.cell'); if (!b) return;
-  const id = b.dataset.id, o = save.owned[id];
-  if (!o) { toast('還沒轉到這位，去轉蛋看看'); b.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-8deg)' }, { transform: 'rotate(8deg)' }, { transform: 'rotate(0)' }], { duration: 350 }); return; }
-  paintHero(id, 'cFace', 'cName', 'cGroup', 'cLv', 'cExp', 'cSkill', 'cSkillLv', 'cSkillText', 'cGauge');
-  $('cHint').textContent = o.skill < SKILL_MAX ? `再轉到 ${SKILL_MAX - o.skill} 次可練滿技能` : '技能已練滿！';
-  $('cMain').disabled = id === save.main; $('cMain').textContent = id === save.main ? '目前的主角' : '設為主角';
-  $('cMain').dataset.id = id; open('charM');
+  const top = $('boxGrid').scrollTop; paintBox(b.dataset.id); $('boxGrid').scrollTop = top; play('pick', 2);
+  const f = $('cFace'); f.style.animation = 'none'; void f.offsetWidth; f.style.animation = '';
 });
-$('cMain').addEventListener('click', () => { save.main = $('cMain').dataset.id; persist(); close('charM'); paintBox(); paintHome(); play('magic'); toast(`主角換成 ${save.main}`); });
+$('cMain').addEventListener('click', () => { save.main = sel; persist(); paintBox(); paintHome(); play('magic'); toast(`主角換成 ${save.main}`); });
 
 // ---- 轉蛋 ----
 const pullRand = rng((Date.now() ^ (Math.random() * 2 ** 32)) >>> 0);
@@ -175,8 +203,9 @@ function startGame(items) {
 }
 let lastCombo = 0;
 function hud(s) {
-  $('scoreN').textContent = fmt(s.score);
-  const t = $('timer'); $('timerN').textContent = Math.ceil(s.time); $('timerFill').style.width = `${Math.min(100, s.time / s.total * 100)}%`;
+  if ($('scoreN').textContent !== fmt(s.score)) { $('scoreN').textContent = fmt(s.score); const c = $('scoreN').parentNode; c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
+  $('coinRun').textContent = fmt(goldForScore(s.score) + Math.min(300, Math.round(s.coins || 0)));
+  const t = $('timer'); $('timerN').textContent = Math.ceil(s.time); $('timerFill').style.strokeDashoffset = 263.9 * (1 - Math.min(1, s.time / s.total));
   t.classList.toggle('low', s.time <= 10); t.classList.toggle('frozen', s.frozen);
   $('feverFill').style.width = `${Math.min(100, s.feverGauge / 120 * 100)}%`;
   $('feverBar').classList.toggle('on', s.fever > 0); $('board').classList.toggle('fever', s.fever > 0);
@@ -185,16 +214,18 @@ function hud(s) {
   const tip = $('aimTip');
   if (s.aim) { tip.hidden = false; tip.textContent = s.aim.kind === 'taps' ? `點盤面！還有 ${s.aim.taps} 次` : '點一下要消除的位置'; } else tip.hidden = true;
   const cb = $('comboN');
-  if (s.combo !== lastCombo) { cb.textContent = s.combo >= 2 ? `${s.combo} Combo` : ''; cb.classList.remove('bump'); void cb.offsetWidth; cb.classList.add('bump'); lastCombo = s.combo; }
-  if (s.phase === 'play') $('statusTip').textContent = s.boost ? '分數加倍中！' : s.wild ? '任兩種頭都能連！' : s.frozen ? '時間停止中' : s.ready ? '技能好了，按右邊大頭！' : `再消 ${Math.max(0, s.need - s.gauge)} 顆 ${save.main} 就能放技能`;
+  if (s.combo !== lastCombo) { cb.firstChild.textContent = s.combo >= 2 ? s.combo : ''; cb.classList.toggle('on', s.combo >= 2); cb.classList.remove('bump'); void cb.offsetWidth; cb.classList.add('bump'); lastCombo = s.combo; }
+  $('shuffleB').disabled = !s.canShuffle;
+  if (s.phase === 'play') $('statusTip').textContent = s.boost ? '分數加倍中！' : s.wild ? '任兩種頭都能連！' : s.frozen ? '時間停止中' : s.ready ? '技能好了，按左下大頭！' : `再消 ${Math.max(0, s.need - s.gauge)} 顆 ${save.main} 就能放技能`;
   else $('statusTip').textContent = '下班結算中…';
 }
 function cutin(id, name) {
   const c = $('cutin'); $('cutFace').src = faceUrl(id); $('cutName').textContent = name;
-  c.hidden = false; const band = c.firstElementChild; band.style.animation = 'none'; void band.offsetWidth; band.style.animation = '';
-  setTimeout(() => { c.hidden = true; }, 900);
+  c.hidden = true; void c.offsetWidth; c.hidden = false;
+  clearTimeout(cutin.t); cutin.t = setTimeout(() => { c.hidden = true; }, 1100);
 }
 $('skillB').addEventListener('click', () => { if (game?.useSkill()) play('skill'); });
+$('shuffleB').addEventListener('click', () => { if (game?.shuffle()) play('magic'); });
 addEventListener('keydown', e => {
   if ($('play').hidden || !game) return;
   if (e.code === 'Space') { e.preventDefault(); game.useSkill(); }
@@ -217,6 +248,7 @@ function end(r) {
   save.weekBest = Math.max(save.weekBest, r.score);
   const st = save.stats; st.games++; st.total += r.score; st.longest = Math.max(st.longest, r.longest); st.skills += r.skills; st.fevers += r.fevers;
   persist(); syncGold();
+  if (online()) loadRank({ op: 'save', score: r.score, main: save.main, token: GG.token() });
   $('rBest').hidden = !best; $('rMain').src = faceUrl(save.main); $('rMainName').textContent = save.main;
   $('rLv').textContent = `Lv.${o.lv}`; $('rExp').style.width = '0';
   $('rUp').textContent = next.up ? `升級！Lv.${before} → Lv.${o.lv}` : `經驗 +${gain}`;
@@ -248,7 +280,7 @@ ready.then(() => {
   paintHome();
   if (save.starter > 0 && (!save.main || save.starter === STARTER_PULLS)) { $('reveal').hidden = true; $('machine').hidden = false; paintGacha(); open('gachaM'); toast(`歡迎！新手禮送你 ${save.starter} 次免費轉蛋`); }
   else if (save.starter > 0) toast(`還有 ${save.starter} 次免費轉蛋`);
-  syncGold();
+  syncGold(); loadRank();
 });
 // 測試用：本機可以從主控台看狀態
 if (local) window.__heads = { get save() { return save; }, get game() { return game; } };
