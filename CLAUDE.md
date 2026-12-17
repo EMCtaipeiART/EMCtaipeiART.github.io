@@ -64,7 +64,7 @@
 - 本機 `EMC-ART-Pixel-Office/` 資料夾只是 2D 時期遺留的未追蹤殘檔（`dist/assets`、`cdn`、`source-history.bundle`），已不屬於 Git，別當成現行版本。
 
 ## 小遊戲色彩與手機規範（2026-11-13 使用者定的，之後新做的小遊戲都照這個）
-- 適用：`expedition/`、`deadline/`、`hoops3d/` 以及之後新增的小遊戲頁面。
+- 適用：`expedition/`、`deadline/`、`hoops3d/`、`heads/`（頭頭是道，2026-12-17）以及之後新增的小遊戲頁面。
 - **例外 `kart/`（辦公椅甩尾王，2026-12-08 使用者定的）**：不要綠底、不要黑框按鈕；改用白色圓角按鈕浮在場景上、一顆莓果粉主按鈕、深藍紫字，深色模式用深藍紫；首頁標題是粗圓體。
 - **例外 `fps/`（椅戰到底，2026-12-12 使用者定的）**：介面按鈕等 UI 參考辦公椅甩尾王，同一套白色圓角膠囊＋莓果粉主按鈕＋深藍紫字（樣式在 `fps/tps-kart.css`，疊在 `tps.css` 後面）。
 - **深淺模式跟網站左側「深色／淺色」按鈕**（localStorage `designRequestThemeV1`；`<head>` 先設 `data-theme`，並監聽 `storage`／`pixelOfficeTheme` 訊息；不要再做各遊戲自己的切換鈕）。

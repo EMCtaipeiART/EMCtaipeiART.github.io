@@ -1,0 +1,502 @@
+// 頭頭是道：一局的盤面、物理、連線、技能與畫面。規則數值在 logic.js。
+import { GAME_SECONDS, MIN_LINK, FEVER_NEED, FEVER_SECONDS, COMBO_GAP, BUBBLE_R, byId, baseScore, clearScore, bubbleFor,
+  skillVal, gaugeOf, isGhost, rng } from './logic.js';
+
+export const W = 400, H = 600;            // 世界座標（畫面依容器縮放）
+const COUNT = 46, GRAV = 2000, STEP = 1 / 120;
+const CENTER = { x: W / 2, y: H * 0.6 };
+const BIG_R = 60;
+
+export class Game {
+  /**
+   * opts：canvas, types（這局 5 種頭）, main, skillLv, levels（id→角色等級）, faces（id→烘好的圓頭 canvas）,
+   *       items（開局道具 id 陣列）, seed, sound（audio.js 的 play）, onHud(state), onEnd(result), onCutin(id, name)
+   */
+  constructor(opts) {
+    Object.assign(this, opts);
+    this.ctx = this.canvas.getContext('2d');
+    this.rand = rng(opts.seed || (Date.now() >>> 0));
+    this.heads = []; this.fx = []; this.texts = []; this.chain = []; this.uid = 1;
+    this.time = GAME_SECONDS + (this.items.includes('time') ? 5 : 0);
+    this.clock = 0; this.score = 0; this.combo = 0; this.lastClear = -9; this.maxCombo = 0;
+    this.fever = 0; this.feverGauge = 0; this.fevers = 0; this.gauge = 0; this.skills = 0; this.longest = 0; this.cleared = 0;
+    this.need = gaugeOf(this.main, this.skillLv);
+    this.until = { freeze: 0, wild: 0, combo: 0, boost: 0, coin: 0, pull: 0, cutin: 0 };
+    this.boostMult = 1; this.coinMult = 1; this.comboPer = 1; this.wildTypes = 2; this.expMult = 1; this.bonusCoins = 0;
+    this.pullType = ''; this.pullSet = null;
+    this.aim = null; this.shake = 0; this.phase = 'play'; this.paused = false; this.spawnT = 0; this.endT = 0;
+    this.scoreMult = this.items.includes('score') ? 1.1 : 1;
+    for (let i = 0; i < COUNT; i++) this.add(this.pick(), 30 + this.rand() * (W - 60), H - 40 - i * 13 - this.rand() * 10);
+    if (this.items.includes('bubble')) this.toBubble(this.heads[this.heads.length - 1], 'big');
+    this.bind(); this.resize();
+    this.last = performance.now(); this.acc = 0;
+    this.raf = requestAnimationFrame(t => this.frame(t));
+  }
+
+  // ---------- 物件 ----------
+  pick() { return this.types[Math.floor(this.rand() * this.types.length)]; }
+  add(t, x, y) {
+    const h = { id: this.uid++, t, x, y, vx: 0, vy: 0, r: 31 + this.rand() * 6, kind: 'head', big: false, sticker: 0, die: 0, pop: 0, wob: this.rand() * 6.28, born: this.clock };
+    this.heads.push(h); return h;
+  }
+  toBubble(h, size) { if (!h) return; h.kind = 'bubble'; h.size = size; h.r = size === 'star' ? 40 : size === 'big' ? 36 : 32; h.t = ''; h.sticker = 0; h.big = false; }
+  live() { return this.heads.filter(h => !h.die); }
+  liveHeads() { return this.heads.filter(h => !h.die && h.kind === 'head'); }
+  alive() { return this.phase !== 'done'; }
+
+  // ---------- 輸入 ----------
+  bind() {
+    const c = this.canvas;
+    this.onDown = e => { if (!e.isPrimary) return; c.setPointerCapture?.(e.pointerId); this.down(this.world(e)); e.preventDefault(); };
+    this.onMove = e => { if (!e.isPrimary) return; this.move(this.world(e)); e.preventDefault(); };
+    this.onUp = e => { if (!e.isPrimary) return; this.up(); };
+    this.onResize = () => this.resize();
+    c.addEventListener('pointerdown', this.onDown); c.addEventListener('pointermove', this.onMove);
+    c.addEventListener('pointerup', this.onUp); c.addEventListener('pointercancel', this.onUp);
+    addEventListener('resize', this.onResize);
+  }
+  destroy() {
+    cancelAnimationFrame(this.raf); this.phase = 'done';
+    const c = this.canvas;
+    c.removeEventListener('pointerdown', this.onDown); c.removeEventListener('pointermove', this.onMove);
+    c.removeEventListener('pointerup', this.onUp); c.removeEventListener('pointercancel', this.onUp);
+    removeEventListener('resize', this.onResize);
+  }
+  resize() {
+    const r = this.canvas.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+    this.canvas.width = Math.max(1, Math.round(r.width * dpr)); this.canvas.height = Math.max(1, Math.round(r.height * dpr));
+    this.k = this.canvas.width / W;
+  }
+  world(e) { const r = this.canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+  hit(p, slack = 1.12) {
+    let best = null, bd = 1e9;
+    for (const h of this.heads) { if (h.die) continue; const d = Math.hypot(h.x - p.x, h.y - p.y); if (d < h.r * slack && d < bd) { bd = d; best = h; } }
+    return best;
+  }
+  down(p) {
+    if (this.paused || this.phase !== 'play' || this.clock < this.until.cutin) return;
+    if (this.aim) { this.aimAt(p); return; }
+    const h = this.hit(p);
+    if (!h) return;
+    if (h.kind === 'bubble') { this.popBubble(h); return; }
+    this.chain = [h]; this.sound?.('pick', 0);
+  }
+  canJoin(h) {
+    const last = this.chain[this.chain.length - 1];
+    if (h.kind !== 'head' || this.chain.includes(h)) return false;
+    if (Math.hypot(h.x - last.x, h.y - last.y) > (h.r + last.r) * 1.32) return false;
+    if (this.clock < this.until.wild) {
+      const set = new Set(this.chain.map(c => c.t)); set.add(h.t);
+      return set.size <= this.wildTypes;
+    }
+    return h.t === this.chain[0].t;
+  }
+  move(p) {
+    if (!this.chain.length || this.phase !== 'play') return;
+    const h = this.hit(p, 1.0);
+    if (!h) return;
+    if (this.chain.length > 1 && h === this.chain[this.chain.length - 2]) { this.chain.pop(); this.sound?.('pick', this.chain.length); return; }
+    if (this.canJoin(h)) { this.chain.push(h); this.sound?.('pick', this.chain.length); }
+  }
+  up() {
+    if (!this.chain.length) return;
+    const chain = this.chain; this.chain = [];
+    const n = chain.reduce((a, h) => a + (h.big ? 5 : 1), 0);
+    if (n < MIN_LINK || this.phase !== 'play') return;
+    this.clearLink(chain, n);
+  }
+
+  // ---------- 消除與分數 ----------
+  bases(list) { return list.map(h => isGhost(h.t) || !h.t ? 100 : baseScore(this.levels[h.t] || 1) * (h.big ? 5 : 1)); }
+  bumpCombo() {
+    this.combo = this.clock - this.lastClear <= COMBO_GAP || this.clock < this.until.combo ? this.combo + 1 : 0;
+    this.lastClear = this.clock; this.maxCombo = Math.max(this.maxCombo, this.combo);
+  }
+  mult() { return this.scoreMult * (this.clock < this.until.boost ? this.boostMult : 1); }
+  clearLink(chain, n) {
+    this.bumpCombo();
+    const sticker = Math.max(1, ...chain.map(h => h.sticker || 1));
+    const pts = clearScore(this.bases(chain), n, this.combo, this.fever > 0, this.mult() * sticker, this.clock < this.until.combo ? this.comboPer : 1);
+    this.score += pts; this.longest = Math.max(this.longest, n);
+    const own = chain.filter(h => h.t === this.main).reduce((a, h) => a + (h.big ? 5 : 1), 0);
+    this.gauge = Math.min(this.need, this.gauge + own);
+    this.addFever(n);
+    if (this.clock < this.until.coin) this.bonusCoins += n * this.coinMult;
+    const end = chain[chain.length - 1];
+    chain.forEach((h, i) => this.kill(h, i * 0.035));
+    this.text(end.x, end.y - 20, (sticker > 1 ? `×${sticker} ` : '') + pts.toLocaleString('en-US'), n >= 7 ? 1.4 : 1);
+    const b = bubbleFor(n);
+    if (b) setTimeout(() => { if (!this.alive()) return; const h = this.add('', end.x, end.y); this.toBubble(h, b); h.pop = 1; this.sound?.('bubble'); }, chain.length * 35 + 80);
+    this.sound?.('clear', n);
+    if (n >= 10) this.shake = 8;
+  }
+  /** 技能、泡泡消掉一批（不看連線長度，固定 1.2 倍） */
+  clearSet(list, label = '') {
+    list = [...new Set(list)].filter(h => !h.die && h.kind === 'head');
+    if (!list.length) return 0;
+    const pts = Math.round(clearScore(this.bases(list), 3, this.combo, this.fever > 0, this.mult()) * 1.2);
+    this.score += pts; this.addFever(list.length);
+    if (this.clock < this.until.coin) this.bonusCoins += list.length * this.coinMult;
+    let cx = 0, cy = 0;
+    list.forEach((h, i) => { cx += h.x; cy += h.y; this.kill(h, Math.min(.5, i * 0.012)); });
+    this.text(cx / list.length, cy / list.length, (label ? label + ' ' : '') + pts.toLocaleString('en-US'), 1.3);
+    this.sound?.('clear', Math.min(12, list.length));
+    return pts;
+  }
+  addFever(n) {
+    if (this.fever > 0) return;
+    this.feverGauge += n;
+    if (this.feverGauge >= FEVER_NEED) this.startFever(0);
+  }
+  startFever(extra) {
+    this.feverGauge = 0; this.fever = FEVER_SECONDS + extra; this.fevers++;
+    this.until.freeze = Math.max(this.until.freeze, this.clock + 3);
+    this.text(W / 2, H * 0.35, 'FEVER！', 2.2, '#ff7ab6'); this.sound?.('fever'); this.shake = 6;
+  }
+  kill(h, delay = 0) {
+    h.die = this.clock + delay;
+    h.vx *= .2; h.vy *= .2;
+  }
+  popBubble(h) {
+    if (h.die) return;
+    const r = BUBBLE_R[h.size] || 62;
+    this.kill(h);
+    this.ring(h.x, h.y, r, '#bfe9ff');
+    const list = this.liveHeads().filter(o => Math.hypot(o.x - h.x, o.y - h.y) < r + o.r * .4);
+    this.clearSet(list, h.size === 'star' ? '★' : '');
+    this.sound?.('pop'); this.shake = h.size === 'small' ? 3 : 7;
+  }
+  text(x, y, s, size = 1, color = '#fff') { this.texts.push({ x, y, s, size, color, t: this.clock }); }
+  ring(x, y, r, color) { this.fx.push({ type: 'ring', x, y, r, color, t: this.clock }); }
+
+  // ---------- 技能 ----------
+  skillReady() { return this.gauge >= this.need && this.phase === 'play' && !this.aim && this.clock >= this.until.cutin; }
+  useSkill(force = false) {
+    if (!force && !this.skillReady()) return false;
+    this.gauge = 0; this.skills++; this.chain = [];
+    const c = byId[this.main], v = skillVal(this.main, this.skillLv);
+    this.until.cutin = this.clock + 0.8; this.until.freeze = Math.max(this.until.freeze, this.clock + 0.8);
+    this.onCutin?.(this.main, c.skill.name);
+    this.sound?.('skill');
+    setTimeout(() => { if (this.alive()) this.fire(c.skill.kind, v); }, 650);
+    return true;
+  }
+  randomHeads(n, filter = () => true) {
+    const list = this.liveHeads().filter(filter);
+    for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(this.rand() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+    return list.slice(0, n);
+  }
+  near(p, n, filter = () => true) { return this.liveHeads().filter(filter).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, n); }
+  circle(p, r) { return this.liveHeads().filter(h => Math.hypot(h.x - p.x, h.y - p.y) < r + h.r * .4); }
+  counts() { const m = {}; for (const h of this.liveHeads()) if (!h.big) m[h.t] = (m[h.t] || 0) + 1; return Object.entries(m).sort((a, b) => b[1] - a[1]); }
+  convert(list, t) { for (const h of list) { h.t = t; h.pop = 1; } this.sound?.('magic'); }
+  fire(kind, v) {
+    const main = this.main, flash = (x, y, r) => this.ring(x, y, r, byId[main].color);
+    switch (kind) {
+      case 'clearMost': {
+        const [first, second] = this.counts();
+        if (first) this.clearSet(this.liveHeads().filter(h => h.t === first[0] && !h.big), '拍板！');
+        if (second && v > 0) this.clearSet(this.liveHeads().filter(h => h.t === second[0] && !h.big).slice(0, Math.ceil(second[1] * v)));
+        this.shake = 8; break;
+      }
+      case 'coinRain': this.until.coin = this.clock + v.sec; this.coinMult = v.mult; this.clearSet(this.randomHeads(6)); this.text(W / 2, H * .3, '金幣雨！', 1.6, '#ffd166'); break;
+      case 'convert': this.convert(this.near(CENTER, v, h => h.t !== main && !h.big), main); flash(CENTER.x, CENTER.y, 120); break;
+      case 'rows': this.startAim(kind, v, 1); break;
+      case 'cross': this.startAim(kind, v, 1); break;
+      case 'taps': this.startAim(kind, v, v); break;
+      case 'timeBurst': this.time += v.sec; this.text(W / 2, H * .3, `+${v.sec} 秒`, 1.8, '#7be39a'); this.clearSet(this.circle(CENTER, v.r)); flash(CENTER.x, CENTER.y, v.r); break;
+      case 'freeze': this.until.freeze = Math.max(this.until.freeze, this.clock + v); this.text(W / 2, H * .3, '時間停止！', 1.6, '#9ad0ff'); break;
+      case 'bubbles': this.randomHeads(v).forEach((h, i) => { this.toBubble(h, v >= 7 && i === 0 ? 'star' : 'big'); h.pop = 1; }); this.sound?.('bubble'); break;
+      case 'gather': {
+        const [first] = this.counts(); if (!first) break;
+        this.pullType = first[0]; this.pullSet = new Set(this.near(CENTER, v, h => h.t === first[0]).map(h => h.id)); this.until.pull = this.clock + 1.1; break;
+      }
+      case 'wild': this.until.wild = this.clock + v; this.wildTypes = this.skillLv >= 6 ? 3 : 2; this.text(W / 2, H * .3, '跨部門串連！', 1.5, '#8fe3d0'); break;
+      case 'combo': this.until.combo = this.clock + v.sec; this.comboPer = v.add; this.clearSet(this.randomHeads(6)); this.text(W / 2, H * .3, '連擊不中斷！', 1.5, '#ffa8d8'); break;
+      case 'bigHead': this.randomHeads(v, h => !h.big).forEach(h => { h.t = main; h.big = true; h.r = BIG_R; h.pop = 1; }); this.sound?.('magic'); break;
+      case 'fever': if (v >= 1 || this.fever > 0) { if (this.fever > 0) this.fever += 2; else this.startFever(2); } else { this.feverGauge += v * FEVER_NEED; this.clearSet(this.randomHeads(6)); if (this.feverGauge >= FEVER_NEED) this.startFever(0); } break;
+      case 'scoreBoost': this.until.boost = this.clock + v.sec; this.boostMult = v.mult; this.clearSet(this.randomHeads(6)); this.text(W / 2, H * .3, `分數 ×${v.mult.toFixed(1)}`, 1.6, '#a0e0ff'); break;
+      case 'sort': this.sortBoard(v >= .5); break;
+      case 'stickers': this.randomHeads(v.n, h => !h.sticker).forEach(h => { h.sticker = v.mult; h.pop = 1; }); this.sound?.('magic'); break;
+      case 'random': this.clearSet(this.randomHeads(v), '影印！'); break;
+      case 'xclear': {
+        const w = v.w;
+        this.clearSet(this.liveHeads().filter(h => { const dx = h.x - CENTER.x, dy = h.y - CENTER.y; return Math.abs(dx - dy) / Math.SQRT2 < w || Math.abs(dx + dy) / Math.SQRT2 < w; }), '支援！');
+        if (v.sec) this.time += v.sec;
+        this.fx.push({ type: 'x', w, t: this.clock, color: byId[main].color }); break;
+      }
+      case 'exp': this.expMult = Math.max(this.expMult, v.mult); this.clearSet(this.randomHeads(v.n)); this.text(W / 2, H * .3, `經驗 ×${v.mult.toFixed(1)}`, 1.5, '#ffc6a0'); break;
+      case 'paw': this.fx.push({ type: 'paw', x: CENTER.x, y: CENTER.y, r: v, t: this.clock }); this.clearSet(this.circle(CENTER, v), '喵！'); this.shake = 10; break;
+      case 'bottom': this.clearSet(this.liveHeads().filter(h => h.y > H - v * 66), '伸懶腰～'); this.shake = 6; break;
+      case 'wag': for (const h of this.liveHeads()) { h.vx += (this.rand() - .5) * 900; h.vy -= 300 + this.rand() * 500; } this.convert(this.randomHeads(v, h => h.t !== main && !h.big), main); this.shake = 6; break;
+      case 'puff': {
+        const own = this.liveHeads().filter(h => h.t === main);
+        const hit = new Set(); own.forEach(h => { this.ring(h.x, h.y, v, '#ffffff'); this.circle(h, v).forEach(o => hit.add(o)); });
+        this.clearSet([...hit], '泡泡！'); this.shake = 8; break;
+      }
+    }
+  }
+  sortBoard(ownBottom) {
+    const list = this.liveHeads().filter(h => !h.big);
+    const counts = {}; list.forEach(h => { counts[h.t] = (counts[h.t] || 0) + 1; });
+    let order = [...list];
+    const types = Object.keys(counts);
+    if (ownBottom && counts[this.main]) {
+      order.sort((a, b) => b.y - a.y);
+      order.slice(0, counts[this.main]).forEach(h => { h.t = this.main; h.pop = 1; });
+      order = order.slice(counts[this.main]); types.splice(types.indexOf(this.main), 1);
+    }
+    order.sort((a, b) => a.x - b.x || a.y - b.y);
+    let i = 0;
+    for (const t of types) for (let k = 0; k < counts[t]; k++) { if (order[i]) { order[i].t = t; order[i].pop = 1; } i++; }
+    this.sound?.('magic');
+  }
+  startAim(kind, v, taps) {
+    this.aim = { kind, v, taps, until: this.clock + 3.2 };
+    this.until.freeze = Math.max(this.until.freeze, this.clock + 60);   // 瞄準時計時器停（瞄完再恢復）
+    this.onHud?.(this.hud());
+  }
+  aimAt(p) {
+    const a = this.aim; if (!a) return;
+    const main = byId[this.main];
+    if (a.kind === 'rows') {
+      const rows = a.v >= 2.5 ? 3 : a.v >= 1.6 ? 2 : 1, half = rows * 34;
+      this.fx.push({ type: 'band', y: p.y, h: half * 2, t: this.clock, color: main.color });
+      this.clearSet(this.liveHeads().filter(h => Math.abs(h.y - p.y) < half), '清點！');
+    } else if (a.kind === 'cross') {
+      const w = a.v / 2;
+      this.fx.push({ type: 'cross', x: p.x, y: p.y, w: a.v, t: this.clock, color: main.color });
+      this.clearSet(this.liveHeads().filter(h => Math.abs(h.x - p.x) < w || Math.abs(h.y - p.y) < w), '追蹤！');
+    } else {
+      this.ring(p.x, p.y, 66, main.color);
+      this.clearSet(this.circle(p, 62), '點名！');
+    }
+    if (--a.taps <= 0) { this.aim = null; this.until.freeze = this.clock + 0.3; }
+    else a.until = this.clock + 3.2;
+    this.onHud?.(this.hud());
+  }
+  bestAim() {
+    let best = { x: W / 2, y: H * .6 }, bn = -1;
+    for (let y = 80; y < H; y += 30) for (let x = 60; x < W; x += 70) {
+      const n = this.circle({ x, y }, 62).length; if (n > bn) { bn = n; best = { x, y }; }
+    }
+    if (this.aim?.kind === 'rows') { best.x = W / 2; }
+    return best;
+  }
+
+  // ---------- 迴圈 ----------
+  frame(t) {
+    if (this.phase === 'done') return;
+    const dt = Math.min(.05, (t - this.last) / 1000); this.last = t;
+    if (!this.paused) { this.acc += dt; while (this.acc >= STEP) { this.step(STEP); this.acc -= STEP; } }
+    this.draw();
+    this.raf = requestAnimationFrame(tt => this.frame(tt));
+  }
+  step(dt) {
+    this.clock += dt;
+    const c = this.clock;
+    // 計時
+    if (this.phase === 'play') {
+      if (this.aim && c > this.aim.until) this.aimAt(this.bestAim());
+      if (c >= this.until.freeze) this.time = Math.max(0, this.time - dt);
+      if (this.fever > 0) { this.fever = Math.max(0, this.fever - dt); }
+      if (this.time <= 0 && !this.aim) { this.phase = 'bonus'; this.chain = []; this.endT = c; this.text(W / 2, H * .4, '下班結算！', 2, '#ffd166'); this.sound?.('end'); }
+    } else if (this.phase === 'bonus') {
+      const bub = this.heads.find(h => h.kind === 'bubble' && !h.die);
+      if (c - this.endT > 1.2) {
+        if (bub) { this.popBubble(bub); this.endT = c - .9; }
+        else if (this.gauge >= this.need && !this.finalSkill) { this.finalSkill = true; this.phase = 'bonusSkill'; this.useSkill(true); this.endT = c; }
+        else if (c - this.endT > 1.6) this.finish();
+      }
+    } else if (this.phase === 'bonusSkill') {
+      if (this.aim && c > this.aim.until - 2.6) this.aimAt(this.bestAim());
+      if (c - this.endT > 2.4 && !this.aim) { this.phase = 'bonus'; this.endT = c; }
+    }
+    // 移除已消掉的、補新頭
+    for (const h of this.heads) if (h.die && c >= h.die && !h.gone) { h.gone = c; this.burst(h); }
+    this.heads = this.heads.filter(h => !h.gone || c - h.gone < 0);
+    const missing = COUNT - this.heads.filter(h => !h.die).length;
+    this.spawnT -= dt;
+    if (missing > 0 && this.spawnT <= 0) { this.add(this.pick(), 40 + this.rand() * (W - 80), -40 - this.rand() * 40); this.spawnT = 0.035; }
+    // 物理
+    const hs = this.heads, pull = c < this.until.pull;
+    for (const h of hs) {
+      if (h.die) continue;
+      h.vy += GRAV * dt;
+      if (pull && this.pullSet?.has(h.id)) { const dx = CENTER.x - h.x, dy = CENTER.y - h.y, d = Math.hypot(dx, dy) || 1; h.vx += dx / d * 5200 * dt; h.vy += dy / d * 5200 * dt - GRAV * dt * .8; }
+      h.vx *= .992; h.vy *= .992;
+      h.x += h.vx * dt; h.y += h.vy * dt;
+      if (h.pop) h.pop = Math.max(0, h.pop - dt * 3);
+    }
+    for (let it = 0; it < 3; it++) {
+      for (let i = 0; i < hs.length; i++) {
+        const a = hs[i]; if (a.die) continue;
+        for (let j = i + 1; j < hs.length; j++) {
+          const b = hs[j]; if (b.die) continue;
+          const dx = b.x - a.x, dy = b.y - a.y, rr = a.r + b.r;
+          if (dx > rr || dx < -rr || dy > rr || dy < -rr) continue;
+          const d2 = dx * dx + dy * dy; if (d2 >= rr * rr || d2 === 0) continue;
+          const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, over = (rr - d) / 2;
+          const wa = b.r * b.r / (a.r * a.r + b.r * b.r), wb = 1 - wa;
+          a.x -= nx * over * wa * 2; a.y -= ny * over * wa * 2; b.x += nx * over * wb * 2; b.y += ny * over * wb * 2;
+          const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+          if (rv < 0) { const imp = rv * 0.6; a.vx += nx * imp * wa; a.vy += ny * imp * wa; b.vx -= nx * imp * wb; b.vy -= ny * imp * wb; }
+        }
+        this.walls(a);
+      }
+    }
+    // 防卡死：連續 1.5 秒找不到能連 3 顆的組合，就把一顆頭旁邊的兩顆換成同一種
+    this.moveT = (this.moveT || 0) - dt;
+    if (this.moveT <= 0 && this.phase === 'play') {
+      this.moveT = .5;
+      if (this.hasMove()) this.stuck = 0;
+      else if ((this.stuck = (this.stuck || 0) + .5) >= 1.5) { this.unstick(); this.stuck = 0; }
+    }
+    if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 30);
+    this.fx = this.fx.filter(f => c - f.t < (f.life || .6));
+    this.texts = this.texts.filter(s => c - s.t < 1.1);
+    this.hudT = (this.hudT || 0) - dt;
+    if (this.hudT <= 0) { this.hudT = 1 / 20; this.onHud?.(this.hud()); }
+  }
+  neighbors(h, list) { return list.filter(o => o !== h && Math.hypot(o.x - h.x, o.y - h.y) <= (o.r + h.r) * 1.32); }
+  hasMove() {
+    const list = this.liveHeads().filter(h => h.y > 0);
+    for (const h of list) {
+      if (h.big) return true;
+      const same = this.neighbors(h, list).filter(o => o.t === h.t);
+      if (same.length >= 2) return true;
+      for (const o of same) if (this.neighbors(o, list).some(x => x !== h && x.t === h.t)) return true;
+    }
+    return false;
+  }
+  unstick() {
+    const list = this.liveHeads().filter(h => h.y > 40);
+    const h = list[Math.floor(this.rand() * list.length)]; if (!h) return;
+    const near = this.neighbors(h, list).filter(o => !o.big).slice(0, 2);
+    this.convert(near, h.t); h.pop = 1;
+  }
+  walls(h) {
+    const R0 = 90;
+    if (h.x < h.r) { h.x = h.r; if (h.vx < 0) h.vx *= -.2; }
+    if (h.x > W - h.r) { h.x = W - h.r; if (h.vx > 0) h.vx *= -.2; }
+    if (h.y > H - h.r) { h.y = H - h.r; if (h.vy > 0) h.vy *= -.15; h.vx *= .96; }
+    for (const cx of [R0, W - R0]) {   // 瓶底兩個圓角
+      if ((cx === R0 ? h.x < R0 : h.x > W - R0) && h.y > H - R0) {
+        const dx = h.x - cx, dy = h.y - (H - R0), d = Math.hypot(dx, dy), lim = R0 - h.r;
+        if (d > lim && lim > 0) { h.x = cx + dx / d * lim; h.y = H - R0 + dy / d * lim; const vn = (h.vx * dx + h.vy * dy) / d; if (vn > 0) { h.vx -= vn * dx / d * 1.2; h.vy -= vn * dy / d * 1.2; } }
+      }
+    }
+  }
+  burst(h) {
+    const color = h.kind === 'bubble' ? '#bfe9ff' : (byId[h.t]?.color || '#ffffff');
+    for (let i = 0; i < 7; i++) { const a = this.rand() * 6.28, s = 120 + this.rand() * 220; this.fx.push({ type: 'dot', x: h.x, y: h.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 4 + this.rand() * 5, color, t: this.clock, life: .55 }); }
+    this.fx.push({ type: 'ghost', h: { ...h }, t: this.clock, life: .25 });
+  }
+  hud() {
+    return { score: this.score, time: this.time, total: GAME_SECONDS + (this.items.includes('time') ? 5 : 0), gauge: this.gauge, need: this.need,
+      fever: this.fever, feverGauge: this.feverGauge, combo: this.combo, ready: this.skillReady(), aim: this.aim ? { kind: this.aim.kind, taps: this.aim.taps } : null,
+      frozen: this.clock < this.until.freeze && this.phase === 'play', phase: this.phase, boost: this.clock < this.until.boost, wild: this.clock < this.until.wild };
+  }
+  finish() {
+    if (this.phase === 'done') return;
+    this.phase = 'done'; cancelAnimationFrame(this.raf);
+    const score = Math.round(this.score);
+    this.onEnd?.({ score, longest: this.longest, skills: this.skills, fevers: this.fevers, maxCombo: this.maxCombo, bonusCoins: Math.min(300, Math.round(this.bonusCoins)), expMult: this.expMult });
+  }
+
+  // ---------- 繪圖 ----------
+  draw() {
+    const g = this.ctx, k = this.k, c = this.clock;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    const sx = this.shake ? (Math.random() - .5) * this.shake : 0, sy = this.shake ? (Math.random() - .5) * this.shake : 0;
+    g.setTransform(k, 0, 0, k, sx * k, sy * k);
+    // 連線中：同種的頭以外變暗
+    const linking = this.chain.length ? this.chain[0].t : '', wild = c < this.until.wild;
+    // 頭
+    const sorted = [...this.heads].sort((a, b) => (a.big - b.big));
+    for (const h of sorted) {
+      if (h.gone) continue;
+      let s = 1;
+      if (h.die) { const p = Math.max(0, c - h.die + .001); if (c < h.die) s = 1.15; else continue; void p; }
+      const inChain = this.chain.includes(h);
+      if (inChain) s *= 1.12 + Math.sin(c * 16 + h.id) * .03;
+      if (h.pop) s *= 1 + Math.sin(h.pop * Math.PI) * .25;
+      const breathe = 1 + Math.sin(c * 2.2 + h.wob) * .015;
+      const sq = Math.max(-.12, Math.min(.12, h.vy / 3500));
+      const rx = h.r * s * breathe * (1 + sq * .6), ry = h.r * s * breathe * (1 - sq);
+      g.globalAlpha = linking && !inChain && !wild && h.t !== linking ? .45 : 1;
+      if (h.kind === 'bubble') this.drawBubble(g, h, rx, c);
+      else this.drawHead(g, h, rx, ry);
+      g.globalAlpha = 1;
+    }
+    // 連線
+    if (this.chain.length > 1) {
+      g.lineCap = g.lineJoin = 'round';
+      g.beginPath(); this.chain.forEach((h, i) => i ? g.lineTo(h.x, h.y) : g.moveTo(h.x, h.y));
+      g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 16; g.stroke();
+      g.strokeStyle = byId[this.chain[0].t]?.color || '#5fe08a'; g.lineWidth = 8; g.stroke();
+      const last = this.chain[this.chain.length - 1], n = this.chain.reduce((a, h) => a + (h.big ? 5 : 1), 0);
+      this.badge(g, last.x + last.r * .7, last.y - last.r * .8, String(n));
+    }
+    // 特效
+    for (const f of this.fx) this.drawFx(g, f, c);
+    for (const s of this.texts) {
+      const p = (c - s.t) / 1.1, pop = p < .15 ? .6 + p / .15 * .5 : 1.1 - Math.min(.1, (p - .15));
+      g.save(); g.translate(s.x, s.y - p * 40); g.scale(pop * s.size, pop * s.size);
+      g.globalAlpha = p > .75 ? (1 - p) / .25 : 1;
+      g.font = '900 22px "Zen Maru Gothic","M PLUS Rounded 1c","Noto Sans TC",system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.lineWidth = 6; g.strokeStyle = 'rgba(20,40,30,.85)'; g.lineJoin = 'round'; g.strokeText(s.s, 0, 0);
+      g.fillStyle = s.color; g.fillText(s.s, 0, 0); g.restore();
+    }
+    if (this.aim) {
+      g.fillStyle = 'rgba(10,30,20,.18)'; g.fillRect(0, 0, W, H);
+    }
+  }
+  drawHead(g, h, rx, ry) {
+    const img = this.faces[h.t];
+    g.save(); g.translate(h.x, h.y);
+    g.fillStyle = 'rgba(0,0,0,.12)'; g.beginPath(); g.ellipse(0, ry * .92, rx * .8, ry * .18, 0, 0, 6.29); g.fill();
+    if (img) g.drawImage(img, -rx, -ry, rx * 2, ry * 2);
+    else { g.fillStyle = '#ddd'; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 6.29); g.fill(); }
+    if (h.sticker) {
+      g.rotate(.2); g.fillStyle = '#ffe066'; g.strokeStyle = '#c99a00'; g.lineWidth = 2;
+      const s = rx * .55; g.beginPath(); g.roundRect(rx * .25, -ry * .95, s, s, 4); g.fill(); g.stroke();
+      g.fillStyle = '#6b4a00'; g.font = `900 ${Math.round(s * .5)}px system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('×' + h.sticker, rx * .25 + s / 2, -ry * .95 + s / 2);
+    }
+    if (h.big) { g.strokeStyle = 'rgba(255,215,90,.9)'; g.lineWidth = 4; g.setLineDash([8, 7]); g.lineDashOffset = -this.clock * 30; g.beginPath(); g.ellipse(0, 0, rx + 5, ry + 5, 0, 0, 6.29); g.stroke(); g.setLineDash([]); }
+    g.restore();
+  }
+  drawBubble(g, h, r, c) {
+    g.save(); g.translate(h.x, h.y + Math.sin(c * 3 + h.id) * 2);
+    const gr = g.createRadialGradient(-r * .35, -r * .4, r * .1, 0, 0, r);
+    gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(.45, h.size === 'star' ? 'rgba(255,225,120,.75)' : 'rgba(170,225,255,.6)'); gr.addColorStop(1, h.size === 'star' ? 'rgba(255,170,60,.85)' : 'rgba(90,170,255,.75)');
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r, 0, 6.29); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 3; g.stroke();
+    g.fillStyle = '#fff'; g.beginPath(); g.ellipse(-r * .38, -r * .42, r * .2, r * .12, -.6, 0, 6.29); g.fill();
+    g.font = `900 ${Math.round(r * .62)}px system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = h.size === 'star' ? '#8a5300' : '#1b5fa8'; g.fillText(h.size === 'star' ? '★' : h.size === 'big' ? '大' : '泡', 0, 2);
+    g.restore();
+  }
+  badge(g, x, y, s) {
+    g.save(); g.translate(x, y); g.fillStyle = '#ff6fa8'; g.strokeStyle = '#fff'; g.lineWidth = 3;
+    g.beginPath(); g.arc(0, 0, 15, 0, 6.29); g.fill(); g.stroke();
+    g.fillStyle = '#fff'; g.font = '900 16px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, 0, 1); g.restore();
+  }
+  drawFx(g, f, c) {
+    const p = (c - f.t) / (f.life || .6);
+    g.save();
+    if (f.type === 'dot') { const tt = c - f.t; g.globalAlpha = 1 - p; g.fillStyle = f.color; g.beginPath(); g.arc(f.x + f.vx * tt, f.y + f.vy * tt + 300 * tt * tt, f.r * (1 - p * .5), 0, 6.29); g.fill(); }
+    else if (f.type === 'ghost') { const h = f.h, s = 1 + p * .5; g.globalAlpha = 1 - p; if (h.kind === 'bubble') this.drawBubble(g, h, h.r * s, c); else this.drawHead(g, h, h.r * s, h.r * s); }
+    else if (f.type === 'ring') { g.globalAlpha = 1 - p; g.strokeStyle = f.color; g.lineWidth = 10 * (1 - p) + 2; g.beginPath(); g.arc(f.x, f.y, f.r * (.4 + p * .7), 0, 6.29); g.stroke(); }
+    else if (f.type === 'band') { g.globalAlpha = .55 * (1 - p); g.fillStyle = f.color; g.fillRect(0, f.y - f.h / 2, W, f.h); }
+    else if (f.type === 'cross') { g.globalAlpha = .55 * (1 - p); g.fillStyle = f.color; g.fillRect(0, f.y - f.w / 2, W, f.w); g.fillRect(f.x - f.w / 2, 0, f.w, H); }
+    else if (f.type === 'x') { g.globalAlpha = .5 * (1 - p); g.strokeStyle = f.color; g.lineWidth = f.w * 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(CENTER.x - 500, CENTER.y - 500); g.lineTo(CENTER.x + 500, CENTER.y + 500); g.moveTo(CENTER.x + 500, CENTER.y - 500); g.lineTo(CENTER.x - 500, CENTER.y + 500); g.stroke(); }
+    else if (f.type === 'paw') {
+      g.globalAlpha = 1 - p * p; g.translate(f.x, f.y - (1 - Math.min(1, p * 4)) * 200); g.fillStyle = '#ffcf8a'; g.strokeStyle = '#7a4a1a'; g.lineWidth = 5;
+      const r = f.r * .55; g.beginPath(); g.ellipse(0, r * .25, r, r * .85, 0, 0, 6.29); g.fill(); g.stroke();
+      g.fillStyle = '#ff9fb8'; g.beginPath(); g.ellipse(0, r * .35, r * .45, r * .35, 0, 0, 6.29); g.fill();
+      for (const [x, y] of [[-r * .75, -r * .6], [-r * .27, -r * .95], [r * .27, -r * .95], [r * .75, -r * .6]]) { g.fillStyle = '#ffcf8a'; g.beginPath(); g.arc(x, y, r * .3, 0, 6.29); g.fill(); g.stroke(); g.fillStyle = '#ff9fb8'; g.beginPath(); g.arc(x, y, r * .15, 0, 6.29); g.fill(); }
+    }
+    g.restore();
+  }
+}

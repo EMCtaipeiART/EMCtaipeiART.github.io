@@ -52,14 +52,14 @@ export const MERGE_DAILY_SANITY = 100_000;      // 翻身記一天正常約 1 �
 const MIGRATE_LIMIT = 5_000_000;
 
 /**
- * 翻身記、賽車、椅戰到底把自己的金幣併入錢包。遊戲端把「這一批賺了多少、花了多少」累計著送上來：
- * 同一批重送只補差額；舊餘額（first）每個帳號每款只併入一次。賽車與椅戰到底賺的算在每日上限裡。直接改傳入的錢包。
+ * 翻身記、賽車、椅戰到底、頭頭是道把自己的金幣併入錢包。遊戲端把「這一批賺了多少、花了多少」累計著送上來：
+ * 同一批重送只補差額；舊餘額（first）每個帳號每款只併入一次。賽車、椅戰到底、頭頭是道賺的算在每日上限裡。直接改傳入的錢包。
  */
-export function syncGold(wallet: GameGoldWallet, game: 'merge' | 'kart' | 'chair', batch: { id: string; earn: number; spend: number; first: number }, now: number) {
+export function syncGold(wallet: GameGoldWallet, game: 'merge' | 'kart' | 'chair' | 'heads', batch: { id: string; earn: number; spend: number; first: number }, now: number) {
   const whole = (v: number) => clamp(Math.floor(Number(v)) || 0, 0, 100_000_000);
   const migrated = { ...(wallet.migrated || {}) };
   if (!migrated[game]) {
-    const first = Math.min(whole(batch.first), MIGRATE_LIMIT);
+    const first = game === 'heads' ? 0 : Math.min(whole(batch.first), MIGRATE_LIMIT);   // 頭頭是道一開始就用共用錢包，沒有舊餘額要併入
     wallet.balance += first; wallet.total += first;
     if (first) wallet.log = [...wallet.log, { at: now, game: `${game}:併入`, amount: first }].slice(-50);
     migrated[game] = now; wallet.migrated = migrated;

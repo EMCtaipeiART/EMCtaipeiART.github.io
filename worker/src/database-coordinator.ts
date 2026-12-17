@@ -4045,7 +4045,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     const wallet = readWallet(await this.ctx.storage.get<GameGoldWallet>(key), now);
     if (text(payload.op) === 'sync') {
       const game = text(payload.game), id = text(payload.batch);
-      if ((game !== 'merge' && game !== 'kart' && game !== 'chair') || !/^[a-z0-9]{6,24}$/.test(id)) return { ok: false, action, error: '遊戲資料不正確' };
+      if ((game !== 'merge' && game !== 'kart' && game !== 'chair' && game !== 'heads') || !/^[a-z0-9]{6,24}$/.test(id)) return { ok: false, action, error: '遊戲資料不正確' };
       const { awarded, capped } = syncGold(wallet, game, { id, earn: Number(payload.earn), spend: Number(payload.spend), first: Number(payload.first) }, now);
       await this.ctx.storage.put(key, wallet);
       return { ok: true, action, ...goldResult(wallet, awarded), capped };

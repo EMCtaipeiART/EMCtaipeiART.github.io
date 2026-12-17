@@ -240,3 +240,4 @@
 
 ## 倉庫入口調整（2026-12-12）
 - 東南角的大顆足球賽入口（健身球＋球門，pick `soccerball`）換成椅戰到底的武器架（pick `fpsrack`，`EXP_GAMES.fps`）；足球暫時下架，恢復方式見 `MAINTENANCE_LOG.md` 同日紀錄。
+- 2026-12-17：右上小遊戲面板加「頭頭是道」（`EXP_GAMES.heads`，`../heads/`，帶 `?embed=1&me=`；遊戲裡的離開鈕送 `expeditionExit` 回元宇宙）。

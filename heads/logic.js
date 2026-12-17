@@ -1,0 +1,179 @@
+// 頭頭是道：規則、角色、技能數值、轉蛋與存檔格式。這個檔案只放純函式，畫面與物理在 game.js。
+// 改數值後跑 `node heads/test.mjs`（含 1,000 局的技能平衡模擬）。
+
+export const SAVE_VERSION = 1;
+export const GAME_SECONDS = 60;
+export const MIN_LINK = 3;
+export const FEVER_NEED = 120;        // 消幾顆進 Fever
+export const FEVER_SECONDS = 10;
+export const FEVER_MULT = 3;
+export const COMBO_GAP = 2;           // 兩次消除間隔幾秒內算連擊
+export const COMBO_CAP = 50;          // 連擊加成上限 +50%
+export const GACHA_PRICE = 3000;      // 一次轉蛋（遊戲幣）
+export const STARTER_PULLS = 5;       // 開局送的免費轉蛋（前 5 次保證不重複）
+export const DUP_REFUND = 500;        // 技能已滿級又轉到同一位：退這麼多遊戲幣
+export const SKILL_MAX = 6;
+export const LEVEL_MAX = 30;
+export const GHOST = '透明人';
+
+// 角色。group：設計部／企劃部／專案部／同仁／寵物。img：寵物用小幫手頭像，其他人用元宇宙角色圖集。
+// skill.kind 對應 game.js 的技能實作；val(lv) 回傳該等級的數值；gauge[lv-1] 是放一次要消掉幾顆自己的頭。
+const L = (a, b) => lv => a + (b - a) * (lv - 1) / 5;              // Lv1→Lv6 線性
+const Li = (a, b) => lv => Math.round(L(a, b)(lv));
+const G = (a, b) => Array.from({ length: 6 }, (_, i) => Math.round(a + (b - a) * i / 5));
+
+export const CHARS = [
+  { id: 'Machi', group: '設計部', color: '#ff8fb1', skill: { name: '拍板定案', kind: 'clearMost', type: '消除', gauge: G(24, 20), val: L(0, .5),
+    text: v => v ? `消掉盤面上最多的那一種頭，再把第二多的消掉 ${Math.round(v * 100)}%` : '消掉盤面上最多的那一種頭' } },
+  { id: 'Amber', group: '設計部', color: '#ffb44d', skill: { name: '提案大成功', kind: 'coinRain', type: '資源', gauge: G(16, 12), val: lv => ({ sec: L(5, 8)(lv), mult: Li(3, 4)(lv) }),
+    text: v => `${v.sec.toFixed(1)} 秒內每消一顆多掉 ${v.mult} 倍金幣，並消掉 6 顆` } },
+  { id: 'Anna', group: '設計部', color: '#c99bff', skill: { name: '改稿魔法', kind: 'convert', type: '輔助', gauge: G(20, 16), val: Li(5, 10),
+    text: v => `把中央附近 ${v} 顆頭改成 Anna` } },
+  { id: 'Leona', group: '設計部', color: '#6fd3ff', skill: { name: '清點盤查', kind: 'rows', type: '消除', gauge: G(14, 10), val: L(1, 3),
+    text: v => `點一下，消掉那 ${v >= 2.5 ? '三' : v >= 1.6 ? '兩' : '一'}橫排`, aim: true } },
+  { id: 'Noise', group: '設計部', color: '#7be39a', skill: { name: '系統備援', kind: 'timeBurst', type: '時間', gauge: G(29, 25), val: lv => ({ sec: Li(2, 4)(lv), r: L(70, 110)(lv) }),
+    text: v => `時間 +${v.sec} 秒，消掉中央一圈` } },
+  { id: '廖秦葦', group: '企劃部／專案部', color: '#ffd166', skill: { name: '時程凍結', kind: 'freeze', type: '時間', gauge: G(25, 21), val: L(2.5, 5),
+    text: v => `計時器停 ${v.toFixed(1)} 秒` } },
+  { id: '李明庭', group: '企劃部／專案部', color: '#ff9f80', skill: { name: '需求一次到位', kind: 'bubbles', type: '消除', gauge: G(10, 6), val: Li(5, 7),
+    text: v => `盤面生出 ${v} 顆大泡泡${v >= 7 ? '（其中 1 顆是星星泡泡）' : ''}` } },
+  { id: '鄭筱舢', group: '企劃部／專案部', color: '#9ad0ff', skill: { name: '會議召集', kind: 'gather', type: '輔助', gauge: G(10, 6), val: Li(16, 24),
+    text: v => `把 ${v} 顆同一種頭聚到中央` } },
+  { id: '吳冠賢', group: '企劃部／專案部', color: '#8fe3d0', skill: { name: '跨部門串連', kind: 'wild', type: '輔助', gauge: G(18, 14), val: L(6, 9),
+    text: v => `${v.toFixed(1)} 秒內任兩種頭可以連在一起` } },
+  { id: '余采馨', group: '企劃部／專案部', color: '#ffa8d8', skill: { name: '連環催稿', kind: 'combo', type: '分數', gauge: G(16, 12), val: lv => ({ sec: L(10, 15)(lv), add: L(3, 4.5)(lv) }),
+    text: v => `${v.sec.toFixed(0)} 秒內連擊不中斷，每段加成 ${v.add.toFixed(1)}%，並消掉 6 顆` } },
+  { id: '黎子瑄', group: '企劃部／專案部', color: '#b8e07a', skill: { name: '大筆預算', kind: 'bigHead', type: '消除', gauge: G(25, 21), val: Li(1, 3),
+    text: v => `生出 ${v} 顆特大黎子瑄，連到算 5 顆` } },
+  { id: '王藍庭', group: '企劃部／專案部', color: '#7fa8ff', skill: { name: '進度追蹤', kind: 'cross', type: '消除', gauge: G(15, 11), val: L(46, 70),
+    text: v => `點一下，十字消除（寬 ${Math.round(v)}）`, aim: true } },
+  { id: '陳雅筠', group: '同仁', color: '#ffbe8a', skill: { name: '點名時間', kind: 'taps', type: '消除', gauge: G(16, 12), val: Li(2, 5),
+    text: v => `可以點盤面 ${v} 次，每次消一小圈`, aim: true } },
+  { id: '謝榕', group: '同仁', color: '#f5a3a3', skill: { name: '午茶時間', kind: 'fever', type: '分數', gauge: G(25, 21), val: L(.4, 1),
+    text: v => v >= 1 ? '直接進 Fever，Fever 再延長 2 秒' : `Fever 槽 +${Math.round(v * 100)}%，並消掉 6 顆` } },
+  { id: '傅思凱', group: '同仁', color: '#a0e0ff', skill: { name: '加班衝刺', kind: 'scoreBoost', type: '分數', gauge: G(24, 20), val: lv => ({ sec: L(5, 8)(lv), mult: L(1.35, 1.7)(lv) }),
+    text: v => `${v.sec.toFixed(1)} 秒內分數 ×${v.mult.toFixed(1)}，並消掉 6 顆` } },
+  { id: '古晟如', group: '同仁', color: '#d9b8ff', skill: { name: '整理桌面', kind: 'sort', type: '輔助', gauge: G(28, 24), val: L(0, 1),
+    text: v => v >= .5 ? '整理盤面，同一種頭排在一起，自己沉到底部' : '整理盤面，同一種頭排在一起' } },
+  { id: '周鈴真', group: '同仁', color: '#ffe066', skill: { name: '便利貼標記', kind: 'stickers', type: '分數', gauge: G(14, 10), val: lv => ({ n: Li(6, 10)(lv), mult: Li(2, 3)(lv) }),
+    text: v => `隨機 ${v.n} 顆貼便利貼，連到的那一條分數 ×${v.mult}` } },
+  { id: '朱祖翎', group: '同仁', color: '#c4c4ff', skill: { name: '影印機連發', kind: 'random', type: '消除', gauge: G(15, 11), val: Li(13, 24),
+    text: v => `隨機消掉 ${v} 顆` } },
+  { id: '王穗紜', group: '同仁', color: '#8ee6b0', skill: { name: '斜線支援', kind: 'xclear', type: '消除', gauge: G(16, 12), val: lv => ({ w: L(34, 54)(lv), sec: lv >= 6 ? 1 : 0 }),
+    text: v => `X 形斜線消除${v.sec ? '，再 +1 秒' : ''}` } },
+  { id: '邱品豪', group: '同仁', color: '#ffc6a0', skill: { name: '經驗分享', kind: 'exp', type: '資源', gauge: G(14, 10), val: lv => ({ mult: L(1.5, 2)(lv), n: Li(6, 12)(lv) }),
+    text: v => `這局角色經驗 ×${v.mult.toFixed(1)}，並隨機消掉 ${v.n} 顆` } },
+  { id: '坂本龍喵', group: '寵物', color: '#ffcf8a', img: '../assets/xiaohua.webp', skill: { name: '午睡貓掌', kind: 'paw', type: '消除', gauge: G(20, 16), val: L(110, 160),
+    text: v => `一掌拍下，消掉中央一大圈（半徑 ${Math.round(v)}）` } },
+  { id: '咪咪喵', group: '寵物', color: '#f2d3a6', img: '../assets/xiaomai.webp', skill: { name: '伸懶腰', kind: 'bottom', type: '消除', gauge: G(17, 13), val: L(1.7, 2.7),
+    text: v => `伸個懶腰，消掉最底下約 ${v.toFixed(1)} 排` } },
+  { id: '腸汪', group: '寵物', color: '#e0a26a', img: '../assets/xiaozong.webp', skill: { name: '搖尾巴', kind: 'wag', type: '輔助', gauge: G(16, 12), val: Li(5, 10),
+    text: v => `搖搖尾巴，盤面晃一下，隨機 ${v} 顆變成腸汪` } },
+  { id: '北泡泡', group: '寵物', color: '#e8f4ff', img: '../assets/xiaoxue.webp', skill: { name: '笑咪咪泡泡', kind: 'puff', type: '消除', gauge: G(18, 14), val: L(36, 56),
+    text: v => `盤面上的北泡泡全部膨成泡泡一起爆開（每顆半徑 ${Math.round(v)}）` } },
+];
+export const byId = Object.fromEntries(CHARS.map(c => [c.id, c]));
+export const GROUPS = ['設計部', '企劃部／專案部', '同仁', '寵物'];
+export const skillVal = (id, lv) => byId[id].skill.val(Math.max(1, Math.min(SKILL_MAX, lv || 1)));
+export const skillText = (id, lv) => byId[id].skill.text(skillVal(id, lv));
+export const gaugeOf = (id, lv) => byId[id].skill.gauge[Math.max(1, Math.min(SKILL_MAX, lv || 1)) - 1];
+
+// 開局道具（遊戲幣，當局用掉）
+export const ITEMS = [
+  { id: 'time', name: '加時 5 秒', desc: '這局 65 秒', price: 300 },
+  { id: 'score', name: '分數 +10%', desc: '這局總分 +10%', price: 400 },
+  { id: 'bubble', name: '開局泡泡', desc: '開場就有 1 顆大泡泡', price: 500 },
+  { id: 'four', name: '4 種頭', desc: '盤面少一種，最好連長', price: 1200 },
+];
+
+// ---- 分數 ----
+export const baseScore = lv => Math.round(100 * (1 + 0.04 * (Math.max(1, lv) - 1)));
+export const linkMult = n => 1 + 0.15 * Math.max(0, n - 3);
+export const comboMult = (combo, per = 1) => 1 + Math.min(COMBO_CAP, combo * per) / 100;   // per：每段連擊加幾 %
+/** 一次消除的分數。heads：被消的每顆的基礎分（各自角色等級）；n：連線長度（特大頭算 5 顆） */
+export function clearScore(bases, n, combo, fever, mult = 1, comboPer = 1) {
+  const sum = bases.reduce((a, b) => a + b, 0);
+  return Math.round(sum * linkMult(n) * comboMult(combo, comboPer) * (fever ? FEVER_MULT : 1) * mult);
+}
+export const bubbleFor = n => n >= 13 ? 'star' : n >= 10 ? 'big' : n >= 7 ? 'small' : '';
+export const BUBBLE_R = { small: 62, big: 92, star: 150 };
+
+// 一局的遊戲幣與經驗
+export const goldForScore = score => Math.max(50, Math.min(400, Math.round(score / 1000)));
+export const expForScore = score => Math.max(10, Math.round(score / 2000));
+export const expNeed = lv => 120 + lv * 60;
+/** 加經驗，回傳新的 {lv, exp, up}（up＝升了幾級） */
+export function addExp(lv, exp, gain) {
+  let up = 0; exp += gain;
+  while (lv < LEVEL_MAX && exp >= expNeed(lv)) { exp -= expNeed(lv); lv++; up++; }
+  if (lv >= LEVEL_MAX) exp = 0;
+  return { lv, exp, up };
+}
+
+// ---- 轉蛋 ----
+/** rand：0～1 的亂數函式。starter＝新手免費轉蛋，前 5 次保證抽到還沒有的 */
+export function pull(owned, rand, starter = false) {
+  const all = CHARS.map(c => c.id), fresh = all.filter(id => !owned[id]);
+  const pool = starter && fresh.length ? fresh : all;
+  const id = pool[Math.floor(rand() * pool.length) % pool.length];
+  const had = owned[id];
+  if (!had) return { id, result: 'new' };
+  if ((had.skill || 1) < SKILL_MAX) return { id, result: 'skill' };
+  return { id, result: 'refund' };
+}
+/** 把轉蛋結果套進存檔（直接改 save），回傳說明 */
+export function applyPull(save, res) {
+  const o = save.owned;
+  if (res.result === 'new') o[res.id] = { lv: 1, exp: 0, skill: 1 };
+  else if (res.result === 'skill') o[res.id].skill = Math.min(SKILL_MAX, (o[res.id].skill || 1) + 1);
+  else save.coins += DUP_REFUND;
+  if (res.result === 'new' && !save.main) save.main = res.id;
+  return res;
+}
+
+// ---- 存檔 ----
+export function freshSave(me) {
+  const save = { v: SAVE_VERSION, coins: 0, owned: {}, main: '', starter: STARTER_PULLS, best: 0, week: '', weekBest: 0,
+    stats: { games: 0, total: 0, longest: 0, skills: 0, fevers: 0 }, items: [], sound: true, at: Date.now() };
+  if (me && byId[me]) { save.owned[me] = { lv: 1, exp: 0, skill: 1 }; save.main = me; }
+  return save;
+}
+export function readSave(raw, me) {
+  const base = freshSave(me);
+  if (!raw || typeof raw !== 'object' || raw.v !== SAVE_VERSION) return base;
+  const save = { ...base, ...raw, stats: { ...base.stats, ...(raw.stats || {}) } };
+  save.owned = {};
+  for (const [id, o] of Object.entries(raw.owned || {})) if (byId[id]) save.owned[id] = {
+    lv: clampInt(o.lv, 1, LEVEL_MAX), exp: clampInt(o.exp, 0, 1e7), skill: clampInt(o.skill, 1, SKILL_MAX) };
+  if (me && byId[me] && !save.owned[me]) save.owned[me] = { lv: 1, exp: 0, skill: 1 };
+  if (!save.owned[save.main]) save.main = Object.keys(save.owned)[0] || '';
+  save.coins = clampInt(save.coins, 0, 1e9);
+  save.items = (Array.isArray(raw.items) ? raw.items : []).filter(id => ITEMS.some(i => i.id === id));
+  return save;
+}
+const clampInt = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(Number(v)) || lo));
+
+/** 這週的代號（台北時間，週一開始），週紀錄用 */
+export function weekKey(t = Date.now()) {
+  const d = new Date(t + 8 * 3600_000), day = (d.getUTCDay() + 6) % 7;
+  const mon = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - day));
+  return mon.toISOString().slice(0, 10);
+}
+
+/** 這局盤面上的 5 種（或 4 種）頭：主角＋從已擁有的隨機挑；不夠就請還沒收集到的同事來客串（Lv1、不能放技能），再不夠才補透明人 */
+export function boardTypes(save, rand, four = false) {
+  const n = four ? 4 : 5, main = save.main;
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const others = shuffle(Object.keys(save.owned).filter(id => id !== main));
+  const guests = shuffle(CHARS.map(c => c.id).filter(id => !save.owned[id]));
+  const list = [main, ...others, ...guests].slice(0, n);
+  let g = 0; while (list.length < n) list.push(GHOST + (g++ ? g : ''));
+  return list;
+}
+export const isGhost = id => String(id).startsWith(GHOST);
+
+/** 可重現的亂數（mulberry32） */
+export function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
