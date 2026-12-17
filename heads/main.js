@@ -1,7 +1,7 @@
 // 頭頭是道：畫面切換、存檔、轉蛋、商店、遊戲幣同步。
 import { CHARS, GROUPS, ITEMS, byId, GACHA_PRICE, STARTER_PULLS, DUP_REFUND, SKILL_MAX, LEVEL_MAX, skillText, gaugeOf, expNeed, addExp,
   goldForScore, expForScore, pull, applyPull, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng } from './logic.js';
-import { Game } from './game.js?v=6';
+import { Game } from './game.js?v=7';
 import { ready, facesFor, faceUrl } from './chars.js';
 import { play, setSound, unlock } from './audio.js';
 

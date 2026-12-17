@@ -79,6 +79,9 @@ export class Game {
     this.canvas.width = Math.max(1, Math.round(r.width * dpr)); this.canvas.height = Math.max(1, Math.round(r.height * dpr));
     this.k = this.canvas.width / W;
     // 光影層（只在尺寸改變時畫一次）：上方打光、四周暗角
+    const glow = c => { const G = document.createElement('canvas'); G.width = G.height = 64; const x = G.getContext('2d'), q = x.createRadialGradient(32, 32, 8, 32, 32, 32);
+      q.addColorStop(0, c + 'ff'); q.addColorStop(.45, c + 'aa'); q.addColorStop(1, c + '00'); x.fillStyle = q; x.fillRect(0, 0, 64, 64); return G; };
+    this.glowW = glow('#ffffff'); this.glowG = glow('#ffd250');
     const L = this.light = document.createElement('canvas'); L.width = W; L.height = H; const g = L.getContext('2d');
     let gr = g.createRadialGradient(W * .5, -H * .1, 20, W * .5, H * .1, H * .75);
     gr.addColorStop(0, 'rgba(255,255,240,.32)'); gr.addColorStop(1, 'rgba(255,255,240,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
@@ -356,6 +359,9 @@ export class Game {
   // ---------- 迴圈 ----------
   frame(t) {
     if (this.phase === 'done') return;
+    // 省電：最多 60 格／秒（iPhone 120Hz 螢幕不必畫兩倍）；暫停時不重畫
+    if (t - this.last < 15) { this.raf = requestAnimationFrame(tt => this.frame(tt)); return; }
+    if (this.paused) { this.last = t; this.raf = requestAnimationFrame(tt => this.frame(tt)); return; }
     let dt = Math.min(.05, (t - this.last) / 1000); this.last = t;
     if (this.hitstop > 0) { this.hitstop -= dt; dt *= .25; }   // 長連線消除時頓一下，打擊感
     if (!this.paused) { this.acc += dt; while (this.acc >= STEP) { this.step(STEP); this.acc -= STEP; } }
@@ -523,8 +529,9 @@ export class Game {
       const rx = h.r * s * breathe * (1 + sq * .6), ry = h.r * s * breathe * (1 - sq);
       const same = linking && (h.t === linking || wild);
       g.globalAlpha = linking && !inChain && !same ? .55 : 1;
-      if (inChain || h.big) { g.shadowColor = inChain ? 'rgba(255,255,255,.95)' : 'rgba(255,210,80,.9)'; g.shadowBlur = (inChain ? 22 : 16) * k; }
-      else if (same) { g.shadowColor = 'rgba(255,255,255,.6)'; g.shadowBlur = 10 * k; }
+      // 發光改用預先畫好的光暈圖（shadowBlur 每格每顆都要模糊運算，手機很耗電）
+      if (inChain || h.big || same) { const gl = inChain || same ? this.glowW : this.glowG, R1 = h.r * s * (inChain ? 1.6 : same ? 1.35 : 1.5), a0 = g.globalAlpha;
+        g.globalAlpha = inChain ? 1 : same ? .55 : .9; g.drawImage(gl, h.x - R1, h.y - R1, R1 * 2, R1 * 2); g.globalAlpha = a0; }
       if (h.big && !h.die) {   // 大頭：背後金色光暈＋旋轉光芒
         g.save(); g.translate(h.x, h.y); g.globalCompositeOperation = 'lighter'; const R0 = h.r * 1.55;
         const ag = g.createRadialGradient(0, 0, h.r * .5, 0, 0, R0); ag.addColorStop(0, 'rgba(255,210,80,.55)'); ag.addColorStop(1, 'rgba(255,210,80,0)');
@@ -534,7 +541,7 @@ export class Game {
       }
       if (h.kind === 'bubble') this.drawBubble(g, h, rx, c);
       else this.drawHead(g, h, rx, ry);
-      g.shadowBlur = 0; g.globalAlpha = 1;
+      g.globalAlpha = 1;
     }
     // 連線
     if (this.chain.length && this.pointer) {   // 從最後一顆到手指的淡線，看得出正在拉
@@ -544,8 +551,8 @@ export class Game {
     if (this.chain.length > 1) {
       g.lineCap = g.lineJoin = 'round';
       g.beginPath(); this.chain.forEach((h, i) => i ? g.lineTo(h.x, h.y) : g.moveTo(h.x, h.y));
-      g.shadowColor = 'rgba(255,255,255,1)'; g.shadowBlur = 24 * k;
-      g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 18; g.stroke(); g.shadowBlur = 0;
+      g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 34; g.stroke(); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 26; g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 18; g.stroke();
       g.strokeStyle = this.faces[this.chain[0].t]?.ring || byId[this.chain[0].t]?.color || '#5fe08a'; g.lineWidth = 9; g.stroke();
       g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 3; g.stroke();
       // 沿線流動的光點
@@ -611,10 +618,11 @@ export class Game {
     const pal = { small: ['#e6f7ff', '#7fd0ff', '#2f8de0'], big: ['#efe6ff', '#a98bff', '#5b3fd6'], star: ['#fff8d0', '#ffd23f', '#e07b00'], time: ['#e6fff0', '#5fe08a', '#138a48'] }[h.size] || ['#e6f7ff', '#7fd0ff', '#2f8de0'];
     const wob = Math.sin(c * 5 + h.id) * .04;
     g.save(); g.translate(h.x, h.y + Math.sin(c * 3 + h.id) * 2); g.scale(1 + wob, 1 - wob);
-    g.shadowColor = pal[1]; g.shadowBlur = 18 * this.k;
+    const og = g.createRadialGradient(0, 0, r * .85, 0, 0, r * 1.3); og.addColorStop(0, pal[1] + 'aa'); og.addColorStop(1, pal[1] + '00');
+    g.fillStyle = og; g.beginPath(); g.arc(0, 0, r * 1.3, 0, 6.29); g.fill();
     const gr = g.createRadialGradient(-r * .35, -r * .4, r * .08, 0, 0, r);
     gr.addColorStop(0, pal[0]); gr.addColorStop(.55, pal[1]); gr.addColorStop(1, pal[2]);
-    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r, 0, 6.29); g.fill(); g.shadowBlur = 0;
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r, 0, 6.29); g.fill();
     g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.95)'; g.stroke();
     if (g.createConicGradient) {   // 慢慢轉的彩虹反光
       const cg = g.createConicGradient(c * 1.5, 0, 0); ['#ff7ab633', '#ffd16633', '#8ff0b033', '#6fd3ff33', '#c99bff33', '#ff7ab633'].forEach((col, i) => cg.addColorStop(i / 5, col));
