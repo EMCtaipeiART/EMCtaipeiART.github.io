@@ -42,7 +42,7 @@ export class Game {
   // ---------- 物件 ----------
   pick() { return this.types[Math.floor(this.rand() * this.types.length)]; }
   add(t, x, y) {
-    const h = { id: this.uid++, t, x, y, vx: (this.rand() - .5) * 120, vy: 0, a: (this.rand() - .5) * 1.6, w: (this.rand() - .5) * 6, r: 30 + this.rand() * 8, kind: 'head', big: false, sticker: 0, die: 0, pop: 0, wob: this.rand() * 6.28, born: this.clock };
+    const h = { id: this.uid++, t, x, y, vx: (this.rand() - .5) * 120, vy: 0, a: (this.rand() - .5) * 1.6, w: (this.rand() - .5) * 6, r: 32 + this.rand() * 6, kind: 'head', big: false, sticker: 0, die: 0, pop: 0, wob: this.rand() * 6.28, born: this.clock };
     this.heads.push(h); return h;
   }
   toBubble(h, size) { if (!h) return; h.kind = 'bubble'; h.size = size; h.r = size === 'star' ? 40 : size === 'big' ? 36 : 32; h.t = ''; h.sticker = 0; h.big = false; }
@@ -542,7 +542,7 @@ export class Game {
     const img = this.faces[h.t];
     g.save(); g.translate(h.x, h.y);
     g.rotate(h.a || 0);
-    const f = img?.ring ? 1.22 : img?.plush ? 1.14 : 1;   // 玩偶圖不是正圓，畫大一點讓頭和頭貼在一起
+    const f = img?.ring ? 1.07 : img?.plush ? 1.02 : 1;   // 畫的大小≈碰撞圓，頭跟頭貼著不疊進去（Machi：正版不會疊太多）
     if (img) g.drawImage(img, -rx * f, -ry * f, rx * 2 * f, ry * 2 * f);
     else { g.fillStyle = '#ddd'; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 6.29); g.fill(); }
     if (h.sticker) {
