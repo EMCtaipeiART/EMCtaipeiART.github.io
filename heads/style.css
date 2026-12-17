@@ -293,6 +293,48 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
 /* 手機（≤700px）：小按鈕縮小，放最後才蓋得過前面 */
 :root[data-theme="light"] .fat.yb.go{background:linear-gradient(180deg,#fff3a0,#ffd23f 50%,#f5ad14);color:#6b3f00}
 
+
+/* ===== 立體胖圓（Machi 2026-12-17：要有厚度、不要平）：底下一層深色「唇邊」＋上方亮面高光，按下去整顆往下沉 ===== */
+.yb,.fat,.pill,.px-x{position:relative;isolation:isolate}
+.yb::before,.fat::before,.pill::before{content:"";position:absolute;left:14%;right:14%;top:7%;height:38%;border-radius:999px;background:linear-gradient(180deg,#ffffffb8,#ffffff10);pointer-events:none;z-index:-1}
+.yb{background:radial-gradient(120% 90% at 50% 15%,#fff7b8 0,#ffd84a 45%,#f7a90f 100%);border:3px solid #fff4c4;box-shadow:inset 0 -5px 0 #e08a0099,0 6px 0 #b8670a,0 10px 16px #0006;transition:transform .12s,box-shadow .12s}
+.yb:active,.fat.yb:active{transform:translateY(4px) scale(.97);box-shadow:inset 0 -3px 0 #e08a0099,0 2px 0 #b8670a,0 4px 8px #0005}
+.fat.yb.go,:root[data-theme="light"] .fat.yb.go{background:radial-gradient(120% 90% at 50% 15%,#fff7b8 0,#ffd84a 45%,#f7a90f 100%);border:4px solid #fff4c4;box-shadow:inset 0 -6px 0 #e08a0099,0 8px 0 #b8670a,0 14px 22px #0006;text-shadow:0 2px 0 #ffffff90}
+.fat.side{background:linear-gradient(180deg,#4cc485,#2b9a5f 60%,#1f7a4b);color:#fff;border:3px solid #9ff0c2;box-shadow:inset 0 -5px 0 #0f5a35aa,0 6px 0 #0f4a2c,0 10px 16px #0006;text-shadow:0 2px 0 #0f4a2c}
+:root[data-theme="light"] .fat.side{background:linear-gradient(180deg,#6fd8a0,#3cb072 60%,#2a9058);border-color:#d6ffe6;box-shadow:inset 0 -5px 0 #1f7a4b99,0 6px 0 #1f6e45,0 10px 16px #0003}
+.fat.side:active{transform:translateY(4px) scale(.97);box-shadow:inset 0 -3px 0 #0f5a35aa,0 2px 0 #0f4a2c,0 4px 8px #0005}
+.fat.go:not(.yb){border:3px solid #c8ffe0;box-shadow:inset 0 -5px 0 #137a40aa,0 6px 0 #0f5a35,0 10px 16px #0006}
+.pill{background:linear-gradient(180deg,#3a8f63,#22603f);color:#fff;border:2.5px solid #6fcf9a;box-shadow:inset 0 -3px 0 #0f3a25aa,0 4px 0 #0c2e1d,0 6px 10px #0005}
+:root[data-theme="light"] .pill{background:linear-gradient(180deg,#ffffff,#e2f3e9);color:#0d2a1c;border-color:#fff;box-shadow:inset 0 -3px 0 #9cc5ae,0 4px 0 #7fae95,0 6px 10px #0002}
+.pill:active{transform:translateY(3px);box-shadow:inset 0 -2px 0 #0f3a25aa,0 1px 0 #0c2e1d}
+.px-x{background:linear-gradient(180deg,#ff8fb8,#e0478c);border:3px solid #ffd6e8;box-shadow:0 4px 0 #9e1f5a,0 6px 10px #0005}
+.px-x::before,.px-x::after{background:#fff;left:8px;top:15px;height:3px}
+.score-cap{border:3px solid #fff;background:linear-gradient(180deg,#ffffff,#e3f4ea 70%,#cfe9da);box-shadow:inset 0 -5px 0 #b9dcc7,0 6px 0 #6fa287,0 10px 16px #0005}
+.dial{border:3px solid #fff;box-shadow:inset 0 -5px 0 #b9dcc7,0 6px 0 #6fa287,0 10px 16px #0005}
+.skill-btn{border:3px solid #fff;box-shadow:inset 0 -5px 0 #b9dcc7,0 6px 0 #6fa287,0 10px 16px #0005}
+.skill-btn:active{transform:translateY(4px)}
+.felt{box-shadow:inset 0 4px 0 #ffffff30,inset 0 -6px 0 #0000002e,0 8px 0 #145a36,0 14px 24px #0006}
+:root[data-theme="light"] .felt{box-shadow:inset 0 4px 0 #ffffff50,inset 0 -6px 0 #0000001f,0 8px 0 #2f8a5a,0 14px 24px #0003}
+.board.felt{box-shadow:inset 0 4px 0 #ffffff30,inset 0 -6px 0 #0000002e,0 8px 0 #145a36,0 14px 24px #0006}
+#cv{box-shadow:inset 0 8px 20px #0000004d,inset 0 -4px 10px #ffffff1a}
+.me-strip{border:3px solid #ffffff22;box-shadow:inset 0 3px 0 #ffffff1a,0 6px 0 #0a2116,0 10px 18px #0005}
+:root[data-theme="light"] .me-strip{background:#fff;border-color:#fff;box-shadow:inset 0 -4px 0 #d0e8da,0 6px 0 #86bfa0,0 10px 18px #0002}
+.rank-list li:not(.rank-empty){border:2.5px solid #fff;box-shadow:inset 0 -4px 0 #d2e8db,0 4px 0 #0f4a2c55}
+.cell{border:2.5px solid #ffffff1f;box-shadow:inset 0 3px 0 #ffffff14,inset 0 -4px 0 #0000002a,0 4px 0 #0a2116}
+:root[data-theme="light"] .cell{background:#fff;border-color:#fff;box-shadow:inset 0 -4px 0 #d0e8da,0 4px 0 #86bfa0}
+.cell.sel{box-shadow:0 0 0 3px #ffd23f,inset 0 -4px 0 #0000002a,0 4px 0 #b8670a}
+.item{border:2.5px solid #ffffff1f;box-shadow:inset 0 -4px 0 #0000002a,0 4px 0 #0a2116}
+.sheet{box-shadow:0 0 0 4px #fff,0 0 0 8px var(--line2),0 12px 0 4px #0a2116,0 24px 50px #000a}
+:root[data-theme="light"] .sheet{box-shadow:0 0 0 4px #fff,0 0 0 8px var(--line2),0 12px 0 4px #5fa882,0 24px 50px #0004}
+.fever{border:3px solid #ffffff60;box-shadow:inset 0 3px 6px #0006,0 4px 0 #0a2116}
+.fever i{box-shadow:inset 0 4px 0 #ffffff80,inset 0 -3px 0 #0002}
+.rank-head b{border:3px solid #fff4c4;box-shadow:inset 0 -4px 0 #e08a0099,0 5px 0 #b8670a,0 8px 12px #0005}
+.coin-ico{box-shadow:inset 0 -3px 0 #b07a00,inset 0 2px 0 #fff8,0 2px 0 #8a5a00}
+/* 標題圖（Higgsfield 生成的立體字）；圖沒載到時退回原本的圓點字 */
+.logo-img{flex:1;display:flex;justify-content:center;min-width:0}
+.logo-img img{height:60px;max-width:100%;object-fit:contain;filter:drop-shadow(0 4px 0 #0a2116) drop-shadow(0 6px 10px #0006);animation:logoBob 3s ease-in-out infinite}
+@keyframes logoBob{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-3px) rotate(1deg)}}
+
 @media (max-width:700px){
   .pill{min-height:36px;font-size:12px;padding:4px 12px}
   .pill.icon{width:36px}
