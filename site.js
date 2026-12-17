@@ -5456,6 +5456,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
          和元宇宙小遊戲選單（pixel-plaza 的 EXP_GAMES）同一批遊戲；一樣開新分頁、帶 ?me= 登入者名字 */
       const AS_GAMES=[
         {k:'merge',t:'辦公室翻身記',u:'office-merge/'},/* 2026-11-28 */
+        {k:'heads',t:'頭頭是道',u:'heads/'},/* 2026-12-17 */
         {k:'toss',t:'辦公室丟鼠大賽',u:'mouse-toss/'},/* 2026-12-04 */
         {k:'fps',t:'椅戰到底',u:'fps/'},/* 2026-11-15 */
         {k:'kart',t:'辦公椅甩尾王',u:'kart/'},/* 2026-11-14 */
