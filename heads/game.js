@@ -193,9 +193,9 @@ export class Game {
     if (this.feverGauge >= FEVER_NEED) this.startFever(0);
   }
   startFever(extra) {
-    this.feverGauge = 0; this.fever = FEVER_SECONDS + extra; this.fevers++;
+    this.feverGauge = 0; this.fever = FEVER_SECONDS + extra; this.feverMax = this.fever; this.fevers++;
     this.until.freeze = Math.max(this.until.freeze, this.clock + 3);
-    this.onCard?.('FEVER TIME!', 'fever'); this.sound?.('fever'); this.shake = 8; this.flash = 1;
+    this.onFever?.(true); this.sound?.('fever'); this.shake = 10; this.flash = 1;
   }
   kill(h, delay = 0) {
     h.die = this.clock + delay;
@@ -379,7 +379,7 @@ export class Game {
         if (sec === 10) this.onCard?.('最後 10 秒！', 'warn');
         if (sec <= 3) { this.onCard?.(String(sec), 'count'); this.shake = Math.max(this.shake, 4); }
       }
-      if (this.fever > 0) { this.fever = Math.max(0, this.fever - dt); }
+      if (this.fever > 0) { this.fever = Math.max(0, this.fever - dt); if (this.fever === 0) this.onFever?.(false); }
       if (this.time <= 0 && !this.aim) { this.phase = 'bonus'; this.chain = []; this.endT = c; this.onCard?.('TIME UP!', 'up'); this.sound?.('end'); this.shake = 10; this.flash = 1; }
     } else if (this.phase === 'bonus') {
       const bub = this.heads.find(h => h.kind === 'bubble' && !h.die);
@@ -484,7 +484,7 @@ export class Game {
   }
   hud() {
     return { score: this.score, time: this.time, total: GAME_SECONDS + (this.items.includes('time') ? 5 : 0) + this.extra, gauge: this.gauge, need: this.need,
-      fever: this.fever, feverGauge: this.feverGauge, combo: this.combo, ready: this.skillReady(), aim: this.aim ? { kind: this.aim.kind, taps: this.aim.taps } : null,
+      fever: this.fever, feverMax: this.feverMax || FEVER_SECONDS, feverGauge: this.feverGauge, combo: this.combo, ready: this.skillReady(), aim: this.aim ? { kind: this.aim.kind, taps: this.aim.taps } : null,
       frozen: this.clock < this.until.freeze && this.phase === 'play', coins: this.bonusCoins, canShuffle: this.canShuffle(), danger: this.phase === 'play' && this.time <= 10, phase: this.phase, boost: this.clock < this.until.boost, wild: this.clock < this.until.wild };
   }
   finish() {

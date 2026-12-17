@@ -16,7 +16,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
 <title>頭頭是道｜辦公室大頭連連消</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Huninn&display=swap">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <div id="app">
@@ -48,6 +48,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
 
   <!-- 遊戲中 -->
   <section id="play" class="screen" hidden>
+    <div class="fever-in" id="feverIn" hidden><div class="fi-rays"></div><div class="fi-band"><b>FEVER<br>TIME!</b><small>分數 ×3・時間暫停 3 秒</small></div></div>
     <div class="hud">
       <div class="dial" id="timer"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" class="track"/><circle cx="50" cy="50" r="42" class="fill" id="timerFill"/></svg><b id="timerN">60</b></div>
       <div class="score-cap"><span class="sc-tag">SCORE</span><b id="scoreN" class="num3d">0</b><span class="coin-mini" id="coinPill"><i class="coin-ico"></i><b id="coinRun">0</b></span><span class="sc-pops" id="scorePops"></span></div>
@@ -57,10 +58,11 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
     <div class="play-foot">
       <button class="skill-btn" id="skillB" type="button" aria-label="放技能">
         <svg viewBox="0 0 100 100" class="ring"><circle cx="50" cy="50" r="44" class="track"/><circle cx="50" cy="50" r="44" class="fill" id="skillRing"/></svg>
-        <img id="skillFace" alt=""><span class="go-tag">技能！</span>
+        <img id="skillFace" alt=""><span class="go-tag">按我！</span><i class="sk-burst"></i>
       </button>
+      <div class="skill-call" id="skillCall"><b>技能 OK！</b>點大頭放技能</div>
       <div class="mid">
-        <div class="fever" id="feverBar"><i id="feverFill"></i><span>FEVER</span></div>
+        <div class="fever" id="feverBar"><i id="feverFill"></i><span id="feverTxt">FEVER</span></div>
         <div class="status" id="statusTip"></div>
       </div>
       <div class="tools"><button class="yb round" id="nudgeB" type="button" aria-label="搖一搖"><svg viewBox="0 0 24 24"><path d="M7 4.5c-2 1.8-3 4.3-3 7.5s1 5.7 3 7.5M17 4.5c2 1.8 3 4.3 3 7.5s-1 5.7-3 7.5"/><circle cx="12" cy="12" r="3.2"/></svg><small>搖一搖</small></button>
@@ -129,6 +131,6 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
   <div class="toast" id="toast" role="status"></div>
 </div>
 <script src="../assets/game-gold.js?v=1"></script>
-<script type="module" src="main.js?v=7"></script>
+<script type="module" src="main.js?v=8"></script>
 </body>
 </html>
