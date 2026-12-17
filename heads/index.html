@@ -16,7 +16,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
 <title>頭頭是道｜辦公室大頭連連消</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Huninn&display=swap">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <div id="app">
@@ -96,13 +96,19 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
   <div class="modal" id="gachaM" hidden><div class="sheet pop">
     <button class="px-x" data-close type="button" aria-label="關閉"></button>
     <h2>大頭轉蛋</h2><p class="dim" id="gachaNote"></p>
-    <div class="machine" id="machine">
-      <div class="globe"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      <div class="body"><div class="knob" id="knob"></div><div class="slot"></div></div>
-      <div class="capsule" id="capsule" hidden><i class="top"></i><i class="bottom"></i></div>
+    <div class="g-stage" id="gStage">
+      <div class="machine" id="machine">
+        <div class="globe" id="globe"></div>
+        <img class="mach-img" src="gacha/machine.webp?v=1" alt="">
+        <img class="crank" id="knob" src="gacha/crank.webp?v=1" alt="">
+      </div>
+      <div class="capsule" id="capsule" hidden><i class="top"></i><i class="bottom"></i><i class="shine"></i></div>
+      <div class="g-flash" id="gFlash"></div>
+      <div class="reveal" id="reveal" hidden><div class="g-rays"></div><img id="rFace" alt=""><b id="rName"></b><span id="rWhat"></span></div>
+      <div class="multi" id="multi" hidden></div>
+      <div class="confetti" id="confetti"></div>
     </div>
-    <div class="reveal" id="reveal" hidden><img id="rFace" alt=""><b id="rName"></b><span id="rWhat"></span></div>
-    <button class="fat go wide" id="pullB" type="button">轉一次</button>
+    <div class="row2 g-btns"><button class="fat go" id="pullB" type="button">轉一次</button><button class="fat side" id="pull10B" type="button">十連轉</button></div>
   </div></div>
 
   <div class="modal" id="pauseM" hidden><div class="sheet pop">
@@ -123,6 +129,6 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
   <div class="toast" id="toast" role="status"></div>
 </div>
 <script src="../assets/game-gold.js?v=1"></script>
-<script type="module" src="main.js?v=6"></script>
+<script type="module" src="main.js?v=7"></script>
 </body>
 </html>
