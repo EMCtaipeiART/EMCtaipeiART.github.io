@@ -1,6 +1,6 @@
 /* 頭頭是道：深色＝深綠、淺色＝淺綠（小遊戲色彩規範），胖圓角＋彈跳動畫。手機規則放在檔尾。 */
 :root{color-scheme:dark;--bg:#0b1d15;--bg2:#10281d;--panel:#163a2a;--panel2:#1d4a36;--line:#2f6b4f;--line2:#4f9a74;--ink:#eafff2;--dim:#9cc5ae;--acc:#5fe08a;--acc2:#2fbf68;--accInk:#06301a;--gold:#ffd166;--pink:#ff7ab6;--jar:#1f4a35;--dot:#1a4231;--felt:#2a8a58;--stitch:#ffffffb0;--row:#f4fbf6;--rowInk:#0d2a1c;
-  --spring:cubic-bezier(.34,1.56,.64,1);--font:"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
+  --spring:cubic-bezier(.34,1.56,.64,1);--fun:"Fredoka","Huninn","PingFang TC","Noto Sans TC",system-ui,sans-serif;--font:"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
 :root[data-theme="light"]{color-scheme:light;--bg:#eaf5ee;--bg2:#ddefe4;--panel:#d0e8da;--panel2:#c2e0cf;--line:#86bfa0;--line2:#5fa882;--ink:#0d2a1c;--dim:#4a7660;--acc:#1c9a52;--acc2:#137a40;--accInk:#ffffff;--gold:#8a5300;--pink:#e0478c;--jar:#e6f5ec;--dot:#e2f1e8;--felt:#4fb47c;--stitch:#ffffffd0;--row:#ffffff;--rowInk:#0d2a1c}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--font);user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
@@ -144,6 +144,24 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
 .tools .yb.round:not(.big){width:52px;height:52px}
 .tools .yb.round:not(.big) svg{width:22px;height:22px}
 .tools .yb small{font-size:10px}
+/* 粗圓體遊戲字：按鈕、分數、計時、標題、字卡 */
+.fat,.yb,.logo,.rank-head b,.score-cap>b,.dial b,.combo,.fever span,.cut-in b,.res-title,.res-score b,.me-best>b,.rank-list .sc,.go-tag,.sheet h2,.coin b,.cell .sl{font-family:var(--fun)}
+.card{position:absolute;z-index:4;left:0;right:0;top:38%;display:flex;justify-content:center;pointer-events:none;opacity:0}
+.card b{font-family:var(--fun);font-weight:700;font-size:52px;line-height:1;white-space:nowrap;color:#fff;-webkit-text-stroke:3px #0d2a1c;paint-order:stroke fill;text-shadow:0 5px 0 #0d2a1c,0 10px 24px #000a;letter-spacing:.02em}
+.card.on{animation:cardPop 1s var(--spring) both}
+.card.small b{font-size:44px;color:#fff3a0}
+.card.mid b{font-size:54px;color:#ffd23f}
+.card.big b{font-size:62px;color:#ffb020;text-shadow:0 5px 0 #0d2a1c,0 0 22px #ffd23f,0 10px 24px #000a}
+.card.max b{font-size:68px;color:#ff7ab6;text-shadow:0 5px 0 #0d2a1c,0 0 26px #fff,0 10px 24px #000a;animation:hue .6s linear infinite}
+.card.fever b{font-size:56px;color:#ff7ab6;text-shadow:0 5px 0 #0d2a1c,0 0 24px #ffd23f,0 10px 24px #000a;animation:hue .6s linear infinite}
+.card.ready b{font-size:56px;color:#fff}
+.card.go b{font-size:86px;color:#ffd23f}
+.card.warn b{font-size:44px;color:#ff6b6b}
+.card.count b{font-size:120px;color:#ff4d4d}
+.card.count.on{animation:countPop .8s ease-out both}
+.card.up b{font-size:70px;color:#fff}
+#play.danger .dial{animation:dangerDial .5s ease-in-out infinite alternate}
+#play.danger .board{box-shadow:0 0 0 4px #ff4d4d,0 0 30px #ff4d4d99}
 /* 技能特寫：畫面變暗、彩色光芒轉圈、大頭發光 */
 .cutin{position:fixed;inset:0;z-index:15;display:grid;place-items:center;pointer-events:none;background:radial-gradient(circle,#0000 0,#000a 70%),#0008;animation:fadeIO 1.1s ease both;overflow:hidden}
 .cutin .rays{position:absolute;left:50%;top:42%;width:150vmin;height:150vmin;margin:-75vmin 0 0 -75vmin;border-radius:50%;background:radial-gradient(circle,#fff8 0,#ffd23f55 22%,transparent 62%),repeating-conic-gradient(from 0deg,#ff7ab688 0 6deg,transparent 6deg 15deg,#ffd16688 15deg 21deg,transparent 21deg 30deg,#6fd3ff88 30deg 36deg,transparent 36deg 45deg);animation:rays 5s linear infinite;-webkit-mask:radial-gradient(circle,#000 18%,transparent 70%);mask:radial-gradient(circle,#000 18%,transparent 70%)}
@@ -264,6 +282,10 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
 @keyframes revealPop{0%{transform:scale(0) rotate(-20deg)}100%{transform:scale(1) rotate(0)}}
 @keyframes rays{to{transform:rotate(360deg)}}
 @keyframes comboPop{0%{transform:rotate(8deg) scale(.5)}60%{transform:rotate(8deg) scale(1.25)}100%{transform:rotate(8deg) scale(1)}}
+@keyframes hue{to{filter:hue-rotate(360deg)}}
+@keyframes cardPop{0%{opacity:0;transform:scale(.2) rotate(-8deg)}18%{opacity:1;transform:scale(1.25) rotate(3deg)}30%{transform:scale(.95) rotate(-1deg)}40%,78%{opacity:1;transform:scale(1) rotate(0)}100%{opacity:0;transform:scale(1.1) translateY(-30px)}}
+@keyframes countPop{0%{opacity:0;transform:scale(2.4)}20%{opacity:1;transform:scale(1)}80%{opacity:1;transform:scale(.95)}100%{opacity:0;transform:scale(.7)}}
+@keyframes dangerDial{from{transform:scale(1);box-shadow:0 0 0 0 #ff4d4d,0 4px 10px #0003}to{transform:scale(1.08);box-shadow:0 0 0 6px #ff4d4d88,0 4px 10px #0003}}
 @keyframes fadeIO{0%{opacity:0}12%,80%{opacity:1}100%{opacity:0}}
 @keyframes cutFace{0%{transform:scale(0) rotate(-25deg)}55%{transform:scale(1.12) rotate(4deg)}75%{transform:scale(1)}100%{transform:scale(1.04)}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-iteration-count:1!important}}
@@ -292,7 +314,12 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
   .me-face{width:64px;height:64px}
   .col-top{grid-template-columns:96px 1fr}
   .col-face{width:96px;height:96px  .tools .yb.round:not(.big){width:46px;height:46px}
-  .tools .yb.round.big{width:60px;height:60px}
+  .tools .yb.round.big{width:60px;height:60px  .card b{font-size:42px}
+  .card.go b{font-size:70px}
+  .card.count b{font-size:100px}
+  .card.big b{font-size:62px;color:#ffb020;text-shadow:0 5px 0 #0d2a1c,0 0 22px #ffd23f,0 10px 24px #000a}
+  .card.max b{font-size:68px;color:#ff7ab6;text-shadow:0 5px 0 #0d2a1c,0 0 26px #fff,0 10px 24px #000a;animation:hue .6s linear infinite}
+}
 }
 }
 @media (max-height:640px){.me-face{width:52px;height:52px}.rank-card{margin-top:8px}}
