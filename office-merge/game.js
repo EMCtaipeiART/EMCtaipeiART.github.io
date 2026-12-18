@@ -703,7 +703,14 @@ function dropPiece(from, to) {
   render();
 }
 
-let mult = 1;   // 倍數點擊：1／2／4
+// 倍數點擊：1／2／4；選過的倍數記在這台裝置，下次回來沿用（還沒解鎖就退回 ×1）
+const MULT_KEY = `${KEY}:mult`;
+let mult = 1;
+function showMult() { const b = $('bMulti'); b.textContent = `×${mult}`; b.classList.toggle('on', mult > 1); }
+{
+  const saved = +store(MULT_KEY);
+  if (G.multsFor(G.stageInfo(state).no).includes(saved)) { mult = saved; showMult(); }
+}
 function tap(p) {
   const o = at(p);
   sel = { a: p.a, i: p.i };
@@ -723,8 +730,7 @@ $('bMulti').addEventListener('click', () => {
   const open = G.multsFor(G.stageInfo(state).no);
   if (open.length === 1) { audio.play('no'); toast(`第 ${G.MULT_UNLOCK[2]} 關解鎖 ×2，第 ${G.MULT_UNLOCK[4]} 關解鎖 ×4`); return; }
   mult = open[(open.indexOf(mult) + 1) % open.length] || 1;
-  const b = $('bMulti');
-  b.textContent = `×${mult}`; b.classList.toggle('on', mult > 1);
+  showMult(); store(MULT_KEY, mult > 1 ? String(mult) : '');
   toast(mult > 1 ? `×${mult}：花 ${mult} 點能量，直接出高 ${Math.log2(mult)} 階的物品` : '恢復一般點擊');
 });
 
@@ -825,8 +831,8 @@ function chainPanel(line, lv, fromBoard = false) {
 }
 
 /* ---------- 圖鑑與說明 ---------- */
-import { initVisits } from './visits.js?v=12';
-initVisits({openPanel,deskScene,claimEnergy,titles:()=>badges(state)});
+import { initVisits } from './visits.js?v=13';
+initVisits({openPanel,deskScene,claimEnergy,titles:()=>badges(state),ranked:()=>ranking(state).ranked.filter(p=>p.rank).map(p=>p.name)});
 function deskScene(room = null, owner = me || GHOST) {
   const d = room || state.desk || {}, titles = badges(state);
   const title = (room || titles[d.title]?.[2]) ? titles[d.title][0] : titles.filter(t => t[2]).at(-1)[0];
