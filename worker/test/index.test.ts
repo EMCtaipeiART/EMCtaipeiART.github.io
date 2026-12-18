@@ -5433,6 +5433,18 @@ describe('Pixel Office calendar: 公出', () => {
     expect(pixelOfficeCalendarEventState({ ...base, summary: '(公出)Anker旗艦店_開幕拍攝', organizer: { email: 'pm@emctaipei.com' } }, 'noise@emctaipei.com', 'Noise')).toBe('out');
     expect(pixelOfficeCalendarEventState({ ...base, summary: '(公出)Anker旗艦店_開幕拍攝', attendees: [{ self: true, responseStatus: 'declined' }] }, 'noise@emctaipei.com', 'Noise')).toBe('');
   });
+  it('does not mark the whole team 公出 for a colleague\'s 公出 shared with everyone', () => {
+    // 標題點名別的設計師、沒點名本人
+    expect(pixelOfficeCalendarEventState({ ...base, summary: 'Amber 公出拍攝', organizer: { email: 'pm@emctaipei.com' } }, 'anna.hsu@emctaipei.com', 'Anna')).toBe('');
+    expect(pixelOfficeCalendarEventState({ ...base, summary: 'Amber 公出拍攝', organizer: { email: 'pm@emctaipei.com' } }, 'amber.tian@emctaipei.com', 'Amber')).toBe('out');
+    // 設計師自己建立、沒寫名字、邀請全組當通知：建立者本人算，還沒回覆的同事不算
+    const notice = { ...base, summary: '外拍', organizer: { email: 'leona.chen@emctaipei.com' } };
+    expect(pixelOfficeCalendarEventState(notice, 'leona.chen@emctaipei.com', 'Leona')).toBe('out');
+    expect(pixelOfficeCalendarEventState({ ...notice, attendees: [{ self: true, responseStatus: 'needsAction' }] }, 'noise.zhong@emctaipei.com', 'Noise')).toBe('');
+    expect(pixelOfficeCalendarEventState({ ...notice, attendees: [{ self: true, responseStatus: 'accepted' }] }, 'noise.zhong@emctaipei.com', 'Noise')).toBe('out');
+    // 標題同時點名本人與別人：算本人公出
+    expect(pixelOfficeCalendarEventState({ ...base, summary: 'Amber、Noise 公出', organizer: { email: 'pm@emctaipei.com' } }, 'noise.zhong@emctaipei.com', 'Noise')).toBe('out');
+  });
 });
 
 describe('Pixel Office calendar: tagged leave notices', () => {

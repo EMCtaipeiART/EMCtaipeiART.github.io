@@ -422,7 +422,7 @@ export function pixelOfficeCalendarEventState(event: Row, calendarEmail = '', ca
   }
   // 公出通常是專案／同事建立、再邀請設計師（例如「(公出)Anker旗艦店_開幕拍攝」），所以不要求建立者是本人：
   // 這筆活動出現在本人的行事曆上、而且本人沒拒絕（上面已排除），就算他公出（跟休假通知不同，沒有「被 tag 的假單通知」問題）。
-  if (PIXEL_OFFICE_OUT_KEYWORDS.test(summary)) return 'out';
+  if (PIXEL_OFFICE_OUT_KEYWORDS.test(summary)) return pixelOfficeOutIsOwners(event, summary, calendarEmail, calendarName) ? 'out' : '';
   // 訂了會議室（受邀者有 meetingroom{a-d}.emc@gmail.com 或文字寫了會議室）的活動一定是實體會議：
   // 就算被設成「空閒／透明」也算（行事曆頁顯示的就是這些活動），照一般會議的長度規則往下判斷。
   const bookedRoom = pixelOfficeMeetingRoomOf(event) !== '';
@@ -436,6 +436,29 @@ export function pixelOfficeCalendarEventState(event: Row, calendarEmail = '', ca
   const end = Date.parse(text(endRow.dateTime || endRow.date));
   if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return '';
   return end - start <= PIXEL_OFFICE_CALENDAR_MAX_MEETING_MS ? 'meeting' : '';
+}
+
+/** 公出活動是不是「這份行事曆主人」的公出（2026-12-18：一位設計師公出，整組都被標成公出）。
+ * - 本人建立、或標題點名本人 → 是。
+ * - 標題點名了別的設計師、沒點名本人（例如「Amber 公出」邀請全組當通知）→ 不是，那是別人的公出。
+ * - 別的設計師建立、標題沒點名本人，而本人還沒回覆邀請 → 不是（只是被 tag 的通知）。
+ * - 其他（企劃／專案建立再邀請設計師，例如「(公出)Anker旗艦店_開幕拍攝」）→ 是；本人拒絕的在前面已排除。 */
+function pixelOfficeOutIsOwners(event: Row, summary: string, calendarEmail: string, calendarName: string): boolean {
+  const ownerEmail = calendarEmail.trim().toLowerCase();
+  if (!ownerEmail) return true;
+  const organizer = event.organizer && typeof event.organizer === 'object' ? event.organizer as Row : {};
+  const organizerEmail = text(organizer.email).toLowerCase();
+  if (organizerEmail === ownerEmail) return true;
+  const title = summary.toLowerCase();
+  const aliasesOf = (name: string, email: string) => [name.trim(), (email.split('@')[0] || '').split('.')[0]].filter(Boolean).map(alias => alias.toLowerCase());
+  if (aliasesOf(calendarName, ownerEmail).some(alias => title.includes(alias))) return true;
+  const others = Object.entries(PIXEL_OFFICE_CALENDARS).filter(([, email]) => email.toLowerCase() !== ownerEmail);
+  if (others.some(([name, email]) => aliasesOf(name, email).some(alias => title.includes(alias)))) return false;
+  const organizerIsDesigner = others.some(([, email]) => email.toLowerCase() === organizerEmail);
+  const attendees = Array.isArray(event.attendees) ? event.attendees as Row[] : [];
+  const self = attendees.find(attendee => attendee.self === true);
+  if (organizerIsDesigner && self && text(self.responseStatus) === 'needsAction') return false;
+  return true;
 }
 
 /** 會議活動寫的是哪一間會議室（A～H；五樓 A～D、四樓 F～H）：依序看地點、標題、說明（只取前 300 字）。只回傳字母，不留存任何活動內容。 */
