@@ -123,7 +123,7 @@ function paintRank() {
   if (me) list = list.map(r => r.name === me && save.weekBest > r.score ? { ...r, score: save.weekBest, main: save.main } : r);
   list.sort((a, b) => b.score - a.score);
   if (!list.length) { $('rankList').innerHTML = `<li class="rank-empty">${ranks || local ? '本週還沒有人上榜<br>玩一局搶第一！' : '讀取排名中…'}</li>`; return; }
-  $('rankList').innerHTML = list.slice(0, 30).map((r, i) => `<li class="${r.name === me ? 'me' : ''}" style="animation-delay:${i * 40}ms"><span class="no">${i + 1}</span><img src="${faceUrl(byId[r.main] ? r.main : byId[r.name] ? r.name : '透明人')}" alt=""><span class="nm"><b>${esc(r.name)}</b><small>${byId[r.main] ? '主角 ' + esc(r.main) : ''}</small></span><span class="sc">${fmt(r.score)}</span></li>`).join('');
+  $('rankList').innerHTML = list.slice(0, 30).map((r, i) => `<li class="${r.name === me ? 'me' : ''}" style="animation-delay:${i * 40}ms"><span class="no">${i + 1}</span><img src="${faceUrl(byId[r.name] ? r.name : '透明人')}" alt=""><span class="nm"><b>${esc(r.name)}</b>${byId[r.main] ? `<small class="rk-main"><img src="${faceUrl(r.main)}" alt="">${esc(r.main)}</small>` : ''}</span><span class="sc">${fmt(r.score)}</span></li>`).join('');
 }
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 $('soundB').addEventListener('click', () => { save.sound = !save.sound; setSound(save.sound); persist(); paintHome(); play('tap'); });
