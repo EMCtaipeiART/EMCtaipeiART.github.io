@@ -411,8 +411,10 @@ export function pixelOfficeCalendarEventState(event: Row, calendarEmail = '', ca
     const organizer = event.organizer && typeof event.organizer === 'object' ? event.organizer as Row : {};
     const organizerEmail = text(organizer.email).toLowerCase();
     const ownerEmail = calendarEmail.trim().toLowerCase();
-    const ownerAliases = [calendarName.trim(), ownerEmail.split('@')[0] || ''].filter(Boolean);
-    const namesOwner = ownerAliases.some(alias => summary.toLowerCase().includes(alias.toLowerCase()));
+    const named = pixelOfficeTitleNames(summary, ownerEmail, calendarName);
+    const namesOwner = named === 'owner';
+    // 標題寫的是別的設計師（例如「Amber請假」邀請整組）：就算是本人建立的，也是在幫別人登記，不算本人休假（使用者 2026-12-18）。
+    if (ownerEmail && named === 'other') return '';
     // 休假常被設成「空閒」並分享給整組。只有活動建立者本人，或標題明確點名這份
     // 行事曆的主人，才算該人休假；否則共享的「Leona休假」會讓全組都顯示休假。
     if (!ownerEmail || organizerEmail === ownerEmail || namesOwner) return 'leave';
@@ -439,21 +441,32 @@ export function pixelOfficeCalendarEventState(event: Row, calendarEmail = '', ca
 }
 
 /** 公出活動是不是「這份行事曆主人」的公出（2026-12-18：一位設計師公出，整組都被標成公出）。
- * - 本人建立、或標題點名本人 → 是。
- * - 標題點名了別的設計師、沒點名本人（例如「Amber 公出」邀請全組當通知）→ 不是，那是別人的公出。
+ * - 標題點名本人 → 是。
+ * - 標題點名了別的設計師、沒點名本人（例如「Amber 公出」邀請全組當通知）→ 不是，就算是本人建立的（幫別人登記）也一樣。
+ * - 標題沒寫任何設計師名字、本人建立 → 是。
  * - 別的設計師建立、標題沒點名本人，而本人還沒回覆邀請 → 不是（只是被 tag 的通知）。
  * - 其他（企劃／專案建立再邀請設計師，例如「(公出)Anker旗艦店_開幕拍攝」）→ 是；本人拒絕的在前面已排除。 */
+/** 活動標題點名了誰：'owner'＝有寫這份行事曆主人、'other'＝只寫了別的設計師、''＝沒寫任何設計師。
+ * 名字用設計師名（Machi／Anna…）與信箱帳號第一段（anna.hsu → anna），不分大小寫。 */
+export function pixelOfficeTitleNames(summary: string, calendarEmail: string, calendarName: string): 'owner' | 'other' | '' {
+  const ownerEmail = calendarEmail.trim().toLowerCase();
+  const title = summary.toLowerCase();
+  const aliasesOf = (name: string, email: string) => [name.trim(), (email.split('@')[0] || '').split('.')[0]].filter(Boolean).map(alias => alias.toLowerCase());
+  if (aliasesOf(calendarName, ownerEmail).some(alias => title.includes(alias))) return 'owner';
+  const others = Object.entries(PIXEL_OFFICE_CALENDARS).filter(([, email]) => email.toLowerCase() !== ownerEmail);
+  return others.some(([name, email]) => aliasesOf(name, email).some(alias => title.includes(alias))) ? 'other' : '';
+}
+
 function pixelOfficeOutIsOwners(event: Row, summary: string, calendarEmail: string, calendarName: string): boolean {
   const ownerEmail = calendarEmail.trim().toLowerCase();
   if (!ownerEmail) return true;
   const organizer = event.organizer && typeof event.organizer === 'object' ? event.organizer as Row : {};
   const organizerEmail = text(organizer.email).toLowerCase();
+  const named = pixelOfficeTitleNames(summary, ownerEmail, calendarName);
+  if (named === 'owner') return true;
+  if (named === 'other') return false;
   if (organizerEmail === ownerEmail) return true;
-  const title = summary.toLowerCase();
-  const aliasesOf = (name: string, email: string) => [name.trim(), (email.split('@')[0] || '').split('.')[0]].filter(Boolean).map(alias => alias.toLowerCase());
-  if (aliasesOf(calendarName, ownerEmail).some(alias => title.includes(alias))) return true;
   const others = Object.entries(PIXEL_OFFICE_CALENDARS).filter(([, email]) => email.toLowerCase() !== ownerEmail);
-  if (others.some(([name, email]) => aliasesOf(name, email).some(alias => title.includes(alias)))) return false;
   const organizerIsDesigner = others.some(([, email]) => email.toLowerCase() === organizerEmail);
   const attendees = Array.isArray(event.attendees) ? event.attendees as Row[] : [];
   const self = attendees.find(attendee => attendee.self === true);
