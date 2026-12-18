@@ -4,7 +4,10 @@ export interface HeadsChar { lv: number; exp: number; skill: number }
 export interface HeadsSave {
   owned: Record<string, HeadsChar>; main: string; starter: number; best: number; week: string; weekBest: number;
   stats: Record<string, number>; sound: boolean; at: number;
+  daily: HeadsDaily; tix: { got: number; used: number };
 }
+export interface HeadsDaily { day: string; prog: Record<string, number>; claimed: string[]; bonus: boolean }
+const DAILY_IDS = ['games', 'score', 'clear', 'long', 'fever', 'skill', 'bubble', 'combo'];
 const STAT_KEYS = ['games', 'total', 'longest', 'skills', 'fevers'];
 const int = (v: unknown, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.floor(Number(v)) || lo));
 
@@ -22,8 +25,15 @@ export function cleanHeadsSave(raw: unknown): HeadsSave {
   for (const k of STAT_KEYS) stats[k] = int(st[k], 0, 1e12);
   const week = /^\d{4}-\d{2}-\d{2}$/.test(String(r.week || '')) ? String(r.week) : '';
   const main = String(r.main || '').slice(0, 12);
+  const d = (r.daily && typeof r.daily === 'object' ? r.daily : {}) as Record<string, unknown>;
+  const dp = (d.prog && typeof d.prog === 'object' ? d.prog : {}) as Record<string, unknown>;
+  const prog: Record<string, number> = {};
+  for (const k of DAILY_IDS) if (dp[k]) prog[k] = int(dp[k], 0, 1e9);
+  const daily: HeadsDaily = { day: /^\d{4}-\d{2}-\d{2}$/.test(String(d.day || '')) ? String(d.day) : '', prog,
+    claimed: (Array.isArray(d.claimed) ? d.claimed : []).map(String).filter(k => DAILY_IDS.includes(k)), bonus: d.bonus === true };
+  const tx = (r.tix && typeof r.tix === 'object' ? r.tix : {}) as Record<string, unknown>;
   return { owned, main: owned[main] ? main : '', starter: int(r.starter ?? 5, 0, 5), best: int(r.best, 0, 5e6), week,
-    weekBest: int(r.weekBest, 0, 5e6), stats, sound: r.sound !== false, at: int(r.at, 0, 9e15) };
+    weekBest: int(r.weekBest, 0, 5e6), stats, sound: r.sound !== false, at: int(r.at, 0, 9e15), daily, tix: { got: int(tx.got, 0, 1e6), used: int(tx.used, 0, 1e6) } };
 }
 
 export function mergeHeadsSave(a: HeadsSave | null | undefined, b: HeadsSave): HeadsSave {
@@ -43,6 +53,14 @@ export function mergeHeadsSave(a: HeadsSave | null | undefined, b: HeadsSave): H
   const newer = b.at > a.at;
   let main = newer && owned[b.main] ? b.main : a.main;
   if (!owned[main]) main = Object.keys(owned)[0] || '';
+  const ad = a.daily || { day: '', prog: {}, claimed: [], bonus: false }, bd = b.daily;
+  let daily = ad;
+  if (bd.day > ad.day) daily = bd;
+  else if (bd.day === ad.day) {
+    const prog = { ...ad.prog }; for (const [k, v] of Object.entries(bd.prog)) prog[k] = Math.max(prog[k] || 0, v);
+    daily = { day: ad.day, prog, claimed: [...new Set([...ad.claimed, ...bd.claimed])], bonus: ad.bonus || bd.bonus };
+  }
+  const at = a.tix || { got: 0, used: 0 };
   return { owned, main, starter: Math.min(a.starter, b.starter), best: Math.max(a.best, b.best), week, weekBest, stats,
-    sound: newer ? b.sound : a.sound, at: Math.max(a.at, b.at) };
+    sound: newer ? b.sound : a.sound, at: Math.max(a.at, b.at), daily, tix: { got: Math.max(at.got, b.tix.got), used: Math.max(at.used, b.tix.used) } };
 }

@@ -1,7 +1,7 @@
 // 頭頭是道：畫面切換、存檔、轉蛋、商店、遊戲幣同步。
 import { CHARS, GROUPS, ITEMS, byId, GACHA_PRICE, STARTER_PULLS, DUP_REFUND, SKILL_MAX, LEVEL_MAX, skillText, gaugeOf, expNeed, addExp,
-  goldForScore, expForScore, pull, applyPull, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng } from './logic.js';
-import { Game } from './game.js?v=7';
+  goldForScore, expForScore, pull, applyPull, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_BONUS, ticketsLeft, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng } from './logic.js';
+import { Game } from './game.js?v=8';
 import { ready, facesFor, faceUrl } from './chars.js';
 import { play, setSound, unlock, music, pauseMusic } from './audio.js?v=2';
 
@@ -99,7 +99,7 @@ function paintHome() {
   $('heroExp').style.width = !o ? '0' : o.lv >= LEVEL_MAX ? '100%' : `${o.exp / expNeed(o.lv) * 100}%`;
   $('heroSkill').textContent = main ? byId[main].skill.name : '先去轉蛋';
   $('heroSkillLv').textContent = o ? `技能 Lv.${o.skill}` : `免費轉蛋 ${save.starter} 次`;
-  paintRank();
+  paintRank(); paintDaily();
   $('who').textContent = me ? (online() ? `${me}・遊戲幣和其他小遊戲共用` : `${me}・登入設計需求系統後，遊戲幣才會存到雲端`) : '訪客模式：進度只存在這台裝置';
 }
 $('meStrip').addEventListener('click', () => { if (!save.main) { $('gachaB').click(); return; } paintBox(save.main); open('boxM'); });
@@ -157,6 +157,47 @@ $('boxGrid').addEventListener('click', e => {
 });
 $('cMain').addEventListener('click', () => { save.main = sel; persist(); paintBox(); paintHome(); play('magic'); toast(`主角換成 ${save.main}`); });
 
+// ---- 每日任務 ----
+function daily() { const day = dayKey(); if (save.daily?.day !== day) save.daily = freshDaily(day); return save.daily; }
+const missions = () => dailyFor(dayKey(), me || 'guest');
+const doneOf = m => (daily().prog[m.id] || 0) >= m.need;
+function dailyDone() { return missions().filter(doneOf).length; }
+function dailyClaimable() { const d = daily(), ms = missions(); return ms.some(m => doneOf(m) && !d.claimed.includes(m.id)) || (!d.bonus && ms.every(m => d.claimed.includes(m.id))); }
+function paintDaily() {
+  const d = daily(), ms = missions();
+  $('dailyPips').innerHTML = ms.map(m => `<i class="${d.claimed.includes(m.id) ? 'got' : doneOf(m) ? 'done' : ''}"></i>`).join('') + `<i class="chest${d.bonus ? ' got' : ''}"></i>`;
+  const left = ms.filter(m => !doneOf(m)).length;
+  $('dailyTip').textContent = d.bonus ? '今天全部完成！' : dailyClaimable() ? '有獎勵可以領！' : `還有 ${left} 個任務`;
+  $('dailyDot').hidden = !dailyClaimable(); $('dailyB').classList.toggle('ready', dailyClaimable());
+  if ($('dailyM').hidden) return;
+  const now = new Date(Date.now() + 8 * 3600_000), h = 23 - now.getUTCHours(), mi = 59 - now.getUTCMinutes();
+  $('dailyReset').textContent = `每天 00:00 換新任務・還剩 ${h} 小時 ${mi} 分`;
+  $('dailyList').innerHTML = ms.map(m => {
+    const v = Math.min(m.need, d.prog[m.id] || 0), got = d.claimed.includes(m.id), ok = v >= m.need;
+    return `<li class="${got ? 'got' : ok ? 'done' : ''}"><div class="dm-txt"><b>${m.text}</b><span class="meter"><i style="width:${v / m.need * 100}%"></i></span><small>${fmt(v)} / ${fmt(m.need)}</small></div>
+      <button class="fat ${ok && !got ? 'yb' : 'side'} dm-claim" data-claim="${m.id}" type="button"${ok && !got ? '' : ' disabled'}>${got ? '已領取' : `<i class="coin-ico"></i>${fmt(m.coin)}`}</button></li>`;
+  }).join('');
+  const all = ms.every(m => d.claimed.includes(m.id));
+  $('dailyBonus').className = `daily-bonus${d.bonus ? ' got' : all ? ' ready' : ''}`;
+  $('dailyBonus').innerHTML = `<span class="db-chest"></span><div><b>全部完成大獎</b><small>轉蛋券 ×${DAILY_BONUS.tickets}＋<i class="coin-ico"></i>${fmt(DAILY_BONUS.coin)}</small></div>
+    <button class="fat ${all && !d.bonus ? 'yb' : 'side'}" data-claim="bonus" type="button"${all && !d.bonus ? '' : ' disabled'}>${d.bonus ? '已領取' : all ? '開寶箱！' : `${d.claimed.length}/3`}</button>`;
+}
+function claimDaily(id) {
+  const d = daily(), ms = missions();
+  if (id === 'bonus') {
+    if (d.bonus || !ms.every(m => d.claimed.includes(m.id))) return;
+    d.bonus = true; save.coins += DAILY_BONUS.coin; save.tix.got += DAILY_BONUS.tickets;
+    play('gacha'); toast(`大獎入袋！轉蛋券 +${DAILY_BONUS.tickets}、遊戲幣 +${fmt(DAILY_BONUS.coin)}`); navigator.vibrate?.([30, 50, 30, 50, 60]);
+  } else {
+    const m = ms.find(x => x.id === id); if (!m || !doneOf(m) || d.claimed.includes(id)) return;
+    d.claimed.push(id); save.coins += m.coin; play('card'); toast(`遊戲幣 +${fmt(m.coin)}`);
+  }
+  persist(); syncGold(); paintCoins(); paintDaily();
+  const btn = document.querySelector(`[data-claim="${id}"]`); btn?.closest('li,.daily-bonus')?.classList.add('pop');
+}
+$('dailyB').addEventListener('click', () => { open('dailyM'); paintDaily(); });
+$('dailyM').addEventListener('click', e => { const b = e.target.closest('[data-claim]'); if (b && !b.disabled) claimDaily(b.dataset.claim); });
+
 // ---- 轉蛋 ----
 // 演出等級：新角色＝金色彩虹（彩帶＋NEW!）、技能升級＝藍色、技能已滿退幣＝白色
 const pullRand = rng((Date.now() ^ (Math.random() * 2 ** 32)) >>> 0);
@@ -167,8 +208,9 @@ $('globe').innerHTML = CAP_COLORS.map((c, i) => `<i style="--c:${c};--x:${[14, 5
 function paintGacha() {
   const free = save.starter > 0;
   $('gachaNote').textContent = free ? `新手禮：還有 ${save.starter} 次免費轉蛋（前 ${STARTER_PULLS} 次保證是新角色）` : `一次 ${fmt(GACHA_PRICE)} 遊戲幣・重複的會升技能，技能滿級改退 ${DUP_REFUND} 遊戲幣`;
-  $('pullB').innerHTML = free ? '免費轉一次！' : `轉一次<small><i class="coin-ico"></i>${fmt(GACHA_PRICE)}</small>`;
-  $('pullB').disabled = pulling || (!free && save.coins < GACHA_PRICE);
+  const tk = ticketsLeft(save);
+  $('pullB').innerHTML = free ? '免費轉一次！' : tk ? `用轉蛋券<small>剩 ${tk} 張</small>` : `轉一次<small><i class="coin-ico"></i>${fmt(GACHA_PRICE)}</small>`;
+  $('pullB').disabled = pulling || (!free && !tk && save.coins < GACHA_PRICE);
   $('pull10B').hidden = free; $('pull10B').innerHTML = `十連轉<small><i class="coin-ico"></i>${fmt(GACHA_PRICE * 10)}</small>`;
   $('pull10B').disabled = pulling || save.coins < GACHA_PRICE * 10;
   $('pullB').parentNode.classList.toggle('one', free);
@@ -223,7 +265,9 @@ async function pullTen() {
 async function doPull(ten) {
   if (pulling) return;
   const free = !ten && save.starter > 0, price = ten ? GACHA_PRICE * 10 : GACHA_PRICE;
-  if (!free && !spend(price)) { toast('遊戲幣不夠'); return; }
+  const ticket = !ten && !free && ticketsLeft(save) > 0;   // 每日任務的轉蛋券：單抽時先用券
+  if (ticket) { save.tix.used++; persist(); }
+  else if (!free && !spend(price)) { toast('遊戲幣不夠'); return; }
   if (free) save.starter--;
   pulling = true; unlock(); paintGacha(); gachaIdle();
   try { if (ten) await pullTen(); else await pullOne(free); }
@@ -358,6 +402,9 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && gam
 
 function end(r) {
   music('result');
+  const doneBefore = dailyDone();
+  save.daily = dailyAfterGame(daily(), r);
+  if (dailyDone() > doneBefore) setTimeout(() => toast('每日任務完成！回首頁領獎勵'), 1600);
   const o = save.owned[save.main];
   const gold = goldForScore(r.score) + r.bonusCoins;
   const gain = Math.round(expForScore(r.score) * r.expMult);

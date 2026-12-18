@@ -50,3 +50,10 @@ https://emc-art.com/heads/ ・元宇宙右上「小遊戲」面板也有入口�
 - 防誤放大：index.html 開頭的腳本，`#play` 內非按鈕 touchstart preventDefault、多指擋、dblclick 擋；不要攔 touchend。
 - 轉蛋演出（main.js `pullOne`／`pullTen`）：結果等級 `TIER`（new→gold、skill→blue、refund→plain）只影響演出，不影響機率；機台與搖桿圖在 `heads/gacha/`。十連轉＝連續 10 次一般轉蛋（不保底）。
 - 背景音樂：`heads/music/`（play1～4 輪播、fever、result），audio.js 的 `music(name)` 用 <audio>＋WebAudio 增益淡入淡出；首頁不放。
+
+## 每日任務（2026-12-18）
+- 任務池 `DAILY_POOL`（logic.js，8 種），`dailyFor(day, 名字)` 以日期＋名字為種子每天抽 3 個、一定含「玩 3 局」；`dayKey()` 是台北日期，跨午夜自動換新。累計型（局數、消除數、Fever、技能、泡泡）加總，單局型（分數、最長連線、最高連擊）取最大，在 `dailyAfterGame`。
+- 獎勵：每個任務 300～400 遊戲幣，全部領完開大獎 `DAILY_BONUS`（500 遊戲幣＋轉蛋券 1 張）。一天最多約 1,600 遊戲幣，仍受伺服器每日 5,000 上限管。轉蛋券存 `save.tix {got, used}`，單抽（非免費）時先用券。
+- 存檔欄位 `daily {day, prog, claimed, bonus}`、`tix` 都會上雲端（Worker `heads-save.ts` 合併：同一天進度取大、已領取聯集；不同天留新的那天）。
+- 介面：首頁 `#dailyB` 任務條（點點＝任務、方塊＝大獎），面板 `#dailyM`；樣式在 style.css「每日任務」段。
+

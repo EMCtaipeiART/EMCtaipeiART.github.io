@@ -1,6 +1,6 @@
 // 規則測試：node heads/test.mjs（不需要瀏覽器）。技能平衡模擬要開瀏覽器跑，做法寫在 README.md。
 import assert from 'node:assert/strict';
-import { mergeSave, CHARS, byId, GROUPS, SKILL_MAX, STARTER_PULLS, GACHA_PRICE, DUP_REFUND, skillText, gaugeOf, clearScore, linkMult, bubbleFor,
+import { dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_POOL, ticketsLeft, mergeSave, CHARS, byId, GROUPS, SKILL_MAX, STARTER_PULLS, GACHA_PRICE, DUP_REFUND, skillText, gaugeOf, clearScore, linkMult, bubbleFor,
   pull, applyPull, freshSave, readSave, boardTypes, addExp, expNeed, LEVEL_MAX, goldForScore, weekKey, rng, isGhost, SAVE_VERSION } from './logic.js';
 
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('✓', name); };
@@ -67,6 +67,17 @@ t('存檔合併只增不減（訪客存檔、雲端、另一台裝置）', () =>
   assert.deepEqual(m.owned.Machi, { lv: 3, exp: 5, skill: 4 });
   assert.equal(m.starter, 0); assert.equal(m.best, 900); assert.equal(m.coins, 100); assert.equal(m.main, 'Anna');
   assert.deepEqual(mergeSave(m, b, 'Machi').owned, m.owned);   // 重複合併不會變多
+});
+t('每日任務：台北日期、每人每天 3 個且含「玩幾局」、進度累計／取最大', () => {
+  assert.equal(dayKey(Date.UTC(2026, 11, 18, 15, 59)), '2026-12-18'); assert.equal(dayKey(Date.UTC(2026, 11, 18, 16)), '2026-12-19');
+  const ms = dailyFor('2026-12-18', 'Machi');
+  assert.equal(ms.length, 3); assert.ok(ms.some(m => m.id === 'games')); assert.deepEqual(dailyFor('2026-12-18', 'Machi'), ms);
+  assert.ok(ms.every(m => DAILY_POOL.includes(m)));
+  let d = freshDaily('2026-12-18');
+  d = dailyAfterGame(d, { score: 90000, cleared: 120, longest: 8, fevers: 1, skills: 2, bubbles: 3, maxCombo: 9 });
+  d = dailyAfterGame(d, { score: 60000, cleared: 100, longest: 11, fevers: 1, skills: 0, bubbles: 1, maxCombo: 4 });
+  assert.equal(d.prog.games, 2); assert.equal(d.prog.clear, 220); assert.equal(d.prog.score, 90000); assert.equal(d.prog.long, 11); assert.equal(d.prog.combo, 9);
+  assert.equal(ticketsLeft({ tix: { got: 3, used: 1 } }), 2);
 });
 assert.ok(GACHA_PRICE > 0);
 console.log(`全部 ${n} 項通過`);
