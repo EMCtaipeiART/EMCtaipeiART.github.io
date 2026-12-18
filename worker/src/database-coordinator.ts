@@ -411,8 +411,10 @@ export function pixelOfficeCalendarEventState(event: Row, calendarEmail = '', ca
     const organizer = event.organizer && typeof event.organizer === 'object' ? event.organizer as Row : {};
     const organizerEmail = text(organizer.email).toLowerCase();
     const ownerEmail = calendarEmail.trim().toLowerCase();
-    const ownerAliases = [calendarName.trim(), ownerEmail.split('@')[0] || ''].filter(Boolean);
-    const namesOwner = ownerAliases.some(alias => summary.toLowerCase().includes(alias.toLowerCase()));
+    const named = pixelOfficeTitleNames(summary, ownerEmail, calendarName);
+    const namesOwner = named === 'owner';
+    // 標題寫的是別的設計師（例如「Amber請假」邀請整組）：就算是本人建立的，也是在幫別人登記，不算本人休假（使用者 2026-12-18）。
+    if (ownerEmail && named === 'other') return '';
     // 休假常被設成「空閒」並分享給整組。只有活動建立者本人，或標題明確點名這份
     // 行事曆的主人，才算該人休假；否則共享的「Leona休假」會讓全組都顯示休假。
     if (!ownerEmail || organizerEmail === ownerEmail || namesOwner) return 'leave';
@@ -422,7 +424,7 @@ export function pixelOfficeCalendarEventState(event: Row, calendarEmail = '', ca
   }
   // 公出通常是專案／同事建立、再邀請設計師（例如「(公出)Anker旗艦店_開幕拍攝」），所以不要求建立者是本人：
   // 這筆活動出現在本人的行事曆上、而且本人沒拒絕（上面已排除），就算他公出（跟休假通知不同，沒有「被 tag 的假單通知」問題）。
-  if (PIXEL_OFFICE_OUT_KEYWORDS.test(summary)) return 'out';
+  if (PIXEL_OFFICE_OUT_KEYWORDS.test(summary)) return pixelOfficeOutIsOwners(event, summary, calendarEmail, calendarName) ? 'out' : '';
   // 訂了會議室（受邀者有 meetingroom{a-d}.emc@gmail.com 或文字寫了會議室）的活動一定是實體會議：
   // 就算被設成「空閒／透明」也算（行事曆頁顯示的就是這些活動），照一般會議的長度規則往下判斷。
   const bookedRoom = pixelOfficeMeetingRoomOf(event) !== '';
@@ -436,6 +438,40 @@ export function pixelOfficeCalendarEventState(event: Row, calendarEmail = '', ca
   const end = Date.parse(text(endRow.dateTime || endRow.date));
   if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return '';
   return end - start <= PIXEL_OFFICE_CALENDAR_MAX_MEETING_MS ? 'meeting' : '';
+}
+
+/** 公出活動是不是「這份行事曆主人」的公出（2026-12-18：一位設計師公出，整組都被標成公出）。
+ * - 標題點名本人 → 是。
+ * - 標題點名了別的設計師、沒點名本人（例如「Amber 公出」邀請全組當通知）→ 不是，就算是本人建立的（幫別人登記）也一樣。
+ * - 標題沒寫任何設計師名字、本人建立 → 是。
+ * - 別的設計師建立、標題沒點名本人，而本人還沒回覆邀請 → 不是（只是被 tag 的通知）。
+ * - 其他（企劃／專案建立再邀請設計師，例如「(公出)Anker旗艦店_開幕拍攝」）→ 是；本人拒絕的在前面已排除。 */
+/** 活動標題點名了誰：'owner'＝有寫這份行事曆主人、'other'＝只寫了別的設計師、''＝沒寫任何設計師。
+ * 名字用設計師名（Machi／Anna…）與信箱帳號第一段（anna.hsu → anna），不分大小寫。 */
+export function pixelOfficeTitleNames(summary: string, calendarEmail: string, calendarName: string): 'owner' | 'other' | '' {
+  const ownerEmail = calendarEmail.trim().toLowerCase();
+  const title = summary.toLowerCase();
+  const aliasesOf = (name: string, email: string) => [name.trim(), (email.split('@')[0] || '').split('.')[0]].filter(Boolean).map(alias => alias.toLowerCase());
+  if (aliasesOf(calendarName, ownerEmail).some(alias => title.includes(alias))) return 'owner';
+  const others = Object.entries(PIXEL_OFFICE_CALENDARS).filter(([, email]) => email.toLowerCase() !== ownerEmail);
+  return others.some(([name, email]) => aliasesOf(name, email).some(alias => title.includes(alias))) ? 'other' : '';
+}
+
+function pixelOfficeOutIsOwners(event: Row, summary: string, calendarEmail: string, calendarName: string): boolean {
+  const ownerEmail = calendarEmail.trim().toLowerCase();
+  if (!ownerEmail) return true;
+  const organizer = event.organizer && typeof event.organizer === 'object' ? event.organizer as Row : {};
+  const organizerEmail = text(organizer.email).toLowerCase();
+  const named = pixelOfficeTitleNames(summary, ownerEmail, calendarName);
+  if (named === 'owner') return true;
+  if (named === 'other') return false;
+  if (organizerEmail === ownerEmail) return true;
+  const others = Object.entries(PIXEL_OFFICE_CALENDARS).filter(([, email]) => email.toLowerCase() !== ownerEmail);
+  const organizerIsDesigner = others.some(([, email]) => email.toLowerCase() === organizerEmail);
+  const attendees = Array.isArray(event.attendees) ? event.attendees as Row[] : [];
+  const self = attendees.find(attendee => attendee.self === true);
+  if (organizerIsDesigner && self && text(self.responseStatus) === 'needsAction') return false;
+  return true;
 }
 
 /** 會議活動寫的是哪一間會議室（A～H；五樓 A～D、四樓 F～H）：依序看地點、標題、說明（只取前 300 字）。只回傳字母，不留存任何活動內容。 */
