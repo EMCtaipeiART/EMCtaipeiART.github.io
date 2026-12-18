@@ -3,7 +3,7 @@ import { CHARS, GROUPS, ITEMS, byId, GACHA_PRICE, STARTER_PULLS, DUP_REFUND, SKI
   goldForScore, expForScore, pull, applyPull, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng } from './logic.js';
 import { Game } from './game.js?v=7';
 import { ready, facesFor, faceUrl } from './chars.js';
-import { play, setSound, unlock } from './audio.js';
+import { play, setSound, unlock, music, pauseMusic } from './audio.js?v=2';
 
 const $ = id => document.getElementById(id);
 const fmt = n => Math.round(n).toLocaleString('en-US');
@@ -256,8 +256,13 @@ $('goB').addEventListener('click', () => {
 
 // ---- 遊戲 ----
 let game = null, lastItems = [];
+let playTrack = 'play1';
 function startGame(items) {
   lastItems = items;
+  // 遊戲中音樂四首輪流（每局換下一首），Fever 切 fever、結算放 result
+  playTrack = 'play' + (((Number(localStorage.getItem('headsTrack')) || 0) % 4) + 1);
+  try { localStorage.setItem('headsTrack', String((Number(localStorage.getItem('headsTrack')) || 0) + 1)); } catch (e) {}
+  music(playTrack);
   $('home').hidden = true; $('play').hidden = false;
   const o = save.owned[save.main];
   const types = boardTypes(save, Math.random, items.includes('four'));
@@ -312,6 +317,7 @@ function hud(s) {
 let lastReady = false;
 function feverFx(on) {
   $('play').classList.toggle('fever-on', on);
+  if (game && game.phase !== 'done') music(on ? 'fever' : playTrack, { restart: on });
   if (!on) { card('FEVER 結束', 'small'); return; }
   const f = $('feverIn'); f.hidden = true; void f.offsetWidth; f.hidden = false;
   navigator.vibrate?.([40, 60, 40, 60, 80]);
@@ -344,13 +350,14 @@ addEventListener('keydown', e => {
   if (e.code === 'Space') { e.preventDefault(); game.useSkill(); }
   if (e.code === 'Escape') togglePause(true);
 });
-function togglePause(p) { if (!game || game.phase === 'done') return; game.paused = p; $('pauseM').hidden = !p; }
+function togglePause(p) { if (!game || game.phase === 'done') return; game.paused = p; $('pauseM').hidden = !p; pauseMusic(p); }
 $('pauseB').addEventListener('click', () => togglePause(true));
 $('resumeB').addEventListener('click', () => togglePause(false));
 $('quitB').addEventListener('click', () => { game?.destroy(); game = null; $('pauseM').hidden = true; backHome(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && game && game.phase === 'play') togglePause(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && game && game.phase === 'play') togglePause(true); else if (document.hidden) pauseMusic(true); else if (!game?.paused) pauseMusic(false); });
 
 function end(r) {
+  music('result');
   const o = save.owned[save.main];
   const gold = goldForScore(r.score) + r.bonusCoins;
   const gain = Math.round(expForScore(r.score) * r.expMult);
@@ -385,10 +392,10 @@ function countUp(el, to, dur = 900, ticks = false, done) {
     if (p < 1) requestAnimationFrame(f); else done?.(); };
   requestAnimationFrame(f);
 }
-function backHome() { $('resultM').hidden = true; $('play').hidden = true; $('home').hidden = false; paintHome(); }
+function backHome() { music(null); $('resultM').hidden = true; $('play').hidden = true; $('home').hidden = false; paintHome(); }
 $('homeB').addEventListener('click', () => { game?.destroy(); game = null; backHome(); });
 $('againB').addEventListener('click', () => {
-  $('resultM').hidden = true; game?.destroy(); game = null;
+  $('resultM').hidden = true; game?.destroy(); game = null; music(null);
   save.items = lastItems.filter(id => true); while (cost() > save.coins) save.items.pop(); persist(); paintItems();
   $('play').hidden = true; $('home').hidden = false; paintHome(); open('itemsM');
 });

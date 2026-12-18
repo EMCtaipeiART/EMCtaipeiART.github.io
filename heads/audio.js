@@ -1,6 +1,6 @@
 // 音效：全部用 WebAudio 即時合成（不用音檔）。play(name, n)；n＝連線長度，越長音越高。
 let ac = null, on = true;
-export const setSound = v => { on = Boolean(v); };
+export const setSound = v => { on = Boolean(v); if (!on) stopMusic(); else if (want && !cur) music(want, { restart: false }); };
 function ctx() {
   if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
   if (ac.state === 'suspended') ac.resume();
@@ -36,3 +36,31 @@ export function play(name, n = 0) {
   }
 }
 export const unlock = () => ctx();
+
+// ---- 背景音樂（Machi 用 Suno 做的，heads/music/*.m4a，AAC 96k）----
+// 用 <audio> 串流＋WebAudio 增益做淡入淡出（iOS 不能直接改 audio.volume）；只載入要播的那首，首頁不放音樂省電。
+const VOL = { fever: .42, result: .45 }, BASE = .34, FADE = .6;
+const tracks = {}; let cur = null, want = null;
+function track(name) {
+  if (tracks[name]) return tracks[name];
+  const a = ctx(); if (!a) return null;
+  const el = new Audio(`./music/${name}.m4a?v=1`); el.preload = 'auto'; el.loop = name !== 'result'; el.setAttribute('playsinline', '');
+  const g = a.createGain(); g.gain.value = 0;
+  try { a.createMediaElementSource(el).connect(g); g.connect(a.destination); } catch (e) { return null; }
+  return (tracks[name] = { el, g });
+}
+function fadeTo(t, v) { const a = ctx(); if (!a || !t) return; const now = a.currentTime; t.g.gain.cancelScheduledValues(now); t.g.gain.setValueAtTime(t.g.gain.value, now); t.g.gain.linearRampToValueAtTime(v, now + FADE); }
+/** 換音樂：name＝null 表示停；restart:false 從上次停下的地方接著播（Fever 結束回到原曲） */
+export function music(name, { restart = true } = {}) {
+  want = name;
+  if (cur && cur !== name) { const old = tracks[cur], n = cur; fadeTo(old, 0); setTimeout(() => { if (cur !== n) old.el.pause(); }, FADE * 1000 + 50); }
+  cur = null;
+  if (!name || !on) return;
+  const t = track(name); if (!t) return;
+  cur = name;
+  if (restart) try { t.el.currentTime = 0; } catch (e) {}
+  t.el.play().catch(() => {});
+  fadeTo(t, VOL[name] || BASE);
+}
+export function stopMusic() { const w = want; music(null); want = w; }
+export function pauseMusic(p) { const t = cur && tracks[cur]; if (!t) return; if (p) t.el.pause(); else t.el.play().catch(() => {}); }
