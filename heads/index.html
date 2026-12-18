@@ -16,7 +16,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
 <title>頭頭是道｜辦公室大頭連連消</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Huninn&display=swap">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <div id="app">
@@ -32,6 +32,11 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
       <div class="rank-head"><b>本週排名</b><small id="rankLeft"></small></div>
       <ol class="rank-list" id="rankList"></ol>
     </div>
+    <button class="daily-strip" id="dailyB" type="button">
+      <span class="ds-ico"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="3"/><path d="M9 4.5V3h6v1.5M8.5 10l1.8 1.8L14 8M8.5 16h7"/></svg></span>
+      <span class="ds-main"><b>每日任務</b><span class="ds-pips" id="dailyPips"></span></span>
+      <span class="ds-tip" id="dailyTip"></span><i class="dot" id="dailyDot" hidden></i>
+    </button>
     <button class="me-strip" id="meStrip" type="button">
       <span class="me-face"><img id="heroFace" alt=""></span>
       <span class="me-info"><b id="heroName">—</b><span class="lv"><span id="heroLv">Lv.1</span><span class="meter"><i id="heroExp"></i></span></span>
@@ -72,6 +77,13 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
   </section>
 
   <!-- 彈出視窗 -->
+  <div class="modal" id="dailyM" hidden><div class="sheet pop">
+    <button class="px-x" data-close type="button" aria-label="關閉"></button>
+    <h2>每日任務</h2><p class="dim" id="dailyReset"></p>
+    <ul class="daily-list" id="dailyList"></ul>
+    <div class="daily-bonus" id="dailyBonus"></div>
+  </div></div>
+
   <div class="modal" id="itemsM" hidden><div class="sheet pop">
     <button class="px-x" data-close type="button" aria-label="關閉"></button>
     <h2>開局道具</h2><p class="dim">每局最多 3 個，用遊戲幣購買，這局用完就沒了。</p>
@@ -131,6 +143,6 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
   <div class="toast" id="toast" role="status"></div>
 </div>
 <script src="../assets/game-gold.js?v=1"></script>
-<script type="module" src="main.js?v=11"></script>
+<script type="module" src="main.js?v=12"></script>
 </body>
 </html>

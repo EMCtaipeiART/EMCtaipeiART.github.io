@@ -134,7 +134,8 @@ export function applyPull(save, res) {
 // ---- 存檔 ----
 export function freshSave(me) {
   const save = { v: SAVE_VERSION, coins: 0, owned: {}, main: '', starter: STARTER_PULLS, best: 0, week: '', weekBest: 0,
-    stats: { games: 0, total: 0, longest: 0, skills: 0, fevers: 0 }, items: [], sound: true, at: Date.now() };
+    stats: { games: 0, total: 0, longest: 0, skills: 0, fevers: 0 }, items: [], sound: true, at: Date.now(),
+    daily: freshDaily(''), tix: { got: 0, used: 0 } };
   if (me && byId[me]) { save.owned[me] = { lv: 1, exp: 0, skill: 1 }; save.main = me; }
   return save;
 }
@@ -149,6 +150,10 @@ export function readSave(raw, me) {
   if (!save.owned[save.main]) save.main = Object.keys(save.owned)[0] || '';
   save.coins = clampInt(save.coins, 0, 1e9);
   save.items = (Array.isArray(raw.items) ? raw.items : []).filter(id => ITEMS.some(i => i.id === id));
+  const d = raw.daily && typeof raw.daily === 'object' ? raw.daily : {};
+  save.daily = { day: /^\d{4}-\d{2}-\d{2}$/.test(String(d.day || '')) ? d.day : '', prog: {}, claimed: (Array.isArray(d.claimed) ? d.claimed : []).filter(k => DAILY_POOL.some(m => m.id === k)), bonus: Boolean(d.bonus) };
+  for (const m of DAILY_POOL) if (d.prog?.[m.id]) save.daily.prog[m.id] = clampInt(d.prog[m.id], 0, 1e9);
+  save.tix = { got: clampInt(raw.tix?.got, 0, 1e6), used: clampInt(raw.tix?.used, 0, 1e6) };
   return save;
 }
 /** 合併兩份存檔（同一人不同裝置／訪客存檔／雲端）：只增不減。角色取等級與技能較高的、免費轉蛋取剩較少的、
@@ -171,12 +176,52 @@ export function mergeSave(a, b, me) {
   const newer = (Number(B.at) || 0) > (Number(a.at) || 0);
   if (newer && out.owned[B.main]) out.main = B.main;
   if (newer) out.sound = B.sound;
+  out.daily = mergeDaily(a.daily, B.daily);
+  out.tix = { got: Math.max(a.tix?.got || 0, B.tix.got), used: Math.max(a.tix?.used || 0, B.tix.used) };
   if (!out.owned[out.main]) out.main = Object.keys(out.owned)[0] || '';
   return out;
 }
 /** 上傳雲端的部分（不含遊戲幣與道具） */
-export const cloudPart = s => ({ owned: s.owned, main: s.main, starter: s.starter, best: s.best, week: s.week, weekBest: s.weekBest, stats: s.stats, sound: s.sound, at: s.at });
+export const cloudPart = s => ({ owned: s.owned, main: s.main, starter: s.starter, best: s.best, week: s.week, weekBest: s.weekBest, stats: s.stats, sound: s.sound, at: s.at, daily: s.daily, tix: s.tix });
 const clampInt = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(Number(v)) || lo));
+
+// ---- 每日任務（台北時間每天 00:00 換）----
+// 每天從題庫抽 3 個（同一天同一人固定），各給遊戲幣；3 個都領完再開大獎：轉蛋券 1 張＋遊戲幣。
+// 遊戲幣算進小遊戲共用的每日上限（伺服器管），轉蛋券不算遊戲幣。
+export const DAILY_POOL = [
+  { id: 'games', text: '玩 3 局', need: 3, coin: 300 },
+  { id: 'score', text: '單局拿到 150,000 分', need: 150000, coin: 400 },
+  { id: 'clear', text: '累計消掉 300 顆頭', need: 300, coin: 300 },
+  { id: 'long', text: '一次連 10 顆以上', need: 10, coin: 400 },
+  { id: 'fever', text: '進入 Fever 2 次', need: 2, coin: 300 },
+  { id: 'skill', text: '放技能 3 次', need: 3, coin: 300 },
+  { id: 'bubble', text: '戳破 6 顆泡泡', need: 6, coin: 300 },
+  { id: 'combo', text: '最高連擊達到 15', need: 15, coin: 400 },
+];
+export const DAILY_BONUS = { coin: 500, tickets: 1 };
+export function dayKey(t = Date.now()) { return new Date(t + 8 * 3600_000).toISOString().slice(0, 10); }
+export function dailyFor(day, who = '') {
+  let h = 2166136261; for (const ch of day + '|' + who) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  const r = rng(h >>> 0), pool = [...DAILY_POOL];
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  if (!pool.slice(0, 3).some(m => m.id === 'games')) pool[2] = DAILY_POOL[0];   // 每天都有一個「玩幾局」的簡單任務
+  return pool.slice(0, 3);
+}
+export function freshDaily(day) { return { day, prog: {}, claimed: [], bonus: false }; }
+/** 一局結束後更新任務進度（累計型加總、單局型取最大） */
+export function dailyAfterGame(d, r) {
+  const p = { ...d.prog }, add = (k, v) => { p[k] = (p[k] || 0) + Math.max(0, v || 0); }, top = (k, v) => { p[k] = Math.max(p[k] || 0, v || 0); };
+  add('games', 1); top('score', r.score); add('clear', r.cleared); top('long', r.longest); add('fever', r.fevers); add('skill', r.skills); add('bubble', r.bubbles); top('combo', r.maxCombo);
+  return { ...d, prog: p };
+}
+/** 合併兩份每日任務（同一天：進度取大、已領取聯集；不同天：留比較新的那天） */
+export function mergeDaily(a, b) {
+  if (!b || !b.day) return a; if (!a || !a.day || b.day > a.day) return { ...freshDaily(b.day), ...b, prog: { ...(b.prog || {}) }, claimed: [...(b.claimed || [])] };
+  if (b.day < a.day) return a;
+  const prog = { ...a.prog }; for (const [k, v] of Object.entries(b.prog || {})) prog[k] = Math.max(prog[k] || 0, Number(v) || 0);
+  return { day: a.day, prog, claimed: [...new Set([...(a.claimed || []), ...(b.claimed || [])])], bonus: Boolean(a.bonus || b.bonus) };
+}
+export const ticketsLeft = s => Math.max(0, (s.tix?.got || 0) - (s.tix?.used || 0));
 
 /** 這週的代號（台北時間，週一開始），週紀錄用 */
 export function weekKey(t = Date.now()) {

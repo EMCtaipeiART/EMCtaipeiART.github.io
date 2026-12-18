@@ -26,7 +26,7 @@ export class Game {
     this.heads = []; this.fx = []; this.texts = []; this.chain = []; this.uid = 1;
     this.time = GAME_SECONDS + (this.items.includes('time') ? 5 : 0);
     this.clock = 0; this.extra = 0; this.timeBubbles = 0; this.score = 0; this.combo = 0; this.lastClear = -9; this.maxCombo = 0;
-    this.fever = 0; this.feverGauge = 0; this.fevers = 0; this.gauge = 0; this.skills = 0; this.longest = 0; this.cleared = 0;
+    this.fever = 0; this.feverGauge = 0; this.fevers = 0; this.gauge = 0; this.skills = 0; this.longest = 0; this.cleared = 0; this.bubbles = 0;
     this.need = gaugeOf(this.main, this.skillLv);
     this.until = { freeze: 0, wild: 0, combo: 0, boost: 0, coin: 0, pull: 0, cutin: 0 };
     this.boostMult = 1; this.coinMult = 1; this.comboPer = 1; this.wildTypes = 2; this.expMult = 1; this.bonusCoins = 0;
@@ -155,7 +155,7 @@ export class Game {
     this.bumpCombo();
     const sticker = Math.max(1, ...chain.map(h => h.sticker || 1));
     const pts = clearScore(this.bases(chain), n, this.combo, this.fever > 0, this.mult() * sticker, this.clock < this.until.combo ? this.comboPer : 1);
-    this.score += pts; this.longest = Math.max(this.longest, n);
+    this.score += pts; this.longest = Math.max(this.longest, n); this.cleared += n;
     const own = chain.filter(h => h.t === this.main).reduce((a, h) => a + (h.big ? 5 : 1), 0);
     this.gauge = Math.min(this.need, this.gauge + own);
     this.addFever(n);
@@ -182,7 +182,7 @@ export class Game {
     list = [...new Set(list)].filter(h => !h.die && h.kind === 'head');
     if (!list.length) return 0;
     const pts = Math.round(clearScore(this.bases(list), 3, this.combo, this.fever > 0, this.mult()) * 1.2);
-    this.score += pts; this.addFever(list.length);
+    this.score += pts; this.addFever(list.length); this.cleared += list.length;
     if (this.clock < this.until.coin) this.bonusCoins += list.length * this.coinMult;
     let cx = 0, cy = 0;
     list.forEach((h, i) => { cx += h.x; cy += h.y; this.kill(h, Math.min(.5, i * 0.012)); });
@@ -205,6 +205,7 @@ export class Game {
     h.vx *= .2; h.vy *= .2;
   }
   popBubble(h) {
+    this.bubbles = (this.bubbles || 0) + 1;
     if (h.die) return;
     const r = BUBBLE_R[h.size] || 70;
     this.kill(h);
@@ -497,7 +498,7 @@ export class Game {
     if (this.phase === 'done') return;
     this.phase = 'done'; cancelAnimationFrame(this.raf);
     const score = Math.round(this.score);
-    this.onEnd?.({ score, longest: this.longest, skills: this.skills, fevers: this.fevers, maxCombo: this.maxCombo, bonusCoins: Math.min(300, Math.round(this.bonusCoins)), expMult: this.expMult });
+    this.onEnd?.({ score, cleared: this.cleared, bubbles: this.bubbles || 0, longest: this.longest, skills: this.skills, fevers: this.fevers, maxCombo: this.maxCombo, bonusCoins: Math.min(300, Math.round(this.bonusCoins)), expMult: this.expMult });
   }
 
   // ---------- 繪圖 ----------

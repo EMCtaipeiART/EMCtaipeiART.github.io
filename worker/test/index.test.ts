@@ -6256,6 +6256,11 @@ describe('頭頭是道雲端存檔', () => {
     expect(r.save).toMatchObject({ starter: 2, best: 900, main: '北泡泡' });
     expect(r.save.stats.games).toBe(4);
     expect(await api({ action: 'headsSave', op: 'get', token: admin })).toMatchObject({ ok: true, save: { best: 900 } });
+    await api({ action: 'headsSave', op: 'sync', token: admin, save: { daily: { day: '2026-12-18', prog: { games: 2 }, claimed: ['games'] }, tix: { got: 1, used: 0 } } });
+    const d = await api({ action: 'headsSave', op: 'sync', token: admin, save: { daily: { day: '2026-12-18', prog: { games: 1, clear: 50 }, claimed: [] }, tix: { got: 1, used: 1 } } }) as { save: { daily: { prog: Record<string, number>; claimed: string[] }; tix: { got: number; used: number } } };
+    expect(d.save.daily.prog).toMatchObject({ games: 2, clear: 50 });
+    expect(d.save.daily.claimed).toEqual(['games']);
+    expect(d.save.tix).toEqual({ got: 1, used: 1 });
   });
 });
 
