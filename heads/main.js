@@ -3,7 +3,7 @@ import { CHARS, GROUPS, ITEMS, byId, GACHA_PRICE, STARTER_PULLS, DUP_REFUND, SKI
   goldForScore, expForScore, pull, applyPull, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_BONUS, ticketsLeft, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng } from './logic.js';
 import { Game } from './game.js?v=8';
 import { ready, facesFor, faceUrl } from './chars.js';
-import { play, setSound, unlock, music, pauseMusic } from './audio.js?v=2';
+import { play, setAudio, unlock, music, pauseMusic } from './audio.js?v=3';
 
 const $ = id => document.getElementById(id);
 const fmt = n => Math.round(n).toLocaleString('en-US');
@@ -88,7 +88,6 @@ function paintCoins() { $('coinN').textContent = fmt(save.coins); }
 // ---- 首頁 ----
 function paintHome() {
   paintCoins();
-  $('soundB').classList.toggle('off', !save.sound); setSound(save.sound);
   $('bestN').textContent = fmt(save.best); $('weekN').textContent = fmt(save.weekBest);
   $('gachaDot').hidden = !(save.starter > 0 || save.coins >= GACHA_PRICE);
   const main = save.main, o = save.owned[main];
@@ -126,7 +125,26 @@ function paintRank() {
   $('rankList').innerHTML = list.slice(0, 30).map((r, i) => `<li class="${r.name === me ? 'me' : ''}" style="animation-delay:${i * 40}ms"><span class="no">${i + 1}</span><img src="${faceUrl(byId[r.name] ? r.name : '透明人')}" alt=""><span class="nm"><b>${esc(r.name)}</b>${byId[r.main] ? `<small class="rk-main"><img src="${faceUrl(r.main)}" alt="">${esc(r.main)}</small>` : ''}</span><span class="sc">${fmt(r.score)}</span></li>`).join('');
 }
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-$('soundB').addEventListener('click', () => { save.sound = !save.sound; setSound(save.sound); persist(); paintHome(); play('tap'); });
+// ---- 設定（音效／音樂音量與開關，存在這台裝置 localStorage headsAudio）----
+let aud = (() => { try { const a = JSON.parse(localStorage.getItem('headsAudio')); if (a && typeof a === 'object') return { sfx: 1, mus: 1, sfxOn: true, musOn: true, ...a }; } catch (e) {} const on = save.sound !== false; return { sfx: 1, mus: 1, sfxOn: on, musOn: on }; })();
+function applyAudio(store) {
+  setAudio(aud); if (store) try { localStorage.setItem('headsAudio', JSON.stringify(aud)); } catch (e) {}
+  for (const k of ['sfx', 'mus']) {
+    const on = aud[k + 'On'], v = Math.round(aud[k] * 100);
+    $(k + 'R').value = v; $(k + 'R').disabled = !on; $(k + 'R').style.setProperty('--v', v + '%');
+    $(k + 'V').textContent = on ? v : '關'; $(k + 'T').classList.toggle('on', on); $(k + 'T').setAttribute('aria-checked', on);
+    $(k + 'R').closest('.set-row').classList.toggle('off', !on);
+  }
+  $('setB').classList.toggle('off', !aud.sfxOn && !aud.musOn);
+}
+applyAudio(false);
+$('setB').addEventListener('click', () => { open('setM'); applyAudio(false); });
+$('pauseSetB').addEventListener('click', () => { open('setM'); applyAudio(false); });
+for (const k of ['sfx', 'mus']) {
+  $(k + 'R').addEventListener('input', e => { aud[k] = e.target.value / 100; applyAudio(true); });
+  $(k + 'R').addEventListener('change', () => { if (k === 'sfx') play('tap'); });
+  $(k + 'T').addEventListener('click', () => { aud[k + 'On'] = !aud[k + 'On']; applyAudio(true); play('tap'); });
+}
 
 // ---- 收藏：上方是選到的角色（大圖、等級、技能），下方是全部角色格子 ----
 let sel = '';

@@ -1,6 +1,14 @@
 // 音效：全部用 WebAudio 即時合成（不用音檔）。play(name, n)；n＝連線長度，越長音越高。
-let ac = null, on = true;
-export const setSound = v => { on = Boolean(v); if (!on) stopMusic(); else if (want && !cur) music(want, { restart: false }); };
+// 設定（首頁與暫停視窗的「設定」）：音效、音樂各自音量 0～1 與開關
+let ac = null, on = true, sfxVol = 1, musOn = true, musVol = 1;
+export function setAudio(o) {
+  on = Boolean(o.sfxOn); sfxVol = clamp01(o.sfx); musVol = clamp01(o.mus);
+  const was = musOn; musOn = Boolean(o.musOn);
+  if (!musOn) { if (was) stopMusic(); }
+  else if (want && !cur) music(want, { restart: false });
+  else if (cur) fadeTo(tracks[cur], (VOL[cur] || BASE) * musVol);
+}
+const clamp01 = v => Math.max(0, Math.min(1, Number.isFinite(+v) ? +v : 1));
 function ctx() {
   if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
   if (ac.state === 'suspended') ac.resume();
@@ -10,13 +18,13 @@ function tone(freq, dur, type = 'sine', vol = .18, at = 0, slide = 0) {
   const a = ctx(); if (!a) return;
   const t = a.currentTime + at, o = a.createOscillator(), g = a.createGain();
   o.type = type; o.frequency.setValueAtTime(freq, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq * slide), t + dur);
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * sfxVol, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + dur);
   o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + .02);
 }
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28, 31];
 const note = i => 523.25 * 2 ** (SCALE[Math.min(SCALE.length - 1, i)] / 12);
 export function play(name, n = 0) {
-  if (!on) return;
+  if (!on || sfxVol <= 0) return;
   switch (name) {
     case 'pick': tone(note(n), .09, 'triangle', .14); break;
     case 'clear': tone(note(Math.min(13, n)), .16, 'sine', .16); tone(note(Math.min(13, n)) * 1.5, .18, 'sine', .1, .05); break;
@@ -55,12 +63,12 @@ export function music(name, { restart = true } = {}) {
   want = name;
   if (cur && cur !== name) { const old = tracks[cur], n = cur; fadeTo(old, 0); setTimeout(() => { if (cur !== n) old.el.pause(); }, FADE * 1000 + 50); }
   cur = null;
-  if (!name || !on) return;
+  if (!name || !musOn) return;
   const t = track(name); if (!t) return;
   cur = name;
   if (restart) try { t.el.currentTime = 0; } catch (e) {}
   t.el.play().catch(() => {});
-  fadeTo(t, VOL[name] || BASE);
+  fadeTo(t, (VOL[name] || BASE) * musVol);
 }
 export function stopMusic() { const w = want; music(null); want = w; }
 export function pauseMusic(p) { const t = cur && tracks[cur]; if (!t) return; if (p) t.el.pause(); else t.el.play().catch(() => {}); }
