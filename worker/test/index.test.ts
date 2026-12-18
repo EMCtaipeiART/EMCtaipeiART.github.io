@@ -6261,6 +6261,14 @@ describe('頭頭是道雲端存檔', () => {
     expect(d.save.daily.prog).toMatchObject({ games: 2, clear: 50 });
     expect(d.save.daily.claimed).toEqual(['games']);
     expect(d.save.tix).toEqual({ got: 1, used: 1 });
+    const rk = await api({ action: 'headsRank', op: 'save', score: 700, main: 'Machi', token: admin }) as { ranks: Array<{ name: string }> };
+    const who = rk.ranks[0].name;
+    const p = await api({ action: 'headsRank', op: 'profile', name: who }) as { ok: boolean; profile: Record<string, unknown> & { stats: Record<string, number> } };
+    expect(p.ok).toBe(true);
+    expect(p.profile).toMatchObject({ name: who, cloud: true, owned: 3, best: 900, bestRank: 1, weekScore: 700, weekRank: 1, main: '北泡泡' });
+    expect(p.profile.stats.games).toBe(4);
+    expect(p.profile).not.toHaveProperty('tix');
+    expect(await api({ action: 'headsRank', op: 'profile', name: '沒這個人' })).toMatchObject({ ok: true, profile: { cloud: false, weekRank: 0, best: 0 } });
   });
 });
 

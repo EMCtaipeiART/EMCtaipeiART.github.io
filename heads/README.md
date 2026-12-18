@@ -60,3 +60,6 @@ https://emc-art.com/heads/ ・元宇宙右上「小遊戲」面板也有入口�
 
 ## 聲音設定（2026-12-18）
 - 首頁右上齒輪 `#setB` 與暫停視窗 `#pauseSetB` 都開 `#setM`：音效、音樂各自音量（0～100）與開關，存在 localStorage `headsAudio`（只存這台裝置；舊存檔 `save.sound=false` 第一次會沿用成兩個都關）。audio.js 用 `setAudio({sfx, sfxOn, mus, musOn})`，音效每個音乘 sfx，音樂增益乘 mus。
+
+## 排名個人數據（2026-12-18）
+- 點排名列（`li[data-who]`）開 `#profM`：Worker `headsRank` 的 `op:'profile', name` 回公開欄位（主角、等級、收集數、歷史最高分與全站名次、本週名次、統計），不含遊戲幣、每日任務、轉蛋券；全站名次以所有雲端存檔的 best 比較。自己的數據會再用本機存檔補最新。
