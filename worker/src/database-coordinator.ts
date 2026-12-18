@@ -4091,6 +4091,23 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     const week = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - day)).toISOString().slice(0, 10);
     const key = 'heads-rank:' + week;
     let list = (await this.ctx.storage.get<Array<{ name: string; score: number; main: string; at: number }>>(key)) || [];
+    if (text(payload.op) === 'profile') {
+      // 點排名上的人看個人數據：所有人讀得到，只回公開欄位（不含遊戲幣、每日任務、轉蛋券）
+      const who = text(payload.name).slice(0, 12);
+      if (!who) return { ok: false, action, error: '缺少名字' } as ApiResult;
+      const saves = await this.ctx.storage.list<HeadsSave>({ prefix: 'heads-save:' });
+      const s = saves.get('heads-save:' + who);
+      const sorted = list.slice().sort((a, b) => b.score - a.score), wi = sorted.findIndex(e => e.name === who);
+      const bests = [...saves.values()].map(v => v?.best || 0).filter(v => v > 0);
+      const best = Math.max(s?.best || 0, wi >= 0 ? sorted[wi].score : 0);
+      const main = s?.main || (wi >= 0 ? sorted[wi].main : '');
+      return { ok: true, action, week, profile: {
+        name: who, cloud: Boolean(s), main, mainLv: s?.owned?.[main]?.lv || 0, owned: s ? Object.keys(s.owned).length : 0,
+        best, bestRank: best > 0 ? bests.filter(v => v > best).length + 1 : 0, players: Math.max(bests.length, best > 0 ? 1 : 0),
+        weekScore: wi >= 0 ? sorted[wi].score : 0, weekRank: wi + 1, weekPlayers: sorted.length,
+        stats: s?.stats || {}
+      } } as ApiResult;
+    }
     if (text(payload.op) === 'save') {
       const name = await this.minigameViewer(sessionToken(payload));
       if (!name) return { ok: false, action, error: '請先登入前台帳號' } as ApiResult;

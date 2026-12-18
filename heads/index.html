@@ -16,7 +16,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
 <title>頭頭是道｜辦公室大頭連連消</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Huninn&display=swap">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 <div id="app">
@@ -77,6 +77,14 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
   </section>
 
   <!-- 彈出視窗 -->
+  <div class="modal" id="profM" hidden><div class="sheet pop prof">
+    <button class="px-x" data-close type="button" aria-label="關閉"></button>
+    <div class="pf-head"><img id="pfFace" alt=""><div><h2 id="pfName"></h2><p class="pf-main" id="pfMain"></p></div></div>
+    <div class="pf-ranks" id="pfRanks"></div>
+    <ul class="pf-stats" id="pfStats"></ul>
+    <p class="dim" id="pfNote"></p>
+  </div></div>
+
   <div class="modal" id="dailyM" hidden><div class="sheet pop">
     <button class="px-x" data-close type="button" aria-label="關閉"></button>
     <h2>每日任務</h2><p class="dim" id="dailyReset"></p>
@@ -158,6 +166,6 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
   <div class="toast" id="toast" role="status"></div>
 </div>
 <script src="../assets/game-gold.js?v=1"></script>
-<script type="module" src="main.js?v=14"></script>
+<script type="module" src="main.js?v=15"></script>
 </body>
 </html>

@@ -122,7 +122,7 @@ function paintRank() {
   if (me) list = list.map(r => r.name === me && save.weekBest > r.score ? { ...r, score: save.weekBest, main: save.main } : r);
   list.sort((a, b) => b.score - a.score);
   if (!list.length) { $('rankList').innerHTML = `<li class="rank-empty">${ranks || local ? '本週還沒有人上榜<br>玩一局搶第一！' : '讀取排名中…'}</li>`; return; }
-  $('rankList').innerHTML = list.slice(0, 30).map((r, i) => `<li class="${r.name === me ? 'me' : ''}" style="animation-delay:${i * 40}ms"><span class="no">${i + 1}</span><img src="${faceUrl(byId[r.name] ? r.name : '透明人')}" alt=""><span class="nm"><b>${esc(r.name)}</b>${byId[r.main] ? `<small class="rk-main"><img src="${faceUrl(r.main)}" alt="">${esc(r.main)}</small>` : ''}</span><span class="sc">${fmt(r.score)}</span></li>`).join('');
+  $('rankList').innerHTML = list.slice(0, 30).map((r, i) => `<li class="${r.name === me ? 'me' : ''}" data-who="${esc(r.name)}" role="button" tabindex="0" style="animation-delay:${i * 40}ms"><span class="no">${i + 1}</span><img src="${faceUrl(byId[r.name] ? r.name : '透明人')}" alt=""><span class="nm"><b>${esc(r.name)}</b>${byId[r.main] ? `<small class="rk-main"><img src="${faceUrl(r.main)}" alt="">${esc(r.main)}</small>` : ''}</span><span class="sc">${fmt(r.score)}</span></li>`).join('');
 }
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 // ---- 設定（音效／音樂音量與開關，存在這台裝置 localStorage headsAudio）----
@@ -174,6 +174,44 @@ $('boxGrid').addEventListener('click', e => {
   const f = $('cFace'); f.style.animation = 'none'; void f.offsetWidth; f.style.animation = '';
 });
 $('cMain').addEventListener('click', () => { save.main = sel; persist(); paintBox(); paintHome(); play('magic'); toast(`主角換成 ${save.main}`); });
+
+// ---- 點排名看個人數據（Worker headsRank op:profile；自己用本機存檔補最新）----
+const profCache = {};
+async function openProfile(who) {
+  open('profM'); paintProfile(who, profCache[who] || null, !profCache[who]);
+  if (local) { paintProfile(who, null, false); return; }
+  try {
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ action: 'headsRank', op: 'profile', name: who }), cache: 'no-store' });
+    const j = await r.json(); if (j?.ok && j.profile) { profCache[who] = j.profile; if (!$('profM').hidden && $('profM').dataset.who === who) paintProfile(who, j.profile, false); }
+  } catch (e) { paintProfile(who, null, false); }
+}
+function paintProfile(who, p, loading) {
+  const m = $('profM'); m.dataset.who = who;
+  const rk = (ranks || []).find(r => r.name === who), mine = who === me;
+  p = { ...(p || {}) }; p.stats = { ...(p.stats || {}) };
+  if (mine) {   // 自己：本機存檔可能比雲端新
+    p.best = Math.max(p.best || 0, save.best); p.owned = Math.max(p.owned || 0, Object.keys(save.owned).length);
+    for (const k of ['games', 'total', 'longest', 'skills', 'fevers']) p.stats[k] = Math.max(p.stats[k] || 0, save.stats?.[k] || 0);
+    p.main = save.main || p.main; p.mainLv = save.owned[save.main]?.lv || p.mainLv;
+    p.weekScore = Math.max(p.weekScore || 0, save.weekBest || 0);
+  }
+  const sorted = [...$('rankList').querySelectorAll('li[data-who]')].map(li => li.dataset.who);
+  if (!p.weekRank && sorted.includes(who)) p.weekRank = sorted.indexOf(who) + 1;
+  p.weekScore = Math.max(p.weekScore || 0, rk?.score || 0); p.main = p.main || rk?.main || '';
+  const main = byId[p.main] ? p.main : '';
+  $('pfFace').src = faceUrl(byId[who] ? who : '透明人');
+  $('pfName').textContent = who;
+  $('pfMain').innerHTML = main ? `<img src="${faceUrl(main)}" alt="">主角 ${esc(main)}${p.mainLv ? ` Lv.${p.mainLv}` : ''}` : '';
+  const dash = loading ? '…' : '—', n = v => v ? fmt(v) : dash;
+  $('pfRanks').innerHTML = `
+    <div class="pf-rank wk"><small>本週名次</small><b class="num3d">${p.weekRank ? p.weekRank : dash}</b><span>${p.weekRank ? `共 ${p.weekPlayers || sorted.length} 人・${fmt(p.weekScore)} 分` : '本週還沒上榜'}</span></div>
+    <div class="pf-rank all"><small>歷史最高分</small><b class="num3d gold">${n(p.best)}</b><span>${p.bestRank ? `全站第 ${p.bestRank} 名` : loading ? '讀取中…' : ''}</span></div>`;
+  const st = p.stats, cells = [['遊玩局數', n(st.games)], ['累計分數', n(st.total)], ['最長連線', st.longest ? st.longest + ' 顆' : dash], ['放技能', st.skills ? fmt(st.skills) + ' 次' : dash], ['Fever', st.fevers ? fmt(st.fevers) + ' 次' : dash], ['收集角色', p.owned ? `${p.owned} / ${CHARS.length}` : dash]];
+  $('pfStats').innerHTML = cells.map(([k, v]) => `<li><small>${k}</small><b>${v}</b></li>`).join('');
+  $('pfNote').textContent = !loading && !p.cloud && !mine ? '這位同事還沒有雲端存檔，只顯示本週成績。' : '';
+}
+$('rankList').addEventListener('click', e => { const li = e.target.closest('li[data-who]'); if (li) openProfile(li.dataset.who); });
+$('rankList').addEventListener('keydown', e => { const li = e.target.closest('li[data-who]'); if (li && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openProfile(li.dataset.who); } });
 
 // ---- 每日任務 ----
 function daily() { const day = dayKey(); if (save.daily?.day !== day) save.daily = freshDaily(day); return save.daily; }
