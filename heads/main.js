@@ -2,7 +2,7 @@
 import { CHARS, GROUPS, ITEMS, byId, GACHA_PRICE, STARTER_PULLS, DUP_REFUND, SKILL_MAX, LEVEL_MAX, skillText, gaugeOf, expNeed, addExp,
   goldForScore, expForScore, pull, applyPull, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_BONUS, ticketsLeft, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng } from './logic.js';
 import { Game } from './game.js?v=8';
-import { ready, facesFor, faceUrl } from './chars.js';
+import { ready, facesFor, faceUrl } from './chars.js?v=2';
 import { play, setAudio, unlock, music, pauseMusic } from './audio.js?v=3';
 
 const $ = id => document.getElementById(id);
@@ -507,11 +507,12 @@ $('exitB').addEventListener('click', e => { if (embedded) { e.preventDefault(); 
 
 // ---- 開始 ----
 paintHome();
+// 排名與遊戲幣不必等大頭圖，先送出；圖好了再重畫一次
+syncGold(); loadRank();
 ready.then(() => {
   paintHome();
   if (save.starter > 0 && (!save.main || save.starter === STARTER_PULLS)) { gachaIdle(); paintGacha(); open('gachaM'); toast(`歡迎！新手禮送你 ${save.starter} 次免費轉蛋`); }
   else if (save.starter > 0) toast(`還有 ${save.starter} 次免費轉蛋`);
-  syncGold(); loadRank();
 });
 // 測試用：本機可以從主控台看狀態
 if (local) window.__heads = { get save() { return save; }, get game() { return game; } };

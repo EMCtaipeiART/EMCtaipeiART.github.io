@@ -63,3 +63,8 @@ https://emc-art.com/heads/ ・元宇宙右上「小遊戲」面板也有入口�
 
 ## 排名個人數據（2026-12-18）
 - 點排名列（`li[data-who]`）開 `#profM`：Worker `headsRank` 的 `op:'profile', name` 回公開欄位（主角、等級、收集數、歷史最高分與全站名次、本週名次、統計），不含遊戲幣、每日任務、轉蛋券；全站名次以所有雲端存檔的 best 比較。自己的數據會再用本機存檔補最新。
+
+## 頭頭是道首頁載入加速（2026-12-18）
+- 大頭圖改成先直接平行載入 `plush/*.webp`，只有缺玩偶圖的人才去問角色雲端（emc-ai-stage-classifier，冷啟動慢、原本會擋住 4 秒）。DOM 用的頭像直接用檔案網址，不再每張轉 dataURL。
+- 排名與遊戲幣同步不等大頭圖就先送；Google 字型改非阻塞載入、logo 預載。
+- 模擬手機（4 倍 CPU 降速、150ms 延遲）：排名出現從約 4.5 秒降到約 1.8 秒。量法 `/tmp` 腳本不在 repo，概念是 Playwright＋CDP 降速、等 `#rankList li[data-who] img` 出現。

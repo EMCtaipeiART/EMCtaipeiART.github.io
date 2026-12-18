@@ -5,7 +5,7 @@ import { CHARS, GHOST, byId } from './logic.js';
 const CHAR_API = 'https://emc-ai-stage-classifier.machi-chen.workers.dev/api/public/characters';
 const CACHE = 'plazaCloudChars';   // 和元宇宙、翻身記共用的人物清單快取
 const SIZE = 192;
-const faces = {}, raw = {}, plush = {};
+const faces = {}, raw = {}, plush = {}, urls = {};
 const PLUSH = id => `./plush/${encodeURIComponent(id)}.webp?v=2`;
 
 async function cloudList() {
@@ -53,9 +53,11 @@ function bakePlush(img, filter = '') {
   g.drawImage(img, (SIZE - img.width * s) / 2, (SIZE - img.height * s) / 2, img.width * s, img.height * s);
   c.plush = true; return c;
 }
-async function load(id, cloud) {
+async function loadPlush(id) {
+  try { plush[id] = await image(PLUSH(id)); faces[id] = bakePlush(plush[id]); urls[id] = PLUSH(id); return true; } catch (e) { return false; }
+}
+async function loadFallback(id, cloud) {
   const c = byId[id];
-  try { plush[id] = await image(PLUSH(id)); faces[id] = bakePlush(plush[id]); return; } catch (e) {}
   const sources = c?.img ? [c.img] : [];
   if (!c?.img) { if (cloud[id]) sources.push(`${CHAR_API}/${encodeURIComponent(id)}/atlas-hd.png?v=${cloud[id]}`); sources.push(`../pixel-plaza/sprites-hd/${encodeURIComponent(id)}.webp`, `../pixel-plaza/sprites-hd/${encodeURIComponent(GHOST)}.webp`); }
   for (const src of sources) { try { raw[id] = await image(src); break; } catch (e) {} }
@@ -75,7 +77,9 @@ function outlined(src, color) {
   g.drawImage(src, pad, pad, SIZE * s, SIZE * s);
   c.plush = true; c.ring = color; return c;
 }
-export const ready = cloudList().then(cloud => Promise.all([...CHARS.map(c => c.id), GHOST].map(id => load(id, cloud))));
+// 先直接載玩偶圖（同站、小檔、平行）；只有缺玩偶圖的新同事才去問角色雲端（那邊冷啟動可能要好幾秒，不能擋住首頁）
+export const ready = Promise.all([...CHARS.map(c => c.id), GHOST].map(async id => (await loadPlush(id)) ? null : id))
+  .then(async miss => { miss = miss.filter(Boolean); if (!miss.length) return; const cloud = await cloudList(); await Promise.all(miss.map(id => loadFallback(id, cloud))); });
 /** 這局要用的圖：透明人可能有好幾種（透明人、透明人2…），都用同一張圖但外框顏色不同 */
 export function facesFor(types) {
   const out = {}, ghostColors = ['#d7e3dc', '#e3dccf', '#d7dbe8', '#e8d7df'];
@@ -86,6 +90,5 @@ export function facesFor(types) {
   return out;
 }
 export const face = id => faces[id];
-/** DOM 用的圖片網址 */
-const urls = {};
+/** DOM 用的圖片網址（有玩偶圖就直接用檔案網址，不必每張轉 dataURL） */
 export const faceUrl = id => urls[id] || (faces[id] ? (urls[id] = faces[id].toDataURL()) : '');
