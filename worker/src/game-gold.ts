@@ -9,6 +9,7 @@ export type GameGoldWallet = {
   migrated?: Record<string, number>;                   // 有自己金幣的遊戲（翻身記、賽車）：舊餘額併入的時間，每個帳號每款一次
   batches?: Array<[string, number, number]>;           // 同步批次已入帳的 [id, 賺, 花]，重送或另一台裝置的同一批不重複算
   mergeToday?: number;                                 // 翻身記今天入帳多少（不佔小遊戲每日上限，只做防呆）
+  headsToday?: number;                                 // 頭頭是道今天入帳多少（2026-12-20 起不佔小遊戲每日上限，只做防呆）
 };
 export type GameGoldResult = { awarded: number; balance: number; today: number; cap: number };
 
@@ -31,7 +32,7 @@ export function goldFor(game: string, data: { win?: boolean; diff?: number; scor
 
 export function readWallet(raw: GameGoldWallet | undefined, now: number): GameGoldWallet {
   const wallet: GameGoldWallet = raw ? { ...raw, refs: [...raw.refs], lastAt: { ...raw.lastAt }, log: [...raw.log] } : { balance: 0, total: 0, day: '', today: 0, refs: [], lastAt: {}, log: [] };
-  if (wallet.day !== taipeiDay(now)) { wallet.day = taipeiDay(now); wallet.today = 0; wallet.mergeToday = 0; }
+  if (wallet.day !== taipeiDay(now)) { wallet.day = taipeiDay(now); wallet.today = 0; wallet.mergeToday = 0; wallet.headsToday = 0; }
   return wallet;
 }
 
@@ -49,11 +50,13 @@ export function grantGold(wallet: GameGoldWallet, game: string, target: number, 
 }
 
 export const MERGE_DAILY_SANITY = 100_000;      // 翻身記一天正常約 1 萬，超過這個量視為異常
+// 頭頭是道：Machi 要開放每日 5,000 上限（轉蛋一次 3,000 太難存），只留防呆：一天正常約 1～2 萬，超過這個量視為異常
+export const HEADS_DAILY_SANITY = 100_000;
 const MIGRATE_LIMIT = 5_000_000;
 
 /**
  * 翻身記、賽車、椅戰到底、頭頭是道把自己的金幣併入錢包。遊戲端把「這一批賺了多少、花了多少」累計著送上來：
- * 同一批重送只補差額；舊餘額（first）每個帳號每款只併入一次。賽車、椅戰到底、頭頭是道賺的算在每日上限裡。直接改傳入的錢包。
+ * 同一批重送只補差額；舊餘額（first）每個帳號每款只併入一次。賽車、椅戰到底賺的算在每日上限裡；翻身記、頭頭是道不算（各自只有防呆上限）。直接改傳入的錢包。
  */
 export function syncGold(wallet: GameGoldWallet, game: 'merge' | 'kart' | 'chair' | 'heads', batch: { id: string; earn: number; spend: number; first: number }, now: number) {
   const whole = (v: number) => clamp(Math.floor(Number(v)) || 0, 0, 100_000_000);
@@ -67,10 +70,10 @@ export function syncGold(wallet: GameGoldWallet, game: 'merge' | 'kart' | 'chair
   const key = `${game}:${batch.id}`, batches = wallet.batches || [];
   const done = batches.find(item => item[0] === key) || [key, 0, 0];
   const earn = Math.max(0, whole(batch.earn) - done[1]), spend = Math.max(0, whole(batch.spend) - done[2]);
-  const daily = game !== 'merge';
-  const room = daily ? GAME_GOLD_DAILY_CAP - wallet.today : MERGE_DAILY_SANITY - (wallet.mergeToday || 0);
+  const daily = game !== 'merge' && game !== 'heads';
+  const room = daily ? GAME_GOLD_DAILY_CAP - wallet.today : game === 'heads' ? HEADS_DAILY_SANITY - (wallet.headsToday || 0) : MERGE_DAILY_SANITY - (wallet.mergeToday || 0);
   const awarded = Math.min(earn, Math.max(0, room));
-  if (daily) wallet.today += awarded; else wallet.mergeToday = (wallet.mergeToday || 0) + awarded;
+  if (daily) wallet.today += awarded; else if (game === 'heads') wallet.headsToday = (wallet.headsToday || 0) + awarded; else wallet.mergeToday = (wallet.mergeToday || 0) + awarded;
   wallet.total += awarded;
   wallet.balance = Math.max(0, wallet.balance + awarded - spend);
   if (awarded) wallet.log = [...wallet.log, { at: now, game, amount: awarded }].slice(-50);
