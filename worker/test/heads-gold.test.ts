@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GAME_GOLD_DAILY_CAP, HEADS_DAILY_SANITY, readWallet, syncGold } from '../src/game-gold';
 
 describe('頭頭是道 遊戲幣同步', () => {
-  it('不併入舊餘額、不佔小遊戲每日上限（只有防呆上限）、同一批重送不重複', () => {
+  it('不併入舊餘額、不佔小遊戲每日上限（自己一天 30,000）、同一批重送不重複', () => {
     const now = Date.UTC(2026, 11, 17, 4);
     const wallet = readWallet(undefined, now);
     const first = syncGold(wallet, 'heads', { id: 'abc123', earn: 300, spend: 0, first: 999_999 }, now);
@@ -20,6 +20,7 @@ describe('頭頭是道 遊戲幣同步', () => {
     expect(huge.capped).toBe(true);
     expect(wallet.headsToday).toBe(HEADS_DAILY_SANITY);
     expect(wallet.today).toBe(0);
+    expect(HEADS_DAILY_SANITY).toBe(30_000);
     expect(syncGold(wallet, 'kart', { id: 'k1', earn: 99_999, spend: 0, first: 0 }, now).awarded).toBe(GAME_GOLD_DAILY_CAP);   // 其他小遊戲照舊
   });
 });
