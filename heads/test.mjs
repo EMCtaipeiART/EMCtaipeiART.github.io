@@ -68,15 +68,16 @@ t('存檔合併只增不減（訪客存檔、雲端、另一台裝置）', () =>
   assert.equal(m.starter, 0); assert.equal(m.best, 900); assert.equal(m.coins, 100); assert.equal(m.main, 'Anna');
   assert.deepEqual(mergeSave(m, b, 'Machi').owned, m.owned);   // 重複合併不會變多
 });
-t('每日任務：台北日期、每人每天 3 個且含「玩幾局」、進度累計／取最大', () => {
+t('每日任務：台北日期、每人每天 3 個且含「玩幾局」、進度全部跨局累計', () => {
   assert.equal(dayKey(Date.UTC(2026, 11, 18, 15, 59)), '2026-12-18'); assert.equal(dayKey(Date.UTC(2026, 11, 18, 16)), '2026-12-19');
   const ms = dailyFor('2026-12-18', 'Machi');
   assert.equal(ms.length, 3); assert.ok(ms.some(m => m.id === 'games')); assert.deepEqual(dailyFor('2026-12-18', 'Machi'), ms);
   assert.ok(ms.every(m => DAILY_POOL.includes(m)));
   let d = freshDaily('2026-12-18');
-  d = dailyAfterGame(d, { score: 90000, cleared: 120, longest: 8, fevers: 1, skills: 2, bubbles: 3, maxCombo: 9 });
-  d = dailyAfterGame(d, { score: 60000, cleared: 100, longest: 11, fevers: 1, skills: 0, bubbles: 1, maxCombo: 4 });
-  assert.equal(d.prog.games, 2); assert.equal(d.prog.clear, 220); assert.equal(d.prog.score, 90000); assert.equal(d.prog.long, 11); assert.equal(d.prog.combo, 9);
+  d = dailyAfterGame(d, { score: 90000, cleared: 120, longest: 8, links: 30, bigLinks: 2, fevers: 1, skills: 2, bubbles: 3, maxCombo: 9 });
+  d = dailyAfterGame(d, { score: 60000, cleared: 100, longest: 11, links: 25, bigLinks: 1, fevers: 1, skills: 0, bubbles: 1, maxCombo: 4 });
+  assert.equal(d.prog.games, 2); assert.equal(d.prog.clear, 220); assert.equal(d.prog.scoreSum, 150000); assert.equal(d.prog.bigLink, 3); assert.equal(d.prog.links, 55);
+  assert.ok(DAILY_POOL.every(m => !['score', 'long', 'combo'].includes(m.id)));   // 不再有單局／連續型任務
   assert.equal(ticketsLeft({ tix: { got: 3, used: 1 } }), 2);
 });
 assert.ok(GACHA_PRICE > 0);
