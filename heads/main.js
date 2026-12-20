@@ -1,8 +1,8 @@
 // 頭頭是道：畫面切換、存檔、轉蛋、商店、遊戲幣同步。
 import { CHARS, GROUPS, ITEMS, byId, GACHA_PRICE, STARTER_PULLS, DUP_REFUND, SKILL_MAX, LEVEL_MAX, skillText, gaugeOf, expNeed, addExp,
   goldForScore, expForScore, pull, applyPull, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_BONUS, ticketsLeft, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng,
-  STAGES, DIFFS, ATTACKS, monsterFor, stageOpen, stageCleared, stageReward, winStage, nextStage, diffOf } from './logic.js';
-import { Game } from './game.js?v=10';
+  STAGES, DIFFS, ATTACKS, monsterFor, stageOpen, stageCleared, stageReward, winStage, nextStage, diffOf, CLASSIC } from './logic.js';
+import { Game } from './game.js?v=11';
 import { monsterUrl, monstersReady } from './monsters.js?v=1';
 import { ready, facesFor, faceUrl } from './chars.js?v=2';
 import { play, setAudio, unlock, music, pauseMusic } from './audio.js?v=3';
@@ -94,7 +94,7 @@ function paintHome() {
   $('gachaDot').hidden = !(save.starter > 0 || save.coins >= GACHA_PRICE);
   const main = save.main, o = save.owned[main];
   $('playB').disabled = !main;
-  { const st = STAGES.find(x => x.id === pick.stage) || STAGES[0]; $('playStage').textContent = `第 ${st.id} 關・${diffOf(pick.diff).name}`; }
+  { const st = STAGES.find(x => x.id === pick.stage) || STAGES[0]; $('playStage').textContent = pick.diff === CLASSIC ? '經典計分' : `第 ${st.id} 關・${diffOf(pick.diff).name}`; }
   $('heroFace').src = faceUrl(main || '透明人');
   $('heroName').textContent = main || '還沒有角色';
   $('heroLv').textContent = o ? `Lv.${o.lv}` : '';
@@ -341,7 +341,16 @@ let pick = (() => { try { const p = JSON.parse(localStorage.getItem('headsStageP
 const savePick = () => { try { localStorage.setItem('headsStagePick', JSON.stringify(pick)); } catch (e) {} };
 const crowns = id => DIFFS.map((d, i) => `<i class="${stageCleared(save, id) > i ? 'on ' : ''}${d.id}"></i>`).join('');
 function paintStage() {
-  $('diffTabs').innerHTML = DIFFS.map(d => `<button class="diff ${d.id}${d.id === pick.diff ? ' on' : ''}" data-diff="${d.id}" type="button">${d.name}</button>`).join('');
+  $('diffTabs').innerHTML = [...DIFFS, { id: CLASSIC, name: '經典計分' }].map(d => `<button class="diff ${d.id}${d.id === pick.diff ? ' on' : ''}" data-diff="${d.id}" type="button">${d.name}</button>`).join('');
+  const classic = pick.diff === CLASSIC;
+  $('stageList').hidden = classic; $('stageInfo').classList.toggle('classic', classic);
+  if (classic) {   // 經典計分：以前的玩法，沒有怪物
+    $('stageInfo').innerHTML = `<div class="si-main"><b class="si-name">經典計分模式</b><q>沒有怪物，60 秒盡情連、拚最高分</q>
+      <ul class="si-atks"><li><b>規則</b>和以前一樣：連越長分數越高、Fever 分數 ×3、泡泡與時鐘泡泡照舊</li><li><b>排名</b>分數一樣算進每週排名與每日任務</li></ul></div>`;
+    $('stageGo').disabled = false; $('stageGo').textContent = '開始計分！';
+    $('stageNote').textContent = '想打怪就切回簡單／普通／地獄';
+    return;
+  }
   $('stageList').innerHTML = STAGES.map(st => {
     const open = stageOpen(save, st.id, pick.diff);
     return `<button class="st-card${open ? '' : ' locked'}${st.id === pick.stage ? ' sel' : ''}" data-id="${st.id}" type="button"${open ? '' : ' aria-disabled="true"'}>
@@ -418,10 +427,10 @@ function startGame(items) {
   $('skillFace').src = faceUrl(save.main);
   game?.destroy();
   rollReset();
-  const monster = monsterFor(pick.stage, pick.diff);
-  paintMonster(monster);
+  const classic = pick.diff === CLASSIC, monster = classic ? null : monsterFor(pick.stage, pick.diff);
+  $('monBar').hidden = classic; if (monster) paintMonster(monster);
   game = new Game({ canvas: $('cv'), types, main: save.main, skillLv: o.skill, levels, faces: facesFor(types), items, sound: play,
-    monster, runRange: diffOf(pick.diff).run, onHit: monHit, onMonster: monEvent,
+    classic, monster, runRange: classic ? [1, 1] : diffOf(pick.diff).run, onHit: monHit, onMonster: monEvent,
     onHud: hud, onEnd: end, onCutin: cutin, onCard: card, onFever: feverFx });
   lastReady = false; $('play').classList.remove('fever-on'); $('feverIn').hidden = true;
   const guests = types.filter(t => !save.owned[t] && byId[t]);
