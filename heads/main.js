@@ -1,9 +1,10 @@
 // 頭頭是道：畫面切換、存檔、轉蛋、商店、遊戲幣同步。
 import { CHARS, GROUPS, ITEMS, byId, GACHA_PRICE, STARTER_PULLS, DUP_REFUND, SKILL_MAX, LEVEL_MAX, skillText, gaugeOf, expNeed, addExp,
   goldForScore, expForScore, pull, applyPull, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_BONUS, ticketsLeft, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng,
-  STAGES, DIFFS, ATTACKS, monsterFor, stageOpen, stageCleared, stageReward, winStage, nextStage, diffOf, CLASSIC } from './logic.js';
-import { Game } from './game.js?v=12';
-import { monsterUrl, monstersReady } from './monsters.js?v=2';
+  STAGES, DIFFS, ATTACKS, monsterFor, stageOpen, stageCleared, stageReward, winStage, nextStage, diffOf, CLASSIC,
+  CHAPTERS, CHAPTERS_OPEN, STAGE_OPEN, STAGE_TOTAL, chapterOf } from './logic.js';
+import { Game } from './game.js?v=13';
+import { monsterUrl, monstersReady, tinted } from './monsters.js?v=3';
 import { ready, facesFor, faceUrl } from './chars.js?v=2';
 import { play, setAudio, unlock, music, pauseMusic } from './audio.js?v=3';
 
@@ -49,7 +50,7 @@ if (me) try {
   const g = JSON.parse(localStorage.getItem('headsSave:guest') || 'null');
   if (g && g.v === save.v && Object.keys(g.owned || {}).length) { const c = save.coins; save = mergeSave(save, g, me); save.coins = Math.max(c, Number(g.coins) || 0); }
 } catch (e) {}
-if (save.week !== weekKey()) { save.week = weekKey(); save.weekBest = 0; }
+if (save.week !== weekKey()) { save.week = weekKey(); save.weekBest = 0; save.sweekBest = 0; }
 let cloudT = 0;
 function persist() { save.at = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} clearTimeout(cloudT); cloudT = setTimeout(cloudSync, 1500); }
 // ---- 雲端存檔（登入的人）：角色收藏、等級、技能、免費轉蛋次數、最高分；伺服器只增不減，換裝置或清掉瀏覽器資料也找得回來 ----
@@ -90,11 +91,16 @@ function paintCoins() { $('coinN').textContent = fmt(save.coins); }
 // ---- 首頁 ----
 function paintHome() {
   paintCoins();
-  $('bestN').textContent = fmt(save.best); $('weekN').textContent = fmt(save.weekBest);
+  const cl = mode === 'classic';
+  $('bestN').textContent = fmt(cl ? save.best : save.sbest || 0); $('weekN').textContent = fmt(cl ? save.weekBest : save.sweekBest || 0);
+  $('bestL').textContent = cl ? '經典最高分' : '闖關最高分';
+  document.querySelectorAll('#modeTabs [data-mode]').forEach(b => { b.classList.toggle('on', b.dataset.mode === mode); b.setAttribute('aria-selected', b.dataset.mode === mode); });
+  $('home').dataset.mode = mode;
   $('gachaDot').hidden = !(save.starter > 0 || save.coins >= GACHA_PRICE);
   const main = save.main, o = save.owned[main];
   $('playB').disabled = !main;
-  { const st = STAGES.find(x => x.id === pick.stage) || STAGES[0]; $('playStage').textContent = pick.diff === CLASSIC ? '經典計分' : `第 ${st.id} 關・${diffOf(pick.diff).name}`; }
+  $('playL').textContent = cl ? '經典模式' : '闖關模式';
+  $('playStage').textContent = cl ? '60 秒拚最高分' : `第 ${pick.stage} 關・${diffOf(pick.diff).name}`;
   $('heroFace').src = faceUrl(main || '透明人');
   $('heroName').textContent = main || '還沒有角色';
   $('heroLv').textContent = o ? `Lv.${o.lv}` : '';
@@ -108,21 +114,31 @@ $('meStrip').addEventListener('click', () => { if (!save.main) { $('gachaB').cli
 
 // ---- 每週排名（Worker headsRank；所有人讀得到，登入的人送成績）----
 const API = 'https://machi-design-api.machi-chen.workers.dev/api';
-let ranks = null, rankAt = 0;
-async function loadRank(body = {}) {
+// 2026-12-20 Machi：首頁分「經典模式」與「闖關模式」，各有自己的每週排名（Worker 用 mode:'stage' 分開記）
+let mode = (() => { try { const m = localStorage.getItem('headsMode'); if (m === 'classic' || m === 'stage') return m; const p = JSON.parse(localStorage.getItem('headsStagePick') || 'null'); if (p?.diff === CLASSIC) return 'classic'; } catch (e) {} return 'stage'; })();
+const rankBox = { classic: null, stage: null };
+let ranks = null;
+async function loadRank(body = {}, m = mode) {
   if (local) return;
   try {
-    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ action: 'headsRank', ...body }), cache: 'no-store' });
-    const j = await r.json(); if (j?.ok) { ranks = j.ranks || []; rankAt = Date.now(); paintRank(); }
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ action: 'headsRank', ...body, mode: m }), cache: 'no-store' });
+    const j = await r.json(); if (j?.ok) { rankBox[m] = j.ranks || []; if (m === mode) { ranks = rankBox[m]; paintRank(); } }
   } catch (e) {}
 }
+function setMode(m) {
+  if (m === mode) return; mode = m; try { localStorage.setItem('headsMode', m); } catch (e) {}
+  ranks = rankBox[m]; paintHome(); if (!ranks) loadRank();
+}
+$('modeTabs').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) { setMode(b.dataset.mode); play('tap'); } });
 function paintRank() {
   const d = new Date(Date.now() + 8 * 3600_000), left = 7 - (d.getUTCDay() + 6) % 7;
   $('rankLeft').textContent = `剩 ${left} 天`;
+  $('rankTitle').textContent = mode === 'classic' ? '經典・本週排名' : '闖關・本週排名';
   let list = ranks ? ranks.slice() : [];
   // 自己的本週成績（還沒上傳或本機預覽）也放進去比
-  if (me && save.weekBest > 0 && !list.some(r => r.name === me)) list.push({ name: me, score: save.weekBest, main: save.main });
-  if (me) list = list.map(r => r.name === me && save.weekBest > r.score ? { ...r, score: save.weekBest, main: save.main } : r);
+  const wk = (mode === 'classic' ? save.weekBest : save.sweekBest) || 0;
+  if (me && wk > 0 && !list.some(r => r.name === me)) list.push({ name: me, score: wk, main: save.main });
+  if (me) list = list.map(r => r.name === me && wk > r.score ? { ...r, score: wk, main: save.main } : r);
   list.sort((a, b) => b.score - a.score);
   if (!list.length) { $('rankList').innerHTML = `<li class="rank-empty">${ranks || local ? '本週還沒有人上榜<br>玩一局搶第一！' : '讀取排名中…'}</li>`; return; }
   $('rankList').innerHTML = list.slice(0, 30).map((r, i) => `<li class="${r.name === me ? 'me' : ''}" data-who="${esc(r.name)}" role="button" tabindex="0" style="animation-delay:${i * 40}ms"><span class="no">${i + 1}</span><img src="${faceUrl(byId[r.name] ? r.name : '透明人')}" alt=""><span class="nm"><b>${esc(r.name)}</b>${byId[r.main] ? `<small class="rk-main"><img src="${faceUrl(r.main)}" alt="">${esc(r.main)}</small>` : ''}</span><span class="sc">${fmt(r.score)}</span></li>`).join('');
@@ -184,31 +200,41 @@ async function openProfile(who) {
   open('profM'); paintProfile(who, profCache[who] || null, !profCache[who]);
   if (local) { paintProfile(who, null, false); return; }
   try {
-    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ action: 'headsRank', op: 'profile', name: who }), cache: 'no-store' });
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ action: 'headsRank', op: 'profile', name: who, mode }), cache: 'no-store' });
     const j = await r.json(); if (j?.ok && j.profile) { profCache[who] = j.profile; if (!$('profM').hidden && $('profM').dataset.who === who) paintProfile(who, j.profile, false); }
   } catch (e) { paintProfile(who, null, false); }
 }
 function paintProfile(who, p, loading) {
   const m = $('profM'); m.dataset.who = who;
-  const rk = (ranks || []).find(r => r.name === who), mine = who === me;
+  const mine = who === me;
   p = { ...(p || {}) }; p.stats = { ...(p.stats || {}) };
+  // 經典模式的數字在最上層（舊版 Worker 也這樣回），闖關模式在 p.stage
+  const C = { best: p.best, bestRank: p.bestRank, players: p.players, weekScore: p.weekScore, weekRank: p.weekRank, weekPlayers: p.weekPlayers };
+  const S = { ...(p.stage || {}) }; S.cleared = Array.isArray(S.cleared) ? S.cleared : [0, 0, 0];
   if (mine) {   // 自己：本機存檔可能比雲端新
-    p.best = Math.max(p.best || 0, save.best); p.owned = Math.max(p.owned || 0, Object.keys(save.owned).length);
+    C.best = Math.max(C.best || 0, save.best); C.weekScore = Math.max(C.weekScore || 0, save.weekBest || 0);
+    S.best = Math.max(S.best || 0, save.sbest || 0); S.weekScore = Math.max(S.weekScore || 0, save.sweekBest || 0);
+    S.cleared = [1, 2, 3].map((lv, i) => Math.max(S.cleared[i] || 0, Object.values(save.stages || {}).filter(v => v >= lv).length));
+    p.owned = Math.max(p.owned || 0, Object.keys(save.owned).length);
     for (const k of ['games', 'total', 'longest', 'skills', 'fevers']) p.stats[k] = Math.max(p.stats[k] || 0, save.stats?.[k] || 0);
     p.main = save.main || p.main; p.mainLv = save.owned[save.main]?.lv || p.mainLv;
-    p.weekScore = Math.max(p.weekScore || 0, save.weekBest || 0);
   }
+  // 目前分頁的名次用首頁排名表補
+  const cur = mode === 'classic' ? C : S, rk = (ranks || []).find(r => r.name === who);
   const sorted = [...$('rankList').querySelectorAll('li[data-who]')].map(li => li.dataset.who);
-  if (!p.weekRank && sorted.includes(who)) p.weekRank = sorted.indexOf(who) + 1;
-  p.weekScore = Math.max(p.weekScore || 0, rk?.score || 0); p.main = p.main || rk?.main || '';
+  if (!cur.weekRank && sorted.includes(who)) { cur.weekRank = sorted.indexOf(who) + 1; cur.weekPlayers = cur.weekPlayers || sorted.length; }
+  cur.weekScore = Math.max(cur.weekScore || 0, rk?.score || 0); p.main = p.main || rk?.main || '';
   const main = byId[p.main] ? p.main : '';
   $('pfFace').src = faceUrl(byId[who] ? who : '透明人');
   $('pfName').textContent = who;
   $('pfMain').innerHTML = main ? `<img src="${faceUrl(main)}" alt="">主角 ${esc(main)}${p.mainLv ? ` Lv.${p.mainLv}` : ''}` : '';
   const dash = loading ? '…' : '—', n = v => v ? fmt(v) : dash;
-  $('pfRanks').innerHTML = `
-    <div class="pf-rank wk"><small>本週名次</small><b class="num3d">${p.weekRank ? p.weekRank : dash}</b><span>${p.weekRank ? `共 ${p.weekPlayers || sorted.length} 人・${fmt(p.weekScore)} 分` : '本週還沒上榜'}</span></div>
-    <div class="pf-rank all"><small>歷史最高分</small><b class="num3d gold">${n(p.best)}</b><span>${p.bestRank ? `全站第 ${p.bestRank} 名` : loading ? '讀取中…' : ''}</span></div>`;
+  const block = (k, x, title) => `<section class="pf-mode ${k}${k === mode ? ' cur' : ''}"><h3>${title}</h3><div class="pf-ranks">
+    <div class="pf-rank wk"><small>本週名次</small><b class="num3d">${x.weekRank || dash}</b><span>${x.weekRank ? `共 ${x.weekPlayers || '?'} 人・${fmt(x.weekScore)} 分` : x.weekScore ? `本週 ${fmt(x.weekScore)} 分` : '本週還沒上榜'}</span></div>
+    <div class="pf-rank all"><small>歷史最高分</small><b class="num3d gold">${n(x.best)}</b><span>${x.bestRank ? `全站第 ${x.bestRank} 名` : loading ? '讀取中…' : ''}</span></div></div>
+    ${k === 'stage' ? `<ul class="pf-clear">${DIFFS.map((d, i) => `<li class="${d.id}"><small>${d.name}</small><b>${x.cleared[i] || 0}</b><span>/ ${STAGE_OPEN}</span></li>`).join('')}</ul>` : ''}</section>`;
+  const blocks = { classic: block('classic', C, '經典模式'), stage: block('stage', S, '闖關模式') };
+  $('pfRanks').innerHTML = mode === 'classic' ? blocks.classic + blocks.stage : blocks.stage + blocks.classic;
   const st = p.stats, cells = [['遊玩局數', n(st.games)], ['累計分數', n(st.total)], ['最長連線', st.longest ? st.longest + ' 顆' : dash], ['放技能', st.skills ? fmt(st.skills) + ' 次' : dash], ['Fever', st.fevers ? fmt(st.fevers) + ' 次' : dash], ['收集角色', p.owned ? `${p.owned} / ${CHARS.length}` : dash]];
   $('pfStats').innerHTML = cells.map(([k, v]) => `<li><small>${k}</small><b>${v}</b></li>`).join('');
   $('pfNote').textContent = !loading && !p.cloud && !mine ? '這位同事還沒有雲端存檔，只顯示本週成績。' : '';
@@ -337,28 +363,29 @@ $('pull10B').addEventListener('click', () => doPull(true));
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 // ---- 選關卡（每關一隻怪，簡單／普通／地獄）----
-let pick = (() => { try { const p = JSON.parse(localStorage.getItem('headsStagePick') || 'null'); if (p && stageOpen(save, p.stage, p.diff)) return p; } catch (e) {} return nextStage(save); })();
+let pick = (() => { try { const p = JSON.parse(localStorage.getItem('headsStagePick') || 'null'); if (p && p.diff !== CLASSIC && stageOpen(save, p.stage, p.diff)) return p; } catch (e) {} return nextStage(save); })();
+let chap = chapterOf(pick.stage);   // 選關畫面目前看的章節
 const savePick = () => { try { localStorage.setItem('headsStagePick', JSON.stringify(pick)); } catch (e) {} };
 const crowns = id => DIFFS.map((d, i) => `<i class="${stageCleared(save, id) > i ? 'on ' : ''}${d.id}"></i>`).join('');
+// 後面章節的怪物換顏色：CSS 變數 --hue，style.css 的怪物圖濾鏡都帶 hue-rotate(var(--hue))
+const hueStyle = st => st.hue ? ` style="--hue:${st.hue}deg"` : '';
 function paintStage() {
-  $('diffTabs').innerHTML = [...DIFFS, { id: CLASSIC, name: '經典計分' }].map(d => `<button class="diff ${d.id}${d.id === pick.diff ? ' on' : ''}" data-diff="${d.id}" type="button">${d.name}</button>`).join('');
-  const classic = pick.diff === CLASSIC;
-  $('stageList').hidden = classic; $('stageInfo').classList.toggle('classic', classic);
-  if (classic) {   // 經典計分：以前的玩法，沒有怪物
-    $('stageInfo').innerHTML = `<div class="si-main"><b class="si-name">經典計分模式</b><q>沒有怪物，60 秒盡情連、拚最高分</q>
-      <ul class="si-atks"><li><b>規則</b>和以前一樣：連越長分數越高、Fever 分數 ×3、泡泡與時鐘泡泡照舊</li><li><b>排名</b>分數一樣算進每週排名與每日任務</li></ul></div>`;
-    $('stageGo').disabled = false; $('stageGo').textContent = '開始計分！';
-    $('stageNote').textContent = '想打怪就切回簡單／普通／地獄';
-    return;
-  }
-  $('stageList').innerHTML = STAGES.map(st => {
-    const open = stageOpen(save, st.id, pick.diff);
-    return `<button class="st-card${open ? '' : ' locked'}${st.id === pick.stage ? ' sel' : ''}" data-id="${st.id}" type="button"${open ? '' : ' aria-disabled="true"'}>
-      <span class="st-no">${st.id}</span><img src="${monsterUrl(st)}" alt=""><b>${open ? st.name : '？？？'}</b><span class="crowns">${crowns(st.id)}</span></button>`;
+  $('diffTabs').innerHTML = DIFFS.map(d => `<button class="diff ${d.id}${d.id === pick.diff ? ' on' : ''}" data-diff="${d.id}" type="button">${d.name}</button>`).join('');
+  // 章節：15 章（每章 10 關），目前開放到第 CHAPTERS_OPEN 章，後面的顯示「敬請期待」
+  $('chapTabs').innerHTML = CHAPTERS.map((c, i) => {
+    const n = i + 1, soon = n > CHAPTERS_OPEN, got = STAGES.slice(i * 10, n * 10).filter(st => stageCleared(save, st.id) > 0).length;
+    return `<button class="chap${n === chap ? ' on' : ''}${soon ? ' soon' : ''}" data-chap="${n}" type="button"><b>${n}</b><small>${soon ? '敬請期待' : `${got}/10`}</small></button>`;
+  }).join('');
+  const ch = CHAPTERS[chap - 1];
+  $('chapName').innerHTML = `第 ${chap} 章・${ch.name}<small>${chap > CHAPTERS_OPEN ? '還沒開放，敬請期待' : `全部 ${STAGE_TOTAL} 關・目前開放到第 ${STAGE_OPEN} 關`}</small>`;
+  $('stageList').innerHTML = STAGES.slice((chap - 1) * 10, chap * 10).map(st => {
+    const open = stageOpen(save, st.id, pick.diff), soon = st.id > STAGE_OPEN;
+    return `<button class="st-card${open ? '' : ' locked'}${soon ? ' soon' : ''}${st.id === pick.stage ? ' sel' : ''}" data-id="${st.id}" type="button"${open ? '' : ' aria-disabled="true"'}>
+      <span class="st-no">${st.id}</span><img src="${monsterUrl(st)}" alt=""${open ? hueStyle(st) : ''}><b>${open ? st.name : soon ? '敬請期待' : '？？？'}</b><span class="crowns">${crowns(st.id)}</span></button>`;
   }).join('');
   const m = monsterFor(pick.stage, pick.diff), open = stageOpen(save, pick.stage, pick.diff), done = stageCleared(save, pick.stage) > DIFFS.findIndex(d => d.id === pick.diff);
   const mainType = byId[save.main]?.skill.type, weakHit = mainType === m.weak;
-  $('stageInfo').innerHTML = `<img class="si-face" src="${monsterUrl(m)}" alt=""><div class="si-main">
+  $('stageInfo').innerHTML = `<img class="si-face" src="${monsterUrl(m)}" alt=""${hueStyle(m)}><div class="si-main">
       <b class="si-name">第 ${m.id} 關 ${open ? m.name : '？？？'}<span class="mon-diff ${m.diff}">${m.diffName}</span></b>
       <q>${open ? m.line : prevHint(m.id, pick.diff)}</q>
       <div class="si-tags"><span>血量 <b>${fmt(m.maxHp)}</b></span><span>每 ${m.gap.toFixed(1)} 秒出招</span><span class="weak${weakHit ? ' hit' : ''}">弱點 ${m.weak}型${weakHit ? '・剋制！' : ''}</span></div>
@@ -370,15 +397,26 @@ function paintStage() {
 }
 function prevHint(id, diff) {
   const d = DIFFS.findIndex(x => x.id === diff);
+  if (id > STAGE_OPEN) return `第 ${id} 關還沒開放，敬請期待`;
   return d === 0 ? `先打倒第 ${id - 1} 關（簡單）` : `先通過這關的${DIFFS[d - 1].name}難度`;
 }
-function openStage() { if (!stageOpen(save, pick.stage, pick.diff)) pick = nextStage(save); paintStage(); open('stageM'); setTimeout(() => $('stageList').querySelector('.sel')?.scrollIntoView({ block: 'nearest' }), 30); }
+function openStage() { if (!stageOpen(save, pick.stage, pick.diff)) pick = nextStage(save); chap = chapterOf(pick.stage); paintStage(); open('stageM'); setTimeout(() => $('stageList').querySelector('.sel')?.scrollIntoView({ block: 'nearest' }), 30); }
 $('diffTabs').addEventListener('click', e => {
   const b = e.target.closest('[data-diff]'); if (!b) return;
   pick = { ...pick, diff: b.dataset.diff };
   if (!stageOpen(save, pick.stage, pick.diff)) { const last = [...STAGES].reverse().find(st => stageOpen(save, st.id, pick.diff)); if (last) pick.stage = last.id; }
-  savePick(); play('tap'); paintStage();
+  chap = chapterOf(pick.stage); savePick(); play('tap'); paintStage();
 });
+$('chapTabs').addEventListener('click', e => {
+  const b = e.target.closest('[data-chap]'); if (!b) return;
+  chap = Number(b.dataset.chap); play('tap');
+  // 這章有能打的關卡就選第一個還沒過的
+  const list = STAGES.slice((chap - 1) * 10, chap * 10).filter(st => stageOpen(save, st.id, pick.diff));
+  const st = list.find(x => stageCleared(save, x.id) <= diffIndexOf(pick.diff)) || list[list.length - 1];
+  if (st) { pick = { ...pick, stage: st.id }; savePick(); }
+  paintStage(); $('stageList').scrollTop = 0;
+});
+const diffIndexOf = id => Math.max(0, DIFFS.findIndex(d => d.id === id));
 $('stageList').addEventListener('click', e => {
   const b = e.target.closest('.st-card'); if (!b) return;
   const id = Number(b.dataset.id);
@@ -404,7 +442,9 @@ $('itemsList').addEventListener('click', e => {
   const id = b.dataset.id; save.items = save.items.includes(id) ? save.items.filter(x => x !== id) : [...save.items, id];
   play('tap'); paintItems();
 });
-$('playB').addEventListener('click', () => { if (!save.main) return; unlock(); openStage(); });
+// 開始鍵：經典模式直接選道具開局；闖關模式先選關
+function openPlay() { if (mode === 'classic') { save.items = save.items.filter(id => true); while (cost() > save.coins) save.items.pop(); paintItems(); open('itemsM'); } else openStage(); }
+$('playB').addEventListener('click', () => { if (!save.main) return; unlock(); openPlay(); });
 $('goB').addEventListener('click', () => {
   const c = cost(); if (c && !spend(c)) { toast('遊戲幣不夠'); return; }
   const items = [...save.items]; save.items = []; persist();
@@ -414,6 +454,8 @@ $('goB').addEventListener('click', () => {
 // ---- 遊戲 ----
 let game = null, lastItems = [];
 let playTrack = 'play1';
+// 經典模式也讓同種頭 2～4 顆成串掉（2026-12-20 Machi：經典模式連線機率要增加；以前是一顆一顆隨機）
+const CLASSIC_RUN = [2, 4];
 function startGame(items) {
   lastItems = items;
   // 遊戲中音樂四首輪流（每局換下一首），Fever 切 fever、結算放 result
@@ -427,10 +469,10 @@ function startGame(items) {
   $('skillFace').src = faceUrl(save.main);
   game?.destroy();
   rollReset();
-  const classic = pick.diff === CLASSIC, monster = classic ? null : monsterFor(pick.stage, pick.diff);
+  const classic = mode === 'classic', monster = classic ? null : monsterFor(pick.stage, pick.diff);
   $('monBar').hidden = classic; if (monster) paintMonster(monster);
   game = new Game({ canvas: $('cv'), types, main: save.main, skillLv: o.skill, levels, faces: facesFor(types), items, sound: play,
-    classic, monster, monImg: monster ? Object.assign(new Image(), { src: monsterUrl(monster) }) : null, runRange: classic ? [1, 1] : diffOf(pick.diff).run, onHit: monHit, onMonster: monEvent,
+    classic, monster, monImg: monster ? tinted(monsterUrl(monster), monster.hue) : null, runRange: classic ? CLASSIC_RUN : diffOf(pick.diff).run, onHit: monHit, onMonster: monEvent,
     onHud: hud, onEnd: end, onCutin: cutin, onCard: card, onFever: feverFx });
   lastReady = false; $('play').classList.remove('fever-on'); $('feverIn').hidden = true;
   const guests = types.filter(t => !save.owned[t] && byId[t]);
@@ -439,7 +481,7 @@ function startGame(items) {
 // ---- 怪物血條 ----
 let lagT = 0;
 function paintMonster(m) {
-  $('monImg').src = monsterUrl(m); $('monName').textContent = m.name;
+  $('monImg').src = monsterUrl(m); $('monImg').style.setProperty('--hue', (m.hue || 0) + 'deg'); $('monName').textContent = m.name;
   $('monDiff').textContent = m.diffName; $('monDiff').className = `mon-diff ${m.diff}`;
   const weak = byId[save.main]?.skill.type === m.weak;
   $('monWeak').textContent = weak ? '弱點剋制 +30%' : `弱點 ${m.weak}型`; $('monWeak').classList.toggle('hit', weak);
@@ -556,13 +598,15 @@ function end(r) {
   save.coins += gold;
   const st = r.stage, won = st?.win ? winStage(save, st.id, st.diff) : null;
   if (won?.first) { const nx = nextStage(save); pick = nx; savePick(); }
-  const best = r.score > save.best; save.best = Math.max(save.best, r.score);
-  if (save.week !== weekKey()) { save.week = weekKey(); save.weekBest = 0; }
-  save.weekBest = Math.max(save.weekBest, r.score);
+  // 經典與闖關各記各的最高分與本週最高分
+  if (save.week !== weekKey()) { save.week = weekKey(); save.weekBest = 0; save.sweekBest = 0; }
+  const bk = st ? 'sbest' : 'best', wkk = st ? 'sweekBest' : 'weekBest';
+  const best = r.score > (save[bk] || 0); save[bk] = Math.max(save[bk] || 0, r.score);
+  save[wkk] = Math.max(save[wkk] || 0, r.score);
   const sts = save.stats; sts.games++; sts.total += r.score; sts.longest = Math.max(sts.longest, r.longest); sts.skills += r.skills; sts.fevers += r.fevers;
   paintStageResult(st, won);
   persist(); syncGold();
-  if (online()) loadRank({ op: 'save', score: r.score, main: save.main, token: GG.token() });
+  if (online()) loadRank({ op: 'save', score: r.score, main: save.main, token: GG.token() }, st ? 'stage' : 'classic');
   $('rBest').hidden = !best; $('rMain').src = faceUrl(save.main); $('rMainName').textContent = save.main;
   $('rLv').textContent = `Lv.${o.lv}`; $('rExp').style.width = '0';
   $('rUp').textContent = next.up ? `升級！Lv.${before} → Lv.${o.lv}` : `經驗 +${gain}`;
@@ -585,7 +629,7 @@ function paintStageResult(st, won) {
   const m = monsterFor(st.id, st.diff); box.hidden = false;
   box.className = `res-stage ${st.win ? 'win' : 'lose'}`;
   $('rTitle').textContent = st.win ? '打倒了！' : '差一點！';
-  box.innerHTML = `<img src="${monsterUrl(m)}" alt=""><div><b>第 ${m.id} 關 ${m.name}<span class="mon-diff ${m.diff}">${m.diffName}</span></b>
+  box.innerHTML = `<img src="${monsterUrl(m)}" alt=""${hueStyle(m)}><div><b>第 ${m.id} 關 ${m.name}<span class="mon-diff ${m.diff}">${m.diffName}</span></b>
     <small>${st.win ? (st.left ? `剩 ${st.left} 秒擊倒・時間獎勵 +${fmt(st.bonus)}` : '最後關頭逆轉擊倒！') : `怪物還剩 ${Math.max(1, Math.round(st.hpLeft * 100))}% 血量，再試一次！`}</small>
     ${won?.first ? `<span class="first">首次通過 <i class="coin-ico"></i>+${fmt(won.coin)}</span>` : ''}</div>`;
 }
@@ -601,7 +645,7 @@ $('homeB').addEventListener('click', () => { game?.destroy(); game = null; backH
 $('againB').addEventListener('click', () => {
   $('resultM').hidden = true; game?.destroy(); game = null; music(null);
   save.items = lastItems.filter(id => true); while (cost() > save.coins) save.items.pop(); persist(); paintItems();
-  $('play').hidden = true; $('home').hidden = false; paintHome(); openStage();
+  $('play').hidden = true; $('home').hidden = false; paintHome(); openPlay();
 });
 const embedded = query.has('embed') && parent !== window;
 $('exitB').addEventListener('click', e => { if (embedded) { e.preventDefault(); parent.postMessage({ type: 'expeditionExit' }, location.origin); return; } if (history.length > 1 && document.referrer && new URL(document.referrer).origin === location.origin) { e.preventDefault(); history.back(); } });

@@ -52,11 +52,11 @@ export class Game {
   // ---------- 物件 ----------
   pick() { return this.types[Math.floor(this.rand() * this.types.length)]; }
   clampX(x) { return Math.max(40, Math.min(W - 40, x)); }
-  /** 下一顆要掉什麼：一串同種連續掉，主角稍微多一點（約 26%，其他各約 18%） */
+  /** 下一顆要掉什麼：一串同種連續掉，主角稍微多一點（闖關約 26%、經典約 22%，其他各約 18%） */
   nextType() {
     const r = this.run;
     if (r.left <= 0) {
-      r.t = !this.classic && this.types.includes(this.main) && this.rand() < .26 ? this.main : this.pick();
+      r.t = this.types.includes(this.main) && this.rand() < (this.classic ? .22 : .26) ? this.main : this.pick();
       const [a, b] = this.runRange; r.left = a + Math.floor(this.rand() * (b - a + 1)); r.x = 40 + this.rand() * (W - 80);
     }
     r.left--; return r;

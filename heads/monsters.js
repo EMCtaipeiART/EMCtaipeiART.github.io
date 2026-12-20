@@ -143,4 +143,29 @@ export function monsterUrl(stageOrId) {
 const HAS_IMG = ['clock', 'octo', 'copier', 'bug', 'redo', 'sheet', 'ghost', 'dragon', 'kpi', 'boss'];
 for (const id of HAS_IMG) urls[id] = `./monsters/${id}.webp?v=1`;
 // 圖載不到（離線、檔案不見）才退回程式畫的版本
-export const monstersReady = Promise.all(STAGES.filter(st => HAS_IMG.includes(st.mon)).map(async st => { if (!(await exists(urls[st.mon]))) delete urls[st.mon]; }));
+export const monstersReady = Promise.all(HAS_IMG.map(async id => { if (!(await exists(urls[id]))) delete urls[id]; }));
+
+/** 後面章節的怪物換顏色：回傳盤面用的圖。hue＝0 直接用原圖；其他用和 CSS hue-rotate() 相同的矩陣先烘一張 canvas，
+ *  跟選關畫面、血條上（CSS --hue）的顏色一致。回傳物件有 complete／naturalWidth，game.js 照樣判斷「圖好了沒」。 */
+export function tinted(url, hue) {
+  const img = new Image(); img.src = url;
+  if (!hue) return img;
+  const cv = document.createElement('canvas'); cv.complete = false; cv.naturalWidth = 0;
+  img.onload = () => {
+    cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+    const g = cv.getContext('2d'); g.drawImage(img, 0, 0);
+    try {
+      const d = g.getImageData(0, 0, cv.width, cv.height), p = d.data, a = hue * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+      const m = [.213 + c * .787 - s * .213, .715 - c * .715 - s * .715, .072 - c * .072 + s * .928,
+        .213 - c * .213 + s * .143, .715 + c * .285 + s * .140, .072 - c * .072 - s * .283,
+        .213 - c * .213 - s * .787, .715 - c * .715 + s * .715, .072 + c * .928 + s * .072];
+      for (let i = 0; i < p.length; i += 4) {
+        const r = p[i], gg = p[i + 1], b = p[i + 2];
+        p[i] = m[0] * r + m[1] * gg + m[2] * b; p[i + 1] = m[3] * r + m[4] * gg + m[5] * b; p[i + 2] = m[6] * r + m[7] * gg + m[8] * b;
+      }
+      g.putImageData(d, 0, 0);
+    } catch (e) {}
+    cv.complete = true; cv.naturalWidth = cv.width;
+  };
+  return cv;
+}

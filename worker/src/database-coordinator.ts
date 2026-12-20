@@ -4084,28 +4084,36 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     return { ok: !error, action, ...(error ? { error } : {}), stock: bag.stock, load: bag.load, balance: wallet.balance, prices: TOSS_PRICES, loadMax: TOSS_LOAD_MAX };
   }
 
-  /** 頭頭是道每週排名（台北時間週一起算）：所有人讀得到；送成績要登入（minigameViewer），每人每週只留最高分，存 DO storage。 */
+  /** 頭頭是道每週排名（台北時間週一起算）：所有人讀得到；送成績要登入（minigameViewer），每人每週只留最高分，存 DO storage。
+   *  2026-12-20 起分兩個榜：經典模式 mode≠'stage'（沿用 heads-rank:<週>）、闖關模式 mode='stage'（heads-rank-stage:<週>）。 */
   private async headsRank(payload: ApiPayload): Promise<ApiResult> {
     const action = 'headsRank';
     const d = new Date(Date.now() + 8 * 3600_000), day = (d.getUTCDay() + 6) % 7;
     const week = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - day)).toISOString().slice(0, 10);
-    const key = 'heads-rank:' + week;
-    let list = (await this.ctx.storage.get<Array<{ name: string; score: number; main: string; at: number }>>(key)) || [];
+    const stageMode = text(payload.mode) === 'stage', prefix = stageMode ? 'heads-rank-stage:' : 'heads-rank:';
+    type RankRow = { name: string; score: number; main: string; at: number };
+    const key = prefix + week;
+    let list = (await this.ctx.storage.get<RankRow[]>(key)) || [];
     if (text(payload.op) === 'profile') {
-      // 點排名上的人看個人數據：所有人讀得到，只回公開欄位（不含遊戲幣、每日任務、轉蛋券）
+      // 點排名上的人看個人數據：所有人讀得到，只回公開欄位（不含遊戲幣、每日任務、轉蛋券）；經典與闖關各自的名次都回
       const who = text(payload.name).slice(0, 12);
       if (!who) return { ok: false, action, error: '缺少名字' } as ApiResult;
       const saves = await this.ctx.storage.list<HeadsSave>({ prefix: 'heads-save:' });
       const s = saves.get('heads-save:' + who);
-      const sorted = list.slice().sort((a, b) => b.score - a.score), wi = sorted.findIndex(e => e.name === who);
-      const bests = [...saves.values()].map(v => v?.best || 0).filter(v => v > 0);
-      const best = Math.max(s?.best || 0, wi >= 0 ? sorted[wi].score : 0);
-      const main = s?.main || (wi >= 0 ? sorted[wi].main : '');
+      const part = (rows: RankRow[], field: 'best' | 'sbest') => {
+        const sorted = rows.slice().sort((a, b) => b.score - a.score), wi = sorted.findIndex(e => e.name === who);
+        const bests = [...saves.values()].map(v => v?.[field] || 0).filter(v => v > 0);
+        const best = Math.max(s?.[field] || 0, wi >= 0 ? sorted[wi].score : 0);
+        return { best, bestRank: best > 0 ? bests.filter(v => v > best).length + 1 : 0, players: Math.max(bests.length, best > 0 ? 1 : 0),
+          weekScore: wi >= 0 ? sorted[wi].score : 0, weekRank: wi + 1, weekPlayers: sorted.length, weekMain: wi >= 0 ? sorted[wi].main : '' };
+      };
+      const classic = part(stageMode ? (await this.ctx.storage.get<RankRow[]>('heads-rank:' + week)) || [] : list, 'best');
+      const stage = part(stageMode ? list : (await this.ctx.storage.get<RankRow[]>('heads-rank-stage:' + week)) || [], 'sbest');
+      const st = s?.stages || {}, cleared = [1, 2, 3].map(lv => Object.values(st).filter(v => v >= lv).length);
+      const main = s?.main || classic.weekMain || stage.weekMain;
       return { ok: true, action, week, profile: {
         name: who, cloud: Boolean(s), main, mainLv: s?.owned?.[main]?.lv || 0, owned: s ? Object.keys(s.owned).length : 0,
-        best, bestRank: best > 0 ? bests.filter(v => v > best).length + 1 : 0, players: Math.max(bests.length, best > 0 ? 1 : 0),
-        weekScore: wi >= 0 ? sorted[wi].score : 0, weekRank: wi + 1, weekPlayers: sorted.length,
-        stats: s?.stats || {}
+        ...classic, stage: { ...stage, cleared }, stats: s?.stats || {}
       } } as ApiResult;
     }
     if (text(payload.op) === 'save') {
@@ -4121,7 +4129,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       await this.ctx.storage.put(key, list);
       // 上上週以前的榜清掉，storage 不無限長
       const old = new Date(Date.parse(week) - 14 * 86400_000).toISOString().slice(0, 10);
-      await this.ctx.storage.delete('heads-rank:' + old);
+      await this.ctx.storage.delete(prefix + old);
     }
     return { ok: true, action, week, ranks: list.slice(0, 30).map((e, i) => ({ rank: i + 1, name: e.name, score: e.score, main: e.main })) } as ApiResult;
   }
