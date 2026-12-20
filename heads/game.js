@@ -26,7 +26,7 @@ export class Game {
     this.heads = []; this.fx = []; this.texts = []; this.chain = []; this.uid = 1;
     this.time = GAME_SECONDS + (this.items.includes('time') ? 5 : 0);
     this.clock = 0; this.extra = 0; this.timeBubbles = 0; this.score = 0; this.combo = 0; this.lastClear = -9; this.maxCombo = 0;
-    this.fever = 0; this.feverGauge = 0; this.fevers = 0; this.gauge = 0; this.skills = 0; this.longest = 0; this.cleared = 0; this.bubbles = 0;
+    this.fever = 0; this.feverGauge = 0; this.fevers = 0; this.gauge = 0; this.skills = 0; this.longest = 0; this.cleared = 0; this.bubbles = 0; this.links = 0; this.bigLinks = 0;
     this.need = gaugeOf(this.main, this.skillLv);
     this.until = { freeze: 0, wild: 0, combo: 0, boost: 0, coin: 0, pull: 0, cutin: 0 };
     this.boostMult = 1; this.coinMult = 1; this.comboPer = 1; this.wildTypes = 2; this.expMult = 1; this.bonusCoins = 0;
@@ -155,7 +155,7 @@ export class Game {
     this.bumpCombo();
     const sticker = Math.max(1, ...chain.map(h => h.sticker || 1));
     const pts = clearScore(this.bases(chain), n, this.combo, this.fever > 0, this.mult() * sticker, this.clock < this.until.combo ? this.comboPer : 1);
-    this.score += pts; this.longest = Math.max(this.longest, n); this.cleared += n;
+    this.score += pts; this.longest = Math.max(this.longest, n); this.cleared += n; this.links++; if (n >= 7) this.bigLinks++;
     const own = chain.filter(h => h.t === this.main).reduce((a, h) => a + (h.big ? 5 : 1), 0);
     this.gauge = Math.min(this.need, this.gauge + own);
     this.addFever(n);
@@ -498,7 +498,7 @@ export class Game {
     if (this.phase === 'done') return;
     this.phase = 'done'; cancelAnimationFrame(this.raf);
     const score = Math.round(this.score);
-    this.onEnd?.({ score, cleared: this.cleared, bubbles: this.bubbles || 0, longest: this.longest, skills: this.skills, fevers: this.fevers, maxCombo: this.maxCombo, bonusCoins: Math.min(300, Math.round(this.bonusCoins)), expMult: this.expMult });
+    this.onEnd?.({ score, cleared: this.cleared, bubbles: this.bubbles || 0, longest: this.longest, links: this.links, bigLinks: this.bigLinks, skills: this.skills, fevers: this.fevers, maxCombo: this.maxCombo, bonusCoins: Math.min(300, Math.round(this.bonusCoins)), expMult: this.expMult });
   }
 
   // ---------- 繪圖 ----------

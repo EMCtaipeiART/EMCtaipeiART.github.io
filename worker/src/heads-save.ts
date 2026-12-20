@@ -7,7 +7,7 @@ export interface HeadsSave {
   daily: HeadsDaily; tix: { got: number; used: number };
 }
 export interface HeadsDaily { day: string; prog: Record<string, number>; claimed: string[]; bonus: boolean }
-const DAILY_IDS = ['games', 'score', 'clear', 'long', 'fever', 'skill', 'bubble', 'combo'];
+const DAILY_IDS = ['games', 'scoreSum', 'clear', 'bigLink', 'fever', 'skill', 'bubble', 'links'];   // 要和 heads/logic.js 的 DAILY_POOL 一致
 const STAT_KEYS = ['games', 'total', 'longest', 'skills', 'fevers'];
 const int = (v: unknown, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.floor(Number(v)) || lo));
 

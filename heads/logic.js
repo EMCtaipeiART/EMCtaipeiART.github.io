@@ -188,15 +188,16 @@ const clampInt = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(Number(v)) 
 // ---- 每日任務（台北時間每天 00:00 換）----
 // 每天從題庫抽 3 個（同一天同一人固定），各給遊戲幣；3 個都領完再開大獎：轉蛋券 1 張＋遊戲幣。
 // 遊戲幣算進小遊戲共用的每日上限（伺服器管），轉蛋券不算遊戲幣。
+// 2026-12-20 Machi 定：任務一律是「累計」（跨局加總），不要單局達標或連續條件。
 export const DAILY_POOL = [
   { id: 'games', text: '玩 3 局', need: 3, coin: 300 },
-  { id: 'score', text: '單局拿到 150,000 分', need: 150000, coin: 400 },
+  { id: 'scoreSum', text: '累計拿到 250,000 分', need: 250000, coin: 400 },
   { id: 'clear', text: '累計消掉 300 顆頭', need: 300, coin: 300 },
-  { id: 'long', text: '一次連 10 顆以上', need: 10, coin: 400 },
+  { id: 'bigLink', text: '累計連 7 顆以上 5 次', need: 5, coin: 400 },
   { id: 'fever', text: '進入 Fever 2 次', need: 2, coin: 300 },
   { id: 'skill', text: '放技能 3 次', need: 3, coin: 300 },
   { id: 'bubble', text: '戳破 6 顆泡泡', need: 6, coin: 300 },
-  { id: 'combo', text: '最高連擊達到 15', need: 15, coin: 400 },
+  { id: 'links', text: '累計連線消除 50 次', need: 50, coin: 400 },
 ];
 export const DAILY_BONUS = { coin: 500, tickets: 1 };
 export function dayKey(t = Date.now()) { return new Date(t + 8 * 3600_000).toISOString().slice(0, 10); }
@@ -208,10 +209,10 @@ export function dailyFor(day, who = '') {
   return pool.slice(0, 3);
 }
 export function freshDaily(day) { return { day, prog: {}, claimed: [], bonus: false }; }
-/** 一局結束後更新任務進度（累計型加總、單局型取最大） */
+/** 一局結束後更新任務進度（全部跨局累計） */
 export function dailyAfterGame(d, r) {
-  const p = { ...d.prog }, add = (k, v) => { p[k] = (p[k] || 0) + Math.max(0, v || 0); }, top = (k, v) => { p[k] = Math.max(p[k] || 0, v || 0); };
-  add('games', 1); top('score', r.score); add('clear', r.cleared); top('long', r.longest); add('fever', r.fevers); add('skill', r.skills); add('bubble', r.bubbles); top('combo', r.maxCombo);
+  const p = { ...d.prog }, add = (k, v) => { p[k] = (p[k] || 0) + Math.max(0, v || 0); };
+  add('games', 1); add('scoreSum', r.score); add('clear', r.cleared); add('bigLink', r.bigLinks); add('fever', r.fevers); add('skill', r.skills); add('bubble', r.bubbles); add('links', r.links);
   return { ...d, prog: p };
 }
 /** 合併兩份每日任務（同一天：進度取大、已領取聯集；不同天：留比較新的那天） */
