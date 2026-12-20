@@ -50,8 +50,8 @@ export function grantGold(wallet: GameGoldWallet, game: string, target: number, 
 }
 
 export const MERGE_DAILY_SANITY = 100_000;      // 翻身記一天正常約 1 萬，超過這個量視為異常
-// 頭頭是道：Machi 要開放每日 5,000 上限（轉蛋一次 3,000 太難存），只留防呆：一天正常約 1～2 萬，超過這個量視為異常
-export const HEADS_DAILY_SANITY = 100_000;
+// 頭頭是道：不佔小遊戲每日 5,000 上限（轉蛋一次 3,000 太難存），自己一天上限 30,000（2026-12-20 Machi 玩過後定的）
+export const HEADS_DAILY_SANITY = 30_000;
 const MIGRATE_LIMIT = 5_000_000;
 
 /**
