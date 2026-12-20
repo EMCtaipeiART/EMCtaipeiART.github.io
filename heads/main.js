@@ -2,8 +2,8 @@
 import { CHARS, GROUPS, ITEMS, byId, GACHA_PRICE, STARTER_PULLS, DUP_REFUND, SKILL_MAX, LEVEL_MAX, skillText, gaugeOf, expNeed, addExp,
   goldForScore, expForScore, pull, applyPull, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_BONUS, ticketsLeft, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng,
   STAGES, DIFFS, ATTACKS, monsterFor, stageOpen, stageCleared, stageReward, winStage, nextStage, diffOf, CLASSIC } from './logic.js';
-import { Game } from './game.js?v=11';
-import { monsterUrl, monstersReady } from './monsters.js?v=1';
+import { Game } from './game.js?v=12';
+import { monsterUrl, monstersReady } from './monsters.js?v=2';
 import { ready, facesFor, faceUrl } from './chars.js?v=2';
 import { play, setAudio, unlock, music, pauseMusic } from './audio.js?v=3';
 
@@ -362,7 +362,7 @@ function paintStage() {
       <b class="si-name">第 ${m.id} 關 ${open ? m.name : '？？？'}<span class="mon-diff ${m.diff}">${m.diffName}</span></b>
       <q>${open ? m.line : prevHint(m.id, pick.diff)}</q>
       <div class="si-tags"><span>血量 <b>${fmt(m.maxHp)}</b></span><span>每 ${m.gap.toFixed(1)} 秒出招</span><span class="weak${weakHit ? ' hit' : ''}">弱點 ${m.weak}型${weakHit ? '・剋制！' : ''}</span></div>
-      <ul class="si-atks">${m.acts.map(a => `<li><b>${ATTACKS[a.kind].name}</b>${ATTACKS[a.kind].text(a.n)}</li>`).join('')}</ul>
+      <ul class="si-atks">${[{ kind: 'rush', n: 0 }, ...m.acts].map(a => `<li><b>${ATTACKS[a.kind].name}</b>${ATTACKS[a.kind].text(a.n)}</li>`).join('')}</ul>
       <small class="si-reward">${done ? '已通過・再打可刷分數' : `首次通過 <i class="coin-ico"></i>${fmt(stageReward(m.id, m.diff))}`}・分數 ×${m.scoreMult}</small></div>`;
   $('stageGo').disabled = !open;
   $('stageGo').textContent = open ? `挑戰 ${m.name}！` : '還沒解鎖';
@@ -430,7 +430,7 @@ function startGame(items) {
   const classic = pick.diff === CLASSIC, monster = classic ? null : monsterFor(pick.stage, pick.diff);
   $('monBar').hidden = classic; if (monster) paintMonster(monster);
   game = new Game({ canvas: $('cv'), types, main: save.main, skillLv: o.skill, levels, faces: facesFor(types), items, sound: play,
-    classic, monster, runRange: classic ? [1, 1] : diffOf(pick.diff).run, onHit: monHit, onMonster: monEvent,
+    classic, monster, monImg: monster ? Object.assign(new Image(), { src: monsterUrl(monster) }) : null, runRange: classic ? [1, 1] : diffOf(pick.diff).run, onHit: monHit, onMonster: monEvent,
     onHud: hud, onEnd: end, onCutin: cutin, onCard: card, onFever: feverFx });
   lastReady = false; $('play').classList.remove('fever-on'); $('feverIn').hidden = true;
   const guests = types.filter(t => !save.owned[t] && byId[t]);
