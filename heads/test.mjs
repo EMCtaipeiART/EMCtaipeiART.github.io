@@ -1,6 +1,6 @@
 // 規則測試：node heads/test.mjs（不需要瀏覽器）。技能平衡模擬要開瀏覽器跑，做法寫在 README.md。
 import assert from 'node:assert/strict';
-import { dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_POOL, ticketsLeft, mergeSave, CHARS, byId, GROUPS, SKILL_MAX, STARTER_PULLS, GACHA_PRICE, DUP_REFUND, skillText, gaugeOf, clearScore, linkMult, bubbleFor,
+import { STAGE_OPEN, ATTACKS, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_POOL, ticketsLeft, mergeSave, CHARS, byId, GROUPS, SKILL_MAX, STARTER_PULLS, GACHA_PRICE, DUP_REFUND, skillText, gaugeOf, clearScore, linkMult, bubbleFor,
   STAGES, DIFFS, monsterFor, stageOpen, winStage, nextStage, linkDamage, pull, applyPull, freshSave, readSave, boardTypes, addExp, expNeed, LEVEL_MAX, goldForScore, weekKey, rng, isGhost, SAVE_VERSION } from './logic.js';
 
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('✓', name); };
@@ -80,8 +80,16 @@ t('每日任務：台北日期、每人每天 3 個且含「玩幾局」、進�
   assert.ok(DAILY_POOL.every(m => !['score', 'long', 'combo'].includes(m.id)));   // 不再有單局／連續型任務
   assert.equal(ticketsLeft({ tix: { got: 3, used: 1 } }), 2);
 });
-t('關卡：10 關、難度越高血越多出招越快、解鎖順序、首次通關才給獎勵', () => {
-  assert.equal(STAGES.length, 10); assert.equal(DIFFS.length, 3);
+t('關卡：規劃 150 關（開放 50）、難度越高血越多出招越快、解鎖順序、首次通關才給獎勵', () => {
+  assert.equal(STAGES.length, 150); assert.equal(STAGE_OPEN, 50); assert.equal(DIFFS.length, 3);
+  assert.equal(new Set(STAGES.map(s => s.id)).size, 150);
+  assert.ok(STAGES.every(s => s.hp > 0 && s.gap >= 6 && s.atks.length >= 1 && s.atks.every(k => ATTACKS[k])));
+  assert.ok(STAGES.filter(s => s.no === 10).every(s => s.mon === 'boss'), '每章第 10 關是大魔王');
+  assert.ok(monsterFor(50, 'easy').maxHp > monsterFor(10, 'easy').maxHp && monsterFor(50, 'easy').maxHp < monsterFor(10, 'hell').maxHp, '第 5 章簡單比第 1 章地獄好打');
+  assert.ok(monsterFor(50, 'hell').acts.every(a => a.n < 15), '後面章節招式數字有上限');
+  { const all = freshSave('Machi'); for (let i = 1; i <= 60; i++) all.stages[i] = 3;
+    assert.ok(stageOpen(all, 50, 'hell') && !stageOpen(all, 51, 'easy'), '第 51 關還沒開放');
+    assert.deepEqual(nextStage(all), { stage: 50, diff: 'hell' }); }
   for (const st of STAGES) {
     const [e, n, h] = DIFFS.map(d => monsterFor(st.id, d.id));
     assert.ok(e.maxHp < n.maxHp && n.maxHp < h.maxHp, st.name); assert.ok(e.gap > n.gap && n.gap > h.gap, st.name);
@@ -94,8 +102,10 @@ t('關卡：10 關、難度越高血越多出招越快、解鎖順序、首次�
   const w = winStage(save, 1, 'easy'); assert.ok(w.first && w.coin > 0); assert.equal(save.coins, w.coin);
   assert.equal(winStage(save, 1, 'easy').coin, 0, '重打不再給');
   assert.ok(stageOpen(save, 2, 'easy') && stageOpen(save, 1, 'normal') && !stageOpen(save, 1, 'hell'));
-  const m = mergeSave(readSave({ ...save, v: SAVE_VERSION }, 'Machi'), { stages: { 1: 3, 4: 1, 99: 2 } }, 'Machi');
-  assert.deepEqual(m.stages, { 1: 3, 4: 1 });
+  const m = mergeSave(readSave({ ...save, v: SAVE_VERSION }, 'Machi'), { stages: { 1: 3, 4: 1, 99: 2, 151: 1 } }, 'Machi');
+  assert.deepEqual(m.stages, { 1: 3, 4: 1, 99: 2 });
+  const m2 = mergeSave({ ...m, week: 'w1', sweekBest: 10, sbest: 50 }, { week: 'w1', sweekBest: 30, sbest: 20, best: 5 }, 'Machi');
+  assert.equal(m2.sweekBest, 30); assert.equal(m2.sbest, 50);
 });
 assert.ok(GACHA_PRICE > 0);
 console.log(`全部 ${n} 項通過`);

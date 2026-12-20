@@ -6261,7 +6261,7 @@ describe('頭頭是道雲端存檔', () => {
     expect(d.save.daily.prog).toMatchObject({ games: 2, clear: 50 });
     expect(d.save.daily.claimed).toEqual(['games']);
     expect(d.save.tix).toEqual({ got: 1, used: 1 });
-    await api({ action: 'headsSave', op: 'sync', token: admin, save: { stages: { 1: 3, 2: 1, 99: 3 } } });
+    await api({ action: 'headsSave', op: 'sync', token: admin, save: { stages: { 1: 3, 2: 1, 151: 3 } } });
     const sg = await api({ action: 'headsSave', op: 'sync', token: admin, save: { stages: { 1: 1, 2: 2, 3: 9 } } }) as { save: { stages: Record<string, number> } };
     expect(sg.save.stages).toEqual({ 1: 3, 2: 2, 3: 3 });   // 關卡進度只增不減、不認得的關卡丟掉、難度最多到地獄
     const rk = await api({ action: 'headsRank', op: 'save', score: 700, main: 'Machi', token: admin }) as { ranks: Array<{ name: string }> };
@@ -6272,6 +6272,14 @@ describe('頭頭是道雲端存檔', () => {
     expect(p.profile.stats.games).toBe(4);
     expect(p.profile).not.toHaveProperty('tix');
     expect(await api({ action: 'headsRank', op: 'profile', name: '沒這個人' })).toMatchObject({ ok: true, profile: { cloud: false, weekRank: 0, best: 0 } });
+    // 闖關模式另外一個榜，不會混進經典榜
+    const sr = await api({ action: 'headsRank', op: 'save', mode: 'stage', score: 4200, main: 'Machi', token: admin }) as { ranks: Array<{ score: number }> };
+    expect(sr.ranks.map(r => r.score)).toEqual([4200]);
+    expect(((await api({ action: 'headsRank' })) as { ranks: Array<{ score: number }> }).ranks.map(r => r.score)).toEqual([700]);
+    await api({ action: 'headsSave', op: 'sync', token: admin, save: { sbest: 4200 } });
+    const sp = await api({ action: 'headsRank', op: 'profile', name: who }) as { profile: { weekScore: number; stage: { best: number; weekScore: number; weekRank: number; cleared: number[] } } };
+    expect(sp.profile.weekScore).toBe(700);
+    expect(sp.profile.stage).toMatchObject({ best: 4200, weekScore: 4200, weekRank: 1, cleared: [3, 3, 2] });   // 前面存了 { 1: 3, 2: 2, 3: 3 }
   });
 });
 

@@ -133,7 +133,7 @@ export function applyPull(save, res) {
 
 // ---- 存檔 ----
 export function freshSave(me) {
-  const save = { v: SAVE_VERSION, coins: 0, owned: {}, main: '', starter: STARTER_PULLS, best: 0, week: '', weekBest: 0,
+  const save = { v: SAVE_VERSION, coins: 0, owned: {}, main: '', starter: STARTER_PULLS, best: 0, sbest: 0, week: '', weekBest: 0, sweekBest: 0,
     stats: { games: 0, total: 0, longest: 0, skills: 0, fevers: 0 }, items: [], sound: true, at: Date.now(),
     daily: freshDaily(''), tix: { got: 0, used: 0 }, stages: {} };
   if (me && byId[me]) { save.owned[me] = { lv: 1, exp: 0, skill: 1 }; save.main = me; }
@@ -170,10 +170,10 @@ export function mergeSave(a, b, me) {
     out.owned[id] = { lv: hi.lv, exp: hi.exp, skill: Math.max(m.skill, o.skill) };
   }
   out.starter = Math.min(a.starter, B.starter);
-  out.best = Math.max(a.best || 0, B.best || 0);
+  out.best = Math.max(a.best || 0, B.best || 0); out.sbest = Math.max(a.sbest || 0, B.sbest || 0);
   for (const k of Object.keys(out.stats)) out.stats[k] = Math.max(Number(out.stats[k]) || 0, Number(B.stats[k]) || 0);
-  if (B.week && B.week === a.week) out.weekBest = Math.max(a.weekBest || 0, B.weekBest || 0);
-  else if (B.week && B.week > (a.week || '')) { out.week = B.week; out.weekBest = B.weekBest || 0; }
+  if (B.week && B.week === a.week) { out.weekBest = Math.max(a.weekBest || 0, B.weekBest || 0); out.sweekBest = Math.max(a.sweekBest || 0, B.sweekBest || 0); }
+  else if (B.week && B.week > (a.week || '')) { out.week = B.week; out.weekBest = B.weekBest || 0; out.sweekBest = B.sweekBest || 0; }
   const newer = (Number(B.at) || 0) > (Number(a.at) || 0);
   if (newer && out.owned[B.main]) out.main = B.main;
   if (newer) out.sound = B.sound;
@@ -184,7 +184,7 @@ export function mergeSave(a, b, me) {
   return out;
 }
 /** 上傳雲端的部分（不含遊戲幣與道具） */
-export const cloudPart = s => ({ owned: s.owned, main: s.main, starter: s.starter, best: s.best, week: s.week, weekBest: s.weekBest, stats: s.stats, sound: s.sound, at: s.at, daily: s.daily, tix: s.tix, stages: s.stages });
+export const cloudPart = s => ({ owned: s.owned, main: s.main, starter: s.starter, best: s.best, sbest: s.sbest, week: s.week, weekBest: s.weekBest, sweekBest: s.sweekBest, stats: s.stats, sound: s.sound, at: s.at, daily: s.daily, tix: s.tix, stages: s.stages });
 const clampInt = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(Number(v)) || lo));
 
 // ---- 每日任務（台北時間每天 00:00 換）----
@@ -268,19 +268,54 @@ export const ATTACKS = {
   rush: { name: '橫衝直撞', text: () => '在盤面裡亂衝，把大頭撞得亂七八糟', amt: () => 0 },
   shield: { name: '防護罩', text: n => `${n} 秒內傷害只剩三成`, amt: p => Math.round(2 + p * 1.5) },
 };
-// hp：簡單難度的血量；gap：簡單難度以外的出招間隔（秒）；weak：弱點技能型別
-export const STAGES = [
-  { id: 1, mon: 'clock', name: '死線鬧鐘', color: '#ff6b6b', hp: 150, gap: 12, weak: '時間', atks: ['time'], line: '叮鈴鈴！截稿時間到了！' },
-  { id: 2, mon: 'octo', name: '開不完會章魚', color: '#b48cff', hp: 175, gap: 11.5, weak: '輔助', atks: ['seal'], line: '再開一個會就好…' },
-  { id: 3, mon: 'copier', name: '暴走影印機', color: '#7fc8c0', hp: 200, gap: 11, weak: '消除', atks: ['junk'], line: '卡紙卡紙卡紙！' },
-  { id: 4, mon: 'bug', name: '臭蟲大王', color: '#8fd16a', hp: 225, gap: 10.5, weak: '分數', atks: ['swap', 'seal'], line: '在我電腦上是好的啊～' },
-  { id: 5, mon: 'redo', name: '再改一版', color: '#f2f2f2', hp: 255, gap: 10, weak: '輔助', atks: ['junk', 'heal'], line: '還是用第一版好了。' },
-  { id: 6, mon: 'sheet', name: '報表巨人', color: '#4fbf7a', hp: 285, gap: 9.5, weak: '消除', atks: ['shield', 'junk'], line: '這格公式誰改的？' },
-  { id: 7, mon: 'ghost', name: '加班幽靈', color: '#9fd0ff', hp: 315, gap: 9, weak: '時間', atks: ['time', 'seal'], line: '今晚也不回家喔～' },
-  { id: 8, mon: 'dragon', name: '客訴火龍', color: '#ff9147', hp: 350, gap: 8.8, weak: '分數', atks: ['junk', 'swap', 'time'], line: '叫你們主管出來！' },
-  { id: 9, mon: 'kpi', name: 'KPI 魔像', color: '#ffc94d', hp: 390, gap: 8.5, weak: '資源', atks: ['shield', 'heal', 'seal'], line: '目標再往上調 20%。' },
-  { id: 10, mon: 'boss', name: '年終大魔王', color: '#8a5cd6', hp: 440, gap: 8, weak: '消除', atks: ['seal', 'junk', 'time', 'shield', 'heal'], line: '想領年終？先打倒我！' },
+// 闖關長期規劃（2026-12-20 Machi 定的）：總共 150 關＝15 章 × 10 關，之後可能再加；目前先開放到第 50 關（第 1～5 章）。
+// 每章 10 隻怪照固定順序出場（第 10 關一定是大魔王），後面的章節換顏色（hue）、名字加稱號、多一招、血量與出招速度往上加。
+// BASE 的 hp：第 1 章簡單難度的血量；gap：出招間隔（秒）；weak：弱點技能型別
+const BASE = [
+  { mon: 'clock', name: '死線鬧鐘', color: '#ff6b6b', hp: 150, gap: 12, weak: '時間', atks: ['time'], line: '叮鈴鈴！截稿時間到了！' },
+  { mon: 'octo', name: '開不完會章魚', color: '#b48cff', hp: 175, gap: 11.5, weak: '輔助', atks: ['seal'], line: '再開一個會就好…' },
+  { mon: 'copier', name: '暴走影印機', color: '#7fc8c0', hp: 200, gap: 11, weak: '消除', atks: ['junk'], line: '卡紙卡紙卡紙！' },
+  { mon: 'bug', name: '臭蟲大王', color: '#8fd16a', hp: 225, gap: 10.5, weak: '分數', atks: ['swap', 'seal'], line: '在我電腦上是好的啊～' },
+  { mon: 'redo', name: '再改一版', color: '#f2f2f2', hp: 255, gap: 10, weak: '輔助', atks: ['junk', 'heal'], line: '還是用第一版好了。' },
+  { mon: 'sheet', name: '報表巨人', color: '#4fbf7a', hp: 285, gap: 9.5, weak: '消除', atks: ['shield', 'junk'], line: '這格公式誰改的？' },
+  { mon: 'ghost', name: '加班幽靈', color: '#9fd0ff', hp: 315, gap: 9, weak: '時間', atks: ['time', 'seal'], line: '今晚也不回家喔～' },
+  { mon: 'dragon', name: '客訴火龍', color: '#ff9147', hp: 350, gap: 8.8, weak: '分數', atks: ['junk', 'swap', 'time'], line: '叫你們主管出來！' },
+  { mon: 'kpi', name: 'KPI 魔像', color: '#ffc94d', hp: 390, gap: 8.5, weak: '資源', atks: ['shield', 'heal', 'seal'], line: '目標再往上調 20%。' },
+  { mon: 'boss', name: '年終大魔王', color: '#8a5cd6', hp: 440, gap: 8, weak: '消除', atks: ['seal', 'junk', 'time', 'shield', 'heal'], line: '想領年終？先打倒我！' },
 ];
+// 章節：名稱、怪物稱號、顏色旋轉角度（CSS hue-rotate）、這章多出的招式
+export const CHAPTERS = [
+  { name: '新人報到', title: '', hue: 0, add: '' },
+  { name: '加班修羅場', title: '暴走', hue: 160, add: 'time' },
+  { name: '跨部門大亂鬥', title: '暗黑', hue: 250, add: 'swap' },
+  { name: '提案季', title: '黃金', hue: 45, add: 'shield' },
+  { name: '年終決戰', title: '究極', hue: 310, add: 'heal' },
+  { name: '尾牙驚魂', title: '狂歡', hue: 100, add: 'junk' },
+  { name: '出差風暴', title: '颱風', hue: 200, add: 'seal' },
+  { name: '搬家大作戰', title: '巨大', hue: 20, add: 'time' },
+  { name: '稽核來襲', title: '鐵面', hue: 280, add: 'swap' },
+  { name: '品牌改版', title: '彩虹', hue: 130, add: 'shield' },
+  { name: '新品上市', title: '爆紅', hue: 340, add: 'heal' },
+  { name: '展覽地獄', title: '閃耀', hue: 70, add: 'junk' },
+  { name: '總部巡查', title: '菁英', hue: 220, add: 'seal' },
+  { name: '併購危機', title: '霸王', hue: 0, add: 'time' },
+  { name: '傳說設計部', title: '傳說', hue: 180, add: 'swap' },
+];
+export const STAGE_TOTAL = CHAPTERS.length * 10;   // 150 關（規劃）
+export const STAGE_OPEN = 50;                       // 目前開放到第幾關；開新章節改這裡（Worker heads-save.ts 的 STAGE_COUNT 已涵蓋 150）
+/** 第 n 關的數值：第 1 章照原本 10 關；之後每關血量 +6、出招間隔 −0.05 秒（最快 6 秒），章末魔王血量 ×1.15 */
+function makeStage(id) {
+  const c = Math.floor((id - 1) / 10), i = (id - 1) % 10, b = BASE[i], ch = CHAPTERS[c];
+  const atks = ch.add && !b.atks.includes(ch.add) ? [...b.atks, ch.add] : b.atks;
+  const hp = id <= 10 ? b.hp : Math.round((440 + 6 * (id - 10)) * (i === 9 ? 1.15 : 1) * (.9 + i * .011));
+  const gap = id <= 10 ? b.gap : +Math.max(6, b.gap - .05 * (id - 10) - c * .1).toFixed(2);
+  return { ...b, id, chapter: c + 1, no: i + 1, hue: ch.hue, name: ch.title ? ch.title + b.name : b.name, base: b.name, hp, gap, atks,
+    lvl: Math.min(10, i + 1) + c * 1.5 };   // lvl：招式強度與走路速度用（第 1 章＝關卡號碼）
+}
+export const STAGES = Array.from({ length: STAGE_TOTAL }, (_, k) => makeStage(k + 1));
+export const OPEN_STAGES = STAGES.slice(0, STAGE_OPEN);
+export const chapterOf = id => Math.floor((Number(id) - 1) / 10) + 1;
+export const CHAPTERS_OPEN = Math.ceil(STAGE_OPEN / 10);
 // 經典計分模式：2026-12-20 Machi 要保留以前的玩法（沒有怪物、純拚分數、頭照舊隨機掉落）
 export const CLASSIC = 'classic';
 export const stageOf = id => STAGES.find(s => s.id === Number(id)) || STAGES[0];
@@ -290,9 +325,9 @@ export const diffIndex = id => Math.max(0, DIFFS.findIndex(d => d.id === id));
 export function monsterFor(stageId, diffId) {
   const s = stageOf(stageId), d = diffOf(diffId);
   return { ...s, diff: d.id, diffName: d.name, maxHp: Math.round(s.hp * d.hp), gap: +(s.gap * d.gap).toFixed(2), power: d.power, scoreMult: d.score,
-    acts: s.atks.map(k => ({ kind: k, n: ATTACKS[k].amt(d.power, s.id) })),
+    acts: s.atks.map(k => ({ kind: k, n: ATTACKS[k].amt(d.power, s.lvl) })),
     // 怪物在盤面裡走動的速度、橫衝直撞的速度（參考 Marvel Tsum Tsum：怪物在盤面裡移動、撞亂順序）
-    walk: Math.round(45 + 35 * d.power + s.id * 2), rushSpeed: Math.round(330 + 170 * d.power) };
+    walk: Math.round(45 + 35 * d.power + s.lvl * 2), rushSpeed: Math.round(330 + 170 * d.power) };
 }
 export const linkDamage = n => n * (1 + 0.15 * Math.max(0, n - 3));
 export const SKILL_DAMAGE = 1.5;
@@ -302,11 +337,13 @@ export const stageCleared = (save, id) => Math.max(0, Math.min(3, Number(save.st
 /** 能不能挑戰：簡單要先過前一關簡單；普通要先過這關簡單；地獄要先過這關普通 */
 export function stageOpen(save, id, diffId) {
   if (diffId === CLASSIC) return true;   // 經典計分模式（沒有怪物）隨時都能玩
+  if (!(Number(id) >= 1 && Number(id) <= STAGE_OPEN)) return false;   // 還沒開放的關卡
   const d = diffIndex(diffId);
   if (d === 0) return Number(id) === 1 || stageCleared(save, Number(id) - 1) >= 1;
   return stageCleared(save, id) >= d;
 }
-export const stageReward = (id, diffId) => diffOf(diffId).reward + (Number(id) - 1) * 50;
+// 首次通過獎勵：第 1 章每關 +50，之後每關 +25
+export const stageReward = (id, diffId) => diffOf(diffId).reward + (Math.min(10, Number(id)) - 1) * 50 + Math.max(0, Number(id) - 10) * 25;
 /** 打倒怪物：記錄進度，第一次通過這個難度回傳獎勵遊戲幣（直接改 save） */
 export function winStage(save, id, diffId) {
   const lv = diffIndex(diffId) + 1, had = stageCleared(save, id);
@@ -317,11 +354,11 @@ export function winStage(save, id, diffId) {
 }
 /** 第一個還沒打過的關卡（選關畫面預設選這個） */
 export function nextStage(save) {
-  for (const d of [0, 1, 2]) for (const s of STAGES) if (stageOpen(save, s.id, DIFFS[d].id) && stageCleared(save, s.id) <= d) return { stage: s.id, diff: DIFFS[d].id };
-  return { stage: STAGES[STAGES.length - 1].id, diff: 'hell' };
+  for (const d of [0, 1, 2]) for (const s of OPEN_STAGES) if (stageOpen(save, s.id, DIFFS[d].id) && stageCleared(save, s.id) <= d) return { stage: s.id, diff: DIFFS[d].id };
+  return { stage: STAGE_OPEN, diff: 'hell' };
 }
 export function cleanStages(raw) {
   const out = {}; if (!raw || typeof raw !== 'object') return out;
-  for (const s of STAGES) { const v = Math.floor(Number(raw[s.id])) || 0; if (v > 0) out[s.id] = Math.min(3, v); }
+  for (let id = 1; id <= STAGE_TOTAL; id++) { const v = Math.floor(Number(raw[id])) || 0; if (v > 0) out[id] = Math.min(3, v); }
   return out;
 }

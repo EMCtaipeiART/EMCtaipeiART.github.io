@@ -17,7 +17,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Huninn&display=swap" media="print" onload="this.media='all'">
 <link rel="preload" as="image" href="logo.webp?v=1">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 <div id="app">
@@ -29,8 +29,12 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
       <div class="coin pill" id="coinPill"><i class="coin-ico"></i><b id="coinN">0</b></div>
       <button class="pill icon" id="setB" type="button" aria-label="設定"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/><circle cx="12" cy="12" r="6.4"/></svg></button>
     </header>
+    <div class="mode-tabs" id="modeTabs" role="tablist">
+      <button class="mode classic" data-mode="classic" type="button" role="tab"><b>經典模式</b><small>60 秒拚分數</small></button>
+      <button class="mode stage" data-mode="stage" type="button" role="tab"><b>闖關模式</b><small>打怪過關</small></button>
+    </div>
     <div class="rank-card felt">
-      <div class="rank-head"><b>本週排名</b><small id="rankLeft"></small></div>
+      <div class="rank-head"><b id="rankTitle">本週排名</b><small id="rankLeft"></small></div>
       <ol class="rank-list" id="rankList"></ol>
     </div>
     <button class="daily-strip" id="dailyB" type="button">
@@ -42,11 +46,11 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
       <span class="me-face"><img id="heroFace" alt=""></span>
       <span class="me-info"><b id="heroName">—</b><span class="lv"><span id="heroLv">Lv.1</span><span class="meter"><i id="heroExp"></i></span></span>
         <small><b id="heroSkill">—</b>・<span id="heroSkillLv">技能 Lv.1</span></small></span>
-      <span class="me-best"><small>最高分</small><b id="bestN">0</b><small>本週 <b id="weekN">0</b></small></span>
+      <span class="me-best"><small id="bestL">最高分</small><b id="bestN">0</b><small>本週 <b id="weekN">0</b></small></span>
     </button>
     <nav class="dock">
       <button class="fat side" id="boxB" type="button"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="4"/><circle cx="16.5" cy="10.5" r="3"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M15 15.2c2.8-.4 5.4.9 6.5 4.8"/></svg>收藏</button>
-      <button class="fat yb go" id="playB" type="button">開始遊戲<small id="playStage"></small></button>
+      <button class="fat yb go" id="playB" type="button"><span id="playL">開始遊戲</span><small id="playStage"></small></button>
       <button class="fat side" id="gachaB" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><circle cx="12" cy="12" r="2.4"/></svg>轉蛋<i class="dot" id="gachaDot" hidden></i></button>
     </nav>
     <p class="who" id="who"></p>
@@ -106,6 +110,8 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
     <button class="px-x" data-close type="button" aria-label="關閉"></button>
     <h2>選關卡</h2><p class="dim" id="stageNote">每關一隻怪，時間內把牠的血打光就過關</p>
     <div class="diff-tabs" id="diffTabs"></div>
+    <div class="chap-tabs" id="chapTabs"></div>
+    <p class="chap-name" id="chapName"></p>
     <div class="stage-list" id="stageList"></div>
     <div class="stage-info" id="stageInfo"></div>
     <button class="fat go wide" id="stageGo" type="button">挑戰！</button>
@@ -186,6 +192,6 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
   <div class="toast" id="toast" role="status"></div>
 </div>
 <script src="../assets/game-gold.js?v=1"></script>
-<script type="module" src="main.js?v=20"></script>
+<script type="module" src="main.js?v=21"></script>
 </body>
 </html>
