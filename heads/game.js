@@ -15,7 +15,7 @@ export class Game {
   /**
    * opts：canvas, types（這局 5 種頭）, main, skillLv, levels（id→角色等級）, faces（id→烘好的圓頭 canvas）,
    *       items（開局道具 id 陣列）, seed, sound（audio.js 的 play）, onHud(state), onEnd(result), onCutin(id, name)
-   *       monster（logic.js monsterFor 的結果，這關的怪）, runRange（補頭時同一種連續掉幾顆，難度決定）, onHit(dmg, hp, max, strong), onMonster(event, data)
+   *       classic（經典計分模式：沒有怪物、頭照舊隨機掉）, monster（logic.js monsterFor 的結果，這關的怪）, runRange（補頭時同一種連續掉幾顆，難度決定）, onHit(dmg, hp, max, strong), onMonster(event, data)
    */
   constructor(opts) {
     Object.assign(this, opts);
@@ -54,7 +54,7 @@ export class Game {
   nextType() {
     const r = this.run;
     if (r.left <= 0) {
-      r.t = this.types.includes(this.main) && this.rand() < .26 ? this.main : this.pick();
+      r.t = !this.classic && this.types.includes(this.main) && this.rand() < .26 ? this.main : this.pick();
       const [a, b] = this.runRange; r.left = a + Math.floor(this.rand() * (b - a + 1)); r.x = 40 + this.rand() * (W - 80);
     }
     r.left--; return r;

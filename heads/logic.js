@@ -280,6 +280,8 @@ export const STAGES = [
   { id: 9, mon: 'kpi', name: 'KPI 魔像', color: '#ffc94d', hp: 390, gap: 8.5, weak: '資源', atks: ['shield', 'heal', 'seal'], line: '目標再往上調 20%。' },
   { id: 10, mon: 'boss', name: '年終大魔王', color: '#8a5cd6', hp: 440, gap: 8, weak: '消除', atks: ['seal', 'junk', 'time', 'shield', 'heal'], line: '想領年終？先打倒我！' },
 ];
+// 經典計分模式：2026-12-20 Machi 要保留以前的玩法（沒有怪物、純拚分數、頭照舊隨機掉落）
+export const CLASSIC = 'classic';
 export const stageOf = id => STAGES.find(s => s.id === Number(id)) || STAGES[0];
 export const diffOf = id => DIFFS.find(d => d.id === id) || DIFFS[0];
 export const diffIndex = id => Math.max(0, DIFFS.findIndex(d => d.id === id));
@@ -295,6 +297,7 @@ export const SKILL_DAMAGE = 1.5;
 export const stageCleared = (save, id) => Math.max(0, Math.min(3, Number(save.stages?.[id]) || 0));
 /** 能不能挑戰：簡單要先過前一關簡單；普通要先過這關簡單；地獄要先過這關普通 */
 export function stageOpen(save, id, diffId) {
+  if (diffId === CLASSIC) return true;   // 經典計分模式（沒有怪物）隨時都能玩
   const d = diffIndex(diffId);
   if (d === 0) return Number(id) === 1 || stageCleared(save, Number(id) - 1) >= 1;
   return stageCleared(save, id) >= d;
