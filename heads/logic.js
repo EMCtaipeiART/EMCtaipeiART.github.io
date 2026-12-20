@@ -267,49 +267,82 @@ export const ATTACKS = {
   swap: { name: '搞混', text: n => `把 ${n} 顆主角頭變成別人`, amt: (p, s) => Math.round(2 + p * 3 + s * .2) },
   rush: { name: '橫衝直撞', text: () => '在盤面裡亂衝，把大頭撞得亂七八糟', amt: () => 0 },
   shield: { name: '防護罩', text: n => `${n} 秒內傷害只剩三成`, amt: p => Math.round(2 + p * 1.5) },
+  // 2026-12-20 Machi 要更多招式：去色、洗牌、多一款頭、無敵
+  gray: { name: '去色光線', text: n => `${n} 秒內大頭全變黑白，要看臉認人`, amt: p => Math.round(3 + p * 1.5) },
+  shuffle: { name: '大洗牌', text: () => '把整個盤面的頭重新洗過', amt: () => 1 },
+  extra: { name: '亂入新人', text: n => `把 ${n} 顆頭變成陌生同事，8 秒內還會一直掉下來`, amt: (p, s) => Math.round(3 + p * 2 + s * .15) },
+  invinc: { name: '無敵狀態', text: n => `${n} 秒內完全不受傷`, amt: p => p < .9 ? 2 : 3 },
 };
+// 怪物的特性（每關一種）：弱點讓某種打法特別痛，玩家照著打就輕鬆；皮厚是抗性
+export const TRAITS = {
+  combo: { name: '怕連擊', text: '連擊越多傷害越高（最多 ×1.8）' },
+  long: { name: '怕長連線', text: '一次連 8 顆以上傷害 ×1.45' },
+  bomb: { name: '怕炸彈', text: '泡泡炸到牠傷害 ×2.5，還會暈 1 秒' },
+  skill: { name: '怕技能', text: '技能的傷害 ×1.8' },
+  fever: { name: '怕 Fever', text: 'Fever 中傷害 ×2.2（平常 ×1.5）' },
+  near: { name: '怕近身', text: '在牠身邊消除傷害 ×2.2（平常 ×1.5）' },
+};
+export const TRAIT_KEYS = Object.keys(TRAITS);
+/** 特性的傷害倍率：src＝link（連線）／skill（技能）／bomb（泡泡）；n＝這次連幾顆、combo＝連擊數 */
+export function traitMult(trait, { src = 'link', n = 0, combo = 0, fever = false } = {}) {
+  if (trait === 'combo' && src === 'link') return 1 + .1 * Math.min(8, combo);
+  if (trait === 'long' && src === 'link' && n >= 8) return 1.45;
+  if (trait === 'bomb' && src === 'bomb') return 2.5;
+  if (trait === 'skill' && src === 'skill') return 1.8;
+  if (trait === 'fever' && fever) return 2.2 / 1.5;
+  return 1;
+}
+export const nearBonus = trait => trait === 'near' ? 2.2 : NEAR_BONUS;
 // 闖關長期規劃（2026-12-20 Machi 定的）：總共 150 關＝15 章 × 10 關，之後可能再加；目前先開放到第 50 關（第 1～5 章）。
 // 每章 10 隻怪照固定順序出場（第 10 關一定是大魔王），後面的章節換顏色（hue）、名字加稱號、多一招、血量與出招速度往上加。
 // BASE 的 hp：第 1 章簡單難度的血量；gap：出招間隔（秒）；weak：弱點技能型別
 const BASE = [
-  { mon: 'clock', name: '死線鬧鐘', color: '#ff6b6b', hp: 150, gap: 12, weak: '時間', atks: ['time'], line: '叮鈴鈴！截稿時間到了！' },
-  { mon: 'octo', name: '開不完會章魚', color: '#b48cff', hp: 175, gap: 11.5, weak: '輔助', atks: ['seal'], line: '再開一個會就好…' },
-  { mon: 'copier', name: '暴走影印機', color: '#7fc8c0', hp: 200, gap: 11, weak: '消除', atks: ['junk'], line: '卡紙卡紙卡紙！' },
-  { mon: 'bug', name: '臭蟲大王', color: '#8fd16a', hp: 225, gap: 10.5, weak: '分數', atks: ['swap', 'seal'], line: '在我電腦上是好的啊～' },
-  { mon: 'redo', name: '再改一版', color: '#f2f2f2', hp: 255, gap: 10, weak: '輔助', atks: ['junk', 'heal'], line: '還是用第一版好了。' },
-  { mon: 'sheet', name: '報表巨人', color: '#4fbf7a', hp: 285, gap: 9.5, weak: '消除', atks: ['shield', 'junk'], line: '這格公式誰改的？' },
-  { mon: 'ghost', name: '加班幽靈', color: '#9fd0ff', hp: 315, gap: 9, weak: '時間', atks: ['time', 'seal'], line: '今晚也不回家喔～' },
-  { mon: 'dragon', name: '客訴火龍', color: '#ff9147', hp: 350, gap: 8.8, weak: '分數', atks: ['junk', 'swap', 'time'], line: '叫你們主管出來！' },
-  { mon: 'kpi', name: 'KPI 魔像', color: '#ffc94d', hp: 390, gap: 8.5, weak: '資源', atks: ['shield', 'heal', 'seal'], line: '目標再往上調 20%。' },
-  { mon: 'boss', name: '年終大魔王', color: '#8a5cd6', hp: 440, gap: 8, weak: '消除', atks: ['seal', 'junk', 'time', 'shield', 'heal'], line: '想領年終？先打倒我！' },
+  { mon: 'clock', name: '死線鬧鐘', color: '#ff6b6b', hp: 150, gap: 12, weak: '時間', atks: ['time'], trait: 'combo', line: '叮鈴鈴！截稿時間到了！' },
+  { mon: 'octo', name: '開不完會章魚', color: '#b48cff', hp: 175, gap: 11.5, weak: '輔助', atks: ['seal', 'gray'], trait: 'near', line: '再開一個會就好…' },
+  { mon: 'copier', name: '卡紙影印機', color: '#7fc8c0', hp: 200, gap: 11, weak: '消除', atks: ['junk', 'shuffle'], trait: 'bomb', line: '卡紙卡紙卡紙！' },
+  { mon: 'bug', name: '臭蟲大王', color: '#8fd16a', hp: 225, gap: 10.5, weak: '分數', atks: ['swap', 'extra'], trait: 'skill', line: '在我電腦上是好的啊～' },
+  { mon: 'redo', name: '再改一版', color: '#f2f2f2', hp: 255, gap: 10, weak: '輔助', atks: ['shuffle', 'junk', 'heal'], trait: 'long', line: '還是用第一版好了。' },
+  { mon: 'sheet', name: '報表巨人', color: '#4fbf7a', hp: 285, gap: 9.5, weak: '消除', atks: ['shield', 'gray', 'junk'], trait: 'combo', line: '這格公式誰改的？' },
+  { mon: 'ghost', name: '加班幽靈', color: '#9fd0ff', hp: 315, gap: 9, weak: '時間', atks: ['gray', 'time', 'seal'], trait: 'fever', line: '今晚也不回家喔～' },
+  { mon: 'dragon', name: '客訴火龍', color: '#ff9147', hp: 350, gap: 8.8, weak: '分數', atks: ['junk', 'invinc', 'swap'], trait: 'near', line: '叫你們主管出來！' },
+  { mon: 'kpi', name: 'KPI 魔像', color: '#ffc94d', hp: 390, gap: 8.5, weak: '資源', atks: ['shield', 'extra', 'heal'], trait: 'bomb', line: '目標再往上調 20%。' },
+  { mon: 'boss', name: '年終大魔王', color: '#8a5cd6', hp: 440, gap: 8, weak: '消除', atks: ['seal', 'junk', 'gray', 'invinc', 'heal'], trait: 'long', line: '想領年終？先打倒我！' },
 ];
 // 章節：名稱、怪物稱號、顏色旋轉角度（CSS hue-rotate）、這章多出的招式
 export const CHAPTERS = [
   { name: '新人報到', title: '', hue: 0, add: '' },
   { name: '加班修羅場', title: '暴走', hue: 160, add: 'time' },
-  { name: '跨部門大亂鬥', title: '暗黑', hue: 250, add: 'swap' },
-  { name: '提案季', title: '黃金', hue: 45, add: 'shield' },
-  { name: '年終決戰', title: '究極', hue: 310, add: 'heal' },
-  { name: '尾牙驚魂', title: '狂歡', hue: 100, add: 'junk' },
+  { name: '跨部門大亂鬥', title: '暗黑', hue: 250, add: 'extra' },
+  { name: '提案季', title: '黃金', hue: 45, add: 'gray' },
+  { name: '年終決戰', title: '究極', hue: 310, add: 'invinc' },
+  { name: '尾牙驚魂', title: '狂歡', hue: 100, add: 'shuffle' },
   { name: '出差風暴', title: '颱風', hue: 200, add: 'seal' },
-  { name: '搬家大作戰', title: '巨大', hue: 20, add: 'time' },
+  { name: '搬家大作戰', title: '巨大', hue: 20, add: 'junk' },
   { name: '稽核來襲', title: '鐵面', hue: 280, add: 'swap' },
-  { name: '品牌改版', title: '彩虹', hue: 130, add: 'shield' },
-  { name: '新品上市', title: '爆紅', hue: 340, add: 'heal' },
-  { name: '展覽地獄', title: '閃耀', hue: 70, add: 'junk' },
-  { name: '總部巡查', title: '菁英', hue: 220, add: 'seal' },
-  { name: '併購危機', title: '霸王', hue: 0, add: 'time' },
-  { name: '傳說設計部', title: '傳說', hue: 180, add: 'swap' },
+  { name: '品牌改版', title: '彩虹', hue: 130, add: 'gray' },
+  { name: '新品上市', title: '爆紅', hue: 340, add: 'extra' },
+  { name: '展覽地獄', title: '閃耀', hue: 70, add: 'shield' },
+  { name: '總部巡查', title: '菁英', hue: 220, add: 'invinc' },
+  { name: '併購危機', title: '霸王', hue: 0, add: 'heal' },
+  { name: '傳說設計部', title: '傳說', hue: 180, add: 'shuffle' },
 ];
 export const STAGE_TOTAL = CHAPTERS.length * 10;   // 150 關（規劃）
 export const STAGE_OPEN = 50;                       // 目前開放到第幾關；開新章節改這裡（Worker heads-save.ts 的 STAGE_COUNT 已涵蓋 150）
-/** 第 n 關的數值：第 1 章照原本 10 關；之後每關血量 +6、出招間隔 −0.05 秒（最快 6 秒），章末魔王血量 ×1.15 */
+/** 第 n 關的數值：第 1 章照原本 10 關；之後每關血量 +6、出招間隔 −0.05 秒（最快 6 秒）
+ *  每章第 5 關是中魔王（血 ×1.1、半血時暴怒出招變快）、第 10 關是大魔王（血 ×1.15、半血進入第二階段：無敵 2 秒、出招變快、多兩招）。
+ *  特性：第 1 章照 BASE，之後每章換一種（避開和上一章同關一樣），每關招式＝BASE 的招＋這章的新招，所以 50 關的組合都不一樣。 */
 function makeStage(id) {
   const c = Math.floor((id - 1) / 10), i = (id - 1) % 10, b = BASE[i], ch = CHAPTERS[c];
-  const atks = ch.add && !b.atks.includes(ch.add) ? [...b.atks, ch.add] : b.atks;
-  const hp = id <= 10 ? b.hp : Math.round((440 + 6 * (id - 10)) * (i === 9 ? 1.15 : 1) * (.9 + i * .011));
+  // 招式：BASE 的招＋這章的新招（第 1 章的前兩關保持簡單；中魔王、大魔王再多一招）
+  let atks = ch.add && !b.atks.includes(ch.add) ? [...b.atks, ch.add] : [...b.atks];
+  if (c > 0 && i === 4 && !atks.includes('gray')) atks.push('gray');
+  const boss = i === 9 ? 'big' : i === 4 ? 'mid' : '';
+  const trait = c === 0 ? b.trait : TRAIT_KEYS[(TRAIT_KEYS.indexOf(b.trait) + c * 2 + (c > 2 ? 1 : 0)) % TRAIT_KEYS.length];
+  const hp = id <= 10 ? Math.round(b.hp * (i === 4 ? 1.1 : 1)) : Math.round((440 + 6 * (id - 10)) * (i === 9 ? 1.15 : i === 4 ? 1.1 : 1) * (.9 + i * .011));
   const gap = id <= 10 ? b.gap : +Math.max(6, b.gap - .05 * (id - 10) - c * .1).toFixed(2);
-  return { ...b, id, chapter: c + 1, no: i + 1, hue: ch.hue, name: ch.title ? ch.title + b.name : b.name, base: b.name, hp, gap, atks,
+  // 大魔王第二階段多的兩招
+  const rage = boss !== 'big' ? [] : ['shuffle', c % 2 ? 'extra' : 'gray', 'time'].filter(k => !atks.includes(k)).slice(0, 2);
+  return { ...b, id, chapter: c + 1, no: i + 1, hue: ch.hue, name: ch.title ? ch.title + b.name : b.name, base: b.name, hp, gap, atks, trait, boss, rage,
     lvl: Math.min(10, i + 1) + c * 1.5 };   // lvl：招式強度與走路速度用（第 1 章＝關卡號碼）
 }
 export const STAGES = Array.from({ length: STAGE_TOTAL }, (_, k) => makeStage(k + 1));
@@ -326,6 +359,7 @@ export function monsterFor(stageId, diffId) {
   const s = stageOf(stageId), d = diffOf(diffId);
   return { ...s, diff: d.id, diffName: d.name, maxHp: Math.round(s.hp * d.hp), gap: +(s.gap * d.gap).toFixed(2), power: d.power, scoreMult: d.score,
     acts: s.atks.map(k => ({ kind: k, n: ATTACKS[k].amt(d.power, s.lvl) })),
+    rageActs: (s.rage || []).map(k => ({ kind: k, n: ATTACKS[k].amt(d.power, s.lvl) })),
     // 怪物在盤面裡走動的速度、橫衝直撞的速度（參考 Marvel Tsum Tsum：怪物在盤面裡移動、撞亂順序）
     walk: Math.round(45 + 35 * d.power + s.lvl * 2), rushSpeed: Math.round(330 + 170 * d.power) };
 }

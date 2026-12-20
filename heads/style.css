@@ -639,6 +639,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
 .si-tags .weak.hit{background:#ffd23f;color:#6b3f00}
 .si-atks{list-style:none;margin:0;padding:0;display:grid;gap:2px;font-size:12px}
 .si-atks b{color:var(--pink);margin-right:6px}
+.si-atks li.rage b{color:#ff8f5a}
 .si-reward{display:flex;align-items:center;gap:4px;font-size:12px;font-weight:900;color:var(--gold)}
 .si-reward .coin-ico,.res-stage .coin-ico{width:16px;height:16px}
 .si-reward .coin-ico::after,.res-stage .coin-ico::after{font-size:9px}
@@ -729,6 +730,16 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
 .pf-clear li{white-space:nowrap;display:flex;align-items:baseline;justify-content:center;gap:3px;padding:5px 4px;border-radius:14px;background:var(--panel);font-weight:900}
 .pf-clear small{font-size:11px}.pf-clear b{font-size:17px}.pf-clear span{font-size:11px;color:var(--dim)}
 .pf-clear .easy small{color:#2fbf68}.pf-clear .normal small{color:#f5a623}.pf-clear .hell small{color:#e0303a}
+/* ---- 魔王與特性（2026-12-20）---- */
+.boss-tag{display:inline-block;margin-right:6px;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:900;vertical-align:2px;color:#4a2a00;background:linear-gradient(180deg,#fff3a0,#ffd23f 55%,#f5ad14);box-shadow:inset 0 -2px 0 #0002}
+.boss-tag.mid{color:#24323b;background:linear-gradient(180deg,#fff,#d8e2ea 55%,#a9b8c4)}
+.si-tags .trait{background:#2a7fa8;color:#eafcff}
+.si-trait{margin:6px 0 0;font-size:12px;line-height:1.45;color:var(--ink)}
+.si-trait b{margin-right:6px;color:#7bf0ff}
+:root[data-theme="light"] .si-trait b{color:#13708f}
+.mon-bar.boss{box-shadow:inset 0 0 0 3px #ffd23f80}
+.mon-bar.rage{animation:rage .5s ease-in-out 3}
+@keyframes rage{50%{box-shadow:inset 0 0 0 4px #ff4f6d,0 0 22px #ff4f6d}}
 @media (max-width:700px){
   .mon-bar{margin:6px 0 4px;padding:4px 10px 4px 4px;gap:8px}
   .mon-face{width:48px;height:48px}.mon-face img{width:56px;height:56px}
