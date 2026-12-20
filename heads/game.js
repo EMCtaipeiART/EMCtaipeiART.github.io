@@ -1,6 +1,6 @@
 // 頭頭是道：一局的盤面、物理、連線、技能與畫面。規則數值在 logic.js。
 import { GAME_SECONDS, MIN_LINK, FEVER_NEED, FEVER_SECONDS, COMBO_GAP, BUBBLE_R, byId, baseScore, clearScore, bubbleFor,
-  skillVal, gaugeOf, isGhost, rng, linkDamage, SKILL_DAMAGE, NEAR_BONUS, ATTACKS } from './logic.js';
+  skillVal, gaugeOf, isGhost, rng, linkDamage, SKILL_DAMAGE, ATTACKS, traitMult, nearBonus } from './logic.js';
 
 export const W = 400;
 export let H = 600;                       // 世界座標：寬固定 400，高依開局時外框比例 560～720（瘦長手機瓶子也跟著變高，不留空白）
@@ -29,14 +29,14 @@ export class Game {
     this.clock = 0; this.extra = 0; this.timeBubbles = 0; this.score = 0; this.combo = 0; this.lastClear = -9; this.maxCombo = 0;
     this.fever = 0; this.feverGauge = 0; this.fevers = 0; this.gauge = 0; this.skills = 0; this.longest = 0; this.cleared = 0; this.bubbles = 0; this.links = 0; this.bigLinks = 0;
     this.need = gaugeOf(this.main, this.skillLv);
-    this.until = { freeze: 0, wild: 0, combo: 0, boost: 0, coin: 0, pull: 0, cutin: 0 };
+    this.until = { freeze: 0, wild: 0, combo: 0, boost: 0, coin: 0, pull: 0, cutin: 0, gray: 0, extra: 0 };
     this.boostMult = 1; this.coinMult = 1; this.comboPer = 1; this.wildTypes = 2; this.expMult = 1; this.bonusCoins = 0;
     this.pullType = ''; this.pullSet = null;
     this.aim = null; this.shake = 0; this.phase = 'ready'; this.paused = false; this.spawnT = 0; this.endT = 0;
     this.scoreMult = this.items.includes('score') ? 1.1 : 1;
     // 這關的怪物：血量、出招計時（t 累積到 gap 就出招）、暈眩、防護罩
     this.mon = this.monster ? { ...this.monster, hp: this.monster.maxHp, t: 0, next: 0, stun: 0, shield: 0, dealt: 0, dead: false,
-      x: W / 2, y: -100, vx: 0, vy: 0, r: 58, goal: { x: W / 2, y: H * .42 }, goalT: 2.2, rushT: 0, rdx: 0, rdy: 0, rushed: false, face: 1 } : null;
+      x: W / 2, y: -100, vx: 0, vy: 0, r: this.monster.boss === 'big' ? 72 : this.monster.boss === 'mid' ? 66 : 58, inv: 0, rage: false, acts: [...this.monster.acts], goal: { x: W / 2, y: H * .42 }, goalT: 2.2, rushT: 0, rdx: 0, rdy: 0, rushed: false, face: 1 } : null;
     if (this.mon) this.count -= 5;   // 怪物在盤面裡佔位，頭少幾顆
     if (this.mon) this.scoreMult *= this.mon.scoreMult || 1;
     this.weak = Boolean(this.mon && byId[this.main]?.skill.type === this.mon.weak);
@@ -56,7 +56,9 @@ export class Game {
   nextType() {
     const r = this.run;
     if (r.left <= 0) {
-      r.t = this.types.includes(this.main) && this.rand() < (this.classic ? .22 : .26) ? this.main : this.pick();
+      // 怪物「亂入新人」期間：陌生同事的頭也會一串串掉下來
+      if (this.extraType && this.clock < this.until.extra && this.rand() < .22) r.t = this.extraType;
+      else r.t = this.types.includes(this.main) && this.rand() < (this.classic ? .22 : .26) ? this.main : this.pick();
       const [a, b] = this.runRange; r.left = a + Math.floor(this.rand() * (b - a + 1)); r.x = 40 + this.rand() * (W - 80);
     }
     r.left--; return r;
@@ -178,7 +180,7 @@ export class Game {
     this.score += pts; this.longest = Math.max(this.longest, n); this.cleared += n; this.links++; if (n >= 7) this.bigLinks++;
     const tail = chain[chain.length - 1];
     const near = this.nearMon(chain);
-    this.hurt(linkDamage(n) * sticker * (near ? NEAR_BONUS : 1), tail.x, tail.y); this.cleanse(chain);
+    this.hurt(linkDamage(n) * sticker * (near ? nearBonus(this.mon?.trait) : 1), tail.x, tail.y, false, { src: 'link', n }); this.cleanse(chain);
     if (near) this.text(this.mon.x, this.mon.y - this.mon.r - 10, '近身攻擊！', 1.1, '#ffd166');
     const own = chain.filter(h => h.t === this.main).reduce((a, h) => a + (h.big ? 5 : 1), 0);
     this.gauge = Math.min(this.need, this.gauge + own);
@@ -202,7 +204,7 @@ export class Game {
     if (n >= 10) this.shake = 9;
   }
   /** 技能、泡泡消掉一批（不看連線長度，固定 1.2 倍） */
-  clearSet(list, label = '', dmgMult = 1) {
+  clearSet(list, label = '', dmgMult = 1, src = 'skill') {
     list = [...new Set(list)].filter(h => !h.die && h.kind === 'head');
     if (!list.length) return 0;
     this.cleanse(list);
@@ -212,18 +214,29 @@ export class Game {
     let cx = 0, cy = 0;
     list.forEach((h, i) => { cx += h.x; cy += h.y; this.kill(h, Math.min(.5, i * 0.012)); });
     this.text(cx / list.length, cy / list.length, (label ? label + ' ' : '') + pts.toLocaleString('en-US'), 1.3);
-    this.hurt(list.length * SKILL_DAMAGE * dmgMult, cx / list.length, cy / list.length);
+    this.hurt(list.length * SKILL_DAMAGE * dmgMult, cx / list.length, cy / list.length, false, { src });
     this.sound?.('clear', Math.min(12, list.length));
     return pts;
   }
   // ---------- 怪物 ----------
   /** 打怪：d＝基本傷害（連線長度換算），乘上弱點、Fever、加班衝刺、金幣雨，防護罩時只剩三成 */
-  hurt(d, x = W / 2, y = H / 2, raw = false) {
+  hurt(d, x = W / 2, y = H / 2, raw = false, ctx = {}) {
     const m = this.mon; if (!m || m.dead || !(d > 0) || this.phase === 'ready' || this.phase === 'done') return 0;
     const c = this.clock;
-    const k = raw ? 1 : (this.weak ? 1.3 : 1) * (this.fever > 0 ? 1.5 : 1) * (c < this.until.boost ? this.boostMult : 1) * (c < this.until.coin ? 1.3 : 1) * (c < m.shield ? .3 : 1);
+    if (c < m.inv) { if (c > (this.invTextT || 0)) { this.invTextT = c + .7; this.text(m.x, m.y - m.r - 14, '無敵！', 1.1, '#ffe066'); } return 0; }   // 無敵狀態：完全不受傷
+    const tm = raw ? 1 : traitMult(m.trait, { ...ctx, combo: this.combo, fever: this.fever > 0 });
+    if (tm > 1.05 && c > (this.weakTextT || 0)) { this.weakTextT = c + .8; this.text(m.x, m.y + m.r + 18, '弱點！', 1.15, '#7bf0ff'); }
+    const k = raw ? 1 : tm * (this.weak ? 1.3 : 1) * (this.fever > 0 ? 1.5 : 1) * (c < this.until.boost ? this.boostMult : 1) * (c < this.until.coin ? 1.3 : 1) * (c < m.shield ? .3 : 1);
     const dmg = Math.max(1, Math.round(d * k));
     m.hp = Math.max(0, m.hp - dmg); m.dealt += dmg; m.hitT = c;
+    // 中魔王、大魔王半血暴怒：出招變快；大魔王進入第二階段（無敵 2 秒、多兩招）
+    if (m.boss && !m.rage && m.hp > 0 && m.hp <= m.maxHp * .5) {
+      m.rage = true; m.gap = +(m.gap * (m.boss === 'big' ? .75 : .82)).toFixed(2); m.acts = [...m.acts, ...(m.rageActs || [])];
+      if (m.boss === 'big') { m.inv = c + 2; m.t = Math.min(m.t, m.gap * .3); }
+      this.onCard?.(m.boss === 'big' ? '第二階段！' : '暴怒了！', 'warn'); this.sound?.('warn'); this.shake = 12; this.flash = .8;
+      this.fx.push({ type: 'ring', x: m.x, y: m.y, r: 260, color: '#ff4f6d', t: c, life: .8 });
+      this.onMonster?.('rage', m);
+    }
     for (let i = 0; i < Math.min(6, 1 + Math.floor(dmg / 8)); i++) this.fx.push({ type: 'shot', x: x + (this.rand() - .5) * 30, y: y + (this.rand() - .5) * 30, t: c + i * .03, life: .5 });
     this.onHit?.(dmg, m.hp, m.maxHp, dmg >= 25 || k >= 1.5);
     if (m.hp <= 0) this.monsterDown();
@@ -302,6 +315,10 @@ export class Game {
       case 'heal': { const v = Math.round(m.maxHp * a.n / 100); m.hp = Math.min(m.maxHp, m.hp + v); this.onHit?.(-v, m.hp, m.maxHp, false); break; }
       case 'swap': { const others = this.types.filter(t => t !== this.main); if (others.length) this.near(m, a.n, h => h.t === this.main && !h.big).forEach(h => { h.t = others[Math.floor(this.rand() * others.length)]; h.pop = 1; }); break; }
       case 'shield': m.shield = c + a.n; break;
+      case 'gray': this.until.gray = c + a.n; this.chain = []; break;   // 去色：大頭全變黑白，只能看臉
+      case 'shuffle': this.scramble(); this.ring(m.x, m.y, 200, '#ffffff'); break;
+      case 'extra': if (this.extraType) { this.near(m, a.n, h => !h.big && h.t !== this.extraType).forEach(h => { h.t = this.extraType; h.pop = 1; h.seal = 0; }); this.until.extra = c + 8; this.ring(m.x, m.y, 170, '#ffd166'); } break;
+      case 'invinc': m.inv = c + a.n; this.ring(m.x, m.y, 130, '#ffe066'); break;
     }
     this.onCard?.(`${ATTACKS[a.kind].name}！`, 'warn'); this.sound?.('warn'); this.shake = 7; navigator.vibrate?.([20, 40, 20]);
     this.onMonster?.('attack', a);
@@ -333,9 +350,10 @@ export class Game {
       if (add > 0) { this.extra += add; this.time += add; this.onCard?.(`+${add} 秒！`, 'time'); this.sound?.('go'); this.flash = .6; }
     }
     const list = this.liveHeads().filter(o => Math.hypot(o.x - h.x, o.y - h.y) < r + o.r * .4);
-    this.clearSet(list, h.size === 'star' ? '★' : '');
-    const m = this.mon;   // 泡泡在怪物旁邊爆開：直接炸到怪物（Marvel Tsum Tsum 的炸彈打怪）
-    if (m && !m.dead && Math.hypot(m.x - h.x, m.y - h.y) < r + m.r) this.hurt({ small: 8, big: 14, star: 26, time: 8 }[h.size] || 8, h.x, h.y);
+    const m = this.mon, hitMon = m && !m.dead && Math.hypot(m.x - h.x, m.y - h.y) < r + m.r;
+    this.clearSet(list, h.size === 'star' ? '★' : '', 1, hitMon ? 'bomb' : 'skill');
+    // 泡泡在怪物旁邊爆開：直接炸到怪物（Marvel Tsum Tsum 的炸彈打怪）；「怕炸彈」的怪還會暈 1 秒
+    if (hitMon) { this.hurt({ small: 8, big: 14, star: 26, time: 8 }[h.size] || 8, h.x, h.y, false, { src: 'bomb' }); if (m.trait === 'bomb' && !m.dead) m.stun = Math.max(m.stun, this.clock + 1); }
     this.sound?.('pop'); this.shake = h.size === 'small' ? 3 : 7;
   }
   text(x, y, s, size = 1, color = '#fff') { this.texts.push({ x, y, s, size, color, t: this.clock }); }
@@ -470,12 +488,15 @@ export class Game {
   }
   shuffle() {
     if (!this.canShuffle()) return false;
-    this.shuffleT = this.clock + 1.5; this.chain = [];
+    this.shuffleT = this.clock + 1.5; this.scramble(); return true;
+  }
+  /** 把盤面的頭重新洗過（玩家洗牌、怪物「大洗牌」共用） */
+  scramble() {
+    this.chain = [];
     const list = this.liveHeads().filter(h => !h.big), types = list.map(h => h.t);
     for (let i = types.length - 1; i > 0; i--) { const j = Math.floor(this.rand() * (i + 1)); [types[i], types[j]] = [types[j], types[i]]; }
     list.forEach((h, i) => { h.t = types[i]; h.pop = 1; h.vy -= 350 + this.rand() * 350; h.vx += (this.rand() - .5) * 300; h.w += (this.rand() - .5) * 14; });
     this.fx.push({ type: 'ring', x: CENTER.x, y: CENTER.y, r: 260, color: 'rgba(255,255,255,.8)', t: this.clock, life: .5 });
-    return true;
   }
 
   // ---------- 迴圈 ----------
@@ -623,7 +644,7 @@ export class Game {
     return { score: this.score, time: this.time, total: GAME_SECONDS + (this.items.includes('time') ? 5 : 0) + this.extra, gauge: this.gauge, need: this.need,
       fever: this.fever, feverMax: this.feverMax || FEVER_SECONDS, feverGauge: this.feverGauge, combo: this.combo, ready: this.skillReady(), aim: this.aim ? { kind: this.aim.kind, taps: this.aim.taps } : null,
       frozen: this.clock < this.until.freeze && this.phase === 'play', coins: this.bonusCoins, canShuffle: this.canShuffle(), danger: this.phase === 'play' && this.time <= 10, phase: this.phase, boost: this.clock < this.until.boost, wild: this.clock < this.until.wild,
-      mon: this.mon ? { hp: this.mon.hp, max: this.mon.maxHp, charge: this.mon.t / this.mon.gap, shield: this.clock < this.mon.shield, stun: !this.mon.dead && this.phase === 'play' && (this.clock < this.mon.stun || this.clock < this.until.freeze), dead: this.mon.dead } : null };
+      mon: this.mon ? { hp: this.mon.hp, max: this.mon.maxHp, charge: this.mon.t / this.mon.gap, shield: this.clock < this.mon.shield, inv: this.clock < this.mon.inv, rage: this.mon.rage, gray: this.clock < this.until.gray, stun: !this.mon.dead && this.phase === 'play' && (this.clock < this.mon.stun || this.clock < this.until.freeze), dead: this.mon.dead } : null };
   }
   finish() {
     if (this.phase === 'done') return;
@@ -734,6 +755,8 @@ export class Game {
     const f = img?.ring ? 1.07 : img?.plush ? 1.02 : 1;   // 畫的大小≈碰撞圓，頭跟頭貼著不疊進去（Machi：正版不會疊太多）
     if (img) g.drawImage(img, -rx * f, -ry * f, rx * 2 * f, ry * 2 * f);
     else { g.fillStyle = '#ddd'; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 6.29); g.fill(); }
+    if (this.clock < this.until.gray && h.kind === 'head') {   // 怪物的去色光線：顏色（含外框色）全拿掉
+      g.globalCompositeOperation = 'saturation'; g.fillStyle = '#808080'; g.beginPath(); g.ellipse(0, 0, rx * f * 1.04, ry * f * 1.04, 0, 0, 6.29); g.fill(); g.globalCompositeOperation = 'source-over'; }
     if (h.seal) {   // 怪物的封印：灰一層＋紅色印章，旁邊有消除就解開
       g.fillStyle = 'rgba(70,70,80,.45)'; g.beginPath(); g.arc(0, 0, rx * .98, 0, 6.29); g.fill();
       g.rotate(-.25); g.strokeStyle = '#e0303a'; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, rx * .62, 0, 6.29); g.stroke();
@@ -801,11 +824,23 @@ export class Game {
     else { g.fillStyle = m.color; g.beginPath(); g.arc(0, 0, r, 0, 6.29); g.fill(); }
     if (hit < .12) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = (1 - hit / .12) * .7; if (img?.complete) g.drawImage(img, -S / 2, -S / 2, S, S); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
     g.restore();
+    if (c < m.inv) { const a = .5 + .3 * Math.sin(c * 14); g.globalAlpha = a; g.strokeStyle = '#ffe066'; g.lineWidth = 8; g.beginPath(); g.arc(0, 0, r * 1.2, 0, 6.29); g.stroke(); g.fillStyle = 'rgba(255,224,102,.22)'; g.fill(); g.globalAlpha = 1;
+      g.font = '900 18px "Huninn","Noto Sans TC",system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#6b3f00'; g.strokeText('無敵', 0, r * 1.45); g.fillStyle = '#ffe066'; g.fillText('無敵', 0, r * 1.45); }
+    if (m.boss) this.crown(g, 0, -r * 1.62 - 8, m.boss === 'big' ? 1.15 : .85, m.boss === 'big' ? '#ffd23f' : '#d8e2ea', m.rage);
     if (c < m.shield) { g.globalAlpha = .55 + .2 * Math.sin(c * 8); g.strokeStyle = '#8fe0ff'; g.lineWidth = 6; g.beginPath(); g.arc(0, 0, r * 1.15, 0, 6.29); g.stroke(); g.fillStyle = 'rgba(143,224,255,.18)'; g.fill(); g.globalAlpha = 1; }
     if (c < m.stun) for (let i = 0; i < 3; i++) { const a = c * 4 + i * 2.09; this.star(g, Math.cos(a) * r * .7, -r * 1.05 + Math.sin(a) * 8, 8, '#fff3a0'); }
     // 頭上小血條
     const w = r * 1.6, p = m.hp / m.maxHp; g.fillStyle = 'rgba(20,10,30,.75)'; g.beginPath(); g.roundRect(-w / 2 - 3, -r * 1.32 - 3, w + 6, 14, 7); g.fill();
     g.fillStyle = p > .3 ? '#ff4f6d' : '#ffb020'; g.beginPath(); g.roundRect(-w / 2, -r * 1.32, w * p, 8, 4); g.fill();
+    g.restore();
+  }
+  /** 魔王頭上的皇冠（大魔王金色、中魔王銀色），暴怒時發紅光 */
+  crown(g, x, y, s, color, rage) {
+    g.save(); g.translate(x, y); g.scale(s, s);
+    if (rage) { g.shadowColor = '#ff3050'; g.shadowBlur = 14; }
+    g.fillStyle = color; g.strokeStyle = '#2a1a2e'; g.lineWidth = 3.5; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(-22, 10); g.lineTo(-24, -8); g.lineTo(-11, 2); g.lineTo(0, -14); g.lineTo(11, 2); g.lineTo(24, -8); g.lineTo(22, 10); g.closePath(); g.fill(); g.stroke();
+    g.shadowBlur = 0; g.fillStyle = '#ff4f6d'; for (const px of [-12, 0, 12]) { g.beginPath(); g.arc(px, 4, 3, 0, 6.29); g.fill(); }
     g.restore();
   }
   star(g, x, y, r, color) { g.fillStyle = color; g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? r * .45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.fill(); }

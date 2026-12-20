@@ -92,3 +92,10 @@ https://emc-art.com/heads/ ・元宇宙右上「小遊戲」面板也有入口�
 - 闖關規劃 150 關（Machi：之後可能再加），`logic.js` 的 `CHAPTERS`（15 章）×`BASE`（10 隻怪）由 `makeStage()` 產生；`STAGE_OPEN = 50` 是目前開放到第幾關，開新章節只改這個數字（Worker `heads-save.ts` 的 `STAGE_COUNT` 已經是 150）。
 - 第 2 章起：怪物名字加稱號、換顏色（`hue`，選關／血條用 CSS `--hue`，盤面用 `monsters.js` 的 `tinted()` 烘同樣的 hue-rotate 矩陣）、多一招（`add`）、血量每關 +6（章末魔王 ×1.15）、出招間隔每關 −0.05 秒（最快 6 秒）。招式數字與走路速度用 `lvl`（第 1 章＝關號，之後每章 +1.5）避免後面數字爆掉。首次通過獎勵第 1 章每關 +50、之後每關 +25。
 - 加新怪物圖：`monsters/<id>.webp` 加進 `BASE`／`HAS_IMG`；要讓某章換新怪，可以在 `makeStage()` 依章節換 `BASE`。
+
+## 怪物招式多樣化、中魔王與大魔王（2026-12-20）
+- Machi 要每關攻擊方式略不同、5 關一個中 boss、10 關一個大 boss，並加去色、洗牌、多一款頭、無敵、弱點（怕連擊、怕炸彈…），維持不太簡單也不太難。
+- 新招（`ATTACKS`）：`gray` 去色光線（`until.gray`，畫頭時用 canvas `saturation` 混色去色）、`shuffle` 大洗牌（共用 `scramble()`）、`extra` 亂入新人（main.js 挑一位盤面沒有的同事當 `extraType`，faces 多烘一張；8 秒內補頭 22% 是他）、`invinc` 無敵（`mon.inv`，傷害 0，金色光圈）。
+- 特性（`TRAITS`、`traitMult()`、`nearBonus()`）：combo、long（8 顆以上 ×1.45）、bomb（泡泡炸到 ×2.5＋暈 1 秒）、skill（×1.8）、fever（×2.2）、near（×2.2）。`hurt()` 的 `ctx.src` 分 link／skill／bomb。
+- `makeStage()`：第 1 章 BASE 手排招式與特性；後面章節加這章的新招，特性依章節輪替，50 關招式＋特性組合都不同（有測試）。第 5 關 `boss:'mid'`（血 ×1.1、r 66、半血出招間隔 ×0.82）、第 10 關 `boss:'big'`（血 ×1.15、r 72、半血第二階段：無敵 2 秒、間隔 ×0.75、加 `rage` 兩招）。頭上畫皇冠（`crown()`）。
+- 平衡（`/tmp` 模擬機器人，看不到去色的影響，真人會更難一點）：休閒玩家第 10 關普通約 17%、第 50 關簡單約 50%；中等玩家第 10 關地獄 100%、第 50 關普通約 67%；高手第 50 關地獄可過。

@@ -1,6 +1,6 @@
 // 規則測試：node heads/test.mjs（不需要瀏覽器）。技能平衡模擬要開瀏覽器跑，做法寫在 README.md。
 import assert from 'node:assert/strict';
-import { STAGE_OPEN, ATTACKS, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_POOL, ticketsLeft, mergeSave, CHARS, byId, GROUPS, SKILL_MAX, STARTER_PULLS, GACHA_PRICE, DUP_REFUND, skillText, gaugeOf, clearScore, linkMult, bubbleFor,
+import { STAGE_OPEN, ATTACKS, TRAITS, traitMult, nearBonus, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_POOL, ticketsLeft, mergeSave, CHARS, byId, GROUPS, SKILL_MAX, STARTER_PULLS, GACHA_PRICE, DUP_REFUND, skillText, gaugeOf, clearScore, linkMult, bubbleFor,
   STAGES, DIFFS, monsterFor, stageOpen, winStage, nextStage, linkDamage, pull, applyPull, freshSave, readSave, boardTypes, addExp, expNeed, LEVEL_MAX, goldForScore, weekKey, rng, isGhost, SAVE_VERSION } from './logic.js';
 
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('✓', name); };
@@ -106,6 +106,18 @@ t('關卡：規劃 150 關（開放 50）、難度越高血越多出招越快、
   assert.deepEqual(m.stages, { 1: 3, 4: 1, 99: 2 });
   const m2 = mergeSave({ ...m, week: 'w1', sweekBest: 10, sbest: 50 }, { week: 'w1', sweekBest: 30, sbest: 20, best: 5 }, 'Machi');
   assert.equal(m2.sweekBest, 30); assert.equal(m2.sbest, 50);
+});
+t('怪物招式：每關組合不同、第 5 關中魔王、第 10 關大魔王、特性倍率', () => {
+  const open = STAGES.slice(0, STAGE_OPEN);
+  assert.equal(new Set(open.map(s => s.mon + s.atks.join() + s.trait)).size, STAGE_OPEN, '開放的關卡招式＋特性都不一樣');
+  assert.ok(open.every(s => s.boss === (s.no === 10 ? 'big' : s.no === 5 ? 'mid' : '')));
+  assert.ok(open.filter(s => s.boss === 'big').every(s => s.rage.length >= 1 && s.rage.every(k => ATTACKS[k] && !s.atks.includes(k))));
+  assert.ok(open.every(s => TRAITS[s.trait]));
+  for (const k of ['gray', 'shuffle', 'extra', 'invinc']) assert.ok(open.some(s => s.atks.includes(k)), k);
+  assert.equal(traitMult('combo', { src: 'link', combo: 20 }), 1.8);
+  assert.equal(traitMult('long', { src: 'link', n: 7 }), 1); assert.ok(traitMult('long', { src: 'link', n: 8 }) > 1);
+  assert.equal(traitMult('bomb', { src: 'bomb' }), 2.5); assert.equal(traitMult('bomb', { src: 'skill' }), 1);
+  assert.ok(nearBonus('near') > nearBonus('combo'));
 });
 assert.ok(GACHA_PRICE > 0);
 console.log(`全部 ${n} 項通過`);

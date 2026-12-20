@@ -2,8 +2,8 @@
 import { CHARS, GROUPS, ITEMS, byId, GACHA_PRICE, STARTER_PULLS, DUP_REFUND, SKILL_MAX, LEVEL_MAX, skillText, gaugeOf, expNeed, addExp,
   goldForScore, expForScore, pull, applyPull, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_BONUS, ticketsLeft, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng,
   STAGES, DIFFS, ATTACKS, monsterFor, stageOpen, stageCleared, stageReward, winStage, nextStage, diffOf, CLASSIC,
-  CHAPTERS, CHAPTERS_OPEN, STAGE_OPEN, STAGE_TOTAL, chapterOf } from './logic.js';
-import { Game } from './game.js?v=13';
+  CHAPTERS, CHAPTERS_OPEN, STAGE_OPEN, STAGE_TOTAL, chapterOf, TRAITS } from './logic.js';
+import { Game } from './game.js?v=14';
 import { monsterUrl, monstersReady, tinted } from './monsters.js?v=3';
 import { ready, facesFor, faceUrl } from './chars.js?v=2';
 import { play, setAudio, unlock, music, pauseMusic } from './audio.js?v=3';
@@ -386,10 +386,11 @@ function paintStage() {
   const m = monsterFor(pick.stage, pick.diff), open = stageOpen(save, pick.stage, pick.diff), done = stageCleared(save, pick.stage) > DIFFS.findIndex(d => d.id === pick.diff);
   const mainType = byId[save.main]?.skill.type, weakHit = mainType === m.weak;
   $('stageInfo').innerHTML = `<img class="si-face" src="${monsterUrl(m)}" alt=""${hueStyle(m)}><div class="si-main">
-      <b class="si-name">第 ${m.id} 關 ${open ? m.name : '？？？'}<span class="mon-diff ${m.diff}">${m.diffName}</span></b>
+      <b class="si-name">${m.boss ? `<span class="boss-tag ${m.boss}">${m.boss === 'big' ? '大魔王' : '中魔王'}</span>` : ''}第 ${m.id} 關 ${open ? m.name : '？？？'}<span class="mon-diff ${m.diff}">${m.diffName}</span></b>
       <q>${open ? m.line : prevHint(m.id, pick.diff)}</q>
-      <div class="si-tags"><span>血量 <b>${fmt(m.maxHp)}</b></span><span>每 ${m.gap.toFixed(1)} 秒出招</span><span class="weak${weakHit ? ' hit' : ''}">弱點 ${m.weak}型${weakHit ? '・剋制！' : ''}</span></div>
-      <ul class="si-atks">${[{ kind: 'rush', n: 0 }, ...m.acts].map(a => `<li><b>${ATTACKS[a.kind].name}</b>${ATTACKS[a.kind].text(a.n)}</li>`).join('')}</ul>
+      <div class="si-tags"><span>血量 <b>${fmt(m.maxHp)}</b></span><span>每 ${m.gap.toFixed(1)} 秒出招</span><span class="weak${weakHit ? ' hit' : ''}">弱點 ${m.weak}型${weakHit ? '・剋制！' : ''}</span><span class="trait">${TRAITS[m.trait].name}</span></div>
+      <p class="si-trait"><b>${TRAITS[m.trait].name}</b>${TRAITS[m.trait].text}${m.boss === 'big' ? '・半血進入第二階段（無敵 2 秒、出招變快、多兩招）' : m.boss === 'mid' ? '・半血暴怒，出招變快' : ''}</p>
+      <ul class="si-atks">${[{ kind: 'rush', n: 0 }, ...m.acts].map(a => `<li><b>${ATTACKS[a.kind].name}</b>${ATTACKS[a.kind].text(a.n)}</li>`).join('')}${m.rageActs.map(a => `<li class="rage"><b>第二階段・${ATTACKS[a.kind].name}</b>${ATTACKS[a.kind].text(a.n)}</li>`).join('')}</ul>
       <small class="si-reward">${done ? '已通過・再打可刷分數' : `首次通過 <i class="coin-ico"></i>${fmt(stageReward(m.id, m.diff))}`}・分數 ×${m.scoreMult}</small></div>`;
   $('stageGo').disabled = !open;
   $('stageGo').textContent = open ? `挑戰 ${m.name}！` : '還沒解鎖';
@@ -471,7 +472,10 @@ function startGame(items) {
   rollReset();
   const classic = mode === 'classic', monster = classic ? null : monsterFor(pick.stage, pick.diff);
   $('monBar').hidden = classic; if (monster) paintMonster(monster);
-  game = new Game({ canvas: $('cv'), types, main: save.main, skillLv: o.skill, levels, faces: facesFor(types), items, sound: play,
+  // 怪物會「亂入新人」的關卡：先挑一位這局盤面上沒有的同事，當作亂入的頭
+  const wantsExtra = monster && [...monster.acts, ...monster.rageActs].some(a => a.kind === 'extra');
+  const extraType = wantsExtra ? (CHARS.map(c => c.id).filter(id => !types.includes(id)).sort(() => Math.random() - .5)[0] || '') : '';
+  game = new Game({ canvas: $('cv'), types, main: save.main, skillLv: o.skill, levels, faces: facesFor(extraType ? [...types, extraType] : types), items, sound: play, extraType,
     classic, monster, monImg: monster ? tinted(monsterUrl(monster), monster.hue) : null, runRange: classic ? CLASSIC_RUN : diffOf(pick.diff).run, onHit: monHit, onMonster: monEvent,
     onHud: hud, onEnd: end, onCutin: cutin, onCard: card, onFever: feverFx });
   lastReady = false; $('play').classList.remove('fever-on'); $('feverIn').hidden = true;
@@ -484,7 +488,8 @@ function paintMonster(m) {
   $('monImg').src = monsterUrl(m); $('monImg').style.setProperty('--hue', (m.hue || 0) + 'deg'); $('monName').textContent = m.name;
   $('monDiff').textContent = m.diffName; $('monDiff').className = `mon-diff ${m.diff}`;
   const weak = byId[save.main]?.skill.type === m.weak;
-  $('monWeak').textContent = weak ? '弱點剋制 +30%' : `弱點 ${m.weak}型`; $('monWeak').classList.toggle('hit', weak);
+  $('monWeak').textContent = (weak ? '剋制 +30%' : `弱點 ${m.weak}型`) + `・${TRAITS[m.trait].name}`; $('monWeak').classList.toggle('hit', weak);
+  $('monBar').classList.toggle('boss', Boolean(m.boss)); $('monBar').classList.remove('rage');
   $('monBar').className = 'mon-bar'; $('monHp').style.width = $('monLag').style.width = '100%'; $('monHpN').textContent = `${fmt(m.maxHp)} / ${fmt(m.maxHp)}`; $('monDmg').textContent = '';
 }
 function monHit(dmg, hp, max, strong) {
@@ -501,6 +506,7 @@ function monEvent(ev) {
   const b = $('monBar');
   if (ev === 'down') { b.classList.add('dead'); $('monAtk').style.width = '0'; navigator.vibrate?.([40, 60, 40, 60, 120]); return; }
   if (ev === 'attack') { b.classList.remove('attack'); void b.offsetWidth; b.classList.add('attack'); }
+  if (ev === 'rage') { b.classList.add('rage'); navigator.vibrate?.([60, 40, 60]); }
 }
 let lastCombo = 0;
 /** 分數與遊戲幣跑表：數字一路滾上去，跳分時跳出「+N」、分數框彈一下、金幣轉一圈 */
@@ -540,7 +546,7 @@ function hud(s) {
   $('play').classList.toggle('danger', Boolean(s.danger));
   if (s.mon && !s.mon.dead) {
     $('monAtk').style.width = `${Math.min(100, s.mon.charge * 100)}%`;
-    const b = $('monBar'); b.classList.toggle('warn', s.mon.charge > .78 && !s.mon.stun); b.classList.toggle('shield', s.mon.shield); b.classList.toggle('stun', s.mon.stun);
+    const b = $('monBar'); b.classList.toggle('warn', s.mon.charge > .78 && !s.mon.stun); b.classList.toggle('shield', s.mon.shield || s.mon.inv); b.classList.toggle('stun', s.mon.stun);
   }
 }
 /** Fever 進場：全畫面彩虹橫幅＋光芒，整個遊戲畫面換成彩虹色系直到結束 */
