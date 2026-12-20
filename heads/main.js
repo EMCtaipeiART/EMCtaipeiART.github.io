@@ -1,7 +1,9 @@
 // 頭頭是道：畫面切換、存檔、轉蛋、商店、遊戲幣同步。
 import { CHARS, GROUPS, ITEMS, byId, GACHA_PRICE, STARTER_PULLS, DUP_REFUND, SKILL_MAX, LEVEL_MAX, skillText, gaugeOf, expNeed, addExp,
-  goldForScore, expForScore, pull, applyPull, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_BONUS, ticketsLeft, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng } from './logic.js';
-import { Game } from './game.js?v=9';
+  goldForScore, expForScore, pull, applyPull, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_BONUS, ticketsLeft, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng,
+  STAGES, DIFFS, ATTACKS, monsterFor, stageOpen, stageCleared, stageReward, winStage, nextStage, diffOf } from './logic.js';
+import { Game } from './game.js?v=10';
+import { monsterUrl, monstersReady } from './monsters.js?v=1';
 import { ready, facesFor, faceUrl } from './chars.js?v=2';
 import { play, setAudio, unlock, music, pauseMusic } from './audio.js?v=3';
 
@@ -92,6 +94,7 @@ function paintHome() {
   $('gachaDot').hidden = !(save.starter > 0 || save.coins >= GACHA_PRICE);
   const main = save.main, o = save.owned[main];
   $('playB').disabled = !main;
+  { const st = STAGES.find(x => x.id === pick.stage) || STAGES[0]; $('playStage').textContent = `第 ${st.id} 關・${diffOf(pick.diff).name}`; }
   $('heroFace').src = faceUrl(main || '透明人');
   $('heroName').textContent = main || '還沒有角色';
   $('heroLv').textContent = o ? `Lv.${o.lv}` : '';
@@ -333,6 +336,51 @@ $('pullB').addEventListener('click', () => doPull(false));
 $('pull10B').addEventListener('click', () => doPull(true));
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
+// ---- 選關卡（每關一隻怪，簡單／普通／地獄）----
+let pick = (() => { try { const p = JSON.parse(localStorage.getItem('headsStagePick') || 'null'); if (p && stageOpen(save, p.stage, p.diff)) return p; } catch (e) {} return nextStage(save); })();
+const savePick = () => { try { localStorage.setItem('headsStagePick', JSON.stringify(pick)); } catch (e) {} };
+const crowns = id => DIFFS.map((d, i) => `<i class="${stageCleared(save, id) > i ? 'on ' : ''}${d.id}"></i>`).join('');
+function paintStage() {
+  $('diffTabs').innerHTML = DIFFS.map(d => `<button class="diff ${d.id}${d.id === pick.diff ? ' on' : ''}" data-diff="${d.id}" type="button">${d.name}</button>`).join('');
+  $('stageList').innerHTML = STAGES.map(st => {
+    const open = stageOpen(save, st.id, pick.diff);
+    return `<button class="st-card${open ? '' : ' locked'}${st.id === pick.stage ? ' sel' : ''}" data-id="${st.id}" type="button"${open ? '' : ' aria-disabled="true"'}>
+      <span class="st-no">${st.id}</span><img src="${monsterUrl(st)}" alt=""><b>${open ? st.name : '？？？'}</b><span class="crowns">${crowns(st.id)}</span></button>`;
+  }).join('');
+  const m = monsterFor(pick.stage, pick.diff), open = stageOpen(save, pick.stage, pick.diff), done = stageCleared(save, pick.stage) > DIFFS.findIndex(d => d.id === pick.diff);
+  const mainType = byId[save.main]?.skill.type, weakHit = mainType === m.weak;
+  $('stageInfo').innerHTML = `<img class="si-face" src="${monsterUrl(m)}" alt=""><div class="si-main">
+      <b class="si-name">第 ${m.id} 關 ${open ? m.name : '？？？'}<span class="mon-diff ${m.diff}">${m.diffName}</span></b>
+      <q>${open ? m.line : prevHint(m.id, pick.diff)}</q>
+      <div class="si-tags"><span>血量 <b>${fmt(m.maxHp)}</b></span><span>每 ${m.gap.toFixed(1)} 秒出招</span><span class="weak${weakHit ? ' hit' : ''}">弱點 ${m.weak}型${weakHit ? '・剋制！' : ''}</span></div>
+      <ul class="si-atks">${m.acts.map(a => `<li><b>${ATTACKS[a.kind].name}</b>${ATTACKS[a.kind].text(a.n)}</li>`).join('')}</ul>
+      <small class="si-reward">${done ? '已通過・再打可刷分數' : `首次通過 <i class="coin-ico"></i>${fmt(stageReward(m.id, m.diff))}`}・分數 ×${m.scoreMult}</small></div>`;
+  $('stageGo').disabled = !open;
+  $('stageGo').textContent = open ? `挑戰 ${m.name}！` : '還沒解鎖';
+  $('stageNote').textContent = weakHit ? `你的主角 ${save.main}（${mainType}型）剋制這隻怪，傷害 +30%` : '每關一隻怪，時間內把牠的血打光就過關・連越長傷害越高';
+}
+function prevHint(id, diff) {
+  const d = DIFFS.findIndex(x => x.id === diff);
+  return d === 0 ? `先打倒第 ${id - 1} 關（簡單）` : `先通過這關的${DIFFS[d - 1].name}難度`;
+}
+function openStage() { if (!stageOpen(save, pick.stage, pick.diff)) pick = nextStage(save); paintStage(); open('stageM'); setTimeout(() => $('stageList').querySelector('.sel')?.scrollIntoView({ block: 'nearest' }), 30); }
+$('diffTabs').addEventListener('click', e => {
+  const b = e.target.closest('[data-diff]'); if (!b) return;
+  pick = { ...pick, diff: b.dataset.diff };
+  if (!stageOpen(save, pick.stage, pick.diff)) { const last = [...STAGES].reverse().find(st => stageOpen(save, st.id, pick.diff)); if (last) pick.stage = last.id; }
+  savePick(); play('tap'); paintStage();
+});
+$('stageList').addEventListener('click', e => {
+  const b = e.target.closest('.st-card'); if (!b) return;
+  const id = Number(b.dataset.id);
+  if (!stageOpen(save, id, pick.diff)) { toast(prevHint(id, pick.diff)); play('tap'); return; }
+  const top = $('stageList').scrollTop; pick = { ...pick, stage: id }; savePick(); play('pick', 2); paintStage(); $('stageList').scrollTop = top;
+});
+$('stageGo').addEventListener('click', () => {
+  if (!stageOpen(save, pick.stage, pick.diff)) return;
+  close('stageM'); save.items = save.items.filter(id => true); while (cost() > save.coins) save.items.pop(); paintItems(); open('itemsM');
+});
+
 // ---- 開局道具 ----
 function paintItems() {
   $('itemsList').innerHTML = ITEMS.map(it => {
@@ -347,7 +395,7 @@ $('itemsList').addEventListener('click', e => {
   const id = b.dataset.id; save.items = save.items.includes(id) ? save.items.filter(x => x !== id) : [...save.items, id];
   play('tap'); paintItems();
 });
-$('playB').addEventListener('click', () => { if (!save.main) return; unlock(); save.items = save.items.filter(id => true); while (cost() > save.coins) save.items.pop(); paintItems(); open('itemsM'); });
+$('playB').addEventListener('click', () => { if (!save.main) return; unlock(); openStage(); });
 $('goB').addEventListener('click', () => {
   const c = cost(); if (c && !spend(c)) { toast('遊戲幣不夠'); return; }
   const items = [...save.items]; save.items = []; persist();
@@ -370,11 +418,38 @@ function startGame(items) {
   $('skillFace').src = faceUrl(save.main);
   game?.destroy();
   rollReset();
+  const monster = monsterFor(pick.stage, pick.diff);
+  paintMonster(monster);
   game = new Game({ canvas: $('cv'), types, main: save.main, skillLv: o.skill, levels, faces: facesFor(types), items, sound: play,
+    monster, runRange: diffOf(pick.diff).run, onHit: monHit, onMonster: monEvent,
     onHud: hud, onEnd: end, onCutin: cutin, onCard: card, onFever: feverFx });
   lastReady = false; $('play').classList.remove('fever-on'); $('feverIn').hidden = true;
   const guests = types.filter(t => !save.owned[t] && byId[t]);
   $('statusTip').textContent = guests.length ? `客串：${guests.join('、')}（收集到就能當主角）` : `盤面：${types.join('、')}`;
+}
+// ---- 怪物血條 ----
+let lagT = 0;
+function paintMonster(m) {
+  $('monImg').src = monsterUrl(m); $('monName').textContent = m.name;
+  $('monDiff').textContent = m.diffName; $('monDiff').className = `mon-diff ${m.diff}`;
+  const weak = byId[save.main]?.skill.type === m.weak;
+  $('monWeak').textContent = weak ? '弱點剋制 +30%' : `弱點 ${m.weak}型`; $('monWeak').classList.toggle('hit', weak);
+  $('monBar').className = 'mon-bar'; $('monHp').style.width = $('monLag').style.width = '100%'; $('monHpN').textContent = `${fmt(m.maxHp)} / ${fmt(m.maxHp)}`; $('monDmg').textContent = '';
+}
+function monHit(dmg, hp, max, strong) {
+  const pct = hp / max * 100;
+  $('monHp').style.width = pct + '%'; $('monHpN').textContent = `${fmt(hp)} / ${fmt(max)}`;
+  clearTimeout(lagT); lagT = setTimeout(() => { $('monLag').style.width = pct + '%'; }, 450);
+  const f = $('monFace'); f.classList.remove(dmg > 0 ? 'hit' : 'heal'); void f.offsetWidth; f.classList.add(dmg > 0 ? 'hit' : 'heal');
+  const p = document.createElement('i'); p.textContent = dmg > 0 ? '-' + fmt(dmg) : '+' + fmt(-dmg);
+  p.className = dmg < 0 ? 'heal' : strong ? 'big' : ''; p.style.left = (30 + Math.random() * 50) + '%';
+  $('monDmg').append(p); setTimeout(() => p.remove(), 900);
+  if (dmg < 0) $('monLag').style.width = pct + '%';
+}
+function monEvent(ev) {
+  const b = $('monBar');
+  if (ev === 'down') { b.classList.add('dead'); $('monAtk').style.width = '0'; navigator.vibrate?.([40, 60, 40, 60, 120]); return; }
+  if (ev === 'attack') { b.classList.remove('attack'); void b.offsetWidth; b.classList.add('attack'); }
 }
 let lastCombo = 0;
 /** 分數與遊戲幣跑表：數字一路滾上去，跳分時跳出「+N」、分數框彈一下、金幣轉一圈 */
@@ -412,6 +487,10 @@ function hud(s) {
   if (s.phase === 'play') $('statusTip').textContent = s.boost ? '分數加倍中！' : s.wild ? '任兩種頭都能連！' : s.frozen ? '時間停止中' : s.ready ? '技能好了，按左下大頭！' : `再消 ${Math.max(0, s.need - s.gauge)} 顆 ${save.main} 就能放技能`;
   else $('statusTip').textContent = s.phase === 'ready' ? '準備開工…' : '下班結算中…';
   $('play').classList.toggle('danger', Boolean(s.danger));
+  if (s.mon && !s.mon.dead) {
+    $('monAtk').style.width = `${Math.min(100, s.mon.charge * 100)}%`;
+    const b = $('monBar'); b.classList.toggle('warn', s.mon.charge > .78 && !s.mon.stun); b.classList.toggle('shield', s.mon.shield); b.classList.toggle('stun', s.mon.stun);
+  }
 }
 /** Fever 進場：全畫面彩虹橫幅＋光芒，整個遊戲畫面換成彩虹色系直到結束 */
 let lastReady = false;
@@ -466,10 +545,13 @@ function end(r) {
   const gain = Math.round(expForScore(r.score) * r.expMult);
   const before = o.lv, next = addExp(o.lv, o.exp, gain); o.lv = next.lv; o.exp = next.exp;
   save.coins += gold;
+  const st = r.stage, won = st?.win ? winStage(save, st.id, st.diff) : null;
+  if (won?.first) { const nx = nextStage(save); pick = nx; savePick(); }
   const best = r.score > save.best; save.best = Math.max(save.best, r.score);
   if (save.week !== weekKey()) { save.week = weekKey(); save.weekBest = 0; }
   save.weekBest = Math.max(save.weekBest, r.score);
-  const st = save.stats; st.games++; st.total += r.score; st.longest = Math.max(st.longest, r.longest); st.skills += r.skills; st.fevers += r.fevers;
+  const sts = save.stats; sts.games++; sts.total += r.score; sts.longest = Math.max(sts.longest, r.longest); sts.skills += r.skills; sts.fevers += r.fevers;
+  paintStageResult(st, won);
   persist(); syncGold();
   if (online()) loadRank({ op: 'save', score: r.score, main: save.main, token: GG.token() });
   $('rBest').hidden = !best; $('rMain').src = faceUrl(save.main); $('rMainName').textContent = save.main;
@@ -488,6 +570,16 @@ function end(r) {
   setTimeout(() => { $('rExp').style.width = o.lv >= LEVEL_MAX ? '100%' : `${o.exp / expNeed(o.lv) * 100}%`; }, 300);
   if (best) play('gacha');
 }
+function paintStageResult(st, won) {
+  const box = $('rStage');
+  if (!st) { box.hidden = true; $('rTitle').textContent = '下班囉！'; return; }
+  const m = monsterFor(st.id, st.diff); box.hidden = false;
+  box.className = `res-stage ${st.win ? 'win' : 'lose'}`;
+  $('rTitle').textContent = st.win ? '打倒了！' : '差一點！';
+  box.innerHTML = `<img src="${monsterUrl(m)}" alt=""><div><b>第 ${m.id} 關 ${m.name}<span class="mon-diff ${m.diff}">${m.diffName}</span></b>
+    <small>${st.win ? (st.left ? `剩 ${st.left} 秒擊倒・時間獎勵 +${fmt(st.bonus)}` : '最後關頭逆轉擊倒！') : `怪物還剩 ${Math.max(1, Math.round(st.hpLeft * 100))}% 血量，再試一次！`}</small>
+    ${won?.first ? `<span class="first">首次通過 <i class="coin-ico"></i>+${fmt(won.coin)}</span>` : ''}</div>`;
+}
 function countUp(el, to, dur = 900, ticks = false, done) {
   const t0 = performance.now(); let last = 0;
   const f = t => { const p = Math.min(1, (t - t0) / dur); el.textContent = fmt(Math.round(to * (1 - (1 - p) ** 3)));
@@ -500,7 +592,7 @@ $('homeB').addEventListener('click', () => { game?.destroy(); game = null; backH
 $('againB').addEventListener('click', () => {
   $('resultM').hidden = true; game?.destroy(); game = null; music(null);
   save.items = lastItems.filter(id => true); while (cost() > save.coins) save.items.pop(); persist(); paintItems();
-  $('play').hidden = true; $('home').hidden = false; paintHome(); open('itemsM');
+  $('play').hidden = true; $('home').hidden = false; paintHome(); openStage();
 });
 const embedded = query.has('embed') && parent !== window;
 $('exitB').addEventListener('click', e => { if (embedded) { e.preventDefault(); parent.postMessage({ type: 'expeditionExit' }, location.origin); return; } if (history.length > 1 && document.referrer && new URL(document.referrer).origin === location.origin) { e.preventDefault(); history.back(); } });
@@ -509,6 +601,7 @@ $('exitB').addEventListener('click', e => { if (embedded) { e.preventDefault(); 
 paintHome();
 // 排名與遊戲幣不必等大頭圖，先送出；圖好了再重畫一次
 syncGold(); loadRank();
+monstersReady.then(() => { if (!$('stageM').hidden) paintStage(); });
 ready.then(() => {
   paintHome();
   if (save.starter > 0 && (!save.main || save.starter === STARTER_PULLS)) { gachaIdle(); paintGacha(); open('gachaM'); toast(`歡迎！新手禮送你 ${save.starter} 次免費轉蛋`); }

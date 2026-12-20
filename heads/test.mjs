@@ -1,7 +1,7 @@
 // 規則測試：node heads/test.mjs（不需要瀏覽器）。技能平衡模擬要開瀏覽器跑，做法寫在 README.md。
 import assert from 'node:assert/strict';
 import { dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_POOL, ticketsLeft, mergeSave, CHARS, byId, GROUPS, SKILL_MAX, STARTER_PULLS, GACHA_PRICE, DUP_REFUND, skillText, gaugeOf, clearScore, linkMult, bubbleFor,
-  pull, applyPull, freshSave, readSave, boardTypes, addExp, expNeed, LEVEL_MAX, goldForScore, weekKey, rng, isGhost, SAVE_VERSION } from './logic.js';
+  STAGES, DIFFS, monsterFor, stageOpen, winStage, nextStage, linkDamage, pull, applyPull, freshSave, readSave, boardTypes, addExp, expNeed, LEVEL_MAX, goldForScore, weekKey, rng, isGhost, SAVE_VERSION } from './logic.js';
 
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('✓', name); };
 
@@ -79,6 +79,23 @@ t('每日任務：台北日期、每人每天 3 個且含「玩幾局」、進�
   assert.equal(d.prog.games, 2); assert.equal(d.prog.clear, 220); assert.equal(d.prog.scoreSum, 150000); assert.equal(d.prog.bigLink, 3); assert.equal(d.prog.links, 55);
   assert.ok(DAILY_POOL.every(m => !['score', 'long', 'combo'].includes(m.id)));   // 不再有單局／連續型任務
   assert.equal(ticketsLeft({ tix: { got: 3, used: 1 } }), 2);
+});
+t('關卡：10 關、難度越高血越多出招越快、解鎖順序、首次通關才給獎勵', () => {
+  assert.equal(STAGES.length, 10); assert.equal(DIFFS.length, 3);
+  for (const st of STAGES) {
+    const [e, n, h] = DIFFS.map(d => monsterFor(st.id, d.id));
+    assert.ok(e.maxHp < n.maxHp && n.maxHp < h.maxHp, st.name); assert.ok(e.gap > n.gap && n.gap > h.gap, st.name);
+    assert.ok(e.acts.length >= 1 && e.acts.every(a => a.n > 0), st.name);
+  }
+  assert.ok(linkDamage(12) / 12 > linkDamage(3) / 3 * 2, '連越長每顆傷害越高');
+  const save = freshSave('Machi');
+  assert.ok(stageOpen(save, 1, 'easy')); assert.ok(!stageOpen(save, 2, 'easy')); assert.ok(!stageOpen(save, 1, 'normal'));
+  assert.deepEqual(nextStage(save), { stage: 1, diff: 'easy' });
+  const w = winStage(save, 1, 'easy'); assert.ok(w.first && w.coin > 0); assert.equal(save.coins, w.coin);
+  assert.equal(winStage(save, 1, 'easy').coin, 0, '重打不再給');
+  assert.ok(stageOpen(save, 2, 'easy') && stageOpen(save, 1, 'normal') && !stageOpen(save, 1, 'hell'));
+  const m = mergeSave(readSave({ ...save, v: SAVE_VERSION }, 'Machi'), { stages: { 1: 3, 4: 1, 99: 2 } }, 'Machi');
+  assert.deepEqual(m.stages, { 1: 3, 4: 1 });
 });
 assert.ok(GACHA_PRICE > 0);
 console.log(`全部 ${n} 項通過`);

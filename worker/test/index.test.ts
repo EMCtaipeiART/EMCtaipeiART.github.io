@@ -6261,6 +6261,9 @@ describe('頭頭是道雲端存檔', () => {
     expect(d.save.daily.prog).toMatchObject({ games: 2, clear: 50 });
     expect(d.save.daily.claimed).toEqual(['games']);
     expect(d.save.tix).toEqual({ got: 1, used: 1 });
+    await api({ action: 'headsSave', op: 'sync', token: admin, save: { stages: { 1: 3, 2: 1, 99: 3 } } });
+    const sg = await api({ action: 'headsSave', op: 'sync', token: admin, save: { stages: { 1: 1, 2: 2, 3: 9 } } }) as { save: { stages: Record<string, number> } };
+    expect(sg.save.stages).toEqual({ 1: 3, 2: 2, 3: 3 });   // 關卡進度只增不減、不認得的關卡丟掉、難度最多到地獄
     const rk = await api({ action: 'headsRank', op: 'save', score: 700, main: 'Machi', token: admin }) as { ranks: Array<{ name: string }> };
     const who = rk.ranks[0].name;
     const p = await api({ action: 'headsRank', op: 'profile', name: who }) as { ok: boolean; profile: Record<string, unknown> & { stats: Record<string, number> } };

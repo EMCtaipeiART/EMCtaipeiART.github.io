@@ -5,9 +5,11 @@ export interface HeadsSave {
   owned: Record<string, HeadsChar>; main: string; starter: number; best: number; week: string; weekBest: number;
   stats: Record<string, number>; sound: boolean; at: number;
   daily: HeadsDaily; tix: { got: number; used: number };
+  stages: Record<string, number>;   // 關卡進度：第幾關 → 通到哪個難度（1 簡單、2 普通、3 地獄）
 }
 export interface HeadsDaily { day: string; prog: Record<string, number>; claimed: string[]; bonus: boolean }
 const DAILY_IDS = ['games', 'scoreSum', 'clear', 'bigLink', 'fever', 'skill', 'bubble', 'links'];   // 要和 heads/logic.js 的 DAILY_POOL 一致
+const STAGE_COUNT = 10;   // 要和 heads/logic.js 的 STAGES 一致
 const STAT_KEYS = ['games', 'total', 'longest', 'skills', 'fevers'];
 const int = (v: unknown, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.floor(Number(v)) || lo));
 
@@ -32,8 +34,11 @@ export function cleanHeadsSave(raw: unknown): HeadsSave {
   const daily: HeadsDaily = { day: /^\d{4}-\d{2}-\d{2}$/.test(String(d.day || '')) ? String(d.day) : '', prog,
     claimed: (Array.isArray(d.claimed) ? d.claimed : []).map(String).filter(k => DAILY_IDS.includes(k)), bonus: d.bonus === true };
   const tx = (r.tix && typeof r.tix === 'object' ? r.tix : {}) as Record<string, unknown>;
+  const sr = (r.stages && typeof r.stages === 'object' ? r.stages : {}) as Record<string, unknown>;
+  const stages: Record<string, number> = {};
+  for (let i = 1; i <= STAGE_COUNT; i++) { const v = Math.floor(Number(sr[i])) || 0; if (v > 0) stages[i] = Math.min(3, v); }
   return { owned, main: owned[main] ? main : '', starter: int(r.starter ?? 5, 0, 5), best: int(r.best, 0, 5e6), week,
-    weekBest: int(r.weekBest, 0, 5e6), stats, sound: r.sound !== false, at: int(r.at, 0, 9e15), daily, tix: { got: int(tx.got, 0, 1e6), used: int(tx.used, 0, 1e6) } };
+    weekBest: int(r.weekBest, 0, 5e6), stats, sound: r.sound !== false, at: int(r.at, 0, 9e15), daily, tix: { got: int(tx.got, 0, 1e6), used: int(tx.used, 0, 1e6) }, stages };
 }
 
 export function mergeHeadsSave(a: HeadsSave | null | undefined, b: HeadsSave): HeadsSave {
@@ -61,6 +66,8 @@ export function mergeHeadsSave(a: HeadsSave | null | undefined, b: HeadsSave): H
     daily = { day: ad.day, prog, claimed: [...new Set([...ad.claimed, ...bd.claimed])], bonus: ad.bonus || bd.bonus };
   }
   const at = a.tix || { got: 0, used: 0 };
+  const stages: Record<string, number> = { ...(a.stages || {}) };
+  for (const [k, v] of Object.entries(b.stages || {})) stages[k] = Math.max(stages[k] || 0, v);
   return { owned, main, starter: Math.min(a.starter, b.starter), best: Math.max(a.best, b.best), week, weekBest, stats,
-    sound: newer ? b.sound : a.sound, at: Math.max(a.at, b.at), daily, tix: { got: Math.max(at.got, b.tix.got), used: Math.max(at.used, b.tix.used) } };
+    sound: newer ? b.sound : a.sound, at: Math.max(a.at, b.at), daily, tix: { got: Math.max(at.got, b.tix.got), used: Math.max(at.used, b.tix.used) }, stages };
 }

@@ -24,17 +24,17 @@ const G = (a, b) => Array.from({ length: 6 }, (_, i) => Math.round(a + (b - a) *
 
 export const CHARS = [
   { id: 'Machi', group: '設計部', color: '#ff8fb1', skill: { name: '拍板定案', kind: 'clearMost', type: '消除', gauge: G(24, 20), val: L(0, .5),
-    text: v => v ? `消掉盤面上最多的那一種頭，再把第二多的消掉 ${Math.round(v * 100)}%` : '消掉盤面上最多的那一種頭' } },
+    text: v => (v ? `消掉盤面上最多的那一種頭，再把第二多的消掉 ${Math.round(v * 100)}%` : '消掉盤面上最多的那一種頭') + `，怪物嚇呆 ${(2 + v * 4).toFixed(0)} 秒不能出招` } },
   { id: 'Amber', group: '設計部', color: '#ffb44d', skill: { name: '提案大成功', kind: 'coinRain', type: '資源', gauge: G(16, 12), val: lv => ({ sec: L(5, 8)(lv), mult: Li(3, 4)(lv) }),
-    text: v => `${v.sec.toFixed(1)} 秒內每消一顆多掉 ${v.mult} 倍金幣，並消掉 6 顆` } },
-  { id: 'Anna', group: '設計部', color: '#c99bff', skill: { name: '改稿魔法', kind: 'convert', type: '輔助', gauge: G(20, 16), val: Li(5, 10),
-    text: v => `把中央附近 ${v} 顆頭改成 Anna` } },
+    text: v => `${v.sec.toFixed(1)} 秒內每消一顆多掉 ${v.mult} 倍金幣、對怪物傷害 +30%，並消掉 6 顆` } },
+  { id: 'Anna', group: '設計部', color: '#c99bff', skill: { name: '改稿魔法', kind: 'convert', type: '輔助', gauge: G(20, 16), val: Li(7, 13),
+    text: v => `把中央附近 ${v} 顆頭改成 Anna，被封印的也一起解開` } },
   { id: 'Leona', group: '設計部', color: '#6fd3ff', skill: { name: '清點盤查', kind: 'rows', type: '消除', gauge: G(14, 10), val: L(1, 3),
-    text: v => `點一下，消掉那 ${v >= 2.5 ? '三' : v >= 1.6 ? '兩' : '一'}橫排`, aim: true } },
+    text: v => `點一下，消掉那 ${v >= 2.5 ? '三' : v >= 1.6 ? '兩' : '一'}橫排（光束直擊，對怪物傷害 ×2）`, aim: true } },
   { id: 'Noise', group: '設計部', color: '#7be39a', skill: { name: '系統備援', kind: 'timeBurst', type: '時間', gauge: G(29, 25), val: lv => ({ sec: Li(2, 4)(lv), r: L(70, 110)(lv) }),
-    text: v => `時間 +${v.sec} 秒，消掉中央一圈` } },
+    text: v => `時間 +${v.sec} 秒，消掉中央一圈，並清光盤面的廢紙與封印` } },
   { id: '廖秦葦', group: '企劃部／專案部', color: '#ffd166', skill: { name: '時程凍結', kind: 'freeze', type: '時間', gauge: G(25, 21), val: L(2.5, 5),
-    text: v => `計時器停 ${v.toFixed(1)} 秒` } },
+    text: v => `計時器和怪物都停 ${v.toFixed(1)} 秒，期間擋下怪物的招式` } },
   { id: '李明庭', group: '企劃部／專案部', color: '#ff9f80', skill: { name: '需求一次到位', kind: 'bubbles', type: '消除', gauge: G(10, 6), val: Li(5, 7),
     text: v => `盤面生出 ${v} 顆大泡泡${v >= 7 ? '（其中 1 顆是星星泡泡）' : ''}` } },
   { id: '鄭筱舢', group: '企劃部／專案部', color: '#9ad0ff', skill: { name: '會議召集', kind: 'gather', type: '輔助', gauge: G(10, 6), val: Li(16, 24),
@@ -52,23 +52,23 @@ export const CHARS = [
   { id: '謝榕', group: '同仁', color: '#f5a3a3', skill: { name: '午茶時間', kind: 'fever', type: '分數', gauge: G(25, 21), val: L(.4, 1),
     text: v => v >= 1 ? '直接進 Fever，Fever 再延長 2 秒' : `Fever 槽 +${Math.round(v * 100)}%，並消掉 6 顆` } },
   { id: '傅思凱', group: '同仁', color: '#a0e0ff', skill: { name: '加班衝刺', kind: 'scoreBoost', type: '分數', gauge: G(24, 20), val: lv => ({ sec: L(5, 8)(lv), mult: L(1.35, 1.7)(lv) }),
-    text: v => `${v.sec.toFixed(1)} 秒內分數 ×${v.mult.toFixed(1)}，並消掉 6 顆` } },
+    text: v => `${v.sec.toFixed(1)} 秒內分數與對怪物傷害 ×${v.mult.toFixed(1)}，並消掉 6 顆` } },
   { id: '古晟如', group: '同仁', color: '#d9b8ff', skill: { name: '整理桌面', kind: 'sort', type: '輔助', gauge: G(28, 24), val: L(0, 1),
-    text: v => v >= .5 ? '整理盤面，同一種頭排在一起，自己沉到底部' : '整理盤面，同一種頭排在一起' } },
+    text: v => (v >= .5 ? '整理盤面，同一種頭排在一起，自己沉到底部' : '整理盤面，同一種頭排在一起') + '，順便把廢紙丟掉' } },
   { id: '周鈴真', group: '同仁', color: '#ffe066', skill: { name: '便利貼標記', kind: 'stickers', type: '分數', gauge: G(14, 10), val: lv => ({ n: Li(6, 10)(lv), mult: Li(2, 3)(lv) }),
-    text: v => `隨機 ${v.n} 顆貼便利貼，連到的那一條分數 ×${v.mult}` } },
+    text: v => `隨機 ${v.n} 顆貼便利貼，連到的那一條分數與傷害 ×${v.mult}` } },
   { id: '朱祖翎', group: '同仁', color: '#c4c4ff', skill: { name: '影印機連發', kind: 'random', type: '消除', gauge: G(15, 11), val: Li(13, 24),
     text: v => `隨機消掉 ${v} 顆` } },
   { id: '王穗紜', group: '同仁', color: '#8ee6b0', skill: { name: '斜線支援', kind: 'xclear', type: '消除', gauge: G(16, 12), val: lv => ({ w: L(34, 54)(lv), sec: lv >= 6 ? 1 : 0 }),
     text: v => `X 形斜線消除${v.sec ? '，再 +1 秒' : ''}` } },
-  { id: '邱品豪', group: '同仁', color: '#ffc6a0', skill: { name: '經驗分享', kind: 'exp', type: '資源', gauge: G(14, 10), val: lv => ({ mult: L(1.5, 2)(lv), n: Li(6, 12)(lv) }),
-    text: v => `這局角色經驗 ×${v.mult.toFixed(1)}，並隨機消掉 ${v.n} 顆` } },
+  { id: '邱品豪', group: '同仁', color: '#ffc6a0', skill: { name: '經驗分享', kind: 'exp', type: '資源', gauge: G(14, 10), val: lv => ({ mult: L(1.5, 2)(lv), n: Li(6, 12)(lv), hit: L(.06, .12)(lv) }),
+    text: v => `一針見血：直接打掉怪物 ${Math.round(v.hit * 100)}% 血量，這局經驗 ×${v.mult.toFixed(1)}，並隨機消掉 ${v.n} 顆` } },
   { id: '坂本龍喵', group: '寵物', color: '#ffcf8a', img: '../assets/xiaohua.webp', skill: { name: '午睡貓掌', kind: 'paw', type: '消除', gauge: G(20, 16), val: L(110, 160),
-    text: v => `一掌拍下，消掉中央一大圈（半徑 ${Math.round(v)}）` } },
+    text: v => `一掌拍下，消掉中央一大圈（半徑 ${Math.round(v)}），怪物被拍暈 1.5 秒` } },
   { id: '咪咪喵', group: '寵物', color: '#f2d3a6', img: '../assets/xiaomai.webp', skill: { name: '伸懶腰', kind: 'bottom', type: '消除', gauge: G(17, 13), val: L(1.7, 2.7),
     text: v => `伸個懶腰，消掉最底下約 ${v.toFixed(1)} 排` } },
   { id: '腸汪', group: '寵物', color: '#e0a26a', img: '../assets/xiaozong.webp', skill: { name: '搖尾巴', kind: 'wag', type: '輔助', gauge: G(16, 12), val: Li(5, 10),
-    text: v => `搖搖尾巴，盤面晃一下，隨機 ${v} 顆變成腸汪` } },
+    text: v => `搖搖尾巴，盤面晃一下甩掉封印，隨機 ${v} 顆變成腸汪` } },
   { id: '北泡泡', group: '寵物', color: '#e8f4ff', img: '../assets/xiaoxue.webp', skill: { name: '笑咪咪泡泡', kind: 'puff', type: '消除', gauge: G(18, 14), val: L(36, 56),
     text: v => `盤面上的北泡泡全部膨成泡泡一起爆開（每顆半徑 ${Math.round(v)}）` } },
 ];
@@ -135,7 +135,7 @@ export function applyPull(save, res) {
 export function freshSave(me) {
   const save = { v: SAVE_VERSION, coins: 0, owned: {}, main: '', starter: STARTER_PULLS, best: 0, week: '', weekBest: 0,
     stats: { games: 0, total: 0, longest: 0, skills: 0, fevers: 0 }, items: [], sound: true, at: Date.now(),
-    daily: freshDaily(''), tix: { got: 0, used: 0 } };
+    daily: freshDaily(''), tix: { got: 0, used: 0 }, stages: {} };
   if (me && byId[me]) { save.owned[me] = { lv: 1, exp: 0, skill: 1 }; save.main = me; }
   return save;
 }
@@ -154,6 +154,7 @@ export function readSave(raw, me) {
   save.daily = { day: /^\d{4}-\d{2}-\d{2}$/.test(String(d.day || '')) ? d.day : '', prog: {}, claimed: (Array.isArray(d.claimed) ? d.claimed : []).filter(k => DAILY_POOL.some(m => m.id === k)), bonus: Boolean(d.bonus) };
   for (const m of DAILY_POOL) if (d.prog?.[m.id]) save.daily.prog[m.id] = clampInt(d.prog[m.id], 0, 1e9);
   save.tix = { got: clampInt(raw.tix?.got, 0, 1e6), used: clampInt(raw.tix?.used, 0, 1e6) };
+  save.stages = cleanStages(raw.stages);
   return save;
 }
 /** 合併兩份存檔（同一人不同裝置／訪客存檔／雲端）：只增不減。角色取等級與技能較高的、免費轉蛋取剩較少的、
@@ -178,11 +179,12 @@ export function mergeSave(a, b, me) {
   if (newer) out.sound = B.sound;
   out.daily = mergeDaily(a.daily, B.daily);
   out.tix = { got: Math.max(a.tix?.got || 0, B.tix.got), used: Math.max(a.tix?.used || 0, B.tix.used) };
+  out.stages = { ...(a.stages || {}) }; for (const [k, v] of Object.entries(B.stages)) out.stages[k] = Math.max(out.stages[k] || 0, v);
   if (!out.owned[out.main]) out.main = Object.keys(out.owned)[0] || '';
   return out;
 }
 /** 上傳雲端的部分（不含遊戲幣與道具） */
-export const cloudPart = s => ({ owned: s.owned, main: s.main, starter: s.starter, best: s.best, week: s.week, weekBest: s.weekBest, stats: s.stats, sound: s.sound, at: s.at, daily: s.daily, tix: s.tix });
+export const cloudPart = s => ({ owned: s.owned, main: s.main, starter: s.starter, best: s.best, week: s.week, weekBest: s.weekBest, stats: s.stats, sound: s.sound, at: s.at, daily: s.daily, tix: s.tix, stages: s.stages });
 const clampInt = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(Number(v)) || lo));
 
 // ---- 每日任務（台北時間每天 00:00 換）----
@@ -247,4 +249,72 @@ export const isGhost = id => String(id).startsWith(GHOST);
 export function rng(seed) {
   let a = seed >>> 0;
   return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+// ---- 關卡與怪物（2026-12-20，參考 Marvel Tsum Tsum：每關一隻怪、消除扣怪的血、簡單／普通／地獄）----
+// 傷害：連 n 顆 → n ×（1 + 0.15 ×（n − 3）），連越長越痛；Fever ×1.5；主角技能型別剛好是怪物弱點 ×1.3。
+// 技能、泡泡消掉的每顆算 1.5。怪物每隔一段時間放招（封印、廢紙、催稿、補血、搞混、防護罩），難度決定血量、出招間隔與力道。
+export const DIFFS = [
+  { id: 'easy', name: '簡單', hp: 1, gap: 1.35, power: .65, score: 1, reward: 300, run: [3, 6] },
+  { id: 'normal', name: '普通', hp: 1.7, gap: 1, power: 1, score: 1.25, reward: 600, run: [3, 5] },
+  { id: 'hell', name: '地獄', hp: 2.4, gap: .72, power: 1.5, score: 1.6, reward: 1200, run: [2, 5] },
+];
+export const ATTACKS = {
+  seal: { name: '蓋章封印', text: n => `封住 ${n} 顆頭（旁邊有消除就解開）`, amt: (p, s) => Math.round(3 + p * 3 + s * .25) },
+  junk: { name: '廢紙轟炸', text: n => `丟下 ${n} 團廢紙（旁邊有消除才清得掉）`, amt: (p, s) => Math.round(2 + p * 2 + s * .2) },
+  time: { name: '催稿', text: n => `時間 −${n} 秒`, amt: p => p < .9 ? 1 : p < 1.3 ? 2 : 3 },
+  heal: { name: '補血', text: n => `回復 ${n}% 血量`, amt: p => Math.round(3 + p * 3) },
+  swap: { name: '搞混', text: n => `把 ${n} 顆主角頭變成別人`, amt: (p, s) => Math.round(2 + p * 3 + s * .2) },
+  shield: { name: '防護罩', text: n => `${n} 秒內傷害只剩三成`, amt: p => Math.round(2 + p * 1.5) },
+};
+// hp：簡單難度的血量；gap：簡單難度以外的出招間隔（秒）；weak：弱點技能型別
+export const STAGES = [
+  { id: 1, mon: 'clock', name: '死線鬧鐘', color: '#ff6b6b', hp: 150, gap: 12, weak: '時間', atks: ['time'], line: '叮鈴鈴！截稿時間到了！' },
+  { id: 2, mon: 'octo', name: '開不完會章魚', color: '#b48cff', hp: 175, gap: 11.5, weak: '輔助', atks: ['seal'], line: '再開一個會就好…' },
+  { id: 3, mon: 'copier', name: '暴走影印機', color: '#7fc8c0', hp: 200, gap: 11, weak: '消除', atks: ['junk'], line: '卡紙卡紙卡紙！' },
+  { id: 4, mon: 'bug', name: '臭蟲大王', color: '#8fd16a', hp: 225, gap: 10.5, weak: '分數', atks: ['swap', 'seal'], line: '在我電腦上是好的啊～' },
+  { id: 5, mon: 'redo', name: '再改一版', color: '#f2f2f2', hp: 255, gap: 10, weak: '輔助', atks: ['junk', 'heal'], line: '還是用第一版好了。' },
+  { id: 6, mon: 'sheet', name: '報表巨人', color: '#4fbf7a', hp: 285, gap: 9.5, weak: '消除', atks: ['shield', 'junk'], line: '這格公式誰改的？' },
+  { id: 7, mon: 'ghost', name: '加班幽靈', color: '#9fd0ff', hp: 315, gap: 9, weak: '時間', atks: ['time', 'seal'], line: '今晚也不回家喔～' },
+  { id: 8, mon: 'dragon', name: '客訴火龍', color: '#ff9147', hp: 350, gap: 8.8, weak: '分數', atks: ['junk', 'swap', 'time'], line: '叫你們主管出來！' },
+  { id: 9, mon: 'kpi', name: 'KPI 魔像', color: '#ffc94d', hp: 390, gap: 8.5, weak: '資源', atks: ['shield', 'heal', 'seal'], line: '目標再往上調 20%。' },
+  { id: 10, mon: 'boss', name: '年終大魔王', color: '#8a5cd6', hp: 440, gap: 8, weak: '消除', atks: ['seal', 'junk', 'time', 'shield', 'heal'], line: '想領年終？先打倒我！' },
+];
+export const stageOf = id => STAGES.find(s => s.id === Number(id)) || STAGES[0];
+export const diffOf = id => DIFFS.find(d => d.id === id) || DIFFS[0];
+export const diffIndex = id => Math.max(0, DIFFS.findIndex(d => d.id === id));
+/** 這關這個難度的怪物數值 */
+export function monsterFor(stageId, diffId) {
+  const s = stageOf(stageId), d = diffOf(diffId);
+  return { ...s, diff: d.id, diffName: d.name, maxHp: Math.round(s.hp * d.hp), gap: +(s.gap * d.gap).toFixed(2), power: d.power, scoreMult: d.score,
+    acts: s.atks.map(k => ({ kind: k, n: ATTACKS[k].amt(d.power, s.id) })) };
+}
+export const linkDamage = n => n * (1 + 0.15 * Math.max(0, n - 3));
+export const SKILL_DAMAGE = 1.5;
+/** 第幾關通到哪個難度（0＝沒過、1＝簡單、2＝普通、3＝地獄） */
+export const stageCleared = (save, id) => Math.max(0, Math.min(3, Number(save.stages?.[id]) || 0));
+/** 能不能挑戰：簡單要先過前一關簡單；普通要先過這關簡單；地獄要先過這關普通 */
+export function stageOpen(save, id, diffId) {
+  const d = diffIndex(diffId);
+  if (d === 0) return Number(id) === 1 || stageCleared(save, Number(id) - 1) >= 1;
+  return stageCleared(save, id) >= d;
+}
+export const stageReward = (id, diffId) => diffOf(diffId).reward + (Number(id) - 1) * 50;
+/** 打倒怪物：記錄進度，第一次通過這個難度回傳獎勵遊戲幣（直接改 save） */
+export function winStage(save, id, diffId) {
+  const lv = diffIndex(diffId) + 1, had = stageCleared(save, id);
+  save.stages = { ...(save.stages || {}) };
+  if (lv <= had) return { first: false, coin: 0 };
+  save.stages[id] = lv; const coin = stageReward(id, diffId); save.coins += coin;
+  return { first: true, coin };
+}
+/** 第一個還沒打過的關卡（選關畫面預設選這個） */
+export function nextStage(save) {
+  for (const d of [0, 1, 2]) for (const s of STAGES) if (stageOpen(save, s.id, DIFFS[d].id) && stageCleared(save, s.id) <= d) return { stage: s.id, diff: DIFFS[d].id };
+  return { stage: STAGES[STAGES.length - 1].id, diff: 'hell' };
+}
+export function cleanStages(raw) {
+  const out = {}; if (!raw || typeof raw !== 'object') return out;
+  for (const s of STAGES) { const v = Math.floor(Number(raw[s.id])) || 0; if (v > 0) out[s.id] = Math.min(3, v); }
+  return out;
 }
