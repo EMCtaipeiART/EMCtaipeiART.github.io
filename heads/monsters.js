@@ -1,4 +1,4 @@
-// 頭頭是道：每關的怪物圖。優先用 heads/monsters/<id>.webp（之後可換成 Higgsfield 生成的絨毛玩偶怪），
+// 頭頭是道：每關的怪物圖。優先用 heads/monsters/<id>.webp（Higgsfield 生成的絨毛玩偶怪），
 // 沒有圖就用這裡的程式畫：胖圓身體、粗黑外框、縫線、刺繡眼睛，每隻有自己的配件。
 import { STAGES } from './logic.js';
 
@@ -139,5 +139,8 @@ export function monsterUrl(stageOrId) {
   return urls[st.mon] || (urls[st.mon] = draw(st));
 }
 // 有放圖檔的怪物 id 才去載（避免每次開頁面打 10 個 404）；放了 monsters/<id>.webp 就把 id 加進來
-const HAS_IMG = [];
-export const monstersReady = Promise.all(STAGES.filter(st => HAS_IMG.includes(st.mon)).map(async st => { const src = `./monsters/${st.mon}.webp?v=1`; if (await exists(src)) urls[st.mon] = src; }));
+// 2026-12-20 Machi 同意用 Higgsfield（GPT Image 2.6）生成 10 隻絨毛玩偶怪物，256px 透明底
+const HAS_IMG = ['clock', 'octo', 'copier', 'bug', 'redo', 'sheet', 'ghost', 'dragon', 'kpi', 'boss'];
+for (const id of HAS_IMG) urls[id] = `./monsters/${id}.webp?v=1`;
+// 圖載不到（離線、檔案不見）才退回程式畫的版本
+export const monstersReady = Promise.all(STAGES.filter(st => HAS_IMG.includes(st.mon)).map(async st => { if (!(await exists(urls[st.mon]))) delete urls[st.mon]; }));

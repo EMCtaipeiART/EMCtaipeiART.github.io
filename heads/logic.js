@@ -265,6 +265,7 @@ export const ATTACKS = {
   time: { name: '催稿', text: n => `時間 −${n} 秒`, amt: p => p < .9 ? 1 : p < 1.3 ? 2 : 3 },
   heal: { name: '補血', text: n => `回復 ${n}% 血量`, amt: p => Math.round(3 + p * 3) },
   swap: { name: '搞混', text: n => `把 ${n} 顆主角頭變成別人`, amt: (p, s) => Math.round(2 + p * 3 + s * .2) },
+  rush: { name: '橫衝直撞', text: () => '在盤面裡亂衝，把大頭撞得亂七八糟', amt: () => 0 },
   shield: { name: '防護罩', text: n => `${n} 秒內傷害只剩三成`, amt: p => Math.round(2 + p * 1.5) },
 };
 // hp：簡單難度的血量；gap：簡單難度以外的出招間隔（秒）；weak：弱點技能型別
@@ -289,10 +290,13 @@ export const diffIndex = id => Math.max(0, DIFFS.findIndex(d => d.id === id));
 export function monsterFor(stageId, diffId) {
   const s = stageOf(stageId), d = diffOf(diffId);
   return { ...s, diff: d.id, diffName: d.name, maxHp: Math.round(s.hp * d.hp), gap: +(s.gap * d.gap).toFixed(2), power: d.power, scoreMult: d.score,
-    acts: s.atks.map(k => ({ kind: k, n: ATTACKS[k].amt(d.power, s.id) })) };
+    acts: s.atks.map(k => ({ kind: k, n: ATTACKS[k].amt(d.power, s.id) })),
+    // 怪物在盤面裡走動的速度、橫衝直撞的速度（參考 Marvel Tsum Tsum：怪物在盤面裡移動、撞亂順序）
+    walk: Math.round(45 + 35 * d.power + s.id * 2), rushSpeed: Math.round(330 + 170 * d.power) };
 }
 export const linkDamage = n => n * (1 + 0.15 * Math.max(0, n - 3));
 export const SKILL_DAMAGE = 1.5;
+export const NEAR_BONUS = 1.5;   // 在怪物身邊消除（連線有頭碰到怪）傷害 ×1.5
 /** 第幾關通到哪個難度（0＝沒過、1＝簡單、2＝普通、3＝地獄） */
 export const stageCleared = (save, id) => Math.max(0, Math.min(3, Number(save.stages?.[id]) || 0));
 /** 能不能挑戰：簡單要先過前一關簡單；普通要先過這關簡單；地獄要先過這關普通 */
