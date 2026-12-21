@@ -63,7 +63,7 @@ test('信件標題：案件編號後面帶 ✨新專案／🔥急件，多筆合
   assert.equal(mailSubjectTags(urgent), '🔥急件｜');
   assert.equal(mailSubjectTags({ ...urgent, '新專案': 'v' }), '✨新專案 🔥急件｜');
   assert.equal(mailSubjectTags([normal, urgent]), '🔥急件｜');
-  assert.match(site, /subject:`\$\{reply\?'Re: ':''\}【\$\{id\}】\$\{reply\?'':mailSubjectTags\(row\)\}/, '回信維持原標題，不加標籤');
-  assert.match(site, /subject:`【\$\{ids\.join\('、'\)\}】\$\{mailSubjectTags\(sel\.map\(x=>x\.row\)\)\}/);
+  assert.match(site, /subject:`\$\{reply\?'Re: ':''\}【\$\{caseNo\(id\)\}】\$\{reply\?'':mailSubjectTags\(row\)\}/, '回信維持原標題，不加標籤');
+  assert.match(site, /subject:`【\$\{ids\.map\(caseNo\)\.join\('、'\)\}】\$\{mailSubjectTags\(sel\.map\(x=>x\.row\)\)\}/);
   assert.match(site, /const rowHeaders=r=>\(\{'新專案':r\.newProj\?'v':'',/);
 });

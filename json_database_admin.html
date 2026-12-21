@@ -627,7 +627,7 @@
         const pendingCount=items.filter(row=>!row['確認修正日']).length;
         return `<details class="mod-case" ${index<8?'open':''}>
           <summary>
-            <span class="mod-case-id">案件 ${esc(id)}</span>
+            <span class="mod-case-id">案件 ${esc(/^\d{8}$/.test(id)?'設計D'+id:id)}</span>
             ${caseInfoLineHtml(caseInfoByCase.get(id))}
             <span class="mod-case-meta">${items.length?`<b>${items.length}</b> 輪修改`:'尚無修改紀錄'}</span>
             ${pendingCount?`<span class="mod-case-status pending">${pendingCount} 輪待確認</span>`:(items.length?'<span class="mod-case-status confirmed">全部已確認</span>':'')}

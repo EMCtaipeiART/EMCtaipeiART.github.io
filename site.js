@@ -208,7 +208,7 @@
     /* 正在背景寄送的信（草稿物件）：寄完前同一件案件不能再開一封，避免重複寄出 */
     const outbox=new Set();
     const mailBusy=id=>[...outbox].some(d=>(d.ids||[d.id]).map(String).includes(String(id)));
-    function blockIfSending(id){if(!mailBusy(id))return false;toast(`案件 ${id} 的信還在寄送中，寄完再操作`);return true}
+    function blockIfSending(id){if(!mailBusy(id))return false;toast(`案件 ${caseNo(id)} 的信還在寄送中，寄完再操作`);return true}
     function paintSaveBadge(){
       let el=document.getElementById('bgSaveBadge');
       if(!el){if(!bgSaves)return;el=document.createElement('div');el.id='bgSaveBadge';el.className='bg-save';el.setAttribute('role','status');el.innerHTML='<span class="bg-save-spin" aria-hidden="true"></span><span class="bg-save-text"></span>';document.body.appendChild(el)}
@@ -745,6 +745,7 @@
     const statusOf=row=>ST[String(row['狀態']||'').trim()]||{label:String(row['狀態']||'未設定'),cls:'st-none'};
     function allRowsRaw(){const ids=new Set(state.rows.map(r=>String(r['案件編號'])));const local=[...state.localRows.values()].filter(r=>!ids.has(String(r['案件編號'])));const hide=new Set((state.delReq||[]).map(r=>String(r['案件編號'])));return [...local,...state.rows].filter(r=>!hide.has(String(r['案件編號'])))}
     function allRows(){return allRowsRaw().filter(r=>canViewCustomerCases(r['客戶別'])||ownerMatches(r))}
+    const caseNo=id=>/^\d{8}$/.test(String(id))?'設計D'+id:String(id);
     const idKey=row=>String(row['案件編號']||'');
     const byNewest=(a,b)=>idKey(b).localeCompare(idKey(a),'zh-Hant',{numeric:true});
     const STATUS_RANK=Object.fromEntries(['未開始','執行中','修改中','過稿中','已完成','暫停中'].map((k,i)=>[k,i]));
@@ -763,7 +764,7 @@
       else{state.sortKey='id';state.sortDir='desc'}
       rerenderList();
     }
-    function matches(row){const q=norm(state.query);if(!q)return true;return ['案件編號','客戶別','專案名稱','專案負責人','設計負責人'].some(k=>norm(row[k]).includes(q))}
+    function matches(row){const q=norm(state.query);if(!q)return true;return ['案件編號','客戶別','專案名稱','專案負責人','設計負責人'].some(k=>norm(k==='案件編號'?caseNo(row[k]||''):row[k]).includes(q))}
     function typeClass(row){const v=/影音/.test(String(row['設計種類']||row['設計類型']||'')),st=String(row['階段']||'').trim();return v?(st==='再製'?'ci-v-re':st==='新製'?'ci-video':'ci-video'):(st==='再製'?'ci-g-re':'')}
     function cdClass(s,status){if(['過稿中','已完成','暫停中'].includes(status)||s.remaining===null)return '';return s.remaining<0?'cd-late':s.remaining===0?'cd-today':s.remaining<=2?'cd-soon':'cd-ok'}
     const barStyle=p=>`width:${p}%;background-size:${p>0?(10000/p).toFixed(1):100}% 100%`;
@@ -809,8 +810,8 @@
       const s=schedule(row),st=statusOf(row),id=idKey(row),qty=String(row['數量']||'').trim(),status=String(row['狀態']||'').trim(),isDoing=['執行中','修改中'].includes(status);
       const late=s.late&&!['過稿中','已完成','暫停中'].includes(status);
       const canDrag=state.dragOn&&inColumn;
-      return `<div role="button" tabindex="0" class="card ${st.cls}"${canDrag?' draggable="true" data-dragok="1"':''} data-case="${esc(id)}" aria-label="${esc(id)} ${esc(row['專案名稱']||'')}，${esc(st.label)}">
-        <div class="card-top"><span class="id-pill">${esc(id)}</span><span class="card-meta client-pill" title="客戶別">${esc(row['客戶別']||'未填客戶別')}</span>${late?'<span class="chip late">逾期</span>':''}<span class="card-acts">${(status==='已完成'&&String(row['加權']||'').trim()!==''&&!Number.isNaN(+row['加權']))?`<span class="score-badge" title="此案件獲得的加權分數">+${esc(+row['加權'])}</span>`:''}${isDesignerSession()&&canListEditRow(row)?`<span class="lt-status card-status lt-edit ${st.cls}" data-edit="status" data-row-id="${esc(id)}" role="button" tabindex="0" title="點選切換狀態">${esc(st.label)}</span>`:`<span class="lt-status card-status ${st.cls}">${esc(st.label)}</span>`}</span></div>
+      return `<div role="button" tabindex="0" class="card ${st.cls}"${canDrag?' draggable="true" data-dragok="1"':''} data-case="${esc(id)}" aria-label="${esc(caseNo(id))} ${esc(row['專案名稱']||'')}，${esc(st.label)}">
+        <div class="card-top"><span class="id-pill">${esc(caseNo(id))}</span><span class="card-meta client-pill" title="客戶別">${esc(row['客戶別']||'未填客戶別')}</span>${late?'<span class="chip late">逾期</span>':''}<span class="card-acts">${(status==='已完成'&&String(row['加權']||'').trim()!==''&&!Number.isNaN(+row['加權']))?`<span class="score-badge" title="此案件獲得的加權分數">+${esc(+row['加權'])}</span>`:''}${isDesignerSession()&&canListEditRow(row)?`<span class="lt-status card-status lt-edit ${st.cls}" data-edit="status" data-row-id="${esc(id)}" role="button" tabindex="0" title="點選切換狀態">${esc(st.label)}</span>`:`<span class="lt-status card-status ${st.cls}">${esc(st.label)}</span>`}</span></div>
         <h3 class="card-title">${projTagsHtml(row)}${esc(row['專案名稱']||'未填專案名稱')}</h3>
         <div class="card-info"><span class="ci-type ${typeClass(row)}">${esc([row['設計種類']||row['設計類型'],row['階段']].filter(Boolean).join('／')||'未填種類')}</span><span class="ci-date">${esc(shortRange(row))}</span>${revDueHtml(row,'ci-rev')}${dueTimeOf(row)?`<span class="ci-due" title="需在這個時間前收到稿件">${esc(dueLabel(row))}</span>`:''}${String(row['項目細節']||'').split(/\s*[,，、]\s*/).filter(Boolean).map(d=>`<span class="ci-detail">${esc(detailChipText(row,d))}</span>`).join('')}</div>
         ${isDoing&&!inColumn?`<div class="progress${s.late?' is-late':''}"><div class="progress-label"><span>進度</span><span>${s.percent}%</span></div><div class="progress-track"><span style="${barStyle(s.percent)}"></span></div></div>`:''}
@@ -835,7 +836,7 @@
     function hasPendingMod(r){return (state.mods.get(idKey(r))||[]).some(m=>(+m['修改次數']||0)>0&&!String(m['確認修正日']||'').trim())}
     function revisionPill(r,ed){const n=revisionCount(r),id=esc(idKey(r)),pend=n>0&&hasPendingMod(r)?' revision-pending':'';if(n<0)return ed?`<button type="button" class="lt-rev-add" data-rev-open="${id}" title="新增修改紀錄" aria-label="新增修改紀錄">+</button>`:'<span class="lt-dash">-</span>';const label=n===0?'初稿':`${n<=10?NUM_ZH[n]:n}修`;return ed?`<button type="button" class="lt-rev${n===0?' is-draft':''}${pend} lt-edit" data-rev-open="${id}" title="${pend?'有尚未確認的修改需求，':''}查看／新增修改紀錄">${label}</button>`:`<button type="button" class="lt-rev${n===0?' is-draft':''}${pend} lt-edit" data-rev-open="${id}" title="${pend?'有尚未確認的修改需求，':''}查看修改紀錄">${label}</button>`}
     const COL_DEFS=[
-      {key:'id',label:'案件編號',cell:r=>`<td class="lt-id lt-link" data-case="${esc(idKey(r))}" tabindex="0">${esc(idKey(r))}</td>`},
+      {key:'id',label:'案件編號',cell:r=>`<td class="lt-id lt-link" data-case="${esc(idKey(r))}" tabindex="0">${esc(caseNo(idKey(r)))}</td>`},
       {key:'month',label:'月份',cell:r=>`<td>${esc(r['月份']||monthKey(r))}</td>`},
       {key:'client',label:'客戶別',cell:r=>`<td class="lt-link" data-case="${esc(idKey(r))}" tabindex="0">${esc(r['客戶別'])}</td>`},
       {key:'project',label:'專案名稱',cell:r=>`<td class="l lt-link" data-case="${esc(idKey(r))}" tabindex="0" title="${esc(r['專案名稱'])}"><span class="lt-proj">${projTagsHtml(r)}${esc(r['專案名稱'])}</span>${dueTimeOf(r)?`<span class="ci-due lt-due-inline" title="需在這個時間前收到稿件">${esc(dueLabel(r))}</span>`:''}</td>`},
@@ -896,9 +897,9 @@
       const icon=r=>{const st=String(r['狀態']||'').trim();if(!['未開始','執行中'].includes(st))return '';const s=parseDay(r['開始日期']),e=parseDay(r['結束日期']);if(Number.isNaN(s)||Number.isNaN(e))return '';const dur=Math.max(1,Math.round((e-s)/D)+1),left=Math.round((e-today)/D);return dur<=3?'🔥 ':left===1?'⚠️ ':''};
       const body=items.map((x,i)=>{
         const cls=i%2?'even':'odd',r=x.r,id=idKey(r);
-        if(!x.ok)return `<div class="tl-row ${cls}" title="${esc(id)}"></div>`;
+        if(!x.ok)return `<div class="tl-row ${cls}" title="${esc(caseNo(id))}"></div>`;
         const a=Math.max(0,Math.round((x.s-min)/D)),b=Math.max(a,Math.round((x.e-min)/D)),label=`${icon(r)}${r['專案名稱']||''}`;
-        return `<div class="tl-row ${cls}" title="${esc(id)} ${esc(r['客戶別']||'')} ${esc(label)}"><div class="tl-bar ${statusOf(r).cls}" data-case="${esc(id)}" role="button" tabindex="0" style="left:${pc(a)}%;width:${Math.max(pc(1),pc(b-a+1))}%"><span class="tl-name">${esc(label)}</span></div></div>`;
+        return `<div class="tl-row ${cls}" title="${esc(caseNo(id))} ${esc(r['客戶別']||'')} ${esc(label)}"><div class="tl-bar ${statusOf(r).cls}" data-case="${esc(id)}" role="button" tabindex="0" style="left:${pc(a)}%;width:${Math.max(pc(1),pc(b-a+1))}%"><span class="tl-name">${esc(label)}</span></div></div>`;
       }).join('');
       return `<div class="tl-panel" id="tlPanel"><div class="tl-scroll" id="tlScroll" data-today="${todayIn?todayIdx:-1}"><div class="tl-inner" style="width:${total}px;--day:${TL_DAY_W}px"><div class="tl-bands">${bands}</div><div class="tl-scale">${labels}</div>${body}</div></div></div>`;
     }
@@ -978,7 +979,7 @@
       const row=allRows().find(r=>idKey(r)===id);if(!row)return;
       const old=Object.fromEntries(Object.keys(local).map(k=>[k,row[k]]));
       applyLocalEdit(id,local);refreshView();
-      try{await api('update',{id,row:{id,...payload},forceHeaders:headers,writeHeaders:headers});toast(`案件 ${id} 已更新`)}
+      try{await api('update',{id,row:{id,...payload},forceHeaders:headers,writeHeaders:headers});toast(`案件 ${caseNo(id)} 已更新`)}
       catch(err){applyLocalEdit(id,old);state.edits.delete(id);refreshView();toast(/TOKEN|過期|請先登入/.test(`${err.reason||''}${err.message}`)?'登入已過期，請重新登入後再操作':`更新失敗，已還原：${err.message}`,true)}
     }
     /* 列表中的膠囊直接編輯（設計師） */
@@ -1141,7 +1142,7 @@
       slice.forEach((it,k)=>{
         const col=cols.reduce((a,b)=>b.offsetHeight<a.offsetHeight?b:a,cols[0]),idx=state.wallShown+k;
         const fig=document.createElement('figure');fig.className='wall-item';fig.dataset.wall=String(idx);fig.tabIndex=0;fig.setAttribute('role','button');
-        fig.innerHTML='<img loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="'+esc(it.name)+'" src="'+esc(it.thumb)+'"><figcaption><b>'+esc(it.id)+'</b><span>'+esc((it.row['客戶別']||'')+' '+(it.row['專案名稱']||''))+'</span></figcaption>';
+        fig.innerHTML='<img loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="'+esc(it.name)+'" src="'+esc(it.thumb)+'"><figcaption><b>'+esc(caseNo(it.id))+'</b><span>'+esc((it.row['客戶別']||'')+' '+(it.row['專案名稱']||''))+'</span></figcaption>';
         const img=fig.querySelector('img');img.addEventListener('load',()=>fig.classList.add('is-in'));img.addEventListener('error',()=>fig.remove());
         col.appendChild(fig);
       });
@@ -1161,7 +1162,7 @@
       const r=it.row,st=statusOf(r),kv=(k,v)=>v?'<div class="wm-kv"><span>'+k+'</span><b>'+v+'</b></div>':'';
       const roundLabel=it.round===0?'初稿':(it.round<=10?NUM_ZH[it.round]:it.round)+'修';
       m.innerHTML='<div class="wm-bg" data-wall-close></div><div class="wm-card" role="dialog" aria-modal="true"><button type="button" class="wm-x" data-wall-close aria-label="關閉">×</button><div class="wm-img"><button type="button" class="wm-nav wm-prev" data-wall-step="-1" aria-label="上一張">‹</button><img referrerpolicy="no-referrer" alt="'+esc(it.name)+'" src="'+esc(it.full)+'"><button type="button" class="wm-nav wm-next" data-wall-step="1" aria-label="下一張">›</button></div><div class="wm-info"><h3>'+esc((r['客戶別']||'')+'｜'+(r['專案名稱']||''))+'</h3>'
-        +kv('案件編號',esc(it.id))+kv('狀態','<span class="lt-status '+st.cls+'">'+esc(st.label)+'</span>')+kv('設計種類／階段',esc([r['設計種類']||r['設計類型'],r['階段']].filter(Boolean).join('／')))+kv('設計負責人',esc(r['設計負責人']||''))+kv('專案負責人',esc(r['專案負責人']||''))+kv('版次',esc(roundLabel))+kv('數量',esc(r['數量']||''))+kv('開始～結束',esc([r['開始日期'],r['結束日期']].filter(Boolean).join(' ～ ')))+kv('備份日期',esc(it.date))+kv('檔名',esc(it.name))
+        +kv('案件編號',esc(caseNo(it.id)))+kv('狀態','<span class="lt-status '+st.cls+'">'+esc(st.label)+'</span>')+kv('設計種類／階段',esc([r['設計種類']||r['設計類型'],r['階段']].filter(Boolean).join('／')))+kv('設計負責人',esc(r['設計負責人']||''))+kv('專案負責人',esc(r['專案負責人']||''))+kv('版次',esc(roundLabel))+kv('數量',esc(r['數量']||''))+kv('開始～結束',esc([r['開始日期'],r['結束日期']].filter(Boolean).join(' ～ ')))+kv('備份日期',esc(it.date))+kv('檔名',esc(it.name))
         +'<div class="wm-acts">'+((!it.hist&&(canViewCustomerCases(r['客戶別'])||ownerMatches(r)))?'<button type="button" class="btn primary" data-wall-case="'+esc(it.id)+'">查看案件</button>':'')+'<a class="btn" href="'+esc(it.full)+'" target="_blank" rel="noopener noreferrer">開啟原圖</a></div></div></div>';
       m.hidden=false;document.body.classList.add('wall-lock');
     }
@@ -1742,7 +1743,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       const old={'狀態':row['狀態'],'項目細節':row['項目細節'],'項目數量':row['項目數量']};
       const local={'狀態':status};if(details!==undefined){local['項目細節']=details;local['項目數量']=detailQty||''}
       applyLocalEdit(id,local);refreshView();
-      try{await api('update',{id,row:payload,forceHeaders:headers,writeHeaders:headers});toast(`案件 ${id} 已改為「${ST[status]?.label||status}」`)}
+      try{await api('update',{id,row:payload,forceHeaders:headers,writeHeaders:headers});toast(`案件 ${caseNo(id)} 已改為「${ST[status]?.label||status}」`)}
       catch(err){applyLocalEdit(id,old);state.edits.delete(id);refreshView();toast(/TOKEN|過期|請先登入/.test(`${err.reason||''}${err.message}`)?'登入已過期，請重新登入後再操作':`狀態更新失敗，已還原：${err.message}`,true)}
     }
     function moveCase(id,status){
@@ -1811,7 +1812,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       const crossRound=src.size===1?[...src][0]:0;
       state.mvCtx={id,crossRound};
       $('drTitle').textContent=`移動 ${items.length} 張設計圖到`;$('drSub').textContent='只會改變這幾張圖在修改紀錄裡屬於哪一輪，Google Drive 上的原始檔案不會被搬動或刪除。';
-      $('drBody').innerHTML=`<div class="option-list reply-list">${opts||'<div class="empty">這個案件目前沒有其他修改輪次</div>'}</div><h4 class="mv-h">移到其他案件（${esc(roundLabel(crossRound))}）</h4><div class="mv-row"><input class="input" id="mvCase" inputmode="numeric" placeholder="輸入案件編號，例如 26090185"><button type="button" class="btn primary" data-mv-case>移動</button></div>`;
+      $('drBody').innerHTML=`<div class="option-list reply-list">${opts||'<div class="empty">這個案件目前沒有其他修改輪次</div>'}</div><h4 class="mv-h">移到其他案件（${esc(roundLabel(crossRound))}）</h4><div class="mv-row"><input class="input" id="mvCase" placeholder="輸入案件編號，例如 26090185"><button type="button" class="btn primary" data-mv-case>移動</button></div>`;
       state.drChoice=null;$('drModal').hidden=false;
     }
     async function moveSelectedImages(toRound,toCaseId=''){
@@ -1860,7 +1861,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         const count=Number(data.count)||((state.mods.get(id)||[]).reduce((n,m)=>Math.max(n,+m['修改次數']||0),0)+1);
         if(!data.deduplicated){const list=state.mods.get(id)||[];list.push({'案件編號':id,'修改次數':String(count),'修改日期':date,'修改內容':content,'修改人':data.record?.['修改人']||modifier});state.mods.set(id,list);applyLocalEdit(id,{'修改次數':String(count)})}
         if(data.statusChanged&&data.status)applyLocalEdit(id,{'狀態':data.status});
-        modDrafts.delete(id);if(state.modId===id)closeModModal();refreshView();toast(`已新增 ${id} 第 ${count} 輪修改紀錄`);
+        modDrafts.delete(id);if(state.modId===id)closeModModal();refreshView();toast(`已新增 ${caseNo(id)} 第 ${count} 輪修改紀錄`);
       }catch(err){modDrafts.set(id,{date,content});toast(/TOKEN|過期|請先登入/.test(`${err.reason||''}${err.message}`)?'登入已過期，請重新登入後再操作':`新增失敗：${err.message}`,true)}
       btn.disabled=false;btn.textContent='新增修改紀錄';
     }
@@ -2046,9 +2047,9 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         const created=(items.length>1?data.rows:[data.row]).filter(Boolean);
         if(!created.length||created.some(r=>!/^\d{8}$/.test(String(r.id||''))))throw new Error('寫入完成但沒有取得案件編號，請重新整理確認');
         const drafts=created.map((r,i)=>{const id=String(r.id),item=items[i]||items[0],header={...rowHeaders(item),'案件編號':id,'狀態':'未開始','填單時間':ymd(taipeiToday())};state.localRows.set(id,header);return {id,row:header}});
-        toast(`已新增 ${drafts.length} 筆案件：${drafts.map(d=>d.id).join('、')}`);try{loadDatabase(true,true)}catch(e){}
+        toast(`已新增 ${drafts.length} 筆案件：${drafts.map(d=>caseNo(d.id)).join('、')}`);try{loadDatabase(true,true)}catch(e){}
         if(!stayed()){
-          if(state.view==='mail'||state.view==='form'||!await emcUI.confirm(`案件 ${drafts.map(d=>d.id).join('、')} 已建立。要現在撰寫信件嗎？`,{okText:'撰寫信件',cancelText:'稍後再寄'}))return;
+          if(state.view==='mail'||state.view==='form'||!await emcUI.confirm(`案件 ${drafts.map(d=>caseNo(d.id)).join('、')} 已建立。要現在撰寫信件嗎？`,{okText:'撰寫信件',cancelText:'稍後再寄'}))return;
         }
         startMail(drafts,{schedule:Boolean(opts.schedule)});
       }catch(err){
@@ -2121,7 +2122,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       const row=allRows().find(r=>idKey(r)===id);if(!row)return;
       if(!loggedIn()){toast('請先登入後再寄信',true);startLogin();return}
       if(blockIfSending(id))return;
-      const d={id,row,to:recipientFor(row['設計負責人']),cc:ccFor(row['客戶別'],row['設計負責人']).join(', '),subject:`${reply?'Re: ':''}【${id}】${reply?'':mailSubjectTags(row)}${row['客戶別']}_${row['專案名稱']}`,body:reply?'<br>':mailBodyHtml(row),sent:false,reply:Boolean(reply),existing:true};
+      const d={id,row,to:recipientFor(row['設計負責人']),cc:ccFor(row['客戶別'],row['設計負責人']).join(', '),subject:`${reply?'Re: ':''}【${caseNo(id)}】${reply?'':mailSubjectTags(row)}${row['客戶別']}_${row['專案名稱']}`,body:reply?'<br>':mailBodyHtml(row),sent:false,reply:Boolean(reply),existing:true};
       state.mail={drafts:[d],index:0,sending:false,sentCount:0,gmailChecked:false,candidates:reply?[]:mergeCandidates(row)};state.form=null;show('mail');loadGmailContext();
     }
     /** 同一個客戶別、同一位設計師、還沒寄過需求信的其他案件：開新案件時沒有馬上寄信的，現在可以在編輯器裡勾選併成一封。 */
@@ -2130,7 +2131,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       return allRows().filter(r=>idKey(r)!==id&&norm(r['客戶別'])===client&&norm(r['設計負責人'])===designer&&!String(r['Gmail信件串ID']||'').trim()&&!['已完成','暫停中','已取消'].includes(String(r['狀態']||'').trim())&&canMailRow(r))
         .sort((a,b)=>idKey(a).localeCompare(idKey(b))).slice(0,30);
     }
-    function mailDraftFor(row){const id=idKey(row);return {id,row,to:recipientFor(row['設計負責人']),cc:ccFor(row['客戶別'],row['設計負責人']).join(', '),subject:`【${id}】${mailSubjectTags(row)}${row['客戶別']}_${row['專案名稱']}`,body:mailBodyHtml(row),sent:false,reply:false,existing:true}}
+    function mailDraftFor(row){const id=idKey(row);return {id,row,to:recipientFor(row['設計負責人']),cc:ccFor(row['客戶別'],row['設計負責人']).join(', '),subject:`【${caseNo(id)}】${mailSubjectTags(row)}${row['客戶別']}_${row['專案名稱']}`,body:mailBodyHtml(row),sent:false,reply:false,existing:true}}
     function mergeExtra(){
       saveMailDraft();const m=state.mail,picks=[...document.querySelectorAll('[data-merge-extra]:checked')].map(i=>i.dataset.mergeExtra);
       if(!picks.length){toast('請勾選要一起寄出的案件',true);return}
@@ -2143,24 +2144,24 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     async function deleteCase(id){
       const row=allRows().find(r=>idKey(r)===id);if(!row)return;
       const final=isAdminUser();
-      if(!await emcUI.confirm(final?`確定刪除案件 ${id}？\n\n此動作無法復原（包含這個案件的修改紀錄）。`:`確定刪除案件 ${id}？`,{danger:true,okText:'刪除'}))return;if(!allRows().includes(row)||isAdminUser()!==final)return;
+      if(!await emcUI.confirm(final?`確定刪除案件 ${caseNo(id)}？\n\n此動作無法復原（包含這個案件的修改紀錄）。`:`確定刪除案件 ${caseNo(id)}？`,{danger:true,okText:'刪除'}))return;if(!allRows().includes(row)||isAdminUser()!==final)return;
       if(final){
         const idx=state.rows.indexOf(row),local=state.localRows.get(id);
         if(idx>=0)state.rows.splice(idx,1);state.localRows.delete(id);refreshView();
-        try{await api('delete',{id});toast(`案件 ${id} 已刪除`)}
+        try{await api('delete',{id});toast(`案件 ${caseNo(id)} 已刪除`)}
         catch(err){if(idx>=0)state.rows.splice(Math.min(idx,state.rows.length),0,row);if(local)state.localRows.set(id,local);refreshView();toast(/TOKEN|過期|請先登入/.test(`${err.reason||''}${err.message}`)?'登入已過期，請重新登入後再操作':`刪除失敗，已還原：${err.message}`,true)}
         return;
       }
       state.delReq=state.delReq||[];const req={'案件編號':id,'申請人帳號':selfAccount(),'申請人':session().name||session().user||'','申請時間':new Date().toISOString(),'案件摘要':`${row['客戶別']||''}_${row['專案名稱']||''}｜${row['設計負責人']||''}｜${row['狀態']||''}`};
       state.delReq.push(req);refreshView();
-      try{const res=await api('delete',{id});if(res&&res.pending===false)state.delReq=state.delReq.filter(r=>r!==req);toast(`案件 ${id} 已刪除`)}
+      try{const res=await api('delete',{id});if(res&&res.pending===false)state.delReq=state.delReq.filter(r=>r!==req);toast(`案件 ${caseNo(id)} 已刪除`)}
       catch(err){state.delReq=state.delReq.filter(r=>r!==req);refreshView();toast(/TOKEN|過期|請先登入/.test(`${err.reason||''}${err.message}`)?'登入已過期，請重新登入後再操作':`刪除失敗：${err.message}`,true)}
     }
     /* 管理者在「進度」頁審核待刪除的案件：勾選後「確定刪除」直接刪除，或「還原」讓案件重新顯示 */
     const delReviewCount=()=>(isAdminUser()||isMachiUser())?(state.delReq||[]).length:0;
     function delReviewHtml(){
       if(!(isAdminUser()||isMachiUser())||!(state.delReq||[]).length)return '';
-      const items=state.delReq.map(r=>{const id=esc(String(r['案件編號']));return `<label class="del-item"><input type="checkbox" data-del-check value="${id}"><span class="del-main"><b>${id}</b> ${esc(r['案件摘要']||'')}</span><span class="del-meta">${esc(r['申請人']||r['申請人帳號']||'')}・${esc(String(r['申請時間']||'').slice(0,16).replace('T',' '))}</span></label>`}).join('');
+      const items=state.delReq.map(r=>{const id=esc(String(r['案件編號']));return `<label class="del-item"><input type="checkbox" data-del-check value="${id}"><span class="del-main"><b>${caseNo(id)}</b> ${esc(r['案件摘要']||'')}</span><span class="del-meta">${esc(r['申請人']||r['申請人帳號']||'')}・${esc(String(r['申請時間']||'').slice(0,16).replace('T',' '))}</span></label>`}).join('');
       return `<section class="del-review" id="delReview"><div class="del-head"><h3>待刪除審核（${state.delReq.length}）</h3><p>這些案件已被申請刪除，目前先隱藏中。勾選後可以確定刪除（無法復原），或還原。</p></div><div class="del-list">${items}</div><div class="form-actions"><button type="button" class="btn danger" data-del-confirm>確定刪除</button><button type="button" class="btn" data-del-restore>還原</button></div></section>`;
     }
     async function delReviewRun(kind){
@@ -2212,7 +2213,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('[data-due-chip]');if(c&&state.view==='mail')dueSet(c.dataset.dueChip)});
     document.addEventListener('input',e=>{if(e.target&&e.target.id==='mModDate'&&state.view==='mail')dueSet(e.target.value)});
     function startMail(drafts,{schedule=false}={}){
-      state.mail={drafts:drafts.map(d=>({scheduleOpen:schedule,id:d.id,row:d.row,to:recipientFor(d.row['設計負責人']),cc:ccFor(d.row['客戶別'],d.row['設計負責人']).join(', '),subject:`【${d.id}】${mailSubjectTags(d.row)}${d.row['客戶別']}_${d.row['專案名稱']}`,body:mailBodyHtml(d.row),sent:false})),index:0,sending:false,sentCount:0,gmailChecked:false};
+      state.mail={drafts:drafts.map(d=>({scheduleOpen:schedule,id:d.id,row:d.row,to:recipientFor(d.row['設計負責人']),cc:ccFor(d.row['客戶別'],d.row['設計負責人']).join(', '),subject:`【${caseNo(d.id)}】${mailSubjectTags(d.row)}${d.row['客戶別']}_${d.row['專案名稱']}`,body:mailBodyHtml(d.row),sent:false})),index:0,sending:false,sentCount:0,gmailChecked:false};
       state.form=null;show('mail');loadGmailContext();
     }
     async function loadGmailContext(){
@@ -2644,7 +2645,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       const unsentImgs=Array.isArray(opts&&opts.unsentImgs)?opts.unsentImgs:[];
       const dr=mode==='designer'?{round:opts.round,skip:Boolean(opts.skip),folders:opts.folders||[],fileFolders:{},later:Boolean(opts.later),unsentImgs,pending:!opts.later&&!unsentImgs.length,baseUrls:new Set(((state.mods.get(id)||[]).find(x=>(+x['修改次數']||0)===opts.round)?imageList((state.mods.get(id)||[]).find(x=>(+x['修改次數']||0)===opts.round)):[]).map(i=>i.url))}:null;
       const tplT=st2.templates[st2.tplDefault],tplBody=nm=>tplT?tplT.html.replace(/\{收件人名\}/g,esc(nm)).replace(/\{項目細節\}/g,esc(String(row['項目細節']||'').split(/\s*[,，、]\s*/).filter(x=>x&&x!=='急件'&&x!=='急急件').join('、'))):'',body=mode==='modification'?(tplBody(greetingName(row['設計負責人']))||'Hi '+esc(greetingName(row['設計負責人']))+',<br><br>'):mode==='designer'?designerReplyBody(row,dr):(tplBody(greetingName(row['專案負責人']))||'<br>');
-      const d={id,row,to:'',cc:'',subject:'Re: 【'+id+'】'+row['客戶別']+'_'+row['專案名稱'],body,sent:false,reply:true,mode,existing:true,dr};
+      const d={id,row,to:'',cc:'',subject:'Re: 【'+caseNo(id)+'】'+row['客戶別']+'_'+row['專案名稱'],body,sent:false,reply:true,mode,existing:true,dr};
       state.mail={drafts:[d],index:0,sending:false,sentCount:0,gmailChecked:false};state.form=null;if(dr)drLive.set(`${id}|${dr.round}`,d);show('mail');loadGmailContext();loadThread(id,true);
     }
     /* ---------- 已排程的信件：找回、編輯、取消 ---------- */
@@ -2667,7 +2668,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     function renderSchedPage(){
       const stage=$('stage'),id=sched.caseId,items=schedFor(id),row=allRows().find(r=>idKey(r)===id);
       const list=(sched.loading&&!sched.loaded)?'<div class="notice">讀取中…</div>':items.length?`<div class="sched-list">${items.map(i=>`<div class="sched-item"><div class="sched-main"><b>${esc(schedTime(i.scheduledAt))}</b> 寄出　<span class="sched-kind">${i.kind==='reply'?'回覆信':'發信'}</span><div class="sched-sub">收件人：${esc(i.to)}${i.subject?`<br>主旨：${esc(i.subject)}`:''}${i.requestedBy?`<br>排程人：${esc(i.requestedBy)}`:''}</div></div><div class="sched-acts"><button type="button" class="btn primary" data-sched="edit" data-sid="${esc(i.id)}">編輯</button><button type="button" class="btn" data-sched="cancel" data-sid="${esc(i.id)}">取消排程</button></div></div>`).join('')}</div>`:'<div class="notice">這個案件目前沒有待寄出的排程信件。</div>';
-      stage.innerHTML=`<div class="page"><div class="page-top"><div><h2 class="page-title">已排程的信件</h2><p class="page-sub">案件 ${esc(id)}${row?`・${esc(row['客戶別']||'')}_${esc(row['專案名稱']||'')}`:''}。時間到系統會自動寄出；寄出前都可以編輯或取消。</p></div></div>${list}<div class="form-actions"><button type="button" class="btn" data-sched="back">回案件列表</button></div></div>`;
+      stage.innerHTML=`<div class="page"><div class="page-top"><div><h2 class="page-title">已排程的信件</h2><p class="page-sub">案件 ${esc(caseNo(id))}${row?`・${esc(row['客戶別']||'')}_${esc(row['專案名稱']||'')}`:''}。時間到系統會自動寄出；寄出前都可以編輯或取消。</p></div></div>${list}<div class="form-actions"><button type="button" class="btn" data-sched="back">回案件列表</button></div></div>`;
     }
     async function cancelSched(sid){
       if([...outbox].some(d=>d.editSchedId===String(sid))){toast('這封排程的修改還在儲存中，存完再操作');return}
@@ -2686,7 +2687,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         box.querySelectorAll('img').forEach(img=>{const m=/^cid:(.+)$/.exec(img.getAttribute('src')||''),im=m&&images[m[1]];if(!im)return;img.dataset.gmailInlineImageId=im.contentId;img.src=`data:${im.mimeType};base64,${im.base64}`});
         const sig=String(item.signatureHtml||'').trim();
         if(sig)box.insertAdjacentHTML('beforeend',`<div class="v5-sig">${sig}</div>`);
-        const d={id,row,to:item.to||'',cc:item.cc||'',subject:reply?`Re: 【${id}】${row['客戶別']}_${row['專案名稱']}`:(item.subject||''),body:box.innerHTML,images,
+        const d={id,row,to:item.to||'',cc:item.cc||'',subject:reply?`Re: 【${caseNo(id)}】${row['客戶別']}_${row['專案名稱']}`:(item.subject||''),body:box.innerHTML,images,
           attachments:(item.attachments||[]).map(a=>({fileName:a.fileName,mimeType:a.mimeType,base64:a.base64,size:Math.floor(String(a.base64||'').length*3/4)})),
           sigInserted:Boolean(sig),sent:false,reply,mode:'general',existing:true,scheduleOpen:true,scheduledAt:schedLocalInput(item.scheduledAt),editSchedId:String(sid)};
         state.mail={drafts:[d],index:0,sending:false,sentCount:0,gmailChecked:false};state.form=null;show('mail');loadGmailContext();if(reply)loadThread(id,true);
@@ -2742,8 +2743,8 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       try{
         const data=await api('bindExistingThread',{caseId:id,...payload});
         applyLocalEdit(id,{'Gmail信件串ID':data.threadId||payload.threadId||'bound'});
-        if(bind.id===id)closeBindModal();refreshView();toast(`${id} 已成功串接既有信件串，現在可以直接回信了`);
-      }catch(err){toast(`${id} 串接失敗：${err.message}`,true)}
+        if(bind.id===id)closeBindModal();refreshView();toast(`${caseNo(id)} 已成功串接既有信件串，現在可以直接回信了`);
+      }catch(err){toast(`${caseNo(id)} 串接失敗：${err.message}`,true)}
       finally{binding.delete(id)}
     }
     document.addEventListener('click',e=>{
@@ -3095,12 +3096,12 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       const canMerge=total>1&&m.drafts.every(x=>!x.reply)&&m.drafts.some(x=>!x.sent&&!x.ids);
       const mergedAny=m.drafts.some(x=>x.ids);
       const cand=(m.candidates||[]),extraPanel=cand.length&&!d.reply&&!d.ids&&!d.sent?`<details class="merge-panel" open><summary>合併其他還沒寄信的案件（${cand.length}）</summary><p>同一個客戶別、同一位設計師、還沒寄過需求信的案件；勾選後會和這封信併成一封寄出，專案名稱併在一起、數量加總。</p>${cand.map(r=>`<label class="merge-row"><input type="checkbox" data-merge-extra="${esc(idKey(r))}">${esc(idKey(r))}｜${esc(r['專案名稱']||'')}（數量 ${esc(r['數量']||'')}）</label>`).join('')}<div class="merge-actions"><button type="button" class="btn" data-mail="merge-extra">合併勾選的案件</button></div></details>`:'';
-      const mergePanel=extraPanel+((canMerge||mergedAny)?`<details class="merge-panel"><summary>合併信件</summary><p>同一個專案被拆成多筆案件時，勾選要打包成一封寄出的案件；專案名稱會併在一起、數量加總。</p>${m.drafts.filter(x=>!x.sent&&!x.ids&&!x.reply).map(x=>`<label class="merge-row"><input type="checkbox" data-merge="${esc(x.id)}">${esc(x.id)}｜${esc(x.row['專案名稱']||'')}（數量 ${esc(x.row['數量']||'')}）</label>`).join('')}<div class="merge-actions"><button type="button" class="btn" data-mail="merge">合併勾選的案件</button>${mergedAny?'<button type="button" class="btn" data-mail="unmerge">取消合併</button>':''}</div></details>`:'');
+      const mergePanel=extraPanel+((canMerge||mergedAny)?`<details class="merge-panel"><summary>合併信件</summary><p>同一個專案被拆成多筆案件時，勾選要打包成一封寄出的案件；專案名稱會併在一起、數量加總。</p>${m.drafts.filter(x=>!x.sent&&!x.ids&&!x.reply).map(x=>`<label class="merge-row"><input type="checkbox" data-merge="${esc(x.id)}">${esc(caseNo(x.id))}｜${esc(x.row['專案名稱']||'')}（數量 ${esc(x.row['數量']||'')}）</label>`).join('')}<div class="merge-actions"><button type="button" class="btn" data-mail="merge">合併勾選的案件</button>${mergedAny?'<button type="button" class="btn" data-mail="unmerge">取消合併</button>':''}</div></details>`:'');
       const tb=(cmd,title,label,extra='')=>`<button type="button" class="tool${extra}" data-rc="${cmd}" title="${title}" aria-label="${title}">${label}</button>`;
       const sigShown=!d.sigInserted&&state.signature;
       const nowMin=mailMinLocal();
       stage.innerHTML=`<div class="page">
-        <div class="page-top"><div><h2 class="page-title">撰寫需求信件</h2><p class="page-sub">${d.reply?`${d.mode==='modification'?'填寫修改需求信':d.mode==='designer'?'設計師回覆信':'一般回信'}：回覆案件 ${esc(d.id)} 的 Gmail 信件串。${d.mode==='modification'?'寄出後內容會自動記錄進「修改紀錄」。':''}`:d.ids?`合併 ${d.ids.length} 筆案件（${esc(d.ids.join('、'))}）為一封信。`:d.existing?`案件 ${esc(d.id)}：確認收件人與內容後寄出。`:`案件 ${esc(d.id)} 已建立。確認收件人與內容後寄出，會回到案件列表。`}</p></div></div>
+        <div class="page-top"><div><h2 class="page-title">撰寫需求信件</h2><p class="page-sub">${d.reply?`${d.mode==='modification'?'填寫修改需求信':d.mode==='designer'?'設計師回覆信':'一般回信'}：回覆案件 ${esc(caseNo(d.id))} 的 Gmail 信件串。${d.mode==='modification'?'寄出後內容會自動記錄進「修改紀錄」。':''}`:d.ids?`合併 ${d.ids.length} 筆案件（${esc(d.ids.map(caseNo).join('、'))}）為一封信。`:d.existing?`案件 ${esc(caseNo(d.id))}：確認收件人與內容後寄出。`:`案件 ${esc(caseNo(d.id))} 已建立。確認收件人與內容後寄出，會回到案件列表。`}</p></div></div>
         ${d.editSchedId?`<div class="notice">正在編輯「已排程」的信件（原本會在 ${esc(d.scheduledAt.replace('T',' '))} 寄出）。改好後按「儲存排程修改」才會更新；按「放棄修改」不會動到原本的排程。</div>`:(!d.sent&&schedFor(d.id).length?`<div class="notice">這個案件已有 ${schedFor(d.id).length} 封排程中的信件（時間到會自動寄出）。<button type="button" class="btn" data-mail="sched-open" style="margin-left:6px">查看／編輯／取消</button>（目前這封還沒寄的內容不會保留）</div>`:'')}
         ${gmailNotice}
         ${d.reply?threadPanelHtml(false):''}
@@ -3204,7 +3205,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     /* 背景寄送失敗：跳提示，按確定回到那封信（正在寫別封就併進同一個佇列，兩邊內容都保留） */
     async function mailFailed(d,m,ids,err){
       toast(`寄信失敗：${err.message}`,true);
-      await emcUI.alert(`案件 ${ids.join('、')} 的信寄送失敗：${err.message}\n信件內容已保留，按「確定」回到這封信。`);
+      await emcUI.alert(`案件 ${ids.map(caseNo).join('、')} 的信寄送失敗：${err.message}\n信件內容已保留，按「確定」回到這封信。`);
       if(d.sent||d.sending)return;
       if(state.view==='mail')saveMailDraft();else if(state.view==='form')readRowsSafe();
       const box=state.mail||m;if(!box.drafts.includes(d))box.drafts.push(d);
@@ -3222,7 +3223,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       const m=state.mail;
       const names=[...new Set(sel.map(x=>String(x.row['專案名稱']||'').trim()).filter(Boolean))],qty=sel.reduce((n,x)=>n+(+x.row['數量']||0),0),ids=sel.map(x=>x.id);
       const row={...sel[0].row,'專案名稱':names.join('、'),'數量':String(qty)};
-      const merged={id:ids[0],ids,row,to:sel[0].to,cc:sel[0].cc,subject:`【${ids.join('、')}】${mailSubjectTags(sel.map(x=>x.row))}${row['客戶別']}_${names.join('、')}`,body:mailBodyHtml(row,sel.map(x=>x.row)),sent:false,merged:sel};
+      const merged={id:ids[0],ids,row,to:sel[0].to,cc:sel[0].cc,subject:`【${ids.map(caseNo).join('、')}】${mailSubjectTags(sel.map(x=>x.row))}${row['客戶別']}_${names.join('、')}`,body:mailBodyHtml(row,sel.map(x=>x.row)),sent:false,merged:sel};
       const at=m.drafts.indexOf(sel[0]);m.drafts=m.drafts.filter(x=>!sel.includes(x));m.drafts.splice(at,0,merged);m.index=at;renderMail();toast(`已合併 ${ids.length} 筆案件為一封信`);
     }
     function unmergeCurrent(){
@@ -3434,7 +3435,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       const opts=nm=>sib.map(r=>{const k=idKey(r);return `<option value="${esc(k)}"${(assign[nm]||d.id)===k?' selected':''}>${esc(k+'｜'+(r['專案名稱']||''))}</option>`}).join('');
       const rows=names.length?names.map(nm=>`<div class="dr-cls-row">${thumbs.get(nm)?`<img class="dr-cls-thumb" src="${esc(thumbs.get(nm))}" alt="">`:`<span class="dr-cls-thumb is-none">${isVideoName(nm)?'影片':'圖'}</span>`}<span class="dr-cls-name" title="${esc(nm)}">${esc(nm)}</span><select class="input" data-dr-assign="${esc(nm)}" aria-label="${esc(nm)} 屬於哪個專案">${opts(nm)}</select></div>`).join(''):'<div class="dr-cls-empty">圖片備份完成、放進信件後，這裡會列出每個檔案。</div>';
       const moved=names.filter(nm=>(assign[nm]||d.id)!==d.id).length;
-      return `<section class="dr-cls" aria-label="合併信件分類"><div class="dr-cls-head"><div><b>合併信件分類</b><span>這封信同時回覆 ${sib.length} 個專案，預設全部歸在 ${esc(d.id)}。</span></div><button type="button" class="btn${d.dr.clsOk?'':' primary'}" data-mail="dr-cls-ok">${d.dr.clsOk?'已確認 ✓':'分類確認'}</button></div>
+      return `<section class="dr-cls" aria-label="合併信件分類"><div class="dr-cls-head"><div><b>合併信件分類</b><span>這封信同時回覆 ${sib.length} 個專案，預設全部歸在 ${esc(caseNo(d.id))}。</span></div><button type="button" class="btn${d.dr.clsOk?'':' primary'}" data-mail="dr-cls-ok">${d.dr.clsOk?'已確認 ✓':'分類確認'}</button></div>
         <div class="dr-cls-list">${rows}</div>
         <div class="dr-cls-foot" id="drClsState">${d.dr.clsOk?`已確認：${moved?`${moved} 個檔案會在寄出、備份完成後搬到所選專案（NAS 之後的修改也跟著歸過去）`:'全部歸在 '+esc(d.id)+'，不會搬移'}`:'選好後按「分類確認」；沒按也會依目前的選擇歸類。'}</div></section>`;
     }
@@ -3733,7 +3734,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       if(t.id==='mmSelAll'){document.querySelectorAll('#mmList .rev-sel').forEach(b=>{b.checked=t.checked;if(t.checked)state.selImg.add(b.dataset.selKey);else state.selImg.delete(b.dataset.selKey)});selBarUpdate();return}
       const sa=t.closest?.('[data-sel]');if(sa){if(sa.dataset.sel==='delete')removeSelectedImages();else openMovePicker();return}
       const mvr=t.closest?.('[data-mv-round]');if(mvr){moveSelectedImages(Number(mvr.dataset.mvRound)||0);return}
-      if(t.closest?.('[data-mv-case]')){const v=String($('mvCase')&&$('mvCase').value||'').trim();if(v)moveSelectedImages(state.mvCtx?state.mvCtx.crossRound:0,v);return}
+      if(t.closest?.('[data-mv-case]')){const v=String($('mvCase')&&$('mvCase').value.replace(/^\s*設計D/i,'')||'').trim();if(v)moveSelectedImages(state.mvCtx?state.mvCtx.crossRound:0,v);return}
       const ra=t.closest?.('[data-rev-addimg]');if(ra){openDrChooser(state.modId,+ra.dataset.revAddimg);return}
       const npc=t.closest?.('[data-np-reason]');
       if(npc){const box=npc.closest('[data-row]'),inp=box?.querySelector('[data-f="subReason"]');if(inp){inp.value=npc.dataset.npReason;inp.dispatchEvent(new Event('input',{bubbles:true}));inp.focus()}return}
@@ -3742,13 +3743,13 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         const inModal=Boolean(rd.closest('#mmList')),id=inModal?state.modId:(rd.closest('[data-case]')?.dataset.case||state.detailId||state.modId),n=+rd.dataset.revDel;if(!id)return;
         if(!await emcUI.confirm(`確定要刪除 ${id} 的「${roundLabel(n)}」修改紀錄嗎？\n\n只會刪除這一輪的修改紀錄（文字與圖片關聯），案件本身不會被刪除；Google Drive 原始檔案不會被刪除，其他輪次的編號不變。`,{danger:true,okText:'刪除'}))return;if(!rd.isConnected||(inModal&&state.modId!==id))return;
         rd.disabled=true;
-        api('deleteModificationRecord',{record:{caseId:id,count:n}}).then(()=>{state.mods.set(id,(state.mods.get(id)||[]).filter(m=>(+m['修改次數']||0)!==n));const ml=$('mmList');if(inModal&&ml)ml.innerHTML=modListHtml(id);if(state.view==='detail'&&state.detailId===id){try{renderDetail()}catch(e){}}refreshView();loadDatabase(true,true).catch(()=>{});toast(`已刪除 ${id} 的${roundLabel(n)}修改紀錄（案件本身不受影響）`)}).catch(err=>{rd.disabled=false;toast(`刪除失敗：${err.message}`,true)});
+        api('deleteModificationRecord',{record:{caseId:id,count:n}}).then(()=>{state.mods.set(id,(state.mods.get(id)||[]).filter(m=>(+m['修改次數']||0)!==n));const ml=$('mmList');if(inModal&&ml)ml.innerHTML=modListHtml(id);if(state.view==='detail'&&state.detailId===id){try{renderDetail()}catch(e){}}refreshView();loadDatabase(true,true).catch(()=>{});toast(`已刪除 ${caseNo(id)} 的${roundLabel(n)}修改紀錄（案件本身不受影響）`)}).catch(err=>{rd.disabled=false;toast(`刪除失敗：${err.message}`,true)});
         return;
       }
       const rc=t.closest?.('[data-rev-confirm]');
       if(rc){
         const id=state.modId,n=+rc.dataset.revConfirm,done=rc.classList.contains('is-done');rc.disabled=true;
-        setConfirm(id,n,!done).then(()=>{if(state.modId===id)$('mmList').innerHTML=modListHtml(id);refreshView();toast(done?`已取消 ${id} ${roundLabel(n)} 修正確認`:`已確認 ${id} ${roundLabel(n)} 修正完成`)}).catch(err=>{rc.disabled=false;toast(`${done?'取消確認':'確認修正完成'}失敗：${err.message}`,true)});
+        setConfirm(id,n,!done).then(()=>{if(state.modId===id)$('mmList').innerHTML=modListHtml(id);refreshView();toast(done?`已取消 ${caseNo(id)} ${roundLabel(n)} 修正確認`:`已確認 ${caseNo(id)} ${roundLabel(n)} 修正完成`)}).catch(err=>{rc.disabled=false;toast(`${done?'取消確認':'確認修正完成'}失敗：${err.message}`,true)});
         return;
       }
       if(t.closest?.('[data-mm="toggle"]')){const f=$('mmForm');f.hidden=false;$('mmToggle').hidden=true;f.scrollIntoView({block:'nearest'});setTimeout(()=>f.elements.content.focus(),50);return}
@@ -4381,7 +4382,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         await api('update',{id,row:{id,...payload},forceHeaders:headers,writeHeaders:headers});
         const local={...rowHeaders(r)};if(statusChanged)local['狀態']=r.status;
         applyLocalEdit(id,local);
-        state.editing=false;state.editRow=null;state.saving=false;toast(`案件 ${id} 已更新`);if(state.editFrom==='list'){state.editFrom='';backToBoard()}else renderDetail();
+        state.editing=false;state.editRow=null;state.saving=false;toast(`案件 ${caseNo(id)} 已更新`);if(state.editFrom==='list'){state.editFrom='';backToBoard()}else renderDetail();
       }catch(err){
         state.saving=false;renderDetail();
         toast(/TOKEN|過期|請先登入/.test(`${err.reason||''}${err.message}`)?'登入已過期，請重新點左下角頭像登入後再儲存':`更新失敗：${err.message}`,true);
@@ -4390,7 +4391,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     function renderEdit(row){
       const stage=$('stage'),r=state.editRow,id=idKey(row);
       stage.innerHTML=`<div class="page">
-        <div class="page-top"><button type="button" class="back-btn" data-act="cancel-edit">← 取消編輯</button><div><h2 class="page-title">編輯案件 <span class="id-pill" style="font-size:13px;vertical-align:middle">${esc(id)}</span></h2><p class="page-sub">修改後按「儲存」，會直接更新資料庫；圖片與修改紀錄請到現行系統處理。</p></div></div>
+        <div class="page-top"><button type="button" class="back-btn" data-act="cancel-edit">← 取消編輯</button><div><h2 class="page-title">編輯案件 <span class="id-pill" style="font-size:13px;vertical-align:middle">${esc(caseNo(id))}</span></h2><p class="page-sub">修改後按「儲存」，會直接更新資料庫；圖片與修改紀錄請到現行系統處理。</p></div></div>
         <form id="editForm" data-rowform novalidate>
           ${rowHtml(r,'edit',{status:true})}
           <div class="form-actions"><button type="submit" class="btn primary"${state.saving?' disabled':''}>${state.saving?'儲存中…':'儲存'}</button><button type="button" class="btn" data-act="cancel-edit">取消</button></div>
@@ -5403,7 +5404,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         const t=S.today||{},due=Array.isArray(t.dueToday)?t.dueToday:[],urg=Array.isArray(t.urgent)?t.urgent:[];
         if(!due.length&&!urg.length)return null;
         const md=v=>String(v||'').replace(/^\d{4}[\/.-]0?(\d{1,2})[\/.-]0?(\d{1,2}).*$/,'$1/$2');
-        const line=c=>'・'+(c.案件編號||'')+' '+(c.專案名稱||'未填專案名稱');
+        const line=c=>'・'+caseNo(c.案件編號||'')+' '+(c.專案名稱||'未填專案名稱');
         const out=[];
         if(due.length)out.push('⏰ 今天截稿（'+due.length+' 案）：\n'+due.map(line).join('\n'));
         if(urg.length)out.push('🔥 急件（'+urg.length+' 案）：\n'+urg.map(c=>line(c)+'（'+md(c.開始日期)+'～'+md(c.結束日期)+(c.urgent2?'，急急件':'')+'）').join('\n'));

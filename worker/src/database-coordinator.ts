@@ -7787,7 +7787,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       .sort((a, b) => Number(a['修改次數']) - Number(b['修改次數']))
       .map(item => ({ 輪次: Number(item['修改次數']), 預計收到日: text(item['修改日期']), 修改內容: text(item['修改內容']), 確認修正日: text(item['確認修正日']) }));
     const fields = ['專案編號-名稱', '狀態', '客戶別', '專案名稱', '專案負責人', '設計負責人', '設計種類', '階段', '數量', '開始日期', '結束日期', '項目細節', '設計圖資料夾連結', '客戶確認時間'];
-    return { ERP單號: erpNo, 案件編號: caseId, 存在: Boolean(row), ...(row ? Object.fromEntries(fields.map(key => [key, text(row[key])])) : {}), 修改紀錄: rounds };
+    return { ERP單號: erpNo, 案件編號: `設計D${caseId}`, 存在: Boolean(row), ...(row ? Object.fromEntries(fields.map(key => [key, text(row[key])])) : {}), 修改紀錄: rounds };
   }
 
   private async erpApi(action: string, payload: ApiPayload, context: RequestContext): Promise<ApiResult> {
@@ -7809,7 +7809,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       const { database } = await this.snapshot();
       const result = await this.handleWriteAction('addModificationRecord', { record: { caseId: link!.case_id, modifyDate: text(data['預計收到日']), content: text(data['修改內容']), modifier: text(data['修改人']) || 'ERP' } }, context, database, null, context.baseUrl);
       if (!result.ok) return { ...result, action };
-      return { ok: true, action, ERP單號: erpNo, 案件編號: link!.case_id, 輪次: Number(result.count) || 0, deduplicated: result.deduplicated === true };
+      return { ok: true, action, ERP單號: erpNo, 案件編號: `設計D${link!.case_id}`, 輪次: Number(result.count) || 0, deduplicated: result.deduplicated === true };
     }
 
     if (action === 'erpCaseSave') {
