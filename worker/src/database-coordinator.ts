@@ -7786,7 +7786,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     const rounds = database.tables['修改統計表'].rows.filter(item => text(item['案件編號']) === caseId && (Number(item['修改次數']) || 0) > 0)
       .sort((a, b) => Number(a['修改次數']) - Number(b['修改次數']))
       .map(item => ({ 輪次: Number(item['修改次數']), 預計收到日: text(item['修改日期']), 修改內容: text(item['修改內容']), 確認修正日: text(item['確認修正日']) }));
-    const fields = ['狀態', '客戶別', '專案名稱', '專案負責人', '設計負責人', '設計種類', '階段', '數量', '開始日期', '結束日期', '項目細節', '設計圖資料夾連結', '客戶確認時間'];
+    const fields = ['專案編號-名稱', '狀態', '客戶別', '專案名稱', '專案負責人', '設計負責人', '設計種類', '階段', '數量', '開始日期', '結束日期', '項目細節', '設計圖資料夾連結', '客戶確認時間'];
     return { ERP單號: erpNo, 案件編號: caseId, 存在: Boolean(row), ...(row ? Object.fromEntries(fields.map(key => [key, text(row[key])])) : {}), 修改紀錄: rounds };
   }
 
@@ -7813,7 +7813,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     }
 
     if (action === 'erpCaseSave') {
-      const allowed = ['客戶別', '專案名稱', '專案負責人', '設計負責人', '階段', '數量', '開始日期', '結束日期', '項目細節', '使用平台', '收稿時間', '設計簡報說明', '設計簡報連結', '客戶素材說明', '客戶素材連結', '參考範例說明', '參考範例連結', '其他說明', '其他連結'];
+      const allowed = ['專案編號-名稱', '客戶別', '專案名稱', '專案負責人', '設計負責人', '階段', '數量', '開始日期', '結束日期', '項目細節', '使用平台', '收稿時間', '設計簡報說明', '設計簡報連結', '客戶素材說明', '客戶素材連結', '參考範例說明', '參考範例連結', '其他說明', '其他連結'];
       const source: Row = {};
       for (const field of allowed) if (data[field] !== undefined) source[field] = text(data[field]);
       const status = text(data['狀態']);
@@ -7839,7 +7839,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         });
         if (!result.ok) return result;
       } else {
-        const missing = ['客戶別', '專案名稱', '設計負責人', '開始日期', '結束日期'].filter(field => !text(source[field]));
+        const missing = ['專案編號-名稱', '客戶別', '專案名稱', '設計負責人', '開始日期', '結束日期'].filter(field => !text(source[field]));
         if (missing.length) return { ok: false, action, error: `缺少必填欄位：${missing.join('、')}` };
         source['數量'] ||= '1';
         source['狀態'] ||= '未開始';

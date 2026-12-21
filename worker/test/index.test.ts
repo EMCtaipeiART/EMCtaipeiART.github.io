@@ -6711,7 +6711,7 @@ describe('protected reads', () => {
 
 describe('ERP 串接', () => {
   const KEY = 'test-erp-api-key';
-  const caseData = { 客戶別: '測試客戶', 專案名稱: 'ERP 案', 設計負責人: '沒有這個人', 開始日期: '2026-12-21', 結束日期: '2026-12-28' };
+  const caseData = { '專案編號-名稱': 'P001-測試', 客戶別: '測試客戶', 專案名稱: 'ERP 案', 設計負責人: '沒有這個人', 開始日期: '2026-12-21', 結束日期: '2026-12-28' };
 
   it('金鑰錯誤一律拒絕', async () => {
     const result = await api({ action: 'erpCaseSave', apiKey: 'wrong', erpNo: 'E1', data: caseData });
@@ -6732,7 +6732,7 @@ describe('ERP 串接', () => {
     });
     const save = () => api({ action: 'erpCaseSave', apiKey: KEY, erpNo: 'E1', data: caseData });
     const first = await save();
-    expect(first).toMatchObject({ ok: true, created: true, case: { ERP單號: 'E1', 狀態: '未開始', 專案名稱: 'ERP 案' } });
+    expect(first).toMatchObject({ ok: true, created: true, case: { ERP單號: 'E1', 狀態: '未開始', 專案名稱: 'ERP 案', '專案編號-名稱': 'P001-測試' } });
     const caseId = (first.case as Record<string, unknown>).案件編號;
     expect(await save()).toMatchObject({ ok: true, created: false, case: { 案件編號: caseId } });
     expect(await api({ action: 'erpCaseSave', apiKey: KEY, erpNo: 'E1', data: { 狀態: '已完成' } })).toMatchObject({ ok: false });
