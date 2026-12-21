@@ -14,7 +14,9 @@ export default defineConfig({
           NAS_WATCHER_API_KEY: 'test-nas-watcher-key',
           DATABASE_BACKUP_API_KEY: 'test-database-backup-key',
           GMAIL_OAUTH_CLIENT_SECRET: 'test-gmail-oauth-secret',
-          COIN_SERVICE_KEY: 'test-coin-service-key'
+          COIN_SERVICE_KEY: 'test-coin-service-key',
+          ERP_API_KEY: 'test-erp-api-key',
+          ERP_WEBHOOK_URL: 'https://erp.test/hook'
         }
       }
     })

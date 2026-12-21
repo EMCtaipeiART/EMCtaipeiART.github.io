@@ -384,6 +384,10 @@ export default {
     } catch (error) {
       console.error(JSON.stringify({ event: 'scheduled-mail-dispatch-error', message: error instanceof Error ? error.message : String(error) }));
     }
+    // ERP 串接：補綁信件串、把狀態變更通知 ERP（沒設定 ERP_API_KEY 時什麼都不做）。
+    try { const erp = await stub.runErpSync(); if (erp.bound || erp.sent || erp.failed) console.log(JSON.stringify({ event: 'erp-sync', ...erp })); } catch (error) {
+      console.error(JSON.stringify({ event: 'erp-sync-error', message: error instanceof Error ? error.message : String(error) }));
+    }
     // 福利品競標：到時間自動結標（得標者產生兌換碼並寄信）。
     try { const auction = await stub.runAuctionSweep(); if (auction.ended) console.log(JSON.stringify({ event: 'auction-sweep', ...auction })); } catch (error) {
       console.error(JSON.stringify({ event: 'auction-sweep-error', message: error instanceof Error ? error.message : String(error) }));

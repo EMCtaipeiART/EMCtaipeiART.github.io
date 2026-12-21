@@ -6708,3 +6708,44 @@ describe('protected reads', () => {
     expect(await api({ action: 'sessionDatabase' }, adm.token)).toMatchObject({ ok: false });   // 不能拿去讀主站資料
   });
 });
+
+describe('ERP 串接', () => {
+  const KEY = 'test-erp-api-key';
+  const caseData = { 客戶別: '測試客戶', 專案名稱: 'ERP 案', 設計負責人: '沒有這個人', 開始日期: '2026-12-21', 結束日期: '2026-12-28' };
+
+  it('金鑰錯誤一律拒絕', async () => {
+    const result = await api({ action: 'erpCaseSave', apiKey: 'wrong', erpNo: 'E1', data: caseData });
+    expect(result).toMatchObject({ ok: false, reason: 'FORBIDDEN' });
+  });
+
+  it('建案、重送不重複、加修改需求、查詢，狀態變更會簽章通知 ERP', async () => {
+    const hooks: Array<{ body: string; signature: string }> = [];
+    let hookStatus = 500;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url === 'https://erp.test/hook') {
+        hooks.push({ body: String(init?.body), signature: new Headers(init?.headers).get('X-Signature') || '' });
+        return new Response('', { status: hookStatus });
+      }
+      if (url.endsWith('/contents/backend/data/db.json')) return Response.json({ content: { sha: `erp-${crypto.randomUUID()}` }, commit: { sha: 'erp-commit' } });
+      throw new Error(`unexpected fetch: ${url}`);
+    });
+    const save = () => api({ action: 'erpCaseSave', apiKey: KEY, erpNo: 'E1', data: caseData });
+    const first = await save();
+    expect(first).toMatchObject({ ok: true, created: true, case: { ERP單號: 'E1', 狀態: '未開始', 專案名稱: 'ERP 案' } });
+    const caseId = (first.case as Record<string, unknown>).案件編號;
+    expect(await save()).toMatchObject({ ok: true, created: false, case: { 案件編號: caseId } });
+    expect(await api({ action: 'erpCaseSave', apiKey: KEY, erpNo: 'E1', data: { 狀態: '已完成' } })).toMatchObject({ ok: false });
+    expect(await api({ action: 'erpRevisionAdd', apiKey: KEY, erpNo: 'E1', data: { 預計收到日: '2026-12-24', 修改內容: '改標題', 修改人: '王小明' } })).toMatchObject({ ok: true, 輪次: 1 });
+    expect(await api({ action: 'erpCaseGet', apiKey: KEY, erpNo: 'E1' })).toMatchObject({ ok: true, case: { 狀態: '修改中', 修改紀錄: [{ 輪次: 1, 修改內容: '改標題' }] } });
+
+    const stub = env.DATABASE_COORDINATOR.getByName('primary') as DurableObjectStub<DatabaseCoordinator>;
+    const sync = () => runInDurableObject(stub, instance => instance.runErpSync());
+    expect(await sync()).toMatchObject({ sent: 0, failed: 1 });
+    hookStatus = 200;
+    expect(await sync()).toMatchObject({ sent: 1, failed: 0 });
+    expect(await sync()).toMatchObject({ sent: 0, failed: 0 });
+    expect(JSON.parse(hooks[1]!.body)).toMatchObject({ event: 'case.updated', previousStatus: '未開始', case: { ERP單號: 'E1', 狀態: '修改中' } });
+    expect(hooks[1]!.signature).toMatch(/^sha256=[0-9a-f]{64}$/);
+  });
+});
