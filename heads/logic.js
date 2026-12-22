@@ -134,7 +134,7 @@ export function applyPull(save, res) {
 // ---- 存檔 ----
 export function freshSave(me) {
   const save = { v: SAVE_VERSION, coins: 0, owned: {}, main: '', starter: STARTER_PULLS, best: 0, sbest: 0, week: '', weekBest: 0, sweekBest: 0,
-    stats: { games: 0, total: 0, longest: 0, skills: 0, fevers: 0 }, items: [], sound: true, at: Date.now(),
+    stats: { games: 0, total: 0, longest: 0, skills: 0, fevers: 0 }, items: [], sound: true, at: 0,
     daily: freshDaily(''), tix: { got: 0, used: 0 }, stages: {} };
   if (me && byId[me]) { save.owned[me] = { lv: 1, exp: 0, skill: 1 }; save.main = me; }
   return save;
@@ -176,7 +176,7 @@ export function mergeSave(a, b, me) {
   else if (B.week && B.week > (a.week || '')) { out.week = B.week; out.weekBest = B.weekBest || 0; out.sweekBest = B.sweekBest || 0; }
   const newer = (Number(B.at) || 0) > (Number(a.at) || 0);
   if (newer && out.owned[B.main]) out.main = B.main;
-  if (newer) out.sound = B.sound;
+  if (newer) { out.sound = B.sound; out.at = Number(B.at) || 0; }
   out.daily = mergeDaily(a.daily, B.daily);
   out.tix = { got: Math.max(a.tix?.got || 0, B.tix.got), used: Math.max(a.tix?.used || 0, B.tix.used) };
   out.stages = { ...(a.stages || {}) }; for (const [k, v] of Object.entries(B.stages)) out.stages[k] = Math.max(out.stages[k] || 0, v);
