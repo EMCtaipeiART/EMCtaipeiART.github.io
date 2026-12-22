@@ -53,7 +53,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .p1 header,.cp-admin header{background:repeating-linear-gradient(135deg,#1fa84a 0 14px,#2dbf5a 14px 28px)}
 .p2 header{background:repeating-linear-gradient(135deg,#d99a1a 0 14px,#f2b52c 14px 28px)}
 .p3 header{background:repeating-linear-gradient(135deg,#12917f 0 14px,#1db39c 14px 28px)}
-.pa1 header{background:repeating-linear-gradient(135deg,#c0392b 0 14px,#dd4b3b 14px 28px)}.pa2 header{background:repeating-linear-gradient(135deg,#d99a1a 0 14px,#f2b52c 14px 28px)}.pa3 header{background:repeating-linear-gradient(135deg,#7a4fd6 0 14px,#9166ea 14px 28px)}.pa4 header{background:repeating-linear-gradient(135deg,#12917f 0 14px,#1db39c 14px 28px)}
+.pa1 header{background:repeating-linear-gradient(135deg,#c0392b 0 14px,#dd4b3b 14px 28px)}.pa2 header{background:repeating-linear-gradient(135deg,#d99a1a 0 14px,#f2b52c 14px 28px)}.pa3 header{background:repeating-linear-gradient(135deg,#7a4fd6 0 14px,#9166ea 14px 28px)}.pa5 header{background:repeating-linear-gradient(135deg,#5b7285 0 14px,#70899e 14px 28px)}.pa4 header{background:repeating-linear-gradient(135deg,#12917f 0 14px,#1db39c 14px 28px)}
 .cp-adm-grid .cp-panel>:not(header){margin:8px 12px 0!important}.cp-adm-grid .cp-panel>:last-child{margin-bottom:10px!important}
 .cp-panel>:not(header){margin:12px 14px 0}.cp-panel>:last-child{margin-bottom:14px}
 .cp-panel h4,.cp-card h4{margin:6px 0 0;font-size:12px;color:var(--yellow);font-weight:700}
@@ -2057,6 +2057,46 @@ function toiletIn(c){
   const want = FEMALE_STAFF.has(c.name) ? 'f' : 'm', fl = (c.home || c.holder.position).x > (FX4 - 100) * U ? 4 : 5, onFl = x => (x.x > (FX4 - 100) * U ? 4 : 5) === fl;   // 沒有固定座位的人就看他現在在哪一層（以前沒座位會隨機飛到另一層的廁所）
   return seatIn(c, x => x.kind === 'toilet' && x.sex === want && onFl(x)) || seatIn(c, x => x.kind === 'toilet' && onFl(x)) || seatIn(c, x => x.kind === 'toilet' && x.sex === want) || seatIn(c, x => x.kind === 'toilet');
 }
+// ---- 離職同仁：玻璃材質（只剩淡淡的輪廓），固定坐在原座位，不能操控、不顯示出勤與對話；名單由管理者在「管理者工具」設定 ----
+let leftNames = [];
+function glassSprite(src){   // 紙片人：本體幾乎透明，外緣與深色線條留一點
+  const m = new THREE.MeshBasicMaterial({map:src.map, transparent:true, alphaTest:.02, depthWrite:false, side:THREE.DoubleSide});
+  m.onBeforeCompile = sh => {
+    const r = (EDGE_W * 1.3 / WORLD_H).toFixed(5);
+    sh.vertexShader = 'varying vec2 vEdge;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vEdge = (mapTransform * vec3(' + r + ', ' + r + ', 0.0)).xy;');
+    sh.fragmentShader = 'varying vec2 vEdge;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      {
+        float lo = 1.0, hi = 0.0;
+        for (int i = 0; i < 12; i++) { float a = float(i) * 0.5235988; float s = texture2D(map, vMapUv + vec2(cos(a), sin(a)) * vEdge).a; lo = min(lo, s); hi = max(hi, s); }
+        float body = diffuseColor.a, rim = max(body, hi) * (1.0 - lo), ink = (1.0 - smoothstep(0.04, 0.35, dot(diffuseColor.rgb, vec3(0.333))));
+        float line = body * ink;
+        diffuseColor = vec4(mix(vec3(0.55, 0.76, 0.90), vec3(0.92, 0.98, 1.0), max(rim, line)), max(max(body * 0.15, rim * 0.72), line * 0.45));
+      }`);
+  };
+  m.customProgramCacheKey = () => 'char-glass';
+  return m;
+}
+const glass3d = new THREE.ShaderMaterial({transparent:true, depthWrite:false,   // 立體人物：正面幾乎透明、側面邊緣較明顯
+  vertexShader:'varying vec3 vN, vV; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }',
+  fragmentShader:'varying vec3 vN, vV; void main(){ float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0); gl_FragColor = vec4(mix(vec3(0.62, 0.80, 0.92), vec3(0.16, 0.30, 0.42), f), 0.08 + 0.5 * f); }'});
+function glassStep(c){   // 立體模型與走路圖可能晚一點才載好，所以每幀檢查
+  const on = Boolean(c.left), blob = c.holder.children[0];
+  if (Boolean(c.plainMat) !== on) {
+    if (on) { c.plainMat = c.sprite.material; c.sprite.material = glassSprite(c.plainMat); c.sprite.material.visible = c.plainMat.visible; }
+    else { c.sprite.material.dispose(); c.sprite.material = c.plainMat; c.plainMat = null; }
+    if (blob) blob.visible = !on;
+  }
+  if (c.m3d && Boolean(c.glass3) !== on) { c.glass3 = on; c.m3d.rig.traverse(o => { if (!o.isMesh || o === c.hat) return;
+    if (o.layers.isEnabled(HULL_LAYER)) o.visible = !on; else if (on) { o.userData.plain = o.material; o.material = glass3d; } else if (o.userData.plain) o.material = o.userData.plain; }); }
+}
+function applyLeft(list){
+  leftNames = list; const set = new Set(list);
+  for (const c of Object.values(chars)) { const on = set.has(c.name); if (Boolean(c.left) === on) continue;
+    c.left = on; c.appliedStatus = null; c.remote = null; c.btn.style.display = on || c.hidden ? 'none' : '';
+    if (on) { rideEnd(c); releaseSeat(c); c.wander = false; c.inElev = false; c.dancing = false; c.message = ''; c.mood = ''; c.music = null; }
+    applyStatus(c);
+  }
+}
 function applyHidden(list){   // 帳號設定勾了「隱藏人物」（測試人員）：不顯示在元宇宙
   const set = new Set(list);
   for (const c of Object.values(chars)) { const h = set.has(c.name) && c !== player; if (!!c.hidden === h) continue; c.hidden = h; c.btn.style.display = h ? 'none' : ''; c.appliedStatus = null; if (h) { releaseSeat(c); c.holder.visible = false; c.moving = 0; } else applyStatus(c); }
@@ -2111,6 +2151,11 @@ function wanderStep(c, dt){
 }
 function applyStatus(c, force){
   if (c.hidden) { c.holder.visible = false; return; }
+  if (c.left) {   // 離職：固定坐在原座位
+    c.status = c.rawStatus = 'present'; c.wander = false; c.moving = 0; c.holder.visible = true; c.btn.textContent = c.name + '（已離職）';
+    if (c.home && !c.sitting) { c.holder.position.set(c.home.x, 0, c.home.z); c.face = c.home.face; sitDown(c); }
+    return;
+  }
   const st = STATUS[c.status] ? c.status : 'present'; stationFx(c, 0);   // 先把座位／桌面還原，人物才坐得下去
   c.btn.textContent = c.name + ' ' + STATUS[st][1];
   if (bingeLocked(c) && !AWAY.has(st)) { c.appliedStatus = null; c.holder.visible = true; return; }   // 吃太撐關廁所／昏睡中：狀態改變也不搬動人物，結束後再照狀態安排
@@ -2178,6 +2223,7 @@ async function pollOnce(){
     CATS.forEach(c => c.applyState(d));   // 各隻貓的歸屬感、貓碗與互動事件
     xmasSync(d.xmas);
     if (Array.isArray(d.hidden)) applyHidden(d.hidden);
+    if (Array.isArray(d.left)) applyLeft(d.left);
     if (!d.unchanged) {
       live.version = d.version || live.version;
       if (d.hours) { srvHours = d.hours; const f = d.hours.force === 'work' || d.hours.force === 'off' ? d.hours.force : ''; if (f !== hoursForce && !window.__cinemaForce) { hoursForce = f; for (const c of Object.values(chars)) c.appliedStatus = null; } }
@@ -2234,6 +2280,7 @@ function pushPosition(){
 addEventListener('pagehide', () => { try { if (player && live.ok) { const l = lastPos();   // 離開時不清掉位置：人物就停在原地，下次進站接著走
     if (l && meName()) { try { localStorage.setItem('pixelLast' + progScope, JSON.stringify(l)); } catch (e) {} if (activeToken()) navigator.sendBeacon(API, JSON.stringify({action:'pixelOfficeProgress', name:meName(), op:'save', progress:{dex, stat, last:l}, editorToken:activeToken()})); } } } catch (e) {} });
 function remoteFromState(c, e){
+  if (c.left) return;
   if (e.binge) { const m = {...c.binge}; for (const k in BINGE_MS) if (Number(e.binge[k]) > (m[k] || 0)) m[k] = Number(e.binge[k]); c.binge = m; }
   c.best = Number.isFinite(e.bestStreak) ? e.bestStreak : 0; if (!(c.titleAt && Date.now() - c.titleAt < 20000)) c.title = typeof e.title === 'string' ? e.title : '';
   if (e.floor4At > (c.seenAt || 0)) c.seenAt = e.floor4At;
@@ -2308,6 +2355,7 @@ function wsHello(ws){   // 登入確認：帶站內登入 token，後端確認�
   tryHello(0);
 }
 function remoteWsPos(m){   // 別人經 WebSocket 傳來的位置：直接併進同一份內插樣本
+  if (leftNames.includes(m.n)) return;
   const c = chars[m.n]; if (!c || c === player || !c.remote || !Number.isFinite(m.fx) || !Number.isFinite(m.fy)) return;
   const f4 = m.fx >= 3000, tx = (f4 ? m.fx - 3100 + FX4 : m.fx) * U, tz = (f4 ? m.fy - 100 : m.fy) * U, ts = Number(m.ts) || Date.now(), r = c.remote, buf = r.buf || (r.buf = []), last = buf[buf.length - 1];
   c.seenAt = Date.now();
@@ -2925,6 +2973,7 @@ function rideStep(){
 let wantSeat = null;   // 點椅子／馬桶：走過去自動坐下；要起身直接走動
 function sitAt(c, st){ c.holder.position.set(st.x, 0, st.z); sitDown(c); }
 function select(name){
+  if (chars[name].left) return;
   const prev = player; player = chars[name]; player.remote = null; posSent.t = 0; target = null; player.holder.visible = !AWAY.has(player.status);
   { const p = player.holder.position, o = camOff(); camPos.set(p.x + o.x, o.y, p.z + o.z); look.copy(p); }   // 換人時鏡頭直接跳過去（人物可能在另一層）
   if (prev && prev !== player) { if (!prev.home) prev.freeUntil = Date.now() + 5000; prev.appliedStatus = null; applyStatus(prev); }   // 沒座位的人放手後：不要被自己剛回報的位置定住
@@ -2963,7 +3012,7 @@ function spriteTop(tex){   // 站姿圖裡最高的不透明像素（0＝貼圖�
 }
 function xhatStep(c){
   if (!XMAS_ON) return;
-  const kind = c.xhat || 'hat', solid = Boolean(c.m3d), head = solid && c.m3d.J.head, key = kind + (solid ? '3' : '2');
+  const kind = c.left ? 'none' : c.xhat || 'hat', solid = Boolean(c.m3d), head = solid && c.m3d.J.head, key = kind + (solid ? '3' : '2');
   if (c.hatKey !== key) {
     if (c.hat) { c.hat.removeFromParent(); c.hat.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); c.hat = null; }
     c.hatKey = key;
@@ -2984,6 +3033,7 @@ function setXhat(v){
 function updateSprite(c, dt){
   if (c.m3d) c.m3d.update(dt);
   xhatStep(c);
+  glassStep(c);
   // 依角色朝向與鏡頭的相對角度，挑選 12 個面向中最接近的一格
   c.holder.getWorldPosition(_cam); _cam.subVectors(camera.position, _cam);
   const toCam = Math.atan2(_cam.x, _cam.z);
@@ -3573,7 +3623,11 @@ function renderAdmin(){   // 班長工具：上下班（切換＋時段設定合
       '<div class="cp-hrs">' + rows.map(r => '<label class="cp-f"><span>' + r[1] + '</span><input type="number" min="0" max="23" id="fh_' + r[0] + '" value="' + (cfg[r[0]] ?? '') + '"></label>').join('') + '</div><div class="cp-chips"><button type="button" class="primary" id="fhSave">儲存時段</button></div></section>' +
     '<section class="cp-panel pa3"><header><h3>班長：處罰</h3></header><label class="cp-f col"><span>對象</span><select id="pnWho">' + [...NAMES, ...extraNames.filter(n => n !== '設計測試組')].map(n => '<option>' + n + '</option>').join('') + '</select></label><label class="cp-f col"><span>原因（最多 30 字）</span><input type="text" id="pnWhy" maxlength="30" placeholder="例如：上班時間遲到"></label>' +
       '<label class="cp-f col"><span>天數</span><select id="pnDays">' + [1, 2, 3, 5, 7, 14, 30].map(n => '<option value="' + n + '">' + n + ' 天</option>').join('') + '</select></label><div class="cp-chips"><button type="button" class="primary" id="pnGo">處罰</button><button type="button" id="pnOff">解除處罰</button></div></section>' +
-    '<section class="cp-panel pa4"><header><h3>升級特效（測試）</h3></header><div class="cp-chips"><button type="button" class="primary" id="adLv">播放升級特效</button></div></section></div>';
+    '<section class="cp-panel pa4"><header><h3>升級特效（測試）</h3></header><div class="cp-chips"><button type="button" class="primary" id="adLv">播放升級特效</button></div></section>' +
+    '<section class="cp-panel pa5"><header><h3>離職人員</h3></header><div class="cp-chips">' + (leftNames.length ? leftNames.map(n => '<button type="button" class="adBack" data-n="' + esc(n) + '" title="取消離職">' + esc(n) + ' ✕</button>').join('') : '<span>目前沒有</span>') + '</div><label class="cp-f col"><span>新增</span><select id="lfWho">' + [...NAMES, ...extraNames.filter(n => n !== '設計測試組')].filter(n => !leftNames.includes(n)).map(n => '<option>' + esc(n) + '</option>').join('') + '</select></label><div class="cp-chips"><button type="button" class="primary" id="lfAdd">設為離職</button></div></section></div>';
+  const setLeftName = async (name, on) => { try { const d = await adminCall('pixelOfficeLeft', {name, on}); applyLeft(d.left); renderAdmin(); } catch (e) { showQuote('', '設定失敗：' + e.message); } };
+  box.querySelector('#lfAdd').onclick = () => { const n = box.querySelector('#lfWho').value; if (n) setLeftName(n, true); };
+  box.querySelectorAll('.adBack').forEach(b => b.onclick = () => setLeftName(b.dataset.n, false));
   box.querySelector('#adLv').onclick = () => { const c = pageChar || player; if (!c) return; levelUpFx(c); if (c === player) lvBroadcast(myLv(), true); };
   box.querySelector('#adXmas').onclick = async () => { const on = !XMAS_ON; try { await adminCall('pixelOfficeXmas', {on}); radialClose(); xmasSync(on); } catch (e) { showQuote('', '切換失敗：' + e.message); } };
   box.querySelector('#adWork').onclick = async () => { const mode = hoursForce === 'work' ? 'off' : 'work'; try { await adminCall('pixelOfficeAllWork', {mode}); hoursForce = mode; applyForce(); live.version = 0; showQuote('', mode === 'work' ? '已切換：全員上班' : '已切換：全員下班'); radialClose(); } catch (e) { showQuote('', '切換失敗：' + e.message); } };
@@ -3632,7 +3686,7 @@ function updatePlate(){
   if (!c || !(c.holder.visible || AWAY.has(c.status))) { plate.style.display = 'none'; return; }
   const p = c.holder.position.clone(); p.y = .05; p.project(camera);
   if (p.z >= 1) { plate.style.display = 'none'; return; }
-  const st = STATUS[c.status] || STATUS.present, lvi = lvInfo(c), html = esc(statusLabel(c) ? c.name + '（' + statusLabel(c) + '）' : c.name) + (lvi ? '<span class="cui-lv">Lv.' + lvi.lv + '・' + esc(lvi.title) + (lvi.streak >= 2 ? '・連續' + lvi.streak + '天' : '') + '</span>' : '');
+  const st = STATUS[c.status] || STATUS.present, lvi = c.left ? null : lvInfo(c), html = esc(c.left ? c.name + '（已離職）' : statusLabel(c) ? c.name + '（' + statusLabel(c) + '）' : c.name) + (lvi ? '<span class="cui-lv">Lv.' + lvi.lv + '・' + esc(lvi.title) + (lvi.streak >= 2 ? '・連續' + lvi.streak + '天' : '') + '</span>' : '');
   plate.className = 'cui-tag' + (lvi ? ' fr' + lvi.frame + (lvi.streak >= 5 ? ' hot' : '') : '');
   if (plate.dataset.h !== html) { plate.innerHTML = html; plate.dataset.h = html; }
   plate.style.display = 'inline-flex'; plate.style.transform = 'translate(-50%,6px) translate(' + ((p.x * .5 + .5) * innerWidth) + 'px,' + ((-p.y * .5 + .5) * innerHeight) + 'px)';
@@ -3643,7 +3697,7 @@ function updateTags(){
     const away = c.status && AWAY.has(c.status) && c !== player && c.home, m = c.music, nStory = storiesOf(c.name).length;
     let p = null, html = '';
     if (away) { p = new THREE.Vector3(c.home.x, 1.7, c.home.z); html = '<div class="cui-tag">' + esc(c.name + '（' + STATUS[c.status][0] + '）') + '</div>'; }
-    else if (c.holder.visible && (c.message || c.mood || m || nStory)) {
+    else if (c.holder.visible && !c.left && (c.message || c.mood || m || nStory)) {
       p = c.holder.position.clone(); p.y += c.mood ? 3.4 : 2.7;
       const playing = musicPlaying.name === c.name && !musicPlaying.paused;
       // 對話與音樂共用同一個泡泡（寬度固定七個字），音樂列縮小放在對話下方；心情／動態圖示在泡泡上方
