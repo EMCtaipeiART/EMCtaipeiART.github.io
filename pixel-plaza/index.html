@@ -2094,6 +2094,10 @@ function applyLeft(list){
   for (const c of Object.values(chars)) { const on = set.has(c.name); if (Boolean(c.left) === on) continue;
     c.left = on; c.appliedStatus = null; c.remote = null; c.btn.style.display = on || c.hidden ? 'none' : '';
     if (on) { rideEnd(c); releaseSeat(c); c.wander = false; c.inElev = false; c.dancing = false; c.message = ''; c.mood = ''; c.music = null; }
+    if (on && c === player) {   // 正在操控的人被設為離職：放開控制，換回自己的人物
+      const me = meName(); player = null; target = null; c.btn.classList.remove('on');
+      if (me && me !== c.name && chars[me] && !chars[me].left) select(me);
+    }
     applyStatus(c);
   }
 }
