@@ -2070,7 +2070,7 @@ function glassSprite(src){   // 紙片人：本體幾乎透明，外緣與深色
         for (int i = 0; i < 12; i++) { float a = float(i) * 0.5235988; float s = texture2D(map, vMapUv + vec2(cos(a), sin(a)) * vEdge).a; lo = min(lo, s); hi = max(hi, s); }
         float body = diffuseColor.a, rim = max(body, hi) * (1.0 - lo), ink = (1.0 - smoothstep(0.04, 0.35, dot(diffuseColor.rgb, vec3(0.333))));
         float line = body * ink;
-        diffuseColor = vec4(mix(vec3(0.55, 0.76, 0.90), vec3(0.92, 0.98, 1.0), max(rim, line)), max(max(body * 0.15, rim * 0.72), line * 0.45));
+        diffuseColor = vec4(mix(vec3(0.55, 0.76, 0.90), vec3(0.92, 0.98, 1.0), max(rim, line)), max(max(body * 0.06, rim * 0.55), line * 0.22));
       }`);
   };
   m.customProgramCacheKey = () => 'char-glass';
