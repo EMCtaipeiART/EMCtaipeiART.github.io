@@ -2062,7 +2062,7 @@ let leftNames = [];
 function glassSprite(src){   // 紙片人：本體幾乎透明，外緣與深色線條留一點
   const m = new THREE.MeshBasicMaterial({map:src.map, transparent:true, alphaTest:.02, depthWrite:false, side:THREE.DoubleSide});
   m.onBeforeCompile = sh => {
-    const r = (EDGE_W * 1.3 / WORLD_H).toFixed(5);
+    const r = (EDGE_W * .5 / WORLD_H).toFixed(5);
     sh.vertexShader = 'varying vec2 vEdge;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vEdge = (mapTransform * vec3(' + r + ', ' + r + ', 0.0)).xy;');
     sh.fragmentShader = 'varying vec2 vEdge;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       {
