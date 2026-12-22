@@ -52,22 +52,31 @@ if (me) try {
 } catch (e) {}
 if (save.week !== weekKey()) { save.week = weekKey(); save.weekBest = 0; save.sweekBest = 0; }
 let cloudT = 0;
-function persist() { save.at = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} clearTimeout(cloudT); cloudT = setTimeout(cloudSync, 1500); }
+// at＝主角／音效最後一次「真的被改」的時間（2026-12-22 修：以前每次存檔都更新，打開舊裝置就會用舊主角蓋掉別台的選擇）
+let prefWas = save.main + '|' + save.sound;
+function persist() { const pref = save.main + '|' + save.sound; if (pref !== prefWas) { prefWas = pref; save.at = Date.now(); } try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} clearTimeout(cloudT); cloudT = setTimeout(cloudSync, 1500); }
 // ---- 雲端存檔（登入的人）：角色收藏、等級、技能、免費轉蛋次數、最高分；伺服器只增不減，換裝置或清掉瀏覽器資料也找得回來 ----
-let cloudBusy = false;
+let cloudBusy = false, cloudAgain = false;
 async function cloudSync() {
-  if (!online() || cloudBusy) return; cloudBusy = true;
+  if (!online()) return;
+  if (cloudBusy) { cloudAgain = true; return; }   // 上傳中又有新進度：這次傳完再傳一次，免得新轉到的角色只留在這台
+  cloudBusy = true; cloudAgain = false;
   try {
     const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, cache: 'no-store',
       body: JSON.stringify({ action: 'headsSave', op: 'sync', save: cloudPart(save), token: GG.token() }) });
     const j = await r.json();
     if (j.ok && j.save) {
       const before = JSON.stringify(cloudPart(save)), coins = save.coins, gold = save.gold;
-      save = mergeSave(save, j.save, me); save.coins = coins; if (gold) save.gold = gold;
-      if (JSON.stringify(cloudPart(save)) !== before) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} paintHome?.(); }
+      save = mergeSave(save, j.save, me); save.coins = coins; if (gold) save.gold = gold; prefWas = save.main + '|' + save.sound;
+      if (JSON.stringify(cloudPart(save)) !== before) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} if (!game) paintHome?.(); }
     }
-  } catch (e) {} finally { cloudBusy = false; }
+    if (cloudFail !== !j.ok) { cloudFail = !j.ok; if (!game) paintHome?.(); }
+  } catch (e) {} finally { cloudBusy = false; if (cloudAgain) setTimeout(cloudSync, 300); }
 }
+let cloudFail = false;
+// 切回這個分頁／App 時再拉一次雲端（手機常常整天開著舊分頁，別台轉到的角色要馬上看得到）
+document.addEventListener('visibilitychange', () => { if (!document.hidden) cloudSync(); });
+addEventListener('pageshow', e => { if (e.persisted) cloudSync(); });
 
 // ---- 遊戲幣：登入者的金幣＝跨遊戲錢包的鏡像（assets/game-gold.js），訪客只存本機 ----
 const GG = window.GameGold;
@@ -108,7 +117,7 @@ function paintHome() {
   $('heroSkill').textContent = main ? byId[main].skill.name : '先去轉蛋';
   $('heroSkillLv').textContent = o ? `技能 Lv.${o.skill}` : `免費轉蛋 ${save.starter} 次`;
   paintRank(); paintDaily();
-  $('who').textContent = me ? (online() ? `${me}・遊戲幣和其他小遊戲共用` : `${me}・登入設計需求系統後，遊戲幣才會存到雲端`) : '訪客模式：進度只存在這台裝置';
+  $('who').textContent = me ? (!online() ? `${me}・這台裝置還沒登入設計需求系統，角色和遊戲幣不會跟其他裝置同步` : cloudFail ? `${me}・登入已過期，請重新登入設計需求系統才能同步角色` : `${me}・角色與遊戲幣跟其他裝置同步`) : '訪客模式：進度只存在這台裝置';
 }
 $('meStrip').addEventListener('click', () => { if (!save.main) { $('gachaB').click(); return; } paintBox(save.main); open('boxM'); });
 

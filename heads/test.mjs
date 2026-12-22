@@ -119,5 +119,12 @@ t('怪物招式：每關組合不同、第 5 關中魔王、第 10 關大魔王�
   assert.equal(traitMult('bomb', { src: 'bomb' }), 2.5); assert.equal(traitMult('bomb', { src: 'skill' }), 1);
   assert.ok(nearBonus('near') > nearBonus('combo'));
 });
+t('換裝置：新裝置的空存檔不會蓋掉雲端選的主角，角色合併', () => {
+  const cloud = { ...freshSave('Machi'), owned: { Machi: { lv: 3, exp: 0, skill: 2 }, Anna: { lv: 2, exp: 5, skill: 1 } }, main: 'Anna', at: 1000 };
+  const fresh = readSave(JSON.parse(JSON.stringify(freshSave('Machi'))), 'Machi');
+  assert.equal(fresh.at, 0);
+  const m = mergeSave(fresh, cloud, 'Machi');
+  assert.equal(m.main, 'Anna'); assert.deepEqual(Object.keys(m.owned).sort(), ['Anna', 'Machi']); assert.equal(m.owned.Machi.lv, 3);
+});
 assert.ok(GACHA_PRICE > 0);
 console.log(`全部 ${n} 項通過`);
