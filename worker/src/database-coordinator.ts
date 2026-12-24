@@ -1,4 +1,5 @@
 import { cleanHeadsSave, mergeHeadsSave, type HeadsSave } from './heads-save';
+import { lobbyList, lobbyWait, type LobbyEntry } from './heads-lobby';
 import { challengesFor, createChallenge, prune as pruneChallenges, replyChallenge, type HeadsChallenge } from './heads-challenge';
 import { safeDesk, seatOf, padOf } from '../../office-merge/desk-items.js';
 import { badges, safeLayout } from '../../office-merge/gallery.js';
@@ -1616,6 +1617,7 @@ export function isQuietHours(nowMs: number): boolean {
 export class DatabaseCoordinator extends DurableObject<Env> {
   private writeTail: Promise<void> = Promise.resolve();
   private dataFileCache = new Map<string, { data: unknown; expiresAt: number }>();
+  private headsLobbyMap = new Map<string, LobbyEntry>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -4177,6 +4179,17 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       return { ok: true, action, challenge: c, ...challengesFor(list, me) } as ApiResult;
     }
     return { ok: true, action, me, ...challengesFor(list, me) } as ApiResult;
+  }
+
+  /** 頭頭是道雙人等待名單：op wait（登記／續約）、leave（離開）、其他＝只看名單 */
+  private async headsLobby(payload: ApiPayload): Promise<ApiResult> {
+    const action = 'headsLobby';
+    const me = await this.minigameViewer(sessionToken(payload));
+    if (!me) return { ok: false, action, error: '請先登入前台帳號' } as ApiResult;
+    const now = Date.now(), op = text(payload.op), p = payload as unknown as Record<string, unknown>;
+    if (op === 'wait') { const err = lobbyWait(this.headsLobbyMap, me, p, now); if (err) return { ok: false, action, error: err } as ApiResult; }
+    if (op === 'leave') this.headsLobbyMap.delete(me);
+    return { ok: true, action, me, waiting: lobbyList(this.headsLobbyMap, me, p.kind, now) } as ApiResult;
   }
 
   async minigameViewer(token: string): Promise<string> {
@@ -7007,6 +7020,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       if (action === 'headsRank') return await this.headsRank(payload);
       if (action === 'headsSave') return await this.headsSave(payload);
       if (action === 'headsChallenge') return await this.headsChallenge(payload);
+      if (action === 'headsLobby') return await this.headsLobby(payload);
       if (action === 'mouseTossShop') return await this.mouseTossShop(payload);
       /* 辦公室丟鼠大賽戰績榜：所有人讀得到；只有登入帳號送得出戰績，名字取自登入身分。 */
       if (action === 'mouseTossRank') {

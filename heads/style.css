@@ -776,6 +776,13 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
 .duo-code{margin:0;text-align:center;font-weight:900}.duo-code b{font:700 26px var(--fun);letter-spacing:4px;color:var(--gold);margin-left:6px}
 .duo-stage{margin:0;text-align:center;font-weight:800;color:var(--dim)}
 .duo-leave{background:none;border:0;color:var(--dim);font-weight:800;text-decoration:underline;padding:6px}
+.wait-h{margin:0;text-align:center;font-size:13px;font-weight:800;color:var(--dim)}
+.wait-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.wait-list li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:20px;background:var(--panel)}
+.wait-list li>img{width:42px;height:42px;border-radius:50%;flex:none;background:#fff2}
+.wait-list li>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.wait-list b{font-size:14px}.wait-list small{font-size:11px;color:var(--dim);font-weight:800}
+.wait-list .fat{min-height:38px;padding:0 16px;font-size:14px}
 .mail-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .mail-list li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:20px;background:var(--panel)}
 .mail-list li>img{width:42px;height:42px;border-radius:50%;flex:none;background:#fff2}

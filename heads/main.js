@@ -435,7 +435,7 @@ $('stageList').addEventListener('click', e => {
 });
 $('stageGo').addEventListener('click', () => {
   if (!stageOpen(save, pick.stage, pick.diff)) return;
-  if (duoPicking && duo) { duoPicking = false; close('stageM'); duoHello(); paintDuo(); open('duoM'); return; }
+  if (duoPicking && duo) { duoPicking = false; close('stageM'); duoHello(); paintDuo(); open('duoM'); lobbyTick(); return; }
   close('stageM'); save.items = save.items.filter(id => true); while (cost() > save.coins) save.items.pop(); paintItems(); open('itemsM');
 });
 
@@ -639,7 +639,7 @@ function end(r) {
   lastRaw = rawScore; lastGold = gold; lastSolo = !dg && !st;
   $('rChal').hidden = !(lastSolo && online());
   // 從挑戰書分頁「指定同事」開的這局：結算後直接問要不要送出
-  if (chalAim && lastSolo && online() && Date.now() - chalAim.at < 5 * 60_000) { const to = chalAim.to; setTimeout(() => openChal(to), 1800); }
+  if (chalAim && lastSolo && online() && Date.now() - chalAim.at < 5 * 60_000) { const to = chalAim.to; setTimeout(() => sendChallenge(to), 1200); }
   chalAim = null;
   duoEnd(dg, r, rawScore, st, gold);
   $('rBest').hidden = !best; $('rMain').src = faceUrl(save.main); $('rMainName').textContent = save.main;
@@ -721,6 +721,7 @@ function openDuo() {
   duoTab = mode === 'classic' ? duoTab : 'live';
   paintDuo(); open('duoM');
   if (mode === 'classic') loadChallenges();
+  lobbyTick();
 }
 function paintDuo() {
   const cl = (duo?.mode || duoKind()) === 'classic';
@@ -730,24 +731,24 @@ function paintDuo() {
   $('duoLive').hidden = cl && duoTab !== 'live'; $('duoMail').hidden = !cl || duoTab !== 'mail';
   $('mailDot').hidden = !chalBox?.incoming?.length;
   $('duoNote').textContent = cl ? '兩個人同時玩 60 秒，比原始分數（不乘等級倍數）。贏家拿走雙方這局的遊戲幣，輸家沒有，平手各拿各的。'
-    : `兩個人各自連線，一起打同一隻怪（血量 ×${COOP_HP}）。房主選關卡；這關你有解鎖才會記進度。`;
+    : `兩個人各自連線，一起打同一隻怪（血量 ×${COOP_HP}）。打的是在等待的人選的關卡；這關你有解鎖才會記進度。`;
   const meCard = { name: me || '訪客', main: save.main, lv: save.owned[save.main]?.lv || 1 };
   const card = (p, tag) => p ? `<div class="duo-p"><img src="${faceUrl(byId[p.name] ? p.name : '透明人')}" alt=""><b>${esc(p.name)}</b><small>${tag}・主角 ${esc(p.main || '')} Lv.${p.lv || 1}</small></div>`
-    : `<div class="duo-p wait"><span class="duo-spin"></span><b>等待對手…</b><small>${duo ? '把房間碼告訴同事' : ''}</small></div>`;
-  $('duoPair').innerHTML = card(meCard, duo?.role === 'host' ? '房主' : duo ? '加入' : '你') + `<i class="duo-vs">${cl ? 'VS' : '&'}</i>` + card(duo?.peer, duo?.role === 'host' ? '加入' : '房主');
-  $('duoBtns').hidden = Boolean(duo); $('duoRoom').hidden = !duo;
+    : `<div class="duo-p wait"><span class="duo-spin"></span><b>等待對手…</b><small>${duo ? '同事按「連線」就會開始' : ''}</small></div>`;
+  $('duoPair').innerHTML = card(meCard, duo?.peer ? (duo.role === 'host' ? '房主' : '加入') : '你') + `<i class="duo-vs">${cl ? 'VS' : '&'}</i>` + card(duo?.peer, duo?.role === 'host' ? '加入' : '房主');
+  const waiting = !duo || (duo.role === 'host' && !duo.peer);
+  $('duoBtns').hidden = !waiting; $('duoRoom').hidden = !duo || waiting && !(duoKind() === 'stage');
+  paintWait();
   if (duo) {
-    $('duoCodeShow').textContent = duo.room;
     const st = duo.role === 'host' ? { stage: pick.stage, diff: pick.diff } : duo.cfg || {};
     $('duoStage').textContent = cl ? '經典模式・60 秒' : st.stage ? `第 ${st.stage} 關 ${monsterFor(st.stage, st.diff).name}・${diffOf(st.diff).name}` : '';
     $('duoPick').hidden = cl || duo.role !== 'host';
-    $('duoGo').hidden = duo.role !== 'host'; $('duoGo').disabled = !duo.peer;
-    $('duoGo').textContent = duo.peer ? '開始！' : '等對手加入…';
-    $('duoLeave').textContent = duo.role === 'host' ? '關閉房間' : '離開房間';
+    $('duoGo').hidden = duo.role !== 'host' || !duo.peer; $('duoGo').textContent = '再來一場！';
+    $('duoLeave').hidden = !duo.peer; $('duoLeave').textContent = '離開';
   }
 }
 $('duoB').addEventListener('click', () => { unlock(); openDuo(); });
-$('duoTabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; duoTab = b.dataset.tab; play('tap'); paintDuo(); if (duoTab === 'mail') loadChallenges(); });
+$('duoTabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; duoTab = b.dataset.tab; play('tap'); paintDuo(); if (duoTab === 'mail') loadChallenges(); else lobbyTick(); });
 function duoHello() { duo?.link.send({ t: 'hi', name: me || '訪客', main: save.main, lv: save.owned[save.main]?.lv || 1, mode: duo.mode, cfg: duo.role === 'host' ? { stage: pick.stage, diff: pick.diff } : undefined }); }
 async function duoStart(fn, label) {
   if (!NET) { toast('連線元件載入失敗，重新整理再試'); return; }
@@ -758,16 +759,59 @@ async function duoStart(fn, label) {
   duo.link = NET.open(r, onDuoMsg, onDuoLost);
   duoHello(); paintDuo(); play('pick', 2);
 }
-$('duoQuick').addEventListener('click', () => duoStart(() => NET.quick(duoKind()), '配對中…'));
-$('duoCreate').addEventListener('click', () => duoStart(() => NET.create(), '開房間中…'));
-$('duoJoin').addEventListener('click', () => {
-  const inp = $('duoCode');
-  if (inp.hidden) { inp.hidden = false; inp.focus(); return; }
-  const code = inp.value.trim().toUpperCase(); if (!/^[A-Z0-9]{6}$/.test(code)) { toast('房間碼是 6 碼英數字'); return; }
-  duoStart(() => NET.join(code), '加入中…');
+// 等待名單（2026-12-24 Machi：不要房間碼，列出誰在等、按「連線」就玩）：打開雙人視窗就自己開房並登記
+let lobby = [], lobbyTimer = 0, hosting = false;
+async function lobbyApi(op) {
+  if (!online()) return null;
+  const st = duo?.role === 'host' ? duo : null;
+  try { const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, cache: 'no-store', body: JSON.stringify({ action: 'headsLobby', token: GG.token(), op, kind: duoKind(),
+    room: st?.room, main: save.main, lv: save.owned[save.main]?.lv || 1, stage: pick.stage, diff: pick.diff }) }); return await r.json(); } catch (e) { return null; }
+}
+async function ensureHosting() {
+  if (duo || hosting || !NET || !online()) return;
+  hosting = true; const r = await NET.create(); hosting = false;
+  if (!r || r.error || $('duoM').hidden || duo) { if (r?.ws) r.ws.close(); return; }
+  duo = { role: r.role, room: r.room, mode: duoKind(), peer: null, cfg: null };
+  duo.link = NET.open(r, onDuoMsg, onDuoLost);
+  duoHello(); lobbyTick(); paintDuo();
+}
+async function lobbyTick() {
+  clearTimeout(lobbyTimer);
+  const live = !$('duoM').hidden && !(duoKind() === 'classic' && duoTab !== 'live');
+  if (!live || duoGame) return;
+  if (!duo) ensureHosting();
+  if (!duo || !duo.peer) {
+    const j = await lobbyApi(duo?.role === 'host' && !duo.peer ? 'wait' : 'list');
+    if (j?.ok) { lobby = j.waiting || []; paintWait(); }
+  }
+  lobbyTimer = setTimeout(lobbyTick, 4000);
+}
+function paintWait() {
+  if (!online()) { $('duoWaitH').textContent = '登入設計需求系統後，才看得到等待中的同事'; $('duoWait').innerHTML = ''; return; }
+  const cl = duoKind() === 'classic';
+  $('duoWaitH').textContent = lobby.length ? '正在等待的同事' : '目前沒有人在等，你已經在等待名單上，同事打開就看得到你';
+  $('duoWait').innerHTML = lobby.map(e => `<li><img src="${faceUrl(byId[e.name] ? e.name : '透明人')}" alt=""><div><b>${esc(e.name)}</b><small>主角 ${esc(e.main)} Lv.${e.lv}${cl ? '' : `・第 ${e.stage} 關 ${esc(diffOf(e.diff).name)}`}</small></div><button class="fat go" data-room="${esc(e.room)}" type="button">連線</button></li>`).join('');
+}
+$('duoWait').addEventListener('click', async e => {
+  const b = e.target.closest('[data-room]'); if (!b || !NET) return;
+  b.disabled = true; play('tap');
+  const room = b.dataset.room; lobbyApi('leave'); duoLeave(true);
+  const r = await NET.join(room);
+  if (!r || r.error) { toast(r?.error ? '對方已經開始或離開了，換一位試試' : '連線失敗'); paintDuo(); lobbyTick(); return; }
+  duo = { role: r.role, room: r.room, mode: duoKind(), peer: null, cfg: null };
+  duo.link = NET.open(r, onDuoMsg, onDuoLost); duoHello(); paintDuo(); play('pick', 2);
 });
-function duoLeave(quiet) { if (duo) { duo.link.close(); duo = null; } NET?.cancel(); if (!quiet) paintDuo(); }
-$('duoLeave').addEventListener('click', () => { duoLeave(); play('tap'); });
+/** 房主：有人連進來就自動開始（關卡用房主目前選的） */
+function autoGo() {
+  if (!duo?.peer || duo.role !== 'host' || duoGame) return;
+  if (duo.mode === 'stage' && !stageOpen(save, pick.stage, pick.diff)) { pick = nextStage(save); savePick(); }
+  const cfg = { mode: duo.mode, stage: pick.stage, diff: pick.diff };
+  duo.link.send({ t: 'go', ...cfg }); setTimeout(() => duoPlay(cfg), 350);
+}
+function duoLeave(quiet) { if (duo) { if (duo.role === 'host') lobbyApi('leave'); duo.link.close(); duo = null; } NET?.cancel(); if (!quiet) paintDuo(); }
+$('duoLeave').addEventListener('click', () => { duoLeave(); play('tap'); lobbyTick(); });
+// 關掉雙人視窗：還沒開打就離開房間、從等待名單拿掉
+document.querySelector('#duoM [data-close]').addEventListener('click', () => { clearTimeout(lobbyTimer); if (!duoGame) duoLeave(true); });
 $('duoPick').addEventListener('click', () => { close('duoM'); duoPicking = true; openStage(); });
 let duoPicking = false;
 $('duoGo').addEventListener('click', () => {
@@ -795,7 +839,7 @@ function onDuoMsg(m) {
   if (!duo) return;
   if (m.t === 'hi') { const first = !duo.peer; duo.peer = { name: String(m.name || '同事').slice(0, 12), main: String(m.main || '').slice(0, 12), lv: Number(m.lv) || 1 };
     if (duo.role === 'guest' && m.mode) { duo.mode = m.mode === 'stage' ? 'stage' : 'classic'; duo.cfg = m.cfg || null; }
-    if (first) { duoHello(); play('magic'); toast(`${duo.peer.name} 加入了！`); } if (!$('duoM').hidden) paintDuo(); return; }
+    if (first) { duoHello(); play('magic'); toast(`${duo.peer.name} 連線了，準備開始！`); if (duo.role === 'host') { lobbyApi('leave'); setTimeout(autoGo, 1200); } } if (!$('duoM').hidden) paintDuo(); return; }
   if (m.t === 'go' && duo.role === 'guest') { duoPlay({ mode: m.mode === 'stage' ? 'stage' : 'classic', stage: Number(m.stage) || 1, diff: String(m.diff || 'easy') }); return; }
   const g = duoGame; if (!g) return;
   if (m.t === 'sc') { g.peerScore = Number(m.s) || 0; paintDuoBar(); }
@@ -911,15 +955,17 @@ $('mailPlay').addEventListener('click', () => {
   chalAim = { to: $('mailTo').value, at: Date.now() }; close('duoM');
   toast(chalAim.to ? `玩一局，用分數挑戰 ${chalAim.to}` : '玩一局，用分數挑戰大家'); startGame([], { mode: 'classic' });
 });
-$('chalSend').addEventListener('click', async () => {
-  if (save.coins < lastGold) { toast('遊戲幣不夠押這局的獎金'); return; }
+async function sendChallenge(to) {
+  if (save.coins < lastGold) { toast('遊戲幣不夠押這局的獎金'); return false; }
   $('chalSend').disabled = true;
-  const j = await chalApi({ op: 'create', score: lastRaw, main: save.main, to: $('chalTo').value, gold: lastGold });
+  const j = await chalApi({ op: 'create', score: lastRaw, main: save.main, to, gold: lastGold });
   $('chalSend').disabled = false;
-  if (!j.ok) { toast(j.error || '送出失敗'); return; }
+  if (!j.ok) { toast(j.error || '送出失敗'); return false; }
   save.coins -= lastGold; save.chalStake = { ...(save.chalStake || {}), [j.challenge.id]: { gold: lastGold, at: Date.now() } }; persist(); paintCoins(); syncGold();
-  chalBox = j; close('chalM'); $('rChal').hidden = true; toast('挑戰書送出了！'); play('go');
-});
+  chalBox = j; close('chalM'); $('rChal').hidden = true; toast(`挑戰書送出了！${to ? `已送給 ${to}` : '大家都能應戰'}（押 ${fmt(lastGold)}）`); play('go');
+  return true;
+}
+$('chalSend').addEventListener('click', () => sendChallenge($('chalTo').value));
 
 // ---- 開始 ----
 paintHome();
