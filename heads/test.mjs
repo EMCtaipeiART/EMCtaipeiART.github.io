@@ -1,6 +1,6 @@
 // 規則測試：node heads/test.mjs（不需要瀏覽器）。技能平衡模擬要開瀏覽器跑，做法寫在 README.md。
 import assert from 'node:assert/strict';
-import { levelMult, baseScore, STAGE_OPEN, ATTACKS, TRAITS, traitMult, nearBonus, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_POOL, ticketsLeft, mergeSave, CHARS, byId, GROUPS, SKILL_MAX, STARTER_PULLS, GACHA_PRICE, DUP_REFUND, skillText, gaugeOf, clearScore, linkMult, bubbleFor,
+import { skillVal, levelMult, baseScore, STAGE_OPEN, ATTACKS, TRAITS, traitMult, nearBonus, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_POOL, ticketsLeft, mergeSave, CHARS, byId, GROUPS, SKILL_MAX, STARTER_PULLS, GACHA_PRICE, DUP_REFUND, skillText, gaugeOf, clearScore, linkMult, bubbleFor,
   STAGES, DIFFS, monsterFor, stageOpen, winStage, nextStage, linkDamage, pull, applyPull, freshSave, readSave, boardTypes, addExp, expNeed, LEVEL_MAX, goldForScore, weekKey, rng, isGhost, SAVE_VERSION } from './logic.js';
 
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('✓', name); };
@@ -129,6 +129,15 @@ t('換裝置：新裝置的空存檔不會蓋掉雲端選的主角，角色合�
 t('主角等級倍數：Lv1 ×1、每級 +3%、Lv30 ×1.87；每顆頭基礎分不看等級', () => {
   assert.equal(levelMult(1), 1); assert.equal(levelMult(10), 1.27); assert.equal(levelMult(30), 1.87); assert.equal(levelMult(99), 1.87);
   assert.equal(baseScore(1), baseScore(30));
+});
+t('技能 Lv10：Lv1～6 數值不變、Lv7～10 只增不減且成長變慢、集氣量至少 4', () => {
+  assert.equal(SKILL_MAX, 10);
+  assert.equal(skillVal('Machi', 6), .5); assert.equal(skillVal('Anna', 6), 13); assert.equal(gaugeOf('Machi', 6), 20);
+  for (const c of CHARS) {
+    const n = lv => { const v = skillVal(c.id, lv); return typeof v === 'object' ? Object.values(v).reduce((a, b) => a + b, 0) : v; };
+    for (let lv = 7; lv <= 10; lv++) { assert.ok(n(lv) >= n(lv - 1), c.id + lv); assert.ok(gaugeOf(c.id, lv) <= gaugeOf(c.id, lv - 1) && gaugeOf(c.id, lv) >= 4, c.id); }
+    assert.ok(skillText(c.id, 10).length > 0);
+  }
 });
 assert.ok(GACHA_PRICE > 0);
 console.log(`全部 ${n} 項通過`);

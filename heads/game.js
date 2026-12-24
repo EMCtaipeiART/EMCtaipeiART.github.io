@@ -407,9 +407,9 @@ export class Game {
       case 'wild': this.until.wild = this.clock + v; this.wildTypes = this.skillLv >= 6 ? 3 : 2; this.text(W / 2, H * .3, '跨部門串連！', 1.5, '#8fe3d0'); break;
       case 'combo': this.until.combo = this.clock + v.sec; this.comboPer = v.add; this.clearSet(this.randomHeads(6)); this.text(W / 2, H * .3, '連擊不中斷！', 1.5, '#ffa8d8'); break;
       case 'bigHead': this.randomHeads(v, h => !h.big).forEach(h => { h.t = main; h.big = true; h.r = BIG_R; h.pop = 1; }); this.sound?.('magic'); break;
-      case 'fever': if (v >= 1 || this.fever > 0) { if (this.fever > 0) this.fever += 2; else this.startFever(2); } else { this.feverGauge += v * FEVER_NEED; this.clearSet(this.randomHeads(6)); if (this.feverGauge >= FEVER_NEED) this.startFever(0); } break;
+      case 'fever': if (v >= 1 || this.fever > 0) { const ex = 2 + Math.max(0, v - 1) * 4; if (this.fever > 0) this.fever += ex; else this.startFever(ex); } else { this.feverGauge += v * FEVER_NEED; this.clearSet(this.randomHeads(6)); if (this.feverGauge >= FEVER_NEED) this.startFever(0); } break;
       case 'scoreBoost': this.until.boost = this.clock + v.sec; this.boostMult = v.mult; this.clearSet(this.randomHeads(6)); this.text(W / 2, H * .3, `分數 ×${v.mult.toFixed(1)}`, 1.6, '#a0e0ff'); break;
-      case 'sort': for (const o of this.heads) if (o.kind === 'junk' && !o.die) this.kill(o); this.sortBoard(v >= .5); break;
+      case 'sort': for (const o of this.heads) if (o.kind === 'junk' && !o.die) this.kill(o); this.sortBoard(v >= .5); if (v > 1.01) setTimeout(() => { if (this.alive()) this.clearSet(this.randomHeads(Math.round((v - 1) * 16))); }, 700); break;
       case 'stickers': this.randomHeads(v.n, h => !h.sticker).forEach(h => { h.sticker = v.mult; h.pop = 1; }); this.sound?.('magic'); break;
       case 'random': this.clearSet(this.randomHeads(v), '影印！'); break;
       case 'xclear': {
@@ -453,7 +453,7 @@ export class Game {
     const a = this.aim; if (!a) return;
     const main = byId[this.main];
     if (a.kind === 'rows') {
-      const rows = a.v >= 2.5 ? 3 : a.v >= 1.6 ? 2 : 1, half = rows * 34;
+      const rows = a.v >= 3.7 ? 4 : a.v >= 2.5 ? 3 : a.v >= 1.6 ? 2 : 1, half = rows * 34;
       this.fx.push({ type: 'band', y: p.y, h: half * 2, t: this.clock, color: main.color });
       this.clearSet(this.liveHeads().filter(h => Math.abs(h.y - p.y) < half), '清點！', 2);
     } else if (a.kind === 'cross') {

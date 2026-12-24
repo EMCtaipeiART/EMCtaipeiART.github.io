@@ -12,15 +12,18 @@ export const COMBO_CAP = 50;          // 連擊加成上限 +50%
 export const GACHA_PRICE = 3000;      // 一次轉蛋（遊戲幣）
 export const STARTER_PULLS = 5;       // 開局送的免費轉蛋（前 5 次保證不重複）
 export const DUP_REFUND = 500;        // 技能已滿級又轉到同一位：退這麼多遊戲幣
-export const SKILL_MAX = 6;
+export const SKILL_MAX = 10;            // 2026-12-24 Machi：技能從 Lv6 開到 Lv10
 export const LEVEL_MAX = 30;
 export const GHOST = '透明人';
 
 // 角色。group：設計部／企劃部／專案部／同仁／寵物。img：寵物用小幫手頭像，其他人用元宇宙角色圖集。
 // skill.kind 對應 game.js 的技能實作；val(lv) 回傳該等級的數值；gauge[lv-1] 是放一次要消掉幾顆自己的頭。
-const L = (a, b) => lv => a + (b - a) * (lv - 1) / 5;              // Lv1→Lv6 線性
+// Lv1→Lv6 照原本線性；Lv7～10 每級只長原本的 62.5%（Lv10 比 Lv6 再多一半的成長），舊角色數值不變、越後面越難升
+const step = lv => lv <= 6 ? lv - 1 : 5 + (lv - 6) * .625;
+const L = (a, b) => lv => a + (b - a) * step(Math.max(1, Math.min(SKILL_MAX, lv))) / 5;
 const Li = (a, b) => lv => Math.round(L(a, b)(lv));
-const G = (a, b) => Array.from({ length: 6 }, (_, i) => Math.round(a + (b - a) * i / 5));
+// 集氣量：Lv6 以後每級只少原本的四分之一（免得 Lv10 幾乎一直能放技能）
+const G = (a, b) => Array.from({ length: SKILL_MAX }, (_, i) => Math.round(i < 6 ? a + (b - a) * i / 5 : b + (b - a) * (i - 5) * .25 / 5));
 
 export const CHARS = [
   { id: 'Machi', group: '設計部', color: '#ff8fb1', skill: { name: '拍板定案', kind: 'clearMost', type: '消除', gauge: G(24, 20), val: L(0, .5),
@@ -30,7 +33,7 @@ export const CHARS = [
   { id: 'Anna', group: '設計部', color: '#c99bff', skill: { name: '改稿魔法', kind: 'convert', type: '輔助', gauge: G(20, 16), val: Li(7, 13),
     text: v => `把中央附近 ${v} 顆頭改成 Anna，被封印的也一起解開` } },
   { id: 'Leona', group: '設計部', color: '#6fd3ff', skill: { name: '清點盤查', kind: 'rows', type: '消除', gauge: G(14, 10), val: L(1, 3),
-    text: v => `點一下，消掉那 ${v >= 2.5 ? '三' : v >= 1.6 ? '兩' : '一'}橫排（光束直擊，對怪物傷害 ×2）`, aim: true } },
+    text: v => `點一下，消掉那 ${v >= 3.7 ? '四' : v >= 2.5 ? '三' : v >= 1.6 ? '兩' : '一'}橫排（光束直擊，對怪物傷害 ×2）`, aim: true } },
   { id: 'Noise', group: '設計部', color: '#7be39a', skill: { name: '系統備援', kind: 'timeBurst', type: '時間', gauge: G(29, 25), val: lv => ({ sec: Li(2, 4)(lv), r: L(70, 110)(lv) }),
     text: v => `時間 +${v.sec} 秒，消掉中央一圈，並清光盤面的廢紙與封印` } },
   { id: '廖秦葦', group: '企劃部／專案部', color: '#ffd166', skill: { name: '時程凍結', kind: 'freeze', type: '時間', gauge: G(25, 21), val: L(2.5, 5),
@@ -50,12 +53,12 @@ export const CHARS = [
   { id: '陳雅筠', group: '同仁', color: '#ffbe8a', skill: { name: '點名時間', kind: 'taps', type: '消除', gauge: G(16, 12), val: Li(2, 5),
     text: v => `可以點盤面 ${v} 次，每次消一小圈`, aim: true } },
   { id: '謝榕', group: '同仁', color: '#f5a3a3', skill: { name: '午茶時間', kind: 'fever', type: '分數', gauge: G(25, 21), val: L(.4, 1),
-    text: v => v >= 1 ? '直接進 Fever，Fever 再延長 2 秒' : `Fever 槽 +${Math.round(v * 100)}%，並消掉 6 顆` } },
+    text: v => v >= 1 ? `直接進 Fever，Fever 再延長 ${(2 + (v - 1) * 4).toFixed(1)} 秒` : `Fever 槽 +${Math.round(v * 100)}%，並消掉 6 顆` } },
   { id: '傅思凱', group: '同仁', color: '#a0e0ff', skill: { name: '加班衝刺', kind: 'scoreBoost', type: '分數', gauge: G(24, 20), val: lv => ({ sec: L(5, 8)(lv), mult: L(1.35, 1.7)(lv) }),
     text: v => `${v.sec.toFixed(1)} 秒內分數與對怪物傷害 ×${v.mult.toFixed(1)}，並消掉 6 顆` } },
   { id: '古晟如', group: '同仁', color: '#d9b8ff', skill: { name: '整理桌面', kind: 'sort', type: '輔助', gauge: G(28, 24), val: L(0, 1),
-    text: v => (v >= .5 ? '整理盤面，同一種頭排在一起，自己沉到底部' : '整理盤面，同一種頭排在一起') + '，順便把廢紙丟掉' } },
-  { id: '周鈴真', group: '同仁', color: '#ffe066', skill: { name: '便利貼標記', kind: 'stickers', type: '分數', gauge: G(14, 10), val: lv => ({ n: Li(6, 10)(lv), mult: Li(2, 3)(lv) }),
+    text: v => (v >= .5 ? '整理盤面，同一種頭排在一起，自己沉到底部' : '整理盤面，同一種頭排在一起') + '，順便把廢紙丟掉' + (v > 1.01 ? `，再隨機消掉 ${Math.round((v - 1) * 16)} 顆` : '') } },
+  { id: '周鈴真', group: '同仁', color: '#ffe066', skill: { name: '便利貼標記', kind: 'stickers', type: '分數', gauge: G(14, 10), val: lv => ({ n: Li(6, 10)(lv), mult: Math.min(3, Li(2, 3)(lv)) }),   // 倍數最多 ×3，Lv7 以後只加張數
     text: v => `隨機 ${v.n} 顆貼便利貼，連到的那一條分數與傷害 ×${v.mult}` } },
   { id: '朱祖翎', group: '同仁', color: '#c4c4ff', skill: { name: '影印機連發', kind: 'random', type: '消除', gauge: G(15, 11), val: Li(13, 24),
     text: v => `隨機消掉 ${v} 顆` } },
