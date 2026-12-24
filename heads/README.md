@@ -122,5 +122,6 @@ https://emc-art.com/heads/ ・元宇宙右上「小遊戲」面板也有入口�
 - 比的是原始分數（不乘主角等級倍數；技能等級照算）。雙人局不帶開局道具。
 - 即時：沿用 Worker 的 `DuelRoom`（`/duel?room=…&size=2`），前端 `heads/net.js`（快速配對房 `HC0001～8`／`HS0001～8`，自訂碼 `H`＋5 碼；本機可用 `?ws=` 指到假中繼）。訊息：`hi`（名字、主角）、`go`（房主開始：模式、關卡、難度）、`sc`（每 0.5 秒分數）、`dmg`／`heal`（雙打打怪血量同步）、`down`（打倒）、`end`（結算：原始分、遊戲幣、打怪量）。
 - 雙打：怪物血量 ×`COOP_HP`（1.8），兩邊各自扣血並互傳傷害（`game.applyRemote`）；分數不進排名與最高分，過關只在那關已解鎖時記進度。
+- 挑戰書可從「挑戰書」分頁先選同事再玩（`chalAim`，結算後自動開送出視窗），或從結算畫面發。
 - 挑戰書：Worker `headsChallenge`（`worker/src/heads-challenge.ts`，DO storage `heads-chal`，7 天過期、每人最多 10 張、每張只收 1 位應戰者）。發起時從錢包扣掉這局遊戲幣當押注（`save.chalStake`），應戰者結算時直接拿獎；發起人下次開挑戰書清單時結算（`save.chalSeen` 避免重複），過期沒人應戰退回押注。
 

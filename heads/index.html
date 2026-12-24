@@ -17,7 +17,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Huninn&display=swap" media="print" onload="this.media='all'">
 <link rel="preload" as="image" href="logo.webp?v=1">
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=20">
 </head>
 <body>
 <div id="app">
@@ -216,7 +216,9 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
         <button class="duo-leave" id="duoLeave" type="button">離開房間</button>
       </div>
     </div>
-    <div class="duo-mail" id="duoMail" hidden><ul class="mail-list" id="mailList"></ul><p class="dim" id="mailNote"></p></div>
+    <div class="duo-mail" id="duoMail" hidden>
+      <div class="mail-new" id="mailNew"><b>指定同事發挑戰書</b><select class="chal-to" id="mailTo"></select><button class="fat go wide" id="mailPlay" type="button">玩一局，用分數挑戰</button><small>玩完會問你要不要送出；送出時押上這局的遊戲幣</small></div>
+      <ul class="mail-list" id="mailList"></ul><p class="dim" id="mailNote"></p></div>
   </div></div>
 
   <div class="modal" id="chalM" hidden><div class="sheet pop">
@@ -230,6 +232,6 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
 </div>
 <script src="../assets/game-gold.js?v=1"></script>
 <script src="net.js?v=1"></script>
-<script type="module" src="main.js?v=26"></script>
+<script type="module" src="main.js?v=27"></script>
 </body>
 </html>

@@ -638,6 +638,9 @@ function end(r) {
   if (online() && !coop) loadRank({ op: 'save', score: r.score, main: save.main, token: GG.token() }, st ? 'stage' : 'classic');
   lastRaw = rawScore; lastGold = gold; lastSolo = !dg && !st;
   $('rChal').hidden = !(lastSolo && online());
+  // 從挑戰書分頁「指定同事」開的這局：結算後直接問要不要送出
+  if (chalAim && lastSolo && online() && Date.now() - chalAim.at < 5 * 60_000) { const to = chalAim.to; setTimeout(() => openChal(to), 1800); }
+  chalAim = null;
   duoEnd(dg, r, rawScore, st, gold);
   $('rBest').hidden = !best; $('rMain').src = faceUrl(save.main); $('rMainName').textContent = save.main;
   $('rLv').textContent = `Lv.${o.lv}`; $('rExp').style.width = '0';
@@ -696,7 +699,7 @@ $('exitB').addEventListener('click', e => { if (embedded) { e.preventDefault(); 
 // 比分一律用「原始分數」（不乘主角等級倍數）；技能等級照算。不能帶開局道具。
 // 經典對戰獎勵（Machi 定的）：贏家拿自己這局的遊戲幣＋對方這局的遊戲幣，輸家 0，平手各拿各的。對方中途離線就拿自己的。
 const COOP_HP = 1.8;
-let duo = null, duoGame = null, lastRaw = 0, lastGold = 0, lastSolo = false, chalBox = null, duoTab = 'live';
+let duo = null, duoGame = null, lastRaw = 0, lastGold = 0, lastSolo = false, chalBox = null, duoTab = 'live', chalAim = null;
 const NET = window.HeadsNet;
 const duoKind = () => mode === 'classic' ? 'classic' : 'stage';
 function paintDuoStrip() {
@@ -862,6 +865,8 @@ function settleMine() {
 }
 function paintMail() {
   $('mailDot').hidden = !chalBox?.incoming?.length;
+  if ($('mailTo').options.length < 2) peopleOptions($('mailTo'), '');
+  $('mailNew').hidden = !online();
   if (!online()) { $('mailList').innerHTML = ''; $('mailNote').textContent = '登入設計需求系統後，才能收發挑戰書'; return; }
   if (!chalBox) { $('mailList').innerHTML = ''; $('mailNote').textContent = '讀取中…'; return; }
   const ago = t => { const h = Math.floor((Date.now() - t) / 3600_000); return h < 1 ? '剛剛' : h < 24 ? `${h} 小時前` : `${Math.floor(h / 24)} 天前`; };
@@ -874,7 +879,7 @@ function paintMail() {
       return `<li class="done">${face(c.from)}<div><b>應戰 ${esc(c.from)}・${res === 'win' ? '贏' : res === 'lose' ? '輸' : '平手'}</b><small>你 ${fmt(rp.score)} vs ${fmt(c.score)}・${ago(rp.at)}</small></div></li>`; }),
   ];
   $('mailList').innerHTML = rows.join('');
-  $('mailNote').textContent = rows.length ? '挑戰書 7 天後過期' : '還沒有挑戰書。玩一局經典模式，結算畫面按「用這個分數發起挑戰」';
+  $('mailNote').textContent = rows.length ? '挑戰書 7 天後過期' : '還沒有挑戰書。也可以在經典模式結算畫面按「用這個分數發起挑戰」';
 }
 $('mailList').addEventListener('click', e => {
   const b = e.target.closest('[data-acc]'); if (!b) return;
@@ -891,11 +896,20 @@ async function duoChalReply(g, raw, gold) {
   box.innerHTML = `<b>${res === 'win' ? '挑戰成功！' : res === 'lose' ? '挑戰失敗' : '平手！'}</b><span class="duo-sc"><i>你</i>${fmt(raw)}<em>vs</em>${fmt(g.chal.score)}<i>${esc(g.chal.from)}</i></span><small>${stakeText(res, coin, res === 'win' ? g.chal.gold || 0 : 0)}</small>`;
   paintDuoStrip();
 }
-$('rChal').addEventListener('click', () => {
-  const sel = $('chalTo');
+function peopleOptions(sel, pickName) {
   sel.innerHTML = `<option value="">任何同事都可以應戰</option>` + PEOPLE.filter(n => n !== me).map(n => `<option value="${esc(n)}">指定：${esc(n)}</option>`).join('');
+  sel.value = pickName && PEOPLE.includes(pickName) ? pickName : '';
+}
+function openChal(to = '') {
+  peopleOptions($('chalTo'), to);
   $('chalNote').textContent = `用這局的原始分數 ${fmt(lastRaw)} 發挑戰書，並押上這局的 ${fmt(lastGold)} 遊戲幣。對方玩一局經典模式比分數：贏家拿走雙方的遊戲幣，輸家沒有，平手各拿各的。7 天沒人應戰就退回。`;
   open('chalM');
+}
+$('rChal').addEventListener('click', () => openChal());
+$('mailPlay').addEventListener('click', () => {
+  if (!online()) { toast('登入設計需求系統後才能發挑戰書'); return; }
+  chalAim = { to: $('mailTo').value, at: Date.now() }; close('duoM');
+  toast(chalAim.to ? `玩一局，用分數挑戰 ${chalAim.to}` : '玩一局，用分數挑戰大家'); startGame([], { mode: 'classic' });
 });
 $('chalSend').addEventListener('click', async () => {
   if (save.coins < lastGold) { toast('遊戲幣不夠押這局的獎金'); return; }
