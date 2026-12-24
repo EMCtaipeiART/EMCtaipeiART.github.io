@@ -17,7 +17,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Huninn&display=swap" media="print" onload="this.media='all'">
 <link rel="preload" as="image" href="logo.webp?v=1">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 </head>
 <body>
 <div id="app">
@@ -27,6 +27,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
       <a class="pill icon" id="exitB" href="../pixel-plaza/" aria-label="離開"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>
       <h1 class="logo-img"><img src="logo.webp?v=1" alt="頭頭是道" onerror="this.parentNode.outerHTML='<h1 class=&quot;logo&quot;><span>頭</span><span>頭</span><span>是</span><span>道</span></h1>'"></h1>
       <div class="coin pill" id="coinPill"><i class="coin-ico"></i><b id="coinN">0</b></div>
+      <button class="pill icon news-b" id="newsB" type="button" aria-label="公告"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l6 4V6L7 10H4z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/></svg><i class="dot" id="newsDot" hidden></i></button>
       <button class="pill icon" id="setB" type="button" aria-label="設定"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/><circle cx="12" cy="12" r="6.4"/></svg></button>
     </header>
     <div class="mode-tabs" id="modeTabs" role="tablist">
@@ -219,6 +220,17 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
       <ul class="mail-list" id="mailList"></ul><p class="dim" id="mailNote"></p></div>
   </div></div>
 
+  <div class="modal" id="newsM" hidden><div class="sheet pop news-sheet">
+    <button class="px-x" data-close type="button" aria-label="關閉"></button>
+    <h2>頭頭是道更新！</h2>
+    <ul class="news-list">
+      <li><b>經典對戰</b><span>首頁「每日任務」下方的綠色按鈕。打開就看得到正在等的同事，按「連線」兩人同時玩 60 秒比分數；也能發「挑戰書」指定同事事後來比。贏的人拿走雙方這局的遊戲幣，輸的人這局沒有，平手各拿各的。</span></li>
+      <li><b>闖關雙打</b><span>切到闖關模式後一樣按綠色按鈕，跟同事一起打同一隻怪（怪的血量比較多、兩人共用）。</span></li>
+      <li><b>手機更省電</b><span>畫面靜下來會自動放慢重畫、拿掉一直跑的光效，玩起來比較不會發燙。</span></li>
+    </ul>
+    <button class="fat go wide" id="newsOk" type="button">知道了</button>
+  </div></div>
+
   <div class="modal" id="chalM" hidden><div class="sheet pop">
     <button class="px-x" data-close type="button" aria-label="關閉"></button>
     <h2>發起挑戰</h2><p class="dim" id="chalNote"></p>
@@ -230,7 +242,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
 </div>
 <script src="../assets/game-gold.js?v=1"></script>
 <script src="net.js?v=1"></script>
-<script type="module" src="main.js?v=30"></script>
+<script type="module" src="main.js?v=31"></script>
 <script src="../assets/play-log.js?v=1" data-game="heads"></script>
 </body>
 </html>

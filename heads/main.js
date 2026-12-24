@@ -981,6 +981,14 @@ ready.then(() => {
   paintHome();
   if (save.starter > 0 && (!save.main || save.starter === STARTER_PULLS)) { gachaIdle(); paintGacha(); open('gachaM'); toast(`歡迎！新手禮送你 ${save.starter} 次免費轉蛋`); }
   else if (save.starter > 0) toast(`還有 ${save.starter} 次免費轉蛋`);
+  // 更新公告：每台裝置看一次（新玩家正在轉新手蛋時先不打擾）；換新公告時改 NEWS_ID 與 index.html 的 #newsM 內容
+  else if (localStorage.getItem('headsNews') !== NEWS_ID) open('newsM');
 });
+const NEWS_ID = '2026-12-24-duo';
+const seenNews = () => { localStorage.setItem('headsNews', NEWS_ID); $('newsDot').hidden = true; };
+$('newsDot').hidden = localStorage.getItem('headsNews') === NEWS_ID;
+$('newsB').addEventListener('click', () => { unlock(); play('tap'); open('newsM'); });
+$('newsOk').addEventListener('click', () => { seenNews(); close('newsM'); play('tap'); });
+document.querySelector('#newsM [data-close]').addEventListener('click', seenNews);
 // 測試用：本機可以從主控台看狀態
 if (local) window.__heads = { get save() { return save; }, get game() { return game; } };
