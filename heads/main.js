@@ -3,7 +3,7 @@ import { CHARS, GROUPS, ITEMS, byId, GACHA_PRICE, STARTER_PULLS, DUP_REFUND, SKI
   goldForScore, expForScore, levelMult, pull, applyPull, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_BONUS, ticketsLeft, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng,
   STAGES, DIFFS, ATTACKS, monsterFor, stageOpen, stageCleared, stageReward, winStage, nextStage, diffOf, CLASSIC,
   CHAPTERS, CHAPTERS_OPEN, STAGE_OPEN, STAGE_TOTAL, chapterOf, TRAITS } from './logic.js';
-import { Game } from './game.js?v=16';
+import { Game } from './game.js?v=17';
 import { monsterUrl, monstersReady, tinted } from './monsters.js?v=3';
 import { ready, facesFor, faceUrl } from './chars.js?v=2';
 import { play, setAudio, unlock, music, pauseMusic } from './audio.js?v=3';
@@ -468,6 +468,7 @@ let playTrack = 'play1';
 // 經典模式也讓同種頭 2～4 顆成串掉（2026-12-20 Machi：經典模式連線機率要增加；以前是一顆一顆隨機）
 const CLASSIC_RUN = [2, 4];
 function startGame(items, opt = {}) {
+  for (const k in hudCache) delete hudCache[k];
   lastItems = items;
   // 遊戲中音樂四首輪流（每局換下一首），Fever 切 fever、結算放 result
   playTrack = 'play' + (((Number(localStorage.getItem('headsTrack')) || 0) % 4) + 1);
@@ -538,29 +539,33 @@ function rollStep() {
   for (const k in roll) { const r = roll[k]; if (r.shown === r.to) continue; const gap = r.to - r.shown; r.shown = Math.abs(gap) < 2 ? r.to : r.shown + Math.ceil(gap * .18); $(r.el).textContent = fmt(r.shown); busy = true; }
   if (busy) requestAnimationFrame(rollStep); else rollTo.on = false;
 }
+// 省電：HUD 每秒更新 20 次，值沒變就不碰 DOM（每次寫入都會讓瀏覽器重排重畫）
+const hudCache = {};
+function setText(id, v) { v = String(v); if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; } }
+function setStyle(id, k, v) { const key = id + '.' + k; if (hudCache[key] !== v) { hudCache[key] = v; $(id).style[k] = v; } }
 function hud(s) {
   if (duoGame && duo && performance.now() - duoGame.sentAt > 500) { duoGame.sentAt = performance.now(); duoFlush(); duo.link.send({ t: 'sc', s: s.score }); }
   rollTo('score', s.score); rollTo('coin', goldForScore(s.score) + Math.min(300, Math.round(s.coins || 0)));
-  const t = $('timer'); $('timerN').textContent = Math.ceil(s.time); $('timerFill').style.strokeDashoffset = 263.9 * (1 - Math.min(1, s.time / s.total));
+  const t = $('timer'); setText('timerN', Math.ceil(s.time)); setStyle('timerFill', 'strokeDashoffset', (263.9 * (1 - Math.min(1, s.time / s.total))).toFixed(1));
   t.classList.toggle('low', s.time <= 10); t.classList.toggle('frozen', s.frozen);
   // Fever 中：條變成倒數（從滿慢慢減少）並顯示剩幾秒；平常是集氣
-  $('feverFill').style.width = s.fever > 0 ? `${s.fever / s.feverMax * 100}%` : `${Math.min(100, s.feverGauge / 120 * 100)}%`;
-  $('feverTxt').textContent = s.fever > 0 ? `FEVER ${s.fever.toFixed(1)}` : 'FEVER';
+  setStyle('feverFill', 'width', s.fever > 0 ? `${(s.fever / s.feverMax * 100).toFixed(1)}%` : `${Math.min(100, s.feverGauge / 120 * 100).toFixed(1)}%`);
+  setText('feverTxt', s.fever > 0 ? `FEVER ${s.fever.toFixed(1)}` : 'FEVER');
   $('feverBar').classList.toggle('on', s.fever > 0); $('board').classList.toggle('fever', s.fever > 0);
   if (s.ready && !lastReady && s.phase === 'play') skillReadyFx();
   lastReady = s.ready;
-  $('skillRing').style.strokeDashoffset = 276.5 * (1 - Math.min(1, s.gauge / s.need));
+  setStyle('skillRing', 'strokeDashoffset', (276.5 * (1 - Math.min(1, s.gauge / s.need))).toFixed(1));
   $('skillB').classList.toggle('ready', s.ready);
   const tip = $('aimTip');
-  if (s.aim) { tip.hidden = false; tip.textContent = s.aim.kind === 'taps' ? `點盤面！還有 ${s.aim.taps} 次` : '點一下要消除的位置'; } else tip.hidden = true;
+  if (s.aim) { tip.hidden = false; setText('aimTip', s.aim.kind === 'taps' ? `點盤面！還有 ${s.aim.taps} 次` : '點一下要消除的位置'); } else tip.hidden = true;
   const cb = $('comboN');
   if (s.combo !== lastCombo) { cb.firstChild.textContent = s.combo >= 2 ? s.combo : ''; cb.classList.toggle('on', s.combo >= 2); cb.classList.remove('bump'); void cb.offsetWidth; cb.classList.add('bump'); lastCombo = s.combo; }
   $('shuffleB').disabled = !s.canShuffle;
-  if (s.phase === 'play') $('statusTip').textContent = s.boost ? '分數加倍中！' : s.wild ? '任兩種頭都能連！' : s.frozen ? '時間停止中' : s.ready ? '技能好了，按左下大頭！' : `再消 ${Math.max(0, s.need - s.gauge)} 顆 ${save.main} 就能放技能`;
-  else $('statusTip').textContent = s.phase === 'ready' ? '準備開工…' : '下班結算中…';
+  if (s.phase === 'play') setText('statusTip', s.boost ? '分數加倍中！' : s.wild ? '任兩種頭都能連！' : s.frozen ? '時間停止中' : s.ready ? '技能好了，按左下大頭！' : `再消 ${Math.max(0, s.need - s.gauge)} 顆 ${save.main} 就能放技能`);
+  else setText('statusTip', s.phase === 'ready' ? '準備開工…' : '下班結算中…');
   $('play').classList.toggle('danger', Boolean(s.danger));
   if (s.mon && !s.mon.dead) {
-    $('monAtk').style.width = `${Math.min(100, s.mon.charge * 100)}%`;
+    setStyle('monAtk', 'width', `${Math.min(100, s.mon.charge * 100).toFixed(1)}%`);
     const b = $('monBar'); b.classList.toggle('warn', s.mon.charge > .78 && !s.mon.stun); b.classList.toggle('shield', s.mon.shield || s.mon.inv); b.classList.toggle('stun', s.mon.stun);
   }
 }

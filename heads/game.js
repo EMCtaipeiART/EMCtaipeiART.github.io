@@ -96,7 +96,8 @@ export class Game {
     const bw = box.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), bh = box.height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
     const cw = Math.min(bw, bh * W / H);
     this.canvas.style.width = cw + 'px'; this.canvas.style.height = cw * H / W + 'px';
-    const r = this.canvas.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+    // 省電（2026-12-24 同仁反映手機發燙）：手機畫布最多 1.5 倍解析度（2 倍要多畫 78% 像素，肉眼幾乎看不出差別）
+    const touch = matchMedia('(pointer: coarse)').matches, r = this.canvas.getBoundingClientRect(), dpr = Math.min(touch ? 1.5 : 2, devicePixelRatio || 1);
     this.canvas.width = Math.max(1, Math.round(r.width * dpr)); this.canvas.height = Math.max(1, Math.round(r.height * dpr));
     this.k = this.canvas.width / W;
     // 光影層（只在尺寸改變時畫一次）：上方打光、四周暗角
@@ -516,13 +517,20 @@ export class Game {
   frame(t) {
     if (this.phase === 'done') return;
     // 省電：最多 60 格／秒（iPhone 120Hz 螢幕不必畫兩倍）；暫停時不重畫
-    if (t - this.last < 15) { this.raf = requestAnimationFrame(tt => this.frame(tt)); return; }
+    // 盤面靜下來（沒在連線、沒有特效、頭都停了）時改成 30 格／秒，動起來馬上回 60
+    if (t - this.last < (this.busy() ? 15 : 31)) { this.raf = requestAnimationFrame(tt => this.frame(tt)); return; }
     if (this.paused) { this.last = t; this.raf = requestAnimationFrame(tt => this.frame(tt)); return; }
     let dt = Math.min(.05, (t - this.last) / 1000); this.last = t;
     if (this.hitstop > 0) { this.hitstop -= dt; dt *= .25; }   // 長連線消除時頓一下，打擊感
     if (!this.paused) { this.acc += dt; while (this.acc >= STEP) { this.step(STEP); this.acc -= STEP; } }
     this.draw();
     this.raf = requestAnimationFrame(tt => this.frame(tt));
+  }
+  /** 畫面是不是正在動：手指按著、有特效或飄字、震動、頭還在掉、怪物衝撞、開場或結算 */
+  busy() {
+    if (this.pointer || this.chain.length || this.fx.length || this.texts.length || this.shake > .5 || this.hitstop > 0 || this.flash > .05 || this.phase !== 'play') return true;
+    if (this.mon && !this.mon.dead && this.clock < this.mon.rushT) return true;
+    return this.moving;   // draw() 比對上次畫的位置（靜止堆疊時速度值不會歸零，不能看速度）
   }
   step(dt) {
     this.clock += dt;
@@ -670,6 +678,9 @@ export class Game {
   // ---------- 繪圖 ----------
   draw() {
     const g = this.ctx, k = this.k, c = this.clock;
+    let moving = false;
+    for (const h of this.heads) { const dx = h.x - (h.px ?? -99), dy = h.y - (h.py ?? -99); if (dx * dx + dy * dy > .5) moving = true; h.px = h.x; h.py = h.y; }
+    this.moving = moving;
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.canvas.width, this.canvas.height);
     const sx = this.shake ? (Math.random() - .5) * this.shake : 0, sy = this.shake ? (Math.random() - .5) * this.shake : 0;
     g.setTransform(k, 0, 0, k, sx * k, sy * k);
@@ -679,7 +690,9 @@ export class Game {
     const sorted = [...this.heads].sort((a, b) => (a.big - b.big));
     // 接觸陰影（不跟著頭轉，固定在下方，讓頭有份量）
     g.fillStyle = 'rgba(10,40,25,.22)';
-    for (const h of sorted) { if (h.gone || (h.die && c >= h.die)) continue; g.beginPath(); g.ellipse(h.x + h.r * .08, h.y + h.r * .62, h.r * .86, h.r * .42, 0, 0, 6.29); g.fill(); }
+    g.beginPath();   // 一次畫完全部陰影（每顆各填一次比較耗電）
+    for (const h of sorted) { if (h.gone || (h.die && c >= h.die)) continue; const ex = h.x + h.r * .08, ey = h.y + h.r * .62; g.moveTo(ex + h.r * .86, ey); g.ellipse(ex, ey, h.r * .86, h.r * .42, 0, 0, 6.29); }
+    g.fill();
     if (this.fever > 0) {   // Fever：盤面泛彩虹光
       const hue = (c * 90) % 360, fg = g.createLinearGradient(0, 0, W, H);
       fg.addColorStop(0, `hsla(${hue},90%,65%,.16)`); fg.addColorStop(1, `hsla(${(hue + 120) % 360},90%,65%,.16)`); g.fillStyle = fg; g.fillRect(-20, -20, W + 40, H + 40);
