@@ -107,6 +107,20 @@ function shortCodeFromPath(pathname: string): string {
 async function handleApi(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, '') || '/';
+  // ERP 串接：伺服器對伺服器，用專用金鑰，並照規格回 400／401／5xx。
+  if (path === '/api/erp/cases') {
+    if (request.method !== 'POST') return jsonResponse(request, env, { error: 'Method Not Allowed' }, 405);
+    let cases: ApiPayload;
+    try { cases = await readBody(request); } catch (error) { return jsonResponse(request, env, { error: error instanceof Error ? error.message : 'JSON 格式錯誤' }, 400); }
+    const coordinator = env.DATABASE_COORDINATOR.getByName('primary', { locationHint: 'apac' }) as DurableObjectStub<DatabaseCoordinator>;
+    try {
+      const result = await coordinator.erpCases(tokenFrom(request), cases) as unknown as { status: number; body: Record<string, unknown> };
+      return jsonResponse(request, env, result.body, result.status);
+    } catch (error) {
+      console.error(JSON.stringify({ event: 'erp-cases-error', message: error instanceof Error ? error.message : String(error) }));
+      return jsonResponse(request, env, { error: '系統暫時無法寫入，請稍後重送' }, 500);
+    }
+  }
   const query = queryPayload(url);
   const body = request.method === 'POST' || request.method === 'PATCH' || request.method === 'DELETE' ? await readBody(request) : {};
   const payload = { ...query, ...body };

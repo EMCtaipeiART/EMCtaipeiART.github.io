@@ -6998,7 +6998,6 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         try { hidden = hiddenPeopleNames((await this.snapshot()).database); } catch { /* 讀不到就不隱藏 */ }
         return { ok: true, action, me: user, rows: mouseTossRows(board, hidden), ...(gold ? { gold } : {}) };
       }
-      if (['erpCaseSave', 'erpCaseGet', 'erpCaseList', 'erpRevisionAdd'].includes(action)) return await this.erpApi(action, payload, context);
       if (action === 'getPixelHours') return { ok: true, action, config: { ...cleanPixelHours(await this.ctx.storage.get<PixelHours>('pixelHours')) }, defaults: PIXEL_HOURS_DEFAULT, force: pixelForceNow(Date.now()) };
       if (action === 'getHeroConfig') return { ok: true, action, config: (await this.ctx.storage.get<HeroConfig>('heroConfig')) || null };
       if (action === 'releaseInfo') return { ok: true, action: 'releaseInfo', release: Number(await this.ctx.storage.get('appRelease')) || 0 };
@@ -7791,137 +7790,190 @@ export class DatabaseCoordinator extends DurableObject<Env> {
   }
 
   /**
-   * ERP 串接（2026-12-21）：ERP 伺服器用專用金鑰 ERP_API_KEY 建案／改案／加修改需求／查進度；只碰 ERP 自己建立的案件。
-   * 沒設定 ERP_API_KEY 時整組功能關閉。ERP單號↔案件編號、郵件 Message-ID、已通知的狀態放在 DO 的 erp_links 表。
+   * ERP 串接（規格 design-cases-api v0.1，2026-12-24）：ERP 伺服器用專用金鑰 ERP_API_KEY 打 POST /api/erp/cases，
+   * 新編號建立、同編號更新；案件編號一律用 ERP 給的。沒設定 ERP_API_KEY 時整組關閉。
+   * ERP 建的案件以 'ERP更新時間' 欄辨認，信件的 Message-ID 存在 'ERP信件代碼'。
    */
-  private erpLinks(): Array<{ erp_no: string; case_id: string; message_id: string; notified: string }> {
-    this.ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS erp_links (erp_no TEXT PRIMARY KEY, case_id TEXT NOT NULL, message_id TEXT NOT NULL, notified TEXT NOT NULL)');
-    return this.ctx.storage.sql.exec<{ erp_no: string; case_id: string; message_id: string; notified: string }>('SELECT * FROM erp_links').toArray();
-  }
-
-  private erpCaseView(database: DatabaseSnapshot, erpNo: string, caseId: string): Row {
-    const row = database.tables.database.rows.find(item => text(item['案件編號']) === caseId);
-    const rounds = database.tables['修改統計表'].rows.filter(item => text(item['案件編號']) === caseId && (Number(item['修改次數']) || 0) > 0)
-      .sort((a, b) => Number(a['修改次數']) - Number(b['修改次數']))
-      .map(item => ({ 輪次: Number(item['修改次數']), 預計收到日: text(item['修改日期']), 修改內容: text(item['修改內容']), 確認修正日: text(item['確認修正日']) }));
-    const fields = ['專案編號-名稱', '狀態', '客戶別', '專案名稱', '專案負責人', '設計負責人', '設計種類', '階段', '數量', '開始日期', '結束日期', '項目細節', '設計圖資料夾連結', '客戶確認時間'];
-    return { ERP單號: erpNo, 案件編號: `設計D${caseId}`, 存在: Boolean(row), ...(row ? Object.fromEntries(fields.map(key => [key, text(row[key])])) : {}), 修改紀錄: rounds };
-  }
-
-  private async erpApi(action: string, payload: ApiPayload, context: RequestContext): Promise<ApiResult> {
-    const env = this.env as unknown as { ERP_API_KEY?: string };
-    const key = text(payload.apiKey || payload.editorToken || payload.token);
-    if (!env.ERP_API_KEY || !key || !(await secureEqual(key, env.ERP_API_KEY))) return { ok: false, action, reason: 'FORBIDDEN', error: 'ERP 金鑰錯誤或尚未啟用' };
-    const links = this.erpLinks();
-    const data = asRow(payload.data);
-    const erpNo = text(payload.erpNo || data['ERP單號']);
-    const link = links.find(item => item.erp_no === erpNo);
-    if (action === 'erpCaseList') {
-      const { database } = await this.snapshot();
-      return { ok: true, action, cases: links.map(item => this.erpCaseView(database, item.erp_no, item.case_id)) };
-    }
-    if (!erpNo || erpNo.length > 60) return { ok: false, action, error: '缺少 ERP單號（60 字以內）' };
-    if (action !== 'erpCaseSave' && !link) return { ok: false, action, reason: 'NOT_FOUND', error: `找不到 ERP單號 ${erpNo}` };
-
-    if (action === 'erpRevisionAdd') {
-      const { database } = await this.snapshot();
-      const result = await this.handleWriteAction('addModificationRecord', { record: { caseId: link!.case_id, modifyDate: text(data['預計收到日']), content: text(data['修改內容']), modifier: text(data['修改人']) || 'ERP' } }, context, database, null, context.baseUrl);
-      if (!result.ok) return { ...result, action };
-      return { ok: true, action, ERP單號: erpNo, 案件編號: `設計D${link!.case_id}`, 輪次: Number(result.count) || 0, deduplicated: result.deduplicated === true };
-    }
-
-    if (action === 'erpCaseSave') {
-      const allowed = ['專案編號-名稱', '客戶別', '專案名稱', '專案負責人', '設計負責人', '階段', '數量', '開始日期', '結束日期', '項目細節', '使用平台', '收稿時間', '設計簡報說明', '設計簡報連結', '客戶素材說明', '客戶素材連結', '參考範例說明', '參考範例連結', '其他說明', '其他連結'];
-      const source: Row = {};
-      for (const field of allowed) if (data[field] !== undefined) source[field] = text(data[field]);
-      const status = text(data['狀態']);
-      if (status && !['暫停中', '未開始'].includes(status)) return { ok: false, action, error: '狀態只能寫入「暫停中」或「未開始」，其餘由設計師更新' };
-      if (status) source['狀態'] = status;
-      const { database } = await this.snapshot();
-      const designer = text(source['設計負責人']);
-      const profile = designer ? settingsRow(database, designer) : null;
-      const type = text(profile?.['組別']);
-      if (type === '平面' || type === '影音') source['設計種類'] = type;
-      const warnings = designer && !source['設計種類'] ? [`系統裡沒有設計師「${designer}」，請確認姓名`] : [];
-      let caseId = link?.case_id || '';
-      if (link) {
-        const result = await this.mutate(action, null, draft => {
-          const index = draft.tables.database.rows.findIndex(item => text(item['案件編號']) === caseId);
-          if (index < 0) throw new Error(`案件 ${caseId} 已在設計系統刪除`);
-          const previous = draft.tables.database.rows[index];
-          const row = toSheetRow(source, previous, weightRules(draft));
-          if (JSON.stringify(row) === JSON.stringify(previous)) return { result: { ok: true, action }, changed: false };
-          syncSupplementLinks(draft, row, context.baseUrl);
-          draft.tables.database.rows[index] = row;
-          return { result: { ok: true, action }, changedTables: ['database', '補充資料連結'] };
-        });
-        if (!result.ok) return result;
-      } else {
-        const missing = ['專案編號-名稱', '客戶別', '專案名稱', '設計負責人', '開始日期', '結束日期'].filter(field => !text(source[field]));
-        if (missing.length) return { ok: false, action, error: `缺少必填欄位：${missing.join('、')}` };
-        source['數量'] ||= '1';
-        source['狀態'] ||= '未開始';
-        const result = await this.addRequests('add', { row: source, requestId: `erp:${erpNo}` }, database, null, context.baseUrl, false);
-        if (!result.ok) return { ...result, action };
-        caseId = text(asRow(result.row).id);
-        // notified 記「上次已通知 ERP 的狀態|輪次」，剛建立的案件以目前值起算。
-        this.ctx.storage.sql.exec('INSERT OR IGNORE INTO erp_links(erp_no, case_id, message_id, notified) VALUES (?, ?, \'\', ?)', erpNo, caseId, `${source['狀態']}|0`);
+  async erpCases(token: string, body: ApiPayload): Promise<{ status: number; body: Row }> {
+    const key = (this.env as unknown as { ERP_API_KEY?: string }).ERP_API_KEY;
+    if (!key || !token || !(await secureEqual(token, key))) return { status: 401, body: { error: '金鑰錯誤' } };
+    const list = body.cases;
+    if (!Array.isArray(list) || !list.length || list.length > 50) return { status: 400, body: { error: 'cases 必須是 1～50 筆的陣列' } };
+    let results: Row[] = [];
+    const written = await this.mutate('erpCases', null, draft => {
+      // mutate 遇到版本衝突會整個重跑，所以每次都從空的開始。
+      results = [];
+      const rotated: Record<string, string> = {};
+      const touched = new Set<string>();
+      for (const item of list) {
+        const source = asRow(item);
+        const caseNo = text(source.case_no);
+        const outcome = this.erpApplyCase(draft, source, rotated, touched);
+        results.push({ case_no: caseNo, ...outcome });
       }
-      const messageId = text(data['郵件MessageID']);
-      if (messageId) this.ctx.storage.sql.exec('UPDATE erp_links SET message_id = ? WHERE erp_no = ?', messageId, erpNo);
-      await this.erpBindThreads();
-      const view = this.erpCaseView((await this.snapshot()).database, erpNo, caseId);
-      return { ok: true, action, created: !link, case: view, warnings };
+      return { result: { ok: true, action: 'erpCases' }, changed: touched.size > 0, changedTables: [...touched] };
+    });
+    if (!written.ok) return { status: 503, body: { error: text(written.error) || '系統暫時無法寫入' } };
+    return { status: 200, body: { results } };
+  }
+
+  /** 處理一筆 ERP 案件。先驗證完才動 draft，單筆失敗不會留下半套資料。 */
+  private erpApplyCase(draft: DatabaseSnapshot, source: Row, rotated: Record<string, string>, touched: Set<string>): Row {
+    const fail = (code: string, message: string): Row => ({ status: 'error', error: { code, message } });
+    const caseNo = text(source.case_no);
+    const stamp = Date.parse(text(source.updated_at));
+    const owner = asRow(source.owner);
+    const quantity = Number(source.quantity);
+    const isDate = (value: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(text(value)) && !Number.isNaN(Date.parse(text(value)));
+    const bad: string[] = [];
+    if (!/^\d{8}$/.test(caseNo)) bad.push('case_no 必須是 8 碼數字');
+    if (Number.isNaN(stamp)) bad.push('updated_at 格式錯誤');
+    const client = text(source.client), project = text(source.project_name);
+    if (!client || client.length > 40) bad.push('client（品牌）必填且不超過 40 字');
+    if (!project) bad.push('project_name 必填');
+    if (!text(owner.name) && !text(owner.email)) bad.push('owner 必填');
+    if (!Number.isInteger(quantity) || quantity < 1) bad.push('quantity 必須是 1 以上的整數');
+    if (!isDate(source.start_date) || !isDate(source.end_date)) bad.push('start_date、end_date 必須是 YYYY-MM-DD');
+    const dueTime = text(source.due_time);
+    if (dueTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(dueTime)) bad.push('due_time 必須是 HH:mm');
+    if (typeof source.new_project !== 'boolean') bad.push('new_project 必須是 true 或 false');
+    const messageId = text(source.mail_message_id);
+    if (messageId && !/^<[^<>\s]+@[^<>\s]+>$/.test(messageId)) bad.push('mail_message_id 必須是含角括號的 Message-ID');
+    if (bad.length) return fail('INVALID_FIELD', bad.join('；'));
+
+    const rows = draft.tables.database.rows;
+    const index = rows.findIndex(row => text(row['案件編號']) === caseNo);
+    const previous = index >= 0 ? rows[index]! : null;
+    if (previous && !text(previous['ERP更新時間'])) return fail('INVALID_FIELD', `編號 ${caseNo} 已被設計系統原有案件使用，請換一個編號`);
+
+    const settings = draft.tables['設定'].rows;
+    const byEmail = (email: unknown) => canonicalAccount(email) ? settings.find(row => canonicalAccount(row['帳號']) === canonicalAccount(email)) : undefined;
+    const designerView = (name: unknown) => {
+      const profile = settings.find(row => text(row['名字']) === text(name));
+      return { name: text(name), email: text(profile?.['帳號']) };
+    };
+    if (previous && stamp < Date.parse(text(previous['ERP更新時間']))) return { status: 'ignored', designer: designerView(previous['設計負責人']) };
+
+    const stage = text(source.stage);
+    const stages = new Set(weightRules(draft).filter(rule => text(rule['狀態']) !== '下架').map(rule => text(rule['階段'])));
+    if (!stages.has(stage)) return fail('INVALID_STAGE', `沒有「${stage}」這個階段，可用：${[...stages].join('、')}`);
+
+    let designer = '', type = '';
+    if (!previous) {
+      if (source.new_project) {
+        type = text(source.design_type);
+        if (type !== '平面' && type !== '影音') return fail('INVALID_FIELD', '新專案的 design_type 必須是「平面」或「影音」');
+        if (!designerRowsForGroup(draft, type).length) return fail('NO_ROTATION', `${type}輪值表沒有可指定的設計師`);
+      } else {
+        const profile = byEmail(source.designer_email);
+        if (!profile || !isDesignerSettingsRow(profile)) return fail('DESIGNER_NOT_FOUND', `找不到設計師 ${text(source.designer_email)}，請確認公司信箱`);
+        designer = text(profile['名字']);
+        type = text(profile['組別']);
+      }
     }
-    return { ok: true, action, case: this.erpCaseView((await this.snapshot()).database, erpNo, link!.case_id) };
+
+    // 以上全部通過才開始寫入。
+    const refs = asRow(source.refs);
+    const ref = (name: string) => asRow(refs[name]);
+    const otherNote = [text(ref('other').note), text(source.note)].filter(Boolean).join('\n');
+    const fields: Row = {
+      '客戶別': client, '專案名稱': project, '專案負責人': text(byEmail(owner.email)?.['名字']) || text(owner.name) || text(owner.email),
+      '階段': stage, '數量': String(quantity), '開始日期': text(source.start_date), '結束日期': text(source.end_date), '收稿時間': dueTime,
+      '使用平台': (Array.isArray(source.platforms) ? source.platforms : []).map(text).filter(Boolean).join(', '),
+      '設計簡報說明': text(ref('brief').note), '設計簡報連結': text(ref('brief').url),
+      '客戶素材說明': text(ref('asset').note), '客戶素材連結': text(ref('asset').url),
+      '參考範例說明': text(ref('reference').note), '參考範例連結': text(ref('reference').url),
+      '其他說明': otherNote, '其他連結': text(ref('other').url),
+      'ERP更新時間': new Date(stamp).toISOString()
+    };
+    if (messageId) fields['ERP信件代碼'] = messageId;
+
+    const customers = draft.tables['客戶別'];
+    if (!customers.rows.some(row => text(row['客戶別']) === client)) {
+      const defaults = newCustomerDefaults(draft, null);
+      customers.rows.push({
+        '客戶別': client, '排序': '', '專案負責人': JSON.stringify(defaults.ownerRules), '設計負責人': '[]',
+        '部門組別': JSON.stringify(defaults.visibleUnits), '預設信箱': JSON.stringify(DEFAULT_CUSTOMER_CC_EMAILS),
+        '更新時間': nowTaipei(), '更新者': 'ERP'
+      });
+      touched.add('客戶別');
+    }
+
+    if (!previous) {
+      if (source.new_project) {
+        if (rotated[type]) designer = rotated[type]!;
+        else {
+          const entry: Row = { type, client, project, owner: fields['專案負責人'], stage, qty: quantity, start: fields['開始日期'], end: fields['結束日期'] };
+          for (const table of this.applyRotation(draft, entry)) touched.add(table);
+          designer = rotated[type] = text(entry.designer);
+        }
+        fields['新專案'] = 'v';
+      }
+      Object.assign(fields, { '案件編號': caseNo, '設計負責人': designer, '設計種類': type, '狀態': '未開始', '填單時間': nowTaipei().slice(0, 10).replace(/\//g, '-') });
+    }
+    if (source.cancelled === true && text(previous?.['狀態']) !== '已完成') fields['狀態'] = '暫停中';
+
+    const row = toSheetRow(fields, previous || {}, weightRules(draft));
+    const designerName = text(row['設計負責人']);
+    if (!previous || JSON.stringify(row) !== JSON.stringify(previous)) {
+      syncSupplementLinks(draft, row, '');
+      if (previous) rows[index] = row; else rows.push(row);
+      touched.add('database');
+      touched.add('補充資料連結');
+    }
+    return { status: previous ? 'updated' : 'created', designer: designerView(designerName) };
   }
 
   /** ERP 寄出的信：用設計師自己的 Gmail 依 Message-ID 找到信件串並綁到案件上，之後沿用原本的「回信」。 */
   private async erpBindThreads(): Promise<number> {
     const { database } = await this.snapshot();
+    // 新的案件先找；一次最多 20 筆，避免排程超時。
+    const pending = database.tables.database.rows.filter(row => text(row['ERP信件代碼']) && !text(row['Gmail信件串ID']) && text(row['狀態']) !== '已完成').reverse().slice(0, 20);
     let bound = 0;
-    for (const link of this.erpLinks()) {
-      if (!link.message_id) continue;
-      const row = database.tables.database.rows.find(item => text(item['案件編號']) === link.case_id);
-      if (!row || text(row['Gmail信件串ID']) || text(row['狀態']) === '已完成') continue;
+    for (const row of pending) {
+      const caseId = text(row['案件編號']);
       const account = canonicalAccount(settingsRow(database, row['設計負責人'])?.['帳號']);
       if (!account || !this.getGmailTokens(account)) continue;
       try {
-        const threadId = await findOwnMailboxThreadId(await this.getValidGmailAccessToken(account), link.message_id);
+        const threadId = await findOwnMailboxThreadId(await this.getValidGmailAccessToken(account), text(row['ERP信件代碼']));
         if (!threadId) continue;
         await this.mutate('erpBindThread', null, draft => {
-          const target = draft.tables.database.rows.find(item => text(item['案件編號']) === link.case_id);
+          const target = draft.tables.database.rows.find(item => text(item['案件編號']) === caseId);
           if (!target || text(target['Gmail信件串ID'])) return { result: { ok: true, action: 'erpBindThread' }, changed: false };
           target['Gmail信件串ID'] = threadId;
           target['Gmail寄件帳號'] = account;
           return { result: { ok: true, action: 'erpBindThread' }, changedTables: ['database'] };
         });
         bound += 1;
-      } catch (error) { console.warn('erpBindThread failed', link.case_id, error); }
+      } catch (error) { console.warn('erpBindThread failed', caseId, error); }
     }
     return bound;
   }
 
-  /** 每分鐘排程：補綁信件串，並把狀態／修改輪次有變動的案件通知 ERP（沒收到 2xx 下一分鐘重送）。 */
+  /** 每分鐘排程：補綁信件串；有設定 ERP_WEBHOOK_URL 時，把狀態／修改輪次有變動的 ERP 案件通知出去（沒收到 2xx 下一分鐘重送）。 */
   async runErpSync(): Promise<{ bound: number; sent: number; failed: number }> {
     const done = { bound: 0, sent: 0, failed: 0 };
     const env = this.env as unknown as { ERP_API_KEY?: string; ERP_WEBHOOK_URL?: string };
-    if (this.env.MAINTENANCE_MODE === 'on' || !env.ERP_API_KEY || !this.erpLinks().length) return done;
+    if (this.env.MAINTENANCE_MODE === 'on' || !env.ERP_API_KEY) return done;
     done.bound = await this.erpBindThreads();
     if (!env.ERP_WEBHOOK_URL) return done;
+    this.ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS erp_notified (case_id TEXT PRIMARY KEY, state TEXT NOT NULL)');
+    const notified = new Map(this.ctx.storage.sql.exec<{ case_id: string; state: string }>('SELECT * FROM erp_notified').toArray().map(item => [item.case_id, item.state]));
     const { database } = await this.snapshot();
-    for (const link of this.erpLinks()) {
-      const view = this.erpCaseView(database, link.erp_no, link.case_id);
-      const state = `${view['存在'] ? view['狀態'] : '已刪除'}|${(view['修改紀錄'] as unknown[]).length}`;
-      if (state === link.notified) continue;
-      const body = JSON.stringify({ event: 'case.updated', previousStatus: link.notified.split('|')[0], sentAt: new Date().toISOString(), case: { ...view, 狀態: state.split('|')[0] } });
+    for (const row of database.tables.database.rows.filter(item => text(item['ERP更新時間']))) {
+      const caseId = text(row['案件編號']);
+      const rounds = database.tables['修改統計表'].rows.filter(item => text(item['案件編號']) === caseId && (Number(item['修改次數']) || 0) > 0).length;
+      const state = `${text(row['狀態'])}|${rounds}`;
+      const before = notified.get(caseId) || '未開始|0';
+      if (state === before) continue;
+      const body = JSON.stringify({ event: 'case.updated', sentAt: new Date().toISOString(), case_no: caseId, status: text(row['狀態']), previous_status: before.split('|')[0], revision_rounds: rounds });
       const hmac = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.ERP_API_KEY), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
       const signature = [...new Uint8Array(await crypto.subtle.sign('HMAC', hmac, new TextEncoder().encode(body)))].map(byte => byte.toString(16).padStart(2, '0')).join('');
       let ok = false;
       try {
         ok = (await fetch(env.ERP_WEBHOOK_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Signature': `sha256=${signature}` }, body, signal: AbortSignal.timeout(10_000) })).ok;
       } catch { /* 下一分鐘重送 */ }
-      if (ok) { this.ctx.storage.sql.exec('UPDATE erp_links SET notified = ? WHERE erp_no = ?', state, link.erp_no); done.sent += 1; }
+      if (ok) { this.ctx.storage.sql.exec('INSERT OR REPLACE INTO erp_notified(case_id, state) VALUES (?, ?)', caseId, state); done.sent += 1; }
       else done.failed += 1;
       if (done.sent + done.failed >= 20) break;
     }

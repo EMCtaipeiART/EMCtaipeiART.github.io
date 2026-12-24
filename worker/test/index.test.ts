@@ -6710,42 +6710,69 @@ describe('protected reads', () => {
 });
 
 describe('ERP 串接', () => {
-  const KEY = 'test-erp-api-key';
-  const caseData = { '專案編號-名稱': 'P001-測試', 客戶別: '測試客戶', 專案名稱: 'ERP 案', 設計負責人: '沒有這個人', 開始日期: '2026-12-21', 結束日期: '2026-12-28' };
+  const base = {
+    case_no: '27010001', updated_at: '2027-01-05T02:30:00.000Z', client: '新品牌', project_name: 'ERP 案',
+    owner: { name: '王小明', email: 'pm@example.com' }, design_type: null, stage: '新製', quantity: 3,
+    start_date: '2027-01-05', end_date: '2027-01-12', due_time: '15:00', new_project: false, designer_email: 'designer@emctaipei.com',
+    platforms: ['Line'], refs: { brief: { note: '簡報', url: '' } }, note: '', cancelled: false, cancel_reason: '', mail_message_id: null
+  };
+  const send = async (cases: unknown[], key = 'test-erp-api-key') => {
+    const response = await SELF.fetch('https://worker.test/api/erp/cases', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ cases }) });
+    return { status: response.status, body: await response.json() as { results?: Array<Record<string, any>> } };
+  };
+  const stub = () => env.DATABASE_COORDINATOR.getByName('primary') as DurableObjectStub<DatabaseCoordinator>;
 
-  it('金鑰錯誤一律拒絕', async () => {
-    const result = await api({ action: 'erpCaseSave', apiKey: 'wrong', erpNo: 'E1', data: caseData });
-    expect(result).toMatchObject({ ok: false, reason: 'FORBIDDEN' });
-  });
-
-  it('建案、重送不重複、加修改需求、查詢，狀態變更會簽章通知 ERP', async () => {
-    const hooks: Array<{ body: string; signature: string }> = [];
-    let hookStatus = 500;
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+  beforeEach(async () => {
+    await runInDurableObject(stub(), async (_instance, state) => {
+      const row = state.storage.sql.exec<{ json: string }>('SELECT json FROM database_state').one();
+      const database = JSON.parse(row.json) as DatabaseSnapshot;
+      database.tables['設定'].rows.push({ '名字': 'Anna', '組別': '平面', '帳號': 'designer@emctaipei.com', '新專案輪值': '1', '設計師顯示': 'v' });
+      database.tables['設定'].rows.push({ '名字': 'Leona', '組別': '平面', '帳號': 'leona@emctaipei.com', '新專案輪值': '2', '設計師顯示': 'v' });
+      database.tables['加權計分標準'].rows.push({ '設計種類': '平面', '階段': '新製', '項目細節': '貼文', '權重': '1' });
+      state.storage.sql.exec('UPDATE database_state SET json = ?', JSON.stringify(database));
+    });
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async input => {
       const url = String(input);
-      if (url === 'https://erp.test/hook') {
-        hooks.push({ body: String(init?.body), signature: new Headers(init?.headers).get('X-Signature') || '' });
-        return new Response('', { status: hookStatus });
-      }
+      if (url === 'https://erp.test/hook') return new Response('');
       if (url.endsWith('/contents/backend/data/db.json')) return Response.json({ content: { sha: `erp-${crypto.randomUUID()}` }, commit: { sha: 'erp-commit' } });
       throw new Error(`unexpected fetch: ${url}`);
     });
-    const save = () => api({ action: 'erpCaseSave', apiKey: KEY, erpNo: 'E1', data: caseData });
-    const first = await save();
-    expect(first).toMatchObject({ ok: true, created: true, case: { ERP單號: 'E1', 狀態: '未開始', 專案名稱: 'ERP 案', '專案編號-名稱': 'P001-測試' } });
-    const caseId = (first.case as Record<string, unknown>).案件編號;
-    expect(await save()).toMatchObject({ ok: true, created: false, case: { 案件編號: caseId } });
-    expect(await api({ action: 'erpCaseSave', apiKey: KEY, erpNo: 'E1', data: { 狀態: '已完成' } })).toMatchObject({ ok: false });
-    expect(await api({ action: 'erpRevisionAdd', apiKey: KEY, erpNo: 'E1', data: { 預計收到日: '2026-12-24', 修改內容: '改標題', 修改人: '王小明' } })).toMatchObject({ ok: true, 輪次: 1 });
-    expect(await api({ action: 'erpCaseGet', apiKey: KEY, erpNo: 'E1' })).toMatchObject({ ok: true, case: { 狀態: '修改中', 修改紀錄: [{ 輪次: 1, 修改內容: '改標題' }] } });
+  });
 
-    const stub = env.DATABASE_COORDINATOR.getByName('primary') as DurableObjectStub<DatabaseCoordinator>;
-    const sync = () => runInDurableObject(stub, instance => instance.runErpSync());
-    expect(await sync()).toMatchObject({ sent: 0, failed: 1 });
-    hookStatus = 200;
-    expect(await sync()).toMatchObject({ sent: 1, failed: 0 });
-    expect(await sync()).toMatchObject({ sent: 0, failed: 0 });
-    expect(JSON.parse(hooks[1]!.body)).toMatchObject({ event: 'case.updated', previousStatus: '未開始', case: { ERP單號: 'E1', 狀態: '修改中' } });
-    expect(hooks[1]!.signature).toMatch(/^sha256=[0-9a-f]{64}$/);
+  it('金鑰錯誤回 401，空陣列回 400', async () => {
+    expect((await send([base], 'wrong')).status).toBe(401);
+    expect((await send([])).status).toBe(400);
+  });
+
+  it('建立、重送、更新、舊資料忽略、取消；單筆錯誤不影響其他筆', async () => {
+    const first = await send([base, { ...base, case_no: '27010002', stage: '新制' }]);
+    expect(first.body.results).toMatchObject([
+      { case_no: '27010001', status: 'created', designer: { name: 'Anna', email: 'designer@emctaipei.com' } },
+      { case_no: '27010002', status: 'error', error: { code: 'INVALID_STAGE' } }
+    ]);
+    expect((await send([base])).body.results).toMatchObject([{ status: 'updated' }]);
+    expect((await send([{ ...base, updated_at: '2027-01-01T00:00:00.000Z', project_name: '舊的' }])).body.results).toMatchObject([{ status: 'ignored' }]);
+    await send([{ ...base, updated_at: '2027-01-06T00:00:00.000Z', designer_email: 'leona@emctaipei.com', cancelled: true, mail_message_id: '<a@mail.gmail.com>' }]);
+    await send([{ ...base, updated_at: '2027-01-07T00:00:00.000Z' }]);
+    await runInDurableObject(stub(), async (_instance, state) => {
+      const database = JSON.parse(state.storage.sql.exec<{ json: string }>('SELECT json FROM database_state').one().json) as DatabaseSnapshot;
+      const rows = database.tables.database.rows.filter(row => row['案件編號'] === '27010001');
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ '專案名稱': 'ERP 案', '設計負責人': 'Anna', '狀態': '暫停中', 'ERP信件代碼': '<a@mail.gmail.com>', '使用平台': 'Line', '設計種類': '平面' });
+      expect(database.tables['客戶別'].rows.some(row => row['客戶別'] === '新品牌')).toBe(true);
+    });
+  });
+
+  it('原有案件的編號不能被覆蓋', async () => {
+    expect((await send([{ ...base, case_no: '26080001' }])).body.results).toMatchObject([{ status: 'error', error: { code: 'INVALID_FIELD' } }]);
+  });
+
+  it('新專案同一批指定同一位設計師，重送不再前進輪值', async () => {
+    const project = { ...base, new_project: true, design_type: '平面', designer_email: null };
+    const batch = [project, { ...project, case_no: '27010002' }];
+    const names = async (cases: unknown[]) => (await send(cases)).body.results!.map(item => item.designer.name);
+    expect(await names(batch)).toEqual(['Anna', 'Anna']);
+    expect(await names(batch)).toEqual(['Anna', 'Anna']);
+    expect(await names([{ ...project, case_no: '27010003' }])).toEqual(['Leona']);
   });
 });
