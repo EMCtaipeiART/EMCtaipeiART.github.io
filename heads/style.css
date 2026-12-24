@@ -805,6 +805,11 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
 .duo-sc i{font:800 11px var(--font);font-style:normal;color:var(--dim)}.duo-sc em{font-style:normal;color:var(--dim);font-size:13px}
 .chal-to{width:100%;min-height:46px;margin:10px 0;border-radius:16px;border:3px solid var(--line);background:var(--panel);color:var(--ink);font-weight:800;font-size:15px;padding:0 10px}
 .chal-b{margin-top:8px;min-height:44px}
+.news-list{list-style:none;margin:12px 0 14px;padding:0;display:flex;flex-direction:column;gap:8px}
+.news-list li{display:flex;flex-direction:column;gap:3px;padding:10px 12px;border-radius:20px;background:var(--panel);text-align:left}
+.news-list b{font-size:15px;color:var(--gold)}.news-list span{font-size:13px;line-height:1.5;color:var(--ink)}
+:root[data-theme="light"] .news-list b{color:#8a5300}
+.news-b{position:relative}.news-b .dot{position:absolute;top:-2px;right:-2px;width:11px;height:11px;border-radius:50%;background:var(--pink);box-shadow:0 0 0 2px #fff}
 @media (max-width:700px){
   .mon-bar{margin:6px 0 4px;padding:4px 10px 4px 4px;gap:8px}
   .mon-face{width:48px;height:48px}.mon-face img{width:56px;height:56px}
