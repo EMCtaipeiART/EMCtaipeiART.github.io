@@ -7209,6 +7209,11 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       if (action === 'coinReserve') return await this.coinReserve(payload, database, session);
       if (action === 'coinRefund') return await this.coinRefund(payload);
       if (action === 'lunchReward') return await this.lunchReward(payload, database);
+      if (action === 'gamePlayStats') {
+        requireCapability(database, session, 'database.manage');
+        const board = this.env.MINIGAME_BOARD.getByName('playlog', { locationHint: 'apac' }) as unknown as { playStats(req: Record<string, unknown>): Promise<Record<string, unknown>> };
+        return { ...await board.playStats({ days: payload.days, game: payload.game, who: payload.who }), ok: true, action };
+      }
       if (action === 'coinLedger') return await this.coinLedger(payload, database, session);
       if (action === 'forceReload') {
         requireCapability(database, session, 'database.manage');

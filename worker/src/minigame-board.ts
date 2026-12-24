@@ -2,6 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { dayKey } from './minigames/core/rng.js';
 import { cleanKartSave, kartPower } from './kart-save';
 import { cleanChairSave, mergeChairSave, type ChairSave } from './chair-save';
+import { cleanBeat, createPlayTable, playStats, purgePlays, recordBeat } from './play-log';
 import { COUNTDOWN_SECS, GAMES, verifyRun, type GameId } from './minigame-verify';
 
 /**
@@ -123,6 +124,7 @@ export class MinigameBoard extends DurableObject<Env> {
       sql.exec(`CREATE TABLE IF NOT EXISTS fridge_stats (day TEXT NOT NULL, nick TEXT NOT NULL, took INTEGER NOT NULL DEFAULT 0, stocked INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, nick))`);
       sql.exec(`CREATE TABLE IF NOT EXISTS fridge_night (shift TEXT NOT NULL, nick TEXT NOT NULL, took INTEGER NOT NULL DEFAULT 0, last INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (shift, nick))`);
       for (const t of ['runs', 'scores']) { try { sql.exec(`ALTER TABLE ${t} ADD COLUMN account TEXT NOT NULL DEFAULT ''`); } catch { /* 已有欄位 */ } }   // 登入者本人（伺服器用登入 token 驗證過的名字）
+      createPlayTable(sql);
       sql.exec(`CREATE INDEX IF NOT EXISTS idx_scores_board ON scores(game, day, score DESC)`);
       sql.exec(`CREATE INDEX IF NOT EXISTS idx_runs_device ON runs(device, issued_at)`);
       sql.exec(`CREATE INDEX IF NOT EXISTS idx_runs_ip ON runs(ip_hash, issued_at)`);
@@ -385,6 +387,16 @@ export class MinigameBoard extends DurableObject<Env> {
     return reply(200, body);
   }
 
+  // ───────── 遊玩紀錄（實例 'playlog'，見 play-log.ts）─────────
+  async playBeat(req: { beat: Record<string, unknown>; account: string; ip: string }): Promise<Reply> {
+    const beat = cleanBeat(req.beat), now = this.clock();
+    if (!beat) return reply(400, { ok: false, error: 'bad-play' });
+    const ip = await this.ipHash(req.ip, dayKey(new Date(now)));
+    const result = recordBeat(this.sql(), beat, req.account, ip, now);
+    return reply(result.status, { ok: !result.error, ...(result.error ? { error: result.error } : {}) });
+  }
+  async playStats(req: { days?: unknown; game?: unknown; who?: unknown }): Promise<Record<string, unknown>> { return playStats(this.sql(), req, this.clock()); }
+
   // ───────── 清理 ─────────
   purge(now = this.clock()) {
     const cutoffDay = dayKey(new Date(now - LIMITS.retentionDays * DAY));
@@ -393,6 +405,7 @@ export class MinigameBoard extends DurableObject<Env> {
     this.sql().exec('DELETE FROM salts WHERE day < ?', dayKey(new Date(now - 2 * DAY)));
     this.sql().exec('DELETE FROM devices WHERE last_seen < ? AND id NOT IN (SELECT device FROM scores)', now - LIMITS.retentionDays * DAY);
     this.sql().exec('DELETE FROM fridge_night WHERE last < ?', now - 3 * DAY);
+    purgePlays(this.sql(), now);
     this.cache.clear();
   }
   // ───────── 茶水間冰箱：零食庫存、偷吃、補貨（五樓、四樓各一台，庫存分開；動作事件讓所有人同步看到）─────────

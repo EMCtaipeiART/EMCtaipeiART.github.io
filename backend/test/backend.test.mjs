@@ -5197,6 +5197,8 @@ test('平台幣：前台左側選單有「服裝」入口（token 放在網址 #
   assert.match(dbAdmin, /data-coin/, '資料庫後台要有平台幣帳本的入口（左側選單）');
   assert.match(dbAdmin, /<iframe class="coin-frame"[^>]*src="coin_ledger_admin\.html\?embed=1(?:&v=\d+)?"/, '帳本嵌在右側內容區，不跳頁');
   assert.doesNotMatch(dbAdmin, /href="coin_ledger_admin\.html"/, '不再用連結跳頁');
+  assert.match(dbAdmin, /data-game-stats/, '資料庫後台要有小遊戲統計的入口');
+  for (const [dir, game] of Object.entries({ 'office-merge': 'merge', heads: 'heads', 'mouse-toss': 'toss', fps: 'fps', kart: 'kart', duel: 'duel', hoops3d: 'hoops', deadline: 'deadline', expedition: 'exp', soccer: 'soccer', 'vent-arena': 'vent' })) assert.match(await readFile(new URL(`../../${dir}/index.html`, import.meta.url), 'utf8'), new RegExp(`play-log\\.js\\?v=\\d+" data-game="${game}"`), `${dir} 要回報遊玩紀錄`);
   const admin = await readFile(new URL('../../coin_ledger_admin.html', import.meta.url), 'utf8');
   for (const action of ['coinLedger', 'coinAdjust', 'coinEarnSyncNow']) assert.ok(admin.includes(`'${action}'`), action);
   assert.match(admin, /帳本驗證/);

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" type="image/svg+xml" href="assets/EMC_design_logo.svg">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>小遊戲統計｜EMC 設計部</title>
+  <script>if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed')</script>
+  <style>
+    :root{color-scheme:light;--bg:#f5f7f6;--panel:#fff;--panel2:#f8faf9;--ink:#17211d;--muted:#5f6c66;--line:#dce4df;--green:#0f8f61;--green2:#e7f6ef;--red:#c93636;--track:#edf2ef}
+    html.embed .topbar{display:none}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC",Arial,sans-serif;font-size:14px;line-height:1.5}
+    button,select{font:inherit;color:inherit}button{cursor:pointer}
+    :focus-visible{outline:2px solid var(--green);outline-offset:2px}
+    .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:64px;padding:10px 24px;border-bottom:1px solid var(--line);background:var(--panel)}.topbar h1{margin:0;font-size:18px}
+    .btn,select{height:36px;padding:0 12px;border:1px solid var(--line);border-radius:7px;background:var(--panel);font-size:13px}.btn{display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)}
+    main{width:min(1500px,100%);margin:auto;padding:16px 24px 48px}html.embed main{padding:4px 2px 32px}
+    .tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}.tools .gap{flex:1}
+    .seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:var(--panel)}.seg button{height:34px;padding:0 13px;border:0;border-right:1px solid var(--line);background:none;font-size:13px}.seg button:last-child{border:0}.seg button[aria-pressed=true]{background:var(--green);color:#fff;font-weight:700}
+    .panel{border:1px solid var(--line);border-radius:10px;background:var(--panel);margin-bottom:16px;overflow:hidden}.panel>h2{margin:0;padding:14px 16px 0;font-size:15px}.panel>.sub{margin:2px 16px 12px;color:var(--muted);font-size:12px}
+    .kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:16px}.kpi{padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}.kpi span,.kpi small{display:block;color:var(--muted);font-size:12px}.kpi b{display:block;margin:4px 0 2px;font-size:24px;line-height:1.25}
+    .table-wrap{overflow:auto;max-height:560px;border-top:1px solid var(--line)}table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+    th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}tbody tr:last-child td{border-bottom:0}th{position:sticky;top:0;z-index:1;background:var(--panel2);color:var(--muted);font-size:12px;font-weight:600}.num{text-align:right;font-variant-numeric:tabular-nums}
+    .meter{display:flex;align-items:center;gap:8px;min-width:150px}.meter i{flex:1;height:8px;border-radius:4px;background:var(--track);overflow:hidden}.meter s{display:block;height:100%;border-radius:4px;background:var(--green)}.meter b{width:28px;text-align:right;font-variant-numeric:tabular-nums}
+    .zero td{color:var(--muted)}.dim{color:var(--muted)}
+    .open{border:0;background:none;padding:0;font-weight:700;text-align:left}.open::before{content:'';display:inline-block;margin-right:8px;border:4px solid transparent;border-left:6px solid var(--muted);border-right:0;transition:transform .15s}.open[aria-expanded=true]::before{transform:rotate(90deg)}
+    .detail td{background:var(--panel2);white-space:normal}.detail ul{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0;padding:0 0 0 14px;list-style:none}
+    .online{display:inline-block;padding:0 8px;border-radius:99px;background:var(--green2);color:#0b6b48;font-size:12px;font-weight:700}
+    .two{display:grid;grid-template-columns:3fr 2fr;gap:16px}.two>*{min-width:0}
+    .chart{padding:0 16px 12px}.plot{position:relative;display:flex;align-items:flex-end;height:170px;border-bottom:1px solid var(--line)}.plot .max{position:absolute;left:0;top:0;right:0;border-top:1px dashed var(--line);color:var(--muted);font-size:11px;pointer-events:none}
+    .col{flex:1;min-width:0;height:100%;display:flex;align-items:flex-end;justify-content:center;padding:18px 1px 0}.col i{width:100%;max-width:24px;border-radius:4px 4px 0 0;background:var(--green)}.col:hover,.col:focus-visible{background:var(--track);outline:0}
+    .axis{display:flex;justify-content:space-between;padding-top:5px;color:var(--muted);font-size:11px}
+    #tip{position:fixed;z-index:50;pointer-events:none;padding:7px 10px;border-radius:7px;background:#17211d;color:#fff;font-size:12px;white-space:pre-line}#tip[hidden]{display:none}
+    .empty,.gate{padding:36px 16px;text-align:center;color:var(--muted)}.gate h2{color:var(--ink)}
+    @media(max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:minmax(0,1fr);gap:0}main{padding:14px}}
+  </style>
+</head>
+<body>
+  <header class="topbar"><h1>小遊戲統計</h1><a class="btn" href="json_database_admin.html">返回資料庫後台</a></header>
+  <main id="app"><div class="gate">讀取中…</div></main>
+  <div id="tip" role="status" hidden></div>
+  <script>
+  (()=>{
+    const API='https://machi-design-api.machi-chen.workers.dev/api';
+    const $=id=>document.getElementById(id),app=$('app'),tip=$('tip');
+    const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+    function token(){try{if(localStorage.getItem('designRequestEditorLoggedOut')==='1'||sessionStorage.getItem('designRequestEditorLoggedOut')==='1')return '';return localStorage.getItem('designRequestEditorToken')||''}catch(error){return ''}}
+    const state={days:30,who:'',game:'',data:null,seq:0},opened=new Set();
+    const n=value=>Number(value||0).toLocaleString('zh-TW');
+    function dur(secs){secs=Math.round(secs||0);if(!secs)return '0 分';if(secs<60)return secs+' 秒';const h=Math.floor(secs/3600),m=Math.floor(secs%3600/60);return h?`${n(h)} 小時${m?` ${m} 分`:''}`:`${m} 分`}
+    const when=ms=>ms?new Date(ms).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}):'—';
+    const RANGES=[[1,'今天'],[7,'7 天'],[30,'30 天'],[90,'90 天'],[365,'一年']];
+    async function load(){
+      if(!token()){app.innerHTML='<div class="gate"><h2>無法開啟小遊戲統計</h2>請先登入設計需求系統（需要管理者權限）。</div>';return}
+      const seq=++state.seq;
+      try{
+        const response=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action:'gamePlayStats',days:state.days,game:state.game,who:state.who,editorToken:token()}),cache:'no-store'});
+        const data=await response.json();if(!data||data.ok===false)throw new Error(data?.error||'讀取失敗');
+        if(seq!==state.seq)return;state.data=data;render();
+      }catch(error){if(seq===state.seq)app.innerHTML=`<div class="gate"><h2>無法開啟小遊戲統計</h2><p>${esc(error.message||'讀取失敗')}</p><button class="btn" data-reload>再試一次</button></div>`}
+    }
+    function change(now,before){if(state.days===365||!before)return '';const p=Math.round((now-before)/before*100);return p===0?'和前一期持平':`比前一期${p>0?'多':'少'} ${n(Math.abs(p))}%`}
+    function chart(rows,axis,label){const max=Math.max(...rows.map(r=>r.secs));if(!max)return '<div class="empty">這段期間沒有紀錄</div>';
+      return `<div class="chart"><div class="plot" role="group" aria-label="${label}"><span class="max">${dur(max)}</span>${rows.map(r=>`<div class="col" tabindex="0" data-tip="${esc(r.tip)}" aria-label="${esc(r.tip.replace(/\n/g,'，'))}"><i style="height:${r.secs?Math.max(1.5,r.secs/max*100):0}%"></i></div>`).join('')}</div><div class="axis">${axis.map(t=>`<span>${t}</span>`).join('')}</div></div>`}
+    function render(){
+      const d=state.data,t=d.total,p=d.previous,title=id=>d.titles[id]||id,best=d.games[0],longest=[...d.games].sort((a,b)=>b.secs-a.secs)[0],most=[...d.games].sort((a,b)=>b.players-a.players)[0];
+      const online=d.recent.filter(r=>r.online).length,md=day=>day.slice(5).replace('-','/');
+      const w=d.weights,days=d.daily;
+      app.innerHTML=`
+      <div class="tools">
+        <div class="seg" role="group" aria-label="期間">${RANGES.map(([v,l])=>`<button type="button" data-days="${v}" aria-pressed="${state.days===v}">${l}</button>`).join('')}</div>
+        <div class="seg" role="group" aria-label="身分">${[['','全部'],['staff','登入同仁'],['guest','訪客']].map(([v,l])=>`<button type="button" data-who="${v}" aria-pressed="${state.who===v}">${l}</button>`).join('')}</div>
+        <select id="fGame" aria-label="遊戲"><option value="">全部遊戲</option>${Object.entries(d.titles).map(([id,l])=>`<option value="${id}"${state.game===id?' selected':''}>${esc(l)}</option>`).join('')}</select>
+        <span class="gap"></span><button class="btn" type="button" data-reload>重新整理</button><button class="btn" type="button" data-csv>匯出 CSV</button>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><span>遊玩人數</span><b>${n(t.players)}</b><small>同仁 ${n(t.staff)}・訪客 ${n(t.guests)}</small></div>
+        <div class="kpi"><span>總時長</span><b>${dur(t.secs)}</b><small>${change(t.secs,p.secs)||'&nbsp;'}</small></div>
+        <div class="kpi"><span>遊玩次數</span><b>${n(t.plays)}</b><small>${change(t.plays,p.plays)||'&nbsp;'}</small></div>
+        <div class="kpi"><span>平均每次</span><b>${dur(t.plays?t.secs/t.plays:0)}</b><small>每人平均 ${dur(t.players?t.secs/t.players:0)}</small></div>
+        <div class="kpi"><span>現在正在玩</span><b>${n(online)}</b><small>90 秒內有回報</small></div>
+      </div>
+      <section class="panel"><h2>${best&&best.plays?`最受歡迎：${esc(best.title)}`:'遊戲人氣排行'}</h2>
+        <p class="sub">${best&&best.plays?`玩的人最多的是${esc(most.title)}（${n(most.players)} 人），玩最久的是${esc(longest.title)}（${dur(longest.secs)}）。`:''}人氣指數＝人數 ${w.players*100}%＋總時長 ${w.secs*100}%＋次數 ${w.plays*100}%，各項和最高的那款比，滿分 100。</p>
+        <div class="table-wrap"><table><thead><tr><th class="num">名次</th><th>遊戲</th><th>人氣指數</th><th class="num">人數</th><th class="num">同仁</th><th class="num">訪客</th><th class="num">總時長</th><th class="num">次數</th><th class="num">平均每次</th><th class="num" title="在兩個以上不同日子玩過的人">不同天再回來玩</th><th>最近一次</th></tr></thead><tbody>${d.games.map((g,i)=>`<tr class="${g.plays?'':'zero'}"><td class="num">${g.plays?i+1:'—'}</td><td>${esc(g.title)}</td><td><div class="meter"><i><s style="width:${g.score}%"></s></i><b>${g.score}</b></div></td><td class="num">${n(g.players)}</td><td class="num">${n(g.staff)}</td><td class="num">${n(g.guests)}</td><td class="num">${dur(g.secs)}</td><td class="num">${n(g.plays)}</td><td class="num">${dur(g.plays?g.secs/g.plays:0)}</td><td class="num">${n(g.returning)} 人</td><td>${when(g.last)}</td></tr>`).join('')}</tbody></table></div></section>
+      <div class="two">
+        <section class="panel"><h2>每天玩多久</h2><p class="sub">${md(days[0].day)}～${md(days.at(-1).day)}，滑到長條上看人數與次數</p>${chart(days.map(r=>({secs:r.secs,tip:`${r.day}\n${dur(r.secs)}・${n(r.players)} 人・${n(r.plays)} 次`})),days.length>1?[md(days[0].day),md(days[Math.floor(days.length/2)].day),md(days.at(-1).day)]:[md(days[0].day)],'每天遊玩時長')}</section>
+        <section class="panel"><h2>什麼時段開始玩</h2><p class="sub">台北時間，整段期間加總</p>${chart(d.hours.map((r,h)=>({secs:r.secs,tip:`${h}:00～${h}:59\n${dur(r.secs)}・${n(r.plays)} 次`})),['0 時','6 時','12 時','18 時','23 時'],'各時段遊玩時長')}</section>
+      </div>
+      <section class="panel"><h2>誰玩了多久</h2><p class="sub">點名字看每一款的時間。訪客是沒登入的瀏覽器，同一台裝置會是同一個編號。${d.people.length>=500?'只列時長最多的 500 位。':''}</p>
+        <div class="table-wrap">${d.people.length?`<table><thead><tr><th>玩家</th><th>身分</th><th class="num">總時長</th><th class="num">次數</th><th class="num">平均每次</th><th>最常玩</th><th>最近一次</th></tr></thead><tbody>${d.people.map((r,i)=>{const key=(r.guest?'g':'a')+r.name,open=opened.has(key);return `<tr><td><button type="button" class="open" data-open="${esc(key)}" aria-expanded="${open}">${esc(r.name)}</button></td><td>${r.guest?'訪客':'同仁'}</td><td class="num">${dur(r.secs)}</td><td class="num">${n(r.plays)}</td><td class="num">${dur(r.secs/r.plays)}</td><td>${esc(title(r.games[0].id))}</td><td>${when(r.last)}</td></tr><tr class="detail"${open?'':' hidden'}><td colspan="7"><ul>${r.games.map(g=>`<li>${esc(title(g.id))}　<b>${dur(g.secs)}</b>　<span class="dim">${n(g.plays)} 次</span></li>`).join('')}</ul></td></tr>`}).join('')}</tbody></table>`:'<div class="empty">這段期間沒有紀錄</div>'}</div></section>
+      <section class="panel"><h2>每次遊玩明細</h2><p class="sub">最近 ${n(d.recent.length)} 次</p>
+        <div class="table-wrap">${d.recent.length?`<table><thead><tr><th>開始時間</th><th>玩家</th><th>遊戲</th><th class="num">玩了多久</th><th>裝置</th><th>狀態</th></tr></thead><tbody>${d.recent.map(r=>`<tr><td>${when(r.at)}</td><td>${esc(r.name)}</td><td>${esc(title(r.game))}</td><td class="num">${dur(r.secs)}</td><td>${r.touch?'手機／平板':'電腦'}</td><td>${r.online?'<span class="online">正在玩</span>':''}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">這段期間沒有紀錄</div>'}</div></section>
+      <p class="dim">${d.since?`從 ${when(d.since)} 開始記錄。`:'還沒有任何紀錄，有人開始玩之後就會出現。'}開著遊戲頁、60 秒內有操作才計時（包含在遊戲選單裡的時間）；不到 5 秒不記錄。明細保留一年。</p>`;
+    }
+    function csv(){
+      const d=state.data,label=id=>d.titles[id]||id,min=s=>(s/60).toFixed(1);
+      const rows=[['玩家','身分','遊戲','分鐘','次數'],...d.people.flatMap(p=>p.games.map(g=>[p.name,p.guest?'訪客':'同仁',label(g.id),min(g.secs),g.plays]))];
+      const safe=v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return `"${v.replace(/"/g,'""')}"`};
+      const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(safe).join(',')).join('\n')],{type:'text/csv;charset=utf-8'}));a.download=`game-stats-${d.from}-${d.days}d.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+    }
+    app.addEventListener('click',event=>{
+      const b=event.target.closest('button');if(!b)return;
+      if(b.dataset.days){state.days=Number(b.dataset.days);load()}
+      else if(b.dataset.who!==undefined){state.who=b.dataset.who;load()}
+      else if(b.dataset.reload!==undefined)load();
+      else if(b.dataset.csv!==undefined)csv();
+      else if(b.dataset.open){const k=b.dataset.open,open=!opened.has(k);open?opened.add(k):opened.delete(k);b.setAttribute('aria-expanded',open);b.closest('tr').nextElementSibling.hidden=!open}
+    });
+    app.addEventListener('change',event=>{if(event.target.id==='fGame'){state.game=event.target.value;load()}});
+    function showTip(event){const c=event.target.closest?.('.col');if(!c){tip.hidden=true;return}tip.textContent=c.dataset.tip;tip.hidden=false;const r=c.getBoundingClientRect(),w=tip.offsetWidth;tip.style.left=Math.max(6,Math.min(innerWidth-w-6,r.left+r.width/2-w/2))+'px';tip.style.top=Math.max(6,r.top-tip.offsetHeight+10)+'px'}
+    ['pointerover','focusin'].forEach(type=>document.addEventListener(type,showTip));addEventListener('scroll',()=>{tip.hidden=true},true);
+    load();
+  })();
+  </script>
+</body>
+</html>
