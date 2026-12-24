@@ -6714,7 +6714,7 @@ describe('ERP 串接', () => {
     case_no: '27010001', updated_at: '2027-01-05T02:30:00.000Z', client: '新品牌', project_name: 'ERP 案',
     owner: { name: '王小明', email: 'pm@example.com' }, design_type: null, stage: '新製', quantity: 3,
     start_date: '2027-01-05', end_date: '2027-01-12', due_time: '15:00', new_project: false, designer_email: 'designer@emctaipei.com',
-    platforms: ['Line'], refs: { brief: { note: '簡報', url: '' } }, note: '', cancelled: false, cancel_reason: '', mail_message_id: null
+    platforms: ['Line'], erp_project: 'P2027-001-新品上市', refs: { brief: { note: '簡報', url: '' } }, note: '', cancelled: false, cancel_reason: '', mail_message_id: null
   };
   const send = async (cases: unknown[], key = 'test-erp-api-key') => {
     const response = await SELF.fetch('https://worker.test/api/erp/cases', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ cases }) });
@@ -6758,9 +6758,18 @@ describe('ERP 串接', () => {
       const database = JSON.parse(state.storage.sql.exec<{ json: string }>('SELECT json FROM database_state').one().json) as DatabaseSnapshot;
       const rows = database.tables.database.rows.filter(row => row['案件編號'] === '27010001');
       expect(rows).toHaveLength(1);
-      expect(rows[0]).toMatchObject({ '專案名稱': 'ERP 案', '設計負責人': 'Anna', '狀態': '暫停中', 'ERP信件代碼': '<a@mail.gmail.com>', '使用平台': 'Line', '設計種類': '平面' });
+      expect(rows[0]).toMatchObject({ '專案名稱': 'ERP 案', '設計負責人': 'Anna', '狀態': '暫停中', 'ERP信件代碼': '<a@mail.gmail.com>', '專案編號-名稱': 'P2027-001-新品上市', '使用平台': 'Line', '設計種類': '平面' });
       expect(database.tables['客戶別'].rows.some(row => row['客戶別'] === '新品牌')).toBe(true);
     });
+  });
+
+  it('狀態有變動才通知 ERP，且只通知一次', async () => {
+    await send([base]);
+    const sync = () => runInDurableObject(stub(), instance => instance.runErpSync());
+    expect(await sync()).toMatchObject({ sent: 0, failed: 0 });
+    await send([{ ...base, updated_at: '2027-01-06T00:00:00.000Z', cancelled: true }]);
+    expect(await sync()).toMatchObject({ sent: 1, failed: 0 });
+    expect(await sync()).toMatchObject({ sent: 0, failed: 0 });
   });
 
   it('原有案件的編號不能被覆蓋', async () => {

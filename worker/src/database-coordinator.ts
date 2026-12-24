@@ -7887,6 +7887,8 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       'ERP更新時間': new Date(stamp).toISOString()
     };
     if (messageId) fields['ERP信件代碼'] = messageId;
+    // ERP 的「專案編號-名稱」，只在後台顯示；沒帶就保留原值。
+    if (text(source.erp_project)) fields['專案編號-名稱'] = text(source.erp_project);
 
     const customers = draft.tables['客戶別'];
     if (!customers.rows.some(row => text(row['客戶別']) === client)) {
