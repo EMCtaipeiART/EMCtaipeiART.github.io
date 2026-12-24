@@ -5903,6 +5903,7 @@ describe('平台幣', () => {
     expect(await api({ action: 'coinReserve', ref: uuid(), serviceKey: SERVICE }, boss)).toMatchObject({ ok: true, exempt: true });
     expect(await api({ action: 'coinReserve', ref: uuid(), serviceKey: SERVICE }, stranger)).toMatchObject({ ok: false });
     expect(await api({ action: 'coinLedger' }, stranger)).toMatchObject({ ok: false });
+    expect(await api({ action: 'gamePlayStats', days: 7 }, stranger)).toMatchObject({ ok: false });
     expect(await api({ action: 'coinAdjust', holder: 'Leona', amount: 5, reason: '測試補發' }, stranger)).toMatchObject({ ok: false });
   });
 
@@ -5912,6 +5913,7 @@ describe('平台幣', () => {
     expect(await api({ action: 'coinAdjust', holder: 'Leona', amount: 5, reason: '補發 10 月獎勵' }, admin)).toMatchObject({ ok: true });
     expect(await api({ action: 'coinAdjust', holder: 'Leona', amount: -50, reason: '扣回測試' }, admin)).toMatchObject({ ok: false });
     expect(await api({ action: 'coinLedger' }, admin)).toMatchObject({ chain: { ok: true } });
+    expect(await api({ action: 'gamePlayStats', days: 7 }, admin)).toMatchObject({ ok: true, action: 'gamePlayStats', days: 7 });
     const stub = env.DATABASE_COORDINATOR.getByName('primary') as DurableObjectStub<DatabaseCoordinator>;
     await runInDurableObject(stub, async (_instance, state) => { state.storage.sql.exec('UPDATE coin_ledger SET amount = 9999 WHERE seq = 1'); });
     expect(await api({ action: 'coinLedger' }, admin)).toMatchObject({ chain: { ok: false, brokenAtSeq: 1 } });

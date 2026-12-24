@@ -412,7 +412,7 @@
     function updateContentHead(){const info=TABLE_INFO[tableName]||{};$('tableTitle').textContent=tableLabel(tableName);$('tableSubtitle').textContent=info.desc||''}
     function updateViewChrome(){const board=isBoardView();$('pageSizeWrap').hidden=board;$('footer').hidden=board}
     function tableTabButtonHtml(name){return `<button class="side-tab ${name===tableName?'active':''}" type="button" data-table="${name}"><span class="side-tab-label">${tableLabel(name)}</span><small>${Number(metadata[name].rowCount||0).toLocaleString('zh-TW')}</small></button>`}
-    const coinTabHtml=()=>`<button class="side-tab ${coinMode?'active':''}" type="button" data-coin title="餘額、明細、帳本驗證、手動調整"><span class="side-tab-label">平台幣帳本</span></button>`;
+    const coinTabHtml=()=>`<button class="side-tab ${coinMode&&!gameStatsMode?'active':''}" type="button" data-coin title="餘額、明細、帳本驗證、手動調整"><span class="side-tab-label">平台幣帳本</span></button><button class="side-tab ${coinMode&&gameStatsMode?'active':''}" type="button" data-game-stats title="誰玩了哪一款、玩多久、人氣排行"><span class="side-tab-label">小遊戲統計</span></button>`;
     function renderTabs(){$('tabs').innerHTML=TABLE_GROUPS.map(group=>{const tables=group.tables.filter(name=>metadata[name]);return tables.length?`<div class="side-group-label">${group.label}</div>${tables.map(tableTabButtonHtml).join('')}${group.label==='系統設定'?coinTabHtml():''}${group.label==='問題回報'?`<button class="side-tab ${auditMode&&auditView==='assistant'?'active':''}" type="button" data-assistant><span class="side-tab-label">小幫手（機器人）</span></button>`:''}`:''}).join('')+`<div class="side-group-label">稽核</div><button class="side-tab ${auditMode&&auditView==='audit'?'active':''}" type="button" data-audit><span class="side-tab-label">操作紀錄</span></button><button class="side-tab ${auditMode&&auditView==='perm'?'active':''}" type="button" data-perm><span class="side-tab-label">權限總覽</span></button><button class="side-tab ${auditMode&&auditView==='backup'?'active':''}" type="button" data-backup><span class="side-tab-label">備份與還原</span></button><button class="side-tab ${auditMode&&auditView==='diag'?'active':''}" type="button" data-diag><span class="side-tab-label">狀態與心跳診斷</span></button>`;if(auditMode||coinMode){$('tabs').querySelectorAll('[data-table].active').forEach(b=>b.classList.remove('active'))}updateAddButton();updateContentHead()}
     function queryPath(){const size=effectivePageSize(),params=new URLSearchParams({offset:String((page-1)*size),limit:String(size)});if($('search').value.trim())params.set('q',$('search').value.trim());if(sortKey){params.set('sort',sortKey);params.set('order',sortOrder)}const activeFilters=tableName==='database'?Object.fromEntries(Object.entries(databaseFilters).filter(([,value])=>value)):{};if(Object.keys(activeFilters).length)params.set('filters',JSON.stringify(activeFilters));return `/table/${encodeURIComponent(tableName)}?${params}`}
     /* 歷史資料：現行資料庫只留最近三個月，更舊的案件從歷史資料庫讀取（唯讀，不寫回） */
@@ -1770,7 +1770,7 @@
     document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(pendingRefresh){const next=pendingRefreshMessage||{tables:[tableName]};pendingRefreshMessage=null;refreshFromBackend(next)}else backgroundPollTick()});
 
     /* 操作紀錄：Worker 的 listAuditLog（狀態變更、欄位修改、權限變更、登入、寄信），只有後台管理者讀得到 */
-    var auditMode=false,auditRows=[],auditKind='',coinMode=false,auditView='audit',permData=null;
+    var auditMode=false,auditRows=[],auditKind='',coinMode=false,gameStatsMode=false,auditView='audit',permData=null;
     const AUDIT_KINDS=['狀態變更','欄位修改','案件新增','案件刪除','權限變更','登入','登入失敗','寄信','寄信失敗'];
     const auditTime=value=>{const d=new Date(value);return Number.isNaN(d.getTime())?String(value||''):d.toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'})};
     function renderAudit(){if(auditView==='assistant'){renderAssistant();return}if(auditView==='perm'){renderPerm();return}if(auditView==='backup'){renderBackup();return}if(auditView==='diag'){renderDiag();return}
@@ -1787,14 +1787,20 @@
     /* 稽核、權限、備份、診斷這些「工具頁」不是資料表：隱藏資料表專用的統計卡、匯入與新增按鈕（手機上尤其佔版面） */
     function toolChrome(){const m=document.querySelector('.metrics');if(m)m.hidden=true;$('importAccounts').hidden=true;$('add').hidden=true}
     function leaveCoin(){clearInterval(window.__diagTimer);const m0=document.querySelector('.metrics');if(m0)m0.hidden=false;$('search').hidden=false;if(!coinMode)return;coinMode=false;const m=document.querySelector('.metrics');if(m)m.hidden=false;$('search').hidden=false}
-    function showCoin(){
-      rememberAdminTool('coin');auditMode=false;coinMode=true;renderTabs();
+    function showCoin(games=false){
+      rememberAdminTool(games?'games':'coin');auditMode=false;coinMode=true;gameStatsMode=games;renderTabs();
       $('tableTitle').textContent='平台幣帳本';$('tableSubtitle').textContent='完成案件積分 1 點 = 平台幣 1 點（2026/10/01 起）；只新增、不修改，每筆帶簽章';
       $('currentTable').textContent='平台幣帳本';$('add').hidden=true;$('pageSizeWrap').hidden=true;$('footer').hidden=true;$('databaseFilters').hidden=true;toolChrome();$('search').hidden=true;
       const m=document.querySelector('.metrics');if(m)m.hidden=true;
       $('view').innerHTML='<iframe class="coin-frame" title="平台幣帳本" src="coin_ledger_admin.html?embed=1&v=3"></iframe>';
     }
-    $('tabs').addEventListener('click',event=>{if(event.target.closest('[data-coin]'))showCoin()});
+    /* 小遊戲統計：和平台幣帳本同一種嵌入工具頁，共用 coinMode 的進出流程 */
+    function showGameStats(){
+      showCoin(true);
+      $('tableTitle').textContent='小遊戲統計';$('tableSubtitle').textContent='誰玩了哪一款、玩多久、哪一款最受歡迎；沒登入的訪客也會記錄';$('currentTable').textContent='小遊戲統計';
+      $('view').innerHTML='<iframe class="coin-frame" title="小遊戲統計" src="game_stats_admin.html?embed=1&v=1"></iframe>';
+    }
+    $('tabs').addEventListener('click',event=>{if(event.target.closest('[data-coin]'))showCoin();else if(event.target.closest('[data-game-stats]'))showGameStats()});
     async function showAudit(){auditView='audit';rememberAdminTool('audit');
       leaveCoin();auditMode=true;renderTabs();
       $('tableTitle').textContent='操作紀錄';$('tableSubtitle').textContent='案件狀態與欄位變更、權限變更、登入、寄信的稽核紀錄';
@@ -2160,13 +2166,13 @@
     // 重新整理頁面時回到上次所在的頁籤（不會每次都跳回「資料庫」）；存不到或頁籤已不存在就維持預設。
     const ADMIN_TABLE_KEY='databaseAdminLastTable';
     /* 2026-11-19：工具頁（小幫手、操作紀錄、權限總覽、備份與還原、狀態與心跳診斷、平台幣帳本）也要記住，瀏覽器重新整理才不會跳回資料表；選資料表時清掉 */
-    const ADMIN_TOOL_KEY='databaseAdminLastTool',ADMIN_TOOLS=['assistant','audit','perm','backup','diag','coin'];
+    const ADMIN_TOOL_KEY='databaseAdminLastTool',ADMIN_TOOLS=['assistant','audit','perm','backup','diag','coin','games'];
     function rememberAdminTool(name){try{localStorage.setItem(ADMIN_TOOL_KEY,name)}catch{}}
     function savedAdminTool(){try{const value=localStorage.getItem(ADMIN_TOOL_KEY)||'';return ADMIN_TOOLS.includes(value)?value:''}catch{return ''}}
-    async function openAdminTool(name){const open={assistant:()=>showAssistant(),audit:()=>showAudit(),perm:()=>showPerm(),backup:()=>showBackup(),diag:()=>showDiag(),coin:()=>showCoin()}[name];try{if(open)await open()}catch(error){auditMode=false;coinMode=false;await loadRows()}}
+    async function openAdminTool(name){const open={assistant:()=>showAssistant(),audit:()=>showAudit(),perm:()=>showPerm(),backup:()=>showBackup(),diag:()=>showDiag(),coin:()=>showCoin(),games:()=>showGameStats()}[name];try{if(open)await open()}catch(error){auditMode=false;coinMode=false;await loadRows()}}
     function rememberAdminTable(){try{localStorage.setItem(ADMIN_TABLE_KEY,tableName);localStorage.removeItem(ADMIN_TOOL_KEY)}catch{}}
     function restoreAdminTable(){let saved='';try{saved=localStorage.getItem(ADMIN_TABLE_KEY)||''}catch{}if(!saved||saved==='database')return;tableName=saved;if(saved==='修改統計表'){sortKey='建立日期';sortOrder='desc'}else{sortKey='';sortOrder='asc'}}
-    async function start(){restoreAdminTable();populateDatabaseFilters();token=stored(FRONT_TOKEN_KEY)||token;if(!token){showLogin('管理者登入狀態不存在，請回前台重新登入。');return}await window.MachiAccess?.refresh({token,account:stored('designRequestEditorAccount'),user:stored(FRONT_USER_KEY),group:stored(FRONT_GROUP_KEY)});if(!validFrontAdmin()){showLogin('Cloudflare Worker 驗證失敗，或此帳號沒有資料庫管理權限。');return}sessionStorage.setItem(TOKEN_KEY,token);showApp();const savedTool=savedAdminTool();if(savedTool){if(savedTool==='coin')coinMode=true;else{auditMode=true;auditView=savedTool}}try{/* 速度優化（2026-11-19）：以前要等「強制從 GitHub 重新整理」（約 3 秒）做完才開始讀資料表；現在重新整理與讀資料表同時進行，先用後端目前的資料立刻畫出表格，重新整理做完若版本真的變了才再畫一次（見 tools/admin-startup-bench.mjs） */const refreshing=refreshWorkerDatabase().then(result=>({result}),failure=>({failure}));await loadMetadata();const refreshed=await refreshing;if(refreshed.failure)throw refreshed.failure;const latest=Number(refreshed.result&&refreshed.result.revision)||0;if(latest&&latest!==appliedRevision){await loadMetadata();note(`已同步最新資料（修訂版 ${latest}）`)}if(savedTool)await openAdminTool(savedTool)}catch(error){if(/401|權限|TOKEN_EXPIRED|登入/.test(error.message)){showLogin('管理者登入狀態已失效，請回前台重新登入。');return}note(`後台讀取失敗：${error.message}`,'error')}}
+    async function start(){restoreAdminTable();populateDatabaseFilters();token=stored(FRONT_TOKEN_KEY)||token;if(!token){showLogin('管理者登入狀態不存在，請回前台重新登入。');return}await window.MachiAccess?.refresh({token,account:stored('designRequestEditorAccount'),user:stored(FRONT_USER_KEY),group:stored(FRONT_GROUP_KEY)});if(!validFrontAdmin()){showLogin('Cloudflare Worker 驗證失敗，或此帳號沒有資料庫管理權限。');return}sessionStorage.setItem(TOKEN_KEY,token);showApp();const savedTool=savedAdminTool();if(savedTool){if(savedTool==='coin'||savedTool==='games'){coinMode=true;gameStatsMode=savedTool==='games'}else{auditMode=true;auditView=savedTool}}try{/* 速度優化（2026-11-19）：以前要等「強制從 GitHub 重新整理」（約 3 秒）做完才開始讀資料表；現在重新整理與讀資料表同時進行，先用後端目前的資料立刻畫出表格，重新整理做完若版本真的變了才再畫一次（見 tools/admin-startup-bench.mjs） */const refreshing=refreshWorkerDatabase().then(result=>({result}),failure=>({failure}));await loadMetadata();const refreshed=await refreshing;if(refreshed.failure)throw refreshed.failure;const latest=Number(refreshed.result&&refreshed.result.revision)||0;if(latest&&latest!==appliedRevision){await loadMetadata();note(`已同步最新資料（修訂版 ${latest}）`)}if(savedTool)await openAdminTool(savedTool)}catch(error){if(/401|權限|TOKEN_EXPIRED|登入/.test(error.message)){showLogin('管理者登入狀態已失效，請回前台重新登入。');return}note(`後台讀取失敗：${error.message}`,'error')}}
     start();
   </script>
 </body>

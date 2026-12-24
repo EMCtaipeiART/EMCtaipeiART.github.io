@@ -257,7 +257,7 @@ async function handleMinigames(request: Request, env: Env): Promise<Response> {
     }
     if (path === '/minigames/fridge' && request.method === 'GET') { const q = new URL(request.url).searchParams; return send(await stub.fridge({ floor: q.get('floor'), since: q.get('since') })); }
     if ((path === '/minigames/exp' || path === '/minigames/fps' || path === '/minigames/fpssave' || path === '/minigames/kartsave' || path === '/minigames/chairsave' || path === '/minigames/chairroom') && request.method !== 'POST') return jsonResponse(request, env, { ok: false, error: 'method' }, 405);
-    if (path !== '/minigames/exp' && path !== '/minigames/fps' && path !== '/minigames/fpssave' && path !== '/minigames/kartsave' && path !== '/minigames/chairsave' && path !== '/minigames/chairroom' && path !== '/minigames/run' && path !== '/minigames/fridge' && path !== '/minigames/submit') return jsonResponse(request, env, { ok: false, error: 'not-found' }, 404);
+    if (path !== '/minigames/play' && path !== '/minigames/exp' && path !== '/minigames/fps' && path !== '/minigames/fpssave' && path !== '/minigames/kartsave' && path !== '/minigames/chairsave' && path !== '/minigames/chairroom' && path !== '/minigames/run' && path !== '/minigames/fridge' && path !== '/minigames/submit') return jsonResponse(request, env, { ok: false, error: 'not-found' }, 404);
     if (request.method !== 'POST') return jsonResponse(request, env, { ok: false, error: 'method' }, 405);
     if ((Number(request.headers.get('Content-Length')) || 0) > MINIGAME_MAX_BODY) return jsonResponse(request, env, { ok: false, error: 'too-large' }, 413);
     const raw = await request.text();
@@ -265,6 +265,15 @@ async function handleMinigames(request: Request, env: Env): Promise<Response> {
     let body: Record<string, unknown>;
     try { const v = JSON.parse(raw); if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('shape'); body = v; }
     catch { return jsonResponse(request, env, { ok: false, error: 'bad-json' }, 400); }
+    if (path === '/minigames/play') {
+      // 遊玩紀錄：名字只認伺服器驗證過的登入帳號，其餘一律記為訪客
+      let account = '';
+      if (typeof body.token === 'string' && body.token) {
+        const coord = env.DATABASE_COORDINATOR.getByName('primary', { locationHint: 'apac' }) as DurableObjectStub<DatabaseCoordinator>;
+        account = await coord.minigameViewer(body.token);
+      }
+      return send(await (env.MINIGAME_BOARD.getByName('playlog', { locationHint: 'apac' }) as DurableObjectStub<MinigameBoard>).playBeat({ beat: { sid: body.sid, game: body.game, device: body.device, secs: body.secs, touch: body.touch }, account, ip: request.headers.get('CF-Connecting-IP') || 'unknown' }));
+    }
     if (path === '/minigames/fridge') return send(await stub.fridgeAct({ action: body.action, slot: body.slot, nick: body.nick, floor: body.floor }));
     if (path === '/minigames/fps') {
       // 辦公室槍戰：帶登入 token 才算（由主站驗證出帳號）；沒登入的不記錄，只回榜單
