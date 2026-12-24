@@ -17,7 +17,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Huninn&display=swap" media="print" onload="this.media='all'">
 <link rel="preload" as="image" href="logo.webp?v=1">
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
 <div id="app">
@@ -204,20 +204,18 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
       <p class="dim" id="duoNote"></p>
       <div class="duo-pair" id="duoPair"></div>
       <div class="duo-btns" id="duoBtns">
-        <button class="fat go wide" id="duoQuick" type="button">快速配對</button>
-        <div class="row2"><button class="fat side" id="duoCreate" type="button">開房間</button><button class="fat side" id="duoJoin" type="button">輸入房間碼</button></div>
-        <input class="duo-code-in" id="duoCode" maxlength="6" placeholder="房間碼（6 碼）" autocomplete="off" hidden>
+        <p class="wait-h" id="duoWaitH">正在等待的同事</p>
+        <ul class="wait-list" id="duoWait"></ul>
       </div>
       <div class="duo-room" id="duoRoom" hidden>
-        <p class="duo-code">房間碼 <b id="duoCodeShow"></b></p>
-        <p class="duo-stage" id="duoStage"></p>
+                <p class="duo-stage" id="duoStage"></p>
         <button class="fat side wide" id="duoPick" type="button">換關卡</button>
         <button class="fat go wide" id="duoGo" type="button">開始！</button>
         <button class="duo-leave" id="duoLeave" type="button">離開房間</button>
       </div>
     </div>
     <div class="duo-mail" id="duoMail" hidden>
-      <div class="mail-new" id="mailNew"><b>指定同事發挑戰書</b><select class="chal-to" id="mailTo"></select><button class="fat go wide" id="mailPlay" type="button">玩一局，用分數挑戰</button><small>玩完會問你要不要送出；送出時押上這局的遊戲幣</small></div>
+      <div class="mail-new" id="mailNew"><b>指定同事發挑戰書</b><select class="chal-to" id="mailTo"></select><button class="fat go wide" id="mailPlay" type="button">玩一局，用分數挑戰</button><small>玩完直接送給他，並押上這局的遊戲幣</small></div>
       <ul class="mail-list" id="mailList"></ul><p class="dim" id="mailNote"></p></div>
   </div></div>
 
@@ -232,6 +230,6 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
 </div>
 <script src="../assets/game-gold.js?v=1"></script>
 <script src="net.js?v=1"></script>
-<script type="module" src="main.js?v=27"></script>
+<script type="module" src="main.js?v=28"></script>
 </body>
 </html>
