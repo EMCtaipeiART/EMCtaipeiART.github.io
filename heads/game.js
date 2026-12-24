@@ -84,7 +84,7 @@ export class Game {
     addEventListener('resize', this.onResize);
   }
   destroy() {
-    cancelAnimationFrame(this.raf); this.phase = 'done';
+    cancelAnimationFrame(this.raf); this.phase = 'done'; this.lightEl?.remove();
     const c = this.canvas;
     c.removeEventListener('pointerdown', this.onDown); c.removeEventListener('pointermove', this.onMove);
     c.removeEventListener('pointerup', this.onUp); c.removeEventListener('pointercancel', this.onUp);
@@ -109,6 +109,14 @@ export class Game {
     gr.addColorStop(0, 'rgba(255,255,240,.32)'); gr.addColorStop(1, 'rgba(255,255,240,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
     gr = g.createRadialGradient(W / 2, H / 2, H * .35, W / 2, H / 2, H * .75);
     gr.addColorStop(0, 'rgba(0,20,10,0)'); gr.addColorStop(1, 'rgba(0,20,10,.28)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    // 固定的斜光（取代以前一直移動的掃光，每格都要重畫很耗電）
+    { const lg = g.createLinearGradient(W * .1, 0, W * .55, H * .45); lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(.5, 'rgba(255,255,255,.08)'); lg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = lg; g.fillRect(0, 0, W, H); }
+    // 光影層改成蓋在畫布上的圖片，交給瀏覽器合成，不必每格在畫布裡混色
+    const el = this.lightEl || (this.lightEl = document.createElement('div'));
+    if (!el.isConnected) this.canvas.after(el);
+    Object.assign(el.style, { position: 'absolute', zIndex: 2, pointerEvents: 'none', left: this.canvas.offsetLeft + 'px', top: this.canvas.offsetTop + 'px',
+      width: this.canvas.style.width, height: this.canvas.style.height, borderRadius: getComputedStyle(this.canvas).borderRadius,
+      backgroundImage: `url(${L.toDataURL()})`, backgroundSize: '100% 100%' });
   }
   world(e) { const r = this.canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
   hit(p, slack = 1.2) {
@@ -518,7 +526,7 @@ export class Game {
     if (this.phase === 'done') return;
     // 省電：最多 60 格／秒（iPhone 120Hz 螢幕不必畫兩倍）；暫停時不重畫
     // 盤面靜下來（沒在連線、沒有特效、頭都停了）時改成 30 格／秒，動起來馬上回 60
-    if (t - this.last < (this.busy() ? 15 : 31)) { this.raf = requestAnimationFrame(tt => this.frame(tt)); return; }
+    if (t - this.last < this.gap()) { this.raf = requestAnimationFrame(tt => this.frame(tt)); return; }
     if (this.paused) { this.last = t; this.raf = requestAnimationFrame(tt => this.frame(tt)); return; }
     let dt = Math.min(.05, (t - this.last) / 1000); this.last = t;
     if (this.hitstop > 0) { this.hitstop -= dt; dt *= .25; }   // 長連線消除時頓一下，打擊感
@@ -527,10 +535,12 @@ export class Game {
     this.raf = requestAnimationFrame(tt => this.frame(tt));
   }
   /** 畫面是不是正在動：手指按著、有特效或飄字、震動、頭還在掉、怪物衝撞、開場或結算 */
+  /** 每格最少間隔（毫秒）：手指在連線／特效時 60 格，只有頭在滾動 40 格，靜止 30 格 */
+  gap() { return this.busy() ? 15 : this.moving ? 23 : 31; }
   busy() {
     if (this.pointer || this.chain.length || this.fx.length || this.texts.length || this.shake > .5 || this.hitstop > 0 || this.flash > .05 || this.phase !== 'play') return true;
     if (this.mon && !this.mon.dead && this.clock < this.mon.rushT) return true;
-    return this.moving;   // draw() 比對上次畫的位置（靜止堆疊時速度值不會歸零，不能看速度）
+    return false;
   }
   step(dt) {
     this.clock += dt;
@@ -679,7 +689,7 @@ export class Game {
   draw() {
     const g = this.ctx, k = this.k, c = this.clock;
     let moving = false;
-    for (const h of this.heads) { const dx = h.x - (h.px ?? -99), dy = h.y - (h.py ?? -99); if (dx * dx + dy * dy > .5) moving = true; h.px = h.x; h.py = h.y; }
+    for (const h of this.heads) { const dx = h.x - (h.px ?? -99), dy = h.y - (h.py ?? -99); if (dx * dx + dy * dy > 2) moving = true; h.px = h.x; h.py = h.y; }
     this.moving = moving;
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.canvas.width, this.canvas.height);
     const sx = this.shake ? (Math.random() - .5) * this.shake : 0, sy = this.shake ? (Math.random() - .5) * this.shake : 0;
@@ -758,15 +768,12 @@ export class Game {
     if (this.aim) {
       g.fillStyle = 'rgba(10,30,20,.18)'; g.fillRect(0, 0, W, H);
     }
-    g.drawImage(this.light, 0, 0);
-    // 斜斜掃過的光帶（一直慢慢移動，讓畫面有光澤）
-    { const x = ((c * 90) % (W + 400)) - 200; const lg = g.createLinearGradient(x - 90, 0, x + 90, H * .4);
-      lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(.5, 'rgba(255,255,255,.13)'); lg.addColorStop(1, 'rgba(255,255,255,0)');
-      g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = lg; g.translate(0, 0); g.transform(1, 0, -.5, 1, 0, 0); g.fillRect(x - 90 + 0, -20, 180, H + 40); g.restore(); }
-    // 往上飄的光點
-    g.save(); g.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 16; i++) { const t = (c * .12 + i / 16) % 1, x = (i * 97 % W) + Math.sin(c + i) * 14, y = H - t * (H + 40); g.globalAlpha = Math.sin(t * Math.PI) * .55; g.fillStyle = this.fever > 0 ? `hsl(${(i * 40 + c * 120) % 360},100%,75%)` : '#fff6c8'; g.beginPath(); g.arc(x, y, 2 + (i % 3), 0, 6.29); g.fill(); }
-    g.restore();
+    // 往上飄的光點：只在 Fever 時出現（平常省電）
+    if (this.fever > 0) {
+      g.save(); g.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 16; i++) { const t = (c * .12 + i / 16) % 1, x = (i * 97 % W) + Math.sin(c + i) * 14, y = H - t * (H + 40); g.globalAlpha = Math.sin(t * Math.PI) * .55; g.fillStyle = `hsl(${(i * 40 + c * 120) % 360},100%,75%)`; g.beginPath(); g.arc(x, y, 2 + (i % 3), 0, 6.29); g.fill(); }
+      g.restore();
+    }
     // 最後 10 秒：四周紅光跟著心跳閃，越接近結束越紅
     if (this.phase === 'play' && this.time <= 10 && this.time > 0) {
       const a = (.28 + (10 - this.time) * .04) * (.5 + .5 * (this.danger || 0)), vg = g.createRadialGradient(W / 2, H / 2, H * .3, W / 2, H / 2, H * .72);
