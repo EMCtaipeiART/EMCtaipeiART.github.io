@@ -21,7 +21,7 @@ export function cleanHeadsSave(raw: unknown): HeadsSave {
   for (const [id, o] of Object.entries(src).slice(0, 60)) {
     const key = String(id).slice(0, 12);
     if (!key || !o || typeof o !== 'object') continue;
-    owned[key] = { lv: int(o.lv, 1, 30), exp: int(o.exp, 0, 1e7), skill: int(o.skill, 1, 6) };
+    owned[key] = { lv: int(o.lv, 1, 30), exp: int(o.exp, 0, 1e7), skill: int(o.skill, 1, 10) };   // 技能上限 Lv10（heads/logic.js SKILL_MAX）
   }
   const st = (r.stats && typeof r.stats === 'object' ? r.stats : {}) as Record<string, unknown>;
   const stats: Record<string, number> = {};
