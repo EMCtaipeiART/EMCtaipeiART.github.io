@@ -17,7 +17,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Huninn&display=swap" media="print" onload="this.media='all'">
 <link rel="preload" as="image" href="logo.webp?v=1">
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
 <div id="app">
@@ -42,6 +42,10 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
       <span class="ds-main"><b>每日任務</b><span class="ds-pips" id="dailyPips"></span></span>
       <span class="ds-tip" id="dailyTip"></span><i class="dot" id="dailyDot" hidden></i>
     </button>
+    <button class="duo-strip" id="duoB" type="button">
+      <span class="ds-ico"><svg viewBox="0 0 24 24"><circle cx="8" cy="8.5" r="3.2"/><circle cx="16.5" cy="8.5" r="3.2"/><path d="M2.5 19c.6-3.3 2.8-5 5.5-5s4.9 1.7 5.5 5M11.5 19c.6-3.3 2.6-5 5-5s4.4 1.7 5 5"/></svg></span>
+      <span class="ds-main"><b id="duoT">經典對戰</b><small id="duoS">找同事比分數</small></span><i class="dot" id="duoDot" hidden></i>
+    </button>
     <button class="me-strip" id="meStrip" type="button">
       <span class="me-face"><img id="heroFace" alt=""></span>
       <span class="me-info"><b id="heroName">—</b><span class="lv"><span id="heroLv">Lv.1</span><span class="meter"><i id="heroExp"></i></span></span>
@@ -64,6 +68,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
       <div class="score-cap"><span class="sc-tag">SCORE</span><b id="scoreN" class="num3d">0</b><span class="coin-mini" id="coinPill"><i class="coin-ico"></i><b id="coinRun">0</b></span><span class="sc-pops" id="scorePops"></span></div>
       <button class="yb round" id="pauseB" type="button" aria-label="暫停"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
     </div>
+    <div class="duo-bar" id="duoBar" hidden><img id="duoFace" alt=""><b id="duoName"></b><span id="duoInfo"></span></div>
     <div class="mon-bar" id="monBar">
       <div class="mon-face" id="monFace"><img id="monImg" alt=""><i class="mon-shield"></i><i class="mon-stun">Zz</i></div>
       <div class="mon-info">
@@ -182,16 +187,49 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
   <div class="modal" id="resultM" hidden><div class="sheet pop">
     <h2 class="res-title" id="rTitle">下班囉！</h2>
     <div class="res-stage" id="rStage"></div>
+    <div class="res-duo" id="rDuo" hidden></div>
     <div class="res-score"><span class="sc-tag">SCORE</span><b id="rScore" class="num3d">0</b><span class="newbest" id="rBest" hidden>NEW RECORD!</span><span class="lv-mul" id="rLvMul" hidden></span></div>
     <div class="res-face"><img id="rMain" alt=""><div><b id="rMainName"></b><div class="lv"><span id="rLv"></span><div class="meter"><i id="rExp"></i></div></div><small id="rUp"></small></div></div>
     <ul class="res-list" id="rList"></ul>
     <div class="res-coin" id="rCoinBox"><i class="coin-ico big"></i><span>+</span><b id="rCoin" class="num3d gold">0</b></div>
+    <button class="fat side wide chal-b" id="rChal" type="button" hidden>用這個分數發起挑戰</button>
     <div class="row2"><button class="fat side" id="homeB" type="button">回首頁</button><button class="fat go" id="againB" type="button">再玩一次</button></div>
+  </div></div>
+
+  <div class="modal" id="duoM" hidden><div class="sheet pop tall duo-sheet">
+    <button class="px-x" data-close type="button" aria-label="關閉"></button>
+    <h2 id="duoTitle">經典對戰</h2>
+    <div class="duo-tabs" id="duoTabs"><button class="on" data-tab="live" type="button">即時挑戰</button><button data-tab="mail" type="button">挑戰書<i class="dot" id="mailDot" hidden></i></button></div>
+    <div class="duo-live" id="duoLive">
+      <p class="dim" id="duoNote"></p>
+      <div class="duo-pair" id="duoPair"></div>
+      <div class="duo-btns" id="duoBtns">
+        <button class="fat go wide" id="duoQuick" type="button">快速配對</button>
+        <div class="row2"><button class="fat side" id="duoCreate" type="button">開房間</button><button class="fat side" id="duoJoin" type="button">輸入房間碼</button></div>
+        <input class="duo-code-in" id="duoCode" maxlength="6" placeholder="房間碼（6 碼）" autocomplete="off" hidden>
+      </div>
+      <div class="duo-room" id="duoRoom" hidden>
+        <p class="duo-code">房間碼 <b id="duoCodeShow"></b></p>
+        <p class="duo-stage" id="duoStage"></p>
+        <button class="fat side wide" id="duoPick" type="button">換關卡</button>
+        <button class="fat go wide" id="duoGo" type="button">開始！</button>
+        <button class="duo-leave" id="duoLeave" type="button">離開房間</button>
+      </div>
+    </div>
+    <div class="duo-mail" id="duoMail" hidden><ul class="mail-list" id="mailList"></ul><p class="dim" id="mailNote"></p></div>
+  </div></div>
+
+  <div class="modal" id="chalM" hidden><div class="sheet pop">
+    <button class="px-x" data-close type="button" aria-label="關閉"></button>
+    <h2>發起挑戰</h2><p class="dim" id="chalNote"></p>
+    <select class="chal-to" id="chalTo"></select>
+    <button class="fat go wide" id="chalSend" type="button">送出挑戰書</button>
   </div></div>
 
   <div class="toast" id="toast" role="status"></div>
 </div>
 <script src="../assets/game-gold.js?v=1"></script>
-<script type="module" src="main.js?v=25"></script>
+<script src="net.js?v=1"></script>
+<script type="module" src="main.js?v=26"></script>
 </body>
 </html>

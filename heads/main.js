@@ -116,7 +116,7 @@ function paintHome() {
   $('heroExp').style.width = !o ? '0' : o.lv >= LEVEL_MAX ? '100%' : `${o.exp / expNeed(o.lv) * 100}%`;
   $('heroSkill').textContent = main ? byId[main].skill.name : '先去轉蛋';
   $('heroSkillLv').textContent = o ? `技能 Lv.${o.skill}` : `免費轉蛋 ${save.starter} 次`;
-  paintRank(); paintDaily();
+  paintRank(); paintDaily(); paintDuoStrip();
   $('who').textContent = me ? (!online() ? `${me}・這台裝置還沒登入設計需求系統，角色和遊戲幣不會跟其他裝置同步` : cloudFail ? `${me}・登入已過期，請重新登入設計需求系統才能同步角色` : `${me}・角色與遊戲幣跟其他裝置同步`) : '訪客模式：進度只存在這台裝置';
 }
 $('meStrip').addEventListener('click', () => { if (!save.main) { $('gachaB').click(); return; } paintBox(save.main); open('boxM'); });
@@ -435,6 +435,7 @@ $('stageList').addEventListener('click', e => {
 });
 $('stageGo').addEventListener('click', () => {
   if (!stageOpen(save, pick.stage, pick.diff)) return;
+  if (duoPicking && duo) { duoPicking = false; close('stageM'); duoHello(); paintDuo(); open('duoM'); return; }
   close('stageM'); save.items = save.items.filter(id => true); while (cost() > save.coins) save.items.pop(); paintItems(); open('itemsM');
 });
 
@@ -466,7 +467,7 @@ let game = null, lastItems = [];
 let playTrack = 'play1';
 // 經典模式也讓同種頭 2～4 顆成串掉（2026-12-20 Machi：經典模式連線機率要增加；以前是一顆一顆隨機）
 const CLASSIC_RUN = [2, 4];
-function startGame(items) {
+function startGame(items, opt = {}) {
   lastItems = items;
   // 遊戲中音樂四首輪流（每局換下一首），Fever 切 fever、結算放 result
   playTrack = 'play' + (((Number(localStorage.getItem('headsTrack')) || 0) % 4) + 1);
@@ -479,13 +480,15 @@ function startGame(items) {
   $('skillFace').src = faceUrl(save.main);
   game?.destroy();
   rollReset();
-  const classic = mode === 'classic', monster = classic ? null : monsterFor(pick.stage, pick.diff);
+  const classic = (opt.mode || mode) === 'classic', stage = opt.stage || pick.stage, diff = opt.diff || pick.diff;
+  let monster = classic ? null : monsterFor(stage, diff);
+  if (monster && opt.coop) monster = { ...monster, maxHp: Math.round(monster.maxHp * COOP_HP) };   // 雙打：兩個人一起打，血量加厚
   $('monBar').hidden = classic; if (monster) paintMonster(monster);
   // 怪物會「亂入新人」的關卡：先挑一位這局盤面上沒有的同事，當作亂入的頭
   const wantsExtra = monster && [...monster.acts, ...monster.rageActs].some(a => a.kind === 'extra');
   const extraType = wantsExtra ? (CHARS.map(c => c.id).filter(id => !types.includes(id)).sort(() => Math.random() - .5)[0] || '') : '';
   game = new Game({ canvas: $('cv'), types, main: save.main, skillLv: o.skill, levels, faces: facesFor(extraType ? [...types, extraType] : types), items, sound: play, extraType,
-    classic, monster, monImg: monster ? tinted(monsterUrl(monster), monster.hue) : null, runRange: classic ? CLASSIC_RUN : diffOf(pick.diff).run, onHit: monHit, onMonster: monEvent,
+    classic, monster, monImg: monster ? tinted(monsterUrl(monster), monster.hue) : null, runRange: classic ? CLASSIC_RUN : diffOf(diff).run, onHit: monHit, onMonster: monEvent,
     onHud: hud, onEnd: end, onCutin: cutin, onCard: card, onFever: feverFx });
   lastReady = false; $('play').classList.remove('fever-on'); $('feverIn').hidden = true;
   const guests = types.filter(t => !save.owned[t] && byId[t]);
@@ -501,7 +504,8 @@ function paintMonster(m) {
   $('monBar').classList.toggle('boss', Boolean(m.boss)); $('monBar').classList.remove('rage');
   $('monBar').className = 'mon-bar'; $('monHp').style.width = $('monLag').style.width = '100%'; $('monHpN').textContent = `${fmt(m.maxHp)} / ${fmt(m.maxHp)}`; $('monDmg').textContent = '';
 }
-function monHit(dmg, hp, max, strong) {
+function monHit(dmg, hp, max, strong, remote) {
+  if (duoGame?.kind === 'coop' && !remote && duo) { if (dmg > 0) { duoGame.dealt += dmg; duoGame.buf += dmg; } else duo.link.send({ t: 'heal', v: -dmg }); }
   const pct = hp / max * 100;
   $('monHp').style.width = pct + '%'; $('monHpN').textContent = `${fmt(hp)} / ${fmt(max)}`;
   clearTimeout(lagT); lagT = setTimeout(() => { $('monLag').style.width = pct + '%'; }, 450);
@@ -513,6 +517,7 @@ function monHit(dmg, hp, max, strong) {
 }
 function monEvent(ev) {
   const b = $('monBar');
+  if (ev === 'down' && duoGame?.kind === 'coop' && duo) { duoFlush(); duo.link.send({ t: 'down' }); }
   if (ev === 'down') { b.classList.add('dead'); $('monAtk').style.width = '0'; navigator.vibrate?.([40, 60, 40, 60, 120]); return; }
   if (ev === 'attack') { b.classList.remove('attack'); void b.offsetWidth; b.classList.add('attack'); }
   if (ev === 'rage') { b.classList.add('rage'); navigator.vibrate?.([60, 40, 60]); }
@@ -534,6 +539,7 @@ function rollStep() {
   if (busy) requestAnimationFrame(rollStep); else rollTo.on = false;
 }
 function hud(s) {
+  if (duoGame && duo && performance.now() - duoGame.sentAt > 500) { duoGame.sentAt = performance.now(); duoFlush(); duo.link.send({ t: 'sc', s: s.score }); }
   rollTo('score', s.score); rollTo('coin', goldForScore(s.score) + Math.min(300, Math.round(s.coins || 0)));
   const t = $('timer'); $('timerN').textContent = Math.ceil(s.time); $('timerFill').style.strokeDashoffset = 263.9 * (1 - Math.min(1, s.time / s.total));
   t.classList.toggle('low', s.time <= 10); t.classList.toggle('frozen', s.frozen);
@@ -603,6 +609,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && gam
 
 function end(r) {
   music('result');
+  const dg = duoGame;
   // 局末總分 × 主角等級倍數（經驗值照原始分數算，免得等級越高升級越快）
   const lvNow = save.owned[save.main]?.lv || 1, lvMul = levelMult(lvNow), rawScore = r.score;
   r = { ...r, raw: rawScore, score: Math.round(rawScore * lvMul) };
@@ -613,18 +620,25 @@ function end(r) {
   const gold = goldForScore(r.score) + r.bonusCoins;
   const gain = Math.round(expForScore(r.raw) * r.expMult);
   const before = o.lv, next = addExp(o.lv, o.exp, gain); o.lv = next.lv; o.exp = next.exp;
-  save.coins += gold;
-  const st = r.stage, won = st?.win ? winStage(save, st.id, st.diff) : null;
+  const staked = dg && dg.kind !== 'coop';   // 經典對戰：這局遊戲幣先押著，比完再發
+  if (!staked) save.coins += gold;
+  $('rCoinBox').hidden = Boolean(staked);   // 對戰的遊戲幣在下方對戰結果顯示
+  const st = r.stage, coop = dg?.kind === 'coop';
+  // 雙打：這關自己有解鎖才記進度與首次獎勵（被隊友帶著打沒開的關卡不算）
+  const won = st?.win && (!coop || stageOpen(save, st.id, st.diff)) ? winStage(save, st.id, st.diff) : null;
   if (won?.first) { const nx = nextStage(save); pick = nx; savePick(); }
   // 經典與闖關各記各的最高分與本週最高分
   if (save.week !== weekKey()) { save.week = weekKey(); save.weekBest = 0; save.sweekBest = 0; }
   const bk = st ? 'sbest' : 'best', wkk = st ? 'sweekBest' : 'weekBest';
-  const best = r.score > (save[bk] || 0); save[bk] = Math.max(save[bk] || 0, r.score);
-  save[wkk] = Math.max(save[wkk] || 0, r.score);
+  const best = !coop && r.score > (save[bk] || 0);
+  if (!coop) { save[bk] = Math.max(save[bk] || 0, r.score); save[wkk] = Math.max(save[wkk] || 0, r.score); }   // 雙打的分數不進排行
   const sts = save.stats; sts.games++; sts.total += r.score; sts.longest = Math.max(sts.longest, r.longest); sts.skills += r.skills; sts.fevers += r.fevers;
   paintStageResult(st, won);
   persist(); syncGold();
-  if (online()) loadRank({ op: 'save', score: r.score, main: save.main, token: GG.token() }, st ? 'stage' : 'classic');
+  if (online() && !coop) loadRank({ op: 'save', score: r.score, main: save.main, token: GG.token() }, st ? 'stage' : 'classic');
+  lastRaw = rawScore; lastGold = gold; lastSolo = !dg && !st;
+  $('rChal').hidden = !(lastSolo && online());
+  duoEnd(dg, r, rawScore, st, gold);
   $('rBest').hidden = !best; $('rMain').src = faceUrl(save.main); $('rMainName').textContent = save.main;
   $('rLv').textContent = `Lv.${o.lv}`; $('rExp').style.width = '0';
   $('rUp').textContent = next.up ? `升級！Lv.${before} → Lv.${o.lv}` : `經驗 +${gain}`;
@@ -665,14 +679,233 @@ function countUp(el, to, dur = 900, ticks = false, done, from = 0) {
   requestAnimationFrame(f);
 }
 function backHome() { music(null); $('resultM').hidden = true; $('play').hidden = true; $('home').hidden = false; paintHome(); }
-$('homeB').addEventListener('click', () => { game?.destroy(); game = null; backHome(); });
+$('homeB').addEventListener('click', () => { game?.destroy(); game = null; duoGame = null; backHome(); });
 $('againB').addEventListener('click', () => {
+  if (duoGame) { $('resultM').hidden = true; game?.destroy(); game = null; music(null); duoGame = null; backHome(); openDuo(); return; }
   $('resultM').hidden = true; game?.destroy(); game = null; music(null);
   save.items = lastItems.filter(id => true); while (cost() > save.coins) save.items.pop(); persist(); paintItems();
   $('play').hidden = true; $('home').hidden = false; paintHome(); openPlay();
 });
 const embedded = query.has('embed') && parent !== window;
 $('exitB').addEventListener('click', e => { if (embedded) { e.preventDefault(); parent.postMessage({ type: 'expeditionExit' }, location.origin); return; } if (history.length > 1 && document.referrer && new URL(document.referrer).origin === location.origin) { e.preventDefault(); history.back(); } });
+
+
+// ==== 雙人（2026-12-24 Machi）====
+// 經典模式：即時挑戰（兩人同時玩 60 秒，比原始分數）＋挑戰書（事後比分，Worker headsChallenge）。
+// 闖關模式：即時雙打，兩人各自的盤面打同一隻怪（血量 ×COOP_HP），傷害即時同步。
+// 比分一律用「原始分數」（不乘主角等級倍數）；技能等級照算。不能帶開局道具。
+// 經典對戰獎勵（Machi 定的）：贏家拿自己這局的遊戲幣＋對方這局的遊戲幣，輸家 0，平手各拿各的。對方中途離線就拿自己的。
+const COOP_HP = 1.8;
+let duo = null, duoGame = null, lastRaw = 0, lastGold = 0, lastSolo = false, chalBox = null, duoTab = 'live';
+const NET = window.HeadsNet;
+const duoKind = () => mode === 'classic' ? 'classic' : 'stage';
+function paintDuoStrip() {
+  const cl = mode === 'classic';
+  $('duoT').textContent = cl ? '經典對戰' : '闖關雙打';
+  $('duoS').textContent = cl ? '即時比分或丟挑戰書・贏家拿走雙方獎金' : '和同事一起打同一隻怪';
+  $('duoDot').hidden = !(cl && chalBox?.incoming?.length);
+}
+/** 結算勝負獎金：贏＝自己＋對方的這局遊戲幣、平手＝自己的、輸＝0 */
+function duoReward(res, mine, theirs) {
+  const coin = res === 'win' ? mine + theirs : res === 'draw' ? mine : 0;
+  if (coin) { save.coins += coin; persist(); paintCoins(); syncGold(); }
+  return coin;
+}
+const stakeText = (res, coin, theirs) => res === 'win' ? `贏得雙方獎金 <i class="coin-ico"></i>+${fmt(coin)}${theirs ? `（含對方 ${fmt(theirs)}）` : ''}` : res === 'draw' ? `平手，拿回自己的 <i class="coin-ico"></i>+${fmt(coin)}` : '這局的遊戲幣歸對方';
+const resOf = (a, b) => a > b ? 'win' : a < b ? 'lose' : 'draw';
+function openDuo() {
+  if (!save.main) return;
+  duoTab = mode === 'classic' ? duoTab : 'live';
+  paintDuo(); open('duoM');
+  if (mode === 'classic') loadChallenges();
+}
+function paintDuo() {
+  const cl = (duo?.mode || duoKind()) === 'classic';
+  $('duoTitle').textContent = cl ? '經典對戰' : '闖關雙打';
+  $('duoTabs').hidden = !cl;
+  document.querySelectorAll('#duoTabs [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === duoTab));
+  $('duoLive').hidden = cl && duoTab !== 'live'; $('duoMail').hidden = !cl || duoTab !== 'mail';
+  $('mailDot').hidden = !chalBox?.incoming?.length;
+  $('duoNote').textContent = cl ? '兩個人同時玩 60 秒，比原始分數（不乘等級倍數）。贏家拿走雙方這局的遊戲幣，輸家沒有，平手各拿各的。'
+    : `兩個人各自連線，一起打同一隻怪（血量 ×${COOP_HP}）。房主選關卡；這關你有解鎖才會記進度。`;
+  const meCard = { name: me || '訪客', main: save.main, lv: save.owned[save.main]?.lv || 1 };
+  const card = (p, tag) => p ? `<div class="duo-p"><img src="${faceUrl(byId[p.name] ? p.name : '透明人')}" alt=""><b>${esc(p.name)}</b><small>${tag}・主角 ${esc(p.main || '')} Lv.${p.lv || 1}</small></div>`
+    : `<div class="duo-p wait"><span class="duo-spin"></span><b>等待對手…</b><small>${duo ? '把房間碼告訴同事' : ''}</small></div>`;
+  $('duoPair').innerHTML = card(meCard, duo?.role === 'host' ? '房主' : duo ? '加入' : '你') + `<i class="duo-vs">${cl ? 'VS' : '&'}</i>` + card(duo?.peer, duo?.role === 'host' ? '加入' : '房主');
+  $('duoBtns').hidden = Boolean(duo); $('duoRoom').hidden = !duo;
+  if (duo) {
+    $('duoCodeShow').textContent = duo.room;
+    const st = duo.role === 'host' ? { stage: pick.stage, diff: pick.diff } : duo.cfg || {};
+    $('duoStage').textContent = cl ? '經典模式・60 秒' : st.stage ? `第 ${st.stage} 關 ${monsterFor(st.stage, st.diff).name}・${diffOf(st.diff).name}` : '';
+    $('duoPick').hidden = cl || duo.role !== 'host';
+    $('duoGo').hidden = duo.role !== 'host'; $('duoGo').disabled = !duo.peer;
+    $('duoGo').textContent = duo.peer ? '開始！' : '等對手加入…';
+    $('duoLeave').textContent = duo.role === 'host' ? '關閉房間' : '離開房間';
+  }
+}
+$('duoB').addEventListener('click', () => { unlock(); openDuo(); });
+$('duoTabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; duoTab = b.dataset.tab; play('tap'); paintDuo(); if (duoTab === 'mail') loadChallenges(); });
+function duoHello() { duo?.link.send({ t: 'hi', name: me || '訪客', main: save.main, lv: save.owned[save.main]?.lv || 1, mode: duo.mode, cfg: duo.role === 'host' ? { stage: pick.stage, diff: pick.diff } : undefined }); }
+async function duoStart(fn, label) {
+  if (!NET) { toast('連線元件載入失敗，重新整理再試'); return; }
+  $('duoNote').textContent = label; $('duoBtns').classList.add('busy');
+  const r = await fn(); $('duoBtns').classList.remove('busy');
+  if (!r) return; if (r.error) { toast(r.error); paintDuo(); return; }
+  duo = { role: r.role, room: r.room, mode: duoKind(), peer: null, cfg: null };
+  duo.link = NET.open(r, onDuoMsg, onDuoLost);
+  duoHello(); paintDuo(); play('pick', 2);
+}
+$('duoQuick').addEventListener('click', () => duoStart(() => NET.quick(duoKind()), '配對中…'));
+$('duoCreate').addEventListener('click', () => duoStart(() => NET.create(), '開房間中…'));
+$('duoJoin').addEventListener('click', () => {
+  const inp = $('duoCode');
+  if (inp.hidden) { inp.hidden = false; inp.focus(); return; }
+  const code = inp.value.trim().toUpperCase(); if (!/^[A-Z0-9]{6}$/.test(code)) { toast('房間碼是 6 碼英數字'); return; }
+  duoStart(() => NET.join(code), '加入中…');
+});
+function duoLeave(quiet) { if (duo) { duo.link.close(); duo = null; } NET?.cancel(); if (!quiet) paintDuo(); }
+$('duoLeave').addEventListener('click', () => { duoLeave(); play('tap'); });
+$('duoPick').addEventListener('click', () => { close('duoM'); duoPicking = true; openStage(); });
+let duoPicking = false;
+$('duoGo').addEventListener('click', () => {
+  if (!duo?.peer || duo.role !== 'host') return;
+  if (duo.mode === 'stage' && !stageOpen(save, pick.stage, pick.diff)) { toast('先選一個你已經解鎖的關卡'); return; }
+  const cfg = { mode: duo.mode, stage: pick.stage, diff: pick.diff };
+  duo.link.send({ t: 'go', ...cfg }); setTimeout(() => duoPlay(cfg), 350);
+});
+function duoPlay(cfg) {
+  if (!duo) return;
+  document.querySelectorAll('.modal').forEach(m => { if (m.id !== 'resultM') m.hidden = true; });
+  duoGame = { kind: cfg.mode === 'classic' ? 'versus' : 'coop', peer: duo.peer, peerScore: 0, peerDealt: 0, peerEnd: null, myEnd: null, buf: 0, dealt: 0, sentAt: 0, lost: false };
+  startGame([], { mode: cfg.mode, stage: cfg.stage, diff: cfg.diff, coop: cfg.mode !== 'classic' });
+  paintDuoBar();
+}
+function duoFlush() { if (duoGame?.buf > 0 && duo) { duo.link.send({ t: 'dmg', d: duoGame.buf }); duoGame.buf = 0; } }
+function paintDuoBar() {
+  const g = duoGame, bar = $('duoBar'); bar.hidden = !g || g.kind === 'chal';
+  if (!g || g.kind === 'chal') return;
+  const p = g.peer || {}; $('duoFace').src = faceUrl(byId[p.name] ? p.name : '透明人'); $('duoName').textContent = p.name || '對手';
+  $('duoInfo').textContent = g.lost ? '離線了' : g.kind === 'versus' ? fmt(g.peerScore) : `已打 ${fmt(g.peerDealt)}`;
+  bar.classList.toggle('coop', g.kind === 'coop'); bar.classList.toggle('ahead', g.kind === 'versus' && g.peerScore > (game?.score || 0));
+}
+function onDuoMsg(m) {
+  if (!duo) return;
+  if (m.t === 'hi') { const first = !duo.peer; duo.peer = { name: String(m.name || '同事').slice(0, 12), main: String(m.main || '').slice(0, 12), lv: Number(m.lv) || 1 };
+    if (duo.role === 'guest' && m.mode) { duo.mode = m.mode === 'stage' ? 'stage' : 'classic'; duo.cfg = m.cfg || null; }
+    if (first) { duoHello(); play('magic'); toast(`${duo.peer.name} 加入了！`); } if (!$('duoM').hidden) paintDuo(); return; }
+  if (m.t === 'go' && duo.role === 'guest') { duoPlay({ mode: m.mode === 'stage' ? 'stage' : 'classic', stage: Number(m.stage) || 1, diff: String(m.diff || 'easy') }); return; }
+  const g = duoGame; if (!g) return;
+  if (m.t === 'sc') { g.peerScore = Number(m.s) || 0; paintDuoBar(); }
+  if (m.t === 'dmg' && g.kind === 'coop') { const d = Math.max(0, Math.min(1e5, Number(m.d) || 0)); g.peerDealt += d; game?.applyRemote(d); paintDuoBar(); }
+  if (m.t === 'heal' && g.kind === 'coop') game?.applyRemote(-Math.max(0, Math.min(1e5, Number(m.v) || 0)));
+  if (m.t === 'down' && g.kind === 'coop' && game?.mon && !game.mon.dead) game.applyRemote(game.mon.hp);
+  if (m.t === 'end') { g.peerEnd = { raw: Number(m.raw) || 0, score: Number(m.score) || 0, dealt: Number(m.dealt) || 0, gold: Math.max(0, Math.min(1000, Number(m.gold) || 0)) }; duoShow(); }
+}
+function onDuoLost() {
+  const g = duoGame; duo = null;
+  if (g && !g.peerEnd) { g.lost = true; paintDuoBar(); toast('對方離線了'); duoShow(); }
+  if (!$('duoM').hidden) paintDuo();
+}
+/** 一局結束：雙人局送出自己的分數，等對方也結束再比；挑戰書則送到伺服器比 */
+function duoEnd(g, r, raw, st, gold) {
+  $('rDuo').hidden = !g; if (!g) return;
+  g.myEnd = { raw, score: r.score, win: Boolean(st?.win), gold };
+  if (g.kind === 'chal') { duoChalReply(g, raw, gold); return; }
+  duoFlush(); duo?.link.send({ t: 'end', raw, score: r.score, dealt: g.dealt, gold });
+  duoShow();
+}
+function duoShow() {
+  const g = duoGame, box = $('rDuo'); if (!g || !g.myEnd || g.kind === 'chal') return;
+  const p = g.peer || { name: '對手' };
+  if (!g.peerEnd && !g.lost) { box.className = 'res-duo wait'; box.innerHTML = `<span class="duo-spin"></span>等 ${esc(p.name)} 結束…`; return; }
+  if (g.kind === 'coop') {
+    box.className = 'res-duo coop';
+    box.innerHTML = `<b>${g.myEnd.win ? '一起打倒了！' : '差一點，再一起試一次！'}</b><small>你打了 ${fmt(g.dealt)}・${esc(p.name)} 打了 ${fmt(g.peerEnd?.dealt || g.peerDealt)}</small>`;
+    return;
+  }
+  if (g.done) return; g.done = true;
+  if (g.lost && !g.peerEnd) { const coin = duoReward('draw', g.myEnd.gold, 0); box.className = 'res-duo'; box.innerHTML = `<b>${esc(p.name)} 中途離線</b><small>這場不算勝負，拿回自己的 <i class="coin-ico"></i>+${fmt(coin)}</small>`; $('rCoin').textContent = fmt(coin); return; }
+  const res = resOf(g.myEnd.raw, g.peerEnd.raw), coin = duoReward(res, g.myEnd.gold, g.peerEnd.gold);
+  $('rCoin').textContent = fmt(coin);
+  box.className = 'res-duo ' + res;
+  box.innerHTML = `<b>${res === 'win' ? '你贏了！' : res === 'lose' ? '輸了，再來一場！' : '平手！'}</b>
+    <span class="duo-sc"><i>你</i>${fmt(g.myEnd.raw)}<em>vs</em>${fmt(g.peerEnd.raw)}<i>${esc(p.name)}</i></span>
+    <small>${stakeText(res, coin, res === 'win' ? g.peerEnd.gold : 0)}</small>`;
+  if (res === 'win') play('gacha');
+}
+// ---- 挑戰書（經典模式，事後比分）----
+async function chalApi(body) {
+  if (!online()) return { ok: false, error: '登入設計需求系統後才能發挑戰書' };
+  try { const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, cache: 'no-store', body: JSON.stringify({ action: 'headsChallenge', token: GG.token(), ...body }) }); return await r.json(); }
+  catch (e) { return { ok: false, error: '連線失敗，稍後再試' }; }
+}
+async function loadChallenges() {
+  if (!online()) { chalBox = null; paintMail(); return; }
+  const j = await chalApi({ op: 'list' }); if (j.ok) { chalBox = j; settleMine(); } paintMail(); paintDuoStrip();
+}
+/** 自己發的挑戰書有人應戰了：結果出來時領獎（每位應戰者只算一次） */
+function settleMine() {
+  save.chalSeen = Array.isArray(save.chalSeen) ? save.chalSeen.slice(-200) : [];
+  const msgs = [];
+  for (const c of chalBox?.mine || []) for (const rp of c.replies) {
+    const k = c.id + ':' + rp.name; if (save.chalSeen.includes(k)) continue;
+    save.chalSeen.push(k); const res = resOf(c.score, rp.score), coin = duoReward(res, c.gold || 0, rp.gold || 0);
+    if (save.chalStake) delete save.chalStake[c.id];
+    msgs.push(`${rp.name} 應戰 ${res === 'win' ? '你贏了' : res === 'lose' ? '你輸了' : '平手'}${coin ? ` +${coin}` : ''}`);
+  }
+  // 過期沒人應戰（伺服器 7 天清掉）：押注退回
+  const live = new Set((chalBox?.mine || []).map(c => c.id));
+  for (const [id, v] of Object.entries(save.chalStake || {})) if (!live.has(id) && Date.now() - (v.at || 0) > 7 * 86400_000 - 60_000) {
+    delete save.chalStake[id]; if (v.gold) { save.coins += v.gold; msgs.push(`挑戰書過期，退回 ${v.gold}`); }
+  }
+  if (msgs.length) { persist(); paintCoins(); syncGold(); toast('挑戰書結果：' + msgs.slice(0, 2).join('、')); }
+}
+function paintMail() {
+  $('mailDot').hidden = !chalBox?.incoming?.length;
+  if (!online()) { $('mailList').innerHTML = ''; $('mailNote').textContent = '登入設計需求系統後，才能收發挑戰書'; return; }
+  if (!chalBox) { $('mailList').innerHTML = ''; $('mailNote').textContent = '讀取中…'; return; }
+  const ago = t => { const h = Math.floor((Date.now() - t) / 3600_000); return h < 1 ? '剛剛' : h < 24 ? `${h} 小時前` : `${Math.floor(h / 24)} 天前`; };
+  const face = n => `<img src="${faceUrl(byId[n] ? n : '透明人')}" alt="">`;
+  const rows = [
+    ...chalBox.incoming.map(c => `<li class="in">${face(c.from)}<div><b>${esc(c.from)} 向${c.to ? '你' : '大家'}挑戰</b><small>經典模式・${fmt(c.score)} 分・${ago(c.at)}</small></div><button class="fat go" data-acc="${esc(c.id)}" type="button">應戰</button></li>`),
+    ...chalBox.mine.map(c => `<li class="mine">${face(me)}<div><b>我的挑戰書・${fmt(c.score)} 分</b><small>${c.to ? `給 ${esc(c.to)}` : '給大家'}・${ago(c.at)}${c.replies.length ? '' : '・還沒人應戰'}</small>
+      ${c.replies.map(rp => `<span class="rp ${resOf(c.score, rp.score)}">${esc(rp.name)} ${fmt(rp.score)}</span>`).join('')}</div></li>`),
+    ...chalBox.answered.map(c => { const rp = c.replies.find(x => x.name === me); const res = resOf(rp.score, c.score);
+      return `<li class="done">${face(c.from)}<div><b>應戰 ${esc(c.from)}・${res === 'win' ? '贏' : res === 'lose' ? '輸' : '平手'}</b><small>你 ${fmt(rp.score)} vs ${fmt(c.score)}・${ago(rp.at)}</small></div></li>`; }),
+  ];
+  $('mailList').innerHTML = rows.join('');
+  $('mailNote').textContent = rows.length ? '挑戰書 7 天後過期' : '還沒有挑戰書。玩一局經典模式，結算畫面按「用這個分數發起挑戰」';
+}
+$('mailList').addEventListener('click', e => {
+  const b = e.target.closest('[data-acc]'); if (!b) return;
+  const c = chalBox?.incoming.find(x => x.id === b.dataset.acc); if (!c) return;
+  close('duoM'); duoGame = { kind: 'chal', chal: c }; toast(`應戰 ${c.from}：要超過 ${fmt(c.score)} 分（原始分數）`);
+  startGame([], { mode: 'classic' }); paintDuoBar();
+});
+async function duoChalReply(g, raw, gold) {
+  const box = $('rDuo'); box.className = 'res-duo wait'; box.innerHTML = '<span class="duo-spin"></span>送出成績…';
+  const j = await chalApi({ op: 'reply', id: g.chal.id, score: raw, main: save.main, gold });
+  if (!j.ok) { const coin = duoReward('draw', gold, 0); box.className = 'res-duo'; box.innerHTML = `<b>${esc(j.error || '送出失敗')}</b><small>拿回自己的 <i class="coin-ico"></i>+${fmt(coin)}</small>`; $('rCoin').textContent = fmt(coin); return; }
+  chalBox = j; const res = resOf(raw, g.chal.score), coin = duoReward(res, gold, g.chal.gold || 0); $('rCoin').textContent = fmt(coin);
+  box.className = 'res-duo ' + res;
+  box.innerHTML = `<b>${res === 'win' ? '挑戰成功！' : res === 'lose' ? '挑戰失敗' : '平手！'}</b><span class="duo-sc"><i>你</i>${fmt(raw)}<em>vs</em>${fmt(g.chal.score)}<i>${esc(g.chal.from)}</i></span><small>${stakeText(res, coin, res === 'win' ? g.chal.gold || 0 : 0)}</small>`;
+  paintDuoStrip();
+}
+$('rChal').addEventListener('click', () => {
+  const sel = $('chalTo');
+  sel.innerHTML = `<option value="">任何同事都可以應戰</option>` + PEOPLE.filter(n => n !== me).map(n => `<option value="${esc(n)}">指定：${esc(n)}</option>`).join('');
+  $('chalNote').textContent = `用這局的原始分數 ${fmt(lastRaw)} 發挑戰書，並押上這局的 ${fmt(lastGold)} 遊戲幣。對方玩一局經典模式比分數：贏家拿走雙方的遊戲幣，輸家沒有，平手各拿各的。7 天沒人應戰就退回。`;
+  open('chalM');
+});
+$('chalSend').addEventListener('click', async () => {
+  if (save.coins < lastGold) { toast('遊戲幣不夠押這局的獎金'); return; }
+  $('chalSend').disabled = true;
+  const j = await chalApi({ op: 'create', score: lastRaw, main: save.main, to: $('chalTo').value, gold: lastGold });
+  $('chalSend').disabled = false;
+  if (!j.ok) { toast(j.error || '送出失敗'); return; }
+  save.coins -= lastGold; save.chalStake = { ...(save.chalStake || {}), [j.challenge.id]: { gold: lastGold, at: Date.now() } }; persist(); paintCoins(); syncGold();
+  chalBox = j; close('chalM'); $('rChal').hidden = true; toast('挑戰書送出了！'); play('go');
+});
 
 // ---- 開始 ----
 paintHome();
