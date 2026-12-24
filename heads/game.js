@@ -229,7 +229,24 @@ export class Game {
     const k = raw ? 1 : tm * (this.weak ? 1.3 : 1) * (this.fever > 0 ? 1.5 : 1) * (c < this.until.boost ? this.boostMult : 1) * (c < this.until.coin ? 1.3 : 1) * (c < m.shield ? .3 : 1);
     const dmg = Math.max(1, Math.round(d * k));
     m.hp = Math.max(0, m.hp - dmg); m.dealt += dmg; m.hitT = c;
-    // 中魔王、大魔王半血暴怒：出招變快；大魔王進入第二階段（無敵 2 秒、多兩招）
+    this.checkRage();
+    for (let i = 0; i < Math.min(6, 1 + Math.floor(dmg / 8)); i++) this.fx.push({ type: 'shot', x: x + (this.rand() - .5) * 30, y: y + (this.rand() - .5) * 30, t: c + i * .03, life: .5 });
+    this.onHit?.(dmg, m.hp, m.maxHp, dmg >= 25 || k >= 1.5);
+    if (m.hp <= 0) this.monsterDown();
+    return dmg;
+  }
+  /** 雙打：隊友打到（d>0）或怪物在隊友那邊補血（d<0），照數字直接套用，不再乘加成、不回傳給隊友 */
+  applyRemote(d) {
+    const m = this.mon; if (!m || m.dead || !d || this.phase === 'done') return;
+    m.hp = Math.max(0, Math.min(m.maxHp, m.hp - d));
+    if (d > 0) { m.hitT = this.clock; this.fx.push({ type: 'shot', x: m.x + (this.rand() - .5) * 40, y: m.y + (this.rand() - .5) * 40, t: this.clock, life: .5 }); }
+    this.checkRage();
+    this.onHit?.(d, m.hp, m.maxHp, false, true);
+    if (m.hp <= 0) this.monsterDown();
+  }
+  /** 中魔王、大魔王半血暴怒：出招變快；大魔王進入第二階段（無敵 2 秒、多兩招） */
+  checkRage() {
+    const m = this.mon, c = this.clock;
     if (m.boss && !m.rage && m.hp > 0 && m.hp <= m.maxHp * .5) {
       m.rage = true; m.gap = +(m.gap * (m.boss === 'big' ? .75 : .82)).toFixed(2); m.acts = [...m.acts, ...(m.rageActs || [])];
       if (m.boss === 'big') { m.inv = c + 2; m.t = Math.min(m.t, m.gap * .3); }
@@ -237,10 +254,6 @@ export class Game {
       this.fx.push({ type: 'ring', x: m.x, y: m.y, r: 260, color: '#ff4f6d', t: c, life: .8 });
       this.onMonster?.('rage', m);
     }
-    for (let i = 0; i < Math.min(6, 1 + Math.floor(dmg / 8)); i++) this.fx.push({ type: 'shot', x: x + (this.rand() - .5) * 30, y: y + (this.rand() - .5) * 30, t: c + i * .03, life: .5 });
-    this.onHit?.(dmg, m.hp, m.maxHp, dmg >= 25 || k >= 1.5);
-    if (m.hp <= 0) this.monsterDown();
-    return dmg;
   }
   /** 連線（或一批頭）有沒有碰到怪物 */
   nearMon(list) { const m = this.mon; return Boolean(m && !m.dead && list.some(h => Math.hypot(h.x - m.x, h.y - m.y) <= (h.r + m.r) * 1.3)); }

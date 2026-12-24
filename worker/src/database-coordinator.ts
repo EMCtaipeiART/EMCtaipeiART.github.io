@@ -1,4 +1,5 @@
 import { cleanHeadsSave, mergeHeadsSave, type HeadsSave } from './heads-save';
+import { challengesFor, createChallenge, prune as pruneChallenges, replyChallenge, type HeadsChallenge } from './heads-challenge';
 import { safeDesk, seatOf, padOf } from '../../office-merge/desk-items.js';
 import { badges, safeLayout } from '../../office-merge/gallery.js';
 import { codeGithubSource } from './code-github-source';
@@ -4153,6 +4154,31 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     return { ok: true, action, save: merged } as ApiResult;
   }
 
+  /** 頭頭是道「發起挑戰」（事後比分）：op create／list／reply，要登入；資料只在 DO storage，7 天過期 */
+  private async headsChallenge(payload: ApiPayload): Promise<ApiResult> {
+    const action = 'headsChallenge';
+    const me = await this.minigameViewer(sessionToken(payload));
+    if (!me) return { ok: false, action, error: '請先登入前台帳號' } as ApiResult;
+    const now = Date.now(), op = text(payload.op);
+    let list = pruneChallenges((await this.ctx.storage.get<HeadsChallenge[]>('heads-chal')) || [], now);
+    const p = payload as unknown as Record<string, unknown>;
+    if (op === 'create') {
+      const c = createChallenge(list, me, p, now, now.toString(36) + Math.random().toString(36).slice(2, 7));
+      if (typeof c === 'string') return { ok: false, action, error: c } as ApiResult;
+      list = [...list, c]; await this.ctx.storage.put('heads-chal', list);
+      return { ok: true, action, challenge: c, ...challengesFor(list, me) } as ApiResult;
+    }
+    if (op === 'reply') {
+      const c = list.find(x => x.id === text(payload.id));
+      if (!c) return { ok: false, action, error: '這張挑戰書已經過期了' } as ApiResult;
+      const err = replyChallenge(c, me, p, now);
+      if (err) return { ok: false, action, error: err } as ApiResult;
+      await this.ctx.storage.put('heads-chal', list);
+      return { ok: true, action, challenge: c, ...challengesFor(list, me) } as ApiResult;
+    }
+    return { ok: true, action, me, ...challengesFor(list, me) } as ApiResult;
+  }
+
   async minigameViewer(token: string): Promise<string> {
     if (!token) return '';
     try {
@@ -6980,6 +7006,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       if (action === 'gameGold') return await this.gameGold(payload);
       if (action === 'headsRank') return await this.headsRank(payload);
       if (action === 'headsSave') return await this.headsSave(payload);
+      if (action === 'headsChallenge') return await this.headsChallenge(payload);
       if (action === 'mouseTossShop') return await this.mouseTossShop(payload);
       /* 辦公室丟鼠大賽戰績榜：所有人讀得到；只有登入帳號送得出戰績，名字取自登入身分。 */
       if (action === 'mouseTossRank') {
