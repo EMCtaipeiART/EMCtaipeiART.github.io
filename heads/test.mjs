@@ -1,6 +1,6 @@
 // 規則測試：node heads/test.mjs（不需要瀏覽器）。技能平衡模擬要開瀏覽器跑，做法寫在 README.md。
 import assert from 'node:assert/strict';
-import { STAGE_OPEN, ATTACKS, TRAITS, traitMult, nearBonus, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_POOL, ticketsLeft, mergeSave, CHARS, byId, GROUPS, SKILL_MAX, STARTER_PULLS, GACHA_PRICE, DUP_REFUND, skillText, gaugeOf, clearScore, linkMult, bubbleFor,
+import { levelMult, baseScore, STAGE_OPEN, ATTACKS, TRAITS, traitMult, nearBonus, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_POOL, ticketsLeft, mergeSave, CHARS, byId, GROUPS, SKILL_MAX, STARTER_PULLS, GACHA_PRICE, DUP_REFUND, skillText, gaugeOf, clearScore, linkMult, bubbleFor,
   STAGES, DIFFS, monsterFor, stageOpen, winStage, nextStage, linkDamage, pull, applyPull, freshSave, readSave, boardTypes, addExp, expNeed, LEVEL_MAX, goldForScore, weekKey, rng, isGhost, SAVE_VERSION } from './logic.js';
 
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('✓', name); };
@@ -125,6 +125,10 @@ t('換裝置：新裝置的空存檔不會蓋掉雲端選的主角，角色合�
   assert.equal(fresh.at, 0);
   const m = mergeSave(fresh, cloud, 'Machi');
   assert.equal(m.main, 'Anna'); assert.deepEqual(Object.keys(m.owned).sort(), ['Anna', 'Machi']); assert.equal(m.owned.Machi.lv, 3);
+});
+t('主角等級倍數：Lv1 ×1、每級 +3%、Lv30 ×1.87；每顆頭基礎分不看等級', () => {
+  assert.equal(levelMult(1), 1); assert.equal(levelMult(10), 1.27); assert.equal(levelMult(30), 1.87); assert.equal(levelMult(99), 1.87);
+  assert.equal(baseScore(1), baseScore(30));
 });
 assert.ok(GACHA_PRICE > 0);
 console.log(`全部 ${n} 項通過`);
