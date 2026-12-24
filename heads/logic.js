@@ -87,7 +87,10 @@ export const ITEMS = [
 ];
 
 // ---- 分數 ----
-export const baseScore = lv => Math.round(100 * (1 + 0.04 * (Math.max(1, lv) - 1)));
+// 2026-12-24 Machi：等級改成「局末總分 × 主角等級倍數」比較有感，每顆頭的基礎分不再看等級（避免兩層加成疊太多）
+export const baseScore = () => 100;
+/** 主角等級倍數：Lv1 ×1.00，每級 +3%，Lv10 ×1.27、Lv20 ×1.57、Lv30 ×1.87 */
+export const levelMult = lv => +(1 + 0.03 * (Math.min(LEVEL_MAX, Math.max(1, lv)) - 1)).toFixed(2);
 export const linkMult = n => 1 + 0.15 * Math.max(0, n - 3);
 export const comboMult = (combo, per = 1) => 1 + Math.min(COMBO_CAP, combo * per) / 100;   // per：每段連擊加幾 %
 /** 一次消除的分數。heads：被消的每顆的基礎分（各自角色等級）；n：連線長度（特大頭算 5 顆） */

@@ -740,6 +740,11 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
 .mon-bar.boss{box-shadow:inset 0 0 0 3px #ffd23f80}
 .mon-bar.rage{animation:rage .5s ease-in-out 3}
 @keyframes rage{50%{box-shadow:inset 0 0 0 4px #ff4f6d,0 0 22px #ff4f6d}}
+/* ---- 結算：主角等級倍數（2026-12-24）---- */
+.lv-mul{display:inline-flex;align-items:center;gap:6px;margin-top:4px;padding:3px 12px 3px 4px;border-radius:99px;background:var(--panel2);font-size:13px;font-weight:900;color:var(--ink);box-shadow:inset 0 -3px 0 #0003}
+.lv-mul img{width:24px;height:24px;border-radius:50%;background:#fff3}
+.lv-mul b{font:700 18px var(--fun);color:var(--gold)}
+.lv-mul.land{animation:popIn .45s var(--spring) both}
 @media (max-width:700px){
   .mon-bar{margin:6px 0 4px;padding:4px 10px 4px 4px;gap:8px}
   .mon-face{width:48px;height:48px}.mon-face img{width:56px;height:56px}

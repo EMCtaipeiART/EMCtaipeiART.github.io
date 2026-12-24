@@ -17,7 +17,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Huninn&display=swap" media="print" onload="this.media='all'">
 <link rel="preload" as="image" href="logo.webp?v=1">
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
 <div id="app">
@@ -182,7 +182,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
   <div class="modal" id="resultM" hidden><div class="sheet pop">
     <h2 class="res-title" id="rTitle">下班囉！</h2>
     <div class="res-stage" id="rStage"></div>
-    <div class="res-score"><span class="sc-tag">SCORE</span><b id="rScore" class="num3d">0</b><span class="newbest" id="rBest" hidden>NEW RECORD!</span></div>
+    <div class="res-score"><span class="sc-tag">SCORE</span><b id="rScore" class="num3d">0</b><span class="newbest" id="rBest" hidden>NEW RECORD!</span><span class="lv-mul" id="rLvMul" hidden></span></div>
     <div class="res-face"><img id="rMain" alt=""><div><b id="rMainName"></b><div class="lv"><span id="rLv"></span><div class="meter"><i id="rExp"></i></div></div><small id="rUp"></small></div></div>
     <ul class="res-list" id="rList"></ul>
     <div class="res-coin" id="rCoinBox"><i class="coin-ico big"></i><span>+</span><b id="rCoin" class="num3d gold">0</b></div>
@@ -192,6 +192,6 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
   <div class="toast" id="toast" role="status"></div>
 </div>
 <script src="../assets/game-gold.js?v=1"></script>
-<script type="module" src="main.js?v=23"></script>
+<script type="module" src="main.js?v=24"></script>
 </body>
 </html>

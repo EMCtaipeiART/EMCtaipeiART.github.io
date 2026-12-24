@@ -1,6 +1,6 @@
 // 頭頭是道：畫面切換、存檔、轉蛋、商店、遊戲幣同步。
 import { CHARS, GROUPS, ITEMS, byId, GACHA_PRICE, STARTER_PULLS, DUP_REFUND, SKILL_MAX, LEVEL_MAX, skillText, gaugeOf, expNeed, addExp,
-  goldForScore, expForScore, pull, applyPull, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_BONUS, ticketsLeft, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng,
+  goldForScore, expForScore, levelMult, pull, applyPull, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_BONUS, ticketsLeft, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng,
   STAGES, DIFFS, ATTACKS, monsterFor, stageOpen, stageCleared, stageReward, winStage, nextStage, diffOf, CLASSIC,
   CHAPTERS, CHAPTERS_OPEN, STAGE_OPEN, STAGE_TOTAL, chapterOf, TRAITS } from './logic.js';
 import { Game } from './game.js?v=14';
@@ -603,12 +603,15 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && gam
 
 function end(r) {
   music('result');
+  // 局末總分 × 主角等級倍數（經驗值照原始分數算，免得等級越高升級越快）
+  const lvNow = save.owned[save.main]?.lv || 1, lvMul = levelMult(lvNow), rawScore = r.score;
+  r = { ...r, raw: rawScore, score: Math.round(rawScore * lvMul) };
   const doneBefore = dailyDone();
   save.daily = dailyAfterGame(daily(), r);
   if (dailyDone() > doneBefore) setTimeout(() => toast('每日任務完成！回首頁領獎勵'), 1600);
   const o = save.owned[save.main];
   const gold = goldForScore(r.score) + r.bonusCoins;
-  const gain = Math.round(expForScore(r.score) * r.expMult);
+  const gain = Math.round(expForScore(r.raw) * r.expMult);
   const before = o.lv, next = addExp(o.lv, o.exp, gain); o.lv = next.lv; o.exp = next.exp;
   save.coins += gold;
   const st = r.stage, won = st?.win ? winStage(save, st.id, st.diff) : null;
@@ -630,10 +633,16 @@ function end(r) {
   const sheet = $('resultM').firstElementChild; sheet.classList.remove('best', 'show'); void sheet.offsetWidth;
   $('rBest').hidden = true; $('resultM').hidden = false; sheet.classList.add('show');
   // 結算演出：分數跑表（滴滴聲）→ 新紀錄印章 → 遊戲幣跑表
-  countUp($('rScore'), r.score, 1500, true, () => {
+  $('rLvMul').hidden = true;
+  countUp($('rScore'), rawScore, 1300, true, () => {
+    // 原始分數跑完 → 跳出「主角 Lv.X ×倍數」→ 分數再往上衝到最終分數
+    $('rLvMul').innerHTML = `<img src="${faceUrl(save.main)}" alt="">${esc(save.main)} Lv.${lvNow} 加成 <b>×${lvMul.toFixed(2)}</b>`;
+    $('rLvMul').hidden = false; $('rLvMul').classList.remove('land'); void $('rLvMul').offsetWidth; $('rLvMul').classList.add('land'); play(lvMul > 1 ? 'magic' : 'tap');
+    countUp($('rScore'), r.score, lvMul > 1 ? 900 : 1, lvMul > 1, () => {
     const sc = $('rScore'); sc.classList.remove('land'); void sc.offsetWidth; sc.classList.add('land');
     if (best) { $('rBest').hidden = false; sheet.classList.add('best'); }
     countUp($('rCoin'), gold, 700, true, () => { const c = $('rCoinBox'); c.classList.remove('land'); void c.offsetWidth; c.classList.add('land'); play('go'); });
+    }, rawScore);
   });
   setTimeout(() => { $('rExp').style.width = o.lv >= LEVEL_MAX ? '100%' : `${o.exp / expNeed(o.lv) * 100}%`; }, 300);
   if (best) play('gacha');
@@ -648,9 +657,9 @@ function paintStageResult(st, won) {
     <small>${st.win ? (st.left ? `剩 ${st.left} 秒擊倒・時間獎勵 +${fmt(st.bonus)}` : '最後關頭逆轉擊倒！') : `怪物還剩 ${Math.max(1, Math.round(st.hpLeft * 100))}% 血量，再試一次！`}</small>
     ${won?.first ? `<span class="first">首次通過 <i class="coin-ico"></i>+${fmt(won.coin)}</span>` : ''}</div>`;
 }
-function countUp(el, to, dur = 900, ticks = false, done) {
+function countUp(el, to, dur = 900, ticks = false, done, from = 0) {
   const t0 = performance.now(); let last = 0;
-  const f = t => { const p = Math.min(1, (t - t0) / dur); el.textContent = fmt(Math.round(to * (1 - (1 - p) ** 3)));
+  const f = t => { const p = Math.min(1, (t - t0) / dur); el.textContent = fmt(Math.round(from + (to - from) * (1 - (1 - p) ** 3)));
     if (ticks && t - last > 70 && p < 1) { last = t; play('tick'); }
     if (p < 1) requestAnimationFrame(f); else done?.(); };
   requestAnimationFrame(f);
