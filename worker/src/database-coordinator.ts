@@ -8097,8 +8097,8 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       const signature = [...new Uint8Array(await crypto.subtle.sign('HMAC', hmac, new TextEncoder().encode(body)))].map(byte => byte.toString(16).padStart(2, '0')).join('');
       let ok = false;
       try {
-        ok = (await fetch(env.ERP_WEBHOOK_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Signature': `sha256=${signature}` }, body, signal: AbortSignal.timeout(10_000) })).ok;
-      } catch { /* 下一分鐘重送 */ }
+        ok = (await fetch(env.ERP_WEBHOOK_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Signature': `sha256=${signature}` }, body, signal: AbortSignal.timeout(10_000) }).then(res => { console.log('erp notify', caseId, text(row['狀態']), res.status); return res; })).ok;
+      } catch (error) { console.log('erp notify', caseId, 'failed', String(error)); /* 下一分鐘重送 */ }
       if (ok) { this.ctx.storage.sql.exec('INSERT OR REPLACE INTO erp_notified(case_id, state) VALUES (?, ?)', caseId, state); done.sent += 1; }
       else done.failed += 1;
       if (done.sent + done.failed >= 20) break;
