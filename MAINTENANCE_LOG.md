@@ -6413,3 +6413,6 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 ## 2026-12-28 ERP 串接：啟用進度通知
 - 通知接收網址（`ERP_WEBHOOK_URL`）設定為 `https://manage.emctaipei.com/api/webhooks/design-cases`；之前沒設定，所以 ERP 收不到通知。
 - 通知的回應代碼現在會寫進 Worker 記錄（`erp notify <案號> <狀態> <代碼>`）。
+
+## 2026-12-28 角色頁介面改版
+- 依使用者的設計稿改版（emc-ai-stage-classifier `app/outfit/`，Codex 實作）：開場兩顆按鈕、四格分頁、四步驟進度、左操作右說明、角色清單；服裝／頭像等工具收在「更多造型工具」。流程、扣款與權限未改。
