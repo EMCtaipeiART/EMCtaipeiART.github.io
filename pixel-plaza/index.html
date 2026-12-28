@@ -570,7 +570,7 @@ const syncNow = () => Date.now() + clockOff;
 let earlyState = fetch('https://machi-design-api.machi-chen.workers.dev/api', {method:'POST', headers:{'Content-Type':'text/plain;charset=UTF-8'}, body:JSON.stringify({action:'pixelOfficeState', since:0}), cache:'no-store'}).then(r => r.json()).catch(() => null);
 // 聖誕節場景開關：管理者在角色頁面一鍵切換（存後端、全員共用）。網址 ?xmas=0／1 只影響自己這一頁（測試用）
 const XMAS_Q = new URLSearchParams(location.search).get('xmas'), XMAS_FORCED = XMAS_Q === '0' || XMAS_Q === '1';
-let XMAS_ON = XMAS_FORCED ? XMAS_Q === '1' : (() => { try { return localStorage.getItem('pixelXmas') !== '0'; } catch (e) { return true; } })(), xmasReloading = false;
+let XMAS_ON = XMAS_FORCED ? XMAS_Q === '1' : (() => { try { return localStorage.getItem('pixelXmas') === '1'; } catch (e) { return false; } })(), xmasReloading = false;   // 讀不到後端開關又沒有上次紀錄時：預設不顯示聖誕場景
 const xmasRemember = on => { try { localStorage.setItem('pixelXmas', on ? '1' : '0'); } catch (e) {} };
 // 蓋場景前先等後端的開關值（最多 5 秒，等不到就用上次記的）
 const xmasReady = XMAS_FORCED ? Promise.resolve() : Promise.race([earlyState.then(d => { if (d && d.ok && typeof d.xmas === 'boolean') { XMAS_ON = d.xmas; xmasRemember(XMAS_ON); } }), new Promise(r => setTimeout(r, 5000))]);
