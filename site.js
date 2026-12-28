@@ -3201,12 +3201,12 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
             if(d.reply){await api('scheduleCaseReply',{caseId:d.id,...base,scheduledAt});if(d.mode==='modification')inBackground(recordModificationFromReply(d,bodyHtml))}
             else await api('scheduleCaseMail',{caseId:ids[0],caseIds:ids,...base,subject:d.subject,scheduledAt});
             d.scheduledDone=true;
-          }else if(d.reply){await api('replyCaseMail',{caseId:d.id,...base});if(d.mode==='modification')inBackground(recordModificationFromReply(d,bodyHtml))}
+          }else if(d.reply){const sentReply=await api('replyCaseMail',{caseId:d.id,...base});d.unthreaded=sentReply.threaded===false;if(d.mode==='modification')inBackground(recordModificationFromReply(d,bodyHtml))}
           else await api('sendCaseMail',{caseId:ids[0],caseIds:ids,...base,subject:d.subject});
           d.sent=true;m.sentCount++;mdDrop(d);
           if(d.reply&&d.mode==='designer')inBackground(afterDesignerSend(d,inlineImages));
           else if(d.reply&&!d.scheduledDone&&isDesignerSession()){const r0=allRows().find(r=>idKey(r)===d.id),st0=String(r0&&r0['狀態']||'').trim();if(d.mode==='modification'){if(st0&&st0!=='修改中'&&st0!=='暫停中')applyMove(d.id,'修改中')}else if(st0==='執行中'||st0==='修改中'){if(st0==='修改中')inBackground(markLatestRoundDone(d.id));applyMove(d.id,'過稿中')}}
-          if(d.scheduledDone){refreshSched(true);toast(schedMsg)}else toast(`已寄出 ${ids.join('、')}`);
+          if(d.scheduledDone){refreshSched(true);toast(schedMsg)}else toast(d.unthreaded?`已寄出 ${ids.join('、')}，但沒有接回原本的信件串，在你的 Gmail 會是另一封信`:`已寄出 ${ids.join('、')}`,Boolean(d.unthreaded));
         }catch(err){d.sending=false;outbox.delete(d);mailFailed(d,m,ids,err)}
         finally{d.sending=false;outbox.delete(d);if(state.view==='mail'&&state.mail&&state.mail.drafts[state.mail.index]===d&&d.sent)renderMail()}
       })());

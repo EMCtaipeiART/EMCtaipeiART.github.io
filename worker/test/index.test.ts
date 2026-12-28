@@ -2405,6 +2405,31 @@ describe('Machi Design API Worker', () => {
     expect(bounceRaws[0]).toContain('In-Reply-To: <msg2@mail.gmail.com>');
     expect(bounceRaws[0].slice(0, bounceRaws[0].indexOf('\r\n\r\n'))).not.toMatch(/mailer-daemon/i);
 
+    // 2026-12-28（26120205）：寄件人自己的信箱沒有最後一封、但有更早的一封時，仍要接回同一條信件串；
+    // 完全找不到時要回報 threaded:false 與原因，不能悄悄寄成獨立的一封。
+    const threadSends: Array<Record<string, unknown>> = [];
+    let ownMailboxHas = '<msg1@mail.gmail.com>';
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url === 'https://gmail.googleapis.com/gmail/v1/users/me/threads/gmail-thread-1?format=full') return Response.json({ id: 'gmail-thread-1', messages: mockThreadMessages });
+      if (url.startsWith('https://gmail.googleapis.com/gmail/v1/users/me/messages?')) {
+        const query = new URL(url).searchParams.get('q') || '';
+        return Response.json({ messages: ownMailboxHas && `<${query.replace('rfc822msgid:', '')}>` === ownMailboxHas ? [{ id: 'own-1', threadId: 'designer-own-thread' }] : [] });
+      }
+      if (url === 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send') {
+        threadSends.push(JSON.parse(String(init?.body)));
+        return Response.json({ id: 'gmail-msg-7', threadId: 'designer-own-thread' });
+      }
+      throw new Error(`unexpected fetch while locating the own thread: ${url}`);
+    });
+    const olderOwned = await api({ action: 'replyCaseMail', caseId: '26080001', bodyText: '接回較早的信', to: 'test.user@emctaipei.com' }, designerToken);
+    expect(olderOwned).toMatchObject({ ok: true, threaded: true });
+    expect(threadSends[0].threadId).toBe('designer-own-thread');
+    ownMailboxHas = '';
+    const notOwned = await api({ action: 'replyCaseMail', caseId: '26080001', bodyText: '信箱裡沒有原信', to: 'test.user@emctaipei.com' }, designerToken);
+    expect(notOwned).toMatchObject({ ok: true, threaded: false, threadNote: '寄件人信箱裡找不到原信件串' });
+    expect(threadSends[1].threadId).toBeUndefined();
+
     // 「串信」綁定的信件串就在綁定者自己的信箱裡；本人可能是密件副本或透過群組信箱收到，標頭沒有自己，
     // 也要能讀、能回。
     const bccOnlyThread = [{

@@ -1403,6 +1403,23 @@ async function findOwnMailboxThreadId(accessToken: string, referenceMessageId: s
   } catch { return ''; }
 }
 
+/** 找寄件帳號自己信箱裡的同一條信件串。只查「最後一封」不夠：他可能沒收到那一封（退信、後來才被加進副本），
+ * 但信箱裡有同一串更早的信。所以由新到舊逐封查，找到就用；都沒有就回傳空字串。最多查 10 封，避免太多對外呼叫。 */
+async function findOwnMailboxThreadIdForThread(accessToken: string, threadMessages: unknown[]): Promise<string> {
+  const headersOf = (message: unknown) => (asRow(asRow(message).payload).headers) as Array<{ name?: string; value?: string }> | undefined;
+  const newestFirst = [...threadMessages].reverse();
+  // References 記著更早的信，信件串裡已刪掉的那幾封也查得到。
+  const ids = [
+    ...newestFirst.map(message => gmailHeaderValue(headersOf(message), 'Message-Id')),
+    ...newestFirst.flatMap(message => (gmailHeaderValue(headersOf(message), 'References').match(/<[^<>\s]+>/g) || []).reverse())
+  ].filter(Boolean);
+  for (const id of [...new Set(ids)].slice(0, 10)) {
+    const threadId = await findOwnMailboxThreadId(accessToken, id);
+    if (threadId) return threadId;
+  }
+  return '';
+}
+
 /** 呼叫 Gmail API 實際送出一封已經組好的 raw MIME 訊息；threadId 有帶就會接進同一條既有信件串，沒帶就是
  * 建立一條新的。回傳的 threadId 在「新建」情境下一定要有值（沒有代表 Gmail 端沒有正確建立信件串）。 */
 async function postGmailMessage(accessToken: string, raw: string, threadId?: string): Promise<{ threadId: string; messageId: string }> {
@@ -1450,17 +1467,21 @@ async function postGmailMessageWithThreadFallback(accessToken: string, raw: stri
  */
 async function sendThreadedGmailReply(
   accessToken: string, threadId: string, lastSubject: string, candidateSubject: string, buildRaw: (subject: string) => string
-): Promise<{ threadId: string; messageId: string; threaded: boolean }> {
+): Promise<{ threadId: string; messageId: string; threaded: boolean; threadNote?: string }> {
+  let threadNote = '寄件人信箱裡找不到原信件串';
   if (threadId) {
     for (const subject of [...new Set([candidateSubject, lastSubject].filter(Boolean))]) {
       try {
         const result = await postGmailMessage(accessToken, buildRaw(subject), threadId);
         return { ...result, threaded: true };
-      } catch { /* 換下一個主旨版本再試；都試完才真的放棄 threadId（見下方） */ }
+      } catch (error) {
+        // 換下一個主旨版本再試；都試完才真的放棄 threadId（見下方）
+        threadNote = `Gmail 不接受接回信件串：${(error instanceof Error ? error.message : String(error)).slice(0, 80)}`;
+      }
     }
   }
   const result = await postGmailMessage(accessToken, buildRaw(candidateSubject));
-  return { ...result, threaded: false };
+  return { ...result, threaded: false, threadNote };
 }
 
 /* ---------------------------------------------------------------------------------------------
@@ -5860,14 +5881,14 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     // Gmail 裡看到正確歸進同一條討論串的回覆，不是一封孤立、跟原討論串脫節的「Re:」信。
     const ownThreadId = owner === canonicalAccount(current.account)
       ? threadId
-      : await findOwnMailboxThreadId(senderAccessToken, lastMessageId);
-    let sendResult: { threadId: string; messageId: string; threaded: boolean };
+      : await findOwnMailboxThreadIdForThread(senderAccessToken, threadMessages);
+    let sendResult: { threadId: string; messageId: string; threaded: boolean; threadNote?: string };
     try {
       sendResult = await sendThreadedGmailReply(senderAccessToken, ownThreadId, lastSubject, candidateSubject, buildRaw);
     } catch (err) {
       return { ok: false, action: 'replyCaseMail', error: err instanceof Error ? err.message : String(err) };
     }
-    return { ok: true, action: 'replyCaseMail', gmailMessageId: sendResult.messageId, threaded: sendResult.threaded };
+    return { ok: true, action: 'replyCaseMail', gmailMessageId: sendResult.messageId, threaded: sendResult.threaded, ...(sendResult.threadNote ? { threadNote: sendResult.threadNote } : {}) };
   }
 
   private insertScheduledMail(options: {
@@ -6216,12 +6237,12 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       ? accessToken
       : await this.getValidGmailAccessToken(threadOwner);
     const threadMessages = await fetchGmailThreadMessages(threadAccessToken, threadId);
-    const { lastSubject, candidateSubject, buildRaw, lastMessageId } = buildGmailReplyRawVariants(threadMessages, { to: item.to_address, cc: item.cc_address, bodyHtml: item.body_html, signatureHtml: item.signature_html, inlineImages, attachments });
+    const { lastSubject, candidateSubject, buildRaw } = buildGmailReplyRawVariants(threadMessages, { to: item.to_address, cc: item.cc_address, bodyHtml: item.body_html, signatureHtml: item.signature_html, inlineImages, attachments });
     // 跟 replyCaseMail 同一套邏輯：同一帳號直接沿用既有 threadId；不同帳號則查寄件帳號自己信箱裡對應的
     // threadId，確保排程寄出的回覆一樣能正確歸進寄件人自己視角下的討論串（見 findOwnMailboxThreadId 說明）。
     const ownThreadId = threadOwner === canonicalAccount(item.owner_account)
       ? threadId
-      : await findOwnMailboxThreadId(accessToken, lastMessageId);
+      : await findOwnMailboxThreadIdForThread(accessToken, threadMessages);
     const sendResult = await sendThreadedGmailReply(accessToken, ownThreadId, lastSubject, candidateSubject, buildRaw);
     // 排程是背景寄出，使用者當下看不到——沒有正確歸進原本信件串時，把原因記進這筆排程（error_message），
     // 供之後查詢／除錯；目前排程清單只顯示待寄送與失敗項目（見 index.html 的 refreshScheduledMailList），
@@ -6267,7 +6288,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       const result = await run();
       await this.queueAudit([result.ok === false
         ? { ...base, kind: '寄信失敗' as const, note: `${kindNote}｜${text(result.error).slice(0, 120)}` }
-        : { ...base, kind: '寄信' as const, to: maskRecipients(payload.to), note: kindNote }]).catch(() => {});
+        : { ...base, kind: '寄信' as const, to: maskRecipients(payload.to), note: result.threaded === false ? `${kindNote}｜未接回信件串：${text(result.threadNote)}` : kindNote }]).catch(() => {});
       return result;
     } catch (error) {
       await this.queueAudit([{ ...base, kind: '寄信失敗' as const, note: `${kindNote}｜${(error instanceof Error ? error.message : String(error)).slice(0, 120)}` }]).catch(() => {});
