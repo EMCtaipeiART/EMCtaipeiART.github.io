@@ -382,7 +382,7 @@ $('fsB').onclick = () => { try { if (document.fullscreenElement) document.exitFu
 // ───────── 角色圖集（沿用元宇宙的 12 面向圖集）─────────
 const CHAR_API = 'https://emc-ai-stage-classifier.machi-chen.workers.dev/api/public/characters';
 const LOCAL_NAMES = ['Machi', 'Anna', 'Leona', 'Amber', 'Noise', '余采馨', '吳冠賢', '廖秦葦', '李明庭', '王藍庭', '鄭筱舢', '黎子瑄', '透明人'];
-const CHAR_SCALE = { Leona: 1.1, 廖秦葦: 1.18 };
+const CHAR_SCALE = { Leona: 1.1 };
 // ───────── 背景音樂（雙軌交叉淡入淡出循環；音量／靜音存在瀏覽器，三款遊戲共用設定）─────────
 function emcBgm(url, opts) {
   const KEY = 'emcBgmV1'; let st = {}; try { st = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}

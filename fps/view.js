@@ -10,7 +10,7 @@ import { createGun } from './guns.js?v=10';
 import { outlineImage } from './outline.js?v=10';
 
 const THREE = window.THREE;
-const ANGLES = 12, CHAR_SCALE = { Leona: 1.1, 廖秦葦: 1.18 };
+const ANGLES = 12, CHAR_SCALE = { Leona: 1.1 };
 const CHAR_API = 'https://emc-ai-stage-classifier.machi-chen.workers.dev/api/public/characters';   // 與元宇宙／辦公室對決同一份最新角色
 let cloud = {}, cloudWalks = {};
 export const cloudReady = (async () => {

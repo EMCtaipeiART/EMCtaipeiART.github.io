@@ -147,7 +147,7 @@ const W = 8.2, NEAR = 1.7, FAR = 11, ANGLES = 12, PR = .75;
 
 /* ── 角色名單（與元宇宙同一份雲端角色） ── */
 const NAMES = ['Machi', 'Anna', 'Leona', 'Amber', 'Noise', '余采馨', '吳冠賢', '廖秦葦', '李明庭', '王藍庭', '鄭筱舢', '黎子瑄', '陳雅筠', '謝榕', '傅思凱', '古晟如', '周鈴真', '朱祖翎', '王穗紜', '邱品豪', '透明人'];
-const SCALE = { Leona: 1.1, 廖秦葦: 1.18 };
+const SCALE = { Leona: 1.1 };
 const API = 'https://emc-ai-stage-classifier.machi-chen.workers.dev/api/public/characters';
 let cloud = {}, walks = {};
 const ready = (async () => { try { const r = await fetch(API, { signal: AbortSignal.timeout(5000) }); if (r.ok) { const j = await r.json(); cloud = j.characters || {}; walks = j.walks || {}; } } catch (e) {} for (const k of Object.keys(cloud)) if (k !== '設計測試組' && !NAMES.includes(k)) NAMES.splice(NAMES.length - 1, 0, k); })();
