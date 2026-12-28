@@ -6381,3 +6381,8 @@ Worker 已改為推到 `main` 自動部署，因此在 `CLAUDE.md` 新增一節�
 
 ## 2026-12-28　ERP：輪值跳過無信箱帳號、通知帶設計師
 - 進度通知加 designer，換人也通知。
+
+## 2026-12-28 角色頁：無法生成新角色
+- 讀照片用的 OpenAI 模型 gpt-5-mini 在 12/11 停用，三視圖全部失敗；改用 gpt-6.1-terra（獨立 repo emc-ai-stage-classifier，已上線）。第一次免費生成失敗時會還回免費資格。
+- 實測再發現「補 8 個角度」也失敗：iMac 的 Codex 設定被換成指令版不支援的模型。`local-worker.mjs`、`walk-make.mjs` 改成固定用 gpt-6-astra（可用環境變數 WALK_CODEX_MODEL 覆寫）。
+- 角色頁同時改成：iMac 算圖失敗時自動改走雲端 API，不再卡在「重試」。

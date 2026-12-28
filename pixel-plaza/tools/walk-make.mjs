@@ -36,7 +36,9 @@ const prompt = [
   'Rules: keep the character design, outfit, colors, outline style, head size and proportions IDENTICAL to the reference; only the legs, feet and arm swing change. Same character scale and the same ground line (feet baseline) in every cell, character centered, nothing cropped. Flat pure magenta background (#FF00FF) in every cell, no shadows, no text, no grid lines, no labels.',
   '',
 ].join('\n');
-const cx = spawnSync('codex', ['exec', '-i', REF, '--skip-git-repo-check', '-s', 'workspace-write', '-C', job, '-'], { input: prompt, shell: true, encoding: 'utf8', timeout: 25 * 60 * 1000 });
+// 固定模型：不跟著 ~/.codex/config.toml（ChatGPT 桌面程式會改它，2026-12-28 換成 CLI 不支援的模型，補角度全部失敗）
+const CODEX_MODEL = process.env.WALK_CODEX_MODEL || 'gpt-6-astra';
+const cx = spawnSync('codex', ['exec', '-m', CODEX_MODEL, '-i', REF, '--skip-git-repo-check', '-s', 'workspace-write', '-C', job, '-'], { input: prompt, shell: true, encoding: 'utf8', timeout: 25 * 60 * 1000 });
 fs.writeFileSync(`${job}/codex.log`, (cx.stdout || '') + (cx.stderr || ''));
 if (!fs.existsSync(SHEET)) { console.error('codex produced no sheet; see ' + job + '/codex.log'); process.exit(4); }
 

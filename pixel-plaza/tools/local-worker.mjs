@@ -12,6 +12,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const BASE = process.env.STUDIO_BASE || 'https://emc-ai-stage-classifier.machi-chen.workers.dev';
 const KEY = fs.readFileSync(path.join(os.homedir(), '.emc-local-worker', 'key'), 'utf8').trim();
 const WORK = process.env.WALK_JOBS || path.join(os.tmpdir(), 'local-worker-jobs');
+// 固定模型：不跟著 ~/.codex/config.toml（ChatGPT 桌面程式會改它，2026-12-28 換成 CLI 不支援的模型，補角度全部失敗）
+const CODEX_MODEL = process.env.WALK_CODEX_MODEL || 'gpt-6-astra';
 const CODEX_TIMEOUT = 25 * 60 * 1000;
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 
@@ -59,7 +61,7 @@ async function doGrid(t, prompt) {
   ].join('\n\n');
   await progress(t, '8 個角度生成中（Codex）', 10);
   const stop = ramp(t, '8 個角度生成中（Codex）', 10, 80, 240);
-  const cx = await runCodex(['exec', '-i', path.join(dir, 'sheet.png'), '-i', path.join(dir, 'reference.png'), '--skip-git-repo-check', '-s', 'workspace-write', '-C', dir, '-'], full, dir);
+  const cx = await runCodex(['exec', '-m', CODEX_MODEL, '-i', path.join(dir, 'sheet.png'), '-i', path.join(dir, 'reference.png'), '--skip-git-repo-check', '-s', 'workspace-write', '-C', dir, '-'], full, dir);
   stop();
   fs.writeFileSync(path.join(dir, 'codex.log'), cx.out);
   if (!fs.existsSync(OUT)) throw new Error('Codex 沒有產出圖片');
