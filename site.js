@@ -3917,12 +3917,12 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     }
     function checkNtToast(){
       checkIssueNotify();
-      try{const fresh=unseenItems().filter(x=>!ntKnown.has(x.key));fresh.forEach(x=>ntKnown.add(x.key));if(fresh.length&&state.view!=='projects')showNtToast(fresh);if(fresh.length)sysNotify(fresh)}catch(e){}
+      try{const fresh=unseenItems().filter(x=>!ntKnown.has(x.key));fresh.forEach(x=>ntKnown.add(x.key));const byHelper=Boolean(window.__asNotice&&window.__asNotice(fresh));if(fresh.length&&!byHelper&&state.view!=='projects')showNtToast(fresh);if(fresh.length)sysNotify(fresh)}catch(e){}
     }
     function openNotify(){
       const items=unseenItems();if(!items.length)return;
       state.hl=new Map();state.hlScrolled=false;for(const x of items)state.hl.set(x.id,state.hl.has(x.id)?state.hl.get(x.id)+'＋'+NT_LABEL[x.type]:NT_LABEL[x.type]);
-      markNotifSeen();updateProjBadge();
+      markNotifSeen();updateProjBadge();try{window.__asRefresh&&window.__asRefresh()}catch(e){}
       const c={};items.forEach(x=>{c[x.type]=(c[x.type]||0)+1});
       toast(Object.keys(NT_LABEL).filter(k=>c[k]).map(k=>NT_LABEL[k]+' '+c[k]+' 件').join('、'));
       applyHl();
@@ -5474,13 +5474,29 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       ];
       function gameUrl(g){if(g.k==='merge')return mergeUrl();let n='';try{n=String(viewerPayload().name||'')}catch(err){}return g.u+(n?'?me='+encodeURIComponent(n):'')}
       function gamesMenuHtml(){return `<div class="as-games${S.gamesOpen?' open':''}"><button type="button" class="as-merge as-games-btn" data-as="games" aria-haspopup="true" aria-expanded="${S.gamesOpen?'true':'false'}">小遊戲<i class="as-caret" aria-hidden="true"></i></button>${S.gamesOpen?`<div class="as-games-menu" role="menu">${AS_GAMES.map(g=>`<a role="menuitem" class="as-game${g.k==='merge'?' is-merge':g.k==='heads'?' is-heads':''}" data-as-game="${g.k}" href="${esc(gameUrl(g))}" target="_blank" rel="noopener">${esc(g.t)}</a>`).join('')}</div>`:''}</div>`}
+      /* ---------- 案件通知：設計師收到新需求／新修改、提出需求的專案或企劃收到設計師回覆（和左側「專案」紅點同一份判斷與已讀紀錄） ---------- */
+      const noticeLine=x=>{const r=allRowsRaw().find(r=>idKey(r)===x.id)||{};return NT_LABEL[x.type]+'　'+x.id+' '+[r['客戶別'],r['專案名稱']].filter(Boolean).join('_')};
+      function noticeHtml(items){
+        if(!items.length)return '';
+        const lines=items.slice(0,4).map(x=>`<button type="button" class="as-nt-row" data-as="nt-case" data-nt-key="${esc(x.key)}" data-nt-id="${esc(x.id)}">${esc(noticeLine(x))}</button>`).join('');
+        return `<div class="as-ann as-nt"><b>${items.length} 則案件通知</b>${lines}${items.length>4?`<span>另有 ${items.length-4} 則</span>`:''}<div class="as-ann-acts"><button type="button" class="as-btn primary" data-as="nt-go">去看看</button><button type="button" class="as-btn" data-as="nt-ok">知道了</button></div></div>`;
+      }
+      function goNotice(){S.open=false;render();document.querySelector('[data-nav="projects"]')?.click()}
+      function markOneSeen(key){try{const sn=seenSet();sn.add(key);localStorage.setItem(seenKey(),JSON.stringify([...sn].slice(-400)))}catch(e){}updateProjBadge()}
+      /* 有新通知時：重畫紅點數字，視窗沒開就彈出氣泡。回傳 false 代表小幫手關閉了，交回原本的右上角提示 */
+      window.__asNotice=fresh=>{
+        if(!loggedIn()||!assistantOn())return false;
+        render();
+        if(fresh.length&&!S.open)presentHello({tag:NT_LABEL[fresh[0].type],text:noticeLine(fresh[0])+(fresh.length>1?'　另有 '+(fresh.length-1)+' 則':''),act:'notice'},14000);
+        return true;
+      };
       function render(){
         if(!loggedIn()||!assistantOn()){const el=document.getElementById('asHelper');if(el)el.remove();const h=document.getElementById('asHello');if(h)h.remove();S.fabShown=false;return}
         applyPick();
-        const el=root(),unread=Boolean(S.ann)&&!(S.tix&&S.tix.n);
+        const el=root(),nt=unseenItems(),count=nt.length+((S.tix&&S.tix.n)||0),unread=Boolean(S.ann)&&!count;
         if(!S.open){
           const drop=S.fabShown?'':' as-drop';S.fabShown=true;
-          el.innerHTML=`<button type="button" class="as-fab${drop}" data-as="open" aria-label="開啟${ASSISTANT_CHARACTER.name}" title="${ASSISTANT_CHARACTER.name}"><span class="as-avatar">${faceHtml()}</span>${S.tix&&S.tix.n?`<i class="as-count" aria-label="收到 ${S.tix.n} 張新冷卻券">${S.tix.n>9?'9+':S.tix.n}</i>`:''}${unread?'<i class="as-dot" aria-label="有新公告"></i>':''}${S.hasNew&&!S.tired?'<i class="as-new" aria-label="有新內容">NEW</i>':''}</button>`;
+          el.innerHTML=`<button type="button" class="as-fab${drop}" data-as="open" aria-label="開啟${ASSISTANT_CHARACTER.name}" title="${ASSISTANT_CHARACTER.name}"><span class="as-avatar">${faceHtml()}</span>${count?`<i class="as-count" aria-label="${count} 則新通知">${count>9?'9+':count}</i>`:''}${unread?'<i class="as-dot" aria-label="有新公告"></i>':''}${S.hasNew&&!S.tired?'<i class="as-new" aria-label="有新內容">NEW</i>':''}</button>`;
           return;
         }
         S.fabShown=false;const enter=S.enter?' as-enter':'';S.enter=false;
@@ -5490,7 +5506,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         const body=S.farewell?`<div class="as-msg as-bot"><div class="as-bubble">好喔，那我晚點再回來～</div></div>`:S.msgs.map(msgHtml).join('')+(S.busy?'<div class="as-msg as-bot"><div class="as-bubble as-think">思考中<i></i><i></i><i></i></div></div>':'');
         const oldB=document.getElementById('asBody'),keepTop=oldB?oldB.scrollTop:0,sig=S.msgs.length+'|'+S.busy+'|'+S.farewell,sameSig=oldB&&S._sig===sig;S._sig=sig;
         el.innerHTML=`<section class="as-panel${enter}" role="dialog" aria-label="${ASSISTANT_CHARACTER.name}，${ASSISTANT_CHARACTER.sub}"><header class="as-head"><span class="as-avatar sm">${faceHtml()}</span><div class="as-title"><b>${esc(ASSISTANT_CHARACTER.name)}</b><small>${esc(S.tired?'充電中…明天見':ASSISTANT_CHARACTER.sub)}</small></div>${S.canUsage?'<button type="button" class="as-usage" data-as="usage">用量</button>':''}<button type="button" class="as-x" data-as="close" aria-label="關閉小幫手">${SVG_X}</button></header>
-          <div class="as-body" id="asBody">${tixHtml}${annHtml}${body}${chips}</div>
+          <div class="as-body" id="asBody">${noticeHtml(nt)}${tixHtml}${annHtml}${body}${chips}</div>
           <div class="as-links">${gamesMenuHtml()}<a class="as-lunch" href="${esc(lunchUrl())}" target="_blank" rel="noopener">午餐探險隊</a></div>
           <form class="as-form"><input id="asInput" type="text" maxlength="500" autocomplete="off" placeholder="${S.tired?'明天再來找我':'問我案量、找案件…'}" ${S.tired||S.busy||S.farewell?'disabled':''}><button type="submit" class="as-send" aria-label="送出" ${S.tired||S.busy||S.farewell?'disabled':''}>${SVG_SEND}</button></form></section>`;
         S.msgs.forEach(m=>{m.fresh=false});
@@ -5566,6 +5582,9 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
           const k=a.dataset.as;
           if(k==='open'){openPanel(true);return}
           if(k==='close'){closePanel();return}
+          if(k==='nt-go'){goNotice();return}
+          if(k==='nt-ok'){markNotifSeen();updateProjBadge();render();return}
+          if(k==='nt-case'){markOneSeen(a.dataset.ntKey);jumpToCase(a.dataset.ntId);return}
           if(k==='tix-ok'){S.tixNote=null;render();return}
           if(k==='games'){S.gamesOpen=!S.gamesOpen;render();return}
           if(k==='usage'){showUsage();return}
@@ -5600,7 +5619,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       const hello={deck:null,idx:-1,seen:false,tickerP:null,hideT:0,showT:0};
       const helloEl=()=>{let el=document.getElementById('asHello');if(!el){el=document.createElement('div');el.id='asHello';el.className='as-hello';el.hidden=true;document.body.appendChild(el);
         el.addEventListener('mouseenter',()=>clearTimeout(hello.hideT));el.addEventListener('mouseleave',()=>hideHello(500));
-        el.addEventListener('click',e=>{const a=e.target.closest('[data-hello]');if(!a)return;const k=a.dataset.hello;if(k==='close'){hideHello(0)}else if(k==='chat'){hideHello(0);openPanel(true)}else if(k==='ann'){const row=annLatest();hideHello(0);if(row)annOpen(row)}})}return el};
+        el.addEventListener('click',e=>{const a=e.target.closest('[data-hello]');if(!a)return;const k=a.dataset.hello;if(k==='close'){hideHello(0)}else if(k==='chat'){hideHello(0);openPanel(true)}else if(k==='notice'){hideHello(0);goNotice()}else if(k==='ann'){const row=annLatest();hideHello(0);if(row)annOpen(row)}})}return el};
       function hideHello(ms){clearTimeout(hello.hideT);hello.hideT=setTimeout(()=>{const el=document.getElementById('asHello');if(el)el.classList.remove('show')},ms)}
       function loadTicker(){if(!hello.tickerP)hello.tickerAt=Date.now(),hello.tickerP=api('assistantTicker').then(r=>({items:Array.isArray(r.items)?r.items:[],tips:Array.isArray(r.tips)&&r.tips.length?r.tips:HELLO_TIPS,updates:Array.isArray(r.updates)?r.updates:[]})).catch(()=>({items:[],tips:HELLO_TIPS,updates:[]}));return hello.tickerP}
       /* 午餐探險隊推廣（2026-12-03）：滑過氣泡一直會出現，主動彈出每天最多一次，推到 2026-12-31 為止 */
@@ -5625,7 +5644,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       function presentHello(card,ms){
         const fab=document.querySelector('#asHelper .as-fab');if(!fab)return;
         const el=helloEl(),r=fab.getBoundingClientRect();
-        const cta=card.act==='ann'?'<button type="button" data-hello="ann">帶我去看</button>':card.link?`<a href="${esc(card.link)}" target="_blank" rel="noopener noreferrer">看全文</a>`:'';
+        const cta=card.act==='notice'?'<button type="button" data-hello="notice">去看看</button>':card.act==='ann'?'<button type="button" data-hello="ann">帶我去看</button>':card.link?`<a href="${esc(card.link)}" target="_blank" rel="noopener noreferrer">看全文</a>`:'';
         el.innerHTML=`<button type="button" class="as-hello-x" data-hello="close" aria-label="關閉">${SVG_X}</button><span class="as-hello-tag">${esc(card.tag)}</span><p>${esc(card.text)}</p><div class="as-hello-foot">${card.src?`<small>${esc(card.src)}</small>`:'<small></small>'}<span>${cta}<button type="button" data-hello="chat">問問${esc(ASSISTANT_CHARACTER.name)}</button></span></div><a class="as-merge in-hello" href="${esc(mergeUrl())}" target="_blank" rel="noopener">辦公室翻身記</a>`;
         el.style.right=Math.max(8,innerWidth-r.right)+'px';el.style.bottom=Math.max(8,innerHeight-r.top+12)+'px';
         el.hidden=false;void el.offsetWidth;el.classList.add('show');
