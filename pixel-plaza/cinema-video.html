@@ -167,14 +167,17 @@
     else { userPaused = true; cur.pause(); pzEl.classList.add('on'); $('bPlay').textContent = '播放'; }
   }
   function fallbackMuted() { muted = true; vids.forEach(function (v) { v.muted = true; }); label(); say({ type: 'cinemaMuted', muted: true }); if (!userPaused) cur.play().catch(function () {}); }
-  function setMuted(m) { muted = m; vids.forEach(function (v) { v.muted = m; }); label(); if (!m && !userPaused && !ended) cur.play().then(function () { say({ type: 'cinemaMuted', muted: false }); }).catch(fallbackMuted); }
+  function setMuted(m) { muted = m; vids.forEach(function (v) { v.muted = m; }); label(); if (!m && !userPaused && !ended && visible()) cur.play().then(function () { say({ type: 'cinemaMuted', muted: false }); }).catch(fallbackMuted); }
+  function visible() { return !document.hidden && inView; }
   function applyActive() {   // 離開頁面（切分頁／捲出畫面）就暫停，回來接著播
     if (!ready || ended || userPaused) return;
-    var on = !document.hidden && inView;
+    var on = visible();
     if (on && cur.paused && waiting < 0) { autoPaused = false; cur.play().catch(function () {}); }
     else if (!on && !cur.paused) { autoPaused = true; cur.pause(); }
   }
   vids.forEach(function (v) { v.addEventListener('pause', function () { if (v === cur && !userPaused && !autoPaused && !ended && waiting < 0 && !document.hidden && !muted) fallbackMuted(); }); });
+  // 不管是誰叫它播（開聲音、切幕、載入完成），看不到的時候一律停住
+  vids.forEach(function (v) { v.addEventListener('playing', function () { if (v === cur && ready && !visible()) { autoPaused = true; v.pause(); } }); });
   document.addEventListener('visibilitychange', applyActive);
   addEventListener('pagehide', function () { if (!cur.paused) { autoPaused = true; cur.pause(); } });
   addEventListener('pageshow', applyActive);
@@ -202,7 +205,7 @@
     cur.muted = false; label(); cur.src = srcOf(0);
     function onReady() {
       if (ready) return; ready = true; cur.classList.add('on'); poster.style.display = 'none';
-      say({ type: 'cinemaReady' }); backgroundLoad(1); requestAnimationFrame(tick);
+      say({ type: 'cinemaReady' }); backgroundLoad(1); requestAnimationFrame(tick); applyActive();
     }
     ['loadeddata', 'playing', 'canplay'].forEach(function (ev) { cur.addEventListener(ev, onReady, { once: true }); });
     cur.load();
