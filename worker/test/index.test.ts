@@ -6765,6 +6765,30 @@ describe('ERP 串接', () => {
     });
   });
 
+  it('新專案指定設計師會移到輪值最後，查詢看得到順序', async () => {
+    const project = { ...base, new_project: true, design_type: '平面', designer_email: 'leona@emctaipei.com' };
+    expect((await send([project])).body.results).toMatchObject([{ status: 'created', designer: { name: 'Leona' } }]);
+    await send([project]);
+    const response = await SELF.fetch('https://worker.test/api/erp/rotation', { headers: { Authorization: 'Bearer test-erp-api-key' } });
+    expect(await response.json()).toMatchObject({ rotation: { '平面': { next: { name: 'Anna' }, order: [{ name: 'Anna' }, { name: 'Leona' }] } } });
+    expect((await send([{ ...project, case_no: '27010002', design_type: '影音' }])).body.results).toMatchObject([{ status: 'error' }]);
+  });
+
+  it('加權分數變動也會通知，包含已完成的案件', async () => {
+    await send([base]);
+    const setRow = (patch: Record<string, string>) => runInDurableObject(stub(), async (_instance, state) => {
+      const database = JSON.parse(state.storage.sql.exec<{ json: string }>('SELECT json FROM database_state').one().json) as DatabaseSnapshot;
+      Object.assign(database.tables.database.rows.find(row => row['案件編號'] === '27010001')!, patch);
+      state.storage.sql.exec('UPDATE database_state SET json = ?', JSON.stringify(database));
+    });
+    const sync = () => runInDurableObject(stub(), instance => instance.runErpSync());
+    await setRow({ '狀態': '已完成', '加權': '3' });
+    expect(await sync()).toMatchObject({ sent: 1 });
+    await setRow({ '加權': '5' });
+    expect(await sync()).toMatchObject({ sent: 1 });
+    expect(await sync()).toMatchObject({ sent: 0 });
+  });
+
   it('狀態有變動才通知 ERP，且只通知一次', async () => {
     await send([base]);
     const sync = () => runInDurableObject(stub(), instance => instance.runErpSync());

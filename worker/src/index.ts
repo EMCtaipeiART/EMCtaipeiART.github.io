@@ -107,6 +107,12 @@ function shortCodeFromPath(pathname: string): string {
 async function handleApi(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, '') || '/';
+  if (path === '/api/erp/rotation') {
+    if (request.method !== 'GET') return jsonResponse(request, env, { error: 'Method Not Allowed' }, 405);
+    const coordinator = env.DATABASE_COORDINATOR.getByName('primary', { locationHint: 'apac' }) as DurableObjectStub<DatabaseCoordinator>;
+    const result = await coordinator.erpRotation(tokenFrom(request)) as unknown as { status: number; body: Record<string, unknown> };
+    return jsonResponse(request, env, result.body, result.status);
+  }
   // ERP 串接：伺服器對伺服器，用專用金鑰，並照規格回 400／401／5xx。
   if (path === '/api/erp/cases') {
     if (request.method !== 'POST') return jsonResponse(request, env, { error: 'Method Not Allowed' }, 405);

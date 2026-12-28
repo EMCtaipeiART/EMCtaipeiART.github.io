@@ -7863,6 +7863,18 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     return { status: 200, body: { results } };
   }
 
+  /** ERP 查詢平面、影音目前輪到誰（只讀）。 */
+  async erpRotation(token: string): Promise<{ status: number; body: Row }> {
+    const key = (this.env as unknown as { ERP_API_KEY?: string }).ERP_API_KEY;
+    if (!key || !token || !(await secureEqual(token, key))) return { status: 401, body: { error: '金鑰錯誤' } };
+    const { database } = await this.snapshot();
+    const rotation = Object.fromEntries(['平面', '影音'].map(type => {
+      const order = designerRowsForGroup(database, type).map(row => ({ name: text(row['名字']), email: text(row['帳號']) }));
+      return [type, { next: order[0] || null, order }];
+    }));
+    return { status: 200, body: { rotation } };
+  }
+
   /** 處理一筆 ERP 案件。先驗證完才動 draft，單筆失敗不會留下半套資料。 */
   private erpApplyCase(draft: DatabaseSnapshot, source: Row, rotated: Record<string, string>, touched: Set<string>): Row {
     const fail = (code: string, message: string): Row => ({ status: 'error', error: { code, message } });
@@ -7909,7 +7921,14 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       if (source.new_project) {
         type = text(source.design_type);
         if (type !== '平面' && type !== '影音') return fail('INVALID_FIELD', '新專案的 design_type 必須是「平面」或「影音」');
-        if (!designerRowsForGroup(draft, type).length) return fail('NO_ROTATION', `${type}輪值表沒有可指定的設計師`);
+        const group = designerRowsForGroup(draft, type);
+        if (!group.length) return fail('NO_ROTATION', `${type}輪值表沒有可指定的設計師`);
+        // PM 指定設計師：必須在該種類的輪值表內。
+        if (text(source.designer_email)) {
+          const profile = byEmail(source.designer_email);
+          if (!profile || !group.includes(profile)) return fail('DESIGNER_NOT_FOUND', `${type}輪值表裡找不到 ${text(source.designer_email)}，請確認公司信箱與設計種類`);
+          designer = text(profile['名字']);
+        }
       } else {
         const profile = byEmail(source.designer_email);
         if (!profile || !isDesignerSettingsRow(profile)) return fail('DESIGNER_NOT_FOUND', `找不到設計師 ${text(source.designer_email)}，請確認公司信箱`);
@@ -7949,11 +7968,13 @@ export class DatabaseCoordinator extends DurableObject<Env> {
 
     if (!previous) {
       if (source.new_project) {
-        if (rotated[type]) designer = rotated[type]!;
+        // 同一批、同種類且指定對象相同的新專案只前進一次輪值。
+        const slot = `${type}|${designer}`;
+        if (rotated[slot]) designer = rotated[slot]!;
         else {
-          const entry: Row = { type, client, project, owner: fields['專案負責人'], stage, qty: quantity, start: fields['開始日期'], end: fields['結束日期'] };
+          const entry: Row = { type, client, project, owner: fields['專案負責人'], stage, qty: quantity, start: fields['開始日期'], end: fields['結束日期'], replacement: designer, reason: 'ERP 指定' };
           for (const table of this.applyRotation(draft, entry)) touched.add(table);
-          designer = rotated[type] = text(entry.designer);
+          designer = rotated[slot] = text(entry.designer);
         }
         fields['新專案'] = 'v';
       }
@@ -8011,10 +8032,11 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     for (const row of database.tables.database.rows.filter(item => text(item['ERP更新時間']))) {
       const caseId = text(row['案件編號']);
       const rounds = database.tables['修改統計表'].rows.filter(item => text(item['案件編號']) === caseId && (Number(item['修改次數']) || 0) > 0).length;
-      const state = `${text(row['狀態'])}|${rounds}`;
-      const before = notified.get(caseId) || '未開始|0';
+      const score = Number(row['加權']) > 0 ? Number(row['加權']) : null;
+      const state = `${text(row['狀態'])}|${rounds}|${score ?? ''}`;
+      const before = notified.get(caseId) || '未開始|0|';
       if (state === before) continue;
-      const body = JSON.stringify({ event: 'case.updated', sentAt: new Date().toISOString(), case_no: caseId, status: text(row['狀態']), previous_status: before.split('|')[0], revision_rounds: rounds });
+      const body = JSON.stringify({ event: 'case.updated', sentAt: new Date().toISOString(), case_no: caseId, status: text(row['狀態']), previous_status: before.split('|')[0], revision_rounds: rounds, score });
       const hmac = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.ERP_API_KEY), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
       const signature = [...new Uint8Array(await crypto.subtle.sign('HMAC', hmac, new TextEncoder().encode(body)))].map(byte => byte.toString(16).padStart(2, '0')).join('');
       let ok = false;
