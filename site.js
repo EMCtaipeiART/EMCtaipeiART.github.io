@@ -2596,12 +2596,15 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       const extra=(m.images||[]).filter(im=>!used.has(im.contentId)&&/^data:image\//i.test(im.dataUrl||'')).map(im=>`<img class="th-img" src="${esc(im.dataUrl)}" alt="">`).join('');
       return `<div class="th-card${isOpen?' open':''}" data-th="${i}"><div class="th-head"><span class="th-meta-line"><span class="th-k">寄件人：</span>${addrHtml(m.from)||'（未知）'} <span class="th-k">收件人：</span>${addrHtml(m.to)||'-'}${m.cc?` <span class="th-k">副本人：</span>${addrHtml(m.cc)}`:''} <span class="th-date">${esc(m.date||'')}</span></span><button type="button" class="th-toggle" data-th-toggle="${i}">${isOpen?'收合':'展開'}</button></div>${isOpen?`<div class="th-body">${html}${extra?`<div class="th-imgs">${extra}</div>`:''}</div>`:''}</div>`;
     }
+    /* 退信通知的寄件人（mailer-daemon／postmaster）不是真的收件人 */
+    const isBounceAddr=v=>/(?:^|[<\s])(?:mailer-daemon|postmaster)@/i.test(String(v||''));
     function threadPanelHtml(readOnly){
       const th=state.thread;if(!th)return '';
       if(th.loading)return '<div class="thread-cards"><div class="notice">正在讀取信件串…</div></div>';
       if(th.error)return `<div class="thread-cards"><div class="notice error" role="alert">讀取信件串失敗：${esc(th.error)}${/Gmail|授權|SCOPE/i.test(th.error)?' <button type="button" class="btn primary" data-gmail-connect style="margin-left:6px">串接 Gmail</button>':''}</div></div>`;
       const msgs=th.messages||[];
-      return `<div class="thread-cards" aria-label="Gmail 信件串">${msgs.map((m,i)=>threadMessageHtml(m,readOnly?i===0:false,i)).join('')||'<div class="empty">沒有信件</div>'}</div>`;
+      const bounced=msgs.some(m=>isBounceAddr(m.from));
+      return `<div class="thread-cards" aria-label="Gmail 信件串">${bounced?'<div class="notice error" role="alert">這條信件串裡有退信通知，先前可能有信沒送達。展開「Mail Delivery」那封可以看是哪個信箱、什麼原因。</div>':''}${msgs.map((m,i)=>threadMessageHtml(m,readOnly?i===0:false,i)).join('')||'<div class="empty">沒有信件</div>'}</div>`;
     }
     async function loadThread(id,applyReply){
       state.thread={id,loading:true,messages:[],error:''};let applied=false;
@@ -3082,7 +3085,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       let v=null;try{v=JSON.parse(localStorage.getItem(mdKey(d))||'null')}catch(e){}
       if(!v||!v.body)return;if(Date.now()-v.t>MD_TTL){mdDrop(d);return}
       d.mdDefaults={to:d.to,cc:d.cc,subject:d.subject,modDate:d.modDate,body:d.body,sigInserted:d.sigInserted};
-      d.to=v.to||d.to;d.cc=v.cc||d.cc;d.subject=v.subject||d.subject;if(v.modDate)d.modDate=v.modDate;
+      const real=x=>splitEntries(x||'').filter(e=>!isBounceAddr(e)).join(', ');d.to=real(v.to)||d.to;d.cc=real(v.cc)||d.cc;d.subject=v.subject||d.subject;if(v.modDate)d.modDate=v.modDate;
       d.body=mdMerge(v.body,d.body);d.sigInserted=d.body.includes('v5-sig');d.mdAt=v.t;
     }
     function mdReset(){

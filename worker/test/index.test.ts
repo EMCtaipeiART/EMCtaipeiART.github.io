@@ -2353,6 +2353,58 @@ describe('Machi Design API Worker', () => {
     const draftAwareThread = await api({ action: 'getCaseMailThread', caseId: '26080001' }, designerToken);
     expect((draftAwareThread.messages as unknown[]).length).toBe(2);
 
+    // 2026-12-28（26120205）：退信通知排在信件串最後一封時，回信的收件人被帶成 mailer-daemon，信寄給機器人、
+    // 專案負責人收不到。建議收件人、回覆對象、主旨都要跳過退信通知與先前誤寄給退信地址的信。
+    const daemon = 'Mail Delivery Subsystem <mailer-daemon@googlemail.com>';
+    const bounceMessage = {
+      id: 'gmail-bounce-1', snippet: '', payload: {
+        mimeType: 'text/plain', body: { data: toBase64Url('找不到地址，退信內容') },
+        headers: [
+          { name: 'From', value: daemon }, { name: 'To', value: 'test.user@emctaipei.com' },
+          { name: 'Message-Id', value: '<bounce1@mail.gmail.com>' }, { name: 'Subject', value: 'Delivery Status Notification (Failure)' }
+        ]
+      }
+    };
+    const misdirectedReply = {
+      id: 'gmail-misdirected-1', snippet: '', payload: {
+        mimeType: 'text/plain', body: { data: toBase64Url('誤寄給機器人的回覆') },
+        headers: [
+          { name: 'From', value: 'designer@emctaipei.com' }, { name: 'To', value: daemon },
+          { name: 'Message-Id', value: '<misdirected@mail.gmail.com>' }, { name: 'Subject', value: 'Re: Delivery Status Notification (Failure)' }
+        ]
+      }
+    };
+    const beforeBounce = await (async () => {
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async input => String(input).includes('/attachments/')
+        ? Response.json({ data: toBase64Url('img') }) : Response.json({ id: 'gmail-thread-1', messages: mockThreadMessages }));
+      return api({ action: 'getCaseMailThread', caseId: '26080001' }, designerToken);
+    })();
+    const bounceRaws: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url === 'https://gmail.googleapis.com/gmail/v1/users/me/threads/gmail-thread-1?format=full') {
+        return Response.json({ id: 'gmail-thread-1', messages: [...mockThreadMessages, bounceMessage, misdirectedReply] });
+      }
+      if (url.startsWith('https://gmail.googleapis.com/gmail/v1/users/me/messages?')) return Response.json({ messages: [] });
+      if (url === 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send') {
+        bounceRaws.push(decodeBase64UrlText(String(JSON.parse(String(init?.body)).raw)));
+        return Response.json({ id: 'gmail-msg-6', threadId: 'gmail-thread-1' });
+      }
+      if (url.includes('/attachments/')) return Response.json({ data: toBase64Url('img') });
+      throw new Error(`unexpected fetch with a bounce in the thread: ${url}`);
+    });
+    const bounceThread = await api({ action: 'getCaseMailThread', caseId: '26080001' }, designerToken);
+    expect(bounceThread).toMatchObject({ ok: true, suggestedTo: beforeBounce.suggestedTo, suggestedCc: beforeBounce.suggestedCc });
+    expect(String(bounceThread.suggestedTo)).toContain('@');
+    // 讀信畫面仍看得到退信通知。
+    expect((bounceThread.messages as unknown[]).length).toBe(4);
+    // 舊分頁或暫存草稿仍帶著退信地址時，後端改用正確的收件人。
+    const bounceReply = await api({ action: 'replyCaseMail', caseId: '26080001', bodyText: '初稿請查收', to: daemon, cc: '' }, designerToken);
+    expect(bounceReply).toMatchObject({ ok: true, gmailMessageId: 'gmail-msg-6' });
+    expect(bounceRaws).toHaveLength(1);
+    expect(bounceRaws[0]).toContain('In-Reply-To: <msg2@mail.gmail.com>');
+    expect(bounceRaws[0].slice(0, bounceRaws[0].indexOf('\r\n\r\n'))).not.toMatch(/mailer-daemon/i);
+
     // 「串信」綁定的信件串就在綁定者自己的信箱裡；本人可能是密件副本或透過群組信箱收到，標頭沒有自己，
     // 也要能讀、能回。
     const bccOnlyThread = [{

@@ -1187,6 +1187,25 @@ function deliveredThreadMessages(messages: unknown[]): Row[] {
   // （2026-11-04：26100203 Anna 回信讀到「沒有信件」）。
   return all.filter(message => !labelsOf(message).includes('DRAFT'));
 }
+/**
+ * 退信通知（寄件人 mailer-daemon／postmaster）會被 Gmail 收進同一條信件串，而且常常是最後一封。回信若拿它當
+ * 回覆對象，收件人會變成 mailer-daemon@googlemail.com：系統顯示已寄出，但沒有人收到（2026-12-28：26120205
+ * Anna 回信）。只寄給退信地址的信（先前誤寄的那封）同樣不能當回覆對象。讀信畫面仍保留退信通知，讓使用者看得到。
+ */
+const isBounceAddress = (email: string): boolean => /^(?:mailer-daemon|postmaster)@/i.test(email.trim());
+function withoutBounceAddresses(value: string): string {
+  const parts = value.split(',').map(part => part.trim()).filter(Boolean);
+  return parts.filter(part => !extractEmailAddressesFromHeader(part).some(isBounceAddress)).join(', ');
+}
+function replyableThreadMessages(messages: Row[]): Row[] {
+  const kept = messages.filter(message => {
+    const headers = (asRow(message.payload).headers) as Array<{ name?: string; value?: string }> | undefined;
+    if (extractEmailAddressesFromHeader(gmailHeaderValue(headers, 'From')).some(isBounceAddress)) return false;
+    const recipients = extractEmailAddressesFromHeader(gmailHeaderValue(headers, 'To'));
+    return !recipients.length || !recipients.every(isBounceAddress);
+  });
+  return kept.length ? kept : messages;
+}
 /** 回覆對象：最後一封帶有 Message-Id 的信。 */
 function replyAnchorMessage(messages: unknown[]): Row | null {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
@@ -1333,7 +1352,7 @@ async function fetchGmailThreadMessages(accessToken: string, threadId: string): 
   const data = await response.json().catch(() => ({})) as Row;
   const messages = deliveredThreadMessages(Array.isArray(data.messages) ? data.messages : []);
   if (!response.ok || !messages.length) throw new Error(text((data.error as Row)?.message) || '找不到原始信件串，無法回覆');
-  return messages;
+  return replyableThreadMessages(messages);
 }
 
 /** 依整條信件串最後一封信的標頭，組出回覆用的 raw MIME 訊息（In-Reply-To/References/Re: 主旨＋標準引用區）——
@@ -5498,14 +5517,15 @@ export class DatabaseCoordinator extends DurableObject<Env> {
   /** 回覆全部風格的建議收件人／副本——依信件串最後一封信的標頭＋這次實際回信帳號的 Gmail 地址算出來，
    * getCaseMailThread（唯讀，讓前端可以先攤開顯示、讓使用者能編輯）與 replyCaseMail（送出時的最終
    * fallback，前端沒有帶 to/cc 時才會用到）共用同一套邏輯，確保兩邊算出來的預設值一致。 */
-  private computeReplySuggestion(threadMessages: unknown[], senderAccount: string): { to: string; cc: string } {
+  private computeReplySuggestion(allMessages: unknown[], senderAccount: string): { to: string; cc: string } {
+    const threadMessages = replyableThreadMessages(allMessages.map(asRow));
     const lastMessage = asRow(threadMessages[threadMessages.length - 1]);
     const headers = (asRow(lastMessage.payload).headers) as Array<{ name?: string; value?: string }> | undefined;
     const stored = this.getGmailTokens(senderAccount);
     const selfAddresses = new Set([canonicalAccount(senderAccount), text(stored?.gmail_address).toLowerCase()].filter(Boolean));
-    const fromHeader = gmailHeaderValue(headers, 'From');
-    const toHeader = gmailHeaderValue(headers, 'To');
-    const ccHeader = gmailHeaderValue(headers, 'Cc');
+    const fromHeader = withoutBounceAddresses(gmailHeaderValue(headers, 'From'));
+    const toHeader = withoutBounceAddresses(gmailHeaderValue(headers, 'To'));
+    const ccHeader = withoutBounceAddresses(gmailHeaderValue(headers, 'Cc'));
     const fromSelf = extractEmailAddressesFromHeader(fromHeader).some(email => selfAddresses.has(email));
     // fromSelf 分支原本「排除自己後」可能整段變成空字串——最常見於同一個帳號身兼兩職（例如 PM 用自己的
     // 帳號填單寄出第一封信給「設計負責人」，之後又用同一個帳號登入回信）：上一封信的收件人本來就只有自己，
@@ -5810,7 +5830,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       { headers: { Authorization: `Bearer ${threadAccessToken}` } }
     );
     const threadData = await threadResponse.json().catch(() => ({})) as Row;
-    const threadMessages = deliveredThreadMessages(Array.isArray(threadData.messages) ? threadData.messages : []);
+    const threadMessages = replyableThreadMessages(deliveredThreadMessages(Array.isArray(threadData.messages) ? threadData.messages : []));
     if (!threadResponse.ok || !threadMessages.length) return { ok: false, action: 'replyCaseMail', error: '找不到原始信件串，無法回覆' };
     if (!canAccessCaseMailThread(current.account, owner, threadMessages, isCaseDesignerSession(row, current))) {
       return { ok: false, action: 'replyCaseMail', error: '此信件串的收件人/副本裡沒有這個帳號，無法回覆', reason: 'GMAIL_THREAD_NOT_PARTICIPANT' };
@@ -5825,9 +5845,9 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     // 起前端一律會帶）；沒帶（例如部署過渡期間還沒更新的舊分頁）才 fallback 用 computeReplySuggestion
     // 算出的「回覆全部」預設值，維持舊行為不中斷。
     const suggestion = this.computeReplySuggestion(threadMessages, current.account);
-    const to = text(payload.to) || suggestion.to;
+    const to = withoutBounceAddresses(text(payload.to)) || suggestion.to;
     if (!to) return { ok: false, action: 'replyCaseMail', error: '無法判斷回覆對象' };
-    const cc = payload.cc !== undefined ? text(Array.isArray(payload.cc) ? payload.cc.join(',') : payload.cc) : suggestion.cc;
+    const cc = payload.cc !== undefined ? withoutBounceAddresses(text(Array.isArray(payload.cc) ? payload.cc.join(',') : payload.cc)) : suggestion.cc;
     const quote = gmailThreadQuote(threadMessages, htmlToPlainText(signatureHtml), signatureHtml);
     const candidateSubject = /^re:/i.test(lastSubject) ? lastSubject : `Re: ${lastSubject}`;
     const buildRaw = (subject: string) => buildGmailRawMessage({
@@ -5968,9 +5988,9 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       return { ok: false, action: 'scheduleCaseReply', error: '此信件串的收件人/副本裡沒有這個帳號，無法回覆', reason: 'GMAIL_THREAD_NOT_PARTICIPANT' };
     }
     const suggestion = this.computeReplySuggestion(threadMessages, current.account);
-    const to = text(payload.to) || suggestion.to;
+    const to = withoutBounceAddresses(text(payload.to)) || suggestion.to;
     if (!to) return { ok: false, action: 'scheduleCaseReply', error: '無法判斷回覆對象' };
-    const cc = payload.cc !== undefined ? text(Array.isArray(payload.cc) ? payload.cc.join(',') : payload.cc) : suggestion.cc;
+    const cc = payload.cc !== undefined ? withoutBounceAddresses(text(Array.isArray(payload.cc) ? payload.cc.join(',') : payload.cc)) : suggestion.cc;
     const scheduledAt = parseScheduledAt(payload.scheduledAt);
     if (!scheduledAt) return { ok: false, action: 'scheduleCaseReply', error: '請指定合法的排程寄送時間（1 分鐘後到 1 年內）' };
     await this.getValidGmailAccessToken(current.account);
