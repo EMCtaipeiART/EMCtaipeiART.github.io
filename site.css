@@ -1439,6 +1439,7 @@ html[data-hero-fest="midautumn"] .hero{--hf-light:#ffe5af;--hf-cool:#8bb8ff}
 
     /* 深色模式：iframe 元素與裡面文件的 color-scheme 一致才會透明，否則瀏覽器會塗一塊不同色的底（辦公室看起來像一小塊黑框） */
     html[data-theme="dark"] .uni-frame{color-scheme:dark}
+    html[data-theme="dark"] .outfit-frame{color-scheme:dark}
 
     /* 聖誕節頭像框：四款依設計師順序輪流套（拐杖糖積雪／花圈聖誕帽／雪人企鵝／麋鹿薑餅人），滑過時輕輕搖一下 */
     html[data-hero-fest="xmas"][data-hero-frame="1"] .avatar-btn:not(.avatar-plus)::after{content:"";position:absolute;width:130%;height:130%;left:-13.8%;top:-17.3%;background:center/100% 100% no-repeat;pointer-events:none;z-index:4}
