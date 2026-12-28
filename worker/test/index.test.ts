@@ -6818,6 +6818,22 @@ describe('ERP 串接', () => {
     });
   });
 
+  it('整批匯入的舊案件：啟用時不補送，之後有變動才通知', async () => {
+    const setStatus = (status: string) => runInDurableObject(stub(), async (_instance, state) => {
+      const database = JSON.parse(state.storage.sql.exec<{ json: string }>('SELECT json FROM database_state').one().json) as DatabaseSnapshot;
+      const rows = database.tables.database.rows;
+      const row = rows.find(item => item['案件編號'] === '26120001');
+      if (row) row['狀態'] = status; else rows.push({ '案件編號': '26120001', '狀態': status });
+      state.storage.sql.exec('UPDATE database_state SET json = ?', JSON.stringify(database));
+    });
+    const sync = () => runInDurableObject(stub(), instance => instance.runErpSync());
+    await setStatus('過稿中');
+    expect((await sync()).sent).toBe(0);
+    await setStatus('已完成');
+    expect((await sync()).sent).toBe(1);
+    expect((await sync()).sent).toBe(0);
+  });
+
   it('金鑰錯誤回 401，空陣列回 400', async () => {
     expect((await send([base], 'wrong')).status).toBe(401);
     expect((await send([])).status).toBe(400);

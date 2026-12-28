@@ -8084,14 +8084,17 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     this.erpNotifiedTable();
     const notified = new Map(this.ctx.storage.sql.exec<{ case_id: string; state: string }>('SELECT * FROM erp_notified').toArray().map(item => [item.case_id, item.state]));
     const { database } = await this.snapshot();
-    for (const row of database.tables.database.rows.filter(item => text(item['ERP更新時間']))) {
+    // 2026-12-28 整批匯入 ERP 的舊案件（當時各月最後一號以內）：第一次只記下目前狀態、不送出，之後有變動才通知
+    const imported = (row: Row) => { const id = text(row['案件編號']); return !text(row['ERP更新時間']) && [['26100001', '26100212'], ['26110001', '26110215'], ['26120001', '26120215']].some(([from, to]) => id >= from && id <= to); };
+    for (const row of database.tables.database.rows.filter(item => text(item['ERP更新時間']) || imported(item))) {
       const caseId = text(row['案件編號']);
       const rounds = database.tables['修改統計表'].rows.filter(item => text(item['案件編號']) === caseId && (Number(item['修改次數']) || 0) > 0).length;
       const score = Number(row['加權']) > 0 ? Number(row['加權']) : null;
       const designer = { name: text(row['設計負責人']), email: text(settingsRow(database, row['設計負責人'])?.['帳號']) };
       const state = `${text(row['狀態'])}|${rounds}|${score ?? ''}|${designer.name}`;
       const before = notified.get(caseId) || '未開始|0||';
-      if (state === before) continue;
+      if (imported(row) && !notified.has(caseId)) { this.ctx.storage.sql.exec('INSERT OR REPLACE INTO erp_notified(case_id, state) VALUES (?, ?)', caseId, state); continue; }
+      if (state === before || done.sent + done.failed >= 20) continue;
       const body = JSON.stringify({ event: 'case.updated', sentAt: new Date().toISOString(), case_no: caseId, status: text(row['狀態']), previous_status: before.split('|')[0], revision_rounds: rounds, score, designer });
       const hmac = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.ERP_API_KEY), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
       const signature = [...new Uint8Array(await crypto.subtle.sign('HMAC', hmac, new TextEncoder().encode(body)))].map(byte => byte.toString(16).padStart(2, '0')).join('');
@@ -8101,7 +8104,6 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       } catch (error) { console.log('erp notify', caseId, 'failed', String(error)); /* 下一分鐘重送 */ }
       if (ok) { this.ctx.storage.sql.exec('INSERT OR REPLACE INTO erp_notified(case_id, state) VALUES (?, ?)', caseId, state); done.sent += 1; }
       else done.failed += 1;
-      if (done.sent + done.failed >= 20) break;
     }
     return done;
   }
