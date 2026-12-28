@@ -746,6 +746,15 @@
     function allRowsRaw(){const ids=new Set(state.rows.map(r=>String(r['案件編號'])));const local=[...state.localRows.values()].filter(r=>!ids.has(String(r['案件編號'])));const hide=new Set((state.delReq||[]).map(r=>String(r['案件編號'])));return [...local,...state.rows].filter(r=>!hide.has(String(r['案件編號'])))}
     function allRows(){return allRowsRaw().filter(r=>canViewCustomerCases(r['客戶別'])||ownerMatches(r))}
     const caseNo=id=>/^\d{8}$/.test(String(id))?'設計D'+id:String(id);
+    const caseUrl=id=>`https://emc-art.com/?case=${encodeURIComponent(id)}`;
+    var deepCase=(()=>{try{const raw=new URLSearchParams(location.search).get('case'),m=String(raw||'').trim().match(/^(?:設計)?D?(\d{8})$/i);if(m)sessionStorage.setItem('v5Case',m[1]);return sessionStorage.getItem('v5Case')||''}catch(e){return ''}})();
+    function syncCaseUrl(view){try{const u=new URL(location.href),want=view==='detail'?String(state.detailId||''):deepCase;if((u.searchParams.get('case')||'')===want)return;if(want)u.searchParams.set('case',want);else u.searchParams.delete('case');history.replaceState(history.state,'',u.pathname+u.search+u.hash)}catch(e){}}
+    function openDeepCase(){
+      if(!deepCase||!state.loaded||!loggedIn())return false;
+      const id=deepCase;deepCase='';try{sessionStorage.removeItem('v5Case')}catch(e){}
+      if(!allRows().some(r=>idKey(r)===id)){toast(`找不到案件 ${caseNo(id)}（可能已刪除或移到歷史資料庫）`,true);syncCaseUrl(state.view);return false}
+      state.restored=true;state.detailId=id;state.editing=false;show('detail');return true;
+    }
     const idKey=row=>String(row['案件編號']||'');
     const byNewest=(a,b)=>idKey(b).localeCompare(idKey(a),'zh-Hant',{numeric:true});
     const STATUS_RANK=Object.fromEntries(['未開始','執行中','修改中','過稿中','已完成','暫停中'].map((k,i)=>[k,i]));
@@ -1467,7 +1476,7 @@
     const KEEP_VIEWS=['universe','arena','projects','calendar','assign','notes','wall','issues','links'];
     function show(view){if(view!=='login'&&!session().token){state.back=view;view='login'}const pv=state.view;try{if(state.restored)sessionStorage.setItem('v5LastView',KEEP_VIEWS.includes(view)?view:'')}catch(err){}if(view==='universe')setTimeout(openPendingStory,0);state.tlLeft=null;if(view==='universe'||pv==='universe'||view==='form'||view==='mail'||view==='arena'||pv==='arena'){window.scrollTo(0,0)}if(view==='board'&&pv!=='board'){window.scrollTo(0,0);/* 回首頁：綠底收成只剩下拉列，畫面停在「最新案件列表」標題 */setTimeout(()=>{$('team')?.classList.add('is-collapsed');setTimeout(()=>{const h=document.querySelector('.section-head');if(h&&state.view==='board')window.scrollTo(0,Math.max(0,h.getBoundingClientRect().top+window.scrollY-86))},560)},0)}else if(view==='board'){$('team')?.classList.remove('is-collapsed')}
       if((view==='projects'||view==='board')&&pv!==view)state.cardEnter=true;
-      state.view=view;
+      state.view=view;syncCaseUrl(view);
       document.body.classList.toggle('no-hero',view==='arena'||view==='projects'||view==='login'||view==='settings'||view==='thread'||view==='owner'||view==='issues'||view==='links'||view==='wall'||view==='notes'||view==='assign'||view==='calendar'||view==='outfit'||(view==='detail'&&state.home==='projects')||(innerWidth<=720&&view!=='board'&&view!=='universe'));
       document.body.classList.toggle('uni-collapse',view==='universe'||view==='form'||view==='mail');document.body.classList.toggle('uni-on',view==='universe');document.body.classList.toggle('arena-on',view==='arena');$('stage').classList.toggle('wide',view==='arena'||view==='projects'||view==='wall'||view==='notes'||view==='assign'||view==='calendar');$('stage').classList.toggle('full',view==='outfit');$('stage').closest('.stage-wrap')?.classList.toggle('uni',view==='universe');
       if(view==='board')renderBoard();else if(view==='projects')renderProjects();else if(view==='login')renderLoginPage();else if(view==='settings')renderSettings();else if(view==='thread')renderThreadPage();else if(view==='owner')renderOwnerPage();else if(view==='issues')renderIssuesPage();else if(view==='links')renderLinksPage();else if(view==='wall')renderWallPage();else if(view==='notes')renderNotesPage();else if(view==='assign')renderAssignPage();else if(view==='calendar'){renderCalendarPage();dcLoad(false);dcMemoLoad()}else if(view==='outfit')renderOutfitPage();else if(view==='universe')renderUniversePage();else if(view==='arena')renderArenaPage();else if(view==='form')renderForm();else if(view==='mail')renderMail();else if(view==='sched')renderSchedPage();else if(view==='detail')renderDetail();
@@ -2116,7 +2125,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       const suppOf=(nk,uk)=>{const rs=srcRows&&srcRows.length?srcRows:[row],seen=new Set(),out=[];for(const r of rs){const n=String(r[nk]||'').trim(),u=String(r[uk]||'').trim(),k=n+'|'+u;if((!n&&!u)||seen.has(k))continue;seen.add(k);out.push(supplementHtml(n,u))}return out.join('、')};
       const supp=[['A','設計簡報','設計簡報說明','設計簡報連結'],['B','客戶素材','客戶素材說明','客戶素材連結'],['C','參考範例','參考範例說明','參考範例連結'],['D','其他','其他說明','其他連結']];
       return [`Hi ${esc(row['設計負責人']||'設計負責人')},`,'','來信提供此篇貼文下方資訊列，設計需求如下。','',' ・ 設計項目：',` ・ 需求描述：${esc(row['專案名稱'])}`,' ・ 相關資訊：',
-        ...info.map(([label,value],i)=>`　　　${i+1}. ${label}：${esc(value)}`),'',' ・ 補充資料：',...supp.map(([k,label,nk,uk])=>`　　　${k}. ${label}：${suppOf(nk,uk)}`)].join('<br>');
+        ...info.map(([label,value],i)=>`　　　${i+1}. ${label}：${esc(value)}`),'',' ・ 補充資料：',...supp.map(([k,label,nk,uk])=>`　　　${k}. ${label}：${suppOf(nk,uk)}`),'',...(srcRows&&srcRows.length?srcRows:[row]).map(r=>` ・ 案件連結：<a href="${caseUrl(idKey(r))}">${caseUrl(idKey(r))}</a>`)].join('<br>');
     }
     function startRowMail(id,reply){
       const row=allRows().find(r=>idKey(r)===id);if(!row)return;
@@ -4409,8 +4418,8 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       const person=(name,role)=>`<span class="person">${faceHtml(name,role)}<span>${esc(name||'未填')}</span></span>`;
       const supp=[['設計簡報','設計簡報說明','設計簡報連結'],['客戶素材','客戶素材說明','客戶素材連結'],['參考範例','參考範例說明','參考範例連結'],['其他','其他說明','其他連結']].filter(([,n,u])=>(row[n]||row[u])&&canSeeSupp(row));
       stage.innerHTML=`<div class="page">
-        <div class="page-top"><button type="button" class="back-btn" data-act="back">← 返回案件列表</button></div>
-        <div class="detail-head"><div><div class="card-top" style="margin-bottom:6px"><span class="id-pill">${esc(idKey(row))}</span><span class="client-text">${esc(row['客戶別']||'')}</span></div><h2 class="page-title">${projTagsHtml(row)}${esc(row['專案名稱']||'未填專案名稱')}</h2></div><div class="edit-actions"><span class="lt-status ${st.cls}${editAttr('status')}">${esc(st.label)}</span><span class="detail-acts">${["mail","actions"].map(k=>COL_DEFS.find(c=>c.key===k).cell(row,ed).replace(/^<td>|<\/td>$/g,"")).join("")}</span></div></div>
+        <div class="page-top"><button type="button" class="back-btn" data-act="back">← 返回案件列表</button><button type="button" class="btn" data-act="copy-case" data-id="${esc(idKey(row))}">複製案件連結</button></div>
+        <div class="detail-head"><div><div class="card-top" style="margin-bottom:6px"><span class="id-pill">${esc(caseNo(idKey(row)))}</span><span class="client-text">${esc(row['客戶別']||'')}</span></div><h2 class="page-title">${projTagsHtml(row)}${esc(row['專案名稱']||'未填專案名稱')}</h2></div><div class="edit-actions"><span class="lt-status ${st.cls}${editAttr('status')}">${esc(st.label)}</span><span class="detail-acts">${["mail","actions"].map(k=>COL_DEFS.find(c=>c.key===k).cell(row,ed).replace(/^<td>|<\/td>$/g,"")).join("")}</span></div></div>
         ${['執行中','修改中'].includes(status)?`<div class="progress${s.late?' is-late':''}" style="max-width:420px"><div class="progress-label"><span>進度</span><span>${s.percent}%｜${esc(countdownText(s))}</span></div><div class="progress-track"><span style="${barStyle(s.percent)}"></span></div></div>`:''}
         <dl class="detail-grid">
           ${kv('專案負責人',person(row['專案負責人'],'專案負責人'),true)}${kv('設計負責人',person(row['設計負責人'],'設計負責人'),true)}${kv('設計種類／階段',`<span class="dp-wrap">${(()=>{const t=String(row['設計類型']||row['設計種類']||'').trim(),g=String(row['階段']||'').trim();return (t||ed?`<span class="lt-type lt-type-${esc(t)}${editAttr('type')}">${esc(t||'選擇')}</span>`:'')+(g||ed?`<span class="lt-stage lt-stage-${esc(g)}${editAttr('stage')}">${esc(g||'選擇')}</span>`:'')||'-'})()}</span>`,true)}
@@ -4926,6 +4935,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       const more=t.closest('[data-more]');if(more){const k=more.dataset.more;if(k==='latest')state.latestLimit+=LATEST_PAGE;else if(k==='plist')state.plistLimit+=50;else state.limits[k]+=COLUMN_PAGE;const y0=window.scrollY;rerenderList();if(k==='latest'||k==='plist'){window.scrollTo(0,y0);requestAnimationFrame(()=>window.scrollTo(0,y0))} /* 載入下一批會整頁重畫，先記住捲動位置再還原，畫面不會突然跳回去 */setTimeout(autoMore,350);return}
       const act=t.closest('[data-act]')?.dataset.act;
       if(act==='back'){backToBoard();return}
+      if(act==='copy-case'){const url=caseUrl(t.closest('[data-act]').dataset.id);navigator.clipboard.writeText(url).then(()=>toast('已複製案件連結'),()=>toast(url));return}
       if(act==='edit'){startEdit();return}
       if(act==='cancel-edit'){cancelEdit();return}
       if(act==='batch'){readRowsSafe();const f=state.form;f.batch=!f.batch;if(f.batch&&!f.extra.length)f.extra.push(inheritRow(f));if(!f.batch)f.extra=[];renderForm();return}
@@ -5056,7 +5066,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       if(background&&bgBusy()){state.dirty=true;return}
       state.dirty=false;
       keepScroll(()=>{if(state.view==='board')renderBoard();else if(state.view==='projects')renderProjects()});renderTeam();renderLogin();try{annSync()}catch(e){}
-      if(!state.restored){state.restored=true;try{const v=sessionStorage.getItem('v5LastView');if(v&&KEEP_VIEWS.includes(v)&&!(v==='universe'&&matchMedia('(max-width:720px)').matches&&matchMedia('(hover:none)').matches)&&loggedIn()&&state.view==='board'){state.form=null;state.mail=null;state.editing=false;if(v==='projects'){state.home='projects';show('projects')}else if(v==='universe')openUniverse();else if(v==='arena')show('arena');else openExt(v)}}catch(err){}}
+      if(!openDeepCase()&&!state.restored){state.restored=true;try{const v=sessionStorage.getItem('v5LastView');if(v&&KEEP_VIEWS.includes(v)&&!(v==='universe'&&matchMedia('(max-width:720px)').matches&&matchMedia('(hover:none)').matches)&&loggedIn()&&state.view==='board'){state.form=null;state.mail=null;state.editing=false;if(v==='projects'){state.home='projects';show('projects')}else if(v==='universe')openUniverse();else if(v==='arena')show('arena');else openExt(v)}}catch(err){}}
     }
     function fillClients(){
       const select=$('clientSelect'),keep=select.value;
@@ -5423,11 +5433,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       function linkCases(h,role){return role==='assistant'?h.replace(/(^|[^\d])(\d{8})(?!\d)/g,(x,p,id)=>p+'<a href="#" class="as-case" data-as-case="'+id+'">'+id+'</a>'):h}
       function jumpToCase(id){
         S.open=false;render();
-        const find=()=>[...document.querySelectorAll('[data-case]')].find(e=>e.dataset.case===id&&e.getClientRects().length);
-        const flash=el=>{el.scrollIntoView({block:'center',behavior:'smooth'});el.classList.add('as-flash');setTimeout(()=>el.classList.remove('as-flash'),2600)};
-        let el=find();if(el){flash(el);return}
-        try{if(state.view!=='board')show('board')}catch(err){}
-        setTimeout(()=>{el=find();if(el)flash(el);else{state.detailId=id;state.editing=false;show('detail')}},350);
+        state.detailId=id;state.editing=false;show('detail');
       }
       function msgHtml(m,i){
         const fb=m.role==='assistant'&&m.logId?(m.fb==null?`<span class="as-fb"><button type="button" data-as-fb="1" data-i="${i}">有幫助</button><button type="button" data-as-fb="0" data-i="${i}">沒幫助</button></span>`:`<span class="as-fb as-fb-done">${m.fb?'謝謝回饋':'收到，我會改進'}</span>`):'';

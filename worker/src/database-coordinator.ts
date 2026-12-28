@@ -7855,7 +7855,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         const source = asRow(item);
         const caseNo = text(source.case_no);
         const outcome = this.erpApplyCase(draft, source, rotated, touched);
-        results.push({ case_no: caseNo, ...outcome });
+        results.push({ case_no: caseNo, ...outcome, ...(outcome.status === 'error' ? {} : { url: `https://emc-art.com/?case=${caseNo}` }) });
       }
       return { result: { ok: true, action: 'erpCases' }, changed: touched.size > 0, changedTables: [...touched] };
     });
