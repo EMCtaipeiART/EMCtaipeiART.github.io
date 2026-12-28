@@ -6774,6 +6774,17 @@ describe('ERP 串接', () => {
     expect((await send([{ ...project, case_no: '27010002', design_type: '影音' }])).body.results).toMatchObject([{ status: 'error' }]);
   });
 
+  it('沒有公司信箱的帳號不進 ERP 輪值', async () => {
+    await runInDurableObject(stub(), async (_instance, state) => {
+      const database = JSON.parse(state.storage.sql.exec<{ json: string }>('SELECT json FROM database_state').one().json) as DatabaseSnapshot;
+      database.tables['設定'].rows.push({ '名字': '測試組帳號', '組別': '平面', '帳號': 'local:abc', '新專案輪值': '0', '設計師顯示': 'v' });
+      state.storage.sql.exec('UPDATE database_state SET json = ?', JSON.stringify(database));
+    });
+    const project = { ...base, new_project: true, design_type: '平面', designer_email: null };
+    expect((await send([project])).body.results).toMatchObject([{ status: 'created', designer: { name: 'Anna' } }]);
+    expect((await send([{ ...project, case_no: '27010002' }])).body.results).toMatchObject([{ designer: { name: 'Leona' } }]);
+  });
+
   it('加權分數變動也會通知，包含已完成的案件', async () => {
     await send([base]);
     const setRow = (patch: Record<string, string>) => runInDurableObject(stub(), async (_instance, state) => {
@@ -6785,6 +6796,8 @@ describe('ERP 串接', () => {
     await setRow({ '狀態': '已完成', '加權': '3' });
     expect(await sync()).toMatchObject({ sent: 1 });
     await setRow({ '加權': '5' });
+    expect(await sync()).toMatchObject({ sent: 1 });
+    await setRow({ '設計負責人': 'Leona' });
     expect(await sync()).toMatchObject({ sent: 1 });
     expect(await sync()).toMatchObject({ sent: 0 });
   });

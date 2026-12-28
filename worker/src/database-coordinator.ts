@@ -7860,7 +7860,21 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       return { result: { ok: true, action: 'erpCases' }, changed: touched.size > 0, changedTables: [...touched] };
     });
     if (!written.ok) return { status: 503, body: { error: text(written.error) || '系統暫時無法寫入' } };
+    this.erpNotifiedTable();
+    for (const item of results) {
+      if (item.status !== 'created') continue;
+      this.ctx.storage.sql.exec('INSERT OR REPLACE INTO erp_notified(case_id, state) VALUES (?, ?)', text(item.case_no), `未開始|0||${text(asRow(item.designer).name)}`);
+    }
     return { status: 200, body: { results } };
+  }
+
+  private erpNotifiedTable(): void {
+    this.ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS erp_notified (case_id TEXT PRIMARY KEY, state TEXT NOT NULL)');
+  }
+
+  /** ERP 用的輪值名單：沒有公司信箱的帳號（例如設計測試組）收不到 ERP 的信，不列入。 */
+  private erpRotationRows(database: DatabaseSnapshot, type: string): Row[] {
+    return designerRowsForGroup(database, type).filter(row => text(row['帳號']).includes('@'));
   }
 
   /** ERP 查詢平面、影音目前輪到誰（只讀）。 */
@@ -7869,7 +7883,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     if (!key || !token || !(await secureEqual(token, key))) return { status: 401, body: { error: '金鑰錯誤' } };
     const { database } = await this.snapshot();
     const rotation = Object.fromEntries(['平面', '影音'].map(type => {
-      const order = designerRowsForGroup(database, type).map(row => ({ name: text(row['名字']), email: text(row['帳號']) }));
+      const order = this.erpRotationRows(database, type).map(row => ({ name: text(row['名字']), email: text(row['帳號']) }));
       return [type, { next: order[0] || null, order }];
     }));
     return { status: 200, body: { rotation } };
@@ -7921,7 +7935,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       if (source.new_project) {
         type = text(source.design_type);
         if (type !== '平面' && type !== '影音') return fail('INVALID_FIELD', '新專案的 design_type 必須是「平面」或「影音」');
-        const group = designerRowsForGroup(draft, type);
+        const group = this.erpRotationRows(draft, type);
         if (!group.length) return fail('NO_ROTATION', `${type}輪值表沒有可指定的設計師`);
         // PM 指定設計師：必須在該種類的輪值表內。
         if (text(source.designer_email)) {
@@ -7972,7 +7986,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         const slot = `${type}|${designer}`;
         if (rotated[slot]) designer = rotated[slot]!;
         else {
-          const entry: Row = { type, client, project, owner: fields['專案負責人'], stage, qty: quantity, start: fields['開始日期'], end: fields['結束日期'], replacement: designer, reason: 'ERP 指定' };
+          const entry: Row = { type, client, project, owner: fields['專案負責人'], stage, qty: quantity, start: fields['開始日期'], end: fields['結束日期'], replacement: designer || text(this.erpRotationRows(draft, type)[0]?.['名字']), reason: 'ERP 指定' };
           for (const table of this.applyRotation(draft, entry)) touched.add(table);
           designer = rotated[slot] = text(entry.designer);
         }
@@ -8026,17 +8040,18 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     if (this.env.MAINTENANCE_MODE === 'on' || !env.ERP_API_KEY) return done;
     done.bound = await this.erpBindThreads();
     if (!env.ERP_WEBHOOK_URL) return done;
-    this.ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS erp_notified (case_id TEXT PRIMARY KEY, state TEXT NOT NULL)');
+    this.erpNotifiedTable();
     const notified = new Map(this.ctx.storage.sql.exec<{ case_id: string; state: string }>('SELECT * FROM erp_notified').toArray().map(item => [item.case_id, item.state]));
     const { database } = await this.snapshot();
     for (const row of database.tables.database.rows.filter(item => text(item['ERP更新時間']))) {
       const caseId = text(row['案件編號']);
       const rounds = database.tables['修改統計表'].rows.filter(item => text(item['案件編號']) === caseId && (Number(item['修改次數']) || 0) > 0).length;
       const score = Number(row['加權']) > 0 ? Number(row['加權']) : null;
-      const state = `${text(row['狀態'])}|${rounds}|${score ?? ''}`;
-      const before = notified.get(caseId) || '未開始|0|';
+      const designer = { name: text(row['設計負責人']), email: text(settingsRow(database, row['設計負責人'])?.['帳號']) };
+      const state = `${text(row['狀態'])}|${rounds}|${score ?? ''}|${designer.name}`;
+      const before = notified.get(caseId) || '未開始|0||';
       if (state === before) continue;
-      const body = JSON.stringify({ event: 'case.updated', sentAt: new Date().toISOString(), case_no: caseId, status: text(row['狀態']), previous_status: before.split('|')[0], revision_rounds: rounds, score });
+      const body = JSON.stringify({ event: 'case.updated', sentAt: new Date().toISOString(), case_no: caseId, status: text(row['狀態']), previous_status: before.split('|')[0], revision_rounds: rounds, score, designer });
       const hmac = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.ERP_API_KEY), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
       const signature = [...new Uint8Array(await crypto.subtle.sign('HMAC', hmac, new TextEncoder().encode(body)))].map(byte => byte.toString(16).padStart(2, '0')).join('');
       let ok = false;
