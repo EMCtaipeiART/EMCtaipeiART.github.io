@@ -1,6 +1,6 @@
 // 大街可以往上滑：下面是年貨大街，穿過雲海是山頂老夜市。自己的人物會跟著捲動沿路走上去。
-import { loadAtlas } from './who.js?v=17';
-import { roadX } from './street.js?v=17';
+import { loadAtlas } from './who.js?v=18';
+import { roadX } from './street.js?v=18';
 const $ = id => document.getElementById(id), H = 1.7684; let box, me, cv, art = null, face = -1, at = 0, idle = 0, up;
 const cq = () => box.clientWidth / 100, max = () => box.scrollHeight - box.clientHeight, low = () => max() - box.scrollTop;          // low：離街口多遠（px）
 function turn(f) { if (!art || f === face) return; face = f; const a = art.height, g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.clearRect(0, 0, 240, 240); g.drawImage(art, a * Math.min(f, Math.round(art.width / a) - 1), 0, a, a, 0, 0, 240, 240); }

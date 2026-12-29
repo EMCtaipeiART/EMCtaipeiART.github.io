@@ -12,7 +12,7 @@
 <link rel="preload" as="image" href="art/map.webp?v=1">
 <link rel="preload" as="image" href="art/logo-rain.webp?v=1">
 <link rel="preload" as="image" href="art/panel.webp?v=1">
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
 <main id="stage">
@@ -61,7 +61,7 @@
     <div id="tools"><button type="button" data-tool="undo"><img src="art/tile/undo.webp?v=1" alt=""><span>退回</span></button><button type="button" data-tool="out"><img src="art/tile/out.webp?v=1" alt=""><span>移出</span></button><button type="button" data-tool="mix"><img src="art/tile/mix.webp?v=1" alt=""><span>洗牌</span></button></div>
     <button id="turn" type="button" aria-label="轉桌"><svg viewBox="0 0 48 34"><path d="M8 20a17 9 0 0 1 32-3M40 8v9h-9"/><path d="M40 24a17 9 0 0 1-30 2"/></svg><span>轉桌</span></button>
     <button id="ram" type="button" aria-label="衝撞"><img src="art/grab/ram.webp?v=1" alt=""><span>衝撞</span></button>
-    <div id="mates" hidden></div><div id="ticker"></div><button id="whole" type="button" aria-label="看整張地圖"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6.5v13L9 17l6 3 6-2.500v-13L15 7 9 4zM9 4v13M15 7v13"/></svg></button>
+    <div id="mates" hidden></div><div id="zone" aria-hidden="true"></div><div id="bag" hidden aria-label="道具"></div><div id="ticker"></div><button id="whole" type="button" aria-label="看整張地圖"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6.5v13L9 17l6 3 6-2.500v-13L15 7 9 4zM9 4v13M15 7v13"/></svg></button>
     <div id="richbar"><div id="deal"></div><button id="roll" type="button" class="btn red"></button></div>
     <div id="ask" hidden><img src="art/auntie.webp?v=1" alt=""><div class="say"><p></p><span class="fuse"><i></i></span></div><div class="ans"><button type="button"></button><button type="button"></button></div></div>
   </section>
@@ -71,6 +71,6 @@
   <div id="load"><img src="art/logo-street.webp?v=1" alt=""><div class="bar"><i></i></div></div>
 </main>
 <script src="../assets/play-log.js?v=2" data-game="newyear"></script>
-<script type="module" src="main.js?v=17"></script>
+<script type="module" src="main.js?v=18"></script>
 </body>
 </html>

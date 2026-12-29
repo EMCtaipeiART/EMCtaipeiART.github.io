@@ -1,25 +1,25 @@
 // 年貨大街大廳＋各遊戲的說明、開場、暫停、結算、排行。紅包雨在 logic.js／rain.js，羊羊疊疊樂在 sheep-logic.js／sheep.js，年獸來襲在 beast-logic.js／beast.js，搶紅包在 grab-logic.js／grab.js，年夜飯搶菜在 dish-logic.js／dish.js（兩款連線共用 room.js 和下面的房間流程），麻將消消樂在 tile-logic.js／tiles.js。山頂老夜市四款在 booths.js。
-import { GHOST, whoAmI, loadAtlas, faceImg, paint } from './who.js?v=17';
-import { start, loadArt } from './rain.js?v=17';
-import { startSheep, loadSheep } from './sheep.js?v=17';
-import { startBeast, loadBeast } from './beast.js?v=17';
-import { startGrab, loadGrab } from './grab.js?v=17';
-import { startDish, loadDish } from './dish.js?v=17';
-import { startTiles, loadTiles } from './tiles.js?v=17';
-import { clockOf, daily, FINE, tilePoints, TILES, tileWord } from './tile-logic.js?v=17';
-import { dishWord, rankOf as rankDish } from './dish-logic.js?v=17';
-import { grabWord, rankOf, SEATS } from './grab-logic.js?v=17';
-import * as room from './room.js?v=17';
-import { beastWord } from './beast-logic.js?v=17';
-import { wordOf } from './sheep-logic.js?v=17';
-import { call, token, now, cloud, mine, ranked, placeOf, BOARDS } from './cloud.js?v=17';
-import { ASK } from './logic.js?v=17';
-import { play, unlock, toggle, isOn } from './sound.js?v=17';
-import { open as openStreet, nudge, folk } from './street.js?v=17';
-import { BOOTH } from './booths.js?v=17';
-import { startRich, loadRich, newsLine } from './rich.js?v=17';
-import { openWalk } from './walk.js?v=17';
-import { scene, warm, refresh, state } from './music.js?v=17';
+import { GHOST, whoAmI, loadAtlas, faceImg, paint } from './who.js?v=18';
+import { start, loadArt } from './rain.js?v=18';
+import { startSheep, loadSheep } from './sheep.js?v=18';
+import { startBeast, loadBeast } from './beast.js?v=18';
+import { startGrab, loadGrab } from './grab.js?v=18';
+import { startDish, loadDish } from './dish.js?v=18';
+import { startTiles, loadTiles } from './tiles.js?v=18';
+import { clockOf, daily, FINE, tilePoints, TILES, tileWord } from './tile-logic.js?v=18';
+import { dishWord, rankOf as rankDish } from './dish-logic.js?v=18';
+import { grabWord, rankOf, SEATS } from './grab-logic.js?v=18';
+import * as room from './room.js?v=18';
+import { beastWord } from './beast-logic.js?v=18';
+import { wordOf } from './sheep-logic.js?v=18';
+import { call, token, now, cloud, mine, ranked, placeOf, BOARDS } from './cloud.js?v=18';
+import { ASK } from './logic.js?v=18';
+import { play, unlock, toggle, isOn } from './sound.js?v=18';
+import { open as openStreet, nudge, folk } from './street.js?v=18';
+import { BOOTH } from './booths.js?v=18';
+import { startRich, loadRich, newsLine } from './rich.js?v=18';
+import { openWalk } from './walk.js?v=18';
+import { scene, warm, refresh, state } from './music.js?v=18';
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), debug = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const me = whoAmI(), fmt = n => Number(n).toLocaleString('en-US'), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 let game = 'rain'; const guestBest = { rain: 0, sheep: 0, beast: 0, grab: 0, dish: 0, pin: 0, poke: 0, ring: 0, scoop: 0 }, NAMES = { rain: '紅包雨', sheep: '羊羊疊疊樂', beast: '年獸來襲', grab: '搶紅包', dish: '年夜飯搶菜', tile: '麻將消消樂', pin: '綿羊彈珠台', poke: '戳戳樂', ring: '套圈圈', scoop: '撈元寶', rich: '年貨大亨' };                         // 沒登入：只在這次開著的時候記得
@@ -322,10 +322,10 @@ function resultBooth(k, g, old) {
 const richLogo = '<img class="head fair rich-logo" style="aspect-ratio:760/462" src="art/logo-rich.webp?v=1" alt="年貨大亨">', RI = n => `<img src="art/rich/${n}.webp?v=1" alt="">`;
 const richHow = `<ul class="how fair-how">
   <li><span>${RI('gate')}</span><div>全公司一起玩，每天 <b>5 次</b>骰子<br><b>滑動</b>看地圖，點頭像找同事</div></li>
-  <li><span>${RI('s01')}${RI('s53')}</span><div>空店面可以<b>開店</b>、擴建<br>別人踩到要付你<b>過路費</b></div></li>
-  <li><span>${RI('s42')}</span><div>別人的店能加價<b>頂讓</b><br>一人最多 4 間，兩天到期退本金</div></li>
-  <li><span>${RI('red')}${RI('lot')}</span><div><b>紅包</b>能向首富討錢<br><b>籤詩</b>有好有壞</div></li>
-  <li><span>${RI('beast')}${RI('cracker')}</span><div><b>年獸</b>會搶錢，3 小時換地方<br>有<b>鞭炮</b>就能嚇跑牠</div></li></ul>`;
+  <li><span>${RI('s01')}${RI('s53')}</span><div>停在空店面可以<b>開店</b>，別人踩到要付<b>過路費</b><br>最多 5 間，兩天到期退本金</div></li>
+  <li><span>${RI('box')}${RI('pick')}</span><div><b>寶箱</b>每 4 小時出現，先經過先拿<br><b>道具</b>收在右邊，點了就能用</div></li>
+  <li><span>${RI('cup')}${RI('ferry')}</span><div><b>擲筊</b>聖筊一路加碼，見好就收<br><b>渡船</b>直達對岸，順便釣魚</div></li>
+  <li><span>${'<img src="art/lantern.webp?v=1" alt="">'}${RI('beast')}</span><div>每天一區<b>廟會</b>，過路費兩倍<br><b>年獸</b>會搶錢，有鞭炮反而領賞</div></li></ul>`;
 function introRich() {
   game = 'rich'; play('tap'); loadRich().catch(() => {}); const r = mine('rich');
   show(`${richLogo}${richHow}<p class="best">${r ? `目前身家 ${fmt(r.net)}，第 ${placeOf('rich', 'net')} 名` : '身家＝現金＋店面，除夕晚上結算'}</p><button class="btn red" data-act="start"><span>進場</span></button><div class="row"><button class="btn gold" data-act="rank"><span>排行榜</span></button><button class="btn gold" data-act="close"><span>回大街</span></button></div>`);
@@ -338,7 +338,7 @@ async function beginRich() {
   tune(); if (debug) window.RICH = run; const n = j.you?.news || []; if (n.length) richNews(n);
 }
 function richNews(list) {
-  const sum = list.reduce((a, e) => a + newsLine(e)[1], 0); show(`<h2>你不在的時候</h2><div class="list news">${[...list].reverse().map(e => { const [t, v] = newsLine(e); return t ? `<p><span>${t}</span><b class="${v < 0 ? 'bad' : ''}">${v < 0 ? '－' : '+'}${fmt(Math.abs(v))}</b></p>` : ''; }).join('')}</div><p class="best">現金一共 ${sum < 0 ? '－' : '+'}${fmt(Math.abs(sum))}</p><button class="btn red" data-act="seen"><span>知道了</span></button>`);
+  const sum = list.reduce((a, e) => a + newsLine(e)[1], 0); show(`<h2>你不在的時候</h2><div class="list news">${[...list].reverse().map(e => { const [t, v] = newsLine(e); return t ? `<p><span>${t}</span><b class="${v < 0 ? 'bad' : ''}">${v ? (v < 0 ? '－' : '+') + fmt(Math.abs(v)) : ''}</b></p>` : ''; }).join('')}</div><p class="best">現金一共 ${sum < 0 ? '－' : '+'}${fmt(Math.abs(sum))}</p><button class="btn red" data-act="seen"><span>知道了</span></button>`);
   play(sum < 0 ? 'lose' : 'gold'); call('rich', 'open', { seen: Math.max(...list.map(e => e.id)) });
 }
 const richMenu = () => { play('tap'); show(`<h2>年貨大亨</h2>${richHow}<button class="btn red" data-act="seen"><span>繼續</span></button><div class="row"><button class="btn gold" data-act="rank"><span>排行榜</span></button><button class="btn gold" data-act="hall"><span>回大街</span></button></div>`); };

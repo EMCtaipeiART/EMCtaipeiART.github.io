@@ -4167,7 +4167,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     return { ok: !error, action, ...(error ? { error } : {}), stock: bag.stock, load: bag.load, balance: wallet.balance, prices: TOSS_PRICES, loadMax: TOSS_LOAD_MAX };
   }
 
-  /** 年貨大亨：op open 進場、roll 擲骰、buy 買賣、claim 領結算獎勵（都要登入）；board 只看。規則在 newyear/rich-rules.js。 */
+  /** 年貨大亨：op open 進場、roll 擲骰、buy 買賣、cup 擲筊、ferry 渡船、store 買道具、use 用道具、claim 領結算獎勵（都要登入）；board 只看。規則在 newyear/rich-rules.js。 */
   private async newyearRich(payload: ApiPayload): Promise<ApiResult> {
     const action = 'newyearRich', op = text(payload.op), act = RICH_OPS.includes(op), holder = await this.minigameViewer(sessionToken(payload));
     if (act && !holder) return { ok: false, action, error: '請先登入才能一起玩', reason: 'TOKEN_EXPIRED' };

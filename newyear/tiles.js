@@ -1,9 +1,9 @@
 // 麻將消消樂的畫面：麻將桌、疊起來的牌、七格牌架、碰牌特效。規則在 tile-logic.js。
 // 牌面在開場時合成好（空白牌＋字或筒條），每張牌只是貼一張圖；被壓住的用調暗的版本，掀開時淡入變亮。
-import { createTiles, KINDS, RACK } from './tile-logic.js?v=17';
-import { image } from './who.js?v=17';
-import { play } from './sound.js?v=17';
-import { makeFx, GOLD, rnd } from './fx.js?v=17';
+import { createTiles, KINDS, RACK } from './tile-logic.js?v=18';
+import { image } from './who.js?v=18';
+import { play } from './sound.js?v=18';
+import { makeFx, GOLD, rnd } from './fx.js?v=18';
 const ART = {}, FILES = ['room', 'tile', 'rack', 'dot1', 'dotb', 'dotr', 'bamg', 'bamr', 'bird', 'sheep', 'ingot', 'zhong', 'fa', 'dong', 'xi', 'w1', 'w5', 'w9', 'bai', 'ama', 'amad'], W = 390;
 let loading = null;
 export const loadTiles = () => (loading ||= Promise.all(FILES.map(async f => { ART[f] = await image(`./art/tile/${f}.webp?v=1`); })).catch(e => { loading = null; throw e; }));
