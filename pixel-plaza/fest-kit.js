@@ -2,28 +2,42 @@
 // 每種道具合併成「本體＋黑外框」兩個幾何，用 InstancedMesh 重複擺放，每種只花 2 個 draw call。
 import * as THREE from 'three';
 import {mergeGeometries} from '../character-studio/vendor/BufferGeometryUtils.js';
+import {RoundedBoxGeometry} from '../character-studio/vendor/RoundedBoxGeometry.js';
 
 const EDGE = .018;   // 黑色外框粗細（世界單位）
 
-export function festKit({scene, outlineMat, HULL_LAYER, FLAT, U, seed:seed0}){
+// 材質：依顏色與形狀決定 [粗糙度, 金屬感]，寫進頂點，整組道具仍然只用一個材質（不增加 draw call）
+const METAL = {0xffc733:.24, 0xd98a1a:.28, 0xffc93c:.24, 0xffdc6a:.26, 0xe0a030:.3, 0xc9cfe0:.18, 0xffd04a:.24}, GLASS = {0x2c8a55:.07, 0xe9f4ff:.05, 0xffe08a:.1}, WOOD = [0x8a5a34, 0x5d3a20, 0xa8703c];
+const finish = (color, shape) => color in METAL ? [METAL[color], .92] : color in GLASS ? [GLASS[color], 0] : WOOD.includes(color) ? [.62, 0] : [shape === 'ball' ? .24 : shape === 'cyl' ? .34 : .42, 0];
+
+export function festKit({scene, outlineMat, HULL_LAYER, FLAT, U, seed:seed0, renderer, soft = []}){   // soft：不要亮面的顏色（羊毛、皮膚、布）
+  const fine = matchMedia('(pointer: coarse)').matches ? 1 : 1.25, round = (n, r = 1) => n < 8 ? n : r < .09 ? 8 : Math.round(Math.max(n, 14) * fine);   // 圓形的面數；手機少一點
   let seed = seed0; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   const add = o => { o.userData.noShift = true; scene.add(o); return o; };
-  const paint = (geo, color) => { const g = geo.index ? geo.toNonIndexed() : geo; g.deleteAttribute('uv'); const c = new THREE.Color(color), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+  const paint = (geo, color, shape) => { const g = geo.index ? geo.toNonIndexed() : geo; g.deleteAttribute('uv'); const c = new THREE.Color(color), n = g.attributes.position.count, a = new Float32Array(n * 3), q = new Float32Array(n * 2), [rough, metal] = soft.includes(color) ? [.95, 0] : finish(color, shape); for (let i = 0; i < n; i++) { c.toArray(a, i * 3); q[i * 2] = rough; q[i * 2 + 1] = metal; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.setAttribute('pbr', new THREE.BufferAttribute(q, 2)); return g; };
   const strip = g => { const o = g.index ? g.toNonIndexed() : g; o.deleteAttribute('uv'); return o; };
   function kit(){
     const body = [], line = [];
     const put = (list, g, x, y, z, rx, ry, rz) => { if (rx) g.rotateX(rx); if (rz) g.rotateZ(rz); if (ry) g.rotateY(ry); g.translate(x, y, z); list.push(g); };
     // make(t)：傳回幾何，t＝外框要往外長多少
-    const part = (make, color, x = 0, y = 0, z = 0, edge = true, rx = 0, ry = 0, rz = 0) => { put(body, paint(make(0), color), x, y, z, rx, ry, rz); if (edge) put(line, strip(make(EDGE)), x, y, z, rx, ry, rz); };
+    const part = (make, color, x = 0, y = 0, z = 0, edge = true, rx = 0, ry = 0, rz = 0, shape = '') => { put(body, paint(make(0), color, shape), x, y, z, rx, ry, rz); if (edge) put(line, strip(make(EDGE)), x, y, z, rx, ry, rz); };
     return {part,
-      box:(w, h, d, color, x, y, z, edge = true, rx = 0, ry = 0, rz = 0) => part(t => new THREE.BoxGeometry(w + 2 * t, h + 2 * t, d + 2 * t), color, x, y, z, edge, rx, ry, rz),
-      cyl:(r0, r1, h, color, x, y, z, edge = true, seg = 12, rx = 0, ry = 0, rz = 0) => part(t => new THREE.CylinderGeometry(r0 + t, r1 + t, h + 2 * t, seg), color, x, y, z, edge, rx, ry, rz),
-      cone:(r, h, color, x, y, z, edge = true, seg = 10, rx = 0, ry = 0, rz = 0) => part(t => new THREE.ConeGeometry(r + t * 1.3, h + t * 2.6, seg), color, x, y, z, edge, rx, ry, rz),
-      ball:(r, color, x, y, z, edge = true, sy = 1) => part(t => { const g = new THREE.SphereGeometry(r + t, 14, 10); g.scale(1, sy, 1); return g; }, color, x, y, z, edge),
-      torus:(r, tube, color, x, y, z, edge = true, rx = 0) => part(t => new THREE.TorusGeometry(r, tube + t, 7, 20), color, x, y, z, edge, rx),
+      box:(w, h, d, color, x, y, z, edge = true, rx = 0, ry = 0, rz = 0) => part(t => !t && Math.min(w, h, d) > .07 && Math.max(w, h, d) > .25 ? new RoundedBoxGeometry(w, h, d, 1, Math.min(.045, Math.min(w, h, d) * .3)) : new THREE.BoxGeometry(w + 2 * t, h + 2 * t, d + 2 * t), color, x, y, z, edge, rx, ry, rz),
+      cyl:(r0, r1, h, color, x, y, z, edge = true, seg = 12, rx = 0, ry = 0, rz = 0) => part(t => new THREE.CylinderGeometry(r0 + t, r1 + t, h + 2 * t, round(seg, Math.max(r0, r1)), 1, Math.max(r0, r1) < .03 && !t), color, x, y, z, edge, rx, ry, rz, 'cyl'),
+      cone:(r, h, color, x, y, z, edge = true, seg = 10, rx = 0, ry = 0, rz = 0) => part(t => new THREE.ConeGeometry(r + t * 1.3, h + t * 2.6, round(seg, r)), color, x, y, z, edge, rx, ry, rz, 'cyl'),
+      ball:(r, color, x, y, z, edge = true, sy = 1) => part(t => { const g = new THREE.SphereGeometry(r + t, r > .1 ? round(16) : 10, r > .1 ? round(9) - 3 : 7); g.scale(1, sy, 1); return g; }, color, x, y, z, edge, 0, 0, 0, 'ball'),
+      torus:(r, tube, color, x, y, z, edge = true, rx = 0) => part(t => new THREE.TorusGeometry(r, tube + t, 7, 24), color, x, y, z, edge, rx, 0, 0, 'cyl'),
       done:() => ({body:mergeGeometries(body), line:line.length ? mergeGeometries(line) : null})};
   }
   const solidMat = FLAT ? new THREE.MeshLambertMaterial({vertexColors:true}) : new THREE.MeshStandardMaterial({vertexColors:true, roughness:.6, metalness:.05});
+  // 節慶用的環境反射：幾盞柔光箱＋粉、藍、金色光，讓金屬、玻璃、氣球有乾淨的高光
+  let env = null;
+  if (!FLAT && renderer) { const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene(), panel = (x, y, z, w, h, c, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(k), side:THREE.DoubleSide})); m.position.set(x, y, z); m.lookAt(0, 0, 0); es.add(m); };
+    es.add(new THREE.Mesh(new THREE.SphereGeometry(40, 24, 12), new THREE.MeshBasicMaterial({color:0xa79db8, side:THREE.BackSide}))); panel(-10, 20, 12, 13, 7, 0xfff4e2, 7); panel(13, 16, 14, 4, 12, 0xffffff, 5); panel(0, 26, -8, 22, 5, 0xffffff, 3); panel(-22, 5, 4, 5, 14, 0xff9ccb, 2.4); panel(22, 5, -4, 5, 14, 0x8fd8ff, 2.4); panel(0, 4, 24, 20, 3, 0xffd9a0, 2);
+    env = pm.fromScene(es, .02).texture; pm.dispose(); solidMat.envMap = env; solidMat.envMapIntensity = .55;
+    solidMat.onBeforeCompile = s => { s.vertexShader = 'attribute vec2 pbr; varying vec2 vPbr; varying float vLow;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPbr = pbr; vLow = position.y;');
+      s.fragmentShader = 'varying vec2 vPbr; varying float vLow;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(.74, 1., smoothstep(-.02, .5, vLow)) * mix(1., 1.3, vPbr.y);').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vPbr.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vPbr.y;').replace('#include <opaque_fragment>', 'outgoingLight = min(outgoingLight, vec3(1.12));\n#include <opaque_fragment>'); };   // vLow：靠近地面的地方暗一點，物件才會「站」在地上
+  }
   const dummy = new THREE.Object3D();
   function scatter(k, list, shadow = true){   // list：[x, y, z, 大小, 轉角]（世界座標）
     if (!list.length) return;
@@ -70,7 +84,7 @@ export function festKit({scene, outlineMat, HULL_LAYER, FLAT, U, seed:seed0}){
         bulb(bx, by - .02, bz);
       },
       done(){
-        const geo = new THREE.IcosahedronGeometry(.07, 0), col = new THREE.Color();
+        const geo = new THREE.IcosahedronGeometry(.07, 1), col = new THREE.Color();
         const mats = groups.filter(g => g.length).map(list => { const mat = new THREE.MeshBasicMaterial({color:0xffffff, toneMapped:false}), m = new THREE.InstancedMesh(geo, mat, list.length);
           list.forEach(([x, y, z, s, c], i) => { dummy.position.set(x, y, z); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(s); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); m.setColorAt(i, col.set(c)); }); m.userData.noMask = true; m.computeBoundingSphere(); add(m); return mat; });
         const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3)); add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({color:wireColor}))).userData.noMask = true;
@@ -107,5 +121,5 @@ export function festKit({scene, outlineMat, HULL_LAYER, FLAT, U, seed:seed0}){
         P.forEach((p, i) => { if (p.life <= 0) { col[i * 4 + 3] = 0; return; } p.life -= dt; p.vx *= drag; p.vz *= drag; p.vy = p.vy * drag - 1.6 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; const k = Math.min(1, Math.max(0, p.life / p.full * 1.8)); pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z; col[i * 4] = p.r; col[i * 4 + 1] = p.g; col[i * 4 + 2] = p.b; col[i * 4 + 3] = k; });
         geo.attributes.position.needsUpdate = geo.attributes.color.needsUpdate = true; }};
   }
-  return {rnd, add, kit, solidMat, scatter, piece, hitBox, loopOf, walker, walkers, moveWalkers, pause, lights, confetti, fireworks, dummy};
+  return {rnd, add, kit, env, solidMat, scatter, piece, hitBox, loopOf, walker, walkers, moveWalkers, pause, lights, confetti, fireworks, dummy};
 }

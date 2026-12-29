@@ -550,7 +550,7 @@ import {mergeGeometries, mergeVertices} from '../character-studio/vendor/BufferG
 import {makePet} from './pets3d.js?v=10';
 import {createXmas, santaSuit, xmasHead} from './xmas.js?v=9';
 import {createDj, DJ_STOP} from './dj.js?v=2';
-import {createNye, nyeHead} from './nye.js?v=6';
+import {createNye, nyeHead} from './nye.js?v=7';
 import {dressPet} from './xmas-pets.js?v=5';
 import {makePet as makeGenPet, hasPet as hasGenPet} from './pets3d-gen.js?v=19';   // 兩隻貓和兩隻狗都用生成版模型
 import {RoundedBoxGeometry} from '../character-studio/vendor/RoundedBoxGeometry.js';
@@ -1214,7 +1214,7 @@ async function buildOffice(){
   if (XMAS_ON) xmas = createXmas({scene, rects, blocked, chairSeats, U, FX4, floor4:[F4_X0, F4_X1, F4_Z0, F4_Z1], fridges, wallBoxes, outlineMat, HULL_LAYER, FLAT, themeHooks, dark:themeNow === 'dark', doors:DOORS, now:syncNow, people:() => Object.values(chars)});   // 聖誕碰撞要在 startGameplay 之前登記
   if (xmas) xmas.gingers.forEach((gb, i) => { const hit = new THREE.Mesh(new THREE.BoxGeometry(.8, 1.2, .8), new THREE.MeshBasicMaterial({transparent:true, opacity:0, depthWrite:false})); hit.position.y = .55; hit.userData.noMask = hit.userData.noShift = true; hit.userData.pickRoot = gb.g; gb.g.userData.pick = {kind:'ginger', i}; gb.g.add(hit); pickables.push(gb.g); });
   if (xmas) xmas.sleighs.forEach((sl, i) => { const hit = new THREE.Mesh(sl.deer ? new THREE.BoxGeometry(1.1, 2, 1.4) : new THREE.BoxGeometry(1.4, 1.7, 2.6), new THREE.MeshBasicMaterial({transparent:true, opacity:0, depthWrite:false})); hit.position.set(0, sl.deer ? 1 : .85, sl.deer ? 0 : -.2); hit.userData.noMask = hit.userData.noShift = true; hit.userData.pickRoot = sl.g; sl.g.userData.pick = {kind:'sleigh', i}; sl.g.add(hit); pickables.push(sl.g); });
-  if (NYE_ON) { nye = createNye({scene, rects, U, FX4, floor4:[F4_X0, F4_X1, F4_Z0, F4_Z1], fridges, wallBoxes, outlineMat, HULL_LAYER, FLAT, now:syncNow, people:() => Object.values(chars), camera, claims, multiverse, floorTiles, hemiLight, sun, embed:/[?&]embed=1/.test(location.search), hop:hopChar, share:festShare, label:floatNear, music:djPlay, player:() => player,
+  if (NYE_ON) { nye = createNye({scene, renderer, rects, U, FX4, floor4:[F4_X0, F4_X1, F4_Z0, F4_Z1], fridges, wallBoxes, outlineMat, HULL_LAYER, FLAT, now:syncNow, people:() => Object.values(chars), camera, claims, multiverse, floorTiles, hemiLight, sun, embed:/[?&]embed=1/.test(location.search), hop:hopChar, share:festShare, label:floatNear, music:djPlay, player:() => player,
       quote:t => showQuote('', t),
       claim:(id, v) => { if (!activeToken() && !NYE_LOCAL) { showQuote('', '請先登入，才能一起點燈'); return false; } claims[id] = [v, syncNow()]; if (activeToken()) fnClaim(id, v); return true; },
       dance:(c, until) => { if (!canDance(c) || c.sitting || c.moving || (c !== player && c.remote)) return false; c.dancing = true; c.danceUntil = until; return true; }});
@@ -3295,7 +3295,7 @@ const fxBright = new THREE.ShaderMaterial({uniforms:{t:{value:null}}, depthTest:
 const fxBlur = new THREE.ShaderMaterial({uniforms:{t:{value:null}, d:{value:new THREE.Vector2()}}, depthTest:false, depthWrite:false, vertexShader:FX_V,
   fragmentShader:'varying vec2 vUv; uniform sampler2D t; uniform vec2 d; void main(){ vec3 c = texture2D(t, vUv).rgb * .227; c += (texture2D(t, vUv + d * 1.385).rgb + texture2D(t, vUv - d * 1.385).rgb) * .316; c += (texture2D(t, vUv + d * 3.231).rgb + texture2D(t, vUv - d * 3.231).rgb) * .07; gl_FragColor = vec4(c, 1.0); }'});
 const fxFinal = new THREE.ShaderMaterial({uniforms:{t:{value:null}, b:{value:null}, k:{value:.45}}, depthTest:false, depthWrite:false, vertexShader:FX_V,
-  fragmentShader:'varying vec2 vUv; uniform sampler2D t; uniform sampler2D b; uniform float k; void main(){ vec3 c = texture2D(t, vUv).rgb + texture2D(b, vUv).rgb * k; float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, 1.1); c = mix(c, c * c * (3.0 - 2.0 * c), .22); vec2 q = vUv - .5; c *= 1.0 - dot(q, q) * .32; gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);\n#include <colorspace_fragment>\n}'});
+  fragmentShader:'varying vec2 vUv; uniform sampler2D t; uniform sampler2D b; uniform float k; void main(){ vec3 c = texture2D(t, vUv).rgb + texture2D(b, vUv).rgb * k; float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, 1.1); vec3 k1 = clamp(c, 0.0, 1.0); c = mix(c, k1 * k1 * (3.0 - 2.0 * k1), .22); vec2 q = vUv - .5; c *= 1.0 - dot(q, q) * .32; gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);\n#include <colorspace_fragment>\n}'});
 let fxRT = null, fxA = null, fxB = null;
 function renderFx(){
   const sz = renderer.getDrawingBufferSize(new THREE.Vector2()), w = sz.x, h = sz.y, bw = Math.max(8, w >> 2), bh = Math.max(8, h >> 2);
