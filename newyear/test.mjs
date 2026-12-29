@@ -16,7 +16,7 @@ function play(s, { save, careful, react = .12 }) {
       g.move(x); if (g.stack.length >= save || g.t < 2) g.deposit();
     }
     g.update(1 / 60); topples += g.ev.filter(e => e.k === 'topple').length; g.ev.length = 0;
-    assert(Number.isFinite(g.score) && g.score >= 0 && g.x >= 26 && g.x <= W - 26 && g.stack.length <= 24);
+    assert(Number.isFinite(g.score) && g.score >= 0 && g.x >= 20 && g.x <= W - 20 && g.stack.length <= 24);
   }
   assert(g.over); return { score: g.score, ...g.stat, topples };
 }

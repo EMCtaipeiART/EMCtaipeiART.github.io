@@ -1,10 +1,10 @@
 // 紅包雨的畫面：背景分層視差、燈籠、煙火、拖光、紅包塔、粒子。規則都在 logic.js。
-import { create, W, bonusOf } from './logic.js';
-import { image } from './who.js';
-import { play } from './sound.js';
+import { create, W, bonusOf } from './logic.js?v=2';
+import { image } from './who.js?v=2';
+import { play } from './sound.js?v=2';
 const ART = {}, FILES = ['far', 'near', 'lantern', 'bowl', 'red1', 'red2', 'red3', 'gold', 'boss', 'cracker', 'paper', 'bill', 'coin', 'c1', 'c2', 'c3', 'c4', 's1', 's2', 's3', 's4', 's5', 's6'];
 export const loadArt = onStep => { let n = 0; return Promise.all(FILES.map(async f => { ART[f] = await image(`./art/${f}.webp?v=1`); onStep?.(++n / FILES.length); })); };
-const SIZE = { red: 54, gold: 58, boss: 58, cracker: 66, paper: 60, bill: 50, coin: 42, charm: 56 };
+const SIZE = { red: 43, gold: 47, boss: 48, cracker: 54, paper: 48, bill: 40, coin: 34, charm: 47 };
 const TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // 預先畫好的柔光，比 shadowBlur 省很多
 function glow(rgb) { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, `rgba(${rgb},.95)`); r.addColorStop(.35, `rgba(${rgb},.35)`); r.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return c; }
@@ -38,7 +38,7 @@ export function start(canvas, atlas, hooks, opt = {}) {
     charm: e => { burst(e.x, e.y, 18, { v: 200 }); play('charm'); hooks.letter?.(e.c); },
     fever: () => { say(W / 2, H * .32, '恭喜發財！', { size: 50, big: 1, life: 1.8 }); flash = .6; shake = 10; for (let i = 0; i < 4; i++) boom(rnd(40, W - 40), rnd(H * .1, H * .3)); play('fever'); hooks.fever?.(true); navigator.vibrate?.([30, 40, 60]); },
     feverEnd: () => hooks.fever?.(false),
-    lose: e => { for (const o of e.list) parts.push({ x: o.x, y: o.y, vx: rnd(-190, 190), vy: rnd(-260, -60), g: 900, age: 0, life: 1.1, s: 62, im: ART['s' + o.d], r: 0, vr: rnd(-8, 8), solid: true }); play('lose'); },
+    lose: e => { for (const o of e.list) parts.push({ x: o.x, y: o.y, vx: rnd(-190, 190), vy: rnd(-260, -60), g: 900, age: 0, life: 1.1, s: 46, im: ART['s' + o.d], r: 0, vr: rnd(-8, 8), solid: true }); play('lose'); },
     topple: () => { say(W / 2, H * .3, '疊太高，倒啦！', { size: 34, big: 1, life: 1.3, fill: '#ffd4cb' }); shake = 10; navigator.vibrate?.(60); },
     dep: () => play('dep'),
     drop: e => { flies.push({ x: e.x, y: e.y, age: 0, d: e.d, i: e.i }); },
@@ -88,21 +88,21 @@ export function start(canvas, atlas, hooks, opt = {}) {
       const spin = o.k === 'coin' ? Math.abs(Math.cos(o.age * 7 + o.ph)) * .8 + .2 : 1; c.save(); c.translate(o.x, o.y); c.rotate(o.k === 'charm' ? Math.sin(o.age * 3) * .16 : o.r); c.scale(spin, 1); const h = w * im.height / im.width; c.drawImage(im, -w / 2, -h / 2, w, h); c.restore();
     }
     // 人物
-    const foot = g.footY(), hop = Math.abs(Math.sin(bob)) * Math.min(9, 1.5 + Math.abs(g.v) * .022), air = 1 - hop / 40, squash = 1 - sink * .09 + Math.sin(clock * 3.2) * .008;
-    c.fillStyle = 'rgba(10,4,14,.42)'; c.beginPath(); c.ellipse(g.x, foot + 3, 46 * air, 10 * air, 0, 0, TAU); c.fill();
-    const CH = 156; c.save(); c.translate(g.x, foot - hop); c.rotate(Math.max(-.13, Math.min(.13, g.v * .00026))); c.scale(2 - squash, squash);
+    const foot = g.footY(), hop = Math.abs(Math.sin(bob)) * Math.min(8, 1.2 + Math.abs(g.v) * .018), air = 1 - hop / 40, squash = 1 - sink * .09 + Math.sin(clock * 3.2) * .008;
+    c.fillStyle = 'rgba(10,4,14,.42)'; c.beginPath(); c.ellipse(g.x, foot + 2, 33 * air, 7.5 * air, 0, 0, TAU); c.fill();
+    const CH = 112; c.save(); c.translate(g.x, foot - hop); c.rotate(Math.max(-.13, Math.min(.13, g.v * .00026))); c.scale(2 - squash, squash);
     if (atlas) { const fr = turn > .62 ? 2 : turn > .2 ? 1 : turn < -.62 ? 10 : turn < -.2 ? 11 : 0, a = atlas.height; c.drawImage(atlas, fr * a, 0, a, a, -CH / 2, -CH * .965, CH, CH); }
     c.restore();
     // 紅包塔
-    const n = g.stack.length, dy = -hop + sink * 13, bw = 82;
+    const n = g.stack.length, dy = -hop + sink * 9, bw = 60;
     if (n >= 5) lit(GOLD, g.at(n >> 1).x, g.at(n >> 1).y, 120 + n * 9, .1 + n * .008);
     for (let i = 0; i < n; i++) { const p = g.at(i), im = ART['s' + g.stack[i].d], h = bw * im.height / im.width; c.save(); c.translate(p.x + (i % 2 ? 1.5 : -1.5), p.y + dy); c.rotate(g.lean * Math.min(1.1, .25 + i * .06)); c.drawImage(im, -bw / 2, -h / 2, bw, h); c.restore(); }
-    if (g.stuck > 0) img(ART.paper, g.x + Math.sin(clock * 9) * 3, g.headY() + 46 - hop, 74, Math.sin(clock * 11) * .12, Math.min(1, g.stuck * 3));
-    if (g.slow > 0) { for (let i = 0; i < 3; i++) lit(BLUE, g.x + Math.cos(clock * 5 + i * 2.1) * 42, g.headY() + 8 + Math.sin(clock * 5 + i * 2.1) * 9, 18, .9); }
+    if (g.stuck > 0) img(ART.paper, g.x + Math.sin(clock * 9) * 3, g.headY() + 33 - hop, 54, Math.sin(clock * 11) * .12, Math.min(1, g.stuck * 3));
+    if (g.slow > 0) { for (let i = 0; i < 3; i++) lit(BLUE, g.x + Math.cos(clock * 5 + i * 2.1) * 31, g.headY() + 5 + Math.sin(clock * 5 + i * 2.1) * 9, 18, .9); }
     // 聚寶盆
     const b = bowl(), pop = 1 + bowlPop * .07 + (n >= 10 && !g.dep ? Math.sin(clock * 7) * .025 : 0); lit(GOLD, b.x, b.y - b.h * .6, b.w * 2.1, .3 + bowlPop * .4 + (n >= 5 ? .14 : 0));
     const bh = b.h * pop, w2 = b.w * (2 - pop) ; c.drawImage(ART.bowl, b.x - w2 / 2, b.y - bh, w2, bh);
-    for (const f of flies) { const t = f.age, ex = b.x, ey = b.y - b.h * .82, x = f.x + (ex - f.x) * t, y = f.y + (ey - f.y) * t * t - Math.sin(t * Math.PI) * 26, im = ART['s' + f.d], w = 82 * (1 - t * .45); img(im, x, y, w, t * 4 * (f.i % 2 ? 1 : -1)); }
+    for (const f of flies) { const t = f.age, ex = b.x, ey = b.y - b.h * .82, x = f.x + (ex - f.x) * t, y = f.y + (ey - f.y) * t * t - Math.sin(t * Math.PI) * 26, im = ART['s' + f.d], w = 60 * (1 - t * .4); img(im, x, y, w, t * 4 * (f.i % 2 ? 1 : -1)); }
     for (const p of parts) { const a = 1 - p.age / p.life; if (p.solid) img(p.im, p.x, p.y, p.s, p.r, Math.min(1, a * 2.4)); else { const z = p.s * (1.2 + a); c.globalAlpha = a; c.drawImage(p.im, p.x - z / 2, p.y - z / 2, z, z); c.globalAlpha = 1; } }
     if (n >= 5 && !g.dep && count <= 0 && clock > hintAt) { const y = b.y - b.h - 17 + Math.sin(clock * 6) * 2; c.fillStyle = '#6e0c12'; c.strokeStyle = '#f7cf73'; c.lineWidth = 1.6; c.beginPath(); if (c.roundRect) c.roundRect(b.x - 88, y - 15, 176, 29, 15); else c.rect(b.x - 88, y - 15, 176, 29); c.fill(); c.stroke(); c.font = '900 15px "Noto Serif TC","Songti TC",serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffeab0'; c.fillText(`往下滑，存 ${n} 個${bonusOf(n) > 1 ? ' ×' + bonusOf(n) : ''}`, b.x, y); }
     for (const t of texts) { const q = t.age / t.life, s = t.big ? (q < .12 ? .5 + q / .12 * .62 : q < .2 ? 1.12 - (q - .12) * 1.5 : 1) : 1; label(t.t, t.x, t.y - (t.big ? 14 : 46) * q, t.size * s, t.fill, Math.min(1, (1 - q) * 6)); }
@@ -119,11 +119,18 @@ export function start(canvas, atlas, hooks, opt = {}) {
   const down = e => { if (pid !== null) return; pid = e.pointerId; try { canvas.setPointerCapture(pid); } catch (x) {} const p = pos(e); lx = p.x; trail = [{ ...p, t: e.timeStamp }]; t0 = e.timeStamp; p0 = p; };
   const move = e => { if (e.pointerId !== pid) return; const p = pos(e); trail.push({ ...p, t: e.timeStamp }); while (trail.length > 2 && e.timeStamp - trail[0].t > 130) trail.shift(); const dx = p.x - trail[0].x, dy = p.y - trail[0].y; if (dy > 46 && dy > Math.abs(dx) * 1.5 && count <= 0) { if (g.deposit()) trail = [{ ...p, t: e.timeStamp }]; } g.move(g.tx + (p.x - lx) * 1.5); lx = p.x; };
   const up = e => { if (e.pointerId !== pid) return; pid = null; const p = pos(e), b = bowl(); if (e.type === 'pointerup' && e.timeStamp - t0 < 260 && Math.hypot(p.x - p0.x, p.y - p0.y) < 12 && Math.abs(p.x - b.x) < b.w * .55 && p.y > b.y - b.h - 30 && count <= 0) g.deposit(); };   // 輕點聚寶盆
-  const keys = new Set(), key = e => { if (e.repeat) return; const down = e.type === 'keydown', n = { ArrowLeft: 'l', a: 'l', ArrowRight: 'r', d: 'r' }[e.key]; if (n) { down ? keys.add(n) : keys.delete(n); e.preventDefault(); } else if (down && (e.key === 'ArrowDown' || e.key === ' ' || e.key === 's') && !paused && count <= 0) { e.preventDefault(); g.deposit(); } };
-  const kt = setInterval(() => { if (keys.size) g.move(g.x + (keys.has('r') - keys.has('l')) * 90); }, 16);
-  canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); addEventListener('keydown', key); addEventListener('keyup', key); addEventListener('resize', size);
+  // 電腦：A／D 或左右鍵移動，S／↓／空白鍵存。認實體按鍵位置，中文輸入法或大寫鎖定時也有效；放開就停
+  const LR = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' }, SAVE = ['ArrowDown', 'KeyS', 'Space'];
+  const keys = new Set(), stopRun = () => { keys.clear(); g.move(g.x + g.v * .05); };
+  const key = e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return; const isDown = e.type === 'keydown', n = LR[e.code];
+    if (n) { e.preventDefault(); if (isDown) keys.add(n); else if (keys.delete(n) && !keys.size) stopRun(); }
+    else if (isDown && !paused && SAVE.includes(e.code)) { e.preventDefault(); if (!e.repeat && count <= 0) g.deposit(); }
+  };
+  const kt = setInterval(() => { if (keys.size && !paused) g.move(g.x + (keys.has('r') - keys.has('l')) * 90); }, 16);
+  canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); addEventListener('keydown', key); addEventListener('keyup', key); addEventListener('blur', stopRun); addEventListener('resize', size);
   if (opt.fast) count = 0;
   raf = requestAnimationFrame(t => { last = t; frame(t); });
   return { g, pause: v => { paused = v; last = performance.now(); if (v) keys.clear(); }, get paused() { return paused; }, tick(s) { for (let i = 0; i < s * 60; i++) update(1 / 60); draw(); },
-    stop() { cancelAnimationFrame(raf); clearInterval(kt); canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); removeEventListener('keydown', key); removeEventListener('keyup', key); removeEventListener('resize', size); } };
+    stop() { cancelAnimationFrame(raf); clearInterval(kt); canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); removeEventListener('keydown', key); removeEventListener('keyup', key); removeEventListener('blur', stopRun); removeEventListener('resize', size); } };
 }

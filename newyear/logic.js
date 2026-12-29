@@ -4,6 +4,7 @@ export const VALUE = { red: 10, gold: 50, boss: 100, coin: 15 };
 export const BONUS = [[15, 2], [10, 1.5], [5, 1.2], [0, 1]];          // 一次存越多，加成越高
 export const bonusOf = n => BONUS.find(b => n >= b[0])[1];
 export const MAX_STACK = 24;
+const EDGE = 20, TUG = 3;                                          // TUG：塔甩動時把人一起扯過去的力道
 
 // 親戚的靈魂拷問：[問題, 高招, 老實回答]
 export const ASK = [
@@ -23,11 +24,11 @@ export function create({ h = 780, rng = Math.random, noon = false } = {}) {
     combo: 0, dep: null, ask: null, asked: false, over: false, spawnIn: .5, charmIn: 5, ev: [],
     stat: { red: 0, gold: 0, best: 0, saved: 0, bad: 0, lost: 0, fever: 0, combo: 0 },
   };
-  const footY = () => g.h * .8, headY = () => footY() - 128;
-  const step = () => Math.min(21, Math.max(9, (headY() - 175) / Math.max(1, g.stack.length)));
+  const footY = () => g.h * .8, headY = () => footY() - 92;
+  const step = () => Math.min(15.5, Math.max(8, (headY() - 175) / Math.max(1, g.stack.length)));
   const emit = (k, o = {}) => g.ev.push({ k, ...o });
   // 紅包塔上第 i 個的位置（越上面歪越多）
-  const at = i => ({ x: g.x + g.lean * (i + 1) * (i + 6) * .55, y: headY() - 10 - i * step() });
+  const at = i => ({ x: g.x + g.lean * (i + 1) * (i + 6) * .6, y: headY() - 7 - i * step() });
   Object.assign(g, { footY, headY, step, at });
 
   function pick() {
@@ -40,8 +41,8 @@ export function create({ h = 780, rng = Math.random, noon = false } = {}) {
   }
   function add(k, extra = {}) {
     const p = 1 - g.t / TIME, sp = { gold: 1.32, coin: 1.25, cracker: 1.1, paper: .82, bill: .9, charm: .85 }[k] || 1;
-    let x = 34 + rng() * (W - 68);
-    const last = g.items[g.items.length - 1]; if (last && Math.abs(last.x - x) < 46 && last.y < 60) x = 34 + (x + 150) % (W - 68);
+    let x = 28 + rng() * (W - 56);
+    const last = g.items[g.items.length - 1]; if (last && Math.abs(last.x - x) < 46 && last.y < 60) x = 28 + (x + 150) % (W - 56);
     g.items.push({ k, x, x0: x, y: -50, vy: lerp(175, 300, p) * sp * (.9 + rng() * .2), sway: k === 'gold' ? 34 : k === 'paper' || k === 'bill' ? 24 : 8,
       ph: rng() * 6.28, r: (rng() - .5) * .5, vr: (rng() - .5) * (k === 'red' ? 1.2 : .7), age: 0, d: 1 + Math.floor(rng() * 3), ...extra });
   }
@@ -82,7 +83,7 @@ export function create({ h = 780, rng = Math.random, noon = false } = {}) {
     if (!g.ask) return; const ok = good === true; g.ask = null;
     if (ok) { g.double = 8; emit('askOk'); } else { emit('askBad'); lose(3, 'ask'); }
   };
-  g.move = x => { g.tx = clamp(x, 26, W - 26); };
+  g.move = x => { g.tx = clamp(x, EDGE, W - EDGE); };
 
   g.update = real => {
     if (g.over) return;
@@ -97,12 +98,13 @@ export function create({ h = 780, rng = Math.random, noon = false } = {}) {
     // 移動：頭上越多越慢
     const n = g.stack.length, vmax = Math.max(330, 820 - n * 21) * (g.slow > 0 ? .45 : 1) * (g.dep ? .5 : 1);
     const want = clamp((g.tx - g.x) * 13, -vmax, vmax), v0 = g.v;
-    g.v += (want - g.v) * Math.min(1, dt * 16); g.x = clamp(g.x + g.v * dt, 26, W - 26);
+    g.v += (want - g.v) * Math.min(1, dt * 16); g.x = clamp(g.x + (g.v + g.lv * n * TUG) * dt, EDGE, W - EDGE);
     // 紅包塔：彈簧擺動，越高越晃，急轉太多次會倒一截
     const acc = clamp((g.v - v0) / Math.max(dt, .001), -9000, 9000);
-    g.lv += (-g.lean * 46 - g.lv * 4.2 - acc * .0025 * (.55 + n * .055)) * dt; g.lean += g.lv * dt;
-    if (n >= 9 && Math.abs(g.lean) > .5 - n * .0125) { lose(Math.ceil(n * .4), 'topple'); g.lv *= -.3; g.lean *= .4; g.combo = 0; emit('topple'); }
-    g.lean = clamp(g.lean, -.55, .55);
+    // 越高：彈力越強、越不容易停、甩得越大
+    g.lv += (-g.lean * (40 + n * 2.6) - g.lv * Math.max(1.5, 4.6 - n * .16) - acc * .0025 * (.4 + n * .1)) * dt; g.lean += g.lv * dt;
+    if (n >= 9 && Math.abs(g.lean) > .68 - n * .0125) { lose(Math.ceil(n * .4), 'topple'); g.lv *= -.3; g.lean *= .4; g.combo = 0; emit('topple'); }
+    g.lean = clamp(g.lean, -.62, .62);
 
     // 存進聚寶盆
     if (g.dep) {
@@ -119,12 +121,12 @@ export function create({ h = 780, rng = Math.random, noon = false } = {}) {
     const topI = g.stack.length - 1, top = topI >= 0 ? at(topI) : { x: g.x, y: headY() };
     for (const o of g.items) {
       if (o.dead) continue;
-      o.age += dt; o.y += o.vy * dt; o.x = clamp(o.x0 + Math.sin(o.age * 2.4 + o.ph) * o.sway, 22, W - 22); o.r += o.vr * dt;
+      o.age += dt; o.y += o.vy * dt; o.x = clamp(o.x0 + Math.sin(o.age * 2.4 + o.ph) * o.sway, 20, W - 20); o.r += o.vr * dt;
       if (g.dep) continue;                                  // 彎腰存紅包時接不到
-      if (o.y > top.y - 16 && o.y < headY() + 62) {
+      if (o.y > top.y - 16 && o.y < headY() + 46) {
         // 沿著塔身找最近的一層
-        const i = clamp(Math.round((headY() - 10 - o.y) / step()), -1, topI), cx = i < 0 ? g.x : at(i).x;
-        const reach = o.k === 'paper' || o.k === 'bill' ? 40 : 54;   // 好東西判定寬、壞東西判定窄
+        const i = clamp(Math.round((headY() - 7 - o.y) / step()), -1, topI), cx = i < 0 ? g.x : at(i).x;
+        const reach = o.k === 'paper' || o.k === 'bill' ? 31 : 44;   // 好東西判定寬、壞東西判定窄
         if (Math.abs(o.x - cx) < reach) { o.dead = true; hit(o); }
       } else if (o.y > g.h * .86) { o.dead = true; if (o.k === 'gold') emit('miss', { x: o.x, y: o.y }); }
     }

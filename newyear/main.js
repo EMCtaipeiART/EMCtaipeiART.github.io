@@ -1,8 +1,8 @@
 // 年貨大街大廳＋紅包雨的開場、暫停、結算。玩法規則在 logic.js，畫面在 rain.js。
-import { whoAmI, loadAtlas, portrait } from './who.js';
-import { start, loadArt } from './rain.js';
-import { ASK } from './logic.js';
-import { play, unlock, toggle, isOn } from './sound.js';
+import { whoAmI, loadAtlas, portrait } from './who.js?v=2';
+import { start, loadArt } from './rain.js?v=2';
+import { ASK } from './logic.js?v=2';
+import { play, unlock, toggle, isOn } from './sound.js?v=2';
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), debug = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const me = whoAmI(), KEY = 'newyearRain:' + me, fmt = n => n.toLocaleString('en-US');
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
@@ -44,7 +44,7 @@ const a = n => `<img src="art/${n}.webp?v=1" alt="">`;
 function intro() {
   play('tap'); const b = read().best;
   show(`<img class="head" src="art/logo-rain.webp?v=1" alt="紅包雨"><ul class="how">
-  <li><span><svg viewBox="0 0 48 34"><path d="M5 17h38M11 10l-7 7 7 7M37 10l7 7-7 7"/><circle cx="24" cy="17" r="6" fill="#f3c25c"/></svg></span><div><b>左右拖曳</b>接紅包，疊在頭上</div></li>
+  <li><span><svg viewBox="0 0 48 34"><path d="M5 17h38M11 10l-7 7 7 7M37 10l7 7-7 7"/><circle cx="24" cy="17" r="6" fill="#f3c25c"/></svg></span><div><b>左右拖曳</b>接紅包，疊在頭上<br>電腦按 <b>A</b>、<b>D</b> 移動，<b>S</b> 存</div></li>
   <li><span>${a('bowl')}</span><div><b>往下滑</b>存進聚寶盆才算分<br>5 個 ×1.2、10 個 ×1.5、15 個 ×2</div></li>
   <li><span>${a('red2')}${a('gold')}${a('boss')}</span><div>紅包、金紅包；<b>黑色</b>是老闆給的，有風險</div></li>
   <li><span>${a('paper')}${a('bill')}</span><div>改稿單、帳單<b>別碰</b>；接到鞭炮能全部炸掉</div></li>
