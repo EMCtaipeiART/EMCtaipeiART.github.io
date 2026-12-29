@@ -1,25 +1,25 @@
 // 年貨大街大廳＋各遊戲的說明、開場、暫停、結算、排行。紅包雨在 logic.js／rain.js，羊羊疊疊樂在 sheep-logic.js／sheep.js，年獸來襲在 beast-logic.js／beast.js，搶紅包在 grab-logic.js／grab.js，年夜飯搶菜在 dish-logic.js／dish.js（兩款連線共用 room.js 和下面的房間流程），麻將消消樂在 tile-logic.js／tiles.js。山頂老夜市四款在 booths.js。
-import { GHOST, whoAmI, loadAtlas, faces, ghostFace } from './who.js?v=15';
-import { start, loadArt } from './rain.js?v=15';
-import { startSheep, loadSheep } from './sheep.js?v=15';
-import { startBeast, loadBeast } from './beast.js?v=15';
-import { startGrab, loadGrab } from './grab.js?v=15';
-import { startDish, loadDish } from './dish.js?v=15';
-import { startTiles, loadTiles } from './tiles.js?v=15';
-import { clockOf, daily, FINE, tilePoints, TILES, tileWord } from './tile-logic.js?v=15';
-import { dishWord, rankOf as rankDish } from './dish-logic.js?v=15';
-import { grabWord, rankOf, SEATS } from './grab-logic.js?v=15';
-import * as room from './room.js?v=15';
-import { beastWord } from './beast-logic.js?v=15';
-import { wordOf } from './sheep-logic.js?v=15';
-import { call, token, now, cloud, mine, ranked, placeOf, BOARDS } from './cloud.js?v=15';
-import { ASK } from './logic.js?v=15';
-import { play, unlock, toggle, isOn } from './sound.js?v=15';
-import { open as openStreet, nudge, folk } from './street.js?v=15';
-import { BOOTH } from './booths.js?v=15';
-import { startRich, loadRich, newsLine } from './rich.js?v=15';
-import { openWalk } from './walk.js?v=15';
-import { scene, warm, refresh, state } from './music.js?v=15';
+import { GHOST, whoAmI, loadAtlas, faceImg, paint } from './who.js?v=16';
+import { start, loadArt } from './rain.js?v=16';
+import { startSheep, loadSheep } from './sheep.js?v=16';
+import { startBeast, loadBeast } from './beast.js?v=16';
+import { startGrab, loadGrab } from './grab.js?v=16';
+import { startDish, loadDish } from './dish.js?v=16';
+import { startTiles, loadTiles } from './tiles.js?v=16';
+import { clockOf, daily, FINE, tilePoints, TILES, tileWord } from './tile-logic.js?v=16';
+import { dishWord, rankOf as rankDish } from './dish-logic.js?v=16';
+import { grabWord, rankOf, SEATS } from './grab-logic.js?v=16';
+import * as room from './room.js?v=16';
+import { beastWord } from './beast-logic.js?v=16';
+import { wordOf } from './sheep-logic.js?v=16';
+import { call, token, now, cloud, mine, ranked, placeOf, BOARDS } from './cloud.js?v=16';
+import { ASK } from './logic.js?v=16';
+import { play, unlock, toggle, isOn } from './sound.js?v=16';
+import { open as openStreet, nudge, folk } from './street.js?v=16';
+import { BOOTH } from './booths.js?v=16';
+import { startRich, loadRich, newsLine } from './rich.js?v=16';
+import { openWalk } from './walk.js?v=16';
+import { scene, warm, refresh, state } from './music.js?v=16';
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), debug = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const me = whoAmI(), fmt = n => Number(n).toLocaleString('en-US'), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 let game = 'rain'; const guestBest = { rain: 0, sheep: 0, beast: 0, grab: 0, dish: 0, pin: 0, poke: 0, ring: 0, scoop: 0 }, NAMES = { rain: '紅包雨', sheep: '羊羊疊疊樂', beast: '年獸來襲', grab: '搶紅包', dish: '年夜飯搶菜', tile: '麻將消消樂', pin: '綿羊彈珠台', poke: '戳戳樂', ring: '套圈圈', scoop: '撈元寶', rich: '年貨大亨' };                         // 沒登入：只在這次開著的時候記得
@@ -223,11 +223,11 @@ function closed(why) { const seen = inRoom(); dropRoom(); if (seen) partyIntro()
 async function roomView() {
   const l = link; if (!l) return; const list = Array.from({ length: SEATS }, (_, i) => seatsNow[i]);
   const html = `<div id="roomBox"></div><h2>${l.public ? '等同事加入' : party().name + '房間'}</h2>${l.public ? '' : `<p class="roomcode"><small>房號</small><b>${l.room}</b></p>`}
-  <div class="seatlist">${list.map(s => s ? `<div class="on${s.name === me && (l.host ? s.id === 0 : s.id === l.id) ? ' own' : ''}"><span class="face"><img data-who="${esc(s.name)}" src="${ghostFace}" alt=""></span><b>${esc(s.name)}</b><small>${s.id === 0 ? '房主' : s.here ? '準備好了' : '看結算中'}</small></div>` : '<div><span class="face empty">＋</span><b>空位</b><small>電腦補上</small></div>').join('')}</div>
+  <div class="seatlist">${list.map(s => s ? `<div class="on${s.name === me && (l.host ? s.id === 0 : s.id === l.id) ? ' own' : ''}">${faceImg(s.name)}<b>${esc(s.name)}</b><small>${s.id === 0 ? '房主' : s.here ? '準備好了' : '看結算中'}</small></div>` : '<div><span class="face empty">＋</span><b>空位</b><small>電腦補上</small></div>').join('')}</div>
   <p class="best">${wantStart ? '<b id="left"></b> 秒後' + party().go + '，空位由電腦補' : l.host ? '人到齊就' + party().go + '，空位由電腦補' : '等房主' + party().go + '…'}</p>
   ${l.host ? `<button class="btn red" data-act="go"><span>現在${party().go}</span></button>` : ''}<div class="row">${l.public ? '' : '<button class="btn gold" data-act="invite"><span>邀請同事</span></button>'}<button class="btn gold" data-act="leave"><span>離開</span></button></div>`;
   show(html); if (wantStart) $('left').textContent = Math.max(0, Math.ceil((wantStart - performance.now()) / 1000));
-  const f = await faces(seatsNow.map(s => s.name)); document.querySelectorAll('[data-who]').forEach(i => { i.onerror = () => { i.onerror = null; i.src = ghostFace; }; if (f[i.dataset.who]) i.src = f[i.dataset.who]; });
+  paint($('panel'));
 }
 async function invite() {
   const url = `${location.origin}${location.pathname}?room=${link.room}`, text = `${party().call}房號 ${link.room}`;
@@ -253,7 +253,7 @@ async function beginParty(seats) {
   opening = false; if (net && net !== link || !net && link) return;
   runId = token() ? call(kind, 'start') : null; const humans = seats.filter(s => !s.bot).length; seatsNow.forEach(s => { s.here = s.id === 0; });
   hide(); unlock(); run?.stop(); $('hall').hidden = true; const G = $('game'); G.hidden = false; G.className = kind; $('ask').hidden = true; asking = null; document.querySelector('.clock').classList.remove('hurry'); $('score').textContent = '0'; $('time').textContent = K.sec;
-  const face = await faces(seats.map(s => s.name.replace('電腦', ''))), box = $('seats'); box.innerHTML = seats.map((s, i) => `<div class="${i === mineAt ? 'own' : ''}"><span class="face"><img src="${esc(face[s.name.replace('電腦', '')])}" alt=""></span><em>${esc(i === mineAt ? '我' : s.bot ? '電腦' : s.name)}</em><b>0</b></div>`).join(''); box.querySelectorAll('img').forEach(i => { i.onerror = () => { i.onerror = null; i.src = ghostFace; }; });
+  const box = $('seats'); box.innerHTML = seats.map((s, i) => `<div class="${i === mineAt ? 'own' : ''}">${faceImg(s.name.replace('電腦', ''))}<em>${esc(i === mineAt ? '我' : s.bot ? '電腦' : s.name)}</em><b>0</b></div>`).join(''); paint(box);
   const cells = [...box.children], ram = $(kind === 'grab' ? 'ram' : 'turn'); let sec = K.sec, sc = 0, cool = -1;
   const cards = kind === 'dish' ? orderCards() : null;
   run = K.start($('cv'), imgs, seats, mineAt, net, {
@@ -273,9 +273,9 @@ async function resultParty(g, seats, at, humans) {
   if ($('game').hidden) return; const kind = game, K = party(), order = K.rank(g.players), place = order.indexOf(at) + 1, p = g.players[at], old = myBest(), rec = p.score > old, turn = run; if (!token()) guestBest[kind] = Math.max(old, p.score);
   if (link) roomWire(); clearInterval(waitT); waitT = 0;
   show(`<img class="head ${kind}" src="art/logo-${kind}.webp?v=1" alt=""><p class="best word">第 ${place} 名・${K.word(place)}</p><div class="total"><span id="tot">0</span><small>分</small></div>${rec ? '<span class="new">個人新高</span>' : `<p class="best">單場最高 ${fmt(old)}</p>`}
-  <div class="podium">${order.map((i, n) => `<div class="rk${n === 0 ? ' top t1' : ''}${i === at ? ' own' : ''}"><i>${n + 1}</i><span class="face"><img src="${esc($('seats').children[i].querySelector('img').src)}" alt=""></span><span class="nm">${esc(seats[i].name.replace('電腦', ''))}<small>${seats[i].bot ? '電腦・' : ''}${K.did(g.players[i])}</small></span><b>${fmt(g.players[i].score)}</b></div>`).join('')}</div><div class="cloud" id="cloud"></div>
+  <div class="podium">${order.map((i, n) => `<div class="rk${n === 0 ? ' top t1' : ''}${i === at ? ' own' : ''}"><i>${n + 1}</i>${faceImg(seats[i].name.replace('電腦', ''))}<span class="nm">${esc(seats[i].name.replace('電腦', ''))}<small>${seats[i].bot ? '電腦・' : ''}${K.did(g.players[i])}</small></span><b>${fmt(g.players[i].score)}</b></div>`).join('')}</div><div class="cloud" id="cloud"></div>
   <button class="btn red" data-act="again"><span>${link ? '回房間' + K.again : K.again + '一場'}</span></button><div class="row"><button class="btn gold" data-act="rank"><span>排行榜</span></button><button class="btn gold" data-act="hall"><span>回大街</span></button></div>`);
-  upload(kind, { score: p.score, steal: K.n(p), place, humans }, turn, runId); countUp(p.score);
+  paint($('panel')); upload(kind, { score: p.score, steal: K.n(p), place, humans }, turn, runId); countUp(p.score);
 }
 function begin() {
   if (game === 'rich') return beginRich(); if (BOOTH[game]) return beginBooth(); if (game === 'tile') return beginTile(free); if (PARTY[game]) return again();
@@ -406,9 +406,8 @@ async function drawBoard(fail) {
   const none = fail && !loaded ? '暫時連不上雲端，請稍後再看' : !loaded ? '讀取中…' : tab === 'noon' ? '今天中午場還沒有人上榜<br>12:00～12:03 開場的才算' : kind === 'tile' && tab === 'day' ? '今天這副還沒有人打，第一名等你' : '還沒有人上榜，第一名等你';
   if (!rows.length) el.innerHTML = `<p class="none">${none}</p>`;
   else {
-    const f = await faces(rows.map(r => r.name)); if (!el.isConnected || kind !== game || key !== tab) return;
-    el.innerHTML = rows.map((r, i) => `<div class="rk${i < 3 ? ' top t' + (i + 1) : ''}${r.name === cloud.me ? ' own' : ''}"><i>${i + 1}</i><span class="face"><img loading="lazy" src="${esc(f[r.name])}" alt=""></span><span class="nm">${esc(r.name)}<small>${kind === 'rich' ? `${key === 'shops' ? `身家 ${fmt(r.net)}` : `${r.shops} 間店`}・繞 ${r.laps} 圈・擲 ${r.plays} 次</small></span><b>${fmt(r[key])}${key === 'shops' ? ' 間' : ''}</b></div>` : `${BOOTH[kind] ? BOOTH[kind].sub(r) : tile ? key === 'day' ? r.day ? `胡過 ${r.days} 天` : '還沒胡牌' : key === 'days' ? r.best ? `最快 ${tenth(r.best)}` : '' : `胡過 ${r.days} 天` : sheep ? `完美 ${r[key + 'Perfect']} 次` : beast ? `最長 ${r.combo} 連` : grab ? key === 'wins' ? kind === 'dish' ? `共上菜 ${fmt(r.steals)} 道` : `共搶到 ${fmt(r.steals)} 個` : `${kind === 'dish' ? '同桌第一' : '搶贏'} ${r.wins} 次` : `最高疊 ${r.stack} 個`}・玩 ${r.plays} 場</small></span><b>${tile && key !== 'days' ? r[key] ? tenth(r[key]) : `剩 ${r.left} 張` : fmt(r[key])}${tile && key === 'days' ? ' 天' : sheep ? ' 層' : key === 'wins' ? ' 次' : ''}</b></div>`}`).join('');
-    el.querySelectorAll('.face img').forEach(i => { i.onerror = () => { i.onerror = null; i.src = ghostFace; }; });
+    el.innerHTML = rows.map((r, i) => `<div class="rk${i < 3 ? ' top t' + (i + 1) : ''}${r.name === cloud.me ? ' own' : ''}"><i>${i + 1}</i>${faceImg(r.name)}<span class="nm">${esc(r.name)}<small>${kind === 'rich' ? `${key === 'shops' ? `身家 ${fmt(r.net)}` : `${r.shops} 間店`}・繞 ${r.laps} 圈・擲 ${r.plays} 次</small></span><b>${fmt(r[key])}${key === 'shops' ? ' 間' : ''}</b></div>` : `${BOOTH[kind] ? BOOTH[kind].sub(r) : tile ? key === 'day' ? r.day ? `胡過 ${r.days} 天` : '還沒胡牌' : key === 'days' ? r.best ? `最快 ${tenth(r.best)}` : '' : `胡過 ${r.days} 天` : sheep ? `完美 ${r[key + 'Perfect']} 次` : beast ? `最長 ${r.combo} 連` : grab ? key === 'wins' ? kind === 'dish' ? `共上菜 ${fmt(r.steals)} 道` : `共搶到 ${fmt(r.steals)} 個` : `${kind === 'dish' ? '同桌第一' : '搶贏'} ${r.wins} 次` : `最高疊 ${r.stack} 個`}・玩 ${r.plays} 場</small></span><b>${tile && key !== 'days' ? r[key] ? tenth(r[key]) : `剩 ${r.left} 張` : fmt(r[key])}${tile && key === 'days' ? ' 天' : sheep ? ' 層' : key === 'wins' ? ' 次' : ''}</b></div>`}`).join('');
+    paint(el);
     el.querySelector('.own')?.scrollIntoView({ block: 'nearest' });
   }
   const p = placeOf(kind, key); $('mineLine').textContent = !token() ? '登入設計需求系統後，成績才會列入排行' : p ? `你目前第 ${p} 名` : loaded ? '你還沒上這個榜' : '';

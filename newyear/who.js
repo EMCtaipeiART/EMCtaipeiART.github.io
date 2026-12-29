@@ -28,8 +28,26 @@ export async function loadAtlas(name) {
   for (const src of [v[name] && `${CHAR_API}/${encodeURIComponent(name)}/atlas-hd.png?v=${v[name]}`, dir(name), dir(GHOST)].filter(Boolean)) { try { return await image(src); } catch (e) {} }
   return null;
 }
-// 排行榜的小頭像：最新角色的小圖（約 50 KB），沒有就用網站內的備份
-export async function faces(names) {
-  const v = await versions(); return Object.fromEntries(names.map(n => [n, v[n] ? `${CHAR_API}/${encodeURIComponent(n)}/atlas.png?v=${v[n]}` : `../pixel-plaza/sprites-hd/${encodeURIComponent(n)}.webp`]));
+/* 圓框頭像：從高解析人物圖裁出正面的臉，存成一張小圖。不要把整排角度的長圖直接放進圓框——iPhone 有時不裁，會整排跑出來，小圖放大也會糊。 */
+const HEADS = 'newyearHeads', HS = 144, heads = {}, asked = {}; let store = {}, busy = 0; const line = [];
+try { store = JSON.parse(localStorage.getItem(HEADS) || '{}') || {}; } catch (e) {}
+export const ghostFace = './art/ghost-head.webp?v=1';
+export const faceOf = name => heads[name] || ghostFace;
+/** 一次最多載三張大圖，免得排行榜一打開就塞滿網路 */
+const turn = job => new Promise((ok, bad) => { const go = () => { busy++; job().then(ok, bad).finally(() => { busy--; line.shift()?.(); }); }; busy < 3 ? go() : line.push(go); });
+export const atlasOf = name => turn(() => loadAtlas(name)).then(im => im || Promise.reject());
+function crop(im) {
+  const a = im.height, cv = document.createElement('canvas'), c = cv.getContext('2d'); cv.width = cv.height = HS; const l = c.createRadialGradient(HS / 2, HS / 2, 0, HS / 2, HS / 2, HS * .7); l.addColorStop(0, '#ffeec2'); l.addColorStop(1, '#eebf6a'); c.fillStyle = l; c.fillRect(0, 0, HS, HS);
+  c.imageSmoothingQuality = 'high'; c.drawImage(im, a * .23, a * .013, a * .54, a * .54, 0, 0, HS, HS); return cv.toDataURL('image/jpeg', .9);
 }
-export const ghostFace = `../pixel-plaza/sprites-hd/${encodeURIComponent(GHOST)}.webp`;
+export function headOf(name) {
+  return asked[name] ||= (async () => {
+    const v = String((await versions())[name] || 0), old = store[name]; if (old?.v === v && old.u) return heads[name] = old.u;
+    const im = await turn(() => loadAtlas(name)); if (!im) throw 0; const u = heads[name] = crop(im); store[name] = { v, u }; try { localStorage.setItem(HEADS, JSON.stringify(store)); } catch (e) {} return u;
+  })().catch(() => { delete asked[name]; return ghostFace; });
+}
+/** 圓框頭像的 HTML；放進畫面後呼叫 paint(外層) 才會載真人的臉，看不到的先不載 */
+const safe = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+export const faceImg = name => `<span class="face"><img data-face="${safe(name)}" src="${faceOf(name)}" alt=""></span>`;
+const watch = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { watch.unobserve(e.target); headOf(e.target.dataset.face).then(u => { e.target.src = u; }); } }, { rootMargin: '80px' });
+export const paint = root => root.querySelectorAll('img[data-face]').forEach(i => { if (!heads[i.dataset.face]) watch.observe(i); });

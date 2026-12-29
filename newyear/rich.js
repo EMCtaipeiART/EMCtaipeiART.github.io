@@ -1,10 +1,10 @@
 // 年貨大亨的畫面：全公司同一張棋盤。骰子、買賣都由雲端算（rich-rules.js 在 Worker 裡跑），這裡只播動畫和顯示最新狀態。
-import { TILES, N, GROUPS, SEASONS, LEASE, MAX_SHOPS, RATE, SALARY, deal, tollOf, setOf, priceAt } from './rich-rules.js?v=15';
-import { loader, W } from './fair.js?v=15';
-import { image, faces, ghostFace } from './who.js?v=15';
-import { play } from './sound.js?v=15';
-import { makeFx, GOLD, WARM, rnd, TAU } from './fx.js?v=15';
-import { call, token, now, cloud } from './cloud.js?v=15';
+import { TILES, N, GROUPS, SEASONS, LEASE, MAX_SHOPS, RATE, SALARY, deal, tollOf, setOf, priceAt } from './rich-rules.js?v=16';
+import { loader, W } from './fair.js?v=16';
+import { atlasOf, faceImg, paint } from './who.js?v=16';
+import { play } from './sound.js?v=16';
+import { makeFx, GOLD, WARM, rnd, TAU } from './fx.js?v=16';
+import { call, token, now, cloud } from './cloud.js?v=16';
 const ART = {}, LV = ['攤車', '店面', '大樓']; export const loadRich = loader('rich', ['map', 'gate', 'shrine', 'cave', 'pool', 'red', 'lot', 'empty', 'cracker', 'beast', ...[0, 1, 2, 3, 4, 5].flatMap(g => [1, 2, 3].map(l => `s${g}${l}`))], ART);
 const $ = id => document.getElementById(id), fmt = n => Math.round(n).toLocaleString('en-US'), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), wait = ms => new Promise(r => setTimeout(r, ms));
 const HUE = ['#e8618c', '#e08a35', '#4fae5a', '#8d63d6', '#2ea6b8', '#e2b32c'];
@@ -70,7 +70,7 @@ export function startRich(canvas, atlas, hooks, first, debug) {
   size(); clampCam();
   const go = (x, y) => { cam.to = [x, y]; cam.follow = ''; cam.vx = cam.vy = 0; }, home = () => { cam.follow = me.at >= 0 ? 'me' : ''; cam.to = null; cam.all = false; $('game').classList.remove('far'); };
   /* 同事：頭像（店主標記）和整個人（站在路上） */
-  function load(n) { if (n in pins) return; pins[n] = null; faces([n]).then(f => image(f[n]).catch(() => image(ghostFace))).then(im => { const a = im.height, z = document.createElement('canvas'); z.width = z.height = 72; const q = z.getContext('2d'); q.fillStyle = '#ffe9bd'; q.beginPath(); q.arc(36, 36, 33, 0, TAU); q.fill(); q.save(); q.clip(); q.imageSmoothingQuality = 'high'; q.drawImage(im, a * .24, a * .06, a * .52, a * .52, 3, 3, 66, 66); q.restore(); q.strokeStyle = n === cloud.me ? '#ffd23f' : '#7c1218'; q.lineWidth = 6; q.stroke(); pins[n] = z; bodies[n] = im; }).catch(() => {}); }
+  function load(n) { if (n in pins) return; pins[n] = null; atlasOf(n).then(im => { const a = im.height, z = document.createElement('canvas'); z.width = z.height = 72; const q = z.getContext('2d'); q.fillStyle = '#ffe9bd'; q.beginPath(); q.arc(36, 36, 33, 0, TAU); q.fill(); q.save(); q.clip(); q.imageSmoothingQuality = 'high'; q.drawImage(im, a * .24, a * .06, a * .52, a * .52, 3, 3, 66, 66); q.restore(); q.strokeStyle = n === cloud.me ? '#ffd23f' : '#7c1218'; q.lineWidth = 6; q.stroke(); pins[n] = z; bodies[n] = im; }).catch(() => {}); }
   /** 同事換位置就沿路一站一站走過去；同一站的人左右排開 */
   function crowd(dt) {
     const here = {}; for (const p of S.people) { load(p.n); if (p.n === cloud.me) continue; const w = walkers[p.n] ||= { n: p.n, s: p.pos, to: p.pos, ox: 0, oy: 0, face: 0 }; if (p.pos !== w.to) { w.to = p.pos; } const gap = ((w.to - w.s) % N + N) % N; w.go = gap > .002 && gap < N - .002; if (w.go) w.s += Math.min(gap, dt * 1.5); else w.s = w.to; (here[p.pos] ||= []).push(w); }
@@ -139,7 +139,7 @@ export function startRich(canvas, atlas, hooks, first, debug) {
   function bar() {
     if (dead) return; const y = S.you, D = $('deal'), R = $('roll'), i = pick >= 0 ? pick : y?.pos ?? 0, T = TILES[i], q = S.tiles[i], own = q?.o === cloud.me && !!q; let act = '', a = T.n, b = '', im = T.k === 'shop' ? q ? `s${T.g}${q.lv}` : 'empty' : T.k;
     const st = { season: S.season.id, tiles: S.tiles, players: {} };
-    strip(); if (who) { const r = (S.rows || []).find(r => r.name === who), p = S.people.find(p => p.n === who); if (p) { D.innerHTML = `<span class="face"><img src="${esc(FACE[who] || ghostFace)}" alt="" onerror="this.onerror=null;this.src='${ghostFace}'"></span><div><b>${esc(who)}</b><small>目前在<em>${TILES[p.pos].n}</em>${r ? `・繞 ${r.laps} 圈・擲 ${r.plays} 次<br>身家 ${fmt(r.net)}・${r.shops} 間店` : ''}</small></div>`; } else who = ''; }
+    strip(); if (who) { const r = (S.rows || []).find(r => r.name === who), p = S.people.find(p => p.n === who); if (p) { D.innerHTML = `${faceImg(who)}<div><b>${esc(who)}</b><small>目前在<em>${TILES[p.pos].n}</em>${r ? `・繞 ${r.laps} 圈・擲 ${r.plays} 次<br>身家 ${fmt(r.net)}・${r.shops} 間店` : ''}</small></div>`; paint(D); } else who = ''; }
     if (T.k === 'shop') {
       a = `${T.n}<i style="background:${HUE[T.g]}">${GROUPS[T.g]}</i>`; const set = q ? setOf(st, i) : 1; b = q ? `${own ? '你' : esc(q.o)}的${LV[q.lv - 1]}・過路費 <em>${fmt(tollOf(st, i))}</em>${set > 1 ? `（同行 ×${set}）` : ''}<br>租約剩 ${left(q.end)}` : `空店面・開店 ${rate(i)}<br>過路費 ${fmt(TILES[i].p * priceAt(st, now()) * RATE[0])} 起，租期兩天`;
       if (y && y.can && i === y.pos && !S.season.over) { const d = deal(st, cloud.me, i, now()), poor = d && d.cost > y.cash; if (d?.k === 'safe') b += `・${left(d.until)}後可頂讓`; else if (d?.k === 'full') b += `・你已經有 ${MAX_SHOPS} 間店`; else if (d) act = `<button type="button" class="btn gold" data-buy="${d.cost}" ${poor ? 'disabled' : ''}><span>${{ buy: '開店', up: '擴建', take: '頂讓' }[d.k]} ${fmt(d.cost)}</span></button>`; else if (own) b += '・已經蓋到最大'; }
@@ -148,11 +148,10 @@ export function startRich(canvas, atlas, hooks, first, debug) {
     R.disabled = busy || (!!y && y.rolls < 1) || (S.season.over && !y?.prize); R.innerHTML = !y ? '<span>登入後一起玩</span><small>現在先看看大家的棋盤</small>' : S.season.over ? y.prize ? `<span>領結算獎勵 ${fmt(y.prize)}</span>` : `<span>結算第 ${y.place || '-'} 名</span>` : y.rolls > 0 ? `<span>擲骰子</span><small>還有 ${y.rolls} 次</small>` : '<span>明天再來</span><small>每天 5 次，最多存 10 次</small>';
   }
   /* 上面那排同事：照身家排，點了就跳過去看 */
-  const FACE = {}; let stripKey = '';
+  let stripKey = '';
   function strip() {
-    const l = [...(S.you ? [cloud.me] : []), ...S.people.map(p => p.n).filter(n => n !== cloud.me)], key = l.join() + '|' + who + '|' + cam.follow + Object.keys(FACE).length + S.people.map(p => p.pos); $('mates').hidden = !l.length; $('ticker').innerHTML = tick(); if (key === stripKey) return; stripKey = key;
-    const miss = l.filter(n => !(n in FACE)); if (miss.length) faces(miss).then(f => { Object.assign(FACE, f); if (!dead) { stripKey = ''; strip(); } });
-    const keep = $('mates').scrollLeft; $('mates').innerHTML = l.map(n => { const p = S.people.find(p => p.n === n); return `<button type="button" data-n="${esc(n)}" class="${n === (who || (cam.follow === 'me' ? cloud.me : '')) ? 'on' : ''}"><span class="face"><img src="${esc(FACE[n] || ghostFace)}" alt="" onerror="this.onerror=null;this.src='${ghostFace}'"></span><i>${n === cloud.me ? '我' : esc(n)}</i><u>${p ? TILES[p.pos].n : ''}</u></button>`; }).join(''); $('mates').scrollLeft = keep;
+    const l = [...(S.you ? [cloud.me] : []), ...S.people.map(p => p.n).filter(n => n !== cloud.me)], key = l.join() + '|' + who + '|' + cam.follow + S.people.map(p => p.pos); $('mates').hidden = !l.length; $('ticker').innerHTML = tick(); if (key === stripKey) return; stripKey = key;
+    const keep = $('mates').scrollLeft; $('mates').innerHTML = l.map(n => { const p = S.people.find(p => p.n === n); return `<button type="button" data-n="${esc(n)}" class="${n === (who || (cam.follow === 'me' ? cloud.me : '')) ? 'on' : ''}">${faceImg(n)}<i>${n === cloud.me ? '我' : esc(n)}</i><u>${p ? TILES[p.pos].n : ''}</u></button>`; }).join(''); $('mates').scrollLeft = keep; paint($('mates'));
   }
   const tick = () => { const s = S.season, e = S.log.filter(e => line(e)).slice(-1)[0]; return `<b>${s.over ? '這一季已經結算' : `${s.trial ? '試玩・正式開局' : '除夕結算'}還有 ${left(s.end)}`}</b>${e ? `<span>${line(e, cloud.me)}</span>` : ''}`; };
   function see(n) { pick = -1; play('tap'); if (n === cloud.me) { who = ''; home(); } else { who = n; cam.follow = n; cam.to = null; cam.all = false; $('game').classList.remove('far'); } bar(); }

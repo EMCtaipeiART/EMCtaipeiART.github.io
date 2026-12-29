@@ -1,8 +1,8 @@
 // 戳戳樂的畫面：柑仔店的紙板、戳破的紙洞、連線的金線、消掉後格子滑動；加分關是翻牌，前面會先問要不要玩。規則在 poke-logic.js。
-import { createPoke, bonusOf, EVERY, KINDS } from './poke-logic.js?v=15';
-import { stage, loader, W } from './fair.js?v=15';
-import { play } from './sound.js?v=15';
-import { GOLD, WHITE, rnd } from './fx.js?v=15';
+import { createPoke, bonusOf, EVERY, KINDS } from './poke-logic.js?v=16';
+import { stage, loader, W } from './fair.js?v=16';
+import { play } from './sound.js?v=16';
+import { GOLD, WHITE, rnd } from './fx.js?v=16';
 const ART = {}; export const loadPoke = loader('poke', ['shop', 'p1', 'p2', 'p3', 'hole', ...KINDS], ART);
 const TEAR = ['#e23a35', '#f7c62e', '#2fa35c'];
 export function startPoke(canvas, atlas, hooks, opt = {}) {
