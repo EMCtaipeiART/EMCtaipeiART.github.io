@@ -12,14 +12,17 @@ export const NY_AT = Date.parse('2027-01-01T00:00:00+08:00');
 const REHEARSAL_AT = Date.parse('2026-12-31T18:00:00+08:00');   // 12/31 是上班日：下班前先彩排一次
 const SHOW_MS = 180000, HOURLY_MS = 45000, SIGN_SHOW_MS = 25000, SIGN_REST_MS = 180000;
 export const NYE_RIDE = 16;   // 座位編號：16～21 熱氣球、22～25 飛行香檳（0～15 是聖誕雪橇與麋鹿）
+const GLOW_MS = 15000;
+const PILLARS5 = [[742, 449, 31, 402], [753, 922, 53, 875]], BALLS4 = [[660, 690], [660, 1290]];   // 五樓柱子 [中心 x, 正面 z, 寬, 中心 z]；四樓鏡球吊點（px）
+const FLOOR_SIGN = [[22.6, 29.95], [120, 9.2]];   // 地板大 2027 的中心（世界座標；五樓設計部前走道、四樓北邊走道）
 const PARTY_GAP_MS = 600000, PARTY_MS = 25000;   // 派對時刻：每 10 分鐘一次、25 秒
 // 飛行香檳：[停機坪 px, 飛行路線 px（低空掠過辦公室再繞出露台）]
 const FLY5 = [[[346, 640], [[180, -170], [1080, -170], [1290, 420], [760, 700], [1290, 1180], [900, 1690], [250, 1690], [-150, 1180], [480, 700], [-150, 330]]], [[1142, 640], [[1020, 1690], [120, 1690], [-150, 900], [620, 510], [-150, 80], [300, -170], [900, -170], [620, 270], [1290, 640], [1290, 1400]]]];
 const FLY4 = [[[250, 578], [[100, -120], [1200, -120], [1500, 500], [800, 700], [1500, 1200], [1000, 1780], [200, 1780], [-160, 1200], [420, 700], [-160, 300]]], [[930, 1298], [[1100, 1780], [100, 1780], [-160, 900], [700, 580], [-160, 100], [300, -120], [900, -120], [700, 300], [1500, 640], [1500, 1500]]]];
 
 // 有碰撞的佈置區：[x px, z px, 大小, 種類, 碰撞往右多寬]；五樓是位移後的實際值，四樓是本機座標（位置與聖誕樹區相同）
-const SPOTS5 = [[1137, 62, 1.15, 'dj'], [62, 40, 1, 'bunch'], [1141, 1330, 1.05, 'wish'], [452, 1450, 1, 'tower']];
-const SPOTS4 = [[1335, 135, 1.15, 'dj'], [35, 40, 1, 'bunch'], [528, 640, .82, 'wish'], [1340, 640, 1.05, 'tower'], [1340, 1610, 1.1, 'bunch'], [470, 1620, 1, 'wish']];
+const SPOTS5 = [[1137, 62, 1.15, 'dj'], [62, 40, 1.15, 'sign'], [1141, 1330, 1.05, 'wish'], [452, 1450, 1, 'tower']];
+const SPOTS4 = [[1335, 135, 1.15, 'dj'], [35, 40, 1.15, 'sign'], [528, 640, .82, 'wish'], [1340, 640, 1.05, 'tower'], [1340, 1610, 1.2, 'sign'], [470, 1620, 1, 'wish']];
 // 舊月曆散步路線（和聖誕薑餅人相同，沿走道繞圈）；改家具後要確認沒有穿過桌子和牆
 const WALK5 = [[[40, 268], [346, 268], [346, 749], [40, 749]], [[346, 512], [1142, 512], [1142, 749], [346, 749]], [[346, 268], [1142, 268], [1142, 512], [346, 512]], [[452, 1060], [570, 1060], [570, 1330], [452, 1330]]];
 const WALK4 = [[[-30, 305], [528, 305], [528, 578], [-30, 578]], [[-30, 810], [528, 810], [528, 1275], [-30, 1275]], [[528, 738], [1345, 738], [1345, 1298], [528, 1298]], [[820, 305], [1320, 305], [1320, 270], [820, 270]]];
@@ -48,7 +51,7 @@ export function nyeHead(kind){
   return g;
 }
 
-export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, outlineMat, HULL_LAYER, FLAT, now, people, camera, claims, claim, quote, hop, dance, multiverse, floorTiles, hemiLight, sun, embed, share, label, music}){
+export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, outlineMat, HULL_LAYER, FLAT, now, people, camera, claims, claim, quote, hop, dance, multiverse, floorTiles, hemiLight, sun, embed, share, label, music, player}){
   const K = festKit({scene, outlineMat, HULL_LAYER, FLAT, U, seed:20270101}), {rnd, add, kit, scatter, piece, hitBox, loopOf, walker, pause} = K;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches, small = Math.min(innerWidth, innerHeight) <= 640 || matchMedia('(pointer: coarse)').matches;
   const picks = [], paper = K.confetti(small ? 160 : 320, PARTY), sky = K.fireworks(small ? 700 : 1600), bulbs = K.lights([C.gold, 0xfff2cf, C.gold, C.pink], 0x3a2a55);
@@ -92,9 +95,14 @@ export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, out
     for (let i = 0; i < 24; i++) { const face = i >> 2; if (face === 2 || face === 3) uv.setXY(i, .02, .02); else uv.setXY(i, ox + uv.getX(i) * Math.round((face < 2 ? d : w) * 2.2) / 16, oy + uv.getY(i) * Math.round(H * 1.8) / 32); }
     g.translate(x, top - H / 2, z); city.push(g); };
   const layerMats = Array.from({length:8}, () => new THREE.MeshBasicMaterial({color:0x5b3f86, toneMapped:false}));
-  const digits = [0, 1, 2, 3].map(() => new THREE.MeshBasicMaterial({color:0x6a5c86, toneMapped:false})), digitBulbs = digits.map(() => new THREE.MeshBasicMaterial({color:0x8a7da6, toneMapped:false}));
+  const digits = [0, 1, 2, 3].map(() => new THREE.MeshBasicMaterial({color:0x6a5c86, toneMapped:false}));
   const balloons = [];
   const SEG = {2:'abged', 0:'abcdef', 7:'abc'}, STROKE = {a:[0, 1.15, 1.3, .34], g:[0, 0, 1.3, .34], d:[0, -1.15, 1.3, .34], b:[.48, .58, .34, 1.4], c:[.48, -.58, .34, 1.4], e:[-.48, -.58, .34, 1.4], f:[-.48, .58, .34, 1.4]};
+  // ---------- 燈泡字：一顆一顆的圓燈泡＋光暈，整批用一個 InstancedMesh 和一個 Points 畫；g＝哪一塊燈牌（0～3 露台四個數字、4 招牌字、5 招牌外框、6 以上地板字每個數字），i＝第幾顆（跑馬燈用） ----------
+  const LED = [], led = (x, y, z, rad, g, i, c = 0) => LED.push({x, y, z, rad, g, i, c});
+  const GLYPH = {2:['111', '001', '111', '100', '111'], 0:['111', '101', '101', '101', '111'], 7:['111', '001', '001', '001', '001']};
+  const glyph = (num, x, y, z, dx, dy, rad, g, at, c) => GLYPH[num].forEach((row, j) => [...row].forEach((c, k) => { if (c === '1') led(x + (k - 1) * dx, y + (2 - j) * dy, z, rad, g, at + j + k, c); }));
+  const frameLeds = (x, y, z, w, h, rad) => { const nx = Math.round(w / .2), ny = Math.round(h / .2); let i = 0; for (let k = 0; k < nx; k++) led(x - w / 2 + w * k / nx, y + h / 2, z, rad, 5, i++); for (let k = 0; k < ny; k++) led(x + w / 2, y + h / 2 - h * k / ny, z, rad, 5, i++); for (let k = 0; k < nx; k++) led(x + w / 2 - w * k / nx, y - h / 2, z, rad, 5, i++); for (let k = 0; k < ny; k++) led(x - w / 2, y - h / 2 + h * k / ny, z, rad, 5, i++); };
   const flat = (geos, mat) => { const m = new THREE.Mesh(mergeGeometries(geos), mat); m.userData.noShift = true; return m; };
 
   for (const {f:[x0, x1, z0, z1], in:[a0, a1, b0, b1], n:floorNo} of FLOORS) {
@@ -123,11 +131,11 @@ export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, out
 
     // ---------- 2027 燈牌：一個數字一個數字點亮，全公司共用 ----------
     [2, 0, 2, 7].forEach((num, i) => {
-      const g = new THREE.Group(), left = i < 2; g.position.set(mid + [-6.2, -3.6, 3.6, 6.2][i], 0, z0 - 4.6); g.scale.setScalar(1.05);
+      const g = new THREE.Group(), left = i < 2; g.position.set(mid + [-6.2, -3.6, 3.6, 6.2][i], 0, z0 - 4.6); g.scale.setScalar(1.32);
       const stand = kit(); stand.box(1.9, .3, .9, C.ink, 0, .15, 0); stand.box(1.94, .08, .94, C.gold, 0, .32, 0, false);
       const strokes = SEG[num]; for (const s of strokes) { const [x, y, w, h] = STROKE[s]; stand.box(w + .12, h + .12, .4, 0x2f2350, x, y + 1.78, -.06); } piece(g, stand.done());
       g.add(flat([...strokes].map(s => { const [x, y, w, h] = STROKE[s]; return new THREE.BoxGeometry(w, h, .1).translate(x, y + 1.78, .17); }), digits[i]));
-      const dots = []; for (const s of strokes) { const [x, y, w, h] = STROKE[s], long = Math.max(w, h), k = Math.round(long / .3); for (let j = 0; j < k; j++) { const o = ((j + .5) / k - .5) * long; dots.push(new THREE.IcosahedronGeometry(.075, 0).translate(x + (w > h ? o : 0), y + 1.78 + (w > h ? 0 : o), .26)); } } g.add(flat(dots, digitBulbs[i]));
+      for (const s of strokes) { const [x, y, w, h] = STROKE[s], long = Math.max(w, h), k = Math.round(long / .3); for (let j = 0; j < k; j++) { const o = ((j + .5) / k - .5) * long, bx = x + (w > h ? o : 0), by = y + 1.78 + (w > h ? 0 : o); led(g.position.x + bx * 1.32, by * 1.32, g.position.z + .3 * 1.32, .13, i, Math.round((bx - by + 4) * 3)); } }
       g.traverse(o => o.userData.noShift = true); add(g); hitBox(g, 1.9, 3.4, 1.1); pick(g, () => lightDigit(i), '2027 燈牌：點亮「' + num + '」');
     });
 
@@ -155,6 +163,21 @@ export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, out
   { const n = small ? 500 : 1100, m = new THREE.InstancedMesh(new THREE.PlaneGeometry(.15, .08).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial(), n), col = new THREE.Color(), o = K.dummy; m.receiveShadow = !FLAT;
     for (let i = 0; i < n; i++) { const [q0, q1, r0, r1] = FLOORS[i % 2].in; o.position.set(q0 + rnd() * (q1 - q0), .02 + (i % 5) * .001, r0 + rnd() * (r1 - r0)); o.rotation.set(0, rnd() * 6.28, 0); o.scale.setScalar(.8 + rnd() * .6); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, col.set(PARTY[i % PARTY.length])); }
     m.computeBoundingSphere(); m.userData.noMask = true; add(m); }
+  // ---------- 燈光秀：點任何一塊 2027 燈泡字，全公司一起亮 15 秒 ----------
+  let glowUntil = 0; const SHOW_TIP = '2027 燈泡字：開燈光秀';
+  const glowId = act('glow', (v, who) => { glowUntil = performance.now() + GLOW_MS; if (who && player()) { const p = player().holder.position; label(p.x, 3.2, p.z, '💡 ' + who + ' 開了燈光秀'); } });
+  const lightShow = () => { if (performance.now() < glowUntil - GLOW_MS + 1500) return; play('glow', glowId); quote('💡 啪！2027 燈光秀，全公司一起亮起來'); };
+  // 地板上的大 2027：平貼在走道、可以走過去；有人踩到哪個數字，那個數字就變彩虹（人物位置大家同步，所以每個人都看得到）
+  const steps = [];
+  FLOOR_SIGN.forEach(([sx, sz]) => [2, 0, 2, 7].forEach((num, i) => { const cx = sx + (i - 1.5) * 1.5, q = .74, g = 6 + steps.length, plates = [], rims = [];
+    for (const s of SEG[num]) { const [x, y, w, h] = STROKE[s], long = Math.max(w, h), k = Math.round(long / .33); for (const [list, e, up] of [[plates, .04, .022], [rims, .2, .018]]) list.push(new THREE.PlaneGeometry((w + e) * q, (h + e) * q).rotateX(-Math.PI / 2).translate(cx + x * q, up, sz - y * q)); for (let j = 0; j < k; j++) { const o = ((j + .5) / k - .5) * long, bx = x + (w > h ? o : 0), by = y + (w > h ? 0 : o); led(cx + bx * q, .06, sz - by * q, .085, g, Math.round((bx - by + 4) * 3)); } }
+    add(flat(rims, new THREE.MeshBasicMaterial({color:C.ink}))).userData.noMask = true; add(flat(plates, new THREE.MeshBasicMaterial({color:[0xc93b86, 0xb9741a, 0x1f8fb8, 0x7440c9][i]}))).userData.noMask = true; steps.push({x:cx, z:sz, on:false}); }));
+  // 五樓兩根柱子：正面掛直式燈泡招牌，柱頂一顆鏡球；四樓沒有柱子，鏡球用吊桿掛著
+  const BALLS = [];
+  for (const [cx, front, w, zc] of PILLARS5) { const g = new THREE.Group(); g.position.set(cx * U, 0, front * U + .04); const W = w * U - .1, k = kit(); k.box(W, 3.1, .08, C.gold, 0, 1.72, 0); k.box(W - .1, 3, .02, 0x3a1f66, 0, 1.72, .045, false); piece(g, k.done());
+    const dx = Math.min(.21, (W - .36) / 2.4); [2, 0, 2, 7].forEach((num, i) => glyph(num, cx * U, 2.8 - i * .72, front * U + .13, dx, .122, .058, 4, i * 5, i + 1)); frameLeds(cx * U, 1.72, front * U + .1, W - .05, 3.05, .036);
+    hitBox(g, W, 3.3, .3); pick(g, lightShow, SHOW_TIP); g.traverse(o => { o.userData.noShift = true; }); add(g); BALLS.push([cx * U, 4.05, zc * U, 0]); }
+  for (const [x, z] of BALLS4) BALLS.push([(x + FX4) * U, 4.3, z * U, 1]);
   let djTrack = -1;   // 兩個 DJ 台共用同一張歌單，點一次換下一首
   const POPS = [];
   for (const top of [355, 592, 828]) { const x = 399 * U, z = (top + 47) * U; POPS.push([x, 2.02, z]); putBunch(x, 2.02, z - .95, .55); }
@@ -173,6 +196,10 @@ export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, out
     const x = (px + ox) * U, z = pz * U, wide = kind === 'dj' ? 1.25 : .82; rects.push([x - .82 * s, z - .75 * s, x + wide * s, z + .8 * s]);
     if (kind === 'bunch') { putBunch(x - .3 * s, 0, z, 1.15 * s); putBunch(x + .38 * s, 0, z + .3 * s, .85 * s); POPS.push([x + .05, 0, z + .55 * s, 1.15]); continue; }
     const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s); add(g);
+    if (kind === 'sign') {   // 立地燈泡招牌：2027
+      const k = kit(); k.box(1.5, .14, .7, C.ink, 0, .07, 0); for (const d of [-.5, .5]) k.box(.1, .8, .1, C.ink, d, .5, 0); k.box(1.9, 1.12, .2, C.gold, 0, 1.42, 0); k.box(1.74, .96, .02, 0x3a1f66, 0, 1.42, .11, false); piece(g, k.done());
+      [2, 0, 2, 7].forEach((num, i) => glyph(num, x + (-.6 + i * .4) * s, 1.42 * s, z + .15 * s, .125 * s, .155 * s, .058 * s, 4, i * 4, i + 1)); frameLeds(x, 1.42 * s, z + .13 * s, 1.82 * s, 1.04 * s, .036 * s);
+      hitBox(g, 1.9, 2.1, .8); pick(g, lightShow, SHOW_TIP); g.traverse(o => { o.userData.noShift = true; }); continue; }
     if (kind === 'dj') {
       g.position.x += .2 * s; piece(g, djKit); const strip = lightMats.map((m, i) => { const b = new THREE.Mesh(new THREE.BoxGeometry(.4, .3, .03), m); b.position.set((i - 1) * .47, .44, .325); g.add(b); return b; });
       const glow = new THREE.Mesh(new THREE.CircleGeometry(2.6, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color:C.pink, transparent:true, opacity:0, depthWrite:false})); glow.position.set(-.3, .026, 1.9); glow.userData.noMask = true; g.add(glow);
@@ -272,7 +299,7 @@ export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, out
     if (still) bulbs_(null); else bulbs_(ms);
     K.moveWalkers(t / 1000, people()); countdown(t); flyBottles(ms, t, dt); celebrate(ms, t, center);
     // 燈牌
-    const s = sign(t), key = s.lit.join(); if (key !== sigKey) { sigKey = key; s.lit.forEach((on, i) => { digits[i].color.set(on ? C.gold : 0x6a5c86); digitBulbs[i].color.set(on ? 0xfffbe0 : 0x8a7da6).multiplyScalar(on ? 1.5 : 1); }); }
+    const s = sign(t), key = s.lit.join(); if (key !== sigKey) { sigKey = key; s.lit.forEach((on, i) => { digits[i].color.set(on ? 0xe8912a : 0x5e4a86); }); }
     // 高塔：平常金色慢慢往上流；倒數最後一分鐘依進度一層一層亮
     const cd = [REHEARSAL_AT, NY_AT].map(a => a - t).find(d => d > 0 && d <= 60000), full = inShow(t);
     layerMats.forEach((m, i) => { const on = cd ? (60000 - cd) / 60000 * 8 >= i ? 1 : .1 : full || still ? 1 : .35 + .65 * Math.pow(Math.max(0, Math.sin(t / 900 - i * .55)), 2); m.color.set(cd || full ? C.gold : i % 2 ? C.pink : C.gold).multiplyScalar(.25 + 1.1 * on); });
@@ -317,16 +344,40 @@ export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, out
   const discoN = small ? 70 : 130, disco = new THREE.InstancedMesh(new THREE.PlaneGeometry(.94, .94).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({transparent:true, opacity:.5, depthWrite:false}), discoN), discoCol = new THREE.Color(), DISCO = [C.gold, C.pink, C.cyan, 0x9b6bff, C.mint].map(c => new THREE.Color(c));
   { const o = K.dummy; for (let i = 0; i < discoN; i++) { const F = FLOORS[i % 2], [q0, q1, r0, r1] = F.in, [f0, , g0] = F.f; o.position.set(f0 + Math.floor(q0 - f0 + 1 + rnd() * (q1 - q0 - 2)) + .5, .011, g0 + Math.floor(r0 - g0 + 1 + rnd() * (r1 - r0 - 2)) + .5); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrix(); disco.setMatrixAt(i, o.matrix); disco.setColorAt(i, DISCO[i % 5]); } disco.computeBoundingSphere(); disco.userData.noMask = true; add(disco); }
   const spotTex = canvasTex(128, 128, (g, w) => { const q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, 'rgba(255,255,255,.95)'); q.addColorStop(.7, 'rgba(255,255,255,.55)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, w, w); });
-  const spots = still ? [] : FLOORS.flatMap((F, f) => [0, 1, 2, 3, 4].map(i => { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({map:spotTex, color:DISCO[i], transparent:true, opacity:.3, depthWrite:false})); m.position.y = .018 + i * .001; m.userData.noMask = true; add(m); return {m, F, i:i + f * 5}; }));
+  // 鏡球：會轉，灑出一圈光點；光束從鏡球打到地上的彩色光圈
+  const facet = canvasTex(256, 128, (g, w, h) => { for (let y = 0; y < 8; y++) for (let x = 0; x < 16; x++) { const q = rnd(); g.fillStyle = q < .22 ? '#ffffff' : q < .4 ? '#ffd9f0' : q < .55 ? '#bfe9ff' : q < .8 ? '#a7a6d8' : '#6d6aa8'; g.fillRect(x * 16, y * 16, 16, 16); g.fillStyle = '#3a3566'; g.fillRect(x * 16, y * 16, 16, 1.5); g.fillRect(x * 16, y * 16, 1.5, 16); } });
+  const balls = BALLS.map(([x, y, z, hang]) => { const g = new THREE.Group(); g.position.set(x, y, z); const k = kit(); k.ball(.56, C.ink, 0, 0, 0, true); hang ? k.cyl(.03, .03, 9, C.ink, 0, 4.9, 0, false, 6) : k.cyl(.12, .2, .2, C.gold, 0, -.58, 0, true, 14); if (hang) k.cyl(.13, .13, .16, C.gold, 0, .58, 0, true, 14); piece(g, k.done());
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(.575, 24, 16), new THREE.MeshBasicMaterial({map:facet, toneMapped:false})); g.add(ball); g.traverse(o => { o.userData.noShift = true; }); add(g);
+    const dots = new THREE.Mesh(mergeGeometries(Array.from({length:small ? 60 : 96}, (_, i) => { const a = i * 2.4, d = 1.6 + Math.sqrt(i) * 1.05; return new THREE.CircleGeometry(.07 + d * .006, 12).rotateX(-Math.PI / 2).translate(Math.cos(a) * d, 0, Math.sin(a) * d); })), new THREE.MeshBasicMaterial({color:0xfff4d8, transparent:true, opacity:.5, depthWrite:false, toneMapped:false})); dots.position.set(x, .024, z); dots.userData.noMask = true; add(dots); return {x, y, z, ball, dots}; });
+  const lampAt = [], beamGeo = far => { const g = new THREE.CylinderGeometry(far, .06, 1, 20, 1, true).translate(0, .5, 0).rotateX(Math.PI / 2), n = g.attributes.position.count, a = new Float32Array(n * 4); for (let i = 0; i < n; i++) { a[i * 4] = a[i * 4 + 1] = a[i * 4 + 2] = 1; a[i * 4 + 3] = g.attributes.position.getZ(i) > .5 ? .12 : 1; } g.setAttribute('color', new THREE.BufferAttribute(a, 4)); return g; };
+  const beamMat = (color, opacity) => new THREE.MeshBasicMaterial({color, vertexColors:true, transparent:true, opacity, side:THREE.DoubleSide, depthWrite:false, toneMapped:false}), beam1 = beamGeo(1);
+  const beam = (color, o) => { const m = new THREE.Mesh(beam1, beamMat(color, o)); m.userData.noMask = m.userData.noShift = true; m.renderOrder = 3; add(m); return m; };
+  // 露台探照燈：往夜空掃
+  const searches = FLOORS.flatMap(({f:[x0, x1, z0, z1]}, f) => [[x0 - 5, z0 - 5], [(x0 + x1) / 2 - 9.6, z0 - 5.4], [(x0 + x1) / 2 + 9.6, z0 - 5.4], [x1 + 5, z0 - 5], [x0 - 5.4, (z0 + z1) / 2], [x1 + 5.4, (z0 + z1) / 2]].map(([x, z], i) => { lampAt.push([x, 0, z, 1]); const m = beam(DISCO[(i + f) % 5], .34); m.position.set(x, .55, z); m.scale.set(1.5, 1.5, 13); return {m, i:i + f * 2}; }));
+  { const k = kit(); k.cyl(.34, .42, .24, C.ink, 0, .12, 0); k.cyl(.36, .26, .34, C.gold, 0, .4, 0, true, 18); k.cyl(.28, .28, .03, 0xfff6d8, 0, .58, 0, false, 18); scatter(k.done(), lampAt); }
+  // 燈泡：本體＋光暈；每 0.1 秒更新一次亮度
+  const ledMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({toneMapped:false}), LED.length), HALO = new THREE.Color(0xffa940);
+  { const o = K.dummy, col = new THREE.Color(0xffffff); LED.forEach((b, i) => { o.position.set(b.x, b.y, b.z); o.rotation.set(0, 0, 0); o.scale.setScalar(b.rad); o.updateMatrix(); ledMesh.setMatrixAt(i, o.matrix); ledMesh.setColorAt(i, col); }); ledMesh.computeBoundingSphere(); ledMesh.userData.noMask = true; add(ledMesh); }
+  const haloTex = canvasTex(64, 64, (g, w) => { const q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,.9)'); q.addColorStop(.3, 'rgba(255,255,255,.4)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, w, w); });
+  const haloMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({map:haloTex, transparent:true, opacity:.55, depthWrite:false, toneMapped:false}), LED.length);
+  { const o = K.dummy; LED.forEach((b, i) => { o.position.set(b.x, b.y, b.z + b.rad * .6); if (b.g > 5) { o.position.set(b.x, .1, b.z); o.rotation.set(-Math.PI / 2, 0, 0); } else o.rotation.set(-.35, 0, 0); o.scale.setScalar(b.rad * 5.5); o.updateMatrix(); haloMesh.setMatrixAt(i, o.matrix); haloMesh.setColorAt(i, new THREE.Color(C.gold)); }); haloMesh.computeBoundingSphere(); haloMesh.userData.noMask = true; haloMesh.renderOrder = 2; add(haloMesh); }
+  let ledTick = -1; const ledCol = new THREE.Color(), WARM = new THREE.Color(0xffe39a), TINT = [0xffdc7a, 0xff9ccb, 0x8fe6ff, 0xffdc7a].map(c => new THREE.Color(c)), DIM = new THREE.Color(0xa06a3a);
+  function twinkle(ms, show, lit){ const tick = still ? 0 : Math.floor(ms / 100); if (tick === ledTick && !still) return; if (still && ledTick === lit.join() + show) return; ledTick = still ? lit.join() + show : tick; for (const q of steps) q.on = people().some(c => c.holder.visible && c.ride == null && Math.abs(c.holder.position.x - q.x) < .75 && Math.abs(c.holder.position.z - q.z) < 1.15);
+    LED.forEach((b, i) => { const off = b.g < 4 && !lit[b.g], run = still ? 1 : b.g === 5 ? ((b.i - tick) % 4 + 4) % 4 === 0 ? 1.35 : .5 : .85 + .45 * Math.sin(tick * .55 - b.i * .7);
+      if ((show || b.g > 5 && steps[b.g - 6].on) && !still) ledCol.setHSL(((b.i * .055 - tick * .035) % 1 + 1) % 1, 1, .66).multiplyScalar(b.g === 5 ? run : 1.15); else if (off) ledCol.copy(DIM).multiplyScalar(still ? .9 : .75 + .35 * Math.sin(tick * .16 - b.i * .35)); else ledCol.copy(b.g === 5 ? DISCO[b.i % 5] : b.c ? TINT[b.c - 1] : WARM).multiplyScalar(run);
+      ledMesh.setColorAt(i, ledCol); haloMesh.setColorAt(i, show || off ? ledCol : ledCol.multiply(HALO)); }); ledMesh.instanceColor.needsUpdate = haloMesh.instanceColor.needsUpdate = true; haloMesh.material.opacity = show ? .8 : .55; }
+  const spots = still ? [] : FLOORS.flatMap((F, f) => [0, 1, 2, 3, 4].map(i => { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({map:spotTex, color:DISCO[i], transparent:true, opacity:.3, depthWrite:false})); m.position.y = .018 + i * .001; m.userData.noMask = true; add(m); return {m, F, i:i + f * 5, home:balls[f * 2 + i % 2], ray:beam(DISCO[i], .2)}; }));
   let discoTick = -1, partyTick = -1, fallAt = 0, partyNo = 0;
   const partyOn = t => { const p = t % PARTY_GAP_MS; return p < PARTY_MS ? p : -1; };
   function celebrate(ms, t, center){
-    const on = partyOn(t) >= 0, tick = Math.floor(t / (on ? 700 : 1600));
+    const s = sign(t), on = partyOn(t) >= 0 || ms < glowUntil || inShow(t) || (s.done > 0 && t < s.done + SIGN_SHOW_MS) || parties.some(p => ms < p.until), tick = Math.floor(t / (on ? 700 : 1600)); twinkle(ms, on, s.lit);
+    if (!still) { for (const b of balls) { b.ball.rotation.y = t / 1400 % 6.2832; b.dots.rotation.y = -(t / 5200 % 6.2832); b.dots.material.opacity = on ? .85 : .45; } for (const {m, i} of searches) { m.rotation.set(-1.15 + Math.sin(t / 2600 + i * 1.7) * .3, Math.sin(t / 3700 + i * 2.3) * .7, 0, 'YXZ'); m.material.opacity = on ? .6 : .34; } }
     if (!still && tick !== discoTick) { discoTick = tick; for (let i = 0; i < discoN; i++) disco.setColorAt(i, discoCol.copy(DISCO[(i * 7 + tick) % 5])); disco.instanceColor.needsUpdate = true; } disco.material.opacity = on ? .72 : .5;
-    for (const {m, F, i} of spots) { const [q0, q1, r0, r1] = F.in, w = t / (on ? 2600 : 6500); m.position.x = (q0 + q1) / 2 + Math.sin(w + i * 1.9) * (q1 - q0) * .42; m.position.z = (r0 + r1) / 2 + Math.sin(w * .73 + i * 2.7) * (r1 - r0) * .42; m.material.opacity = on ? .42 : .26; }
+    const w = t / 3000; for (const {m, F, i, home, ray} of spots) { const [q0, q1, r0, r1] = F.in; m.position.x = Math.max(q0 + 2, Math.min(q1 - 2, home.x + Math.sin(w + i * 1.9) * 8.5)); m.position.z = Math.max(r0 + 2, Math.min(r1 - 2, home.z + Math.sin(w * .73 + i * 2.7) * 7)); m.material.opacity = on ? .5 : .28;
+      ray.position.set(home.x, home.y, home.z); ray.lookAt(m.position.x, .02, m.position.z); ray.scale.set(1.5, 1.5, ray.position.distanceTo(m.position)); ray.material.opacity = on ? .42 : .2; }
     if (!still && ms - fallAt > (on ? 110 : 420)) { fallAt = ms; pop(center.x + (Math.random() - .5) * 20, 6.5, center.z + (Math.random() - .5) * 15, on ? 3 : 1, {speed:.6, up:.1}); }
-    if (on && !still) { const beat = Math.floor(t / 960); if (beat !== partyTick) { partyTick = beat; const until = ms + 1500; for (const c of near(center.x, center.z, 16)) if (!dance(c, until) && beat % 2) hop(c); } }
-    const n = Math.floor(t / PARTY_GAP_MS); if (on && n !== partyNo && !embed) { partyNo = n; quote('🥳 派對時刻！大家一起跳 25 秒'); }
+    if (partyOn(t) >= 0 && !still) { const beat = Math.floor(t / 960); if (beat !== partyTick) { partyTick = beat; const until = ms + 1500; for (const c of near(center.x, center.z, 16)) if (!dance(c, until) && beat % 2) hop(c); } }
+    const n = Math.floor(t / PARTY_GAP_MS); if (partyOn(t) >= 0 && n !== partyNo && !embed) { partyNo = n; quote('🥳 派對時刻！大家一起跳 25 秒'); }
   }
   const bulbs_ = bulbs.done();
   K.moveWalkers(now() / 1000, []);
