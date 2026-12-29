@@ -6,7 +6,7 @@ const $ = id => document.getElementById(id);
 const time = at => new Date(at).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hour12:false});
 const nav = `<nav><button data-list="board">本週人氣</button><button data-list="visitors">今日訪客</button></nav>`;
 
-export function initVisits({openPanel, deskScene, claimEnergy, titles, ranked}) {
+export function initVisits({openPanel, onLikes = () => {}, deskScene, claimEnergy, titles, ranked}) {
   let seq = 0;
   // 參觀時記住從哪裡來（大廳排行榜或名單）與要切換的同事順序
   let trip = {from: 'board', order: []};
@@ -55,6 +55,7 @@ export function initVisits({openPanel, deskScene, claimEnergy, titles, ranked}) 
     try {
       const d = await visitOffice(op,to);
       if (d.bonus) claimEnergy();
+      onLikes(d.liked.length);
       if (id !== seq || !$('panel').open) return;
       if (!d.room) trip = {from: tab, order: d[tab].map(v => v.who)};
       show(title,d.room ? room(d) : list(d,tab));

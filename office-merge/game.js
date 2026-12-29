@@ -12,6 +12,7 @@ import { badges, projects, themes, submitProject, decorate } from './office.js?v
 import { ranking } from './home.js?v=12';
 import { furnished, editRoom } from './room.js?v=12';
 import { annual, finishStage, roadmap } from './year.js?v=12';
+import { DAILY_NEED, DAILY_ENERGY, nextDayIn, dailyTasks, countDaily, atLeastDaily, claimDaily } from './daily.js?v=1';
 import { GHOST, face, onFaces } from './chars.js';
 const { me, sync } = cloud;
 
@@ -39,7 +40,7 @@ function load() {
 function save(player = true) {
   if (player) state.savedAt = Date.now();
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
-  if (player) { cloudSave.changed(); queueDex(); }
+  if (player) { cloudSave.changed(); queueDex(); noticeDaily(); }
   if (!state.gold || state.gold.shown !== state.coins) queueWallet();
 }
 
@@ -136,6 +137,7 @@ function adopt(data) {
   [...flights.keys()].forEach(land);
   if ($('panel').querySelector('.recipes, #office, #decorator')) $('panel').close();
   state = next; sel = null;
+  applySocial(); markDaily();
   G.refill(state);
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
   render();
@@ -220,6 +222,7 @@ function render() {
   $('level').textContent = lv.level;
   $('xp').style.width = lv.have / lv.need * 100 + '%';
   renderEnergy();
+  renderDaily();
   renderDesk();
   const gift = state.gifts[0];
   $('bGift').hidden = !gift;
@@ -375,6 +378,7 @@ function tick() {
   G.refill(state);
   if (state.energy !== before) save(false);
   renderEnergy();
+  renderDaily();
   renderCooling();
 }
 setInterval(tick, 1000);
@@ -428,6 +432,7 @@ async function exchangeBox() {
     try {
       await cloud.energy('buy', { requestId });
       store(BUY_KEY, '');
+      countDaily(state, 'buy'); save(); renderDaily();
       await claimEnergy();
       if ($('panel').open) energyPanel();
     } catch (e) {
@@ -461,9 +466,74 @@ function coinBox() {
   button.addEventListener('click', () => {
     if (!armed) { armed = true; button.textContent = `再按一次確認扣 ${G.COIN_PRICE} 遊戲幣`; button.classList.add('armed'); return; }
     if (!G.buyEnergy(state)) return;
+    countDaily(state, 'buy');
     save(); render(); audio.play('coin'); toast(`能量 +${G.COIN_ENERGY}`); energyPanel();
   });
 }
+
+/* ---------- 每日任務（規則在 daily.js） ---------- */
+// 按讚、送券的次數以後端為準：先記在這裡，換成雲端存檔後再補回去
+const socialToday = {};   // 代號 → { n, day }
+const taipei = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+function applySocial() {
+  let changed = false;
+  for (const [id, v] of Object.entries(socialToday)) if (v.day === taipei()) changed = atLeastDaily(state, id, v.n) || changed;
+  return changed;
+}
+function social(id, n) {
+  socialToday[id] = { n, day: taipei() };
+  if (ready && applySocial()) { save(); renderDaily(); }
+}
+cloud.onTicket(() => social('ticket', cloud.ticket.sentTo?.length || 0));
+
+let dailySeen = null;   // 上次看到的完成數，多了就提示
+function markDaily() { const { count } = dailyTasks(state); dailySeen = { day: state.daily.day, count }; }
+function noticeDaily() {
+  const { count, got } = dailyTasks(state);
+  const more = count > (dailySeen?.day === state.daily.day ? dailySeen.count : 0);
+  markDaily();
+  if (!more || got) return;
+  setTimeout(() => toast(count >= DAILY_NEED ? `每日任務達標！點「每日」領 ${DAILY_ENERGY} 能量` : `每日任務完成 ${count} / ${DAILY_NEED}`), 1900);   // 等訂單的提示先播完
+}
+function renderDaily() {
+  const d = dailyTasks(state);
+  const text = d.got ? '✓' : d.ready ? '領獎' : `${d.count}/${DAILY_NEED}`;
+  for (const id of ['bDaily', 'bHomeDaily']) {
+    const b = $(id), label = b.querySelector('b');
+    if (label.textContent !== text) label.textContent = text;
+    b.classList.toggle('ready', d.ready);
+    b.classList.toggle('got', d.got);
+  }
+}
+const taskIcon = icon => icon === 'zap' ? '<i class="zap"></i>' : icon === 'heart' ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C5 15.5 2.5 12 2.5 8.3A5.2 5.2 0 0 1 12 5.4a5.2 5.2 0 0 1 9.5 2.9C21.5 12 19 15.5 12 21Z"/></svg>' : `<img src="${icon}" alt="">`;
+function dailyPanel() {
+  const d = dailyTasks(state), left = Math.ceil(nextDayIn(Date.now()) / 60000);
+  openPanel('每日任務', `<div id="daily">
+    <div class="daily-prize${d.ready ? ' ready' : ''}"><i class="zap"></i><div><b>能量 +${DAILY_ENERGY}</b><small>完成任 ${DAILY_NEED} 個任務就能領</small>
+      <span class="pips">${Array.from({ length: DAILY_NEED }, (_, i) => `<i class="${i < d.count ? 'on' : ''}"></i>`).join('')}</span></div>
+      <button type="button" class="buy" data-daily-claim ${d.ready ? '' : 'disabled'}>${d.got ? '已領取' : d.ready ? '領取' : `${d.count} / ${DAILY_NEED}`}</button></div>
+    <ul>${d.list.map(t => `<li class="${t.done ? 'done' : ''}"><span class="ico">${taskIcon(t.icon)}</span><div><b>${t.name}</b><div class="bar"><s style="width:${t.have / t.goal * 100}%"></s><span>${t.have} / ${t.goal}</span></div></div>
+      ${t.done ? '<em>✓ 完成</em>' : `<button type="button" data-daily-go="${t.go}">前往</button>`}</li>`).join('')}</ul>
+    <p class="hint">每天 00:00 換新，還剩 ${Math.floor(left / 60)} 小時 ${left % 60} 分，獎品當天要領。${cloud.canUseEnergy() ? '' : '<br>按讚和送券要先登入網站。'}</p></div>`);
+  $('panel').scrollTop = 0;
+}
+$('bDaily').addEventListener('click', dailyPanel);
+$('bHomeDaily').addEventListener('click', dailyPanel);
+$('panelBody').addEventListener('click', e => {
+  if (e.target.closest('[data-daily-claim]')) {
+    const got = claimDaily(state);
+    if (!got) { dailyPanel(); return; }
+    save(); render(); cloudSave.flush(); $('panel').close();
+    celebrate({ kind: 'level', medal: DAILY_NEED, title: '任務達成！', text: '每日任務獎品入袋', extra: `<div class="prize"><span title="能量"><i class="zap"></i>+${got}</span></div>`, button: '太好了' });
+    return;
+  }
+  const go = e.target.closest('[data-daily-go]')?.dataset.dailyGo;
+  if (!go) return;
+  $('panel').close();
+  if (go === 'energy') { energyPanel(); return; }
+  if (go === 'home') { openHome(state); return; }
+  if ($('home').open && !$('bStart').disabled) $('home').close();
+});
 
 /* ---------- 解除冷卻：遊戲幣或平台幣 ---------- */
 const COOL_KEY = `officeMergeCool:${me}`;
@@ -683,6 +753,7 @@ function dropPiece(from, to) {
     if (res) {
       sel = { a: to.a, i: to.i };
       if (res.type === 'merge') {
+        countDaily(state, 'merge');
         audio.play('merge', res.item.lv);
         fx[to.i] = 'pop';
         res.opened.forEach(j => { fx[j] = state.cells[j] ? 'pop-in' : 'open'; });
@@ -721,7 +792,7 @@ function tap(p) {
     if (res.cooling) { audio.play('no'); toast(`${G.LINES[o.line].gen}冷卻中，${clock(res.cooling)} 後可以再點`); }
     else if (res.tired) { audio.play('no'); toast(mult > 1 ? `×${mult} 要 ${mult} 點能量` : `能量用完了！${clock(G.nextEnergyIn(state))} 後回 1 點`); if (mult === 1) energyPanel(); }
     else if (res.full) { audio.play('no'); toast('棋盤滿了！合成或賣掉一些物品'); }
-    else { born = res.at; audio.play('pop'); save(); }
+    else { born = res.at; countDaily(state, 'spend', res.mult); audio.play('pop'); save(); }
   }
   render();
   if (born !== null) { popOut(p.i, born); navigator.vibrate?.(8); tutorialEvent('spawn'); }
@@ -779,6 +850,8 @@ $('orders').addEventListener('click', e => {
     const res = G.deliver(state, +go.dataset.order);
     if (res?.blocked) { audio.play('no'); toast(res.blocked === 'space' ? '棋盤要空出一格放新的產生器' : `再完成 ${res.left} 張一般訂單才能交`); return; }
     if (res) {
+      countDaily(state, 'order');
+      if (res.order.rush) countDaily(state, 'rush');
       sel = null; save(); render(); audio.play('coin'); sync(state);
       const c = res.cleared;
       if (!res.cleared?.chapter) toast(`${res.order.who}：謝啦！+${res.order.reward} 遊戲幣・+${res.xp} 經驗${res.boosted ? `・${res.boosted} 台加速！` : ''}`);
@@ -831,8 +904,8 @@ function chainPanel(line, lv, fromBoard = false) {
 }
 
 /* ---------- 圖鑑與說明 ---------- */
-import { initVisits } from './visits.js?v=13';
-initVisits({openPanel,deskScene,claimEnergy,titles:()=>badges(state),ranked:()=>ranking(state).ranked.filter(p=>p.rank).map(p=>p.name)});
+import { initVisits } from './visits.js?v=14';
+initVisits({openPanel,onLikes:n=>social('like',n),deskScene,claimEnergy,titles:()=>badges(state),ranked:()=>ranking(state).ranked.filter(p=>p.rank).map(p=>p.name)});
 function deskScene(room = null, owner = me || GHOST) {
   const d = room || state.desk || {}, titles = badges(state);
   const title = (room || titles[d.title]?.[2]) ? titles[d.title][0] : titles.filter(t => t[2]).at(-1)[0];
@@ -1080,6 +1153,7 @@ $('bHelp').addEventListener('click', () => {
     <h3>產生器升級</h3>兩台同款同級拖在一起升一級（最高 ${G.GEN_MAX} 級）：可點次數更多、更常掉高階物品，次數和冷卻也會重算。部分關卡過關會再送一台。點選冷卻中的產生器，按「解除冷卻」可花 ${G.COOL_PRICE} 遊戲幣或平台幣立刻解除。
     <h3>產生器的標記</h3>右下星星＝圖鑑等級（集碎片升級）。機台等級點選產生器看下方說明，兩台同級可合成升級。
     <h3>鍵盤操作</h3>Tab 進入棋盤，方向鍵移動，Enter 點選，空白鍵把選取物移到目前格子或合成，Esc 取消選取。<h3>合成機</h3>每條圖鑑都有一台專屬合成機，第 ${G.MACHINES.map(([, no]) => no).join('、')} 關過關後陸續送你（${G.MACHINES.map(([k]) => G.machineName(k)).join('、')}）。拖材料到合成機或點任務道具，確認用料再製作。機內補料會登錄圖鑑，不開紙箱。交一般訂單可讓製作中的本關道具各省原工時 10%。任務圖示的「合、製、取」代表材料齊全、製作中、可取出。每台可以做 4 種。任務要的物品和材料會掛紫色「任務」標籤。第 ${G.CRAFT_FROM} 關起，過關任務會要合成道具：前期隔一關要 1 個，第 30 關起每關都要，第 60 關起每關要 2 個不同合成機的道具，越後面要越高級的。
+    <h3>每日任務</h3>每天 5 個任務，完成任 ${DAILY_NEED} 個就能領 ${DAILY_ENERGY} 點能量；台北時間 00:00 換新，獎品當天要領。
     <h3>能量</h3>上限 100 點，點一次產生器花 1 點，每分鐘回 1 點。
     <h3>操作</h3>點產生器拿物品。<br>把兩個一樣的拖在一起，合成高一級。<br>在紙箱旁邊合成，紙箱就會打開。<br>紙箱裡藏著第二台產生器，合成後更容易掉高級物品。<br>訂單湊齊後按「交付」。用不到的可以點選後賣掉，或放到左下暫存格。
     <h3>存檔</h3>登入後每一步都會存到雲端，換手機或電腦登入同一帳號就能接著玩。<br>目前：${SAVE_TEXT[cloudSave.status]}
@@ -1087,7 +1161,8 @@ $('bHelp').addEventListener('click', () => {
   $('bTutorial').addEventListener('click', () => { $('panel').close(); beginTutorial(); });
   $('bReset').addEventListener('click', () => {
     if (!confirm('確定重新開始？目前進度會清掉。')) return;
-    stopTutorial(); state = G.newGame(); sel = null; save(); render(); $('panel').close(); enterBoard();
+    stopTutorial(); const { daily } = state; state = G.newGame(); state.daily = daily;   // 重玩不能再領一次每日獎品
+    sel = null; save(); render(); $('panel').close(); enterBoard();
   });
 });
 
@@ -1142,6 +1217,7 @@ $('banner').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key ==
 
 $('coinIcon').src = art('coin');
 G.refill(state);
+markDaily();
 save(false);
 render();
 openHome(state);
@@ -1153,4 +1229,6 @@ cloudSave.load().finally(() => {
   setSaveState(SAVE_TEXT[cloudSave.status], false);
   claimEnergy();
   syncWallet();
+  applySocial();
+  if (cloud.canUseEnergy()) cloud.visitOffice('status').then(d => social('like', d.liked.length)).catch(() => {});
 });

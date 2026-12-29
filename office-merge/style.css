@@ -513,3 +513,35 @@ body:not([data-room="0"]) #board{border-color:var(--wall);box-shadow:0 0 0 3px v
 #visits .shelf,#visits .medals{display:flex;justify-content:center;flex-wrap:wrap;gap:5px;background:#fff;padding:8px;border-radius:14px}
 .shelf img{width:42px;height:42px;object-fit:contain}
 .medals span{background:#ffefbf;border-radius:16px;padding:2px 8px;color:#804218}
+/* 每日任務 */
+.menu.daily{background:linear-gradient(#ffc65c,#ff8f1f);box-shadow:0 3px 0 #b35c00;text-shadow:0 1px 0 #a85600;gap:4px;padding:0 4px 0 8px}
+.menu.daily b{min-width:26px;padding:0 5px;border-radius:99px;background:#fff6e2;color:#a0451a;font-size:12px;line-height:18px;text-shadow:none}
+.menu.daily.ready{animation:glow 1s ease-in-out infinite}
+.menu.daily.ready b{background:#e8413c;color:#fff}
+.menu.daily.got{background:linear-gradient(#8fdc86,#3aa84a);box-shadow:0 3px 0 #23702f;text-shadow:0 1px 0 #23702f}
+.menu.daily:active{box-shadow:0 1px 0 #b35c00}
+.daily-prize{display:flex;align-items:center;gap:10px;padding:12px;border-radius:18px;border:3px solid #fff;background:linear-gradient(#ffe89a,#ffc954);box-shadow:0 4px 0 #cf8a1e;color:#7a4524}
+.daily-prize>div{flex:1;min-width:0}
+.daily-prize>div>b{display:block;font-size:20px;line-height:1.2}
+.daily-prize small{display:block;font-size:12px}
+.daily-prize .buy{flex:none;padding:8px 14px}
+.daily-prize .buy:disabled{color:#5d4a36;background:#f6e9cd;text-shadow:none}
+.pips{display:flex;gap:5px;margin-top:6px}
+.pips i{width:26px;height:10px;border-radius:9px;background:#fff8;border:2px solid #fff}
+.pips i.on{background:#35b14a}
+#daily ul{list-style:none;margin:14px 0 10px;padding:0;display:grid;gap:8px}
+#daily li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:16px;border:2px solid #ecc88e;background:#fff}
+#daily li>div{flex:1;min-width:0;font-size:14px}
+#daily li.done{background:#e5f8dc;border-color:#6bad50}
+#daily li em{flex:none;font-style:normal;font-size:13px;color:#23702f}
+#daily li button{flex:none;min-height:36px;padding:0 12px;border-radius:99px;border:2px solid #fff;background:linear-gradient(#69cbff,#2284e0);box-shadow:0 3px 0 #17609f;color:#fff;font-size:13px}
+#daily .ico{flex:none;display:grid;place-items:center;width:38px;height:38px}
+#daily .ico img{width:38px;height:38px;object-fit:contain}
+#daily .ico svg{width:32px;height:32px;fill:#ff5d7d;stroke:#b52a4b;stroke-width:1.6;stroke-linejoin:round}
+#daily .bar{position:relative;height:17px;margin-top:4px;border-radius:99px;background:#eadbbd;overflow:hidden}
+#daily .bar s{display:block;height:100%;background:linear-gradient(#7eea6b,#35b14a)}
+#daily .bar span{position:absolute;inset:0;font-size:11px;line-height:17px;text-align:center;color:#5a3216}
+.daily-prize>.zap{background:linear-gradient(#fff,#fff27a);filter:drop-shadow(0 2px 0 #a85f0a)}
+/* 視窗矮時棋盤列跟著變窄：電腦也收起「主選單」文字，留位置給關卡名稱 */
+@media(max-height:900px){#bMenu span{display:none}.stagebar .menu{padding:0 6px}.track span{font-size:12px;letter-spacing:0;white-space:nowrap}}
+@media(max-width:540px),(max-height:900px){.stagebar .menu.daily{position:relative;padding:0 7px}.stagebar .menu.daily b{position:absolute;right:-5px;top:-11px;min-width:0;padding:0 4px;border:1px solid #ffb84d;font-size:10px;line-height:13px}}
