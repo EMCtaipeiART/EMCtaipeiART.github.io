@@ -1,7 +1,7 @@
 // 紅包雨的畫面：背景分層視差、燈籠、煙火、拖光、紅包塔、粒子。規則都在 logic.js。
-import { create, W, bonusOf } from './logic.js?v=7';
-import { image } from './who.js?v=7';
-import { play } from './sound.js?v=7';
+import { create, W, bonusOf } from './logic.js?v=8';
+import { image } from './who.js?v=8';
+import { play } from './sound.js?v=8';
 const ART = {}, FILES = ['far', 'near', 'lantern', 'bowl', 'red1', 'red2', 'red3', 'gold', 'boss', 'cracker', 'paper', 'bill', 'coin', 'c1', 'c2', 'c3', 'c4', 's1', 's2', 's3', 's4', 's5', 's6'];
 export const loadArt = onStep => { let n = 0; return Promise.all(FILES.map(async f => { ART[f] = await image(`./art/${f}.webp?v=1`); onStep?.(++n / FILES.length); })); };
 const SIZE = { red: 43, gold: 47, boss: 48, cracker: 54, paper: 48, bill: 40, coin: 34, charm: 47 };

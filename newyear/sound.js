@@ -46,6 +46,10 @@ function roar(d = .9, v = .3) {
 export function play(k, n = 0) {
   if (!on) return; unlock(); if (!ac || ac.state === 'closed') return;
   ({
+    // 麻將：牌敲牌的脆響、碰牌、洗牌
+    tile: () => { noise(.035, .3, 3300, 0, 1.6); noise(.05, .2, 1500, .012, 1.2); pluck(hz(Math.min(10, n)) * 2, .05, .01, .16); }, thud: () => { noise(.05, .16, 480, 0, .9); },
+    pong: () => { for (let i = 0; i < 3; i++) noise(.03, .3, 2600 + i * 500, i * .028, 1.6); [0, 2, 4].forEach((j, i) => pluck(hz(Math.min(10, j + n)), .17, .03 + i * .045, .6)); drum(.3, .02, 160); },
+    shuffle: () => { for (let i = 0; i < 22; i++) noise(.03 + Math.random() * .03, .08 + Math.random() * .16, 1700 + Math.random() * 2400, i * .034 + Math.random() * .03, 1.5); },
     roar: () => roar(), growl: () => roar(.5, .17), whoosh: () => noise(.3, .28, 900, 0, .7), toss: () => { noise(.12, .1, 2200, 0, .8); pluck(hz(n % 11), .07, 0, .2); }, ready: () => { gong(.26); pluck(hz(7), .15, .1); pluck(hz(10), .15, .2, .8); },
     pop: () => { for (let i = 0; i < 3; i++) noise(.05, .26, 1300 + Math.random() * 1800, i * .035, .8); }, boom: () => { drum(.75, 0, 120); noise(.3, .34, 500, 0, .5); noise(.12, .25, 2400, .03, .7); },
     baa: () => baa(n || 1), land: () => { drum(.34, 0, 170); noise(.09, .1, 600, 0, .7); }, wind: () => { noise(.9, .3, 700, 0, 1.4); noise(.7, .2, 1300, .15, 2); },

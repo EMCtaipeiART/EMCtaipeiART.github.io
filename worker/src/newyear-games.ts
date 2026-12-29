@@ -2,6 +2,7 @@
 import { BEAST_BOARD_KEY, beastDue, beastPool, beastRows, beastRunsKey, closeBeast, type BeastBoard } from './newyear-beast';
 import { closeGrab, DISH_BOARD_KEY, DISH_LIMITS, dishRunsKey, GRAB_BOARD_KEY, grabRows, grabRunsKey, type GrabBoard } from './newyear-grab';
 import { closeRain, RAIN_BOARD_KEY, rainRows, rainRunsKey, type RainBoard, type RainRun } from './newyear-rain';
+import { closeTile, TILE_BOARD_KEY, tileRows, tileRunsKey, type TileBoard } from './newyear-tile';
 import { closeSheep, SHEEP_BOARD_KEY, sheepRows, sheepRunsKey, type SheepBoard } from './newyear-sheep';
 
 export type NewyearBoard = Record<string, { lastRun: string }>;
@@ -17,6 +18,7 @@ export const NEWYEAR_GAMES: Record<string, Game> = {
   newyearSheep: { gold: 'sheep', boardKey: SHEEP_BOARD_KEY, runsKey: sheepRunsKey, close: (b, h, r, p, n) => closeSheep((b as SheepBoard)[h], r, p, n), rows: (b, hid, n) => sheepRows(b as SheepBoard, hid, n) },
   newyearGrab: { gold: 'grab', boardKey: GRAB_BOARD_KEY, runsKey: grabRunsKey, close: (b, h, r, p, n) => closeGrab((b as GrabBoard)[h], r, p, n), rows: (b, hid, n) => grabRows(b as GrabBoard, hid, n) },
   newyearDish: { gold: 'dish', boardKey: DISH_BOARD_KEY, runsKey: dishRunsKey, close: (b, h, r, p, n) => closeGrab((b as GrabBoard)[h], r, p, n, DISH_LIMITS), rows: (b, hid, n) => grabRows(b as GrabBoard, hid, n) },
+  newyearTile: { gold: 'tile', boardKey: TILE_BOARD_KEY, runsKey: tileRunsKey, close: (b, h, r, p, n) => closeTile((b as TileBoard)[h], r, p, n), rows: (b, hid, n) => tileRows(b as TileBoard, hid, n) },
   newyearBeast: {
     gold: 'beast', boardKey: BEAST_BOARD_KEY, runsKey: beastRunsKey, close: (b, h, r, p, n) => closeBeast((b as BeastBoard)[h], r, p, n), rows: (b, hid, n) => beastRows(b as BeastBoard, hid, n),
     extra: (b, h, n) => ({ beast: beastPool(b as BeastBoard, n), due: beastDue(b as BeastBoard, h, n) })

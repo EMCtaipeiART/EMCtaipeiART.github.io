@@ -1,21 +1,23 @@
-// 年貨大街大廳＋各遊戲的說明、開場、暫停、結算、排行。紅包雨在 logic.js／rain.js，羊羊疊疊樂在 sheep-logic.js／sheep.js，年獸來襲在 beast-logic.js／beast.js，搶紅包在 grab-logic.js／grab.js，年夜飯搶菜在 dish-logic.js／dish.js（兩款連線共用 room.js 和下面的房間流程）。
-import { GHOST, whoAmI, loadAtlas, portrait, faces, ghostFace } from './who.js?v=7';
-import { start, loadArt } from './rain.js?v=7';
-import { startSheep, loadSheep } from './sheep.js?v=7';
-import { startBeast, loadBeast } from './beast.js?v=7';
-import { startGrab, loadGrab } from './grab.js?v=7';
-import { startDish, loadDish } from './dish.js?v=7';
-import { dishWord, rankOf as rankDish } from './dish-logic.js?v=7';
-import { grabWord, rankOf, SEATS } from './grab-logic.js?v=7';
-import * as room from './room.js?v=7';
-import { beastWord } from './beast-logic.js?v=7';
-import { wordOf } from './sheep-logic.js?v=7';
-import { call, token, now, cloud, mine, ranked, placeOf, BOARDS } from './cloud.js?v=7';
-import { ASK } from './logic.js?v=7';
-import { play, unlock, toggle, isOn } from './sound.js?v=7';
+// 年貨大街大廳＋各遊戲的說明、開場、暫停、結算、排行。紅包雨在 logic.js／rain.js，羊羊疊疊樂在 sheep-logic.js／sheep.js，年獸來襲在 beast-logic.js／beast.js，搶紅包在 grab-logic.js／grab.js，年夜飯搶菜在 dish-logic.js／dish.js（兩款連線共用 room.js 和下面的房間流程），麻將消消樂在 tile-logic.js／tiles.js。
+import { GHOST, whoAmI, loadAtlas, portrait, faces, ghostFace } from './who.js?v=8';
+import { start, loadArt } from './rain.js?v=8';
+import { startSheep, loadSheep } from './sheep.js?v=8';
+import { startBeast, loadBeast } from './beast.js?v=8';
+import { startGrab, loadGrab } from './grab.js?v=8';
+import { startDish, loadDish } from './dish.js?v=8';
+import { startTiles, loadTiles } from './tiles.js?v=8';
+import { clockOf, daily, FINE, tilePoints, TILES, tileWord } from './tile-logic.js?v=8';
+import { dishWord, rankOf as rankDish } from './dish-logic.js?v=8';
+import { grabWord, rankOf, SEATS } from './grab-logic.js?v=8';
+import * as room from './room.js?v=8';
+import { beastWord } from './beast-logic.js?v=8';
+import { wordOf } from './sheep-logic.js?v=8';
+import { call, token, now, cloud, mine, ranked, placeOf, BOARDS } from './cloud.js?v=8';
+import { ASK } from './logic.js?v=8';
+import { play, unlock, toggle, isOn } from './sound.js?v=8';
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), debug = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const me = whoAmI(), fmt = n => Number(n).toLocaleString('en-US'), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-let game = 'rain'; const guestBest = { rain: 0, sheep: 0, beast: 0, grab: 0, dish: 0 }, NAMES = { rain: '紅包雨', sheep: '羊羊疊疊樂', beast: '年獸來襲', grab: '搶紅包', dish: '年夜飯搶菜' };                                             // 沒登入：只在這次開著的時候記得
+let game = 'rain'; const guestBest = { rain: 0, sheep: 0, beast: 0, grab: 0, dish: 0 }, NAMES = { rain: '紅包雨', sheep: '羊羊疊疊樂', beast: '年獸來襲', grab: '搶紅包', dish: '年夜飯搶菜', tile: '麻將消消樂' };                         // 沒登入：只在這次開著的時候記得
 const myBest = (k = game) => mine(k)?.best || guestBest[k];
 let atlas = null, run = null, toastT;
 $('meName').textContent = me;
@@ -126,6 +128,38 @@ async function beginSheep() {
   }, { fast: debug && q.has('fast') });
   if (debug) window.SHEEP = run;
 }
+/* ───── 麻將消消樂：每天一副全公司同題，比誰最快 ───── */
+const tenth = s => clockOf(s / 10), dayNow = () => new Date(now() + 8 * 3600e3).toISOString().slice(0, 10); let dealtDay = '', dealt = null, free = false; const guestTile = { day: '', best: 0 };
+const myToday = () => { const r = mine('tile'); return r ? r.day : guestTile.day === dayNow() ? guestTile.best : 0; };
+function todayHtml() { const first = ranked('tile', 'day').filter(r => r.day)[0], own = myToday(); return first ? `今天最快 <b>${esc(first.name)} ${tenth(first.day)}</b>${own && first.name !== cloud.me ? `　我 <b>${tenth(own)}</b>` : ''}` : own ? `我今天最快 <b>${tenth(own)}</b>` : '今天還沒有人胡牌，第一名等你'; }
+function introTile() {
+  game = 'tile'; play('tap'); const s = n => `<img src="art/tile/${n}.webp?v=1" alt="">`; loadTiles().catch(() => {});
+  show(`<img class="head tile" src="art/logo-tile.webp?v=1" alt="麻將消消樂"><p class="today" id="today">${todayHtml()}</p><ul class="how tile-how">
+  <li><span>${s('icon')}${s('icon')}${s('icon')}</span><div><b>點牌</b>收進下面的牌架<br>湊到<b>三張一樣</b>就碰掉</div></li>
+  <li><span class="dim">${s('icon')}</span><div>暗的牌<b>被壓住</b>，先拿上面的<br>牌架<b>滿 7 張</b>就相公了</div></li>
+  <li><span>${s('undo')}${s('out')}${s('mix')}</span><div>退回、移出三張、洗牌各一次<br>每用一次<b>加 10 秒</b></div></li>
+  <li><span>${s('ama')}</span><div>每天一副，<b>全公司同一副牌</b><br>可以重打，算最快的一次</div></li></ul>
+  <button class="btn red" data-act="start"><span>打今天這副</span></button><div class="row"><button class="btn gold" data-act="free"><span>練習一副</span></button><button class="btn gold" data-act="rank"><span>排行榜</span></button></div><p class="best"><button type="button" class="link" data-act="close">回大街</button></p>`);
+  call('tile', 'board').then(() => { if ($('today')) $('today').innerHTML = todayHtml(); });
+}
+async function beginTile(practice) {
+  if (!await prepare('tile', async () => { await loadTiles(); await new Promise(r => setTimeout(r, 40)); if (!practice && dealtDay !== dayNow()) { const d = dayNow(); dealt = daily(d); dealtDay = d; } }, '洗牌中…')) return;
+  free = practice; const day = dealtDay, hand = practice ? daily('練習' + Math.random()) : dealt; runId = !practice && token() ? call('tile', 'start') : null;
+  hide(); unlock(); run?.stop(); $('hall').hidden = true; const G = $('game'); G.hidden = false; G.className = 'tile'; $('ask').hidden = true; asking = null; document.querySelector('.clock').classList.remove('hurry');
+  const tools = $('tools'), bs = [...tools.children]; tools.className = ''; $('time').textContent = '0:00'; $('score').textContent = `剩 ${hand.tiles.length}`; let sec = 0, left = hand.tiles.length; const first = ranked('tile', 'day').filter(r => r.day)[0];
+  run = startTiles($('cv'), atlas, hand, {
+    room: () => ({ top: document.querySelector('.clock').getBoundingClientRect().bottom + 14, foot: tools.getBoundingClientRect().top - 9 }), stuck: on => tools.classList.toggle('sos', on), over: g => resultTile(g, day, practice),
+    frame: g => { const n = Math.floor(g.t); if (n !== sec) { sec = n; $('time').textContent = `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; } if (g.left !== left) { left = g.left; const s = $('score'); s.textContent = `剩 ${left}`; s.classList.remove('up'); void s.offsetWidth; s.classList.add('up'); } for (const b of bs) b.classList.toggle('no', !g.can(b.dataset.tool)); },
+  }, { goal: practice ? '練習，不列入排行' : first ? `今天最快 ${first.name} ${tenth(first.day)}` : '', fast: debug && q.has('fast') });
+  if (debug) window.TILE = run;
+}
+function resultTile(g, day, practice) {
+  if ($('game').hidden) return; const time = Math.max(1, Math.round(g.t * 10)), old = myToday(), rec = !practice && g.won && (!old || time < old), turn = run; if (rec && !token()) Object.assign(guestTile, { day, best: time });
+  show(`<img class="head tile" src="art/logo-tile.webp?v=1" alt=""><p class="best word">${g.won ? '胡了！' + tileWord(g.t) : g.left <= 15 ? '差一點點就胡了' : '相公了，換個順序再試'}</p><div class="total">${g.won ? `<span>${tenth(time)}</span>` : `<small>剩</small> <span>${g.left}</span><small>張</small>`}</div>${rec ? '<span class="new">今天自己最快</span>' : `<p class="best">${practice ? '練習，不列入排行' : old ? `今天自己最快 ${tenth(old)}` : '今天這副還沒胡過'}</p>`}
+  <div class="stats"><div><b>${(TILES - g.left) / 3}</b>碰了幾組</div><div><b>${g.best}</b>最長連碰</div><div><b>${g.fines ? `+${g.fines * FINE}` : 0}</b>道具加秒</div></div><div class="cloud" id="cloud"></div>
+  <button class="btn red" data-act="again"><span>${practice ? '再練一副' : g.won ? '再打快一點' : '再試一次'}</span></button><div class="row"><button class="btn gold" data-act="rank"><span>排行榜</span></button><button class="btn gold" data-act="hall"><span>回大街</span></button></div>`);
+  if (!practice) upload('tile', { score: tilePoints(g.won, time, g.left), time, left: g.left, tools: g.fines, combo: g.best, day }, turn, runId);
+}
 /* ───── 搶紅包、年夜飯搶菜共用：快速配對／開房間／輸入房號／和電腦打 ───── */
 const PARTY = {
   grab: { tag: 'G', load: () => loadGrab(), start: (...x) => startGrab(...x), rank: rankOf, word: grabWord, intro: () => introGrab(), sec: 90, name: '搶紅包', go: '開搶', again: '再搶', did: p => `搶到 ${p.steal} 個`, n: p => p.steal, icon: 'red1', cd: p => p.cd / 1.5, hot: 'GRAB', call: '來搶紅包！' },
@@ -204,7 +238,7 @@ function back2room() {
   if (link.host) { seatsNow = seatsNow.map(s => ({ ...s, here: s.id === 0 || s.here })); link.send({ t: 'open' }); wantStart = link.public ? performance.now() + 15000 : 0; roster(); } else link.send({ t: 'hi', n: me });
   roomView();
 }
-const again = () => lastWay === 'solo' ? solo() : link ? back2room() : lastWay === 'quick' ? enter(() => room.quick(party().tag), 'quick') : partyIntro();
+const again = () => game === 'tile' ? beginTile(free) : lastWay === 'solo' ? solo() : link ? back2room() : lastWay === 'quick' ? enter(() => room.quick(party().tag), 'quick') : partyIntro();
 async function beginParty(seats) {
   const kind = game, K = party(), net = link, mineAt = seats.findIndex(s => net ? s.id === net.id : s.id === 0); if (mineAt < 0) return; clearInterval(waitT); waitT = 0;
   if (opening) return; opening = true; let queue = [], cut = false; if (net) { net.on = m => queue.push(m); net.lost = () => { cut = true; }; }
@@ -239,7 +273,7 @@ async function resultParty(g, seats, at, humans) {
   upload(kind, { score: p.score, steal: K.n(p), place, humans }, turn, runId); countUp(p.score);
 }
 function begin() {
-  if (PARTY[game]) return again();
+  if (game === 'tile') return beginTile(free); if (PARTY[game]) return again();
   if (game === 'sheep') return beginSheep(); if (game === 'beast') return beginBeast();
   runId = token() ? call('rain', 'start') : null;                        // 不等回應，遊戲先開始
   hide(); unlock(); run?.stop(); $('hall').hidden = true; const G = $('game'); G.hidden = false; G.className = ''; $('ask').hidden = true;
@@ -264,7 +298,7 @@ function ask(o) {
 }
 function pause() { if (!run || run.paused || run.g.over || !$('shade').hidden) return;
   if (PARTY[game] && run.online) { if (document.hidden) run.detach(); else { show('<h2>還在搶</h2><p class="best">連線對戰不能暫停，離開後由電腦接手</p><button class="btn red" data-act="close"><span>繼續搶</span></button><button class="btn gold" data-act="hall"><span>離開</span></button>'); return; } }
-  run.pause(true); show('<h2>休息一下</h2><p class="best">' + (game === 'sheep' ? `目前 ${run.g.stack.length} 層` : `剩 ${Math.ceil(run.g.t)} 秒`) + '</p><button class="btn red" data-act="resume"><span>繼續</span></button><div class="row"><button class="btn gold" data-act="start"><span>重新開始</span></button><button class="btn gold" data-act="hall"><span>回大街</span></button></div>'); }
+  run.pause(true); show('<h2>休息一下</h2><p class="best">' + (game === 'tile' ? `${clockOf(run.g.t)}，剩 ${run.g.left} 張<br>休息時牌會先蓋起來` : game === 'sheep' ? `目前 ${run.g.stack.length} 層` : `剩 ${Math.ceil(run.g.t)} 秒`) + '</p><button class="btn red" data-act="resume"><span>繼續</span></button><div class="row"><button class="btn gold" data-act="start"><span>重新開始</span></button><button class="btn gold" data-act="hall"><span>回大街</span></button></div>'); }
 function result(r) {
   if ($('game').hidden) return; const old = myBest(), rec = r.score > old, turn = run; if (!token()) guestBest.rain = Math.max(old, r.score);
   const word = r.score >= 6000 ? '財神都要跟你借' : r.score >= 4000 ? '今年荷包滿滿' : r.score >= 2000 ? '年終有著落了' : '再多接幾個就有感覺了';
@@ -301,8 +335,8 @@ async function upload(kind, data, turn, pending) {
     put('<p>紀錄上傳中…</p>');
     const j = await call(kind, 'save', { runId: s.runId, ...data });
     if (!j.ok) { put(`<p>${esc(j.error || '紀錄沒有送出')}</p>${j.offline ? '<button type="button" class="again">重新送出</button>' : ''}`); const b = box.querySelector('.again'); if (b) b.onclick = send; return; }
-    const beast = kind === 'beast', w = placeOf(kind, beast ? 'total' : 'week'), n = j.noon ? placeOf(kind, 'noon') : 0, g = j.gold; nextTab = n ? 'noon' : BOARDS[kind][0][0]; if (kind === 'beast') { beastSpot(); if (box.isConnected) $('pool').innerHTML = poolHtml(); }
-    put(`<p class="place">${n ? `今日中午場第 <b>${n}</b> 名・` : ''}${w ? `${beast ? '累計功勞' : '本週'}第 <b>${w}</b> 名` : '已列入紀錄'}</p>${g ? `<p class="coin">${a('coin')}${g.awarded > 0 ? `遊戲幣 +${fmt(g.awarded)}，目前 ${fmt(g.balance)}` : g.today >= g.cap ? `今天的遊戲幣已領滿 ${fmt(g.cap)}` : `遊戲幣目前 ${fmt(g.balance)}`}</p>` : ''}`);
+    const beast = kind === 'beast', tile = kind === 'tile', w = placeOf(kind, beast ? 'total' : tile ? 'day' : 'week'), n = j.noon ? placeOf(kind, 'noon') : 0, g = j.gold; nextTab = n ? 'noon' : BOARDS[kind][0][0]; if (kind === 'beast') { beastSpot(); if (box.isConnected) $('pool').innerHTML = poolHtml(); }
+    put(`<p class="place">${n ? `今日中午場第 <b>${n}</b> 名・` : ''}${w ? `${beast ? '累計功勞' : tile ? '今天' : '本週'}第 <b>${w}</b> 名` : '已列入紀錄'}</p>${g ? `<p class="coin">${a('coin')}${g.awarded > 0 ? `遊戲幣 +${fmt(g.awarded)}，目前 ${fmt(g.balance)}` : g.today >= g.cap ? `今天的遊戲幣已領滿 ${fmt(g.cap)}` : `遊戲幣目前 ${fmt(g.balance)}`}</p>` : ''}`);
     if (g?.awarded > 0 && box.isConnected && run === turn) play('gold');
   };
   send();
@@ -317,25 +351,25 @@ async function board(from) {
 }
 async function drawBoard(fail) {
   const el = $('list'), kind = game, key = tab, rows = ranked(kind, key); if (!el) return;
-  const sheep = kind === 'sheep', beast = kind === 'beast', grab = Boolean(PARTY[kind]), loaded = cloud[kind]; document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
-  const none = fail && !loaded ? '暫時連不上雲端，請稍後再看' : !loaded ? '讀取中…' : tab === 'noon' ? '今天中午場還沒有人上榜<br>12:00～12:03 開場的才算' : '還沒有人上榜，第一名等你';
+  const sheep = kind === 'sheep', beast = kind === 'beast', grab = Boolean(PARTY[kind]), tile = kind === 'tile', loaded = cloud[kind]; document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
+  const none = fail && !loaded ? '暫時連不上雲端，請稍後再看' : !loaded ? '讀取中…' : tab === 'noon' ? '今天中午場還沒有人上榜<br>12:00～12:03 開場的才算' : kind === 'tile' && tab === 'day' ? '今天這副還沒有人打，第一名等你' : '還沒有人上榜，第一名等你';
   if (!rows.length) el.innerHTML = `<p class="none">${none}</p>`;
   else {
     const f = await faces(rows.map(r => r.name)); if (!el.isConnected || kind !== game || key !== tab) return;
-    el.innerHTML = rows.map((r, i) => `<div class="rk${i < 3 ? ' top t' + (i + 1) : ''}${r.name === cloud.me ? ' own' : ''}"><i>${i + 1}</i><span class="face"><img loading="lazy" src="${esc(f[r.name])}" alt=""></span><span class="nm">${esc(r.name)}<small>${sheep ? `完美 ${r[key + 'Perfect']} 次` : beast ? `最長 ${r.combo} 連` : grab ? key === 'wins' ? kind === 'dish' ? `共上菜 ${fmt(r.steals)} 道` : `共搶到 ${fmt(r.steals)} 個` : `${kind === 'dish' ? '同桌第一' : '搶贏'} ${r.wins} 次` : `最高疊 ${r.stack} 個`}・玩 ${r.plays} 場</small></span><b>${fmt(r[key])}${sheep ? ' 層' : key === 'wins' ? ' 次' : ''}</b></div>`).join('');
+    el.innerHTML = rows.map((r, i) => `<div class="rk${i < 3 ? ' top t' + (i + 1) : ''}${r.name === cloud.me ? ' own' : ''}"><i>${i + 1}</i><span class="face"><img loading="lazy" src="${esc(f[r.name])}" alt=""></span><span class="nm">${esc(r.name)}<small>${tile ? key === 'day' ? r.day ? `胡過 ${r.days} 天` : '還沒胡牌' : key === 'days' ? r.best ? `最快 ${tenth(r.best)}` : '' : `胡過 ${r.days} 天` : sheep ? `完美 ${r[key + 'Perfect']} 次` : beast ? `最長 ${r.combo} 連` : grab ? key === 'wins' ? kind === 'dish' ? `共上菜 ${fmt(r.steals)} 道` : `共搶到 ${fmt(r.steals)} 個` : `${kind === 'dish' ? '同桌第一' : '搶贏'} ${r.wins} 次` : `最高疊 ${r.stack} 個`}・玩 ${r.plays} 場</small></span><b>${tile && key !== 'days' ? r[key] ? tenth(r[key]) : `剩 ${r.left} 張` : fmt(r[key])}${tile && key === 'days' ? ' 天' : sheep ? ' 層' : key === 'wins' ? ' 次' : ''}</b></div>`).join('');
     el.querySelectorAll('.face img').forEach(i => { i.onerror = () => { i.onerror = null; i.src = ghostFace; }; });
     el.querySelector('.own')?.scrollIntoView({ block: 'nearest' });
   }
   const p = placeOf(kind, key); $('mineLine').textContent = !token() ? '登入設計需求系統後，成績才會列入排行' : p ? `你目前第 ${p} 名` : loaded ? '你還沒上這個榜' : '';
 }
 const hall = keep => { if (keep !== true) dropRoom(); hide(); run?.stop(); run = null; $('game').hidden = true; $('hall').hidden = false; };
-$('shade').onclick = e => { const gm = e.target.closest('[data-game]'); if (gm) { game = gm.dataset.game; play('tap'); const keep = backTo; nextTab = ''; board(keep); return; } const t = e.target.closest('[data-tab]'); if (t) { tab = t.dataset.tab; play('tap'); drawBoard(); return; } const k = e.target.closest('[data-act]')?.dataset.act; if (!k) return; play('tap'); ({ claim, start: begin, again, go, solo, invite, make: () => enter(() => room.create(party().tag), 'room'), quick: () => enter(() => room.quick(party().tag), 'quick'), leave: () => { dropRoom(); partyIntro(); }, close: () => hide(), hall: () => hall(), rank: () => { const p = $('panel'), kept = [...p.childNodes]; home = game; board(kept); }, back: () => { if (backTo) game = home; if (backTo) $('panel').replaceChildren(...backTo); else hide(); backTo = null; }, resume: () => { hide(); run.pause(false); } })[k](); };
-$('goRain').onclick = intro; $('goSheep').onclick = introSheep; $('goBeast').onclick = introBeast; $('goGrab').onclick = introGrab; $('goDish').onclick = introDish; $('turn').addEventListener('pointerdown', e => { e.preventDefault(); if (game === 'dish') run?.ult(); }); $('ram').addEventListener('pointerdown', e => { e.preventDefault(); if (game === 'grab') run?.ult(); }); $('gong').addEventListener('pointerdown', e => { e.preventDefault(); if (game === 'beast') run?.ult(); }); $('rank').onclick = () => { play('tap'); board(null); }; $('pause').onclick = pause;
+$('shade').onclick = e => { const gm = e.target.closest('[data-game]'); if (gm) { game = gm.dataset.game; play('tap'); const keep = backTo; nextTab = ''; board(keep); return; } const t = e.target.closest('[data-tab]'); if (t) { tab = t.dataset.tab; play('tap'); drawBoard(); return; } const k = e.target.closest('[data-act]')?.dataset.act; if (!k) return; play('tap'); ({ claim, start: () => { if (game === 'tile' && $('today')) free = false; begin(); }, free: () => beginTile(true), again, go, solo, invite, make: () => enter(() => room.create(party().tag), 'room'), quick: () => enter(() => room.quick(party().tag), 'quick'), leave: () => { dropRoom(); partyIntro(); }, close: () => hide(), hall: () => hall(), rank: () => { const p = $('panel'), kept = [...p.childNodes]; home = game; board(kept); }, back: () => { if (backTo) game = home; if (backTo) $('panel').replaceChildren(...backTo); else hide(); backTo = null; }, resume: () => { hide(); run.pause(false); } })[k](); };
+$('goRain').onclick = intro; $('goSheep').onclick = introSheep; $('goBeast').onclick = introBeast; $('goGrab').onclick = introGrab; $('goDish').onclick = introDish; $('goTile').onclick = introTile; [...$('tools').children].forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); if (game === 'tile') run?.use(b.dataset.tool); })); $('turn').addEventListener('pointerdown', e => { e.preventDefault(); if (game === 'dish') run?.ult(); }); $('ram').addEventListener('pointerdown', e => { e.preventDefault(); if (game === 'grab') run?.ult(); }); $('gong').addEventListener('pointerdown', e => { e.preventDefault(); if (game === 'beast') run?.ult(); }); $('rank').onclick = () => { play('tap'); board(null); }; $('pause').onclick = pause;
 document.querySelectorAll('.spot:not(.open)').forEach(b => b.onclick = () => { play('tap'); toast(b.dataset.n + ' 準備中，敬請期待'); });
 $('snd').onclick = () => { $('snd').classList.toggle('off', !toggle()); play('tap'); }; $('snd').classList.toggle('off', !isOn());
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('keydown', e => { if (e.key === 'Escape') pause(); });
 
-call('rain', 'board').then(clock); call('sheep', 'board'); call('grab', 'board'); call('dish', 'board'); call('beast', 'board').then(beastSpot);
+call('rain', 'board').then(clock); call('sheep', 'board'); call('grab', 'board'); call('dish', 'board'); call('tile', 'board'); call('beast', 'board').then(beastSpot);
 const bar = document.querySelector('.bar i');
 Promise.all([loadArt(p => bar.style.width = 6 + p * 94 + '%'), loadAtlas(me).then(i => { atlas = i; if (i) $('meImg').src = portrait(i); }), document.fonts?.load('900 20px "Noto Serif TC"', '恭喜發財').catch(() => {})])
   .then(() => { $('load').classList.add('off'); const r = room.cleanCode(q.get('room')); if (r) { history.replaceState(null, '', location.pathname + location.search.replace(/[?&]room=[^&]*/, '').replace(/^&/, '?')); joinRoom(r); } setTimeout(() => loadSheep().catch(() => {}), 1200); }, () => { document.querySelector('.bar').outerHTML = '<p>圖片載入失敗，請重新整理</p>'; });
