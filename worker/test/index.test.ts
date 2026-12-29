@@ -6449,6 +6449,38 @@ describe('出氣擂台排行榜', () => {
   });
 });
 
+describe('年貨大街整點紅包雨', () => {
+  it('anyone can read the board; starting and saving need a login, and a run cannot be cashed in early', async () => {
+    expect(await api({ action: 'newyearRain' })).toMatchObject({ ok: true, me: '', rows: [] });
+    expect(await api({ action: 'newyearRain', op: 'start' })).toMatchObject({ ok: false, reason: 'TOKEN_EXPIRED' });
+    expect(await api({ action: 'newyearRain', op: 'save', runId: 'x', score: 3000 })).toMatchObject({ ok: false, reason: 'TOKEN_EXPIRED' });
+    const token = await login();
+    const run = await api({ action: 'newyearRain', op: 'start', token }) as { runId: string };
+    expect(run).toMatchObject({ ok: true });
+    const body = { action: 'newyearRain', op: 'save', runId: run.runId, score: 3000, stack: 12, combo: 20, saved: 60, token };
+    expect(await api(body)).toMatchObject({ ok: false, error: '這場還沒打完' });
+    expect(await api({ ...body, runId: 'made-up' })).toMatchObject({ ok: false });
+    expect(await api({ action: 'gameGold', token })).toMatchObject({ balance: 0 });
+    expect(await api({ action: 'newyearRain', token })).toMatchObject({ ok: true, rows: [] });
+  });
+
+  it('records a finished run once and pays game gold once even when resent', async () => {
+    const token = await login();
+    const run = await api({ action: 'newyearRain', op: 'start', token }) as { runId: string };
+    const stub = env.DATABASE_COORDINATOR.getByName('primary');
+    await runInDurableObject(stub, async (_instance, state) => {
+      const all = await state.storage.list<Array<{ id: string; at: number; noon: boolean }>>({ prefix: 'newyearRain:runs:' });
+      for (const [key, runs] of all) await state.storage.put(key, runs.map(r => ({ ...r, at: r.at - 62_000 })));
+    });
+    const body = { action: 'newyearRain', op: 'save', runId: run.runId, score: 3000, stack: 12, combo: 20, saved: 60, token };
+    const first = await api(body) as { me: string; rows: Array<Record<string, unknown>> };
+    expect(first).toMatchObject({ ok: true, record: true, gold: { awarded: 150, balance: 150 } });
+    expect(first.rows).toHaveLength(1);
+    expect(first.rows[0]).toMatchObject({ name: first.me, best: 3000, week: 3000, stack: 12, plays: 1 });
+    expect(await api(body)).toMatchObject({ ok: true, gold: { awarded: 0, balance: 150 }, rows: [{ plays: 1 }] });
+  });
+});
+
 describe('辦公室丟鼠大賽戰績榜', () => {
   it('records signed-in matches once, rejects anonymous or impossible results', async () => {
     const match = { action: 'mouseTossRank', op: 'save', matchId: 'm1', win: true, diff: 1, seconds: 42, throws: 20, hits: 9, incoming: 15, taken: 4, caught: 1 };

@@ -5,7 +5,7 @@
  */
 export const PLAY_GAMES: Record<string, string> = {
   merge: '辦公室翻身記', heads: '頭頭是道', toss: '辦公室丟鼠大賽', fps: '椅戰到底', kart: '辦公椅甩尾王', duel: '辦公室對決',
-  hoops: '廢紙投籃 3D', deadline: '截稿倒數 2', exp: '設計部遠征隊', soccer: '大顆足球賽', vent: '出氣擂台'
+  hoops: '廢紙投籃 3D', deadline: '截稿倒數 2', exp: '設計部遠征隊', soccer: '大顆足球賽', vent: '出氣擂台', newyear: '年貨大街'
 };
 export const PLAY_LIMITS = { retentionDays: 365, perIpHour: 600, maxSecs: 12 * 3600, firstBeatSecs: 90, graceSecs: 15, onlineMs: 90_000, recent: 300 };
 /** 受歡迎指數：人數 40%、總時長 40%、次數 20%，各自和最高的那款比（最高＝100） */
