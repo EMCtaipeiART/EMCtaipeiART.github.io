@@ -29,10 +29,10 @@
     const LATEST_PAGE=12,COLUMN_PAGE=10;
     /* 專案頁狀態欄順序：設計師可拖曳欄位標題調整；個人偏好，記在這台電腦（localStorage）與帳號（設定表「專案欄位順序」） */
     /* 首頁綠底漸層：全站共用（管理者與 Machi 可編輯，存在後端，所有人包含未登入都看得到）。
-       預設「依節慶日期自動換」，每個節慶只保留一週：萬聖節 10/25–10/31、聖誕節 12/19–12/25、新年（除夕到初五）、情人節 2/8–2/14、端午與中秋（節日前 5 天到後 1 天）；
+       預設「依節慶日期自動換」，每個節慶只保留一週：萬聖節 10/25–10/31、聖誕節 12/19–12/25、跨年 12/26–1/1、新年（農曆，除夕到初五）、情人節 2/8–2/14、端午與中秋（節日前 5 天到後 1 天）；
        其他日子用 base 配色（沒設定就是預設綠）。也可以改成固定一組（fixed）。 */
     const HERO_KEY='v5HeroCfg',HERO_DEFAULT='#2bbf4c|#0f8f61|#0a5a3d';
-    const HERO_FESTS=[['','無節慶',''],['halloween','萬聖節','#3b1c6e|#160a29|#050507'],['xmas','聖誕節','#e8493e|#b3202a|#650e19'],['cny','新年','#ff4d3d|#c4161c|#7a0c10'],['valentine','情人節','#ff9ec0|#e8588e|#9c2a5c'],['duanwu','端午節','#8fcf7a|#3f9a5a|#1c5a3a'],['midautumn','中秋節','#2f4f94|#17305f|#0a1536']];
+    const HERO_FESTS=[['','無節慶',''],['halloween','萬聖節','#3b1c6e|#160a29|#050507'],['xmas','聖誕節','#e8493e|#b3202a|#650e19'],['nye','跨年','#6950b7|#302364|#100d30'],['cny','新年（農曆）','#ff4d3d|#c4161c|#7a0c10'],['valentine','情人節','#ff9ec0|#e8588e|#9c2a5c'],['duanwu','端午節','#8fcf7a|#3f9a5a|#1c5a3a'],['midautumn','中秋節','#2f4f94|#17305f|#0a1536']];
     const HERO_PRESETS=[['預設綠','#2bbf4c|#0f8f61|#0a5a3d'],['海洋藍','#4aa8ff|#1f6fd1|#123a7a'],['薰衣草','#b79cff|#7a55d6|#3f2a8a'],['夕陽橘','#ffb15c|#f07a22|#a8420f'],['玫瑰粉','#ff8fb1|#e0457a|#8e1f4a'],['石墨灰','#8b97a3|#4a5560|#222a31']];
     const HERO_CNY={2026:'2026-02-17',2027:'2027-02-06',2028:'2028-01-26',2029:'2029-02-13',2030:'2030-02-03',2031:'2031-01-23',2032:'2032-02-11',2033:'2033-01-31',2034:'2034-02-19',2035:'2035-02-08',2036:'2036-01-28',2037:'2037-02-15',2038:'2038-02-04',2039:'2039-01-24',2040:'2040-02-12'};
     const HERO_DUANWU={2026:'2026-06-19',2027:'2027-06-09',2028:'2028-05-28',2029:'2029-06-16',2030:'2030-06-05',2031:'2031-06-24',2032:'2032-06-12',2033:'2033-06-01',2034:'2034-06-20',2035:'2035-06-10'};
@@ -44,21 +44,35 @@
     const HERO_EMOJI={
       halloween:['jack-o-lantern','ghost','balloon-purple','bat','balloon-orange','sparkles'],
       xmas:['christmas_tree','snowman','wrapped_gift','bell','snowflake','star'],
+      nye:['party_popper','bottle_with_popping_cork','balloon-purple','balloon-white','star','sparkles'],
       cny:['custom-lion','fireworks','firecracker','wrapped_gift','star','sparkles'],
       valentine:['red_heart','teddy_bear','love_letter','rose','sparkling_heart','sparkles'],
       duanwu:['custom-zongzi','dragon_face','herb','canoe','leafy_green','sparkles'],
       midautumn:['full_moon_face','rabbit','moon_cake','red_paper_lantern','star','sparkles']
     };
+    // 台北日曆年：12 月迎接下一年；1 月（及手動套用的其他月份）顯示當年。
+    function heroNYEYear(dateMs=Date.now()){
+      const d=new Date(dateMs+8*3600000);return d.getUTCFullYear()+(d.getUTCMonth()===11?1:0);
+    }
+    function heroNYEScene(sc){
+      // 兩翼有中央遮罩；年份另留上方專區，不穿過標題、表單或頭像。
+      const wings=document.createElement('div');wings.className='nye-wings';
+      while(sc.firstChild)wings.appendChild(sc.firstChild);
+      sc.appendChild(wings);
+      wings.insertAdjacentHTML('beforeend','<div class="nye-fireworks">'+Array.from({length:4},(_,i)=>'<div class="nye-firework nye-firework-'+i+'" style="--burst-delay:'+(-i*1.9)+'s;--burst-duration:'+(7+i*.6)+'s"><div class="nye-burst"></div><div class="nye-trail"></div></div>').join('')+'</div><div class="nye-confetti">'+Array.from({length:24},(_,i)=>'<i style="--x:'+(i%2?83+(i*7%16):1+(i*7%16))+'%;--y:'+((i*29+5)%96)+'%;--delay:'+(-i*.83)+'s;--fall:'+(7+i%5)+'s;--turn:'+(i*47)+'deg"></i>').join('')+'</div>');
+      sc.insertAdjacentHTML('beforeend','<div class="nye-midnight"><span class="nye-kicker">THE MIDNIGHT CELEBRATION</span><strong class="nye-year">'+heroNYEYear()+'</strong><span class="nye-countdown">12.31 <b>·</b> 00:00 <b>·</b> 01.01</span></div>');
+    }
     let heroSceneCleanup=()=>{};
     function heroScene(on,fest){
       const hero=document.querySelector('.hero');if(!hero)return;
       const previous=hero.querySelector('.hero-scene');
-      if(on&&previous&&previous.dataset.fest===fest)return;
+      if(on&&previous&&previous.dataset.fest===fest){if(fest==='nye')previous.querySelector('.nye-year').textContent=heroNYEYear();return;}
       heroSceneCleanup();heroSceneCleanup=()=>{};if(previous)previous.remove();
       if(!on)return;
       const sc=document.createElement('div');sc.className='hero-scene';sc.dataset.fest=fest;sc.setAttribute('aria-hidden','true');
       const items=HERO_EMOJI[fest]||[];
       sc.innerHTML='<div class="hf-aura"></div><div class="hf-halo hf-halo-left"></div><div class="hf-halo hf-halo-right"></div>'+items.map((name,i)=>'<div class="he he-'+i+'" style="--delay:'+(-i*1.4)+'s;--duration:'+(6+i*.7)+'s;--depth:'+(i<2?20:i<4?12:6)+'"><div class="he-float"><img src="'+(name.startsWith('custom-')?'assets/festival/custom/'+name+'.webp':'assets/festival/fluent3d/'+name+'.webp')+'" alt="" decoding="async" draggable="false"></div></div>').join('')+'<div class="hf-dust">'+Array.from({length:18},(_,i)=>'<i style="--x:'+((i*37+11)%100)+'%;--y:'+((i*23+7)%100)+'%;--delay:'+(-i*.7)+'s"></i>').join('')+'</div>';
+      if(fest==='nye')heroNYEScene(sc);
       hero.prepend(sc);sc.querySelectorAll('img').forEach(i=>{i.fetchPriority='high';const ok=()=>i.classList.add('ld');if(i.complete&&i.naturalWidth)ok();else{i.addEventListener('load',ok,{once:true});i.addEventListener('error',ok,{once:true})}});
       const motion=matchMedia('(hover:hover) and (prefers-reduced-motion:no-preference)');let raf=0;
       const move=e=>{if(!motion.matches||raf)return;const x=e.clientX,y=e.clientY;raf=requestAnimationFrame(()=>{raf=0;const r=hero.getBoundingClientRect();sc.style.setProperty('--mx',((x-r.left)/r.width-.5)*2);sc.style.setProperty('--my',((y-r.top)/r.height-.5)*2)})};
@@ -70,6 +84,7 @@
       const d=new Date(dateMs+8*3600000),y=d.getUTCFullYear(),m=d.getUTCMonth()+1,day=d.getUTCDate(),md=m*100+day,DAY=86400000;
       if(md>=1025&&md<=1031)return 'halloween';
       if(md>=1219&&md<=1225)return 'xmas';
+      if(md>=1226||md===101)return 'nye';
       for(const yy of [y-1,y,y+1]){const c=HERO_CNY[yy];if(!c)continue;const cms=Date.parse(c+'T00:00:00Z'),now=Date.UTC(y,m-1,day);if(now>=cms-1*DAY&&now<=cms+5*DAY)return 'cny'}
       if(md>=208&&md<=214)return 'valentine';
       for(const [tbl,name] of [[HERO_DUANWU,'duanwu'],[HERO_ZHONGQIU,'midautumn']]){const c=tbl[y];if(!c)continue;const cms=Date.parse(c+'T00:00:00Z'),now=Date.UTC(y,m-1,day);if(now>=cms-5*DAY&&now<=cms+1*DAY)return name}
@@ -111,7 +126,7 @@
       const refresh=()=>{
         q('hbFestBox').style.display=auto?'none':'';
         q('hbColorLb').textContent=auto?'非節慶日子的配色（預設綠）':'配色';
-        q('hbAutoNote').textContent=auto?'節慶期間（每個節慶一週）自動換成：萬聖節 10/25–10/31、聖誕節 12/19–12/25、新年（除夕到初五）、情人節 2/8–2/14、端午節與中秋節（節日前 5 天到後 1 天）。'+(nowFest?'目前正在「'+heroFestLabel(nowFest)+'」期間，首頁會顯示節慶主題。':'目前不在節慶期間，首頁用下方配色。'):'手動模式：首頁一直使用下方選的主題與配色（可選「無節慶」只換配色），不會依日期變動；要回到自動時再切回「自動」。';
+        q('hbAutoNote').textContent=auto?'節慶期間（每個節慶一週）自動換成：萬聖節 10/25–10/31、聖誕節 12/19–12/25、跨年 12/26–1/1、新年（農曆，除夕到初五）、情人節 2/8–2/14、端午節與中秋節（節日前 5 天到後 1 天）。'+(nowFest?'目前正在「'+heroFestLabel(nowFest)+'」期間，首頁會顯示節慶主題。':'目前不在節慶期間，首頁用下方配色。'):'手動模式：首頁一直使用下方選的主題與配色（可選「無節慶」只換配色），不會依日期變動；要回到自動時再切回「自動」。';
         const v=preview();q('hbPrev').style.background=grad(v);heroFrameOn=q('hbFrame').checked;applyHeroBg(v);
         back.querySelectorAll('.hb-sw').forEach(x=>x.classList.toggle('on',(auto||!fest)&&x.dataset.hb.toLowerCase()===colors().toLowerCase()));
         back.querySelectorAll('.hb-chip').forEach(x=>x.classList.toggle('on',x.dataset.fest===fest));

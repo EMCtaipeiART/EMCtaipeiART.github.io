@@ -1437,6 +1437,76 @@ html[data-hero-fest="midautumn"] .hero{--hf-light:#ffe5af;--hf-cool:#8bb8ff}
 
 .hero-scene img{opacity:0;transition:opacity .5s ease}.hero-scene img.ld{opacity:1}
 
+/* 跨年：香檳金 × 藍紫夜空。年份獨立在上方，兩翼遮罩保留中央操作區。 */
+html[data-hero-fest="nye"] .hero{--hf-light:#ffe5a6;--hf-cool:#c8a9ff;padding-top:230px}
+html[data-hero-fest="nye"] .hero::after{display:block;inset:auto 0 0;height:2px;background:linear-gradient(90deg,transparent,#bc8c50 18%,#fff0bf 50%,#bc8c50 82%,transparent);opacity:.75}
+.nye-wings{position:absolute;inset:0;mask-image:linear-gradient(90deg,#000 0%,#000 10%,transparent 30%,transparent 70%,#000 90%,#000 100%)}
+[data-fest="nye"] .hf-aura{background:radial-gradient(ellipse at 0% 15%,#bd8cff70,transparent 55%),radial-gradient(ellipse at 100% 40%,#f5bf7350,transparent 55%)}
+[data-fest="nye"] .hf-halo{width:370px;height:370px;border-color:#f8dba642;box-shadow:0 0 70px #bd8cff30,inset 0 0 70px #f8dba612}
+[data-fest="nye"] .hf-halo-left{left:-180px;top:110px}
+[data-fest="nye"] .hf-halo-right{right:-160px;bottom:-120px}
+[data-fest="nye"] .he-0{left:7%;top:42%;width:clamp(70px,9vw,130px);rotate:-6deg}
+[data-fest="nye"] .he-1{right:7%;top:40%;bottom:auto;width:clamp(75px,9.5vw,138px);rotate:12deg}
+[data-fest="nye"] .he-2{left:1%;top:auto;bottom:4%;width:clamp(50px,6.5vw,90px);rotate:-18deg;opacity:.8}
+[data-fest="nye"] .he-3{right:1%;top:auto;bottom:3%;width:clamp(48px,6vw,85px);rotate:14deg;opacity:.8}
+[data-fest="nye"] .he-4{left:14%;right:auto;top:12%;bottom:auto;width:clamp(36px,4.5vw,62px)}
+[data-fest="nye"] .he-5{left:auto;right:14%;top:13%;bottom:auto;width:clamp(36px,4.5vw,60px)}
+.nye-midnight{position:absolute;top:28px;left:50%;transform:translateX(-50%);width:min(380px,82%);display:flex;flex-direction:column;align-items:center;color:#ffe9b3;text-align:center;text-shadow:0 2px 16px #120c3a}
+.nye-midnight::before{content:"";position:absolute;z-index:-1;top:-38px;width:240px;height:240px;border-radius:50%;background:repeating-conic-gradient(from -1deg,#efcf8b80 0deg 1deg,transparent 1deg 15deg);mask-image:radial-gradient(circle,transparent 64%,#000 64.5%,#000 65.5%,transparent 66%);opacity:.6}
+.nye-midnight::after{content:"";position:absolute;bottom:-18px;width:220px;height:1px;background:linear-gradient(90deg,transparent,#ffe1a5,transparent);box-shadow:0 0 14px #eec77e70}
+.nye-kicker{font-size:10px;font-weight:700;letter-spacing:.28em;line-height:22px}
+.nye-year{display:block;font-family:Georgia,"Times New Roman",serif;font-size:126px;font-weight:400;font-variant-numeric:lining-nums tabular-nums;letter-spacing:-.055em;line-height:1.04;padding-right:.055em;color:#ffe5aa;background:linear-gradient(175deg,#fff9e7 12%,#ffe7a6 38%,#d6a453 58%,#fff0bd 76%,#d6a453 100%);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 20px #e3b97b30);text-shadow:none}
+.nye-countdown{display:flex;align-items:center;gap:15px;margin-top:3px;font-size:11px;line-height:18px;font-weight:600;letter-spacing:.2em;font-variant-numeric:tabular-nums}
+.nye-countdown b{color:#fff4d9;font-size:15px}
+.nye-firework{position:absolute;width:clamp(190px,25vw,350px);aspect-ratio:1}
+.nye-firework-0{left:-3%;top:-42px}
+.nye-firework-1{right:-2%;top:32px;rotate:16deg}
+.nye-firework-2{left:3%;bottom:-64px;width:clamp(160px,20vw,280px);rotate:28deg}
+.nye-firework-3{right:-6%;bottom:6%;width:clamp(190px,24vw,330px);rotate:-12deg}
+.nye-burst{position:absolute;inset:0;background:url("assets/festival/nye-firework.svg") center/contain no-repeat;opacity:.9;transform:scale(.94)}
+.nye-firework-1 .nye-burst,.nye-firework-2 .nye-burst{filter:hue-rotate(325deg)}
+.nye-trail{position:absolute;left:50%;top:50%;width:2px;height:48%;transform-origin:bottom;background:linear-gradient(0deg,transparent,#ffe7a680,#fff4d1);opacity:0}
+.nye-confetti{position:absolute;inset:0}
+.nye-confetti i{position:absolute;left:var(--x);top:var(--y);width:5px;height:10px;background:linear-gradient(135deg,#fff7d8,#e4b15d 65%,#a46b35);transform:rotate(var(--turn));opacity:.8}
+.nye-confetti i:nth-child(3n){width:3px;height:3px;border-radius:50%;background:#fff0ba;box-shadow:0 0 9px #ffe5a6}
+.nye-confetti i:nth-child(4n){width:9px;height:3px;background:#e1c5ff}
+@media(prefers-reduced-motion:no-preference){
+  .nye-burst{animation:nyeBurst var(--burst-duration) cubic-bezier(.2,.65,.3,1) infinite;animation-delay:var(--burst-delay)}
+  .nye-trail{animation:nyeLaunch var(--burst-duration) ease-out infinite;animation-delay:var(--burst-delay)}
+  .nye-confetti i{animation:nyeConfetti var(--fall) linear infinite;animation-delay:var(--delay)}
+}
+@keyframes nyeBurst{0%,12%{transform:scale(.08);opacity:0}18%{opacity:1}42%{opacity:.95}72%,100%{transform:scale(1.08);opacity:0}}
+@keyframes nyeLaunch{0%{transform:translateY(50%) scaleY(.1);opacity:0}7%{opacity:.9}14%{transform:translateY(0) scaleY(1);opacity:0}100%{opacity:0}}
+@keyframes nyeConfetti{0%{transform:translateY(-65px) rotate(var(--turn));opacity:0}15%,75%{opacity:.85}100%{transform:translate(16px,85px) rotate(calc(var(--turn) + 200deg));opacity:0}}
+html[data-theme="dark"][data-hero-fest="nye"] .hero{--hf-light:#ffdfa0;--hf-cool:#b99bff}
+html[data-theme="dark"] [data-fest="nye"] .hf-aura{opacity:.8}
+/* 收起首頁時隱藏年份，沿用原本的緊縮高度。 */
+html[data-hero-fest="nye"] .hero:has(.team.is-collapsed){padding-top:5px}
+html[data-hero-fest="nye"] body.uni-collapse .hero{padding-top:26px}
+.hero:has(.team.is-collapsed) .nye-midnight,body.uni-collapse .nye-midnight{display:none}
+@media(max-width:720px){
+  html[data-hero-fest="nye"] .hero{padding-top:196px}
+  .nye-midnight{top:44px;width:250px}
+  .nye-kicker{font-size:8px;letter-spacing:.22em;line-height:18px}
+  .nye-year{font-size:91px}
+  .nye-countdown{font-size:9px;gap:10px;line-height:16px;margin-top:0}
+  .nye-midnight::before{width:180px;height:180px;top:-35px}
+  .nye-midnight::after{bottom:-12px;width:160px}
+  .nye-wings{mask-image:linear-gradient(90deg,#000,transparent 22%,transparent 78%,#000)}
+  .nye-firework{width:180px}
+  .nye-firework-0{left:-62px;top:-25px}
+  .nye-firework-1{right:-70px;top:70px}
+  .nye-firework-2,.nye-firework-3,[data-fest="nye"] .he-2,[data-fest="nye"] .he-3,[data-fest="nye"] .he-4,[data-fest="nye"] .he-5,.nye-confetti i:nth-child(n+11){display:none}
+  [data-fest="nye"] .he-0{width:60px;left:-10px;top:15%}
+  [data-fest="nye"] .he-1{width:62px;right:-10px;top:17%}
+  [data-fest="nye"] .hf-halo{width:190px;height:190px}
+}
+@media(prefers-reduced-motion:reduce){
+  [data-fest="nye"] *,[data-fest="nye"] *::before,[data-fest="nye"] *::after{animation:none!important;transition:none!important}
+  .nye-burst{opacity:.85;transform:scale(.94)}
+  .nye-trail{display:none}
+}
+
     /* 深色模式：iframe 元素與裡面文件的 color-scheme 一致才會透明，否則瀏覽器會塗一塊不同色的底（辦公室看起來像一小塊黑框） */
     html[data-theme="dark"] .uni-frame{color-scheme:dark}
     html[data-theme="dark"] .outfit-frame{color-scheme:dark}
