@@ -526,7 +526,7 @@ button,summary,select,label[for],input[type=file],.cui-story,.mplay,.cp-story .t
 <div id="hud">
   <div class="hp-card"><div class="hp-avwrap"><div class="hp-av" id="pAv"></div><span class="frfx" aria-hidden="true"><s class="rays"></s><s class="wing l"></s><s class="wing r"></s><s class="halo"></s><s class="wing two l"></s><s class="wing two r"></s><s class="orbit"></s><s class="planet"></s><s class="planet b"></s><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><b class="hp-badge" id="pBadge" hidden></b></div><div class="hp-info"><div class="hp-top-row"><div class="hp-name" id="pName">—</div><div class="hp-st" id="pSt"></div></div><div class="hp-exp"><i id="pExp"></i></div><div class="hp-lv" id="pLv"></div></div></div>
   <div class="hp-clock" id="pClock">🕒 …</div>
-  <div class="hp-top"><button id="bPeople" type="button" class="pk-teal" hidden title="切換人物"><i data-px="people"></i><span>切換人物</span></button><button id="bWheel" type="button" class="pk-orange" title="角色"><i data-px="role"></i><span>角色</span></button><button id="bDance" type="button" class="pk-purple" title="跳舞" hidden></button><button id="bDex" type="button" class="pk-green" title="圖鑑"><i data-px="dex"></i><span>圖鑑</span></button><button id="bRank" type="button" class="pk-orange" title="排行榜・稱號"></button><button id="bGames" type="button" class="pk-teal" title="小遊戲"><i></i><span>小遊戲</span></button><button id="bClose" type="button" class="pk-red" title="關閉"><i data-px="close"></i><span>關閉</span></button></div>
+  <div class="hp-top"><button id="bPeople" type="button" class="pk-teal" hidden title="切換人物"><i data-px="people"></i><span>切換人物</span></button><button id="bWheel" type="button" class="pk-orange" title="角色"><i data-px="role"></i><span>角色</span></button><button id="bDance" type="button" class="pk-purple" title="跳舞" hidden></button><button id="bSelfie" type="button" class="pk-green" title="自拍"></button><button id="bDex" type="button" class="pk-green" title="圖鑑"><i data-px="dex"></i><span>圖鑑</span></button><button id="bRank" type="button" class="pk-orange" title="排行榜・稱號"></button><button id="bGames" type="button" class="pk-teal" title="小遊戲"><i></i><span>小遊戲</span></button><button id="bClose" type="button" class="pk-red" title="關閉"><i data-px="close"></i><span>關閉</span></button></div>
   <div class="hp-br"><button id="bHelp" type="button" class="pk-purple" title="說明"><i data-px="help"></i><span>說明</span></button></div>
 </div>
 <div id="stick"><i></i></div>
@@ -543,7 +543,7 @@ button,summary,select,label[for],input[type=file],.cui-story,.mplay,.cp-story .t
 <div id="profPanel" hidden></div>
 <div id="rankPanel" hidden><div class="px-head"><span>排行榜・稱號</span><button class="px-x" type="button">✕</button></div><div class="rk-tabs" id="rankTabs"></div><div id="rankBody"></div></div>
 <div id="helpPanel" hidden><div class="px-head"><span>❓ 操作說明</span><button class="px-x" type="button">✕</button></div>
-  <div class="help-list"><div>🕹️ WASD／方向鍵移動，按住 Shift 加速跑步，按 F 跳舞（部分人物），點椅子／馬桶等物件會走過去（手機可點地面走過去，或用左下搖桿）</div><div>🎥 在空地按住滑鼠左鍵或右鍵拖曳（或 Q／E）旋轉視角，R 回正</div><div>🪑 點椅子或馬桶，人物會走過去坐下；要起身直接走動</div><div>🎮 點自己的人物或按「角色頁面」：狀態、心情、想說的話、音樂、限時動態（管理者另有全員上下班與班長工具）</div><div>✨ 撿地上的道具、沖馬桶、點投影機，圖鑑會記錄你的發現，每 5 個升一級</div><div>📡 角色依「凱曜設計部」的即時出勤狀態行動（在座／加班／用餐／廁所／會議／下班…）</div></div></div>
+  <div class="help-list"><div>🕹️ WASD／方向鍵移動，按住 Shift 加速跑步，按 F 跳舞（部分人物），按 P 自拍，點椅子／馬桶等物件會走過去（手機可點地面走過去，或用左下搖桿）</div><div>🎥 在空地按住滑鼠左鍵或右鍵拖曳（或 Q／E）旋轉視角，R 回正</div><div>🪑 點椅子或馬桶，人物會走過去坐下；要起身直接走動</div><div>🎮 點自己的人物或按「角色頁面」：狀態、心情、想說的話、音樂、限時動態（管理者另有全員上下班與班長工具）</div><div>✨ 撿地上的道具、沖馬桶、點投影機，圖鑑會記錄你的發現，每 5 個升一級</div><div>📡 角色依「凱曜設計部」的即時出勤狀態行動（在座／加班／用餐／廁所／會議／下班…）</div></div></div>
 <script type="module">
 import * as THREE from 'three';
 import {mergeGeometries, mergeVertices} from '../character-studio/vendor/BufferGeometryUtils.js';
@@ -552,6 +552,7 @@ import {createXmas, santaSuit, xmasHead} from './xmas.js?v=9';
 import {createDj, DJ_STOP} from './dj.js?v=3';
 import {createNye, nyeHead} from './nye.js?v=10';
 import {createCny, cnyHead, caishenSuit} from './cny.js?v=3';
+import {createSelfie} from './selfie.js?v=1';
 import {dressPet} from './xmas-pets.js?v=6';
 import {makePet as makeGenPet, hasPet as hasGenPet} from './pets3d-gen.js?v=19';   // 兩隻貓和兩隻狗都用生成版模型
 import {RoundedBoxGeometry} from '../character-studio/vendor/RoundedBoxGeometry.js';
@@ -589,7 +590,7 @@ function sceneSync(d){   // 設定和目前畫面不一樣：場景、碰撞、�
   if (d.sceneMode) sceneMode = d.sceneMode;
   const v = sceneOf(d); if (SCENE_Q || !v) return;
   sceneRemember(v);
-  if (v === SCENE || sceneReloading) return;
+  if (v === SCENE || sceneReloading || selfie.on) return;
   sceneReloading = true; showQuote('', '換成' + SCENES[v] + '，畫面即將更新'); setTimeout(() => location.reload(), 2500);
 }
 const cloudReady = (localStorage.getItem('noCloudChars') === '1' ? Promise.resolve() : (async () => {   // 角色工坊發佈的額外人物清單：失敗就重試一次，仍失敗就用上次存的，不然傅思凱這類人物會有人看得到、有人看不到
@@ -1978,7 +1979,7 @@ async function attach3d(c){
       st.ph += d * (4.2 - 2.1 * st.run);   // 步伐跟著實際移動距離，腳不打滑
       st.yaw += Math.atan2(Math.sin(c.face - st.yaw), Math.cos(c.face - st.yaw)) * (c.sitting ? 1 : 1 - Math.exp(-dt * 14));
       yaw.rotation.y = st.yaw;
-      lean.quaternion.setFromEuler(e.set(-.14, camYaw, 0)).multiply(qy.setFromAxisAngle(up, -camYaw));   // 往鏡頭方向後仰一點，臉才不會被頭頂蓋住
+      scaler.scale.y = k * (1 + .12 * viewTilt); lean.quaternion.setFromEuler(e.set(-.14 * viewTilt, camYaw, 0)).multiply(qy.setFromAxisAngle(up, -camYaw));   // 往鏡頭方向後仰一點，臉才不會被頭頂蓋住
       const t = performance.now() / 1000, w = st.walk, r = st.run, q = st.sit, s = Math.sin(st.ph), co = Math.cos(st.ph), mix = (a, b) => a + (b - a) * r;
       const leg = mix(.62, 1.05) * w, arm = mix(.6, 1.15) * w, lift = mix(.14, .42) * w, typing = c.sitting && !c.sitting.kind ? Math.sin(t * 11) * .07 : 0;
       J.legL.rotation.x = -s * leg + .12 * r * w - 1.45 * q; J.legR.rotation.x = s * leg + .12 * r * w - 1.45 * q;
@@ -1989,6 +1990,10 @@ async function attach3d(c){
       J.upper.rotation.set(mix(.05, .24) * w + .05 * q, s * .09 * w, s * .035 * w * (1 - r));
       J.upper.scale.y = 1 + Math.sin(t * 2.2) * .008 * (1 - w);   // 站著、坐著時輕微呼吸
       J.head.rotation.set(-mix(.03, .17) * w + Math.sin(st.ph * 2) * .025 * w, -s * .06 * w, 0);
+      // 自拍：伸一隻手拿手機、頭微微歪；坐著時只把頭轉向鏡頭（頭和身體連在一起的模型改轉上半身）
+      st.selfie = ease(st.selfie || 0, c.selfie && !moving && !c.dancing ? 1 : 0, 9);
+      if (st.selfie > .001) { const g = st.selfie, turn = Math.atan2(Math.sin(camYaw - st.yaw), Math.cos(camYaw - st.yaw));
+        J.armR.rotation.x += (-1.3 - J.armR.rotation.x) * g; J.armR.rotation.z += (-.35 - J.armR.rotation.z) * g; (c.headBox ? J.head : J.upper).rotation.y += Math.max(-1.25, Math.min(1.25, turn)) * g; J.head.rotation.z += .09 * g; }
       // 跳舞：疊在站姿上，走動或坐下就停
       const dancing = Boolean(c.dancing) && !moving && !c.sitting;
       st.dance = ease(st.dance, dancing ? 1 : 0, 10);
@@ -2757,10 +2762,10 @@ function elevGo(to){
   const url = location.pathname, tag = async () => { try { const r = await fetch(url, {method:'HEAD', cache:'no-store'}); return r.headers.get('etag') || r.headers.get('last-modified') || ''; } catch (e) { return ''; } };
   let base = null, pending = false, lastAct = Date.now(); tag().then(t => { base = t; });
   for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, () => { lastAct = Date.now(); }, {passive:true, capture:true});
-  const reload = () => { showQuote('', '🔄 有新版本，馬上更新'); setTimeout(() => { if (expFrame) { pending = true; return; } location.reload(); }, 2500); };
+  const reload = () => { showQuote('', '🔄 有新版本，馬上更新'); setTimeout(() => { if (expFrame || selfie.on) { pending = true; return; } location.reload(); }, 2500); };
   // 偵測到新版後不立刻刷新（會打斷操作），等使用者閒置 60 秒再重新載入
   setInterval(async () => {
-    if (expFrame) { lastAct = Date.now(); return; }   // 遊戲（內嵌 iframe）開著時，操作不會傳到外層，不能當成閒置而強制重整
+    if (expFrame || selfie.on) { lastAct = Date.now(); return; }   // 遊戲（內嵌 iframe）開著時，操作不會傳到外層，不能當成閒置而強制重整
     if (pending) { if (Date.now() - lastAct >= 60000) { pending = false; reload(); } return; }
     if (document.hidden && Math.random() < .5) return; const t = await tag();
     if (base && t && t !== base) { base = t; if (Date.now() - lastAct >= 60000) reload(); else pending = true; } else if (!base) base = t;
@@ -3041,9 +3046,10 @@ Promise.all([buildOffice(), loadIcons(), bootChars])
  settleChars(); startLiveSync(); CATS.forEach(c => c.init()); if (xmas) petSites.forEach(([x, z]) => xmas.flatten(x, z, 1.3)); showTitleCard(); window.__plaza = {wheelOpen: c => wheelOpen(c), updateWheel: () => updateWheel(), get player() { return player; }, remoteFromState, catAt:CATS[0].at, wanderStep, findPath, guestAt, guestGoFloor, updateElev, elevGo, floorOf, elevInteract, fridges, fridgeInteract, get xmas() { return xmas; }, rects, stationOf, deskCells, ICON, chars, camera, seats:chairSeats, blocked, toilets, pickables, applyStatus, floorMeshes, projectors, dj, metaBgm, dropsNow, notesNow, poopsNow, claims, toggleProjector, syncFun}; });
 
 const _cam = new THREE.Vector3(), _tilt = new THREE.Quaternion(), _z = new THREE.Vector3(0, 0, 1);
+let viewStretch = 0, viewTilt = 1;   // 自拍時鏡頭是平視的：俯視用的拉高（STRETCH）與後仰要跟著俯仰角收掉，人物才不會變長
 const TILT = 0, STRETCH = 1 / Math.cos(Math.atan(8.4 / 9.4)), _e = new THREE.Euler(0, 0, 0, 'YXZ');   // 垂直站立：不再後傾（避免穿進桌子、牆），高度拉長 STRETCH 倍抵消俯視縮短
    // 後傾約 22°：夠像站著的人，又不會讓上半身穿進後方物件
-function updateBillboards(){ _e.set(-TILT, camYaw, 0); for (const m of billboards) { m.quaternion.setFromEuler(_e); m.scale.y = STRETCH; } }   // 道具方向固定（永遠朝南），只有人物會轉向
+function updateBillboards(){ _e.set(-TILT, camYaw, 0); for (const m of billboards) { m.quaternion.setFromEuler(_e); m.scale.y = viewStretch || STRETCH; } }   // 道具方向固定（永遠朝南），只有人物會轉向
 // ───────── 聖誕頭飾：紙片人和立體人物戴同一套立體帽子／麋鹿角；自己可選，預設聖誕帽 ─────────
 const spriteTops = new WeakMap();
 function spriteTop(tex){   // 站姿圖裡最高的不透明像素（0＝貼圖格最上緣）
@@ -3099,7 +3105,7 @@ function updateSprite(c, dt){
   else if (wk) { const st = Math.floor(c.phase / (Math.PI / 2)) % 4; if (st % 2) { map = c.walkTex; map.offset.set(col / ANGLES, st === 1 ? .5 : 0); } }   // 4 格循環：站姿、左腳出、站姿、右腳出
   if (c.sprite.material.map !== map) { c.sprite.material.map = map; c.sprite.material.needsUpdate = true; }
   c.sprite.position.y = (c.sitting ? -SIT_DROP : 0) + (c.moving > 0 ? Math.abs(sw) * (c.moving > RUN_AT ? .2 : .1) : 0);
-  { const ks = CHAR_SCALE[c.name] || 1; c.sprite.scale.x = ks; c.sprite.scale.y = STRETCH * ks; } _e.set(-TILT, toCam, 0); c.sprite.quaternion.setFromEuler(_e).multiply(_tilt.setFromAxisAngle(_z, c.moving > 0 ? sw * .07 : 0));   // 面向鏡頭，走路時輕微搖擺
+  { const ks = CHAR_SCALE[c.name] || 1; c.sprite.scale.x = ks; c.sprite.scale.y = (viewStretch || STRETCH) * ks; } _e.set(-TILT, toCam, 0); c.sprite.quaternion.setFromEuler(_e).multiply(_tilt.setFromAxisAngle(_z, c.moving > 0 ? sw * .07 : 0));   // 面向鏡頭，走路時輕微搖擺
 }
 
 // ---------- 輸入 ----------
@@ -4034,6 +4040,23 @@ function toggleDance(){
   c.face = camYaw; c.dancing = true;
 }
 $('bDance').onclick = toggleDance;
+// ───────── 自拍（selfie.js）：選單「自拍」或 P 鍵 ─────────
+const selfie = createSelfie({THREE, camera, scene, renderer, toast:t => showQuote('', t), player:() => player, floor:c => floorOf(c), getYaw:() => camYaw, setYaw:y => { camYaw = y; },
+  ready(){
+    const c = player; if (!c) { showQuote('', '請先登入才能自拍'); return null; }
+    if (elevBusy || expBusy || !$('sv').hidden) return null; if (!radial.hidden) radialClose();
+    c.actAt = Date.now(); staffBackCheck(); if (AWAY.has(c.status)) releaseAway(c);
+    if (!c.holder.visible) { showQuote('', '人物不在辦公室，先把狀態改成在座再自拍'); return null; }
+    target = null; wantSeat = null; fridgeWant = false; wantElev = false; wheelClose(); fridgeClose(); for (const k in keys) keys[k] = false; joy.x = joy.y = 0; return c;
+  },
+  capture(scale, grab){   // 用照片需要的解析度重畫一張再還原；總像素設上限，舊手機才不會爆記憶體
+    const w = innerWidth, h = innerHeight, r = Math.max(1, Math.min(scale, Math.sqrt(6e6 / (w * h)))), sized = HD && r > DPR * 1.05;
+    try { if (sized) { renderer.setPixelRatio(r); renderer.setSize(w, h, false); for (const m of lineMats) m.resolution.set(w * r, h * r); } renderFrame(); grab(renderer.domElement); }
+    finally { if (sized) { resize(); renderFrame(); } }
+  },
+  canStory:() => Boolean(player && activeToken() && (ownPlayer(player) || isAdmin())), story:file => { pageChar = null; return postStory(file); }});
+$('bSelfie').onclick = () => selfie.open();
+addEventListener('keydown', e => { if (e.code !== 'KeyP' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; const t = e.target; if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return; if ($('title') && !$('title').classList.contains('gone') || document.documentElement.classList.contains('embed')) return; selfie.open(); });
 addEventListener('keydown', e => { if (e.code !== 'KeyF' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; const t = e.target; if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return; if ($('title') && !$('title').classList.contains('gone')) return; toggleDance(); });
 $('bWheel').onclick = () => { if (!player) { showQuote('', '請先登入才能操作人物'); return; } if (radial.hidden) radialOpen(); else radialClose(); };
 // 浮動文字（撿到東西時 +1 往上飄）
@@ -5001,7 +5024,7 @@ function tick(){
       else if (performance.now() - routeStuck.t > 900) { const moved = Math.hypot(player.holder.position.x - routeStuck.x, player.holder.position.z - routeStuck.z); routeStuck = {t:performance.now(), x:player.holder.position.x, z:player.holder.position.z}; if (moved < .15) { routePts = findPath(player.holder.position, target, floorOf(player)); } }
     }
     if (dir.lengthSq() > .01 || target) { player.actAt = Date.now(); staffBackCheck(); if (AWAY.has(player.status)) releaseAway(player); }   // 有操作就解除「用餐／下班…」，不會卡住不能動
-    if (!radial.hidden || !$('sv').hidden || AWAY.has(player.status) || elevBusy || expBusy) { dir.set(0, 0, 0); target = null; }   // 角色頁面開著時人物不跟著走
+    if (!radial.hidden || !$('sv').hidden || AWAY.has(player.status) || elevBusy || expBusy || selfie.on) { dir.set(0, 0, 0); target = null; }   // 角色頁面開著時人物不跟著走
     if (player.ride != null) { if (dir.lengthSq() <= 1e-4) player.rideArmed = true; if ((player.rideArmed !== false && dir.lengthSq() > 1e-4) || target || elevBusy || expBusy) rideEnd(player, true); }   // 上車時還按著的方向鍵要先放開才算   // 點地面只下車，不往車外的點走
     if (player.sitting && dir.lengthSq() > 1e-4) standUp(player);
     if (player.dancing && (dir.lengthSq() > .01 || target || player.sitting || AWAY.has(player.status) || elevBusy || expBusy)) player.dancing = false;
@@ -5020,12 +5043,14 @@ function tick(){
     if (c.hopAt) { const k = (performance.now() - c.hopAt) / 600; if (k >= 1) { c.hopAt = 0; c.holder.position.y = 0; } else c.holder.position.y = Math.abs(Math.sin(k * Math.PI * 2)) * .6 * (1 - k); }
   }
   if (window.__cinema && window.__cinema.active) window.__cinema.camera(dt);
+  else if (selfie.step(dt)) { camPos.copy(camera.position); look.copy(player.holder.position); }
   else if (player) {
     const p = player.holder.position;
     { const o = camOff(10.9 * camZoom, 12.2 * camZoom); camPos.lerp(new THREE.Vector3(p.x + o.x, o.y, p.z + o.z), 1 - Math.pow(.001, dt)); }
     camera.position.copy(camPos); look.lerp(p, 1 - Math.pow(.001, dt)); camera.lookAt(look.x, 1, look.z);
   } else { const k = 1 - Math.pow(.0005, dt); camPos.lerp(new THREE.Vector3(guestAt.x, 10.9, guestAt.z + 12.2), k); camera.position.copy(camPos); look.lerp(new THREE.Vector3(guestAt.x, 1, guestAt.z), k); camera.lookAt(look); }   // 沒登入：滾輪／左鍵拖曳平移畫面，點電梯換看另一層
   { const cx = player ? player.holder.position : guestAt; sun.target.position.set(cx.x, 0, cx.z); sun.position.set(cx.x - 13, 22, cx.z - 5); /* 光從左後上方斜照：影子落向右前方 */ }
+  if (selfie.on) { viewStretch = 1 / Math.cos(Math.min(.75, Math.abs(selfie.pitch))); viewTilt = Math.max(0, Math.min(1, Math.sin(selfie.pitch) / .667)); } else { viewStretch = 0; viewTilt = 1; }
   CATS.forEach(c => c.update(dt)); updateBillboards(); updateLabels(); updateProjectionView(); updateGameplay(); updateTags(); updateBingeTags(); placeRadial(); updateFridge(); updateElev(); updateTheater(); pushPosition(); pushDance(); trackLast();
   if (fest()) fest().update(performance.now(), look, renderer);
   rideStep();
@@ -5033,4 +5058,4 @@ function tick(){
   requestAnimationFrame(tick);
 }
 tick();
-</script><script src="gameui.js?v=20261201b"></script></body></html>
+</script><script src="gameui.js?v=20261229"></script></body></html>
