@@ -1,9 +1,9 @@
 // 搶紅包的畫面與同步：財神廟前的紅毯，2～4 人頂著紅包塔互撞、存進聚寶盆。規則在 grab-logic.js，連線在 room.js。
 // 連線時房主算整個世界，每秒 15 包送給大家；客人自己的位置自己先動，再回報給房主。
-import { createGrab, createMirror, pack, promote, W, LAST, CHEST, GOD, topOf } from './grab-logic.js?v=6';
-import { image } from './who.js?v=6';
-import { play } from './sound.js?v=6';
-import { makeFx, GOLD, WARM, WHITE, rnd, TAU } from './fx.js?v=6';
+import { createGrab, createMirror, pack, promote, W, LAST, CHEST, GOD, topOf } from './grab-logic.js?v=7';
+import { image } from './who.js?v=7';
+import { play } from './sound.js?v=7';
+import { makeFx, GOLD, WARM, WHITE, rnd, TAU } from './fx.js?v=7';
 const ART = {}, FILES = { square: 'grab/square', hat: 'grab/hat', ram: 'grab/ram', crown: 'grab/crown', red1: 'red1', red2: 'red2', red3: 'red3', gold: 'gold', paper: 'paper', bowl: 'bowl', s1: 's1', s2: 's2', s3: 's3', s6: 's6' };
 const SIZE = { red1: 34, red2: 34, red3: 34, gold: 44, paper: 52, hat: 74 }, SEND = 1 / 15;
 let loading = null;
