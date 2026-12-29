@@ -28,9 +28,18 @@ function noise(dur, vol, f, at = 0, q = 1, type = 'bandpass') {
 }
 function drum(vol = .6, at = 0, f = 130) { const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(48, t + .16); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + .34); o.connect(g); g.connect(out); o.start(t); o.stop(t + .4); noise(.03, vol * .3, 900, at); }
 function gong(vol = .3) { const t = ac.currentTime; [196, 247, 311, 415, 523].forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol / (i + 1.4), t + .02 + i * .012); g.gain.exponentialRampToValueAtTime(.001, t + 2 - i * .2); o.connect(g); g.connect(out); o.start(t); o.stop(t + 2.1); }); noise(.3, vol * .3, 3000); }
+// 羊叫：鋸齒波加抖音，過兩個母音共鳴
+function baa(p = 1) {
+  const t = ac.currentTime + .03, o = ac.createOscillator(), l = ac.createOscillator(), lg = ac.createGain(), g = ac.createGain(), d = .3 + Math.random() * .1, f = 390 * p * (.94 + Math.random() * .12);
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(f * .92, t); o.frequency.linearRampToValueAtTime(f * 1.06, t + .07); o.frequency.linearRampToValueAtTime(f * .88, t + d); l.frequency.value = 17; lg.gain.value = f * .05; l.connect(lg); lg.connect(o.frequency);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.12, t + .04); g.gain.setValueAtTime(.1, t + d * .6); g.gain.exponentialRampToValueAtTime(.001, t + d);
+  [[820, 1], [1750, .6]].forEach(([q, v]) => { const b = ac.createBiquadFilter(), bg = ac.createGain(); b.type = 'bandpass'; b.frequency.value = q; b.Q.value = 4; bg.gain.value = v; o.connect(b); b.connect(bg); bg.connect(g); });
+  g.connect(out); o.start(t); l.start(t); o.stop(t + d + .05); l.stop(t + d + .05);
+}
 export function play(k, n = 0) {
   if (!on) return; unlock(); if (!ac || ac.state === 'closed') return;
   ({
+    baa: () => baa(n || 1), land: () => { drum(.34, 0, 170); noise(.09, .1, 600, 0, .7); }, wind: () => { noise(.9, .3, 700, 0, 1.4); noise(.7, .2, 1300, .15, 2); },
     red: () => { pluck(hz(n % 11), .17); noise(.05, .05, 4200); },
     gold: () => { [4, 7, 10].forEach((i, j) => pluck(hz(i), .16, j * .05, .7)); },
     coin: () => { pluck(1760, .09, 0, .25); pluck(2349, .08, .05, .3); },
