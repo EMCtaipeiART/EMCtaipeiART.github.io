@@ -1550,7 +1550,7 @@
     function syncFormClosed(){
       if(!formClosed())return false;
       const bar=$('prompt'),note=$('formNotice');
-      if(bar&&!bar.classList.contains('is-erp')){bar.classList.add('is-erp');bar.insertAdjacentHTML('beforeend',`<span class="erp-only erp-text">設計需求改到「管理系統」填寫</span><a class="erp-only prompt-go" href="${ERP_URL}" target="_blank" rel="noopener">開始填寫</a>`);if(note)note.innerHTML=`<b>填單方式異動</b><span>2027/1/1 起，設計需求請到管理系統填寫。<a href="${ERP_URL}" target="_blank" rel="noopener">前往管理系統</a></span>`;if($('promptHint'))$('promptHint').hidden=true}
+      if(bar&&!bar.classList.contains('is-erp')){bar.classList.add('is-erp');bar.insertAdjacentHTML('beforeend',`<a class="erp-only prompt-go" href="${ERP_URL}" target="_blank" rel="noopener">開始填寫</a>`);if(note)note.hidden=true;if($('promptHint'))$('promptHint').hidden=true}
       return true;
     }
     setTimeout(syncFormClosed,0);setInterval(syncFormClosed,30000);
