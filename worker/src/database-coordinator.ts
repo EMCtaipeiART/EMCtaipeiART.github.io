@@ -59,8 +59,11 @@ const OFFICE_MERGE_TICKET_MINUTES = 30;          // 一張券消除的冷卻時�
 const OFFICE_MERGE_TICKET_CAP = 200;             // 一個人最多同時持有幾張（防塞爆儲存）
 const OFFICE_MERGE_SAVE_LIMIT = 40_000;         // 一份存檔最多幾個字（正常約 4,000）
 // 元宇宙場景：自動模式依日期換（起訖含頭不含尾，台北時間）
-export const PLAZA_SCENE_MODES = ['auto', 'none', 'xmas', 'nye'];
-const PLAZA_SCENE_DATES: [string, number, number][] = [['nye', Date.parse('2026-12-30T00:00:00+08:00'), Date.parse('2027-01-09T00:00:00+08:00')]];
+export const PLAZA_SCENE_MODES = ['auto', 'none', 'xmas', 'nye', 'cny'];
+const PLAZA_SCENE_DATES: [string, number, number][] = [
+  ['nye', Date.parse('2026-12-30T00:00:00+08:00'), Date.parse('2027-01-09T00:00:00+08:00')],
+  ['cny', Date.parse('2027-01-25T00:00:00+08:00'), Date.parse('2027-02-20T00:00:00+08:00')]
+];
 export const plazaSceneAt = (mode: string, now: number): string => mode !== 'auto' ? mode : PLAZA_SCENE_DATES.find(([, from, to]) => now >= from && now < to)?.[0] || 'none';
 const NY_START = Date.parse('2027-01-01T00:00:00+08:00'), NY_FIRST_UNTIL = Date.parse('2027-01-02T00:00:00+08:00');   // 「2027 第一人」只在元旦當天
 const OFFICE_MERGE_FUN_ENERGY: Record<string, number> = { 'd:': 1, 'p:': 2 };   // 元宇宙：撿地上道具、清大便回饋的能量
@@ -3686,11 +3689,11 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     // 自選稱號：只存代號（l50、h_flush…），文字在前端；空字串＝跟著目前等級
     if ('title' in patch) { const title = text(patch.title); if (!/^[a-z0-9_]{0,16}$/.test(title)) throw new Error('稱號不正確'); state.title = title; }
     if ('xhat' in patch) { const xhat = text(patch.xhat); if (!['hat', 'antler', 'none'].includes(xhat)) throw new Error('頭飾不正確'); state.xhat = xhat; }   // 聖誕頭飾
-    if ('nhat' in patch) { const nhat = text(patch.nhat); if (!['party', 'glasses', 'none'].includes(nhat)) throw new Error('頭飾不正確'); state.nhat = nhat; }   // 跨年頭飾
+    if ('nhat' in patch) { const nhat = text(patch.nhat); if (!['party', 'glasses', 'horns', 'caishen', 'none'].includes(nhat)) throw new Error('頭飾不正確'); state.nhat = nhat; }   // 跨年、過年頭飾
     if (patch.arrive === true && Date.now() >= NY_START && Date.now() < NY_FIRST_UNTIL && !this.pixelOfficeNyFirst()) {   // 元旦第一個進來的人：先到先得，只記一次
       this.ctx.storage.sql.exec('INSERT INTO pixel_office_settings(key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO NOTHING', 'nyFirst2027', name, Date.now());
     }
-    if ('ride' in patch) {   // 聖誕雪橇座位（0～3）與麋鹿（4～15）、跨年熱氣球（16～21）與飛行香檳（22～25）；-1＝下車
+    if ('ride' in patch) {   // 聖誕雪橇座位（0～3）與麋鹿（4～15）、跨年熱氣球（16～21）與飛行香檳（22～25）、過年舞龍與羊（32～49）；-1＝下車
       const ride = Number(patch.ride);
       if (!Number.isInteger(ride) || ride < -1 || ride > 63) throw new Error('座位不正確');
       if (ride < 0) delete state.ride; else state.ride = ride;

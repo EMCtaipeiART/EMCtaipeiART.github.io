@@ -12,6 +12,8 @@
 | --- | --- |
 | `pixel-plaza/index.html` | 整個 3D 版（HTML＋CSS＋一支 `<script type="module">`，three.js 從 `../character-studio/vendor/` 載入）。**所有功能都在這一個檔案**，改完要保持 `node --check` 通過 |
 | `pixel-plaza/xmas.js` | 聖誕節佈置（積雪、飄雪、聖誕樹、串燈等），規格見 UI-SPEC §7.5 |
+| `pixel-plaza/cny.js` | 過年佈置（羊年），規格見 UI-SPEC §7.7 |
+| `pixel-plaza/dj.js` | 跨年 DJ 台播舞曲，加歌改 `DJ_TRACKS` |
 | `pixel-plaza/nye.js`、`fest-kit.js` | 跨年佈置與節慶場景共用造型工具，規格見 UI-SPEC §7.6 |
 | `pixel-plaza/assets/` | 2D 版移過來的圖：`icons-v3.webp`、`icons-status-v4.webp`、`office-fun-v1/v2.webp/json`、`props2/elevator.png` |
 | `pixel-plaza/snacks/` | 保留舊八款零食像素圖；現行櫃面改由 `snackDisplay()` 生成共用直立 Canvas 展示，不載入此處圖片 |

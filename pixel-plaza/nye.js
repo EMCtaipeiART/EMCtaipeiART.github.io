@@ -3,7 +3,7 @@
 // 位置全部寫死或用固定種子；只有 SPOTS5／SPOTS4 登記碰撞（沿用聖誕版驗證過的位置），其餘放在走不到的露台、牆頂、櫃頂。
 import * as THREE from 'three';
 import {mergeGeometries} from '../character-studio/vendor/BufferGeometryUtils.js';
-import {festKit} from './fest-kit.js?v=2';
+import {festKit} from './fest-kit.js?v=3';
 import {DJ_TRACKS, DJ_STOP} from './dj.js?v=2';
 
 const C = {gold:0xffc733, amber:0xd98a1a, white:0xfbf7ff, ink:0x24203a, plum:0x4a2f7a, pink:0xff5fa8, cyan:0x43d3ff, red:0xe8455a, mint:0x4fe0a0, wood:0x8a5a34, woodDark:0x5d3a20, silver:0xc9cfe0};
@@ -32,7 +32,7 @@ const PAGES = [['12 月', '撕！年底衝刺的加班，掰掰'], ['10 月', '�
 
 // 頭飾：派對帽、2027 眼鏡（推在頭上）、第一人小皇冠。座標用人物模型的尺寸（身高約 6），原點在帽緣高度
 export function nyeHead(kind){
-  const g = new THREE.Group(), mats = {}, mat = c => mats[c] ||= new THREE.MeshStandardMaterial({color:c, roughness:.55, metalness:c === C.gold ? .25 : 0});
+  const g = new THREE.Group(), mats = {}, mat = c => mats[c] ||= new THREE.MeshStandardMaterial({color:c, roughness:.55, metalness:0});
   const add = (geo, c, x = 0, y = 0, z = 0, rx = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat(c)); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); g.add(m); return m; };
   if (kind === 'party') {   // 金粉相間的尖帽＋彩球
     const H = 2.1, R = .95, N = 6;

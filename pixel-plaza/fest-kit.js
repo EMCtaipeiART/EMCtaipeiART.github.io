@@ -25,7 +25,7 @@ export function festKit({scene, outlineMat, HULL_LAYER, FLAT, U, seed:seed0, ren
       box:(w, h, d, color, x, y, z, edge = true, rx = 0, ry = 0, rz = 0) => part(t => !t && Math.min(w, h, d) > .07 && Math.max(w, h, d) > .25 ? new RoundedBoxGeometry(w, h, d, 1, Math.min(.045, Math.min(w, h, d) * .3)) : new THREE.BoxGeometry(w + 2 * t, h + 2 * t, d + 2 * t), color, x, y, z, edge, rx, ry, rz),
       cyl:(r0, r1, h, color, x, y, z, edge = true, seg = 12, rx = 0, ry = 0, rz = 0) => part(t => new THREE.CylinderGeometry(r0 + t, r1 + t, h + 2 * t, round(seg, Math.max(r0, r1)), 1, Math.max(r0, r1) < .03 && !t), color, x, y, z, edge, rx, ry, rz, 'cyl'),
       cone:(r, h, color, x, y, z, edge = true, seg = 10, rx = 0, ry = 0, rz = 0) => part(t => new THREE.ConeGeometry(r + t * 1.3, h + t * 2.6, round(seg, r)), color, x, y, z, edge, rx, ry, rz, 'cyl'),
-      ball:(r, color, x, y, z, edge = true, sy = 1) => part(t => { const g = new THREE.SphereGeometry(r + t, r > .1 ? round(16) : 10, r > .1 ? round(9) - 3 : 7); g.scale(1, sy, 1); return g; }, color, x, y, z, edge, 0, 0, 0, 'ball'),
+      ball:(r, color, x, y, z, edge = true, sy = 1) => part(t => { const g = new THREE.SphereGeometry(r + t, r > .2 ? round(16) : r > .09 ? 12 : 8, r > .2 ? round(14) - 4 : r > .09 ? 8 : 6); g.scale(1, sy, 1); return g; }, color, x, y, z, edge, 0, 0, 0, 'ball'),
       torus:(r, tube, color, x, y, z, edge = true, rx = 0) => part(t => new THREE.TorusGeometry(r, tube + t, 7, 24), color, x, y, z, edge, rx, 0, 0, 'cyl'),
       done:() => ({body:mergeGeometries(body), line:line.length ? mergeGeometries(line) : null})};
   }
@@ -93,8 +93,8 @@ export function festKit({scene, outlineMat, HULL_LAYER, FLAT, U, seed:seed0, ren
   }
 
   // ---------- 彩紙：一池小紙片，用完就回收 ----------
-  function confetti(max, colors){
-    const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(.13, .08), new THREE.MeshBasicMaterial({side:THREE.DoubleSide}), max), P = []; let next = 0, live = 0;
+  function confetti(max, colors, geo, mat){   // geo／mat：改撒別的小東西（例如金元寶）
+    const m = new THREE.InstancedMesh(geo || new THREE.PlaneGeometry(.13, .08), mat || new THREE.MeshBasicMaterial({side:THREE.DoubleSide}), max), P = []; let next = 0, live = 0;
     m.frustumCulled = false; m.userData.noMask = true; const col = new THREE.Color(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
     for (let i = 0; i < max; i++) { m.setMatrixAt(i, zero); m.setColorAt(i, col.set(colors[i % colors.length])); P.push({life:0}); }
     m.visible = false; add(m);
@@ -103,7 +103,7 @@ export function festKit({scene, outlineMat, HULL_LAYER, FLAT, U, seed:seed0, ren
         Object.assign(p, {x:x + (Math.random() - .5) * spread * .4, y, z:z + (Math.random() - .5) * spread * .4, vx:Math.cos(a) * v, vz:Math.sin(a) * v, vy:up * (.5 + Math.random() * .7), r:Math.random() * 6, w:3 + Math.random() * 7, life:2.6 + Math.random() * 1.2}); } m.visible = true; live = 4; },
       step(dt){ if (live <= 0) { m.visible = false; return; } live -= dt;
         P.forEach((p, i) => { if (p.life <= 0) return; p.life -= dt; const drag = Math.exp(-dt * 2.2); p.vx *= drag; p.vz *= drag; p.vy = Math.max(-1.5, p.vy - 9 * dt); p.x += p.vx * dt; p.z += p.vz * dt; p.y = Math.max(.03, p.y + p.vy * dt); if (p.y > .04) p.r += p.w * dt;
-          if (p.life <= 0) { m.setMatrixAt(i, zero); return; } dummy.position.set(p.x, p.y, p.z); dummy.rotation.set(p.y > .04 ? p.r : Math.PI / 2, p.r * .7, 0); dummy.scale.setScalar(Math.min(1, p.life * 2)); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); });
+          if (p.life <= 0) { m.setMatrixAt(i, zero); return; } dummy.position.set(p.x, p.y, p.z); dummy.rotation.set(p.y > .04 ? p.r : geo ? 0 : Math.PI / 2, p.r * .7, 0); dummy.scale.setScalar(Math.min(1, p.life * 2)); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); });
         m.instanceMatrix.needsUpdate = true; }};
   }
 
