@@ -1,9 +1,9 @@
 // 年夜飯搶菜的畫面與同步：辦桌棚裡的圓桌轉盤，四個人搶長輩點的菜。規則在 dish-logic.js，連線在 room.js。
 // 連線時房主算整張桌子，每秒 15 包；客人夾菜時把「自己看到的那盤」送過去由房主裁定。
-import { createDish, createMirror, gap, KINDS, LAST, look, NAMES, NEAR, pack, promote, seatAt, SLOTS, TAU, wrap } from './dish-logic.js?v=11';
-import { image } from './who.js?v=11';
-import { play } from './sound.js?v=11';
-import { makeFx, GOLD, WARM, rnd } from './fx.js?v=11';
+import { createDish, createMirror, gap, KINDS, LAST, look, NAMES, NEAR, pack, promote, seatAt, SLOTS, TAU, wrap } from './dish-logic.js?v=12';
+import { image } from './who.js?v=12';
+import { play } from './sound.js?v=12';
+import { makeFx, GOLD, WARM, rnd } from './fx.js?v=12';
 const ART = {}, FILES = ['square', 'table', 'disc', 'sticks', ...KINDS], W = 390, SEND = 1 / 15;
 const NAG = ['那盤沒人點！', '那是留給你阿公的！', '眼睛長哪裡？', '沒規矩！', '先問過長輩沒？', '夾錯了啦！'], NICE = ['乖！', '好孝順！', '就是這盤！', '有你真好！', '紅包加碼！'];
 let loading = null;

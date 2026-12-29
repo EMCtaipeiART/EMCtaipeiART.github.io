@@ -30,6 +30,7 @@ import { commitGitHubDatabase, loadGitHubDatabase, loadGitHubDatabaseAtCommit, l
 import { auditActor, diffAudit, maskRecipients, type AuditEntry } from './audit';
 import { POINT_PRICE, openNextRound, assertNotBlocked, getAuctionUser, grantItem, setAuctionUser, taipeiMonthKey, userLimit, saveAuctionImage, AUCTION_DEFAULTS, auctionGetItem, monthlyUsed, redeemNow, ensureAuctionV2, cancelAuction, cancelOrder, cleanAuctionInput, endAuctionNow, ensureAuctionTables, extendOrder, placeBid, publicItem, publicOrder, redeemOrder, resendOrderMail, sweepAuctions, type AuctionCtx, type AuctionItem, type AuctionOrder } from './auction';
 import { DUTY_ATTENDEES, DUTY_ERIC_EMAIL, DUTY_ROOM_EMAIL, dutyEventBody, dutyMeetings, dutyMonthKey, dutyOf, isDutyName, type DutyMeeting, type DutyOverrides } from './duty';
+import { RICH_OPS, richAct, richKey, richNew, richView, type RichDone, type RichState } from './newyear-rich';
 import { syncGold, goldFor, goldResult, goldWalletKey, grantGold, readWallet, type GameGoldResult, type GameGoldWallet } from './game-gold';
 import { addMouseTossMatch, buyTossItem, equipTossItems, MOUSE_TOSS_KEY, mouseTossRows, readBag, tossBagKey, TOSS_LOAD_MAX, TOSS_PRICES, useTossItem, type MouseTossBoard, type TossBag } from './mouse-toss';
 import { closeRain, isNoonRain, openRain, RAIN_BOARD_KEY, rainRows, rainRunsKey, type RainBoard, type RainRun } from './newyear-rain';
@@ -4166,6 +4167,23 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     return { ok: !error, action, ...(error ? { error } : {}), stock: bag.stock, load: bag.load, balance: wallet.balance, prices: TOSS_PRICES, loadMax: TOSS_LOAD_MAX };
   }
 
+  /** 年貨大亨：op open 進場、roll 擲骰、buy 買賣、claim 領結算獎勵（都要登入）；board 只看。規則在 newyear/rich-rules.js。 */
+  private async newyearRich(payload: ApiPayload): Promise<ApiResult> {
+    const action = 'newyearRich', op = text(payload.op), act = RICH_OPS.includes(op), holder = await this.minigameViewer(sessionToken(payload));
+    if (act && !holder) return { ok: false, action, error: '請先登入才能一起玩', reason: 'TOKEN_EXPIRED' };
+    let hidden: string[] = [];
+    try { hidden = hiddenPeopleNames((await this.snapshot()).database); } catch { /* 讀不到就不隱藏 */ }
+    // 從這裡讀到寫回中間不能 await 別的東西，才不會蓋掉同一時間別人的動作
+    const now = Date.now(), blank = richNew(now), key = richKey(blank.season), state = (await this.ctx.storage.get<RichState>(key)) || blank;
+    const done: RichDone = act ? richAct(state, holder, op, payload as unknown as Record<string, unknown>, now, () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296) : { ok: true, dirty: false };
+    if (done.dirty) await this.ctx.storage.put(key, state);
+    let gold: GameGoldResult | undefined;
+    if (done.gold) gold = await this.gameGoldGrant(holder, 'rich', done.gold.target, done.gold.ref);
+    if (done.prize) gold = await this.gameGoldGrant(holder, 'rich', done.prize, `rich:prize:${state.season}`);
+    const view = richView(state, holder, hidden, now);
+    return { ok: done.ok, action, me: holder, now, ...view, ...(done.ok ? {} : { error: done.error }), ...(done.ev ? { ev: done.ev } : {}), ...(done.deal ? { deal: done.deal } : {}), ...(gold ? { gold } : {}) } as ApiResult;
+  }
+
   /** 年貨大街（各款對照表在 newyear-games.ts）：op start 領場次編號、op save 交成績並發遊戲幣（兩者都要登入，名字取自登入身分）；其他 op 只讀排行。 */
   private async newyearGame(payload: ApiPayload, action: string): Promise<ApiResult> {
     const game = NEWYEAR_GAMES[action], op = text(payload.op), now = Date.now();
@@ -7145,6 +7163,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         try { hidden = hiddenPeopleNames((await this.snapshot()).database); } catch { /* 讀不到就不隱藏 */ }
         return { ok: true, action, now: Date.now(), ...streetBeat(this.newyearStreetMap, me, payload as unknown as Record<string, unknown>, hidden, Date.now()) } as ApiResult;
       }
+      if (action === 'newyearRich') return await this.newyearRich(payload);
       if (Object.hasOwn(NEWYEAR_GAMES, action)) return await this.newyearGame(payload, action);
       if (action === 'mouseTossShop') return await this.mouseTossShop(payload);
       /* 辦公室丟鼠大賽戰績榜：所有人讀得到；只有登入帳號送得出戰績，名字取自登入身分。 */

@@ -3,7 +3,7 @@
  *  名字只給登入的人看，沒登入只拿得到人數（和其他遊戲的線上名單同一個規矩）。 */
 export type StreetSpot = { at: string; wait: boolean; seen: number };
 export const STREET_TTL = 50_000;
-const PLACES = ['hall', 'rain', 'sheep', 'beast', 'grab', 'dish', 'tile', 'pin', 'poke', 'ring', 'scoop'];
+const PLACES = ['hall', 'rain', 'sheep', 'beast', 'grab', 'dish', 'tile', 'pin', 'poke', 'ring', 'scoop', 'rich'];
 
 export function streetBeat(map: Map<string, StreetSpot>, me: string, payload: Record<string, unknown>, hidden: string[], now: number) {
   for (const [name, spot] of map) if (now - spot.seen > STREET_TTL) map.delete(name);

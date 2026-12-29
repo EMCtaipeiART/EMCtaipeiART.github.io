@@ -1,27 +1,28 @@
 // 年貨大街大廳＋各遊戲的說明、開場、暫停、結算、排行。紅包雨在 logic.js／rain.js，羊羊疊疊樂在 sheep-logic.js／sheep.js，年獸來襲在 beast-logic.js／beast.js，搶紅包在 grab-logic.js／grab.js，年夜飯搶菜在 dish-logic.js／dish.js（兩款連線共用 room.js 和下面的房間流程），麻將消消樂在 tile-logic.js／tiles.js。山頂老夜市四款在 booths.js。
-import { GHOST, whoAmI, loadAtlas, faces, ghostFace } from './who.js?v=11';
-import { start, loadArt } from './rain.js?v=11';
-import { startSheep, loadSheep } from './sheep.js?v=11';
-import { startBeast, loadBeast } from './beast.js?v=11';
-import { startGrab, loadGrab } from './grab.js?v=11';
-import { startDish, loadDish } from './dish.js?v=11';
-import { startTiles, loadTiles } from './tiles.js?v=11';
-import { clockOf, daily, FINE, tilePoints, TILES, tileWord } from './tile-logic.js?v=11';
-import { dishWord, rankOf as rankDish } from './dish-logic.js?v=11';
-import { grabWord, rankOf, SEATS } from './grab-logic.js?v=11';
-import * as room from './room.js?v=11';
-import { beastWord } from './beast-logic.js?v=11';
-import { wordOf } from './sheep-logic.js?v=11';
-import { call, token, now, cloud, mine, ranked, placeOf, BOARDS } from './cloud.js?v=11';
-import { ASK } from './logic.js?v=11';
-import { play, unlock, toggle, isOn } from './sound.js?v=11';
-import { open as openStreet, nudge, folk } from './street.js?v=11';
-import { BOOTH } from './booths.js?v=11';
-import { openWalk } from './walk.js?v=11';
-import { scene, warm, refresh, state } from './music.js?v=11';
+import { GHOST, whoAmI, loadAtlas, faces, ghostFace } from './who.js?v=12';
+import { start, loadArt } from './rain.js?v=12';
+import { startSheep, loadSheep } from './sheep.js?v=12';
+import { startBeast, loadBeast } from './beast.js?v=12';
+import { startGrab, loadGrab } from './grab.js?v=12';
+import { startDish, loadDish } from './dish.js?v=12';
+import { startTiles, loadTiles } from './tiles.js?v=12';
+import { clockOf, daily, FINE, tilePoints, TILES, tileWord } from './tile-logic.js?v=12';
+import { dishWord, rankOf as rankDish } from './dish-logic.js?v=12';
+import { grabWord, rankOf, SEATS } from './grab-logic.js?v=12';
+import * as room from './room.js?v=12';
+import { beastWord } from './beast-logic.js?v=12';
+import { wordOf } from './sheep-logic.js?v=12';
+import { call, token, now, cloud, mine, ranked, placeOf, BOARDS } from './cloud.js?v=12';
+import { ASK } from './logic.js?v=12';
+import { play, unlock, toggle, isOn } from './sound.js?v=12';
+import { open as openStreet, nudge, folk } from './street.js?v=12';
+import { BOOTH } from './booths.js?v=12';
+import { startRich, loadRich, newsLine } from './rich.js?v=12';
+import { openWalk } from './walk.js?v=12';
+import { scene, warm, refresh, state } from './music.js?v=12';
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), debug = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const me = whoAmI(), fmt = n => Number(n).toLocaleString('en-US'), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-let game = 'rain'; const guestBest = { rain: 0, sheep: 0, beast: 0, grab: 0, dish: 0, pin: 0, poke: 0, ring: 0, scoop: 0 }, NAMES = { rain: '紅包雨', sheep: '羊羊疊疊樂', beast: '年獸來襲', grab: '搶紅包', dish: '年夜飯搶菜', tile: '麻將消消樂', pin: '綿羊彈珠台', poke: '戳戳樂', ring: '套圈圈', scoop: '撈元寶' };                         // 沒登入：只在這次開著的時候記得
+let game = 'rain'; const guestBest = { rain: 0, sheep: 0, beast: 0, grab: 0, dish: 0, pin: 0, poke: 0, ring: 0, scoop: 0 }, NAMES = { rain: '紅包雨', sheep: '羊羊疊疊樂', beast: '年獸來襲', grab: '搶紅包', dish: '年夜飯搶菜', tile: '麻將消消樂', pin: '綿羊彈珠台', poke: '戳戳樂', ring: '套圈圈', scoop: '撈元寶', rich: '年貨大亨' };                         // 沒登入：只在這次開著的時候記得
 const myBest = (k = game) => mine(k)?.best || guestBest[k];
 let atlas = null, run = null, toastT;
 $('meName').textContent = me;
@@ -277,7 +278,7 @@ async function resultParty(g, seats, at, humans) {
   upload(kind, { score: p.score, steal: K.n(p), place, humans }, turn, runId); countUp(p.score);
 }
 function begin() {
-  if (BOOTH[game]) return beginBooth(); if (game === 'tile') return beginTile(free); if (PARTY[game]) return again();
+  if (game === 'rich') return beginRich(); if (BOOTH[game]) return beginBooth(); if (game === 'tile') return beginTile(free); if (PARTY[game]) return again();
   if (game === 'sheep') return beginSheep(); if (game === 'beast') return beginBeast();
   runId = token() ? call('rain', 'start') : null;                        // 不等回應，遊戲先開始
   hide(); unlock(); run?.stop(); $('hall').hidden = true; const G = $('game'); G.hidden = false; G.className = ''; $('ask').hidden = true;
@@ -316,13 +317,37 @@ function resultBooth(k, g, old) {
   <button class="btn red" data-act="start"><span>${B.again}</span></button><div class="row"><button class="btn gold" data-act="rank"><span>排行榜</span></button><button class="btn gold" data-act="hall"><span>回大街</span></button></div>`);
   upload(k, { score: g.score, ...B.send(g) }, turn, runId); countUp(g.score);
 }
+/* ───── 年貨大亨：全公司同一張棋盤，不用倒數也沒有結算畫面 ───── */
+const richLogo = '<img class="head fair rich-logo" style="aspect-ratio:760/462" src="art/logo-rich.webp?v=1" alt="年貨大亨">', RI = n => `<img src="art/rich/${n}.webp?v=1" alt="">`;
+const richHow = `<ul class="how fair-how">
+  <li><span>${RI('gate')}</span><div>全公司<b>同一張棋盤</b>，隨時來玩<br>每天 <b>5 次</b>骰子，最多存 10 次</div></li>
+  <li><span>${RI('s01')}${RI('s53')}</span><div>空店面可以<b>開店</b>、擴建<br>別人踩到要付你<b>過路費</b></div></li>
+  <li><span>${RI('s42')}</span><div>別人的店能加價<b>頂讓</b><br>一人最多 4 間，兩天到期退本金</div></li>
+  <li><span>${RI('red')}${RI('lot')}</span><div><b>紅包</b>能向首富討錢<br><b>籤詩</b>有好有壞</div></li>
+  <li><span>${RI('beast')}${RI('cracker')}</span><div><b>年獸</b>會搶錢，3 小時換地方<br>有<b>鞭炮</b>就能嚇跑牠</div></li></ul>`;
+function introRich() {
+  game = 'rich'; play('tap'); loadRich().catch(() => {}); const r = mine('rich');
+  show(`${richLogo}${richHow}<p class="best">${r ? `目前身家 ${fmt(r.net)}，第 ${placeOf('rich', 'net')} 名` : '身家＝現金＋店面，除夕晚上結算'}</p><button class="btn red" data-act="start"><span>進場</span></button><div class="row"><button class="btn gold" data-act="rank"><span>排行榜</span></button><button class="btn gold" data-act="close"><span>回大街</span></button></div>`);
+}
+async function beginRich() {
+  let j; if (!await prepare('rich', async () => { [j] = await Promise.all([call('rich', token() ? 'open' : 'board'), loadRich()]); }, '擺棋盤中…')) return;
+  if (!j.tiles) return toast(j.reason === 'TOKEN_EXPIRED' ? '登入已過期，請重新登入' : j.error || '暫時連不上雲端');
+  hide(); unlock(); run?.stop(); $('hall').hidden = true; const G = $('game'); G.hidden = false; G.className = 'rich'; $('ask').hidden = true; asking = null; document.querySelector('.clock').classList.remove('hurry'); let sc = -1;
+  run = startRich($('cv'), atlas, { toast, login: () => toast('登入設計需求系統後就能一起玩'), frame: g => { if (g.score !== sc) $('score').textContent = fmt(sc = g.score); }, state: s => { $('time').textContent = s.you ? s.you.rolls : '–'; $('hands').textContent = s.you?.guard || ''; $('hands').hidden = !s.you?.guard; if (s.you) $('goRich').querySelector('small').textContent = s.season.over ? '已結算' : s.you.rolls ? `剩 ${s.you.rolls} 次` : '明天再來'; } }, j, debug);
+  tune(); if (debug) window.RICH = run; const n = j.you?.news || []; if (n.length) richNews(n);
+}
+function richNews(list) {
+  const sum = list.reduce((a, e) => a + newsLine(e)[1], 0); show(`<h2>你不在的時候</h2><div class="list news">${[...list].reverse().map(e => { const [t, v] = newsLine(e); return t ? `<p><span>${t}</span><b class="${v < 0 ? 'bad' : ''}">${v < 0 ? '－' : '+'}${fmt(Math.abs(v))}</b></p>` : ''; }).join('')}</div><p class="best">現金一共 ${sum < 0 ? '－' : '+'}${fmt(Math.abs(sum))}</p><button class="btn red" data-act="seen"><span>知道了</span></button>`);
+  play(sum < 0 ? 'lose' : 'gold'); call('rich', 'open', { seen: Math.max(...list.map(e => e.id)) });
+}
+const richMenu = () => { play('tap'); show(`<h2>年貨大亨</h2>${richHow}<button class="btn red" data-act="seen"><span>繼續</span></button><div class="row"><button class="btn gold" data-act="rank"><span>排行榜</span></button><button class="btn gold" data-act="hall"><span>回大街</span></button></div>`); };
 let asking = null, runId = null;
 function ask(o) {
   asking = o; const box = $('ask'); box.hidden = !o; if (!o) return;
   const [text, good, bad] = ASK[o.i], bs = box.querySelectorAll('.ans button'); box.querySelector('p').textContent = text;
   (o.flip ? [bad, good] : [good, bad]).forEach((t, i) => { bs[i].textContent = t; bs[i].onclick = () => run.g.answer(t === good); });
 }
-function pause() { if (!run || run.paused || run.g.over || !$('shade').hidden) return;
+function pause() { if (!run || game === 'rich' || run.paused || run.g.over || !$('shade').hidden) return;
   if (PARTY[game] && run.online) { if (document.hidden) run.detach(); else { show('<h2>還在搶</h2><p class="best">連線對戰不能暫停，離開後由電腦接手</p><button class="btn red" data-act="close"><span>繼續搶</span></button><button class="btn gold" data-act="hall"><span>離開</span></button>'); return; } }
   run.pause(true); show('<h2>休息一下</h2><p class="best">' + (BOOTH[game] ? BOOTH[game].rest(run.g) : game === 'tile' ? `${clockOf(run.g.t)}，剩 ${run.g.left} 張<br>休息時牌會先蓋起來` : game === 'sheep' ? `目前 ${run.g.stack.length} 層` : `剩 ${Math.ceil(run.g.t)} 秒`) + '</p><button class="btn red" data-act="resume"><span>繼續</span></button><div class="row"><button class="btn gold" data-act="start"><span>重新開始</span></button><button class="btn gold" data-act="hall"><span>回大街</span></button></div>'); }
 function result(r) {
@@ -382,15 +407,15 @@ async function drawBoard(fail) {
   if (!rows.length) el.innerHTML = `<p class="none">${none}</p>`;
   else {
     const f = await faces(rows.map(r => r.name)); if (!el.isConnected || kind !== game || key !== tab) return;
-    el.innerHTML = rows.map((r, i) => `<div class="rk${i < 3 ? ' top t' + (i + 1) : ''}${r.name === cloud.me ? ' own' : ''}"><i>${i + 1}</i><span class="face"><img loading="lazy" src="${esc(f[r.name])}" alt=""></span><span class="nm">${esc(r.name)}<small>${BOOTH[kind] ? BOOTH[kind].sub(r) : tile ? key === 'day' ? r.day ? `胡過 ${r.days} 天` : '還沒胡牌' : key === 'days' ? r.best ? `最快 ${tenth(r.best)}` : '' : `胡過 ${r.days} 天` : sheep ? `完美 ${r[key + 'Perfect']} 次` : beast ? `最長 ${r.combo} 連` : grab ? key === 'wins' ? kind === 'dish' ? `共上菜 ${fmt(r.steals)} 道` : `共搶到 ${fmt(r.steals)} 個` : `${kind === 'dish' ? '同桌第一' : '搶贏'} ${r.wins} 次` : `最高疊 ${r.stack} 個`}・玩 ${r.plays} 場</small></span><b>${tile && key !== 'days' ? r[key] ? tenth(r[key]) : `剩 ${r.left} 張` : fmt(r[key])}${tile && key === 'days' ? ' 天' : sheep ? ' 層' : key === 'wins' ? ' 次' : ''}</b></div>`).join('');
+    el.innerHTML = rows.map((r, i) => `<div class="rk${i < 3 ? ' top t' + (i + 1) : ''}${r.name === cloud.me ? ' own' : ''}"><i>${i + 1}</i><span class="face"><img loading="lazy" src="${esc(f[r.name])}" alt=""></span><span class="nm">${esc(r.name)}<small>${kind === 'rich' ? `${key === 'shops' ? `身家 ${fmt(r.net)}` : `${r.shops} 間店`}・繞 ${r.laps} 圈・擲 ${r.plays} 次</small></span><b>${fmt(r[key])}${key === 'shops' ? ' 間' : ''}</b></div>` : `${BOOTH[kind] ? BOOTH[kind].sub(r) : tile ? key === 'day' ? r.day ? `胡過 ${r.days} 天` : '還沒胡牌' : key === 'days' ? r.best ? `最快 ${tenth(r.best)}` : '' : `胡過 ${r.days} 天` : sheep ? `完美 ${r[key + 'Perfect']} 次` : beast ? `最長 ${r.combo} 連` : grab ? key === 'wins' ? kind === 'dish' ? `共上菜 ${fmt(r.steals)} 道` : `共搶到 ${fmt(r.steals)} 個` : `${kind === 'dish' ? '同桌第一' : '搶贏'} ${r.wins} 次` : `最高疊 ${r.stack} 個`}・玩 ${r.plays} 場</small></span><b>${tile && key !== 'days' ? r[key] ? tenth(r[key]) : `剩 ${r.left} 張` : fmt(r[key])}${tile && key === 'days' ? ' 天' : sheep ? ' 層' : key === 'wins' ? ' 次' : ''}</b></div>`}`).join('');
     el.querySelectorAll('.face img').forEach(i => { i.onerror = () => { i.onerror = null; i.src = ghostFace; }; });
     el.querySelector('.own')?.scrollIntoView({ block: 'nearest' });
   }
   const p = placeOf(kind, key); $('mineLine').textContent = !token() ? '登入設計需求系統後，成績才會列入排行' : p ? `你目前第 ${p} 名` : loaded ? '你還沒上這個榜' : '';
 }
 const hall = keep => { if (keep !== true) dropRoom(); hide(); run?.stop(); run = null; $('game').hidden = true; $('hall').hidden = false; };
-$('shade').onclick = e => { const gm = e.target.closest('[data-game]'); if (gm) { game = gm.dataset.game; play('tap'); const keep = backTo; nextTab = ''; board(keep); return; } const t = e.target.closest('[data-tab]'); if (t) { tab = t.dataset.tab; play('tap'); drawBoard(); return; } const k = e.target.closest('[data-act]')?.dataset.act; if (!k) return; play('tap'); ({ claim, start: () => { if (game === 'tile' && $('today')) free = false; begin(); }, free: () => beginTile(true), again, go, solo, invite, make: () => enter(() => room.create(party().tag), 'room'), quick: () => enter(() => room.quick(party().tag), 'quick'), leave: () => { dropRoom(); partyIntro(); }, close: () => hide(), hall: () => hall(), rank: () => { const p = $('panel'), kept = [...p.childNodes]; home = game; board(kept); }, back: () => { if (backTo) game = home; if (backTo) $('panel').replaceChildren(...backTo); else hide(); backTo = null; }, resume: () => { hide(); run.pause(false); } })[k](); };
-$('goRain').onclick = intro; $('goSheep').onclick = introSheep; $('goBeast').onclick = introBeast; $('goGrab').onclick = introGrab; $('goDish').onclick = introDish; $('goTile').onclick = introTile; for (const k in BOOTH) $('go' + k[0].toUpperCase() + k.slice(1)).onclick = () => introBooth(k); [...$('tools').children].forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); if (game === 'tile') run?.use(b.dataset.tool); })); $('turn').addEventListener('pointerdown', e => { e.preventDefault(); if (game === 'dish') run?.ult(); }); $('ram').addEventListener('pointerdown', e => { e.preventDefault(); if (game === 'grab') run?.ult(); }); $('gong').addEventListener('pointerdown', e => { e.preventDefault(); if (game === 'beast') run?.ult(); }); $('rank').onclick = () => { play('tap'); board(null); }; $('pause').onclick = pause;
+$('shade').onclick = e => { const gm = e.target.closest('[data-game]'); if (gm) { game = gm.dataset.game; play('tap'); const keep = backTo; nextTab = ''; board(keep); return; } const t = e.target.closest('[data-tab]'); if (t) { tab = t.dataset.tab; play('tap'); drawBoard(); return; } const k = e.target.closest('[data-act]')?.dataset.act; if (!k) return; play('tap'); ({ seen: () => hide(), claim, start: () => { if (game === 'tile' && $('today')) free = false; begin(); }, free: () => beginTile(true), again, go, solo, invite, make: () => enter(() => room.create(party().tag), 'room'), quick: () => enter(() => room.quick(party().tag), 'quick'), leave: () => { dropRoom(); partyIntro(); }, close: () => hide(), hall: () => hall(), rank: () => { const p = $('panel'), kept = [...p.childNodes]; home = game; board(kept); }, back: () => { if (backTo) game = home; if (backTo) $('panel').replaceChildren(...backTo); else hide(); backTo = null; }, resume: () => { hide(); run.pause(false); } })[k](); };
+$('goRain').onclick = intro; $('goSheep').onclick = introSheep; $('goBeast').onclick = introBeast; $('goGrab').onclick = introGrab; $('goDish').onclick = introDish; $('goTile').onclick = introTile; for (const k in BOOTH) $('go' + k[0].toUpperCase() + k.slice(1)).onclick = () => introBooth(k); [...$('tools').children].forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); if (game === 'tile') run?.use(b.dataset.tool); })); $('turn').addEventListener('pointerdown', e => { e.preventDefault(); if (game === 'dish') run?.ult(); }); $('ram').addEventListener('pointerdown', e => { e.preventDefault(); if (game === 'grab') run?.ult(); }); $('gong').addEventListener('pointerdown', e => { e.preventDefault(); if (game === 'beast') run?.ult(); }); $('rank').onclick = () => { play('tap'); board(null); }; $('goRich').onclick = introRich; $('pause').onclick = () => game === 'rich' ? richMenu() : pause();
 document.querySelectorAll('.spot:not(.open)').forEach(b => b.onclick = () => { play('tap'); toast(b.dataset.n + ' 準備中，敬請期待'); });
 $('snd').onclick = () => { unlock(); $('snd').classList.toggle('off', !toggle()); refresh(); play('tap'); }; $('snd').classList.toggle('off', !isOn());
 /* 配樂跟著畫面走：大街／各遊戲、暫停、最後倒數、結算，都從畫面狀態推出來，不用每個地方各叫一次 */
@@ -402,14 +427,14 @@ function tune() {
 const watch = new MutationObserver(tune); [$('hall'), $('shade'), $('game')].forEach(e => watch.observe(e, { attributes: true, attributeFilter: ['hidden'] })); watch.observe(document.querySelector('.clock'), { attributes: true, attributeFilter: ['class'] });
 /* 瀏覽器規定要碰過畫面才能出聲；iPhone 只認放開手指那一下，被電話打斷後也靠這裡恢復 */
 let touched = false; for (const t of ['pointerup', 'touchend', 'keydown']) addEventListener(t, () => { unlock(); if (!touched) { touched = true; tune(); refresh(); } }, { capture: true, passive: true });
-for (const k of ['Rain', 'Sheep', 'Beast', 'Grab', 'Dish', 'Tile', 'Pin', 'Poke', 'Ring', 'Scoop']) $('go' + k).addEventListener('click', () => warm(k.toLowerCase()));
+for (const k of ['Rain', 'Sheep', 'Beast', 'Grab', 'Dish', 'Tile', 'Pin', 'Poke', 'Ring', 'Scoop', 'Rich']) $('go' + k).addEventListener('click', () => warm(k.toLowerCase()));
 /* 大街上的同事：回報自己在哪裡；在房間等人也算在那一攤 */
 new MutationObserver(() => window.playLogGame?.($('game').hidden ? 'newyear' : 'ny-' + game)).observe($('game'), { attributes: true, attributeFilter: ['hidden'] });   // 後台遊玩統計每一款分開記
 openStreet(() => ({ at: !$('game').hidden || link ? game : 'hall', ...(link?.public && $('game').hidden ? { wait: true } : {}) }));
 if (debug) window.BGM = state, window.FOLK = folk;
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('keydown', e => { if (e.key === 'Escape') pause(); });
 
-call('rain', 'board').then(clock); call('sheep', 'board'); call('grab', 'board'); call('dish', 'board'); call('tile', 'board'); call('beast', 'board').then(beastSpot); for (const k in BOOTH) call(k, 'board');
+call('rain', 'board').then(clock); call('sheep', 'board'); call('grab', 'board'); call('dish', 'board'); call('tile', 'board'); call('beast', 'board').then(beastSpot); for (const k in BOOTH) call(k, 'board'); call('rich', 'board').then(j => { if (j.you && !j.season.over) $('goRich').querySelector('small').textContent = j.you.rolls ? `剩 ${j.you.rolls} 次` : '看棋盤'; });
 openWalk(me);
 const bar = document.querySelector('.bar i');
 Promise.all([loadArt(p => bar.style.width = 6 + p * 94 + '%'), loadAtlas(me).then(i => { atlas = i; }), document.fonts?.load('900 20px "Noto Serif TC"', '恭喜發財').catch(() => {})])

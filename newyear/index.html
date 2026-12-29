@@ -12,7 +12,7 @@
 <link rel="preload" as="image" href="art/map.webp?v=1">
 <link rel="preload" as="image" href="art/logo-rain.webp?v=1">
 <link rel="preload" as="image" href="art/panel.webp?v=1">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <main id="stage">
@@ -20,6 +20,7 @@
     <div id="walk"><div id="land">
       <img class="map" src="art/map.webp?v=1" alt=""><img class="high" src="art/high.webp?v=1" alt="">
       <div id="folk" aria-hidden="true"></div>
+      <button class="spot open" id="goRich" style="--x:49%;--y:-64.5"><b>年貨大亨</b><small>一起玩</small></button>
       <button class="spot open" id="goScoop" style="--x:80%;--y:-49.4"><b>撈元寶</b><small>開撈</small></button>
       <button class="spot open" id="goRing" style="--x:22%;--y:-41.4"><b>套圈圈</b><small>開丟</small></button>
       <button class="spot open" id="goPoke" style="--x:79%;--y:-28.6"><b>戳戳樂</b><small>開戳</small></button>
@@ -46,7 +47,7 @@
   <section id="game" hidden>
     <canvas id="cv"></canvas>
     <header class="hud">
-      <div class="cap"><img src="art/red1.webp?v=1" alt=""><b id="score">0</b></div>
+      <div class="cap"><img src="art/red1.webp?v=1" alt=""><b id="score">0</b><i id="hands" hidden></i></div>
       <div class="clock"><b id="time">60</b></div>
       <button id="pause" type="button" aria-label="暫停"></button>
       <div class="hp"><span>全公司打年獸</span><b id="hpNum"></b><i><em id="hpBar"></em></i></div>
@@ -60,6 +61,7 @@
     <div id="tools"><button type="button" data-tool="undo"><img src="art/tile/undo.webp?v=1" alt=""><span>退回</span></button><button type="button" data-tool="out"><img src="art/tile/out.webp?v=1" alt=""><span>移出</span></button><button type="button" data-tool="mix"><img src="art/tile/mix.webp?v=1" alt=""><span>洗牌</span></button></div>
     <button id="turn" type="button" aria-label="轉桌"><svg viewBox="0 0 48 34"><path d="M8 20a17 9 0 0 1 32-3M40 8v9h-9"/><path d="M40 24a17 9 0 0 1-30 2"/></svg><span>轉桌</span></button>
     <button id="ram" type="button" aria-label="衝撞"><img src="art/grab/ram.webp?v=1" alt=""><span>衝撞</span></button>
+    <div id="richbar"><div id="deal"></div><button id="roll" type="button" class="btn red"></button></div>
     <div id="ask" hidden><img src="art/auntie.webp?v=1" alt=""><div class="say"><p></p><span class="fuse"><i></i></span></div><div class="ans"><button type="button"></button><button type="button"></button></div></div>
   </section>
 
@@ -68,6 +70,6 @@
   <div id="load"><img src="art/logo-street.webp?v=1" alt=""><div class="bar"><i></i></div></div>
 </main>
 <script src="../assets/play-log.js?v=2" data-game="newyear"></script>
-<script type="module" src="main.js?v=11"></script>
+<script type="module" src="main.js?v=12"></script>
 </body>
 </html>

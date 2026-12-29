@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'worker/**'
+      - 'newyear/rich-rules.js'
       - '.github/workflows/deploy-worker.yml'
   workflow_dispatch:
 
