@@ -44,7 +44,7 @@
     const HERO_EMOJI={
       halloween:['jack-o-lantern','ghost','balloon-purple','bat','balloon-orange','sparkles'],
       xmas:['christmas_tree','snowman','wrapped_gift','bell','snowflake','star'],
-      nye:['party_popper','bottle_with_popping_cork','balloon-purple','balloon-white','star','sparkles'],
+      nye:['party_popper','nye/champagne','nye/balloon-purple','nye/balloon-gold','star','sparkles'],
       cny:['custom-lion','fireworks','firecracker','wrapped_gift','star','sparkles'],
       valentine:['red_heart','teddy_bear','love_letter','rose','sparkling_heart','sparkles'],
       duanwu:['custom-zongzi','dragon_face','herb','canoe','leafy_green','sparkles'],
@@ -59,7 +59,10 @@
       const wings=document.createElement('div');wings.className='nye-wings';
       while(sc.firstChild)wings.appendChild(sc.firstChild);
       sc.appendChild(wings);
-      wings.insertAdjacentHTML('beforeend','<div class="nye-fireworks">'+Array.from({length:4},(_,i)=>'<div class="nye-firework nye-firework-'+i+'" style="--burst-delay:'+(-i*1.9)+'s;--burst-duration:'+(7+i*.6)+'s"><div class="nye-burst"></div><div class="nye-trail"></div></div>').join('')+'</div><div class="nye-confetti">'+Array.from({length:24},(_,i)=>'<i style="--x:'+(i%2?83+(i*7%16):1+(i*7%16))+'%;--y:'+((i*29+5)%96)+'%;--delay:'+(-i*.83)+'s;--fall:'+(7+i%5)+'s;--turn:'+(i*47)+'deg"></i>').join('')+'</div>');
+      wings.insertAdjacentHTML('beforeend','<div class="nye-fireworks">'+Array.from({length:7},(_,i)=>'<div class="nye-firework nye-firework-'+i+'" style="--burst-delay:'+(-Math.random()*6).toFixed(2)+'s;--burst-duration:'+(3.4+Math.random()*2.8).toFixed(2)+'s"><div class="nye-burst"></div><div class="nye-trail"></div></div>').join('')+'</div><div class="nye-confetti">'+Array.from({length:24},(_,i)=>'<i style="--x:'+(i%2?83+(i*7%16):1+(i*7%16))+'%;--y:'+((i*29+5)%96)+'%;--delay:'+(-i*.83)+'s;--fall:'+(7+i%5)+'s;--turn:'+(i*47)+'deg"></i>').join('')+'</div>');
+      /* 煙火：每次綻放前隨機換顏色、大小與左右兩側的位置（綻放週期起點是透明的，看不到跳動） */
+      const fwColors=['#ffd36b','#ff5fa8','#4fe3ff','#b98cff','#63f59a','#ff7a4d','#ff4d5e','#6f9bff','#fff1c9'],rnd=(a,b)=>a+Math.random()*(b-a);
+      wings.querySelectorAll('.nye-firework').forEach((fw,i)=>{const shuffle=()=>{const narrow=matchMedia('(max-width:720px)').matches,side=i%2?'right':'left';fw.style.setProperty('--fw',fwColors[Math.floor(Math.random()*fwColors.length)]);fw.style.width=Math.round(narrow?rnd(120,190):rnd(130,330))+'px';fw.style.left=fw.style.right=fw.style.bottom='auto';fw.style[side]=narrow?Math.round(rnd(-80,-35))+'px':rnd(-5,15).toFixed(1)+'%';fw.style.top=rnd(-8,62).toFixed(1)+'%'};shuffle();fw.querySelector('.nye-burst').addEventListener('animationiteration',shuffle)});
       sc.insertAdjacentHTML('beforeend','<div class="nye-midnight"><span class="nye-kicker">THE MIDNIGHT CELEBRATION</span><strong class="nye-year">'+heroNYEYear()+'</strong><div class="nye-countdown" aria-live="off"></div></div>');
     }
     function heroNYECountdown(sc){
@@ -118,7 +121,7 @@
       if(!on)return;
       const sc=document.createElement('div');sc.className='hero-scene';sc.dataset.fest=fest;sc.setAttribute('aria-hidden','true');
       const items=HERO_EMOJI[fest]||[];
-      sc.innerHTML='<div class="hf-aura"></div><div class="hf-halo hf-halo-left"></div><div class="hf-halo hf-halo-right"></div>'+items.map((name,i)=>'<div class="he he-'+i+'" style="--delay:'+(-i*1.4)+'s;--duration:'+(6+i*.7)+'s;--depth:'+(i<2?20:i<4?12:6)+'"><div class="he-float"><img src="'+(name.startsWith('custom-')?'assets/festival/custom/'+name+'.webp':'assets/festival/fluent3d/'+name+'.webp')+'" alt="" decoding="async" draggable="false"></div></div>').join('')+'<div class="hf-dust">'+Array.from({length:18},(_,i)=>'<i style="--x:'+((i*37+11)%100)+'%;--y:'+((i*23+7)%100)+'%;--delay:'+(-i*.7)+'s"></i>').join('')+'</div>';
+      sc.innerHTML='<div class="hf-aura"></div><div class="hf-halo hf-halo-left"></div><div class="hf-halo hf-halo-right"></div>'+items.map((name,i)=>'<div class="he he-'+i+'" style="--delay:'+(-i*1.4)+'s;--duration:'+(6+i*.7)+'s;--depth:'+(i<2?20:i<4?12:6)+'"><div class="he-float"><img src="'+(name.startsWith('nye/')?'assets/festival/'+name+'.webp':name.startsWith('custom-')?'assets/festival/custom/'+name+'.webp':'assets/festival/fluent3d/'+name+'.webp')+'" alt="" decoding="async" draggable="false"></div></div>').join('')+'<div class="hf-dust">'+Array.from({length:18},(_,i)=>'<i style="--x:'+((i*37+11)%100)+'%;--y:'+((i*23+7)%100)+'%;--delay:'+(-i*.7)+'s"></i>').join('')+'</div>';
       if(fest==='nye')heroNYEScene(sc);
       hero.prepend(sc);sc.querySelectorAll('img').forEach(i=>{i.fetchPriority='high';const ok=()=>i.classList.add('ld');if(i.complete&&i.naturalWidth)ok();else{i.addEventListener('load',ok,{once:true});i.addEventListener('error',ok,{once:true})}});
       const cleanupCountdown=fest==='nye'?heroNYECountdown(sc):()=>{};
