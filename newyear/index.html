@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0a1238">
+<title>羊年年貨大街</title>
+<link rel="icon" href="art/red1.webp">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&family=Noto+Sans+TC:wght@500;700;900&display=swap">
+<link rel="preload" as="image" href="art/map.webp?v=1">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<main id="stage">
+  <section id="hall">
+    <img class="map" src="art/map.webp?v=1" alt="">
+    <canvas id="air" aria-hidden="true"></canvas>
+    <img class="logo" src="art/logo-street.webp?v=1" alt="年貨大街">
+    <nav class="tools">
+      <button id="snd" type="button" class="rnd" aria-label="聲音開關"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="wave" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.6 7.6 0 0 1 0 11"/><path class="mute" d="m15.5 9.5 5 5m0-5-5 5"/></svg></button>
+      <a id="exit" class="rnd" href="../" aria-label="離開"><svg viewBox="0 0 24 24"><path d="M13.5 5H6v14h7.5M11 12h9m-3.5-3.8L20.3 12l-3.8 3.8"/></svg></a>
+    </nav>
+    <button class="spot" style="--x:79%;--y:17.6" data-n="年獸來襲"><b>年獸來襲</b><small>準備中</small></button>
+    <button class="spot" style="--x:27%;--y:36.4" data-n="搶紅包"><b>搶紅包</b><small>準備中</small></button>
+    <button class="spot" style="--x:79%;--y:46.2" data-n="年夜飯搶菜"><b>年夜飯搶菜</b><small>準備中</small></button>
+    <button class="spot" style="--x:21%;--y:62.6" data-n="麻將消消樂"><b>麻將消消樂</b><small>準備中</small></button>
+    <button class="spot" style="--x:81%;--y:67" data-n="羊羊疊疊樂"><b>羊羊疊疊樂</b><small>準備中</small></button>
+    <div class="me"><img id="meImg" alt=""><span id="meName"></span></div>
+    <button id="goRain" type="button" class="btn red big"><span>整點紅包雨</span><small id="noon"></small></button>
+  </section>
+
+  <section id="game" hidden>
+    <canvas id="cv"></canvas>
+    <header class="hud">
+      <div class="cap"><img src="art/red1.webp?v=1" alt=""><b id="score">0</b></div>
+      <div class="clock"><b id="time">60</b></div>
+      <button id="pause" type="button" aria-label="暫停"></button>
+      <div class="letters" id="letters"><i>恭</i><i>喜</i><i>發</i><i>財</i></div>
+    </header>
+    <div id="ask" hidden><img src="art/auntie.webp?v=1" alt=""><div class="say"><p></p><span class="fuse"><i></i></span></div><div class="ans"><button type="button"></button><button type="button"></button></div></div>
+  </section>
+
+  <div id="shade" hidden><div class="panel" id="panel" role="dialog" aria-modal="true"></div></div>
+  <div id="toast" role="status"></div>
+  <div id="load"><img src="art/logo-street.webp?v=1" alt=""><div class="bar"><i></i></div></div>
+</main>
+<script type="module" src="main.js?v=1"></script>
+</body>
+</html>
