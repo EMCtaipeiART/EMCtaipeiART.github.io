@@ -9,6 +9,14 @@
   var IDLE = 60000, FIRST = 5, EVERY = 30, NEW_AFTER = 30 * 60000;
   var sid = '', secs = 0, sent = 0, known = null, lastInput = 0, lastTick = Date.now();
 
+  /* 一個頁面裡有好幾款遊戲（年貨大街）：換遊戲時呼叫 playLogGame(代號)，各款的時間分開算；同一次來訪再回到同一款會接著累計 */
+  var kept = {};
+  window.playLogGame = function (name) {
+    if (!name || name === game) return;
+    send(); kept[game] = { sid: sid, secs: secs, sent: sent, known: known }; game = name;
+    var k = kept[name] || { sid: sid && hex(), secs: 0, sent: 0, known: null }; sid = k.sid; secs = k.secs; sent = k.sent; known = k.known;
+  };
+
   function hex() { var out = '', a = crypto.getRandomValues(new Uint8Array(16)); for (var i = 0; i < 16; i++) out += ('0' + a[i].toString(16)).slice(-2); return out; }
   function device() {
     try { var d = localStorage.getItem('playLogDevice'); if (!/^[0-9a-f]{32}$/.test(d || '')) { d = hex(); localStorage.setItem('playLogDevice', d); } return d; }
@@ -33,7 +41,7 @@
   }
   function input() {
     var now = Date.now();
-    if (!sid || now - lastInput > NEW_AFTER) { send(); sid = hex(); secs = 0; sent = 0; known = null; }   // 離開很久再回來算另一次
+    if (!sid || now - lastInput > NEW_AFTER) { send(); kept = {}; sid = hex(); secs = 0; sent = 0; known = null; }   // 離開很久再回來算另一次
     lastInput = now;
   }
   ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'touchmove'].forEach(function (n) { addEventListener(n, input, { passive: true, capture: true }); });

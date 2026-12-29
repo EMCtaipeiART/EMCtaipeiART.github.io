@@ -8,9 +8,9 @@ export const token = () => {
     return localStorage.getItem('designRequestEditorToken') || sessionStorage.getItem('designRequestEditorToken') || '';
   } catch (e) { return ''; }
 };
-export const cloud = { rain: null, sheep: null, beast: null, grab: null, dish: null, tile: null, pool: null, due: 0, me: '', skew: 0 };           // skew：手機時鐘和伺服器差多少，中午場以伺服器為準
+export const cloud = { rain: null, sheep: null, beast: null, grab: null, dish: null, tile: null, pin: null, poke: null, ring: null, scoop: null, pool: null, due: 0, me: '', skew: 0 };           // skew：手機時鐘和伺服器差多少，中午場以伺服器為準
 export const now = () => Date.now() + cloud.skew;
-const ACTION = { rain: 'newyearRain', sheep: 'newyearSheep', beast: 'newyearBeast', grab: 'newyearGrab', dish: 'newyearDish', tile: 'newyearTile', street: 'newyearStreet' };
+const ACTION = { rain: 'newyearRain', sheep: 'newyearSheep', beast: 'newyearBeast', grab: 'newyearGrab', dish: 'newyearDish', tile: 'newyearTile', pin: 'newyearPin', poke: 'newyearPoke', ring: 'newyearRing', scoop: 'newyearScoop', street: 'newyearStreet' };
 export async function call(game, op, data = {}, last = false) {
   const c = new AbortController(), t = setTimeout(() => c.abort(), 12000), sent = Date.now();
   try {
@@ -23,6 +23,7 @@ export async function call(game, op, data = {}, last = false) {
   } catch (e) { return { ok: false, offline: true, error: '暫時連不上雲端' }; } finally { clearTimeout(t); }
 }
 export const BOARDS = { rain: [['week', '本週'], ['noon', '今日中午場'], ['best', '總榜']], sheep: [['week', '本週'], ['best', '總榜']], beast: [['total', '累計功勞'], ['week', '本週單場'], ['best', '單場最高']], grab: [['week', '本週單場'], ['wins', '搶贏次數'], ['best', '單場最高']], dish: [['week', '本週單場'], ['wins', '同桌第一'], ['best', '單場最高']], tile: [['day', '今天這副'], ['days', '胡牌天數'], ['best', '最快紀錄']] };
+for (const k of ['pin', 'poke', 'ring', 'scoop']) BOARDS[k] = [['week', '本週'], ['best', '總榜']];
 // 麻將比用時，越短越前面；今天還沒胡的人排在後面，比剩幾張
 const quick = (key, r) => r[key] || (key === 'day' && r.left ? 1e6 + r.left : 0);
 // 羊塔同層數時比完美次數

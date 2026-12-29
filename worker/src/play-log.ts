@@ -5,8 +5,13 @@
  */
 export const PLAY_GAMES: Record<string, string> = {
   merge: '辦公室翻身記', heads: '頭頭是道', toss: '辦公室丟鼠大賽', fps: '椅戰到底', kart: '辦公椅甩尾王', duel: '辦公室對決',
-  hoops: '廢紙投籃 3D', deadline: '截稿倒數 2', exp: '設計部遠征隊', soccer: '大顆足球賽', vent: '出氣擂台', newyear: '年貨大街'
+  hoops: '廢紙投籃 3D', deadline: '截稿倒數 2', exp: '設計部遠征隊', soccer: '大顆足球賽', vent: '出氣擂台',
+  // 年貨大街每一款分開記；newyear 是在大街上逛（2026-12-29 以前整條街都記在這一項）
+  newyear: '年貨大街・逛大街', 'ny-rain': '年貨大街・整點紅包雨', 'ny-sheep': '年貨大街・羊羊疊疊樂', 'ny-beast': '年貨大街・年獸來襲', 'ny-grab': '年貨大街・搶紅包', 'ny-dish': '年貨大街・年夜飯搶菜', 'ny-tile': '年貨大街・麻將消消樂',
+  'ny-pin': '年貨大街・綿羊彈珠台', 'ny-poke': '年貨大街・戳戳樂', 'ny-ring': '年貨大街・套圈圈', 'ny-scoop': '年貨大街・撈元寶'
 };
+/** 篩選用的合併項目 */
+export const PLAY_GROUPS: Record<string, { title: string; games: string[] }> = { 'ny-all': { title: '年貨大街（全部）', games: Object.keys(PLAY_GAMES).filter(id => id === 'newyear' || id.startsWith('ny-')) } };
 export const PLAY_LIMITS = { retentionDays: 365, perIpHour: 600, maxSecs: 12 * 3600, firstBeatSecs: 90, graceSecs: 15, onlineMs: 90_000, recent: 300 };
 /** 受歡迎指數：人數 40%、總時長 40%、次數 20%，各自和最高的那款比（最高＝100） */
 export const PLAY_SCORE = { players: 0.4, secs: 0.4, plays: 0.2 };
@@ -59,12 +64,13 @@ const dayText = (t: number) => new Date(t + TZ).toISOString().slice(0, 10);
 /** 後台統計。range＝最近幾天（含今天，台北時間）；game／who 可再篩選。 */
 export function playStats(sql: Sql, req: { days?: unknown; game?: unknown; who?: unknown }, now: number) {
   const days = PLAY_RANGES.includes(Number(req.days)) ? Number(req.days) : 30;
-  const game = Object.hasOwn(PLAY_GAMES, String(req.game)) ? String(req.game) : '';
+  const game = Object.hasOwn(PLAY_GAMES, String(req.game)) || Object.hasOwn(PLAY_GROUPS, String(req.game)) ? String(req.game) : '';
+  const only = PLAY_GROUPS[game]?.games || [game];
   const who = req.who === 'staff' || req.who === 'guest' ? req.who : '';
   const from = dayStart(now) - (days - 1) * DAY;
   const base = (since: number, until: number, withGame = true): [string, unknown[]] => {
     const cond = ['started_at >= ?', 'started_at < ?'], args: unknown[] = [since, until];
-    if (withGame && game) { cond.push('game = ?'); args.push(game); }
+    if (withGame && game) { cond.push(`game IN (${only.map(() => '?').join(', ')})`); args.push(...only); }
     if (who) cond.push(who === 'staff' ? "account != ''" : "account = ''");
     return [cond.join(' AND '), args];
   };
@@ -103,7 +109,7 @@ export function playStats(sql: Sql, req: { days?: unknown; game?: unknown; who?:
   const recent = rows(`SELECT ${WHO} AS who, game, touch, started_at, last_at, secs FROM plays WHERE ${now1} ORDER BY started_at DESC LIMIT ${PLAY_LIMITS.recent}`, now1Args)
     .map(r => ({ ...label(r.who), game: r.game, touch: !!r.touch, at: r.started_at, secs: r.secs, online: now - r.last_at < PLAY_LIMITS.onlineMs }));
   return {
-    ok: true, days, game, who, from: dayText(from), titles: PLAY_GAMES, weights: PLAY_SCORE,
+    ok: true, days, game, who, from: dayText(from), titles: PLAY_GAMES, groups: Object.fromEntries(Object.entries(PLAY_GROUPS).map(([id, g]) => [id, g.title])), weights: PLAY_SCORE,
     since: sql.exec<{ t: number | null }>('SELECT MIN(started_at) AS t FROM plays').one().t || 0,
     total: rows(`SELECT ${SUM} FROM plays WHERE ${now1}`, now1Args)[0], previous: rows(`SELECT ${SUM} FROM plays WHERE ${prev}`, prevArgs)[0],
     games, people: [...people.values()].sort((a, b) => b.secs - a.secs).slice(0, 500), daily, hours, recent

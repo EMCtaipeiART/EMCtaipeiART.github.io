@@ -9,7 +9,7 @@ button,a{font:inherit;color:inherit;border:0;background:none;cursor:pointer;text
 @media(min-width:700px){#stage{box-shadow:0 0 0 2px var(--gold2),0 0 80px #000a}}
 #hall,#game{position:absolute;inset:0}
 .map{position:absolute;left:0;bottom:0;width:100%;height:auto;-webkit-mask:linear-gradient(transparent,#000 9%);mask:linear-gradient(transparent,#000 9%)}
-#hall{background:linear-gradient(#070d33,#0f2262 24%,#0a1238 60%)}
+#hall{background:#0a1238}
 #air,#cv{position:absolute;inset:0;width:100%;height:100%}#air{pointer-events:none}#cv{touch-action:none}
 .logo{position:absolute;left:2%;top:calc(var(--safeT) + 6px);width:62%;filter:drop-shadow(0 6px 10px #0007);pointer-events:none}
 @container (min-aspect-ratio:53/100){.logo{width:50%}}
@@ -33,10 +33,18 @@ button,a{font:inherit;color:inherit;border:0;background:none;cursor:pointer;text
 #online{position:absolute;right:3cqw;bottom:25.5cqw;padding:3px 9px 3px 20px;border-radius:99px;background:#2a0a10cc;color:#ffe9b4;font:700 12px/1.5 "Noto Sans TC",sans-serif;pointer-events:none}
 #online small{display:block;margin-left:-12px;font-size:10px;color:#f3c983}
 #online::before{content:"";position:absolute;left:8px;top:8.5px;width:7px;height:7px;border-radius:50%;background:#7be57c;box-shadow:0 0 6px #7be57c}
-.me{position:absolute;left:50%;bottom:27.5cqw;width:15cqw;transform:translateX(-50%);pointer-events:none;text-align:center}
-.me::before{content:"";position:absolute;left:18%;right:18%;bottom:19px;height:8px;border-radius:50%;background:#0a040e88;filter:blur(2px)}
-.me img{position:relative;width:100%;display:block;animation:idle 2.6s ease-in-out infinite;transform-origin:50% 96%}
-.me span{position:relative;display:inline-block;margin-top:-4px;padding:2px 10px;border-radius:9px;background:#2a0a10cc;color:#ffe9b4;font:700 12px/1.4 "Noto Sans TC",sans-serif}
+.me{position:absolute;left:0;bottom:0;width:0;height:0;pointer-events:none;transition:opacity .25s;z-index:2}
+.me::before{content:"";position:absolute;left:calc(var(--w) * -.3);bottom:calc(var(--w) * -.03);width:calc(var(--w) * .6);height:calc(var(--w) * .14);border-radius:50%;background:#0a040e88;filter:blur(2px)}
+.me canvas{position:absolute;left:calc(var(--w) * -.5);bottom:calc(var(--w) * -.03);width:var(--w);height:var(--w);animation:idle 2.6s ease-in-out infinite;transform-origin:50% 96%}.me.walk canvas{animation:hop .42s ease-in-out infinite}
+.me span{position:absolute;left:0;top:1px;transform:translateX(-50%);padding:2px 10px;border-radius:9px;background:#2a0a10cc;color:#ffe9b4;font:700 12px/1.4 "Noto Sans TC",sans-serif;white-space:nowrap}
+.me .ride{position:absolute;left:calc(var(--w) * -.62);bottom:calc(var(--w) * -.3);width:calc(var(--w) * 1.24);opacity:0;transition:opacity .25s}.me.fly .ride{opacity:1}.me.fly::before{opacity:0}.me.fly span{top:calc(var(--w) * .26)}
+/* 往上滑到山頂老夜市（walk.js）。cqw 都以 #stage 的寬為準，地圖座標見 street.js */
+#walk{position:absolute;inset:0;overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;-webkit-overflow-scrolling:touch}#walk::-webkit-scrollbar{display:none}
+#land{position:relative;height:calc(316cqw + var(--safeT));overflow:hidden;background:linear-gradient(#0a1550,#12246e 50%,#0a1238 60%)}
+.high{position:absolute;left:0;bottom:160cqw;width:100%;height:150cqw;-webkit-mask:linear-gradient(transparent,#000 5%,#000 86%,transparent);mask:linear-gradient(transparent,#000 5%,#000 86%,transparent)}
+.logo{transition:opacity .25s,transform .25s}.away .logo{opacity:0;transform:translateY(-12px)}
+#up{position:absolute;left:4%;top:calc(var(--safeT) + 36cqw);display:flex;align-items:center;gap:5px;padding:6px 13px 6px 7px;border-radius:99px;background:linear-gradient(#2b4fae,#152766);box-shadow:inset 0 0 0 1.5px var(--gold),0 4px 12px #0009;font:900 13px/1.2 var(--serif);color:#ffe9b4;z-index:3}
+#up i{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:linear-gradient(#ffe39a,#dd9a35);color:#7a1511;font:900 13px/1 "Noto Sans TC",sans-serif;animation:nudge 1.1s ease-in-out infinite alternate}@keyframes nudge{to{transform:translateY(-3px)}}#up:active{transform:scale(.95)}@container (min-aspect-ratio:53/100){#up{top:calc(var(--safeT) + 28cqw)}}.away #up{top:calc(var(--safeT) + 14px)}
 @keyframes idle{50%{transform:scale(1.015,.985)}}
 /* 按鈕：漆面圖 */
 .btn{position:relative;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;aspect-ratio:680/145;background:center/100% 100% no-repeat;font:900 20px/1.15 var(--serif);transition:transform .12s;filter:drop-shadow(0 5px 7px #0006)}
@@ -104,6 +112,12 @@ button,a{font:inherit;color:inherit;border:0;background:none;cursor:pointer;text
 #tools .no{filter:grayscale(.9) brightness(.6)}#tools button:active{transform:scale(.94)}#tools.sos button:not(.no){animation:sos .4s infinite alternate}@keyframes sos{to{transform:translateY(-6px);box-shadow:inset 0 0 0 2px #fff0b0,0 0 22px #ffd45e}}
 .panel>.head.tile{width:88%;aspect-ratio:760/403;margin-top:-88px;object-fit:contain}.how.tile-how li{grid-template-columns:84px 1fr}.how.tile-how img{height:36px;margin:0 -2px}.how.tile-how span{align-items:center}.how.tile-how .dim img{filter:brightness(.55)}
 .today{display:flex;justify-content:center;gap:6px;align-items:baseline;margin:6px auto 2px;padding:5px 14px;border-radius:99px;background:#f3ddb0;font:700 13px/1.5 "Noto Sans TC",sans-serif;color:#7a3a08}.today b{font:900 16px/1.2 var(--serif);color:#9b1218;font-variant-numeric:tabular-nums}
+/* 山頂老夜市四款 */
+.fair .letters{display:none}.fair .cap{width:34%}.fair .cap img{left:2px;height:128%}.pin .cap img{content:url(art/pin/gold.webp?v=1)}.poke .cap img{content:url(art/poke/p1.webp?v=1);height:112%}.ring .cap img{content:url(art/ring/pine.webp?v=1);height:140%}.scoop .cap img{content:url(art/scoop/ingot.webp?v=1);height:84%}
+.pin .clock b,.ring .clock b{top:47%}.pin .clock::after,.ring .clock::after{content:"隻羊";position:absolute;left:0;right:0;text-align:center;top:68%;font:900 11px/1 var(--serif);color:#f7cf73}.ring .clock::after{content:"個圈"}
+.scoop .hearts{position:absolute;right:62px;top:12px;display:flex;gap:0}.scoop .hearts img{content:url(art/scoop/net1.webp?v=1);height:31px;margin:0 -2px;filter:none}
+.panel>.head.fair{width:84%;margin-top:-92px;object-fit:contain}.how.fair-how li{grid-template-columns:84px 1fr}.how.fair-how img{height:36px;max-width:46px;object-fit:contain;margin:0 -2px}.how.fair-how span{align-items:center}
+.ltr{display:inline-grid;place-items:center;width:27px;height:27px;border-radius:50%;font:900 15px/1 var(--serif);color:#fff3c0;background:radial-gradient(circle at 50% 30%,#d62a2f,#8a0f15);box-shadow:inset 0 0 0 2px var(--gold)}
 /* 對話框 */
 #shade{position:absolute;inset:0;display:grid;place-items:center;background:#0a0418a6;z-index:5;padding:14px}
 .panel{position:relative;width:min(100%,370px);border:26px solid transparent;border-image:url(art/panel.webp?v=1) 92 fill/46px stretch;padding:14px 10px 10px;color:var(--ink);text-align:center;animation:pop .32s cubic-bezier(.2,1.4,.5,1);filter:drop-shadow(0 16px 30px #000a)}
@@ -124,7 +138,7 @@ button,a{font:inherit;color:inherit;border:0;background:none;cursor:pointer;text
 .cloud{min-height:42px;margin:4px 0 0;font:700 13px/1.5 "Noto Sans TC",sans-serif;color:#8a5a2c}.cloud .place{color:#9b1218;font-weight:900;font-size:14.5px}.cloud .place b{font:900 19px/1 var(--serif)}
 .cloud .coin{display:inline-flex;align-items:center;gap:6px;padding:2px 12px 2px 4px;border-radius:99px;background:#f3ddb0;color:#7a3a08}.cloud .coin img{height:20px}.again{margin-top:4px;padding:6px 16px;border-radius:99px;background:#9b1218;color:#ffe9b4;font:900 13px/1.3 var(--serif)}
 .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:8px 0;padding:4px;border-radius:99px;background:#e9d3a6}.tabs button{min-height:36px;border-radius:99px;font:900 14px/1.2 var(--serif);color:#7a4a22;white-space:nowrap}.tabs [aria-selected=true]{background:linear-gradient(#cf2229,#8d0f16);color:#ffeab0;box-shadow:inset 0 0 0 1.5px var(--gold)}
-.tabs.n2{grid-template-columns:1fr 1fr}.tabs.pick{grid-template-columns:repeat(3,1fr);border-radius:14px;margin-bottom:0}.tabs.pick button{border-radius:11px;font-size:13px;min-height:31px}
+.tabs.n2{grid-template-columns:1fr 1fr}.tabs.pick{grid-template-columns:repeat(12,1fr);border-radius:14px;margin-bottom:0}.tabs.pick button{grid-column:span 4;border-radius:11px;font-size:13px;min-height:31px}.tabs.pick button:nth-child(n+7){grid-column:span 3;font-size:11.5px;letter-spacing:-.03em}
 .list{height:42cqh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;text-align:left;margin:0 -4px}.none{padding:30% 8px 0;text-align:center;font:700 14px/1.8 "Noto Sans TC",sans-serif;color:#8a5a2c}
 .rk{display:grid;grid-template-columns:28px 42px 1fr auto;gap:8px;align-items:center;padding:6px 10px 6px 6px;border-radius:14px}.rk+.rk{margin-top:3px}.rk>i{font:900 17px/1 var(--serif);text-align:center;color:#8a5a2c;font-variant-numeric:tabular-nums}
 .rk>b{font:900 19px/1 var(--serif);color:#9b1218;font-variant-numeric:tabular-nums}.nm{font:900 15px/1.3 "Noto Sans TC",sans-serif;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nm small{display:block;font:500 11px/1.4 "Noto Sans TC",sans-serif;color:#8a5a2c}

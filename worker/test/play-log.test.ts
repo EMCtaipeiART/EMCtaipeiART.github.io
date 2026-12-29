@@ -46,6 +46,12 @@ describe('play log', () => {
     const today = await stats({ days: 1 });
     expect(today.total.plays).toBe(3); expect(today.previous.plays).toBe(1);
   });
+  it('年貨大街每一款分開，也能合起來看', async () => {
+    await beat('1', 'newyear', 20, 'Anna'); await beat('2', 'ny-pin', 40, 'Anna'); await beat('3', 'ny-ring', 30, 'Leona'); await beat('4', 'kart', 50, 'Leona');
+    const s = await stats(); expect(s.games.find((g: any) => g.id === 'ny-pin')).toMatchObject({ title: '年貨大街・綿羊彈珠台', secs: 40, plays: 1 }); expect(s.groups).toEqual({ 'ny-all': '年貨大街（全部）' });
+    expect((await stats({ game: 'ny-ring' })).total).toMatchObject({ plays: 1, secs: 30 });
+    expect((await stats({ game: 'ny-all' })).total).toMatchObject({ plays: 3, secs: 90, players: 2 });
+  });
   it('擋掉不認得的遊戲與格式；一年後清掉', async () => {
     expect((await beat('1', 'hack', 10)).status).toBe(400);
     expect((await beat('1', 'toString', 10)).status).toBe(400);

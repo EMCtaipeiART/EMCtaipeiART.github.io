@@ -1,25 +1,27 @@
-// 年貨大街大廳＋各遊戲的說明、開場、暫停、結算、排行。紅包雨在 logic.js／rain.js，羊羊疊疊樂在 sheep-logic.js／sheep.js，年獸來襲在 beast-logic.js／beast.js，搶紅包在 grab-logic.js／grab.js，年夜飯搶菜在 dish-logic.js／dish.js（兩款連線共用 room.js 和下面的房間流程），麻將消消樂在 tile-logic.js／tiles.js。
-import { GHOST, whoAmI, loadAtlas, portrait, faces, ghostFace } from './who.js?v=10';
-import { start, loadArt } from './rain.js?v=10';
-import { startSheep, loadSheep } from './sheep.js?v=10';
-import { startBeast, loadBeast } from './beast.js?v=10';
-import { startGrab, loadGrab } from './grab.js?v=10';
-import { startDish, loadDish } from './dish.js?v=10';
-import { startTiles, loadTiles } from './tiles.js?v=10';
-import { clockOf, daily, FINE, tilePoints, TILES, tileWord } from './tile-logic.js?v=10';
-import { dishWord, rankOf as rankDish } from './dish-logic.js?v=10';
-import { grabWord, rankOf, SEATS } from './grab-logic.js?v=10';
-import * as room from './room.js?v=10';
-import { beastWord } from './beast-logic.js?v=10';
-import { wordOf } from './sheep-logic.js?v=10';
-import { call, token, now, cloud, mine, ranked, placeOf, BOARDS } from './cloud.js?v=10';
-import { ASK } from './logic.js?v=10';
-import { play, unlock, toggle, isOn } from './sound.js?v=10';
-import { open as openStreet, nudge, folk } from './street.js?v=10';
-import { scene, warm, refresh, state } from './music.js?v=10';
+// 年貨大街大廳＋各遊戲的說明、開場、暫停、結算、排行。紅包雨在 logic.js／rain.js，羊羊疊疊樂在 sheep-logic.js／sheep.js，年獸來襲在 beast-logic.js／beast.js，搶紅包在 grab-logic.js／grab.js，年夜飯搶菜在 dish-logic.js／dish.js（兩款連線共用 room.js 和下面的房間流程），麻將消消樂在 tile-logic.js／tiles.js。山頂老夜市四款在 booths.js。
+import { GHOST, whoAmI, loadAtlas, faces, ghostFace } from './who.js?v=11';
+import { start, loadArt } from './rain.js?v=11';
+import { startSheep, loadSheep } from './sheep.js?v=11';
+import { startBeast, loadBeast } from './beast.js?v=11';
+import { startGrab, loadGrab } from './grab.js?v=11';
+import { startDish, loadDish } from './dish.js?v=11';
+import { startTiles, loadTiles } from './tiles.js?v=11';
+import { clockOf, daily, FINE, tilePoints, TILES, tileWord } from './tile-logic.js?v=11';
+import { dishWord, rankOf as rankDish } from './dish-logic.js?v=11';
+import { grabWord, rankOf, SEATS } from './grab-logic.js?v=11';
+import * as room from './room.js?v=11';
+import { beastWord } from './beast-logic.js?v=11';
+import { wordOf } from './sheep-logic.js?v=11';
+import { call, token, now, cloud, mine, ranked, placeOf, BOARDS } from './cloud.js?v=11';
+import { ASK } from './logic.js?v=11';
+import { play, unlock, toggle, isOn } from './sound.js?v=11';
+import { open as openStreet, nudge, folk } from './street.js?v=11';
+import { BOOTH } from './booths.js?v=11';
+import { openWalk } from './walk.js?v=11';
+import { scene, warm, refresh, state } from './music.js?v=11';
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), debug = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const me = whoAmI(), fmt = n => Number(n).toLocaleString('en-US'), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-let game = 'rain'; const guestBest = { rain: 0, sheep: 0, beast: 0, grab: 0, dish: 0 }, NAMES = { rain: '紅包雨', sheep: '羊羊疊疊樂', beast: '年獸來襲', grab: '搶紅包', dish: '年夜飯搶菜', tile: '麻將消消樂' };                         // 沒登入：只在這次開著的時候記得
+let game = 'rain'; const guestBest = { rain: 0, sheep: 0, beast: 0, grab: 0, dish: 0, pin: 0, poke: 0, ring: 0, scoop: 0 }, NAMES = { rain: '紅包雨', sheep: '羊羊疊疊樂', beast: '年獸來襲', grab: '搶紅包', dish: '年夜飯搶菜', tile: '麻將消消樂', pin: '綿羊彈珠台', poke: '戳戳樂', ring: '套圈圈', scoop: '撈元寶' };                         // 沒登入：只在這次開著的時候記得
 const myBest = (k = game) => mine(k)?.best || guestBest[k];
 let atlas = null, run = null, toastT;
 $('meName').textContent = me;
@@ -275,7 +277,7 @@ async function resultParty(g, seats, at, humans) {
   upload(kind, { score: p.score, steal: K.n(p), place, humans }, turn, runId); countUp(p.score);
 }
 function begin() {
-  if (game === 'tile') return beginTile(free); if (PARTY[game]) return again();
+  if (BOOTH[game]) return beginBooth(); if (game === 'tile') return beginTile(free); if (PARTY[game]) return again();
   if (game === 'sheep') return beginSheep(); if (game === 'beast') return beginBeast();
   runId = token() ? call('rain', 'start') : null;                        // 不等回應，遊戲先開始
   hide(); unlock(); run?.stop(); $('hall').hidden = true; const G = $('game'); G.hidden = false; G.className = ''; $('ask').hidden = true;
@@ -292,6 +294,28 @@ function begin() {
   }, { noon: isNoon(), fast: debug && q.has('fast') });
   if (debug) window.RAIN = run;
 }
+/* ───── 山頂老夜市四款：說明、資訊列、結算共用一套，差異都在 booths.js ───── */
+function introBooth(k) {
+  game = k; play('tap'); const B = BOOTH[k], b = myBest(); B.load().catch(() => {});
+  show(`<img class="head fair" style="aspect-ratio:${B.ar}" src="art/logo-${k}.webp?v=1" alt="${B.name}"><ul class="how fair-how">${B.how}</ul><p class="best">${b ? '個人最高 ' + fmt(b) + ' 分' : B.tip}</p><button class="btn red" data-act="start"><span>${B.go}</span></button><div class="row"><button class="btn gold" data-act="rank"><span>排行榜</span></button><button class="btn gold" data-act="close"><span>回大街</span></button></div>`);
+}
+async function beginBooth() {
+  const k = game, B = BOOTH[k]; if (!await prepare(k, B.load, B.wait)) return;
+  runId = token() ? call(k, 'start') : null; const old = myBest(), bell = document.querySelector('.clock'), lamps = [...$('hearts').children], pop = (el, t) => { el.textContent = t; el.classList.remove('up'); void el.offsetWidth; el.classList.add('up'); };
+  hide(); unlock(); run?.stop(); $('hall').hidden = true; const G = $('game'); G.hidden = false; G.className = 'fair ' + k; $('ask').hidden = true; asking = null; bell.classList.remove('hurry'); $('score').textContent = '0'; $('time').textContent = ''; lamps.forEach(l => l.classList.remove('off'));
+  let sc = 0, ck = ''; run = B.start($('cv'), atlas, {
+    hurry: on => bell.classList.toggle('hurry', on), hearts: n => lamps.forEach((l, i) => l.classList.toggle('off', i >= n)), over: g => resultBooth(k, g, old),
+    frame: g => { if (g.score !== sc) pop($('score'), fmt(sc = g.score)); const c = B.clock(g); if (c !== ck) { ck = c; $('time').textContent = c; } },
+  }, { fast: debug && q.has('fast') });
+  tune(); if (debug) window.BOOTH = run;
+}
+function resultBooth(k, g, old) {
+  if ($('game').hidden) return; const B = BOOTH[k], rec = g.score > old, turn = run; if (!token()) guestBest[k] = Math.max(old, g.score);
+  show(`<img class="head fair" style="aspect-ratio:${B.ar}" src="art/logo-${k}.webp?v=1" alt=""><p class="best word">${B.word(g.score)}</p><div class="total"><span id="tot">0</span><small>分</small></div>${rec ? '<span class="new">個人新高</span>' : `<p class="best">個人最高 ${fmt(old)} 分</p>`}
+  <div class="stats">${B.stats(g).map(([n, t]) => `<div><b>${fmt(n)}</b>${t}</div>`).join('')}</div><div class="cloud" id="cloud"></div>
+  <button class="btn red" data-act="start"><span>${B.again}</span></button><div class="row"><button class="btn gold" data-act="rank"><span>排行榜</span></button><button class="btn gold" data-act="hall"><span>回大街</span></button></div>`);
+  upload(k, { score: g.score, ...B.send(g) }, turn, runId); countUp(g.score);
+}
 let asking = null, runId = null;
 function ask(o) {
   asking = o; const box = $('ask'); box.hidden = !o; if (!o) return;
@@ -300,7 +324,7 @@ function ask(o) {
 }
 function pause() { if (!run || run.paused || run.g.over || !$('shade').hidden) return;
   if (PARTY[game] && run.online) { if (document.hidden) run.detach(); else { show('<h2>還在搶</h2><p class="best">連線對戰不能暫停，離開後由電腦接手</p><button class="btn red" data-act="close"><span>繼續搶</span></button><button class="btn gold" data-act="hall"><span>離開</span></button>'); return; } }
-  run.pause(true); show('<h2>休息一下</h2><p class="best">' + (game === 'tile' ? `${clockOf(run.g.t)}，剩 ${run.g.left} 張<br>休息時牌會先蓋起來` : game === 'sheep' ? `目前 ${run.g.stack.length} 層` : `剩 ${Math.ceil(run.g.t)} 秒`) + '</p><button class="btn red" data-act="resume"><span>繼續</span></button><div class="row"><button class="btn gold" data-act="start"><span>重新開始</span></button><button class="btn gold" data-act="hall"><span>回大街</span></button></div>'); }
+  run.pause(true); show('<h2>休息一下</h2><p class="best">' + (BOOTH[game] ? BOOTH[game].rest(run.g) : game === 'tile' ? `${clockOf(run.g.t)}，剩 ${run.g.left} 張<br>休息時牌會先蓋起來` : game === 'sheep' ? `目前 ${run.g.stack.length} 層` : `剩 ${Math.ceil(run.g.t)} 秒`) + '</p><button class="btn red" data-act="resume"><span>繼續</span></button><div class="row"><button class="btn gold" data-act="start"><span>重新開始</span></button><button class="btn gold" data-act="hall"><span>回大街</span></button></div>'); }
 function result(r) {
   if ($('game').hidden) return; const old = myBest(), rec = r.score > old, turn = run; if (!token()) guestBest.rain = Math.max(old, r.score);
   const word = r.score >= 6000 ? '財神都要跟你借' : r.score >= 4000 ? '今年荷包滿滿' : r.score >= 2000 ? '年終有著落了' : '再多接幾個就有感覺了';
@@ -358,7 +382,7 @@ async function drawBoard(fail) {
   if (!rows.length) el.innerHTML = `<p class="none">${none}</p>`;
   else {
     const f = await faces(rows.map(r => r.name)); if (!el.isConnected || kind !== game || key !== tab) return;
-    el.innerHTML = rows.map((r, i) => `<div class="rk${i < 3 ? ' top t' + (i + 1) : ''}${r.name === cloud.me ? ' own' : ''}"><i>${i + 1}</i><span class="face"><img loading="lazy" src="${esc(f[r.name])}" alt=""></span><span class="nm">${esc(r.name)}<small>${tile ? key === 'day' ? r.day ? `胡過 ${r.days} 天` : '還沒胡牌' : key === 'days' ? r.best ? `最快 ${tenth(r.best)}` : '' : `胡過 ${r.days} 天` : sheep ? `完美 ${r[key + 'Perfect']} 次` : beast ? `最長 ${r.combo} 連` : grab ? key === 'wins' ? kind === 'dish' ? `共上菜 ${fmt(r.steals)} 道` : `共搶到 ${fmt(r.steals)} 個` : `${kind === 'dish' ? '同桌第一' : '搶贏'} ${r.wins} 次` : `最高疊 ${r.stack} 個`}・玩 ${r.plays} 場</small></span><b>${tile && key !== 'days' ? r[key] ? tenth(r[key]) : `剩 ${r.left} 張` : fmt(r[key])}${tile && key === 'days' ? ' 天' : sheep ? ' 層' : key === 'wins' ? ' 次' : ''}</b></div>`).join('');
+    el.innerHTML = rows.map((r, i) => `<div class="rk${i < 3 ? ' top t' + (i + 1) : ''}${r.name === cloud.me ? ' own' : ''}"><i>${i + 1}</i><span class="face"><img loading="lazy" src="${esc(f[r.name])}" alt=""></span><span class="nm">${esc(r.name)}<small>${BOOTH[kind] ? BOOTH[kind].sub(r) : tile ? key === 'day' ? r.day ? `胡過 ${r.days} 天` : '還沒胡牌' : key === 'days' ? r.best ? `最快 ${tenth(r.best)}` : '' : `胡過 ${r.days} 天` : sheep ? `完美 ${r[key + 'Perfect']} 次` : beast ? `最長 ${r.combo} 連` : grab ? key === 'wins' ? kind === 'dish' ? `共上菜 ${fmt(r.steals)} 道` : `共搶到 ${fmt(r.steals)} 個` : `${kind === 'dish' ? '同桌第一' : '搶贏'} ${r.wins} 次` : `最高疊 ${r.stack} 個`}・玩 ${r.plays} 場</small></span><b>${tile && key !== 'days' ? r[key] ? tenth(r[key]) : `剩 ${r.left} 張` : fmt(r[key])}${tile && key === 'days' ? ' 天' : sheep ? ' 層' : key === 'wins' ? ' 次' : ''}</b></div>`).join('');
     el.querySelectorAll('.face img').forEach(i => { i.onerror = () => { i.onerror = null; i.src = ghostFace; }; });
     el.querySelector('.own')?.scrollIntoView({ block: 'nearest' });
   }
@@ -366,7 +390,7 @@ async function drawBoard(fail) {
 }
 const hall = keep => { if (keep !== true) dropRoom(); hide(); run?.stop(); run = null; $('game').hidden = true; $('hall').hidden = false; };
 $('shade').onclick = e => { const gm = e.target.closest('[data-game]'); if (gm) { game = gm.dataset.game; play('tap'); const keep = backTo; nextTab = ''; board(keep); return; } const t = e.target.closest('[data-tab]'); if (t) { tab = t.dataset.tab; play('tap'); drawBoard(); return; } const k = e.target.closest('[data-act]')?.dataset.act; if (!k) return; play('tap'); ({ claim, start: () => { if (game === 'tile' && $('today')) free = false; begin(); }, free: () => beginTile(true), again, go, solo, invite, make: () => enter(() => room.create(party().tag), 'room'), quick: () => enter(() => room.quick(party().tag), 'quick'), leave: () => { dropRoom(); partyIntro(); }, close: () => hide(), hall: () => hall(), rank: () => { const p = $('panel'), kept = [...p.childNodes]; home = game; board(kept); }, back: () => { if (backTo) game = home; if (backTo) $('panel').replaceChildren(...backTo); else hide(); backTo = null; }, resume: () => { hide(); run.pause(false); } })[k](); };
-$('goRain').onclick = intro; $('goSheep').onclick = introSheep; $('goBeast').onclick = introBeast; $('goGrab').onclick = introGrab; $('goDish').onclick = introDish; $('goTile').onclick = introTile; [...$('tools').children].forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); if (game === 'tile') run?.use(b.dataset.tool); })); $('turn').addEventListener('pointerdown', e => { e.preventDefault(); if (game === 'dish') run?.ult(); }); $('ram').addEventListener('pointerdown', e => { e.preventDefault(); if (game === 'grab') run?.ult(); }); $('gong').addEventListener('pointerdown', e => { e.preventDefault(); if (game === 'beast') run?.ult(); }); $('rank').onclick = () => { play('tap'); board(null); }; $('pause').onclick = pause;
+$('goRain').onclick = intro; $('goSheep').onclick = introSheep; $('goBeast').onclick = introBeast; $('goGrab').onclick = introGrab; $('goDish').onclick = introDish; $('goTile').onclick = introTile; for (const k in BOOTH) $('go' + k[0].toUpperCase() + k.slice(1)).onclick = () => introBooth(k); [...$('tools').children].forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); if (game === 'tile') run?.use(b.dataset.tool); })); $('turn').addEventListener('pointerdown', e => { e.preventDefault(); if (game === 'dish') run?.ult(); }); $('ram').addEventListener('pointerdown', e => { e.preventDefault(); if (game === 'grab') run?.ult(); }); $('gong').addEventListener('pointerdown', e => { e.preventDefault(); if (game === 'beast') run?.ult(); }); $('rank').onclick = () => { play('tap'); board(null); }; $('pause').onclick = pause;
 document.querySelectorAll('.spot:not(.open)').forEach(b => b.onclick = () => { play('tap'); toast(b.dataset.n + ' 準備中，敬請期待'); });
 $('snd').onclick = () => { unlock(); $('snd').classList.toggle('off', !toggle()); refresh(); play('tap'); }; $('snd').classList.toggle('off', !isOn());
 /* 配樂跟著畫面走：大街／各遊戲、暫停、最後倒數、結算，都從畫面狀態推出來，不用每個地方各叫一次 */
@@ -378,13 +402,15 @@ function tune() {
 const watch = new MutationObserver(tune); [$('hall'), $('shade'), $('game')].forEach(e => watch.observe(e, { attributes: true, attributeFilter: ['hidden'] })); watch.observe(document.querySelector('.clock'), { attributes: true, attributeFilter: ['class'] });
 /* 瀏覽器規定要碰過畫面才能出聲；iPhone 只認放開手指那一下，被電話打斷後也靠這裡恢復 */
 let touched = false; for (const t of ['pointerup', 'touchend', 'keydown']) addEventListener(t, () => { unlock(); if (!touched) { touched = true; tune(); refresh(); } }, { capture: true, passive: true });
-for (const k of ['Rain', 'Sheep', 'Beast', 'Grab', 'Dish', 'Tile']) $('go' + k).addEventListener('click', () => warm(k.toLowerCase()));
+for (const k of ['Rain', 'Sheep', 'Beast', 'Grab', 'Dish', 'Tile', 'Pin', 'Poke', 'Ring', 'Scoop']) $('go' + k).addEventListener('click', () => warm(k.toLowerCase()));
 /* 大街上的同事：回報自己在哪裡；在房間等人也算在那一攤 */
+new MutationObserver(() => window.playLogGame?.($('game').hidden ? 'newyear' : 'ny-' + game)).observe($('game'), { attributes: true, attributeFilter: ['hidden'] });   // 後台遊玩統計每一款分開記
 openStreet(() => ({ at: !$('game').hidden || link ? game : 'hall', ...(link?.public && $('game').hidden ? { wait: true } : {}) }));
 if (debug) window.BGM = state, window.FOLK = folk;
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('keydown', e => { if (e.key === 'Escape') pause(); });
 
-call('rain', 'board').then(clock); call('sheep', 'board'); call('grab', 'board'); call('dish', 'board'); call('tile', 'board'); call('beast', 'board').then(beastSpot);
+call('rain', 'board').then(clock); call('sheep', 'board'); call('grab', 'board'); call('dish', 'board'); call('tile', 'board'); call('beast', 'board').then(beastSpot); for (const k in BOOTH) call(k, 'board');
+openWalk(me);
 const bar = document.querySelector('.bar i');
-Promise.all([loadArt(p => bar.style.width = 6 + p * 94 + '%'), loadAtlas(me).then(i => { atlas = i; if (i) $('meImg').src = portrait(i); }), document.fonts?.load('900 20px "Noto Serif TC"', '恭喜發財').catch(() => {})])
+Promise.all([loadArt(p => bar.style.width = 6 + p * 94 + '%'), loadAtlas(me).then(i => { atlas = i; }), document.fonts?.load('900 20px "Noto Serif TC"', '恭喜發財').catch(() => {})])
   .then(() => { $('load').classList.add('off'); const r = room.cleanCode(q.get('room')); if (r) { history.replaceState(null, '', location.pathname + location.search.replace(/[?&]room=[^&]*/, '').replace(/^&/, '?')); joinRoom(r); } setTimeout(() => loadSheep().catch(() => {}), 1200); }, () => { document.querySelector('.bar').outerHTML = '<p>圖片載入失敗，請重新整理</p>'; });

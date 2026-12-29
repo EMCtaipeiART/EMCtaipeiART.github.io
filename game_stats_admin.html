@@ -71,7 +71,7 @@
       <div class="tools">
         <div class="seg" role="group" aria-label="期間">${RANGES.map(([v,l])=>`<button type="button" data-days="${v}" aria-pressed="${state.days===v}">${l}</button>`).join('')}</div>
         <div class="seg" role="group" aria-label="身分">${[['','全部'],['staff','登入同仁'],['guest','訪客']].map(([v,l])=>`<button type="button" data-who="${v}" aria-pressed="${state.who===v}">${l}</button>`).join('')}</div>
-        <select id="fGame" aria-label="遊戲"><option value="">全部遊戲</option>${Object.entries(d.titles).map(([id,l])=>`<option value="${id}"${state.game===id?' selected':''}>${esc(l)}</option>`).join('')}</select>
+        <select id="fGame" aria-label="遊戲"><option value="">全部遊戲</option>${Object.entries({...d.groups,...d.titles}).map(([id,l])=>`<option value="${id}"${state.game===id?' selected':''}>${esc(l)}</option>`).join('')}</select>
         <span class="gap"></span><button class="btn" type="button" data-reload>重新整理</button><button class="btn" type="button" data-csv>匯出 CSV</button>
       </div>
       <div class="kpis">

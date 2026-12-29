@@ -30,6 +30,11 @@ export function goldFor(game: string, data: { win?: boolean; diff?: number; scor
   if (game === 'grab') return score < 200 ? 0 : clamp(Math.round(score / 7), 50, 400);     // 過年搶紅包：90 秒一場，一般 1,000～2,500 分
   if (game === 'dish') return score < 300 ? 0 : clamp(Math.round(score / 13), 50, 400);    // 過年年夜飯搶菜：60 秒一場，一般 2,000～4,500 分
   if (game === 'tile') return score < 50 ? 0 : clamp(Math.round(score), 50, 400);          // 過年麻將消消樂：分數由 newyear-tile.ts 的 tilePoints 算，胡牌 150～400
+  // 過年山頂老夜市：綿羊彈珠台一般 1～10 萬分、戳戳樂 5,000～15,000、套圈圈 4,000～16,000、撈元寶 2,500～7,000
+  if (game === 'pin') return score < 3000 ? 0 : clamp(Math.round(score / 250), 50, 400);
+  if (game === 'poke') return score < 500 ? 0 : clamp(Math.round(score / 45), 50, 400);
+  if (game === 'ring') return score < 300 ? 0 : clamp(Math.round(score / 45), 50, 400);
+  if (game === 'scoop') return score < 300 ? 0 : clamp(Math.round(score / 18), 50, 400);
   if (game === 'vent') return score < 500 ? 0 : clamp(Math.round(score / 20), 50, 300);
   // 遠征隊：單場打贏 500；劇情模式五關打完才送一次成績（總分遠高於單場），一次給五關
   if (game === 'exp') return score <= 0 ? 0 : score > 20000 ? 2500 : 500;

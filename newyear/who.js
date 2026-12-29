@@ -33,7 +33,3 @@ export async function faces(names) {
   const v = await versions(); return Object.fromEntries(names.map(n => [n, v[n] ? `${CHAR_API}/${encodeURIComponent(n)}/atlas.png?v=${v[n]}` : `../pixel-plaza/sprites-hd/${encodeURIComponent(n)}.webp`]));
 }
 export const ghostFace = `../pixel-plaza/sprites-hd/${encodeURIComponent(GHOST)}.webp`;
-export function portrait(atlas) {
-  const h = atlas.height, c = document.createElement('canvas'); c.width = c.height = 480;
-  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(atlas, 0, 0, h, h, 0, 0, 480, 480); return c.toDataURL();
-}

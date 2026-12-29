@@ -56,7 +56,17 @@
 點擊判定用「手指按下那一刻」面前的菜，等 95 毫秒確認不是要滑動才送出；連線時客人把那盤的編號送給房主裁定，延遲不會夾錯盤。房間碼 Y 開頭（YQ 是快速配對）。
 `table.webp` 的桌面橢圓位置寫在 `dish.js` 的 `TOP`，換桌子圖要重量。
 
+## 山頂老夜市（2026-12-29，四款）
+- 大街往上滑會穿過雲海到山頂（`walk.js`，下圖 `art/map.webp`、上圖 `art/high.webp`）。座標和下面同一套：y 是百分比，往上變負數，夜市約 -10～-63；攤位名牌位置在 `index.html`，同事站位與路線在 `street.js`。
+- 四款共用：`booths.js`（名稱、說明、結算文字）、`fair.js`（畫布底座）、`main.js` 的 introBooth／beginBooth／resultBooth；規則各自在 `*-logic.js`，畫面在 `pin/poke/ring/scoop.js`。後端共用 `worker/src/newyear-fair.ts`，要再加一款就在 FAIR_LIMITS、NEWYEAR_GAMES、goldFor、PLACES、cloud.js 各加一筆。
+- **綿羊彈珠台**：5 隻羊，往下拉弓放開彈射，點左右打擋板。點亮恭喜發財＝三隻羊同時跑、分數 ×2。每隻羊開頭 7 秒內掉下去會救一次；30 秒後台面會越來越斜，避免一局打不完。
+- **戳戳樂**：7×9 格，點破色紙看內容；三個一樣、彼此連得到（每段最多轉兩個彎）就消掉。時間越後面流越快。
+- **套圈圈**：像丟寶貝球——按住竹圈畫圈蓄旋轉（最多 3 圈），再往上甩；順時針右彎、逆時針左彎，轉越多越彎、分數最多 ×1.6，甩越長丟越遠。不畫圈直接往上拖就是直球。使用者指定不放人物。
+- **撈元寶**：按住下網、放開撈起，3 支紙網、60 秒；移動越快紙破越快，一網撈越多倍數越高。
+- 配樂先借別款（`music.js` 的 BORROW）。
+
 ## 測試
+- 山頂老夜市：`node newyear/pin-test.mjs`、`node newyear/fair-test.mjs`（含各種程度的模擬分數）。
 改 JS 後把 `index.html`、`main.js`、`rain.js`、`sheep.js`、`beast.js`、`grab.js` 裡的 `?v=` 一起加一，各檔要同號。
 本機開 `http://localhost:8765/newyear/index.html?me=名字`，加 `&fast` 跳過倒數、`&noon` 模擬中午（兩者只在 localhost 有效），主控台 `RAIN.g`／`SHEEP.g`／`BEAST.g`／`GRAB.g`／`DISH.g`／`TILE.g` 是目前這場。
 
@@ -74,6 +84,9 @@
 - 三個榜（紅包雨）：本週（台北週一起算）、今日中午場（伺服器時間 12:00～12:03 開場的才算）、總榜。隱藏人物不列出。
 - 遊戲幣：分數 ÷20，一場 50～400，不到 300 分不給；佔小遊戲每日 5,000 上限。數值在 `worker/src/game-gold.ts` 的 `rain`。
 - 沒登入可以玩、可以看排行，不列入紀錄也沒有遊戲幣。遊玩時間會進後台的小遊戲統計（代號 `newyear`）。
+
+## 後台遊玩統計
+- `main.js` 看 `#game` 有沒有開，呼叫 `assets/play-log.js` 的 `playLogGame('ny-代號')`，每一款分開計時；大街本身記在 `newyear`。新增遊戲要在 `worker/src/play-log.ts` 的 PLAY_GAMES 加一筆 `ny-代號`，沒加的話後端會拒收。
 
 ## 還沒做
 配樂、網站入口、小幫手知識庫（正式上線時再補）。活動開始前要不要清空試玩成績由使用者決定。

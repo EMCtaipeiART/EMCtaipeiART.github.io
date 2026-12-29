@@ -2,7 +2,7 @@
 export const TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 export function glow(rgb) { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, `rgba(${rgb},.95)`); r.addColorStop(.35, `rgba(${rgb},.35)`); r.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return c; }
-export const GOLD = glow('255,205,96'), WARM = glow('255,120,50'), WHITE = glow('255,250,225');
+export const GOLD = glow('255,205,96'), WARM = glow('255,120,50'), WHITE = glow('255,250,225'), COOL = glow('120,205,255');
 const HUE = ['255,206,110', '255,120,128', '150,196,255', '255,170,90', '214,150,255'], FONT = '"Noto Serif TC","Songti TC",serif';
 export function makeFx(c, W) {
   let parts = [], texts = [], works = [], rings = [];
