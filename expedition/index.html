@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-Hant">
-<head>
+<head><script src="../assets/game-power.js?v=1"></script>
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -1910,6 +1910,7 @@ window.__game = { get S() { return S; }, Core, ult, doDeliver, get gl3d() { retu
 $('exitB').hidden = false; $('exitB').onclick = () => { if (/[?&]embed=1/.test(location.search) && parent !== window) { try { parent.postMessage({ type: 'expeditionExit' }, location.origin); } catch (e) {} } else location.href = '../'; };
 $('tutB').addEventListener('click', () => begin('tutorial', { thenCamp: false})); $('campB').addEventListener('click', () => (!tutDone() && !loadCamp()) ? begin('tutorial', { thenCamp: true }) : startCamp(false)); $('newCampB').addEventListener('click', () => startCamp(true)); $('freeB').addEventListener('click', () => { const e = $('stageList'); e.hidden = !e.hidden; });
 fillColl();
+window.emcPower?.rate(() => !S || !running || paused ? 30 : 60);   // 省電：沒在玩的畫面半速
 try { init3d(); requestAnimationFrame(loop); } catch (err) { $('tip').textContent = '這個瀏覽器無法啟動 3D 繪圖（WebGL），請換一個瀏覽器開啟。'; console.error(err); }
 })();
 </script>

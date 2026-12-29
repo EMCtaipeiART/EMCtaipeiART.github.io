@@ -1,0 +1,57 @@
+/* 小遊戲共用省電模組（2026-12-29）。每款遊戲在 <head> 最前面載入（要比遊戲程式早），之後呼叫 emcPower.rate(函式) 告訴它現在需要幾格。
+   1. 畫面更新：高更新率螢幕最多約 60 格；rate() 回傳 30 就是半速（選單、暫停、結算），剛操作過的 3 秒內一律全速，按鈕不會鈍。
+   2. 切到背景或鎖屏：音樂與聲音引擎停掉，回來接著播；遊戲自己在背景時喊停的不會被叫醒。<script data-audio="touch"> 表示只在手機這樣做。
+   3. 音樂按了靜音：真的停下來，不再偷偷播。 */
+(function () {
+  if (window.emcPower) return;
+  var me = document.currentScript, touchOnly = me && me.dataset.audio === 'touch', bgStop = !touchOnly || matchMedia('(pointer:coarse)').matches;
+  // ── 畫面更新 ──
+  var raf = window.requestAnimationFrame.bind(window), queue = new Map(), id = 0, armed = false, last = 0, tick = 0, gaps = [], hz = 60, want = null, touched = performance.now(), div = 1;
+  function pump(t) {
+    armed = false; var d = t - last; last = t;
+    if (d > 2 && d < 100) { gaps.push(d); if (gaps.length >= 31) { gaps.sort(function (a, b) { return a - b; }); hz = 1000 / gaps[15]; gaps = []; } }
+    var fps = 60; if (want) try { fps = want() || 60; } catch (e) {}
+    if (fps >= 20 && performance.now() - touched < 3000) fps = 60;
+    div = Math.max(1, Math.floor(hz / fps + .1));
+    if (++tick < div) { arm(); return; }
+    tick = 0; var run = queue; queue = new Map();
+    run.forEach(function (f, k) { if (gone.has(k)) return; try { f(t); } catch (e) { setTimeout(function () { throw e; }); } });
+    gone.clear();
+  }
+  var gone = new Set();
+  function arm() { if (!armed) { armed = true; raf(pump); } }
+  window.requestAnimationFrame = function (f) { queue.set(++id, f); arm(); return id; };
+  window.cancelAnimationFrame = function (k) { if (!queue.delete(k)) gone.add(k); };
+  ['pointerdown', 'pointermove', 'touchmove', 'wheel', 'keydown'].forEach(function (k) { addEventListener(k, function () { touched = performance.now(); }, { capture: true, passive: true }); });
+  // ── 聲音 ──
+  var ctxs = [], slept = new Set(), media = new Set(), held = new Map(), P = HTMLMediaElement.prototype, play = P.play, pause = P.pause, off = function () { return bgStop && document.hidden; };
+  ['AudioContext', 'webkitAudioContext'].forEach(function (n) {
+    var A = window[n]; if (!A || A.emc) return;
+    var B = class extends A { constructor() { super(...arguments); ctxs.push(this); } resume() { if (off()) { slept.add(this); return Promise.resolve(); } return super.resume(); } };
+    B.emc = 1; window[n] = B;
+  });
+  function hold(a, why) { held.set(a, why); pause.call(a); }
+  function mute(a) { if (a.muted && !a.paused && a.tagName === 'AUDIO') hold(a, 'mute'); }
+  P.play = function () {
+    var a = this; held.delete(a);
+    if (!media.has(a)) {
+      media.add(a); if (a.tagName === 'AUDIO') {
+        a.addEventListener('playing', function () { setTimeout(function () { mute(a); }, 300); });
+        a.addEventListener('volumechange', function () { if (a.muted) mute(a); else if (held.get(a) === 'mute' && !off()) a.play().catch(function () {}); });
+      }
+    }
+    if (off() && a.tagName === 'AUDIO') { held.set(a, 'hide'); return Promise.resolve(); }
+    return play.call(a);
+  };
+  P.pause = function () { held.delete(this); return pause.call(this); };
+  function wake() { slept.forEach(function (c) { if (c.state === 'closed') { slept.delete(c); return; } var p = c.resume(); if (p) p.then(function () { slept.delete(c); }).catch(function () {}); }); }
+  document.addEventListener('visibilitychange', function () {
+    if (!bgStop) return;
+    if (document.hidden) {
+      media.forEach(function (a) { if (!a.paused && a.tagName === 'AUDIO') hold(a, 'hide'); });
+      ctxs.forEach(function (c) { if (c.state === 'running') { slept.add(c); c.suspend().catch(function () {}); } });
+    } else { last = 0; touched = performance.now(); wake(); held.forEach(function (why, a) { if (why === 'hide') a.play().catch(function () {}); }); }
+  });
+  addEventListener('pointerdown', function () { if (slept.size && !document.hidden) wake(); }, true);   // iPhone 有時要碰一下畫面才准恢復聲音
+  window.emcPower = { rate: function (f) { want = f; }, get slowed() { return div > Math.max(1, Math.floor(hz / 60 + .1)); }, get idle() { return performance.now() - touched; }, get info() { return { hz: Math.round(hz), div: div, slept: slept.size, held: held.size }; } };
+})();

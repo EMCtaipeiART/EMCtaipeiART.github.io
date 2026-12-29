@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-Hant">
-<head>
+<head><script src="../assets/game-power.js?v=1"></script>
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -623,6 +623,7 @@ function resize() {
 }
 addEventListener('resize', resize);
 let last = performance.now();
+window.emcPower?.rate(() => state === 'menu' || state === 'over' ? 30 : 60);   // 省電：沒在玩的畫面半速
 function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; if (state !== 'menu') sim(dt); draw(dt); }
 
 /* ── 選單 ── */

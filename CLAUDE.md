@@ -73,6 +73,7 @@
 - **淺色＝淺綠**：背景 `#eaf5ee`、面板 `#d0e8da`、邊 `#86bfa0`、字 `#0d2a1c`、次要字 `#4a7660`、強調 `#1c9a52`；淺色底上的金色字一律用深琥珀 `#8a5300`（亮金色在淺底看不清楚）。3D 場景背景約 `0xcfeadb`。
 - 按鈕不要厚邊／厚陰影；手機（≤700px）按鈕縮小（字 12px、邊 2px）。同權重的 CSS 規則後面的會蓋前面的，手機規則要放在最後。
 - 手機防誤放大：viewport 加 `maximum-scale=1,user-scalable=no`、`touch-action:manipulation`、擋 `gesturestart`；**不要攔 `touchend`**（會吃掉連點）。
+- **省電（2026-12-29）**：每款小遊戲 `<head>` 最前面載入 `../assets/game-power.js`，並用 `window.emcPower?.rate(() => 沒在玩 ? 30 : 60)` 讓選單、暫停、結算半速；用掉幀判斷降畫質的地方要先排除 `emcPower.slowed`。
 - 遠征隊的 `expedition/index.html` 是由部署腳本產生，改樣式要連同產生來源一起改，否則下次部署會被蓋掉。
 
 ## 小幫手（2026-11-19）

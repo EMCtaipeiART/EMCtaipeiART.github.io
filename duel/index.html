@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-Hant">
-<head>
+<head><script src="../assets/game-power.js?v=1"></script>
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -1359,7 +1359,7 @@ setInterval(() => { if (document.hidden && net) stepFrame(performance.now()); },
 function stepFrame(now) {
   const raw = (now - last) / 1000; let dt = Math.min(document.hidden ? .4 : .05, raw); last = now;
   const dt0 = dt; if (cine.t > 0) { cine.t -= dt0; if (cine.t <= 0) endCine(); } const cs = cine.t > 0 ? .05 : 1;
-  if (state === 'fight' || state === 'countdown') { perf.t += raw; perf.n++; if (perf.t > 1.5) { const avg = perf.t / perf.n; perf.t = perf.n = 0; if (avg > .026 && prAuto > .6) { prAuto = Math.max(.6, prAuto * .85); resize(); } } }
+  if ((state === 'fight' || state === 'countdown') && !window.emcPower?.slowed) { perf.t += raw; perf.n++; if (perf.t > 1.5) { const avg = perf.t / perf.n; perf.t = perf.n = 0; if (avg > .026 && prAuto > .6) { prAuto = Math.max(.6, prAuto * .85); resize(); } } }
   if (!paused && state !== 'menu' && state !== 'matchEnd' || state === 'menu' || state === 'matchEnd') {
     if (state === 'menu') yaw += dt * .2;
     if (!paused) {
@@ -1602,6 +1602,7 @@ async function setup() {
     $('startB').disabled = false; $('startB').textContent = '開始對決（對電腦）'; $('startO').hidden = true; beginMatch();
   };
 }
+window.emcPower?.rate(() => paused || state === 'menu' || state === 'matchEnd' ? 30 : 60);   // 省電：沒在玩的畫面半速
 resize(); syncTheme(); applyTheme(); requestAnimationFrame(frame); setup();
 window.__duel = { get me() { return ME; }, get op() { return OP; }, get ops() { return OPS; }, tick(ms) { stepFrame(last + ms); }, get fighters() { return fighters; }, spawnAt, get state() { return state; }, get net() { return net; }, get wins() { return wins; }, SOL, hAt, groundAt, keys, R, set lvl(v) { lvl = v; }, setBot(v) { AI_ON = v; } };
 })();

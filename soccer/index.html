@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-Hant">
-<head>
+<head><script src="../assets/game-power.js?v=1"></script>
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
 <script>/* 大顆足球賽暫時下架（2026-12-12 使用者定的）：正式網站上直接開網址會導到 offline.html；本機與預覽網址不受影響。恢復上架時刪掉這段，並把 soccer 加回 pixel-plaza 的 EXP_GAMES 與倉庫入口 */
@@ -587,6 +587,7 @@ const stepWho = d => { const i = LOCAL_NAMES.indexOf(CFG.who); CFG.who = LOCAL_N
 $('prev').onclick = () => stepWho(-1); $('next').onclick = () => stepWho(1); $('startB').onclick = startMatch; drawHead(); cloudReady.then(drawHead);
 
 $('exitB').hidden = false; $('exitB2').hidden = false; $('exitB').onclick = $('exitB2').onclick = leave;
+window.emcPower?.rate(() => paused || state === 'menu' || state === 'over' ? 30 : 60);   // 省電：沒在玩的畫面半速
 resize(); requestAnimationFrame(frame);
 if (Q.get('debug') === '1') window.SOCCER = { sim, get ball() { return ball; }, get players() { return players; }, get me() { return me; }, get state() { return state; }, set state(v) { state = v; }, get score() { return score; }, CFG, startMatch, goal, get time() { return time; }, set time(v) { time = v; } };
 })();

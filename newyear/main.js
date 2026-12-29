@@ -1,25 +1,25 @@
 // 年貨大街大廳＋各遊戲的說明、開場、暫停、結算、排行。紅包雨在 logic.js／rain.js，羊羊疊疊樂在 sheep-logic.js／sheep.js，年獸來襲在 beast-logic.js／beast.js，搶紅包在 grab-logic.js／grab.js，年夜飯搶菜在 dish-logic.js／dish.js（兩款連線共用 room.js 和下面的房間流程），麻將消消樂在 tile-logic.js／tiles.js。山頂老夜市四款在 booths.js。
-import { GHOST, whoAmI, loadAtlas, faceImg, paint } from './who.js?v=16';
-import { start, loadArt } from './rain.js?v=16';
-import { startSheep, loadSheep } from './sheep.js?v=16';
-import { startBeast, loadBeast } from './beast.js?v=16';
-import { startGrab, loadGrab } from './grab.js?v=16';
-import { startDish, loadDish } from './dish.js?v=16';
-import { startTiles, loadTiles } from './tiles.js?v=16';
-import { clockOf, daily, FINE, tilePoints, TILES, tileWord } from './tile-logic.js?v=16';
-import { dishWord, rankOf as rankDish } from './dish-logic.js?v=16';
-import { grabWord, rankOf, SEATS } from './grab-logic.js?v=16';
-import * as room from './room.js?v=16';
-import { beastWord } from './beast-logic.js?v=16';
-import { wordOf } from './sheep-logic.js?v=16';
-import { call, token, now, cloud, mine, ranked, placeOf, BOARDS } from './cloud.js?v=16';
-import { ASK } from './logic.js?v=16';
-import { play, unlock, toggle, isOn } from './sound.js?v=16';
-import { open as openStreet, nudge, folk } from './street.js?v=16';
-import { BOOTH } from './booths.js?v=16';
-import { startRich, loadRich, newsLine } from './rich.js?v=16';
-import { openWalk } from './walk.js?v=16';
-import { scene, warm, refresh, state } from './music.js?v=16';
+import { GHOST, whoAmI, loadAtlas, faceImg, paint } from './who.js?v=17';
+import { start, loadArt } from './rain.js?v=17';
+import { startSheep, loadSheep } from './sheep.js?v=17';
+import { startBeast, loadBeast } from './beast.js?v=17';
+import { startGrab, loadGrab } from './grab.js?v=17';
+import { startDish, loadDish } from './dish.js?v=17';
+import { startTiles, loadTiles } from './tiles.js?v=17';
+import { clockOf, daily, FINE, tilePoints, TILES, tileWord } from './tile-logic.js?v=17';
+import { dishWord, rankOf as rankDish } from './dish-logic.js?v=17';
+import { grabWord, rankOf, SEATS } from './grab-logic.js?v=17';
+import * as room from './room.js?v=17';
+import { beastWord } from './beast-logic.js?v=17';
+import { wordOf } from './sheep-logic.js?v=17';
+import { call, token, now, cloud, mine, ranked, placeOf, BOARDS } from './cloud.js?v=17';
+import { ASK } from './logic.js?v=17';
+import { play, unlock, toggle, isOn } from './sound.js?v=17';
+import { open as openStreet, nudge, folk } from './street.js?v=17';
+import { BOOTH } from './booths.js?v=17';
+import { startRich, loadRich, newsLine } from './rich.js?v=17';
+import { openWalk } from './walk.js?v=17';
+import { scene, warm, refresh, state } from './music.js?v=17';
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), debug = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const me = whoAmI(), fmt = n => Number(n).toLocaleString('en-US'), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 let game = 'rain'; const guestBest = { rain: 0, sheep: 0, beast: 0, grab: 0, dish: 0, pin: 0, poke: 0, ring: 0, scoop: 0 }, NAMES = { rain: '紅包雨', sheep: '羊羊疊疊樂', beast: '年獸來襲', grab: '搶紅包', dish: '年夜飯搶菜', tile: '麻將消消樂', pin: '綿羊彈珠台', poke: '戳戳樂', ring: '套圈圈', scoop: '撈元寶', rich: '年貨大亨' };                         // 沒登入：只在這次開著的時候記得
@@ -56,6 +56,7 @@ function airFrame(t) {
   sparks = sparks.filter(s => { s.a += dt; const k = Math.exp(-1.6 * dt); s.vx *= k; s.vy = s.vy * k + 18 * dt; s.x += s.vx * dt; s.y += s.vy * dt; const o = 1 - s.a / 1.5; if (o <= 0) return false; ag.strokeStyle = `rgba(${s.c},${o})`; ag.lineWidth = 1.3; ag.beginPath(); ag.moveTo(s.x, s.y); ag.lineTo(s.x - s.vx * .16, s.y - s.vy * .16); ag.stroke(); return true; });
   ag.globalCompositeOperation = 'source-over';
 }
+window.emcPower?.rate(() => !$('hall').hidden || !$('shade').hidden || ['rich', 'tile', 'poke'].includes(game) ? 30 : 60);   // 省電：大街、面板、結算，以及靜止的棋盤（大亨、麻將、戳戳樂）3 秒沒碰就半速
 requestAnimationFrame(airFrame);
 
 const a = n => `<img src="art/${n}.webp?v=1" alt="">`;

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-Hant">
-<head>
+<head><script src="../assets/game-power.js?v=1"></script>
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -380,6 +380,7 @@ async function showBoard(range, info) {
 }
 
 $('startB').onclick = start;
+window.emcPower?.rate(() => phase === 'idle' || phase === 'end' ? 30 : 60);   // 省電：沒在玩的畫面半速
 requestAnimationFrame(loop);
 window.__dl = { get st() { return st; }, answer };
 </script>

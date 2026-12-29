@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-Hant">
-<head>
+<head><script src="../assets/game-power.js?v=1"></script>
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -1876,6 +1876,7 @@ $('startB').onclick = () => { netLeave(); startRace(); }; $('netB').onclick = ()
  drawHead(); menuReady = true; showMine(); cloudReady.then(() => { drawHead(); showMine(); });
 $('exitB').hidden = false; $('exitB2').hidden = false; $('exitB').onclick = $('exitB2').onclick = leave;
 fogHook = () => { const q = QUAL[qual.lv]; scene.fog.near = q.fog[0]; scene.fog.far = q.fog[1]; };
+window.emcPower?.rate(() => paused || state === 'menu' || state === 'over' ? 30 : 60);   // 省電：沒在玩的畫面半速
 resize(); applyQual(); requestAnimationFrame(frame);
 if (Q.get('debug') === '1') window.KART = { CABS, SPRINGS, PUNCHERS, BALLS, gale, moveHazards, get raceT() { return raceT; }, set raceT(v) { raceT = v; }, COINS, stepCoins, jumpKart, startFall, camera, keys, HW, SW, STAGES, STAGE_I, goStage, starSum, upCap, unlocked, chairThumb, equipChair, sim, render, advance, qual, judge, watchFps, setQual, cullDesks, renderer, DESKS, get camShake() { return camShake; }, set camShake(v) { camShake = v; }, NET, netShow, SHORTS, BOXES, CARTONS, PROJ, DROPS, useItem, CHAIRS, TR, locate, get karts() { return karts; }, get me() { return me; }, get state() { return state; }, set state(v) { state = v; }, CFG, startRace, endRace, get raceT() { return raceT; }, readMe, aiInput, groundAt, hAt, get SAVE() { return SAVE; }, HW };
 })();

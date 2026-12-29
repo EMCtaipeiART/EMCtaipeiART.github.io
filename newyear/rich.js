@@ -1,10 +1,10 @@
 // 年貨大亨的畫面：全公司同一張棋盤。骰子、買賣都由雲端算（rich-rules.js 在 Worker 裡跑），這裡只播動畫和顯示最新狀態。
-import { TILES, N, GROUPS, SEASONS, LEASE, MAX_SHOPS, RATE, SALARY, deal, tollOf, setOf, priceAt } from './rich-rules.js?v=16';
-import { loader, W } from './fair.js?v=16';
-import { atlasOf, faceImg, paint } from './who.js?v=16';
-import { play } from './sound.js?v=16';
-import { makeFx, GOLD, WARM, rnd, TAU } from './fx.js?v=16';
-import { call, token, now, cloud } from './cloud.js?v=16';
+import { TILES, N, GROUPS, SEASONS, LEASE, MAX_SHOPS, RATE, SALARY, deal, tollOf, setOf, priceAt } from './rich-rules.js?v=17';
+import { loader, W } from './fair.js?v=17';
+import { atlasOf, faceImg, paint } from './who.js?v=17';
+import { play } from './sound.js?v=17';
+import { makeFx, GOLD, WARM, rnd, TAU } from './fx.js?v=17';
+import { call, token, now, cloud } from './cloud.js?v=17';
 const ART = {}, LV = ['攤車', '店面', '大樓']; export const loadRich = loader('rich', ['map', 'gate', 'shrine', 'cave', 'pool', 'red', 'lot', 'empty', 'cracker', 'beast', ...[0, 1, 2, 3, 4, 5].flatMap(g => [1, 2, 3].map(l => `s${g}${l}`))], ART);
 const $ = id => document.getElementById(id), fmt = n => Math.round(n).toLocaleString('en-US'), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), wait = ms => new Promise(r => setTimeout(r, ms));
 const HUE = ['#e8618c', '#e08a35', '#4fae5a', '#8d63d6', '#2ea6b8', '#e2b32c'];

@@ -1681,6 +1681,7 @@ async function previewAvatar() {
 
 // ───────── 主迴圈 ─────────
 let last = performance.now(), slowFrames = 0, menuT = 0;
+window.emcPower?.rate(() => !S || (!S.coop && S.mode !== 'play') ? 30 : 60);   // 省電：沒在玩的畫面半速
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (now - last) / 1000); last = now;
@@ -1720,7 +1721,7 @@ function frame(now) {
   if (world?.skyline) world.skyline.position.set(camera.position.x, -12, camera.position.z);
   gfx.render();
   // 太慢就先關環境遮蔽，再降解析度
-  if (dt > 1 / 38) { if (++slowFrames > 90) { if (!gfx.degrade() && pixelMax > .8) { pixelMax -= .25; renderer.setPixelRatio(Math.min(devicePixelRatio, pixelMax)); resize(); } slowFrames = 0; } } else slowFrames = Math.max(0, slowFrames - 1);
+  if (dt > 1 / 38 && !window.emcPower?.slowed) { if (++slowFrames > 90) { if (!gfx.degrade() && pixelMax > .8) { pixelMax -= .25; renderer.setPixelRatio(Math.min(devicePixelRatio, pixelMax)); resize(); } slowFrames = 0; } } else slowFrames = Math.max(0, slowFrames - 1);
 }
 
 // ───────── 畫質切換（選單）─────────

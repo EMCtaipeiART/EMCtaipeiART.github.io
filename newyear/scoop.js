@@ -1,8 +1,8 @@
 // 撈元寶的畫面：從正上方看的木水缸、水光、影子、紙網。規則在 scoop-logic.js。
-import { createScoop, THINGS, R, PW } from './scoop-logic.js?v=16';
-import { stage, loader, mid, W } from './fair.js?v=16';
-import { play } from './sound.js?v=16';
-import { GOLD, WHITE, glow, rnd, TAU } from './fx.js?v=16';
+import { createScoop, THINGS, R, PW } from './scoop-logic.js?v=17';
+import { stage, loader, mid, W } from './fair.js?v=17';
+import { play } from './sound.js?v=17';
+import { GOLD, WHITE, glow, rnd, TAU } from './fx.js?v=17';
 const ART = {}; export const loadScoop = loader('scoop', ['tub', 'net1', 'net2', 'net3', ...Object.keys(THINGS)], ART);
 const DROP = glow('190,245,255'), OX = 20;
 export function startScoop(canvas, atlas, hooks, opt = {}) {
