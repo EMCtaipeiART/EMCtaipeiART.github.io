@@ -297,7 +297,7 @@ export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, out
   function update(ms, center){
     const dt = Math.min(.05, (ms - last) / 1000 || 0), t = now(); last = ms;
     if (still) bulbs_(null); else bulbs_(ms);
-    K.moveWalkers(t / 1000, people()); countdown(t); flyBottles(ms, t, dt); celebrate(ms, t, center);
+    K.moveWalkers(t / 1000, people()); countdown(t); flyBottles(ms, t, dt); celebrate(ms, t, center); treads(ms);
     // 燈牌
     const s = sign(t), key = s.lit.join(); if (key !== sigKey) { sigKey = key; s.lit.forEach((on, i) => { digits[i].color.set(on ? 0xe8912a : 0x5e4a86); }); }
     // 高塔：平常金色慢慢往上流；倒數最後一分鐘依進度一層一層亮
@@ -367,6 +367,16 @@ export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, out
       if ((show || b.g > 5 && steps[b.g - 6].on) && !still) ledCol.setHSL(((b.i * .055 - tick * .035) % 1 + 1) % 1, 1, .66).multiplyScalar(b.g === 5 ? run : 1.15); else if (off) ledCol.copy(DIM).multiplyScalar(still ? .9 : .75 + .35 * Math.sin(tick * .16 - b.i * .35)); else ledCol.copy(b.g === 5 ? DISCO[b.i % 5] : b.c ? TINT[b.c - 1] : WARM).multiplyScalar(run);
       ledMesh.setColorAt(i, ledCol); haloMesh.setColorAt(i, show || off ? ledCol : ledCol.multiply(HALO)); }); ledMesh.instanceColor.needsUpdate = haloMesh.instanceColor.needsUpdate = true; haloMesh.material.opacity = show ? .8 : .55; }
   const spots = still ? [] : FLOORS.flatMap((F, f) => [0, 1, 2, 3, 4].map(i => { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({map:spotTex, color:DISCO[i], transparent:true, opacity:.3, depthWrite:false})); m.position.y = .018 + i * .001; m.userData.noMask = true; add(m); return {m, F, i:i + f * 5, home:balls[f * 2 + i % 2], ray:beam(DISCO[i], .2)}; }));
+  // 踩磚變色：有人走過、跑過的那一格亮起來，離開後 0.9 秒內縮回去變回原色。依人物位置在各自畫面上算，位置本來就同步，所以每個人都看得到
+  const treadN = small ? 160 : 320, treadMat = new THREE.MeshBasicMaterial({toneMapped:false}), tread = new THREE.InstancedMesh(new THREE.PlaneGeometry(.95, .95).rotateX(-Math.PI / 2), treadMat, treadN), TREAD = [C.gold, C.pink, C.cyan, C.mint, 0xff8a3c, 0xfff1a8].map(c => new THREE.Color(c)), treadOn = new Map(), treadLast = new WeakMap(), TREAD_MS = 900;
+  tread.frustumCulled = false; tread.userData.noMask = true; tread.count = 0; add(tread);
+  function step(x, z, ms){ const f = x > FX4 * U - 6 ? 1 : 0, {f:[f0, , g0], in:[q0, q1, r0, r1]} = FLOORS[f]; if (x < q0 || x > q1 || z < r0 || z > r1) return; const i = Math.floor(x - f0), j = Math.floor(z - g0), key = f * 1e6 + i * 1000 + j, t = treadOn.get(key); if (t) t.at = ms; else if (treadOn.size < treadN) treadOn.set(key, {x:f0 + i + .5, z:g0 + j + .5, c:TREAD[(i * 5 + j * 7 + f) % 6 | 0], from:ms, at:ms}); }
+  function treads(ms){
+    for (const c of people()) { const p = c.holder.position, l = treadLast.get(c); if (!c.holder.visible || c.ride != null || c.sitting) { treadLast.delete(c); continue; }
+      const d = l ? Math.hypot(p.x - l.x, p.z - l.z) : 0, n = d < 4 ? Math.ceil(d / .4) : 0; for (let k = 1; k < n; k++) step(l.x + (p.x - l.x) * k / n, l.z + (p.z - l.z) * k / n, ms); for (const ex of [-.32, .32]) for (const ez of [-.32, .32]) step(p.x + ex, p.z + ez, ms); if (l) { l.x = p.x; l.z = p.z; } else treadLast.set(c, {x:p.x, z:p.z}); }
+    let i = 0; const o = K.dummy; for (const [key, t] of treadOn) { const out = 1 - (ms - t.at) / TREAD_MS; if (out <= 0) { treadOn.delete(key); continue; } const k = still ? 1 : Math.min(1, (ms - t.from) / 110 + .45) * Math.min(1, out * 1.6); o.position.set(t.x, .0165, t.z); o.rotation.set(0, 0, 0); o.scale.set(k, 1, k); o.updateMatrix(); tread.setMatrixAt(i, o.matrix); tread.setColorAt(i++, t.c); }
+    tread.count = i; tread.instanceMatrix.needsUpdate = true; if (tread.instanceColor) tread.instanceColor.needsUpdate = true;
+  }
   let discoTick = -1, partyTick = -1, fallAt = 0, partyNo = 0;
   const partyOn = t => { const p = t % PARTY_GAP_MS; return p < PARTY_MS ? p : -1; };
   function celebrate(ms, t, center){
