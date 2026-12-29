@@ -1438,7 +1438,7 @@ html[data-hero-fest="midautumn"] .hero{--hf-light:#ffe5af;--hf-cool:#8bb8ff}
 .hero-scene img{opacity:0;transition:opacity .5s ease}.hero-scene img.ld{opacity:1}
 
 /* 跨年：香檳金 × 藍紫夜空。年份獨立在上方，兩翼遮罩保留中央操作區。 */
-html[data-hero-fest="nye"] .hero{--hf-light:#ffe5a6;--hf-cool:#c8a9ff;padding-top:230px}
+html[data-hero-fest="nye"] .hero{--hf-light:#ffe5a6;--hf-cool:#c8a9ff;padding-top:280px}
 html[data-hero-fest="nye"] .hero::after{display:block;inset:auto 0 0;height:2px;background:linear-gradient(90deg,transparent,#bc8c50 18%,#fff0bf 50%,#bc8c50 82%,transparent);opacity:.75}
 .nye-wings{position:absolute;inset:0;mask-image:linear-gradient(90deg,#000 0%,#000 10%,transparent 30%,transparent 70%,#000 90%,#000 100%)}
 [data-fest="nye"] .hf-aura{background:radial-gradient(ellipse at 0% 15%,#bd8cff70,transparent 55%),radial-gradient(ellipse at 100% 40%,#f5bf7350,transparent 55%)}
@@ -1456,8 +1456,22 @@ html[data-hero-fest="nye"] .hero::after{display:block;inset:auto 0 0;height:2px;
 .nye-midnight::after{content:"";position:absolute;bottom:-18px;width:220px;height:1px;background:linear-gradient(90deg,transparent,#ffe1a5,transparent);box-shadow:0 0 14px #eec77e70}
 .nye-kicker{font-size:10px;font-weight:700;letter-spacing:.28em;line-height:22px}
 .nye-year{display:block;font-family:Georgia,"Times New Roman",serif;font-size:126px;font-weight:400;font-variant-numeric:lining-nums tabular-nums;letter-spacing:-.055em;line-height:1.04;padding-right:.055em;color:#ffe5aa;background:linear-gradient(175deg,#fff9e7 12%,#ffe7a6 38%,#d6a453 58%,#fff0bd 76%,#d6a453 100%);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 20px #e3b97b30);text-shadow:none}
-.nye-countdown{display:flex;align-items:center;gap:15px;margin-top:3px;font-size:11px;line-height:18px;font-weight:600;letter-spacing:.2em;font-variant-numeric:tabular-nums}
-.nye-countdown b{color:#fff4d9;font-size:15px}
+.nye-countdown{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;width:100%;max-width:330px;margin-top:10px;font-variant-numeric:tabular-nums;text-shadow:none}
+.nye-unit{min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px}
+.nye-unit-label{min-height:14px;font-size:10px;line-height:14px;letter-spacing:.15em;color:#edcf94}
+.nye-flap{--flap-height:54px;position:relative;display:block;width:100%;height:var(--flap-height);perspective:450px;border-radius:6px;box-shadow:0 4px 10px #08051e70,0 0 0 1px #d6ae6559;color:#ffe7ae;font-family:Georgia,"Times New Roman",serif;font-size:34px;font-weight:600;line-height:var(--flap-height);letter-spacing:0}
+.nye-flap::after{content:"";position:absolute;z-index:5;left:0;right:0;top:50%;height:1px;background:#06051dcc;box-shadow:0 1px #f2ce8d26;pointer-events:none}
+.nye-half{position:absolute;left:0;width:100%;height:50%;overflow:hidden;backface-visibility:hidden;background:linear-gradient(#292344,#16152e)}
+.nye-half>span{position:absolute;left:0;top:0;width:100%;height:var(--flap-height);text-align:center}
+.nye-top,.nye-fold-top{top:0;border-radius:6px 6px 0 0;transform-origin:center bottom}
+.nye-bottom,.nye-fold-bottom{bottom:0;border-radius:0 0 6px 6px;background:linear-gradient(#201c38,#121226);transform-origin:center top}
+.nye-bottom>span,.nye-fold-bottom>span{top:calc(var(--flap-height) / -2)}
+.nye-fold-top,.nye-fold-bottom{display:none;z-index:3}
+.nye-flap.is-flipping .nye-fold-top{display:block;animation:nyeFlipTop .3s ease-in both}
+.nye-flap.is-flipping .nye-fold-bottom{display:block;animation:nyeFlipBottom .3s ease-out .3s both}
+.nye-countdown.is-celebrating .nye-flap{font-family:inherit;font-size:30px}
+@keyframes nyeFlipTop{from{transform:rotateX(0)}to{transform:rotateX(-90deg)}}
+@keyframes nyeFlipBottom{from{transform:rotateX(90deg)}to{transform:rotateX(0)}}
 .nye-firework{position:absolute;width:clamp(190px,25vw,350px);aspect-ratio:1}
 .nye-firework-0{left:-3%;top:-42px}
 .nye-firework-1{right:-2%;top:32px;rotate:16deg}
@@ -1485,11 +1499,13 @@ html[data-hero-fest="nye"] .hero:has(.team.is-collapsed){padding-top:5px}
 html[data-hero-fest="nye"] body.uni-collapse .hero{padding-top:26px}
 .hero:has(.team.is-collapsed) .nye-midnight,body.uni-collapse .nye-midnight{display:none}
 @media(max-width:720px){
-  html[data-hero-fest="nye"] .hero{padding-top:196px}
-  .nye-midnight{top:44px;width:250px}
+  html[data-hero-fest="nye"] .hero{padding-top:242px}
+  .nye-midnight{top:36px;width:min(286px,calc(100% - 32px))}
   .nye-kicker{font-size:8px;letter-spacing:.22em;line-height:18px}
   .nye-year{font-size:91px}
-  .nye-countdown{font-size:9px;gap:10px;line-height:16px;margin-top:0}
+  .nye-countdown{gap:7px;margin-top:9px}
+  .nye-flap{--flap-height:46px;font-size:29px}
+  .nye-countdown.is-celebrating .nye-flap{font-size:26px}
   .nye-midnight::before{width:180px;height:180px;top:-35px}
   .nye-midnight::after{bottom:-12px;width:160px}
   .nye-wings{mask-image:linear-gradient(90deg,#000,transparent 22%,transparent 78%,#000)}
@@ -1505,6 +1521,7 @@ html[data-hero-fest="nye"] body.uni-collapse .hero{padding-top:26px}
   [data-fest="nye"] *,[data-fest="nye"] *::before,[data-fest="nye"] *::after{animation:none!important;transition:none!important}
   .nye-burst{opacity:.85;transform:scale(.94)}
   .nye-trail{display:none}
+  .nye-flap.is-flipping .nye-fold-top,.nye-flap.is-flipping .nye-fold-bottom{display:none}
 }
 
     /* 深色模式：iframe 元素與裡面文件的 color-scheme 一致才會透明，否則瀏覽器會塗一塊不同色的底（辦公室看起來像一小塊黑框） */
