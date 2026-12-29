@@ -1,5 +1,6 @@
 /** 年貨大街各款遊戲接進同一套「開場 start／交成績 save／讀排行」流程的對照表。新增一款就加一列。 */
 import { BEAST_BOARD_KEY, beastDue, beastPool, beastRows, beastRunsKey, closeBeast, type BeastBoard } from './newyear-beast';
+import { closeGrab, GRAB_BOARD_KEY, grabRows, grabRunsKey, type GrabBoard } from './newyear-grab';
 import { closeRain, RAIN_BOARD_KEY, rainRows, rainRunsKey, type RainBoard, type RainRun } from './newyear-rain';
 import { closeSheep, SHEEP_BOARD_KEY, sheepRows, sheepRunsKey, type SheepBoard } from './newyear-sheep';
 
@@ -14,6 +15,7 @@ type Game = {
 export const NEWYEAR_GAMES: Record<string, Game> = {
   newyearRain: { gold: 'rain', boardKey: RAIN_BOARD_KEY, runsKey: rainRunsKey, close: (b, h, r, p, n) => closeRain((b as RainBoard)[h], r, p, n), rows: (b, hid, n) => rainRows(b as RainBoard, hid, n) },
   newyearSheep: { gold: 'sheep', boardKey: SHEEP_BOARD_KEY, runsKey: sheepRunsKey, close: (b, h, r, p, n) => closeSheep((b as SheepBoard)[h], r, p, n), rows: (b, hid, n) => sheepRows(b as SheepBoard, hid, n) },
+  newyearGrab: { gold: 'grab', boardKey: GRAB_BOARD_KEY, runsKey: grabRunsKey, close: (b, h, r, p, n) => closeGrab((b as GrabBoard)[h], r, p, n), rows: (b, hid, n) => grabRows(b as GrabBoard, hid, n) },
   newyearBeast: {
     gold: 'beast', boardKey: BEAST_BOARD_KEY, runsKey: beastRunsKey, close: (b, h, r, p, n) => closeBeast((b as BeastBoard)[h], r, p, n), rows: (b, hid, n) => beastRows(b as BeastBoard, hid, n),
     extra: (b, h, n) => ({ beast: beastPool(b as BeastBoard, n), due: beastDue(b as BeastBoard, h, n) })

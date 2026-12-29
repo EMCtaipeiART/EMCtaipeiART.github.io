@@ -12,7 +12,7 @@
 <link rel="preload" as="image" href="art/map.webp?v=1">
 <link rel="preload" as="image" href="art/logo-rain.webp?v=1">
 <link rel="preload" as="image" href="art/panel.webp?v=1">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <main id="stage">
@@ -25,7 +25,7 @@
       <a id="exit" class="rnd" href="../" aria-label="離開"><svg viewBox="0 0 24 24"><path d="M13.5 5H6v14h7.5M11 12h9m-3.5-3.8L20.3 12l-3.8 3.8"/></svg></a>
     </nav>
     <button class="spot open" id="goBeast" style="--x:77%;--y:17.6"><b>年獸來襲</b><small id="beastLeft">開打</small></button>
-    <button class="spot" style="--x:27%;--y:36.4" data-n="搶紅包"><b>搶紅包</b><small>準備中</small></button>
+    <button class="spot open" id="goGrab" style="--x:27%;--y:36.4"><b>搶紅包</b><small>2～4 人</small></button>
     <button class="spot" style="--x:79%;--y:46.2" data-n="年夜飯搶菜"><b>年夜飯搶菜</b><small>準備中</small></button>
     <button class="spot" style="--x:21%;--y:62.6" data-n="麻將消消樂"><b>麻將消消樂</b><small>準備中</small></button>
     <button class="spot open" id="goSheep" style="--x:79%;--y:67"><b>羊羊疊疊樂</b><small>開疊</small></button>
@@ -41,11 +41,13 @@
       <div class="clock"><b id="time">60</b></div>
       <button id="pause" type="button" aria-label="暫停"></button>
       <div class="hp"><span>全公司打年獸</span><b id="hpNum"></b><i><em id="hpBar"></em></i></div>
+      <div class="seats" id="seats" aria-label="目前比分"></div>
       <div class="hearts" id="hearts" aria-label="剩餘機會"><img src="art/lantern.webp?v=1" alt=""><img src="art/lantern.webp?v=1" alt=""><img src="art/lantern.webp?v=1" alt=""></div>
       <div class="shaky"><span>搖晃</span><i><b id="shaky"></b></i></div>
       <div class="letters" id="letters"><i>恭</i><i>喜</i><i>發</i><i>財</i></div>
     </header>
     <button id="gong" type="button" aria-label="敲鑼出動舞獅"><img src="art/beast/gong.webp?v=1" alt=""><span>舞獅</span></button>
+    <button id="ram" type="button" aria-label="衝撞"><img src="art/grab/ram.webp?v=1" alt=""><span>衝撞</span></button>
     <div id="ask" hidden><img src="art/auntie.webp?v=1" alt=""><div class="say"><p></p><span class="fuse"><i></i></span></div><div class="ans"><button type="button"></button><button type="button"></button></div></div>
   </section>
 
@@ -54,6 +56,6 @@
   <div id="load"><img src="art/logo-street.webp?v=1" alt=""><div class="bar"><i></i></div></div>
 </main>
 <script src="../assets/play-log.js?v=1" data-game="newyear"></script>
-<script type="module" src="main.js?v=5"></script>
+<script type="module" src="main.js?v=6"></script>
 </body>
 </html>

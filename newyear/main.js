@@ -1,16 +1,19 @@
-// 年貨大街大廳＋各遊戲的說明、開場、暫停、結算、排行。紅包雨在 logic.js／rain.js，羊羊疊疊樂在 sheep-logic.js／sheep.js，年獸來襲在 beast-logic.js／beast.js。
-import { whoAmI, loadAtlas, portrait, faces, ghostFace } from './who.js?v=5';
-import { start, loadArt } from './rain.js?v=5';
-import { startSheep, loadSheep } from './sheep.js?v=5';
-import { startBeast, loadBeast } from './beast.js?v=5';
-import { beastWord } from './beast-logic.js?v=5';
-import { wordOf } from './sheep-logic.js?v=5';
-import { call, token, now, cloud, mine, ranked, placeOf, BOARDS } from './cloud.js?v=5';
-import { ASK } from './logic.js?v=5';
-import { play, unlock, toggle, isOn } from './sound.js?v=5';
+// 年貨大街大廳＋各遊戲的說明、開場、暫停、結算、排行。紅包雨在 logic.js／rain.js，羊羊疊疊樂在 sheep-logic.js／sheep.js，年獸來襲在 beast-logic.js／beast.js，搶紅包在 grab-logic.js／grab.js（連線 room.js）。
+import { GHOST, whoAmI, loadAtlas, portrait, faces, ghostFace } from './who.js?v=6';
+import { start, loadArt } from './rain.js?v=6';
+import { startSheep, loadSheep } from './sheep.js?v=6';
+import { startBeast, loadBeast } from './beast.js?v=6';
+import { startGrab, loadGrab } from './grab.js?v=6';
+import { grabWord, rankOf, SEATS } from './grab-logic.js?v=6';
+import * as room from './room.js?v=6';
+import { beastWord } from './beast-logic.js?v=6';
+import { wordOf } from './sheep-logic.js?v=6';
+import { call, token, now, cloud, mine, ranked, placeOf, BOARDS } from './cloud.js?v=6';
+import { ASK } from './logic.js?v=6';
+import { play, unlock, toggle, isOn } from './sound.js?v=6';
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), debug = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const me = whoAmI(), fmt = n => Number(n).toLocaleString('en-US'), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-let game = 'rain'; const guestBest = { rain: 0, sheep: 0, beast: 0 }, NAMES = { rain: '紅包雨', sheep: '羊羊疊疊樂', beast: '年獸來襲' };                                             // 沒登入：只在這次開著的時候記得
+let game = 'rain'; const guestBest = { rain: 0, sheep: 0, beast: 0, grab: 0 }, NAMES = { rain: '紅包雨', sheep: '羊羊疊疊樂', beast: '年獸來襲', grab: '搶紅包' };                                             // 沒登入：只在這次開著的時候記得
 const myBest = (k = game) => mine(k)?.best || guestBest[k];
 let atlas = null, run = null, toastT;
 $('meName').textContent = me;
@@ -121,7 +124,97 @@ async function beginSheep() {
   }, { fast: debug && q.has('fast') });
   if (debug) window.SHEEP = run;
 }
+/* ───── 搶紅包：快速配對／開房間／輸入房號／和電腦打 ───── */
+let link = null, seatsNow = [], wantStart = 0, waitT = 0, joining = false, lastWay = 'solo';
+const BOTS = ['Leona', 'Anna', 'Amber', 'Noise', '吳冠賢', '謝榕', '余采馨', '朱祖翎', '李明庭', '黎子瑄'], cleanName = n => String(n || GHOST).slice(0, 12), inRoom = () => Boolean($('roomBox'));
+const g_ = n => `<img src="art/grab/${n}.webp?v=1" alt="">`;
+function introGrab() {
+  game = 'grab'; play('tap'); dropRoom(); const b = myBest(); loadGrab().catch(() => {});
+  show(`<img class="head grab" src="art/logo-grab.webp?v=1" alt="搶紅包"><ul class="how grab-how">
+  <li><span>${a('red1')}${a('gold')}</span><div><b>左右拖曳</b>接紅包，疊在頭上<br>電腦按 <b>A</b>、<b>D</b> 移動</div></li>
+  <li><span>${g_('ram')}</span><div><b>輕點一下</b>衝撞，撞掉別人的塔<br>電腦按 <b>空白鍵</b></div></li>
+  <li><span>${a('bowl')}</span><div>站到<b>聚寶盆</b>前存了才算分<br>連存第 9 個起加倍</div></li>
+  <li><span>${g_('hat')}</span><div><b>財神帽</b>讓你 6 秒撞不倒<br>最後 15 秒分數 ×2</div></li></ul>
+  <button class="btn red" data-act="quick"><span>找同事一起搶</span></button><div class="row"><button class="btn gold" data-act="make"><span>開房間</span></button><button class="btn gold" data-act="solo"><span>和電腦打</span></button></div>
+  <form class="code" id="codeForm"><input id="code" inputmode="latin" autocomplete="off" autocapitalize="characters" maxlength="6" placeholder="輸入房號" aria-label="房號"><button type="submit" class="again">加入</button></form>
+  <p class="best">${b ? '單場最高 ' + fmt(b) + ' 分・' : ''}<button type="button" class="link" data-act="rank">排行榜</button>・<button type="button" class="link" data-act="close">回大街</button></p>`);
+  $('codeForm').onsubmit = e => { e.preventDefault(); const c = room.cleanCode($('code').value); if (!c) return toast('房號是 G 開頭的 6 碼'); enter(() => room.join(c), 'room'); };
+}
+function dropRoom() { room.cancel(); clearInterval(waitT); waitT = 0; joining = false; if (link) { link.on = link.lost = null; link.close(); link = null; } seatsNow = []; }
+async function enter(open, way) {
+  if (joining) return; dropRoom(); joining = true; lastWay = way; unlock(); game = 'grab';
+  show('<h2>搶紅包</h2><p class="best word">連線中…</p><button class="btn gold" data-act="leave"><span>取消</span></button>');
+  const r = await open(); if (!r) return; joining = false;
+  if (r.error) { introGrab(); toast(r.error); return; }
+  link = room.open(r); seatsNow = r.host ? [{ id: 0, name: me, here: true }] : []; wantStart = r.host && link.public ? performance.now() + 15000 : 0; roomWire(); if (!r.host) link.send({ t: 'hi', n: me }); roomView();
+}
+const roster = () => link?.host && link.send({ t: 'ros', s: seatsNow.map(s => [s.id, s.name, s.here ? 1 : 0]), left: wantStart ? Math.max(0, Math.ceil((wantStart - performance.now()) / 1000)) : -1 });
+function roomWire() {
+  link.on = m => {
+    if (link.host) {
+      if (m.t === 'hi') { const s = seatsNow.find(s => s.id === m.i), fresh = !s; if (s) Object.assign(s, { name: cleanName(m.n), here: true }); else seatsNow.push({ id: m.i, name: cleanName(m.n), here: true }); seatsNow.sort((x, y) => x.id - y.id); if (wantStart) wantStart = Math.max(wantStart, performance.now() + 6000); if (fresh) play('charm'); }
+      else if (m.t === 'gone') seatsNow = seatsNow.filter(s => s.id !== m.i); else return;
+      roster(); if (inRoom()) roomView();
+    } else if (m.i === 0 && m.t === 'ros' && Array.isArray(m.s)) { if (m.s.length > seatsNow.length && seatsNow.length) play('charm'); seatsNow = m.s.slice(0, SEATS).map(s => ({ id: Number(s[0]), name: cleanName(s[1]), here: Boolean(s[2]) })); wantStart = m.left >= 0 ? performance.now() + m.left * 1000 : 0; if (inRoom()) roomView(); }
+    else if (m.i === 0 && m.t === 'st' && Array.isArray(m.s)) beginGrab(m.s.slice(0, SEATS).map(s => ({ id: s[0] === null ? null : Number(s[0]), name: cleanName(s[1]), bot: s[0] === null })));
+    else if (m.t === 'gone' && m.i === 0) closed('房主離開了');
+  };
+  link.lost = () => closed('連線中斷了');
+  clearInterval(waitT); waitT = setInterval(() => { const n = wantStart ? Math.max(0, Math.ceil((wantStart - performance.now()) / 1000)) : 0; if ($('left')) $('left').textContent = n; if (link?.host && wantStart && inRoom() && (n <= 0 || seatsNow.length >= SEATS && seatsNow.every(s => s.here) && n <= 12)) go(); }, 250);
+}
+function closed(why) { const seen = inRoom(); dropRoom(); if (seen) introGrab(); toast(why); }
+async function roomView() {
+  const l = link; if (!l) return; const list = Array.from({ length: SEATS }, (_, i) => seatsNow[i]);
+  const html = `<div id="roomBox"></div><h2>${l.public ? '等同事加入' : '搶紅包房間'}</h2>${l.public ? '' : `<p class="roomcode"><small>房號</small><b>${l.room}</b></p>`}
+  <div class="seatlist">${list.map(s => s ? `<div class="on${s.name === me && (l.host ? s.id === 0 : s.id === l.id) ? ' own' : ''}"><span class="face"><img data-who="${esc(s.name)}" src="${ghostFace}" alt=""></span><b>${esc(s.name)}</b><small>${s.id === 0 ? '房主' : s.here ? '準備好了' : '看結算中'}</small></div>` : '<div><span class="face empty">＋</span><b>空位</b><small>電腦補上</small></div>').join('')}</div>
+  <p class="best">${wantStart ? '<b id="left"></b> 秒後開搶，空位由電腦補' : l.host ? '人到齊就開搶，空位由電腦補' : '等房主開搶…'}</p>
+  ${l.host ? '<button class="btn red" data-act="go"><span>現在開搶</span></button>' : ''}<div class="row">${l.public ? '' : '<button class="btn gold" data-act="invite"><span>邀請同事</span></button>'}<button class="btn gold" data-act="leave"><span>離開</span></button></div>`;
+  show(html); if (wantStart) $('left').textContent = Math.max(0, Math.ceil((wantStart - performance.now()) / 1000));
+  const f = await faces(seatsNow.map(s => s.name)); document.querySelectorAll('[data-who]').forEach(i => { i.onerror = () => { i.onerror = null; i.src = ghostFace; }; if (f[i.dataset.who]) i.src = f[i.dataset.who]; });
+}
+async function invite() {
+  const url = `${location.origin}${location.pathname}?room=${link.room}`, text = `來搶紅包！房號 ${link.room}`;
+  if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ title: '搶紅包', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(`${text} ${url}`); toast('邀請連結已複製'); } catch (e) { toast(`把房號 ${link.room} 給同事`); }
+}
+const fill = seats => { const free = BOTS.filter(n => !seats.some(s => s.name === n)).sort(() => Math.random() - .5); while (seats.length < SEATS) seats.push({ id: null, name: '電腦' + free.pop(), bot: true }); return seats; };
+function go() { if (!link?.host) return; const seats = fill(seatsNow.map(s => ({ id: s.id, name: s.name, bot: false }))); link.send({ t: 'st', s: seats.map(s => [s.id, s.name]) }); wantStart = 0; beginGrab(seats); }
+function solo() { dropRoom(); lastWay = 'solo'; game = 'grab'; beginGrab(fill([{ id: 0, name: me, bot: false }])); }
+/* 打完回房間：房主重新開門，客人再報到一次 */
+function back2room() {
+  hall(true); if (!link) { introGrab(); return; } roomWire();
+  if (link.host) { seatsNow = seatsNow.map(s => ({ ...s, here: s.id === 0 || s.here })); link.send({ t: 'open' }); wantStart = link.public ? performance.now() + 15000 : 0; roster(); } else link.send({ t: 'hi', n: me });
+  roomView();
+}
+const again = () => lastWay === 'solo' ? solo() : link ? back2room() : lastWay === 'quick' ? enter(room.quick, 'quick') : introGrab();
+async function beginGrab(seats) {
+  const net = link, mineAt = seats.findIndex(s => net ? s.id === net.id : s.id === 0); if (mineAt < 0) return; clearInterval(waitT); waitT = 0;
+  if (opening) return; opening = true; let queue = [], cut = false; if (net) { net.on = m => queue.push(m); net.lost = () => { cut = true; }; }
+  show('<h2>搶紅包</h2><p class="best word">進場中…</p>'); let imgs;
+  try { const slow = new Promise(r => setTimeout(r, 6000, null)); imgs = (await Promise.all([loadGrab(), ...seats.map((s, i) => i === mineAt ? atlas : Promise.race([loadAtlas(s.bot ? s.name.replace('電腦', '') : s.name), slow]))])).slice(1); }
+  catch (e) { opening = false; dropRoom(); introGrab(); toast('圖片載入失敗，請再試一次'); return; }
+  opening = false; if (net && net !== link || !net && link) return;
+  runId = token() ? call('grab', 'start') : null; const humans = seats.filter(s => !s.bot).length; seatsNow.forEach(s => { s.here = s.id === 0; });
+  hide(); unlock(); run?.stop(); $('hall').hidden = true; const G = $('game'); G.hidden = false; G.className = 'grab'; $('ask').hidden = true; asking = null; document.querySelector('.clock').classList.remove('hurry'); $('score').textContent = '0'; $('time').textContent = '90';
+  const face = await faces(seats.map(s => s.name.replace('電腦', ''))), box = $('seats'); box.innerHTML = seats.map((s, i) => `<div class="${i === mineAt ? 'own' : ''}"><span class="face"><img src="${esc(face[s.name.replace('電腦', '')])}" alt=""></span><em>${esc(i === mineAt ? '我' : s.bot ? '電腦' : s.name)}</em><b>0</b></div>`).join(''); box.querySelectorAll('img').forEach(i => { i.onerror = () => { i.onerror = null; i.src = ghostFace; }; });
+  const cells = [...box.children], ram = $('ram'); let sec = 90, sc = 0, cool = -1;
+  run = startGrab($('cv'), imgs, seats, mineAt, net, {
+    hurry: () => document.querySelector('.clock').classList.add('hurry'), offline: () => { link = null; }, over: g => resultGrab(g, seats, mineAt, humans),
+    board: g => { const lead = rankOf(g.players)[0], top = g.players[lead].score; g.players.forEach((p, i) => { const b = cells[i].lastChild, t = fmt(p.score); if (b.textContent !== t) b.textContent = t; cells[i].classList.toggle('lead', i === lead && top > 0); }); },
+    frame: g => { const n = Math.ceil(g.t), p = g.players[mineAt], cd = p.cd > 0 ? Math.round((1 - p.cd / 1.5) * 20) * 5 : 100; if (n !== sec) $('time').textContent = sec = n; if (cd !== cool) { ram.style.setProperty('--p', cool = cd); ram.classList.toggle('ready', cd >= 100); } if (p.score !== sc) { const s = $('score'); s.textContent = fmt(sc = p.score); s.classList.remove('up'); void s.offsetWidth; s.classList.add('up'); } },
+  }, { fast: debug && q.has('fast') });
+  if (net) { queue.forEach(m => net.on?.(m)); if (cut) net.lost?.(); } if (debug) window.GRAB = run;
+}
+async function resultGrab(g, seats, at, humans) {
+  if ($('game').hidden) return; const order = rankOf(g.players), place = order.indexOf(at) + 1, p = g.players[at], old = myBest(), rec = p.score > old, turn = run; if (!token()) guestBest.grab = Math.max(old, p.score);
+  if (link) roomWire(); clearInterval(waitT); waitT = 0;
+  show(`<img class="head grab" src="art/logo-grab.webp?v=1" alt=""><p class="best word">第 ${place} 名・${grabWord(place)}</p><div class="total"><span id="tot">0</span><small>分</small></div>${rec ? '<span class="new">個人新高</span>' : `<p class="best">單場最高 ${fmt(old)}</p>`}
+  <div class="podium">${order.map((i, n) => `<div class="rk${n === 0 ? ' top t1' : ''}${i === at ? ' own' : ''}"><i>${n + 1}</i><span class="face"><img src="${esc($('seats').children[i].querySelector('img').src)}" alt=""></span><span class="nm">${esc(seats[i].name.replace('電腦', ''))}<small>${seats[i].bot ? '電腦・' : ''}搶到 ${g.players[i].steal} 個</small></span><b>${fmt(g.players[i].score)}</b></div>`).join('')}</div><div class="cloud" id="cloud"></div>
+  <button class="btn red" data-act="again"><span>${link ? '回房間再搶' : '再搶一場'}</span></button><div class="row"><button class="btn gold" data-act="rank"><span>排行榜</span></button><button class="btn gold" data-act="hall"><span>回大街</span></button></div>`);
+  upload('grab', { score: p.score, steal: p.steal, place, humans }, turn, runId); countUp(p.score);
+}
 function begin() {
+  if (game === 'grab') return again();
   if (game === 'sheep') return beginSheep(); if (game === 'beast') return beginBeast();
   runId = token() ? call('rain', 'start') : null;                        // 不等回應，遊戲先開始
   hide(); unlock(); run?.stop(); $('hall').hidden = true; const G = $('game'); G.hidden = false; G.className = ''; $('ask').hidden = true;
@@ -144,7 +237,9 @@ function ask(o) {
   const [text, good, bad] = ASK[o.i], bs = box.querySelectorAll('.ans button'); box.querySelector('p').textContent = text;
   (o.flip ? [bad, good] : [good, bad]).forEach((t, i) => { bs[i].textContent = t; bs[i].onclick = () => run.g.answer(t === good); });
 }
-function pause() { if (!run || run.paused || run.g.over || !$('shade').hidden) return; run.pause(true); show('<h2>休息一下</h2><p class="best">' + (game === 'sheep' ? `目前 ${run.g.stack.length} 層` : `剩 ${Math.ceil(run.g.t)} 秒`) + '</p><button class="btn red" data-act="resume"><span>繼續</span></button><div class="row"><button class="btn gold" data-act="start"><span>重新開始</span></button><button class="btn gold" data-act="hall"><span>回大街</span></button></div>'); }
+function pause() { if (!run || run.paused || run.g.over || !$('shade').hidden) return;
+  if (game === 'grab' && run.online) { if (document.hidden) run.detach(); else { show('<h2>還在搶</h2><p class="best">連線對戰不能暫停，離開後由電腦接手</p><button class="btn red" data-act="close"><span>繼續搶</span></button><button class="btn gold" data-act="hall"><span>離開</span></button>'); return; } }
+  run.pause(true); show('<h2>休息一下</h2><p class="best">' + (game === 'sheep' ? `目前 ${run.g.stack.length} 層` : `剩 ${Math.ceil(run.g.t)} 秒`) + '</p><button class="btn red" data-act="resume"><span>繼續</span></button><div class="row"><button class="btn gold" data-act="start"><span>重新開始</span></button><button class="btn gold" data-act="hall"><span>回大街</span></button></div>'); }
 function result(r) {
   if ($('game').hidden) return; const old = myBest(), rec = r.score > old, turn = run; if (!token()) guestBest.rain = Math.max(old, r.score);
   const word = r.score >= 6000 ? '財神都要跟你借' : r.score >= 4000 ? '今年荷包滿滿' : r.score >= 2000 ? '年終有著落了' : '再多接幾個就有感覺了';
@@ -197,25 +292,25 @@ async function board(from) {
 }
 async function drawBoard(fail) {
   const el = $('list'), kind = game, key = tab, rows = ranked(kind, key); if (!el) return;
-  const sheep = kind === 'sheep', beast = kind === 'beast', loaded = cloud[kind]; document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
+  const sheep = kind === 'sheep', beast = kind === 'beast', grab = kind === 'grab', loaded = cloud[kind]; document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
   const none = fail && !loaded ? '暫時連不上雲端，請稍後再看' : !loaded ? '讀取中…' : tab === 'noon' ? '今天中午場還沒有人上榜<br>12:00～12:03 開場的才算' : '還沒有人上榜，第一名等你';
   if (!rows.length) el.innerHTML = `<p class="none">${none}</p>`;
   else {
     const f = await faces(rows.map(r => r.name)); if (!el.isConnected || kind !== game || key !== tab) return;
-    el.innerHTML = rows.map((r, i) => `<div class="rk${i < 3 ? ' top t' + (i + 1) : ''}${r.name === cloud.me ? ' own' : ''}"><i>${i + 1}</i><span class="face"><img loading="lazy" src="${esc(f[r.name])}" alt=""></span><span class="nm">${esc(r.name)}<small>${sheep ? `完美 ${r[key + 'Perfect']} 次` : beast ? `最長 ${r.combo} 連` : `最高疊 ${r.stack} 個`}・玩 ${r.plays} 場</small></span><b>${fmt(r[key])}${sheep ? ' 層' : ''}</b></div>`).join('');
+    el.innerHTML = rows.map((r, i) => `<div class="rk${i < 3 ? ' top t' + (i + 1) : ''}${r.name === cloud.me ? ' own' : ''}"><i>${i + 1}</i><span class="face"><img loading="lazy" src="${esc(f[r.name])}" alt=""></span><span class="nm">${esc(r.name)}<small>${sheep ? `完美 ${r[key + 'Perfect']} 次` : beast ? `最長 ${r.combo} 連` : grab ? tab === 'wins' ? `共搶到 ${fmt(r.steals)} 個` : `搶贏 ${r.wins} 次` : `最高疊 ${r.stack} 個`}・玩 ${r.plays} 場</small></span><b>${fmt(r[key])}${sheep ? ' 層' : key === 'wins' ? ' 次' : ''}</b></div>`).join('');
     el.querySelectorAll('.face img').forEach(i => { i.onerror = () => { i.onerror = null; i.src = ghostFace; }; });
     el.querySelector('.own')?.scrollIntoView({ block: 'nearest' });
   }
   const p = placeOf(kind, key); $('mineLine').textContent = !token() ? '登入設計需求系統後，成績才會列入排行' : p ? `你目前第 ${p} 名` : loaded ? '你還沒上這個榜' : '';
 }
-const hall = () => { hide(); run?.stop(); run = null; $('game').hidden = true; $('hall').hidden = false; };
-$('shade').onclick = e => { const gm = e.target.closest('[data-game]'); if (gm) { game = gm.dataset.game; play('tap'); const keep = backTo; nextTab = ''; board(keep); return; } const t = e.target.closest('[data-tab]'); if (t) { tab = t.dataset.tab; play('tap'); drawBoard(); return; } const k = e.target.closest('[data-act]')?.dataset.act; if (!k) return; play('tap'); ({ claim, start: begin, close: hide, hall, rank: () => { const p = $('panel'), kept = [...p.childNodes]; home = game; board(kept); }, back: () => { if (backTo) game = home; if (backTo) $('panel').replaceChildren(...backTo); else hide(); backTo = null; }, resume: () => { hide(); run.pause(false); } })[k](); };
-$('goRain').onclick = intro; $('goSheep').onclick = introSheep; $('goBeast').onclick = introBeast; $('gong').addEventListener('pointerdown', e => { e.preventDefault(); if (game === 'beast') run?.ult(); }); $('rank').onclick = () => { play('tap'); board(null); }; $('pause').onclick = pause;
+const hall = keep => { if (keep !== true) dropRoom(); hide(); run?.stop(); run = null; $('game').hidden = true; $('hall').hidden = false; };
+$('shade').onclick = e => { const gm = e.target.closest('[data-game]'); if (gm) { game = gm.dataset.game; play('tap'); const keep = backTo; nextTab = ''; board(keep); return; } const t = e.target.closest('[data-tab]'); if (t) { tab = t.dataset.tab; play('tap'); drawBoard(); return; } const k = e.target.closest('[data-act]')?.dataset.act; if (!k) return; play('tap'); ({ claim, start: begin, again, go, solo, invite, make: () => enter(room.create, 'room'), quick: () => enter(room.quick, 'quick'), leave: () => { dropRoom(); introGrab(); }, close: () => hide(), hall: () => hall(), rank: () => { const p = $('panel'), kept = [...p.childNodes]; home = game; board(kept); }, back: () => { if (backTo) game = home; if (backTo) $('panel').replaceChildren(...backTo); else hide(); backTo = null; }, resume: () => { hide(); run.pause(false); } })[k](); };
+$('goRain').onclick = intro; $('goSheep').onclick = introSheep; $('goBeast').onclick = introBeast; $('goGrab').onclick = introGrab; $('ram').addEventListener('pointerdown', e => { e.preventDefault(); if (game === 'grab') run?.ult(); }); $('gong').addEventListener('pointerdown', e => { e.preventDefault(); if (game === 'beast') run?.ult(); }); $('rank').onclick = () => { play('tap'); board(null); }; $('pause').onclick = pause;
 document.querySelectorAll('.spot:not(.open)').forEach(b => b.onclick = () => { play('tap'); toast(b.dataset.n + ' 準備中，敬請期待'); });
 $('snd').onclick = () => { $('snd').classList.toggle('off', !toggle()); play('tap'); }; $('snd').classList.toggle('off', !isOn());
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('keydown', e => { if (e.key === 'Escape') pause(); });
 
-call('rain', 'board').then(clock); call('sheep', 'board'); call('beast', 'board').then(beastSpot);
+call('rain', 'board').then(clock); call('sheep', 'board'); call('grab', 'board'); call('beast', 'board').then(beastSpot);
 const bar = document.querySelector('.bar i');
 Promise.all([loadArt(p => bar.style.width = 6 + p * 94 + '%'), loadAtlas(me).then(i => { atlas = i; if (i) $('meImg').src = portrait(i); }), document.fonts?.load('900 20px "Noto Serif TC"', '恭喜發財').catch(() => {})])
-  .then(() => { $('load').classList.add('off'); setTimeout(() => loadSheep().catch(() => {}), 1200); }, () => { document.querySelector('.bar').outerHTML = '<p>圖片載入失敗，請重新整理</p>'; });
+  .then(() => { $('load').classList.add('off'); const r = room.cleanCode(q.get('room')); if (r) { history.replaceState(null, '', location.pathname + location.search.replace(/[?&]room=[^&]*/, '').replace(/^&/, '?')); enter(() => room.join(r), 'room'); } setTimeout(() => loadSheep().catch(() => {}), 1200); }, () => { document.querySelector('.bar').outerHTML = '<p>圖片載入失敗，請重新整理</p>'; });
