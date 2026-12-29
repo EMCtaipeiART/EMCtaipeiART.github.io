@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from '../character-studio/vendor/BufferGeometryUtils.js';
 import {festKit} from './fest-kit.js?v=3';
-import {DJ_TRACKS, DJ_STOP} from './dj.js?v=2';
+import {DJ_TRACKS, DJ_STOP, DJ_FAR} from './dj.js?v=3';
 
 const C = {gold:0xffc733, amber:0xd98a1a, white:0xfbf7ff, ink:0x24203a, plum:0x4a2f7a, pink:0xff5fa8, cyan:0x43d3ff, red:0xe8455a, mint:0x4fe0a0, wood:0x8a5a34, woodDark:0x5d3a20, silver:0xc9cfe0};
 const PARTY = [C.gold, C.pink, C.cyan, C.white, C.mint, 0x9b6bff];
@@ -187,6 +187,7 @@ export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, out
 
   // ---------- 有碰撞的佈置區 ----------
   const lightMats = [C.pink, C.cyan, C.gold].map(c => new THREE.MeshBasicMaterial({color:c, toneMapped:false}));
+  const DJ_SHOWS = ['彩虹雷射', '彩色光圈', '星光漩渦', '火花噴泉'], DJ_SHOW_MS = 10000;   // 每點一次從下一種開始，播放中每 10 秒換一種
   const parties = [], stacks = [], flyers = [];
   const djKit = (() => { const k = kit(); k.box(1.5, .82, .62, C.ink, 0, .41, 0); k.box(1.56, .07, .68, C.gold, 0, .85, 0);
     for (const x of [-.44, .44]) { k.cyl(.24, .24, .05, 0x15131f, x, .91, 0, true, 22); k.cyl(.08, .08, .055, C.pink, x, .915, 0, false, 16); } k.box(.26, .06, .42, C.silver, 0, .91, 0); for (const z of [-.12, 0, .12]) k.box(.16, .03, .04, C.cyan, 0, .95, z, false);
@@ -205,9 +206,9 @@ export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, out
     if (kind === 'dj') {
       g.position.x += .2 * s; piece(g, djKit); const strip = lightMats.map((m, i) => { const b = new THREE.Mesh(new THREE.BoxGeometry(.4, .3, .03), m); b.position.set((i - 1) * .47, .44, .325); g.add(b); return b; });
       const glow = new THREE.Mesh(new THREE.CircleGeometry(2.6, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color:C.pink, transparent:true, opacity:0, depthWrite:false})); glow.position.set(-.3, .026, 1.9); glow.userData.noMask = true; g.add(glow);
-      hitBox(g, 2.5, 1.7, .9); const o = {x:g.position.x, z:g.position.z, strip, glow, until:0, beat:0}; parties.push(o);
-      const id = act('dj', (v, who) => { if (v === DJ_STOP) { parties.forEach(q => { q.until = 0; }); music(v, ox ? 4 : 5); if (who) label(o.x, 2.3, o.z, '🎧 ' + who + ' 關掉了音樂'); return; } djTrack = v % DJ_TRACKS.length; parties.forEach(q => { q.until = 0; }); o.until = performance.now() + DJ_TRACKS[djTrack].ms; o.beat = 0; music(djTrack, ox ? 4 : 5); if (who) label(o.x, 2.3, o.z, '🎧 ' + who + ' 播了〈' + DJ_TRACKS[djTrack].name + '〉'); });
-      pick(g, () => { const on = performance.now() < o.until; if (on && DJ_TRACKS.length < 2) { play('dj', id, DJ_STOP); quote('🎧 音樂先停，想跳再點一次'); return; } play('dj', id, (djTrack + 1) % DJ_TRACKS.length); quote('🎧 現在播放〈' + DJ_TRACKS[djTrack].name + '〉，大家跳起來！再點一次' + (DJ_TRACKS.length < 2 ? '關掉' : '換下一首')); }, 'DJ 台：播跳舞音樂');
+      hitBox(g, 2.5, 1.7, .9); const o = {x:g.position.x, z:g.position.z, strip, glow, until:0, beat:0, from:0, style:-1, f:ox ? 1 : 0}; parties.push(o);
+      const id = act('dj', (v, who) => { if (v === DJ_STOP) { parties.forEach(q => { q.until = 0; }); music(v, o); if (who) label(o.x, 2.3, o.z, '🎧 ' + who + ' 關掉了音樂'); return; } djTrack = v % 100 % DJ_TRACKS.length; parties.forEach(q => { q.until = 0; }); o.from = performance.now(); o.until = o.from + DJ_TRACKS[djTrack].ms; o.beat = 0; o.style = Math.floor(v / 100) % DJ_SHOWS.length; music(djTrack, o); if (who) label(o.x, 2.3, o.z, '🎧 ' + who + ' 播了〈' + DJ_TRACKS[djTrack].name + '〉'); });
+      pick(g, () => { const on = performance.now() < o.until; if (on && DJ_TRACKS.length < 2) { play('dj', id, DJ_STOP); quote('🎧 音樂先停，想跳再點一次'); return; } play('dj', id, (djTrack + 1) % DJ_TRACKS.length + (o.style + 1) % DJ_SHOWS.length * 100); const p = player() && player().holder.position, far = p && Math.hypot(p.x - o.x, p.z - o.z) > DJ_FAR - 1; quote(far ? '🎧 DJ 台開播了，走近一點才聽得到音樂' : '🎧 ' + DJ_SHOWS[o.style] + '！大家跳起來，再點一次' + (DJ_TRACKS.length < 2 ? '關掉' : '換下一首')); }, 'DJ 台：播跳舞音樂');
     } else if (kind === 'tower') {
       piece(g, tableKit); const slots = [[], [], []]; [[3, .66], [2, 1], [1, 1.34]].forEach(([n, y], l) => { for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) slots[2 - l].push([(i - (n - 1) / 2) * .27, y, (j - (n - 1) / 2) * .27]); });
       for (const [gx, gy, gz] of slots.flat()) piece(g, glassKit, gx, gy, gz);
@@ -306,7 +307,7 @@ export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, out
     const cd = [REHEARSAL_AT, NY_AT].map(a => a - t).find(d => d > 0 && d <= 60000), full = inShow(t);
     layerMats.forEach((m, i) => { const on = cd ? (60000 - cd) / 60000 * 8 >= i ? 1 : .1 : full || still ? 1 : .35 + .65 * Math.pow(Math.max(0, Math.sin(t / 900 - i * .55)), 2); m.color.set(cd || full ? C.gold : i % 2 ? C.pink : C.gold).multiplyScalar(.25 + 1.1 * on); });
     if (!still) { shoot(t, center); sky.step(dt); paper.step(dt); }
-    for (const p of parties) { const on = ms < p.until, b = Math.floor(ms / 480); p.glow.material.opacity = on ? .32 : 0; if (on && b !== p.beat) { p.beat = b; p.glow.material.color.set([C.pink, C.cyan, C.gold][b % 3]); p.strip.forEach((m, i) => { m.material = lightMats[(i + b) % 3]; }); near(p.x, p.z, 8).forEach(c => { if (!dance(c, p.until) && b % 2) hop(c); }); } }
+    for (const p of parties) { const on = ms < p.until, b = Math.floor(ms / 480); p.glow.material.opacity = on ? .18 : 0; if (on && b !== p.beat) { p.beat = b; p.glow.material.color.set([C.pink, C.cyan, C.gold][b % 3]); p.strip.forEach((m, i) => { m.material = lightMats[(i + b) % 3]; }); near(p.x, p.z, 8).forEach(c => { if (!dance(c, p.until) && b % 2) hop(c); }); } }
     for (const o of stacks) { if (!o.until) continue; if (ms > o.until) { o.until = 0; o.level = 0; o.juice.forEach(m => { m.visible = false; }); continue; } if (!still && Math.floor(ms / 130) !== o.tick) { o.tick = Math.floor(ms / 130); sky.burst(o.x, 1.75 * o.s, o.z, C.gold, {n:7, speed:.9, up:2.1, life:.8}); } }
     for (const b of flyers) { if (!b.at) { b.p.position.y = b.y + (still ? 0 : Math.sin(ms / 900 + b.x * 9) * .05); continue; } const e = (ms - b.at) / 1000, back = e > 9; if (e > 10) { b.at = 0; b.p.scale.setScalar(1); b.p.position.set(b.x, b.y, b.z); continue; } if (back) { b.p.position.set(b.x, b.y, b.z); b.p.scale.setScalar(Math.max(.01, e - 9)); } else { b.p.position.set(b.x + Math.sin(e * 1.6) * .35, b.y + e * e * .12 + e * .55, b.z); b.p.scale.setScalar(e > 7.5 ? Math.max(.01, 1 - (e - 7.5)) : 1); } }
     for (let i = loose.length - 1; i >= 0; i--) { const l = loose[i]; l.t += dt; l.m.position.x += Math.sin(l.a) * dt * 1.3; l.m.position.z += Math.cos(l.a) * dt * 1.3; l.m.position.y = .8 + l.t * 2.2 - l.t * l.t * .55; l.m.rotation.x += dt * 5; l.m.rotation.z += dt * 3; l.m.scale.setScalar(Math.max(.01, Math.min(1, 3 - l.t))); if (l.t > 3) { l.m.removeFromParent(); loose.splice(i, 1); } }
@@ -366,6 +367,32 @@ export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, out
     fragmentShader:'uniform vec3 c; uniform float o; varying float vA; varying vec3 vN, vV; void main(){ float f = abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(c, o * vA * smoothstep(0.0, .75, f)); }'}), {opacity});
   const beam1 = beamGeo(1);
   const beam = (color, o) => { const m = new THREE.Mesh(beam1, beamMat(color, o)); m.onBeforeRender = () => { m.material.uniforms.o.value = m.material.opacity; }; m.userData.noMask = m.userData.noShift = true; m.renderOrder = 3; add(m); return m; };
+  // DJ 台燈光秀：點了 DJ 台才出現，四種輪流；互動代號 dj 的 v＝第幾首＋100×從哪一種開始，所以每個人看到同一種
+  const DJB = small ? 6 : 8, djBeams = still ? [] : Array.from({length:DJB}, (_, i) => { const m = beam(DISCO[i % 5], .5); m.visible = false; return m; });
+  const djTiles = new THREE.InstancedMesh(new THREE.PlaneGeometry(.94, .94).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({map:glassTile, transparent:true, opacity:.85, depthWrite:false, toneMapped:false}), 80); djTiles.frustumCulled = false; djTiles.userData.noMask = true; djTiles.visible = false; add(djTiles);
+  const djRings = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.RingGeometry(.9, 1, 56).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({transparent:true, depthWrite:false, toneMapped:false})); m.userData.noMask = true; m.visible = false; m.renderOrder = 2; add(m); return m; });
+  const djStars = still ? null : new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({map:canvasTex(64, 64, g => { const q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, '#fff'); q.addColorStop(.25, 'rgba(255,255,255,.75)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); }), transparent:true, depthWrite:false, toneMapped:false}), small ? 50 : 90);
+  if (djStars) { djStars.frustumCulled = false; djStars.userData.noMask = true; djStars.visible = false; djStars.renderOrder = 3; add(djStars); }
+  let djFor = null, djCells = [], djTick = -1, djSpark = 0; const djCol = new THREE.Color();
+  function djShow(ms){
+    const p = parties.find(q => ms < q.until); if (!p) { if (djFor) { djFor = null; for (const m of [...djBeams, ...djRings, djTiles, djStars]) if (m) m.visible = false; } return; }
+    const cx = p.x - .3, cz = p.z + 3.2, o = K.dummy, T = (ms - p.from) / 1000, kind = (p.style + Math.floor((ms - p.from) / DJ_SHOW_MS)) % DJ_SHOWS.length;
+    if (djFor !== p) { djFor = p; djTick = -1; djCells = []; const {f:[f0, , g0], in:[q0, q1, r0, r1]} = FLOORS[p.f]; for (let i = -5; i <= 5; i++) for (let j = -4; j <= 5; j++) { const x = f0 + Math.floor(cx - f0) + i + .5, z = g0 + Math.floor(cz - g0) + j + .5, d = Math.hypot(x - cx, z - cz); if (d < 4.7 && x > q0 && x < q1 && z > r0 && z < r1 && djCells.length < 80) { o.position.set(x, .0162, z); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrix(); djTiles.setMatrixAt(djCells.length, o.matrix); djCells.push({x, z, d, a:Math.atan2(z - cz, x - cx), i, j}); } } djTiles.count = djCells.length; djTiles.instanceMatrix.needsUpdate = true; djTiles.visible = true; }
+    const tick = still ? kind : Math.floor(T * 2.1) + kind * 1000;   // 每秒約換兩次色，不做高頻閃爍
+    if (tick !== djTick) { djTick = tick; const b = still ? 0 : Math.floor(T * 2.1); djCells.forEach((c, i) => { const n = kind === 0 ? c.i + b : kind === 1 ? Math.floor(c.d) - b : kind === 2 ? Math.floor((c.a / 6.2832 + 1) * 5 + c.d * .5) - b : (c.i + c.j & 1) * 2 + b; djTiles.setColorAt(i, djCol.copy(DISCO[(n % 5 + 5) % 5])); }); djTiles.instanceColor.needsUpdate = true; }
+    if (still) return;
+    const fade = Math.min(1, T * 2, (p.until - ms) / 800);
+    djBeams.forEach((m, i) => { const a = i / DJB * 6.2832, u = m.material; m.visible = true; u.uniforms.c.value.copy(DISCO[(i + kind) % 5]);
+      if (kind === 0) { const w = (i / (DJB - 1) - .5) * 2; m.position.set(p.x, 1.35, p.z + .2); m.lookAt(cx + w * 5.5 + Math.sin(T * 1.5) * 1.6, .05 + (i % 2) * 2.6, cz + 1.8 + Math.sin(T * 1.1 + i) * 1.2); m.scale.set(.42, .42, 7.5); u.opacity = .85; }
+      else if (kind === 1) { m.position.set(cx + Math.cos(a) * 4, .05, cz + Math.sin(a) * 3.6); m.rotation.set(-Math.PI / 2, 0, 0); m.scale.set(.6, .6, 4.2); u.opacity = .4 + .4 * Math.sin(T * 3 - i * .8); }
+      else if (kind === 2) { m.position.set(cx, 5.2, cz); m.lookAt(cx + Math.cos(a + T * .9) * 4, .02, cz + Math.sin(a + T * .9) * 3.8); m.scale.set(.7, .7, 6.4); u.opacity = .7; }
+      else { m.position.set(cx + (i % 2 ? 3.9 : -3.9), .05, cz - 2 + Math.floor(i / 2) * 4.6 / (DJB / 2 - 1)); m.lookAt(cx + (i % 2 ? 1 : -1) * (1.5 + Math.sin(T * 1.7 + i) * 2), 6, cz); m.scale.set(.5, .5, 5.5); u.opacity = .65; }
+      u.opacity *= fade; });
+    djRings.forEach((m, i) => { m.visible = kind === 1; const q = (T * .55 + i / 3) % 1, s = .5 + q * 4.6; m.position.set(cx, .03 + i * .002, cz); m.scale.set(s, 1, s); m.material.opacity = (1 - q) * fade; m.material.color.copy(DISCO[(i * 2 + 1) % 5]); });
+    djStars.visible = kind === 2 || kind === 0; if (djStars.visible) { const n = djStars.count; for (let i = 0; i < n; i++) { const h = i / n, a = i * 2.4 + T * (1.6 - h), r = kind === 2 ? .8 + h * 3.6 : 1 + (i * 7 % 10) * .4, tw = .6 + .4 * Math.sin(T * 3 + i * 1.7); o.position.set(cx + Math.cos(a) * r, kind === 2 ? .3 + ((h * 5 + T * .35) % 1) * 3.6 : .5 + ((i * .618 + T * .16) % 1) * 3.4, cz + Math.sin(a) * r * .9); o.rotation.set(-.6, 0, 0); o.scale.setScalar((kind === 2 ? .42 : .26) * tw * fade + .001); o.updateMatrix(); djStars.setMatrixAt(i, o.matrix); djStars.setColorAt(i, djCol.copy(DISCO[i % 5]).lerp(HALF, .35)); } djStars.instanceMatrix.needsUpdate = djStars.instanceColor.needsUpdate = true; }
+    if (kind === 3 && ms > djSpark) { djSpark = ms + 110; for (const [dx, dz] of [[-3.6, -1.2], [3.6, -1.2], [-3.6, 2.4], [3.6, 2.4]]) sky.burst(cx + dx, .3, cz + dz, [C.gold, C.pink, C.cyan][Math.floor(T) % 3], {n:small ? 6 : 12, speed:1.1, up:7, life:1.1}); }
+  }
+  const HALF = new THREE.Color(0xffffff);
   // 露台探照燈：往夜空掃
   const searches = FLOORS.flatMap(({f:[x0, x1, z0, z1]}, f) => [[x0 - 5, z0 - 5], [(x0 + x1) / 2 - 9.6, z0 - 5.4], [(x0 + x1) / 2 + 9.6, z0 - 5.4], [x1 + 5, z0 - 5], [x0 - 5.4, (z0 + z1) / 2], [x1 + 5.4, (z0 + z1) / 2]].map(([x, z], i) => { lampAt.push([x, 0, z, 1]); const m = beam(DISCO[(i + f) % 5], .34); m.position.set(x, .55, z); m.scale.set(1.5, 1.5, 13); return {m, i:i + f * 2}; }));
   { const k = kit(); k.cyl(.34, .42, .24, C.ink, 0, .12, 0); k.cyl(.36, .26, .34, C.gold, 0, .4, 0, true, 18); k.cyl(.28, .28, .03, 0xfff6d8, 0, .58, 0, false, 18); scatter(k.done(), lampAt); }
@@ -394,7 +421,7 @@ export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, out
   let discoTick = -1, partyTick = -1, fallAt = 0, partyNo = 0;
   const partyOn = t => { const p = t % PARTY_GAP_MS; return p < PARTY_MS ? p : -1; };
   function celebrate(ms, t, center){
-    const s = sign(t), on = partyOn(t) >= 0 || ms < glowUntil || inShow(t) || (s.done > 0 && t < s.done + SIGN_SHOW_MS) || parties.some(p => ms < p.until), tick = Math.floor(t / (on ? 700 : 1600)); twinkle(ms, on, s.lit);
+    const s = sign(t), on = partyOn(t) >= 0 || ms < glowUntil || inShow(t) || (s.done > 0 && t < s.done + SIGN_SHOW_MS) || parties.some(p => ms < p.until), tick = Math.floor(t / (on ? 700 : 1600)); twinkle(ms, on, s.lit); djShow(ms);
     if (!still) { for (const b of balls) { b.ball.rotation.y = t / 1400 % 6.2832; b.dots.rotation.y = -(t / 5200 % 6.2832); b.dots.material.opacity = on ? .85 : .45; } for (const {m, i} of searches) { m.rotation.set(-1.15 + Math.sin(t / 2600 + i * 1.7) * .3, Math.sin(t / 3700 + i * 2.3) * .7, 0, 'YXZ'); m.material.opacity = on ? .6 : .34; } }
     if (!still && tick !== discoTick) { discoTick = tick; for (let i = 0; i < discoN; i++) disco.setColorAt(i, discoCol.copy(DISCO[(i * 7 + tick) % 5])); disco.instanceColor.needsUpdate = true; } disco.material.opacity = on ? .72 : .5;
     const w = t / 3000; for (const {m, F, i, home, ray} of spots) { const [q0, q1, r0, r1] = F.in; m.position.x = Math.max(q0 + 2, Math.min(q1 - 2, home.x + Math.sin(w + i * 1.9) * 8.5)); m.position.z = Math.max(r0 + 2, Math.min(r1 - 2, home.z + Math.sin(w * .73 + i * 2.7) * 7)); m.material.opacity = on ? .5 : .28;
