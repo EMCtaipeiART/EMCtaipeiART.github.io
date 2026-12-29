@@ -50,9 +50,9 @@
       duanwu:['custom-zongzi','dragon_face','herb','canoe','leafy_green','sparkles'],
       midautumn:['full_moon_face','rabbit','moon_cake','red_paper_lantern','star','sparkles']
     };
-    // 台北日曆年：12 月迎接下一年；1 月（及手動套用的其他月份）顯示當年。
+    // 台北日曆年：1 月慶祝當年，其餘月份（含手動套用）迎接下一年。
     function heroNYEYear(dateMs=Date.now()){
-      const d=new Date(dateMs+8*3600000);return d.getUTCFullYear()+(d.getUTCMonth()===11?1:0);
+      const d=new Date(dateMs+8*3600000);return d.getUTCFullYear()+(d.getUTCMonth()===0?0:1);
     }
     function heroNYEScene(sc){
       // 兩翼有中央遮罩；年份另留上方專區，不穿過標題、表單或頭像。
@@ -60,7 +60,54 @@
       while(sc.firstChild)wings.appendChild(sc.firstChild);
       sc.appendChild(wings);
       wings.insertAdjacentHTML('beforeend','<div class="nye-fireworks">'+Array.from({length:4},(_,i)=>'<div class="nye-firework nye-firework-'+i+'" style="--burst-delay:'+(-i*1.9)+'s;--burst-duration:'+(7+i*.6)+'s"><div class="nye-burst"></div><div class="nye-trail"></div></div>').join('')+'</div><div class="nye-confetti">'+Array.from({length:24},(_,i)=>'<i style="--x:'+(i%2?83+(i*7%16):1+(i*7%16))+'%;--y:'+((i*29+5)%96)+'%;--delay:'+(-i*.83)+'s;--fall:'+(7+i%5)+'s;--turn:'+(i*47)+'deg"></i>').join('')+'</div>');
-      sc.insertAdjacentHTML('beforeend','<div class="nye-midnight"><span class="nye-kicker">THE MIDNIGHT CELEBRATION</span><strong class="nye-year">'+heroNYEYear()+'</strong><span class="nye-countdown">12.31 <b>·</b> 00:00 <b>·</b> 01.01</span></div>');
+      sc.insertAdjacentHTML('beforeend','<div class="nye-midnight"><span class="nye-kicker">THE MIDNIGHT CELEBRATION</span><strong class="nye-year">'+heroNYEYear()+'</strong><div class="nye-countdown" aria-live="off"></div></div>');
+    }
+    function heroNYECountdown(sc){
+      const clock=sc.querySelector('.nye-countdown'),year=sc.querySelector('.nye-year');
+      const reduced=matchMedia('(prefers-reduced-motion:reduce)');
+      const units=['天','時','分','秒'];
+      clock.innerHTML=units.map(unit=>'<div class="nye-unit"><span class="nye-flap">'+['top','bottom','fold-top','fold-bottom'].map(part=>'<span class="nye-half nye-'+part+'"><span></span></span>').join('')+'</span><span class="nye-unit-label">'+unit+'</span></div>').join('');
+      const cards=Array.from(clock.querySelectorAll('.nye-flap'));
+      const labels=clock.querySelectorAll('.nye-unit-label');
+      let timer=0;
+      const finish=e=>{if(e.animationName==='nyeFlipBottom'){const card=e.target.parentElement;card.querySelector('.nye-bottom > span').textContent=card.dataset.value;card.classList.remove('is-flipping')}};
+      clock.addEventListener('animationend',finish);
+      function render(animate){
+        const now=Date.now(),d=new Date(now+8*3600000),celebrating=d.getUTCMonth()===0;
+        const targetYear=heroNYEYear(now);
+        year.textContent=targetYear;
+        // 絕對時間重算，避免背景分頁節流與跨年時負數／跳到下一年。
+        const seconds=Math.max(0,Math.ceil((Date.UTC(targetYear,0,1)-8*3600000-now)/1000));
+        const values=celebrating?['新','年','快','樂']:[Math.floor(seconds/86400),Math.floor(seconds/3600)%24,Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,'0'));
+        clock.classList.toggle('is-celebrating',celebrating);
+        cards.forEach((card,i)=>{
+          const value=values[i],old=card.dataset.value;
+          labels[i].textContent=celebrating?'':units[i];
+          if(value===old&&animate)return;
+          card.classList.remove('is-flipping');
+          const faces=card.querySelectorAll('.nye-half > span');
+          faces[0].textContent=value;faces[1].textContent=value;
+          faces[2].textContent=old===undefined?value:old;faces[3].textContent=value;
+          card.dataset.value=value;
+          if(animate&&!reduced.matches&&old!==undefined&&old!==value){
+            faces[1].textContent=old; // 舊牌下半部保持可見，直到新牌落下。
+            void card.offsetWidth; // 重新啟動這張牌；靜止的牌不重畫動畫。
+            card.classList.add('is-flipping');
+          }
+        });
+      }
+      function tick(){
+        clearTimeout(timer);render(true);
+        timer=setTimeout(tick,1000-Date.now()%1000);
+      }
+      function sync(){
+        clearTimeout(timer);render(false);
+        if(!document.hidden)timer=setTimeout(tick,1000-Date.now()%1000);
+      }
+      document.addEventListener('visibilitychange',sync);
+      reduced.addEventListener('change',sync);
+      sync();
+      return ()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',sync);reduced.removeEventListener('change',sync);clock.removeEventListener('animationend',finish)};
     }
     let heroSceneCleanup=()=>{};
     function heroScene(on,fest){
@@ -74,11 +121,12 @@
       sc.innerHTML='<div class="hf-aura"></div><div class="hf-halo hf-halo-left"></div><div class="hf-halo hf-halo-right"></div>'+items.map((name,i)=>'<div class="he he-'+i+'" style="--delay:'+(-i*1.4)+'s;--duration:'+(6+i*.7)+'s;--depth:'+(i<2?20:i<4?12:6)+'"><div class="he-float"><img src="'+(name.startsWith('custom-')?'assets/festival/custom/'+name+'.webp':'assets/festival/fluent3d/'+name+'.webp')+'" alt="" decoding="async" draggable="false"></div></div>').join('')+'<div class="hf-dust">'+Array.from({length:18},(_,i)=>'<i style="--x:'+((i*37+11)%100)+'%;--y:'+((i*23+7)%100)+'%;--delay:'+(-i*.7)+'s"></i>').join('')+'</div>';
       if(fest==='nye')heroNYEScene(sc);
       hero.prepend(sc);sc.querySelectorAll('img').forEach(i=>{i.fetchPriority='high';const ok=()=>i.classList.add('ld');if(i.complete&&i.naturalWidth)ok();else{i.addEventListener('load',ok,{once:true});i.addEventListener('error',ok,{once:true})}});
+      const cleanupCountdown=fest==='nye'?heroNYECountdown(sc):()=>{};
       const motion=matchMedia('(hover:hover) and (prefers-reduced-motion:no-preference)');let raf=0;
       const move=e=>{if(!motion.matches||raf)return;const x=e.clientX,y=e.clientY;raf=requestAnimationFrame(()=>{raf=0;const r=hero.getBoundingClientRect();sc.style.setProperty('--mx',((x-r.left)/r.width-.5)*2);sc.style.setProperty('--my',((y-r.top)/r.height-.5)*2)})};
       const reset=()=>{sc.style.setProperty('--mx',0);sc.style.setProperty('--my',0)};
       hero.addEventListener('pointermove',move,{passive:true});hero.addEventListener('pointerleave',reset);motion.addEventListener('change',reset);
-      heroSceneCleanup=()=>{cancelAnimationFrame(raf);hero.removeEventListener('pointermove',move);hero.removeEventListener('pointerleave',reset);motion.removeEventListener('change',reset)};
+      heroSceneCleanup=()=>{cleanupCountdown();cancelAnimationFrame(raf);hero.removeEventListener('pointermove',move);hero.removeEventListener('pointerleave',reset);motion.removeEventListener('change',reset)};
     }
     function heroFestOn(dateMs){
       const d=new Date(dateMs+8*3600000),y=d.getUTCFullYear(),m=d.getUTCMonth()+1,day=d.getUTCDate(),md=m*100+day,DAY=86400000;
