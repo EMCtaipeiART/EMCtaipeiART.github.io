@@ -10,7 +10,11 @@ const PARTY = [C.gold, C.pink, C.cyan, C.white, C.mint, 0x9b6bff];
 export const NY_AT = Date.parse('2027-01-01T00:00:00+08:00');
 const REHEARSAL_AT = Date.parse('2026-12-31T18:00:00+08:00');   // 12/31 是上班日：下班前先彩排一次
 const SHOW_MS = 180000, HOURLY_MS = 45000, SIGN_SHOW_MS = 25000, SIGN_REST_MS = 180000;
-export const NYE_RIDE = 16;   // 熱氣球的座位編號從 16 開始（0～15 是聖誕雪橇與麋鹿）
+export const NYE_RIDE = 16;   // 座位編號：16～21 熱氣球、22～25 飛行香檳（0～15 是聖誕雪橇與麋鹿）
+const PARTY_GAP_MS = 600000, PARTY_MS = 25000;   // 派對時刻：每 10 分鐘一次、25 秒
+// 飛行香檳：[停機坪 px, 飛行路線 px（低空掠過辦公室再繞出露台）]
+const FLY5 = [[[346, 640], [[180, -170], [1080, -170], [1290, 420], [760, 700], [1290, 1180], [900, 1690], [250, 1690], [-150, 1180], [480, 700], [-150, 330]]], [[1142, 640], [[1020, 1690], [120, 1690], [-150, 900], [620, 510], [-150, 80], [300, -170], [900, -170], [620, 270], [1290, 640], [1290, 1400]]]];
+const FLY4 = [[[250, 578], [[100, -120], [1200, -120], [1500, 500], [800, 700], [1500, 1200], [1000, 1780], [200, 1780], [-160, 1200], [420, 700], [-160, 300]]], [[930, 1298], [[1100, 1780], [100, 1780], [-160, 900], [700, 580], [-160, 100], [300, -120], [900, -120], [700, 300], [1500, 640], [1500, 1500]]]];
 
 // 有碰撞的佈置區：[x px, z px, 大小, 種類, 碰撞往右多寬]；五樓是位移後的實際值，四樓是本機座標（位置與聖誕樹區相同）
 const SPOTS5 = [[1137, 62, 1.15, 'dj'], [62, 40, 1, 'bunch'], [1141, 1330, 1.05, 'wish'], [452, 1450, 1, 'tower']];
@@ -43,7 +47,7 @@ export function nyeHead(kind){
   return g;
 }
 
-export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, outlineMat, HULL_LAYER, FLAT, now, people, camera, claims, claim, quote, hop, dance, multiverse, hemiLight, sun, embed, share, label}){
+export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, outlineMat, HULL_LAYER, FLAT, now, people, camera, claims, claim, quote, hop, dance, multiverse, floorTiles, hemiLight, sun, embed, share, label}){
   const K = festKit({scene, outlineMat, HULL_LAYER, FLAT, U, seed:20270101}), {rnd, add, kit, scatter, piece, hitBox, loopOf, walker, pause} = K;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches, small = Math.min(innerWidth, innerHeight) <= 640 || matchMedia('(pointer: coarse)').matches;
   const picks = [], paper = K.confetti(small ? 160 : 320, PARTY), sky = K.fireworks(small ? 700 : 1600), bulbs = K.lights([C.gold, 0xfff2cf, C.gold, C.pink], 0x3a2a55);
@@ -246,7 +250,7 @@ export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, out
   const skyCanvas = document.createElement('canvas'); skyCanvas.width = 64; skyCanvas.height = 512; const skyTex = new THREE.CanvasTexture(skyCanvas); skyTex.colorSpace = THREE.SRGBColorSpace;
   function theme(dark){
     const g = skyCanvas.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 512); (dark ? ['#120b36', '#231452', '#3b1d6b'] : ['#ff9d6e', '#b75f9a', '#4a3585']).forEach((c, i) => gr.addColorStop(i / 2, c)); g.fillStyle = gr; g.fillRect(0, 0, 64, 512); skyTex.needsUpdate = true; scene.background = skyTex;
-    cityMat.color.set(dark ? 0xb8b4ff : 0xffffff); deckMat.color.set(dark ? 0x9a8fd8 : 0xffffff);
+    paintDance(dark); cityMat.color.set(dark ? 0xb8b4ff : 0xffffff); deckMat.color.set(dark ? 0x9a8fd8 : 0xffffff);
     if (!dark) { hemiLight.color.set(0xf0dcff); hemiLight.groundColor.set(0xe0a58c); hemiLight.intensity = FLAT ? 2 : .7; sun.color.set(0xffdcb4); sun.intensity = FLAT ? 0 : 1.95; }
   }
 
@@ -264,7 +268,7 @@ export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, out
   function update(ms, center){
     const dt = Math.min(.05, (ms - last) / 1000 || 0), t = now(); last = ms;
     if (still) bulbs_(null); else bulbs_(ms);
-    K.moveWalkers(t / 1000, people()); countdown(t);
+    K.moveWalkers(t / 1000, people()); countdown(t); flyBottles(ms, t, dt); celebrate(ms, t, center);
     // 燈牌
     const s = sign(t), key = s.lit.join(); if (key !== sigKey) { sigKey = key; s.lit.forEach((on, i) => { digits[i].color.set(on ? C.gold : 0x6a5c86); digitBulbs[i].color.set(on ? 0xfffbe0 : 0x8a7da6).multiplyScalar(on ? 1.5 : 1); }); }
     // 高塔：平常金色慢慢往上流；倒數最後一分鐘依進度一層一層亮
@@ -276,8 +280,54 @@ export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, out
     for (const b of flyers) { if (!b.at) { b.p.position.y = b.y + (still ? 0 : Math.sin(ms / 900 + b.x * 9) * .05); continue; } const e = (ms - b.at) / 1000, back = e > 9; if (e > 10) { b.at = 0; b.p.scale.setScalar(1); b.p.position.set(b.x, b.y, b.z); continue; } if (back) { b.p.position.set(b.x, b.y, b.z); b.p.scale.setScalar(Math.max(.01, e - 9)); } else { b.p.position.set(b.x + Math.sin(e * 1.6) * .35, b.y + e * e * .12 + e * .55, b.z); b.p.scale.setScalar(e > 7.5 ? Math.max(.01, 1 - (e - 7.5)) : 1); } }
     for (let i = loose.length - 1; i >= 0; i--) { const l = loose[i]; l.t += dt; l.m.position.x += Math.sin(l.a) * dt * 1.3; l.m.position.z += Math.cos(l.a) * dt * 1.3; l.m.position.y = .8 + l.t * 2.2 - l.t * l.t * .55; l.m.rotation.x += dt * 5; l.m.rotation.z += dt * 3; l.m.scale.setScalar(Math.max(.01, Math.min(1, 3 - l.t))); if (l.t > 3) { l.m.removeFromParent(); loose.splice(i, 1); } }
   }
+  // ---------- 飛行香檳：平常停在停機坪上，有人騎就噴著氣泡低空飛奔；路線只看時間，每個人看到同一個位置 ----------
+  const bottles = [], bottleKit = (() => { const k = kit(), X = Math.PI / 2;   // 瓶底朝前（+z），瓶口在後面噴
+    k.cyl(.4, .4, 1.25, 0x2c8a55, 0, 0, .3, true, 20, X); k.part(t => new THREE.SphereGeometry(.4 + t, 18, 12), 0x2c8a55, 0, 0, .92); k.cyl(.4, .15, .5, 0x2c8a55, 0, 0, -.57, true, 18, X); k.cyl(.15, .14, .6, C.gold, 0, 0, -1.1, true, 14, X); k.torus(.16, .045, C.amber, 0, 0, -1.38, true);
+    k.cyl(.412, .412, .62, 0xfff3d8, 0, 0, .32, false, 24, X); for (const z of [-.02, .66]) k.cyl(.42, .42, .06, C.gold, 0, 0, z, false, 24, X);
+    k.box(.5, .08, .56, C.pink, 0, .42, .12); k.box(.54, .05, .08, C.gold, 0, .45, .38, false); k.box(.54, .05, .08, C.gold, 0, .45, -.14, false); k.cyl(.03, .03, .7, C.gold, 0, .72, .55, false, 8, 0, 0, X); k.cyl(.03, .03, .4, C.gold, 0, .55, .55, false, 8);
+    for (const d of [-1, 1]) { k.ball(.1, C.white, d * .17, .14, 1.27); k.ball(.045, C.ink, d * .17, .15, 1.36, false); k.ball(.05, C.pink, d * .29, .01, 1.2, false); } k.torus(.09, .02, C.ink, 0, -.02, 1.3, false); return k.done(); })();
+  const wingKit = (() => { const k = kit(); for (const [x, z, r] of [[.24, 0, .2], [.48, -.05, .17], [.68, -.12, .12]]) k.part(t => { const g = new THREE.SphereGeometry(r + t, 12, 8); g.scale(1.3, .4, 1); return g; }, C.white, x, 0, z); return k.done(); })();
+  const label27 = new THREE.MeshBasicMaterial({map:canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#fff3d8'; g.fillRect(0, 0, w, h); g.fillStyle = '#7a3fd0'; g.font = '700 84px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('2027', w / 2, h / 2 + 4); }), side:THREE.DoubleSide});
+  const padGeo = new THREE.RingGeometry(.72, .92, 40).rotateX(-Math.PI / 2), padMat = new THREE.MeshBasicMaterial({color:C.gold, transparent:true, opacity:.85, depthWrite:false, toneMapped:false});
+  for (const [list, ox, floorNo] of [[FLY5, 0, 5], [FLY4, FX4, 4]]) list.forEach(([[px, pz], pts], i) => {
+    const g = new THREE.Group(), body = new THREE.Group(); g.add(body); piece(body, bottleKit); for (const d of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(.56, .28), label27); m.position.set(d * .425, .02, .32); m.rotation.y = d * Math.PI / 2; body.add(m); }
+    const wings = [-1, 1].map(d => { const w = piece(body, wingKit, d * .34, .12, .1); if (d < 0) w.rotation.y = Math.PI; return w; });
+    const pad = new THREE.Mesh(padGeo, padMat); pad.position.set((px + ox) * U, .03, pz * U); pad.userData.noMask = true; add(pad);
+    g.position.set((px + ox) * U, 0, pz * U); hitBox(g, 1.5, 1.7, 2.9, 0, 1.35, 0); g.traverse(o => { o.userData.noShift = o.userData.noMask = true; }); add(g);
+    const curve = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3((x + ox) * U, 0, z * U)), true, 'centripetal'); curve.arcLengthDivisions = 400;
+    bottles.push({g, body, wings, floor:floorNo, festRide:true, back:0, up:() => body.position.y - .02, busy:'這瓶香檳有人騎了，換一瓶或等一下', on:'🍾 啵！抓緊了，香檳起飛！按方向鍵或點地面就下來', tip:'飛行香檳：騎上去飛奔', curve, len:curve.getLength(), pad:g.position.clone(), k:0, seat:NYE_RIDE + balloons.length + (floorNo === 5 ? 0 : 2) + i, foam:0, phase:i * 2.3 + floorNo});
+  });
+  const flyAt = new THREE.Vector3(), flyDir = new THREE.Vector3();
+  function flyBottles(ms, t, dt){
+    for (const b of bottles) { const rider = people().find(c => c.ride === b.seat), T = t / 1000, was = b.k; b.k = Math.max(0, Math.min(1, b.k + (rider ? dt / 1.5 : -dt / 1.5))); const e = b.k * b.k * (3 - 2 * b.k), u = (T * (still ? 3 : 7.5) / b.len + b.phase) % 1; b.curve.getPointAt(u, flyAt); b.curve.getTangentAt(u, flyDir);
+      if (rider && was === 0) { pop(b.pad.x, 1.4, b.pad.z, 90, {speed:5, up:7}); label(b.pad.x, 2.8, b.pad.z, '🍾 啵！' + rider.name + ' 起飛'); }
+      b.g.position.set(b.pad.x + (flyAt.x - b.pad.x) * e, 0, b.pad.z + (flyAt.z - b.pad.z) * e); const yaw = Math.atan2(flyDir.x, flyDir.z), idle = Math.sin(T * .5 + b.phase) * .5, turn = Math.atan2(Math.sin(yaw - idle), Math.cos(yaw - idle)); b.g.rotation.y = idle + turn * e;
+      b.body.position.y = 1.35 + (still ? 0 : Math.sin(T * 2.2 + b.phase) * .12) + e * (1.45 + (still ? 0 : Math.sin(T * 1.7 + b.phase) * .35)); b.body.rotation.x = still ? 0 : Math.sin(T * 2.2 + b.phase) * .05 - e * .12; b.body.rotation.z = still ? 0 : Math.sin(T * 1.3 + b.phase) * .16 * e; const flap = still ? .2 : Math.sin(T * (8 + 10 * e)) * .5; b.wings.forEach((w, i) => { w.rotation.z = i ? flap : -flap; });
+      if (rider) { rider.holder.position.set(b.g.position.x, b.up(), b.g.position.z); rider.face = b.g.rotation.y; }   // 飛得快：同一格就把人帶上，才不會慢半拍
+      if (!still && ms - b.foam > (b.k > 0 ? 45 : 700)) { b.foam = ms; const s = Math.sin(b.g.rotation.y), c = Math.cos(b.g.rotation.y); sky.burst(b.g.position.x - s * 1.5, b.body.position.y + .05, b.g.position.z - c * 1.5, b.foam % 3 < 1 ? C.gold : C.white, {n:b.k > 0 ? 5 : 2, speed:b.k > 0 ? .9 : .4, up:.6, life:b.k > 0 ? 1 : .7}); } }
+  }
+
+  // ---------- 派對地板：紫金舞池磚＋慢慢換色的亮磚、掃過地面的彩光 ----------
+  const danceTex = floorTiles.map(({t}) => { const c = document.createElement('canvas'); c.width = c.height = 512; const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 4; tex.repeat.copy(t.repeat).multiplyScalar(.25); return {c, tex}; });
+  function paintDance(dark){ danceTex.forEach(({c, tex}, f) => { const g = c.getContext('2d'), S = 64, base = dark ? ['#30246b', '#392b7c'] : ['#8a72d8', '#9a83e4'], hi = dark ? ['#4a2f8c', '#7a2f78', '#2a4a8f'] : ['#b18cf0', '#e08cc8', '#7fa6f0']; let k = 11; const r = () => { k = (k * 1664525 + 1013904223) >>> 0; return k / 4294967296; };
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const q = r(); g.fillStyle = q < .16 ? hi[Math.floor(q * 18.7)] : base[(x + y) % 2]; g.fillRect(x * S, y * S, S, S); if ((x * 3 + y * 5) % 16 === 0) { g.fillStyle = dark ? '#c99a35' : '#ffe08a'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 - 1.571, d = i % 2 ? 8 : 19; g.lineTo(x * S + 32 + Math.cos(a) * d, y * S + 32 + Math.sin(a) * d); } g.fill(); } }
+    g.fillStyle = dark ? 'rgba(255,205,90,.34)' : 'rgba(255,236,170,.6)'; for (let i = 0; i < 8; i++) { g.fillRect(i * S, 0, 2, 512); g.fillRect(0, i * S, 512, 2); } tex.needsUpdate = true; floorTiles[f].mat.map = tex; floorTiles[f].mat.emissive.set(0x000000); }); }
+  const discoN = small ? 70 : 130, disco = new THREE.InstancedMesh(new THREE.PlaneGeometry(.94, .94).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({transparent:true, opacity:.5, depthWrite:false}), discoN), discoCol = new THREE.Color(), DISCO = [C.gold, C.pink, C.cyan, 0x9b6bff, C.mint].map(c => new THREE.Color(c));
+  { const o = K.dummy; for (let i = 0; i < discoN; i++) { const F = FLOORS[i % 2], [q0, q1, r0, r1] = F.in, [f0, , g0] = F.f; o.position.set(f0 + Math.floor(q0 - f0 + 1 + rnd() * (q1 - q0 - 2)) + .5, .011, g0 + Math.floor(r0 - g0 + 1 + rnd() * (r1 - r0 - 2)) + .5); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrix(); disco.setMatrixAt(i, o.matrix); disco.setColorAt(i, DISCO[i % 5]); } disco.computeBoundingSphere(); disco.userData.noMask = true; add(disco); }
+  const spotTex = canvasTex(128, 128, (g, w) => { const q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, 'rgba(255,255,255,.95)'); q.addColorStop(.7, 'rgba(255,255,255,.55)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, w, w); });
+  const spots = still ? [] : FLOORS.flatMap((F, f) => [0, 1, 2, 3, 4].map(i => { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({map:spotTex, color:DISCO[i], transparent:true, opacity:.3, depthWrite:false})); m.position.y = .018 + i * .001; m.userData.noMask = true; add(m); return {m, F, i:i + f * 5}; }));
+  let discoTick = -1, partyTick = -1, fallAt = 0, partyNo = 0;
+  const partyOn = t => { const p = t % PARTY_GAP_MS; return p < PARTY_MS ? p : -1; };
+  function celebrate(ms, t, center){
+    const on = partyOn(t) >= 0, tick = Math.floor(t / (on ? 700 : 1600));
+    if (!still && tick !== discoTick) { discoTick = tick; for (let i = 0; i < discoN; i++) disco.setColorAt(i, discoCol.copy(DISCO[(i * 7 + tick) % 5])); disco.instanceColor.needsUpdate = true; } disco.material.opacity = on ? .72 : .5;
+    for (const {m, F, i} of spots) { const [q0, q1, r0, r1] = F.in, w = t / (on ? 2600 : 6500); m.position.x = (q0 + q1) / 2 + Math.sin(w + i * 1.9) * (q1 - q0) * .42; m.position.z = (r0 + r1) / 2 + Math.sin(w * .73 + i * 2.7) * (r1 - r0) * .42; m.material.opacity = on ? .42 : .26; }
+    if (!still && ms - fallAt > (on ? 110 : 420)) { fallAt = ms; pop(center.x + (Math.random() - .5) * 20, 6.5, center.z + (Math.random() - .5) * 15, on ? 3 : 1, {speed:.6, up:.1}); }
+    if (on && !still) { const beat = Math.floor(t / 960); if (beat !== partyTick) { partyTick = beat; const until = ms + 1500; for (const c of near(center.x, center.z, 16)) if (!dance(c, until) && beat % 2) hop(c); } }
+    const n = Math.floor(t / PARTY_GAP_MS); if (on && n !== partyNo && !embed) { partyNo = n; quote('🥳 派對時刻！大家一起跳 25 秒'); }
+  }
   const bulbs_ = bulbs.done();
   K.moveWalkers(now() / 1000, []);
-  const ride = []; balloons.forEach((b, i) => { ride[NYE_RIDE + i] = b; });
+  const ride = []; [...balloons, ...bottles].forEach((b, i) => { ride[NYE_RIDE + i] = b; });
   return {update, remote, theme, picks, sleighs:ride, pop, screenKey, drawScreen, sign, routes:{5:WALK5, 4:WALK4}};
 }
