@@ -545,3 +545,16 @@ body:not([data-room="0"]) #board{border-color:var(--wall);box-shadow:0 0 0 3px v
 /* 視窗矮時棋盤列跟著變窄：電腦也收起「主選單」文字，留位置給關卡名稱 */
 @media(max-height:900px){#bMenu span{display:none}.stagebar .menu{padding:0 6px}.track span{font-size:12px;letter-spacing:0;white-space:nowrap}}
 @media(max-width:540px),(max-height:900px){.stagebar .menu.daily{position:relative;padding:0 7px}.stagebar .menu.daily b{position:absolute;right:-5px;top:-11px;min-width:0;padding:0 4px;border:1px solid #ffb84d;font-size:10px;line-height:13px}}
+/* 遊戲公告 */
+#bNews{position:absolute;left:8px;top:calc(100% + 14px);z-index:3;display:flex;align-items:center;gap:4px;padding:5px 11px 5px 8px;border-radius:99px;border:3px solid #fff;background:linear-gradient(#ffc65c,#ff8f1f);box-shadow:0 3px 0 #b35c00;color:#fff;font-size:13px;text-shadow:0 1px 0 #a85600}
+#bNews:active{transform:translateY(2px);box-shadow:0 1px 0 #b35c00}
+#bNews svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#bNews.new:after{content:'';position:absolute;right:-3px;top:-5px;width:13px;height:13px;border-radius:50%;border:2px solid #fff;background:#ee4245}
+#news{text-align:center}
+#news h3{margin:2px 0 10px;font-size:21px;color:#d8560c}
+#news ul{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:8px;text-align:left}
+#news li{padding:10px 12px;border-radius:16px;border:2px solid #ecc88e;background:#fff;font-size:13px;line-height:1.6}
+#news li b{display:block;font-size:15px;color:#a0451a}
+#news .row{display:flex;justify-content:center;gap:10px;margin:0 0 6px}
+#news .ok{background:linear-gradient(#7eea6b,#25a334);box-shadow:0 4px 0 #1b7a28;text-shadow:0 1px 0 #1b7a28}
+#news details{margin-top:8px;text-align:left}
