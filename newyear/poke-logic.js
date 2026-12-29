@@ -18,7 +18,7 @@ export function bonusOf(b) { const [cols, rows] = BONUS[Math.min(b, BONUS.length
 export function createPoke(rand = Math.random) {
   /* mode：board 一般關、offer 問要不要玩加分關、bonus 加分關、gain 結算秒數；wait 開場空檔，不扣秒也不能點 */
   const g = { mode: 'board', cols: 0, rows: 0, t: 0, full: 0, time: 0, score: 0, level: 1, bonus: 0, plus: 0, plusLeft: 0, cells: [], sel: [], back: 0, wait: 0, combo: 0, best: 0, since: 9, idle: 0, over: false, ev: [], left: 0, uid: 0, stat: { sets: 0, boards: 0, pokes: 0, mix: 0, bonus: 0, skip: 0 } };
-  const emit = (k, o) => g.ev.push({ k, ...o });
+  const emit = (k, o) => g.ev.push({ ...o, k });
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const empty = (x, y) => x < -1 || y < -1 || x > g.cols || y > g.rows ? false : x < 0 || y < 0 || x >= g.cols || y >= g.rows || !g.cells[y * g.cols + x];
   /** 兩格之間轉彎最少的路（最多兩個彎），回傳轉折點座標；連不起來回傳 null */
@@ -65,14 +65,14 @@ export function createPoke(rand = Math.random) {
   const pay = (k, n) => { g.combo = g.since < 4.5 ? g.combo + 1 : 1; g.best = Math.max(g.best, g.combo); g.since = 0; g.stat.sets++; const v = Math.round((k === 'ingot' ? 60 : 20) * (1 + Math.min(10, g.combo - 1) * .05) * (1 + (n - 1) * .05)); g.score += v; return v; };
   const shut = () => { for (const i of g.sel) if (g.cells[i]) g.cells[i].paper = g.cells[i].was; emit('shut', { ids: g.sel.map(i => g.cells[i]?.id) }); g.sel = []; g.back = 0; };
   function flip(i) {
-    if (g.back) shut(); const c = g.cells[i]; if (!c.paper) return; c.was = c.paper; c.paper = 0; g.stat.pokes++; g.sel.push(i); emit('poke', { i, id: c.id, k: c.k }); if (g.sel.length < 2) return;
+    if (g.back) shut(); const c = g.cells[i]; if (!c.paper) return; c.was = c.paper; c.paper = 0; g.stat.pokes++; g.sel.push(i); emit('poke', { i, id: c.id }); if (g.sel.length < 2) return;
     const list = g.sel; if (g.cells[list[0]].k !== c.k) { g.back = FLIP; g.combo = 0; emit('miss', { list }); return; }
     const v = pay('', g.level); g.sel = []; g.left -= 2; emit('set', { list, kind: c.k, links: [], v, combo: g.combo, more: 0 }); for (const s of list) g.cells[s] = null;
     if (g.left) return; const sec = Math.ceil(g.t), v2 = 100 * g.bonus; g.score += v2; g.stat.bonus++; g.plus = sec; g.plusLeft = EVERY; g.mode = 'gain'; g.wait = 2.4; emit('gain', { sec, v: v2 });
   }
   g.tap = i => {
     const c = g.cells[i]; if (g.over || g.wait > 0 || !c || g.mode === 'offer' || g.mode === 'gain') return; g.idle = 0; if (g.mode === 'bonus') { flip(i); return; }
-    const a = g.sel[0]; if (c.paper) { c.paper = 0; g.score += 5; g.stat.pokes++; emit('poke', { i, id: c.id, k: c.k }); if (a === undefined || g.cells[a].k !== c.k || !g.path(a, i)) return; }
+    const a = g.sel[0]; if (c.paper) { c.paper = 0; g.score += 5; g.stat.pokes++; emit('poke', { i, id: c.id }); if (a === undefined || g.cells[a].k !== c.k || !g.path(a, i)) return; }
     if (a === i) { g.sel = []; emit('drop', {}); return; }
     if (a === undefined || g.cells[a].k !== c.k) { g.sel = [i]; emit('pick', { i, id: c.id }); return; }
     const p = g.path(a, i); if (!p) { emit('no', { i, a }); g.sel = [i]; return; }
