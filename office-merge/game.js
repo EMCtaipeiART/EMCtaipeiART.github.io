@@ -13,6 +13,7 @@ import { ranking } from './home.js?v=12';
 import { furnished, editRoom } from './room.js?v=12';
 import { annual, finishStage, roadmap } from './year.js?v=12';
 import { DAILY_NEED, DAILY_ENERGY, nextDayIn, dailyTasks, countDaily, atLeastDaily, claimDaily } from './daily.js?v=1';
+import { newsHTML, unread, markRead } from './news.js?v=1';
 import { GHOST, face, onFaces } from './chars.js';
 const { me, sync } = cloud;
 
@@ -533,6 +534,19 @@ $('panelBody').addEventListener('click', e => {
   if (go === 'energy') { energyPanel(); return; }
   if (go === 'home') { openHome(state); return; }
   if ($('home').open && !$('bStart').disabled) $('home').close();
+});
+
+/* ---------- 遊戲公告（內容在 news.js） ---------- */
+function newsPanel() {
+  openPanel('遊戲公告', newsHTML());
+  $('panel').scrollTop = 0;
+  markRead(); $('bNews').classList.remove('new');
+}
+$('bNews').classList.toggle('new', unread());
+$('bNews').addEventListener('click', newsPanel);
+$('panelBody').addEventListener('click', e => {
+  if (e.target.closest('[data-news-ok]')) $('panel').close();
+  else if (e.target.closest('[data-news-daily]')) dailyPanel();
 });
 
 /* ---------- 解除冷卻：遊戲幣或平台幣 ---------- */
@@ -1225,6 +1239,8 @@ setSaveState(SAVE_TEXT[cloudSave.status], cloudSave.status === 'loading');
 syncWarning(cloudSave.status);
 cloudSave.load().finally(() => {
   ready = true;
+  // 新公告每台裝置自動跳一次；還沒玩過的新手先不打擾，只亮紅點
+  if (state.tut && unread() && $('home').open && !$('panel').open) newsPanel();
   queueDex();
   setSaveState(SAVE_TEXT[cloudSave.status], false);
   claimEnergy();
