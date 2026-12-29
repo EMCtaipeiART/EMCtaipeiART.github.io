@@ -58,6 +58,11 @@ const OFFICE_MERGE_TICKET_MS = 7 * 86_400_000;   // 冷卻券保存 7 天
 const OFFICE_MERGE_TICKET_MINUTES = 30;          // 一張券消除的冷卻時間
 const OFFICE_MERGE_TICKET_CAP = 200;             // 一個人最多同時持有幾張（防塞爆儲存）
 const OFFICE_MERGE_SAVE_LIMIT = 40_000;         // 一份存檔最多幾個字（正常約 4,000）
+// 元宇宙場景：自動模式依日期換（起訖含頭不含尾，台北時間）
+export const PLAZA_SCENE_MODES = ['auto', 'none', 'xmas', 'nye'];
+const PLAZA_SCENE_DATES: [string, number, number][] = [['nye', Date.parse('2026-12-30T00:00:00+08:00'), Date.parse('2027-01-09T00:00:00+08:00')]];
+export const plazaSceneAt = (mode: string, now: number): string => mode !== 'auto' ? mode : PLAZA_SCENE_DATES.find(([, from, to]) => now >= from && now < to)?.[0] || 'none';
+const NY_START = Date.parse('2027-01-01T00:00:00+08:00'), NY_FIRST_UNTIL = Date.parse('2027-01-02T00:00:00+08:00');   // 「2027 第一人」只在元旦當天
 const OFFICE_MERGE_FUN_ENERGY: Record<string, number> = { 'd:': 1, 'p:': 2 };   // 元宇宙：撿地上道具、清大便回饋的能量
 const OFFICE_MERGE_PICKUPS_PER_DAY = 300;
 const FUN_DROP_COIN_ODDS = 500;             // 撿地上驚喜道具中平台幣的機率 1/N（2026-12-07 Machi 要求從 1/100 調降為 1/500）    // 撿道具＋清大便回饋能量的每日上限（防灌點）
@@ -3059,10 +3064,24 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     return { ok: true, action: 'pixelOfficeHeartbeat', name, status: next, changed };
   }
 
-  /** 元宇宙聖誕節場景開關（全員共用，管理者切換）：沒設定過＝開啟。 */
-  private pixelOfficeXmasOn(): boolean {
-    const row = this.ctx.storage.sql.exec<{ value: string }>('SELECT value FROM pixel_office_settings WHERE key = ?', 'xmasScene').toArray()[0];
-    return row?.value !== 'off';
+  /** 元宇宙場景（全員共用，管理者在角色頁面切換）：auto＝依日期（PLAZA_SCENE_DATES），其他＝固定那一種。沒設定過＝auto。 */
+  private pixelOfficeSceneMode(): string {
+    const row = this.ctx.storage.sql.exec<{ value: string }>('SELECT value FROM pixel_office_settings WHERE key = ?', 'plazaScene').toArray()[0];
+    return row && PLAZA_SCENE_MODES.includes(row.value) ? row.value : 'auto';
+  }
+  /** 給前端的場景欄位；xmas 是舊版頁面還在讀的布林值。 */
+  private pixelOfficeSceneFields(now: number): { scene: string; sceneMode: string; xmas: boolean; nyFirst: string } {
+    const sceneMode = this.pixelOfficeSceneMode(), scene = plazaSceneAt(sceneMode, now);
+    return { scene, sceneMode, xmas: scene === 'xmas', nyFirst: scene === 'nye' && now < NY_FIRST_UNTIL ? this.pixelOfficeNyFirst() : '' };
+  }
+  /** 2027 年第一個進元宇宙的人（元旦當天頭上有小皇冠）。 */
+  private pixelOfficeNyFirst(): string {
+    return this.ctx.storage.sql.exec<{ value: string }>('SELECT value FROM pixel_office_settings WHERE key = ?', 'nyFirst2027').toArray()[0]?.value || '';
+  }
+  private setPixelOfficeScene(mode: string): void {
+    const version = Math.max(Date.now(), this.pixelOfficeVersion() + 1);
+    this.ctx.storage.sql.exec('INSERT INTO pixel_office_settings(key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', 'plazaScene', mode, version);
+    this.pixelVersionMemo = null;
   }
   /** 元宇宙的離職同仁名單（顯示成玻璃材質）；沒設定過時預設為已知的離職者。 */
   private pixelOfficeLeft(): string[] {
@@ -3076,7 +3095,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     // 全員共用的貓（歸屬感、貓碗）與伺服器時間：每個人（含訪客）每次輪詢都帶回，貓的行程才會在每個人畫面上一致（不依賴各人本機存檔與電腦時鐘）
     const catOfficeOf = (key: string) => { let o: Row = {}; try { const row = this.ctx.storage.sql.exec<{ value: string }>('SELECT value FROM pixel_office_settings WHERE key = ?', key).toArray()[0]; o = asRow(JSON.parse(row?.value || '{}')); } catch { o = {}; } return { belong: pixelPetDecay(Math.max(0, Math.floor(Number(o.belong) || 0)), Math.floor(Number(o.careAt) || 0), Date.now(), PIXEL_PET_BELONG_DECAY), bowlAt: Math.floor(Number(o.bowlAt) || 0), waterAt: Math.floor(Number(o.waterAt) || 0), ...pixelPetExtra(o), act: this.pixelOfficeCatAct(o.act) }; };
     const office = catOfficeOf('cat:office'), office2 = catOfficeOf('cat2:office'), dog1Office = catOfficeOf('dog1:office'), dog2Office = catOfficeOf('dog2:office');
-    if (Number(payload.since) === version && version > 0) return { ok: true, action: 'pixelOfficeState', version, unchanged: true, workday: pixelOfficeIsWorkday(Date.now()), streakCal: pixelOfficeStreakCalendar(Date.now()), serverNow: Date.now(), xmas: this.pixelOfficeXmasOn(), left: this.pixelOfficeLeft(), catOffice: office, cat2Office: office2, dog1Office, dog2Office };   // 國定假日要在不換版本時也傳到畫面
+    if (Number(payload.since) === version && version > 0) return { ok: true, action: 'pixelOfficeState', version, unchanged: true, workday: pixelOfficeIsWorkday(Date.now()), streakCal: pixelOfficeStreakCalendar(Date.now()), serverNow: Date.now(), ...this.pixelOfficeSceneFields(Date.now()), left: this.pixelOfficeLeft(), catOffice: office, cat2Office: office2, dog1Office, dog2Office };   // 國定假日要在不換版本時也傳到畫面
     const rows = this.ctx.storage.sql.exec<{ name: string; state: string; photo_version: number; updated_at: number }>(
       'SELECT name, state, photo_version, updated_at FROM pixel_office_people'
     ).toArray();
@@ -3088,7 +3107,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     // 稱號跟著狀態一起回：前端不必為了它多打一次 API，改了也會隨輪詢傳到每個人的畫面。
     const avatars: Record<string, number> = {};
     for (const row of this.ctx.storage.sql.exec<{ name: string; updated_at: number }>('SELECT name, updated_at FROM pixel_office_avatar_current').toArray()) avatars[row.name] = Number(row.updated_at) || 0;
-    return { ok: true, action: 'pixelOfficeState', version, serverNow: Date.now(), xmas: this.pixelOfficeXmasOn(), left: this.pixelOfficeLeft(), catOffice: office, cat2Office: office2, dog1Office, dog2Office, people, staff: this.pixelOfficeStaff().map(item => ({ seat: item.seat, name: item.name })), staffMeetings: this.pixelOfficeStaffMeetings(), funClaims: this.pixelOfficeFunClaims(), levels: this.pixelOfficeLevelTitlesResult(), stories: this.pixelOfficeActiveStories(), avatars, hours: { dayStart: pixelHours.dayStart, workEnd: pixelHours.workEnd, overtimeStart: pixelHours.overtimeStart, force: pixelForceNow(Date.now()) }, workday: pixelOfficeIsWorkday(Date.now()), streakCal: pixelOfficeStreakCalendar(Date.now()) };
+    return { ok: true, action: 'pixelOfficeState', version, serverNow: Date.now(), ...this.pixelOfficeSceneFields(Date.now()), left: this.pixelOfficeLeft(), catOffice: office, cat2Office: office2, dog1Office, dog2Office, people, staff: this.pixelOfficeStaff().map(item => ({ seat: item.seat, name: item.name })), staffMeetings: this.pixelOfficeStaffMeetings(), funClaims: this.pixelOfficeFunClaims(), levels: this.pixelOfficeLevelTitlesResult(), stories: this.pixelOfficeActiveStories(), avatars, hours: { dayStart: pixelHours.dayStart, workEnd: pixelHours.workEnd, overtimeStart: pixelHours.overtimeStart, force: pixelForceNow(Date.now()) }, workday: pixelOfficeIsWorkday(Date.now()), streakCal: pixelOfficeStreakCalendar(Date.now()) };
   }
 
   /** 辦公室小樂趣（便便、驚喜道具、遺落物、投影機）的「已被處理」紀錄：所有人共用。
@@ -3667,9 +3686,13 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     // 自選稱號：只存代號（l50、h_flush…），文字在前端；空字串＝跟著目前等級
     if ('title' in patch) { const title = text(patch.title); if (!/^[a-z0-9_]{0,16}$/.test(title)) throw new Error('稱號不正確'); state.title = title; }
     if ('xhat' in patch) { const xhat = text(patch.xhat); if (!['hat', 'antler', 'none'].includes(xhat)) throw new Error('頭飾不正確'); state.xhat = xhat; }   // 聖誕頭飾
-    if ('ride' in patch) {   // 聖誕雪橇座位（0～3）與麋鹿（4～15）；-1＝下車
+    if ('nhat' in patch) { const nhat = text(patch.nhat); if (!['party', 'glasses', 'none'].includes(nhat)) throw new Error('頭飾不正確'); state.nhat = nhat; }   // 跨年頭飾
+    if (patch.arrive === true && Date.now() >= NY_START && Date.now() < NY_FIRST_UNTIL && !this.pixelOfficeNyFirst()) {   // 元旦第一個進來的人：先到先得，只記一次
+      this.ctx.storage.sql.exec('INSERT INTO pixel_office_settings(key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO NOTHING', 'nyFirst2027', name, Date.now());
+    }
+    if ('ride' in patch) {   // 聖誕雪橇座位（0～3）與麋鹿（4～15）、跨年熱氣球（16～31）；-1＝下車
       const ride = Number(patch.ride);
-      if (!Number.isInteger(ride) || ride < -1 || ride > 15) throw new Error('雪橇座位不正確');
+      if (!Number.isInteger(ride) || ride < -1 || ride > 31) throw new Error('座位不正確');
       if (ride < 0) delete state.ride; else state.ride = ride;
     }
     if ('binge' in patch) {
@@ -7584,15 +7607,15 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         await this.queueAudit([{ t: new Date().toISOString(), kind: '欄位修改', actor: auditActor(who), caseId: '像素辦公室', field: payload.mode === 'off' ? '全員下班' : '全員上班', to: String(result.changed.length) + ' 人' }]);
         return { ok: true, action, ...result };
       }
-      if (action === 'pixelOfficeXmas') {
-        // 聖誕節場景一鍵開關：只有後台管理者（含 Machi）能改；開著的畫面下一次讀狀態時自動重新整理套用
+      if (action === 'pixelOfficeScene' || action === 'pixelOfficeXmas') {
+        // 元宇宙場景切換：只有後台管理者（含 Machi）能改；開著的畫面下一次讀狀態時自動重新整理套用。pixelOfficeXmas 是舊版頁面的聖誕開關
         const who = this.requireAccess(database, session, 'database.manage');
-        if (typeof payload.on !== 'boolean') throw new Error('請指定開啟或關閉');
-        const version = Math.max(Date.now(), this.pixelOfficeVersion() + 1);
-        this.ctx.storage.sql.exec('INSERT INTO pixel_office_settings(key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at', 'xmasScene', payload.on ? 'on' : 'off', version);
-        this.pixelVersionMemo = null;
-        await this.queueAudit([{ t: new Date().toISOString(), kind: '欄位修改', actor: auditActor(who), caseId: '像素辦公室', field: '聖誕節場景', to: payload.on ? '開啟' : '關閉' }]);
-        return { ok: true, action, on: payload.on };
+        if (action === 'pixelOfficeXmas' && typeof payload.on !== 'boolean') throw new Error('請指定開啟或關閉');
+        const mode = action === 'pixelOfficeXmas' ? (payload.on ? 'xmas' : 'auto') : text(payload.mode);
+        if (!PLAZA_SCENE_MODES.includes(mode)) throw new Error('沒有這個場景');
+        this.setPixelOfficeScene(mode);
+        await this.queueAudit([{ t: new Date().toISOString(), kind: '欄位修改', actor: auditActor(who), caseId: '像素辦公室', field: '元宇宙場景', to: { auto: '自動依日期', none: '一般', xmas: '聖誕節', nye: '跨年' }[mode] || mode }]);
+        return { ok: true, action, on: mode === 'xmas', ...this.pixelOfficeSceneFields(Date.now()) };
       }
       if (action === 'pixelOfficeLeft') {
         const who = this.requireAccess(database, session, 'database.manage');

@@ -83,6 +83,9 @@ export function dressPet(id, group, HULL_LAYER, wear){   // wear＝{head, neck}�
     const NECK = {cat:[1.3, .33, .42], cat2:[1.21, .52, .36], dog1:[1.0, .55, .5], dog2:[1.18, .5, .3]}[id];
     if (wear.neck === 'scarf') { const n = neckRing(NECK, .05); tube('head', n, .075, nc, true, 60); const f = front(n); const g = new THREE.ConeGeometry(.22, .36, 4); g.rotateX(Math.PI); g.scale(1, 1, .3); g.translate(f.x, f.y - .2, f.z + .09); put('head', g, nc); ball('head', f.x + .07, f.y - .13, f.z + .16, .03, C.white, 0); }
     if (wear.neck === 'bell') { const n = neckRing(NECK, .04); tube('head', n, .055, nc, true, 60); const f = front(n); ball('head', f.x, f.y - .11, f.z + .1, .12, C.gold); ball('head', f.x, f.y - .17, f.z + .2, .03, C.coal, 0); }
+    if (wear.neck === 'bowtie') {   // 跨年場景的領結（不在商店賣）
+      const n = neckRing(NECK, .035), f = front(n), y = f.y - .08, z = f.z + .1; tube('head', n, .04, C.coal, true, 60);
+      for (const d of [-1, 1]) { const g = new THREE.ConeGeometry(.15, .26, 4); g.rotateZ(d * Math.PI / 2); g.scale(1, 1, .5); g.translate(f.x + d * .14, y, z); put('head', g, nc); } ball('head', f.x, y, z + .02, .07, nc); }
     if (wear.head) { const top = crown(), y = top.y, z = top.z - .02;
       if (wear.head === 'party') { const g = new THREE.ConeGeometry(.2, .46, 20); g.translate(0, y + .19, z); put('head', g, p => [hc, C.white, 0xffe14d][Math.floor((p.y + 4) / .085) % 3]); ball('head', 0, y + .45, z, .075, C.white); }
       if (wear.head === 'bow') { const x = .2; for (const d of [-1, 1]) { const g = new THREE.ConeGeometry(.13, .22, 4); g.rotateZ(d * Math.PI / 2); g.scale(1, 1, .55); g.translate(x + d * .11, y + .02, z + .12); put('head', g, hc); } ball('head', x, y + .02, z + .13, .065, hc); }

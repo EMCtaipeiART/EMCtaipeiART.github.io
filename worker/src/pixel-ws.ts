@@ -32,7 +32,16 @@ export function parseDance(raw: unknown): { on: boolean; beat: number } | null {
 }
 
 /** 每條連線各自的限速紀錄（太密的丟掉）。 */
-export interface PixelGate { p?: number; lv?: number; dance?: number }
+export interface PixelGate { p?: number; lv?: number; dance?: number; fest?: number }
+
+/** 節慶場景互動（拉炮、撕月曆、DJ…）：k＝哪一種、i＝第幾個、v＝結果。格式不對回傳 null。 */
+export function parseFest(raw: unknown): { k: string; i: number; v: number } | null {
+  const m = raw && typeof raw === 'object' ? raw as Record<string, unknown> : null;
+  if (!m || m.t !== 'fest') return null;
+  const k = String(m.k ?? ''), i = Number(m.i ?? 0), v = Number(m.v ?? 0);
+  if (!/^[a-z]{2,8}$/.test(k) || !Number.isInteger(i) || i < 0 || i > 99 || !Number.isInteger(v) || v < 0 || v > 9999) return null;
+  return { k, i, v };
+}
 
 /** 已確認身分的連線送來的即時訊息 → 要轉給其他人的內容；格式不對或太密回傳空字串。 */
 export function pixelFrame(m: Record<string, unknown>, who: string, now: number, gate: PixelGate): string {
@@ -46,6 +55,12 @@ export function pixelFrame(m: Record<string, unknown>, who: string, now: number,
     if (!dance || (dance.on && now - (gate.dance || 0) < PIXEL_DANCE_MIN_GAP_MS)) return '';
     gate.dance = now;
     return JSON.stringify({ t: 'dance', n: who, on: dance.on, beat: dance.beat });
+  }
+  if (m.t === 'fest') {   // 節慶互動：每條連線 0.1 秒最多一次
+    const fest = parseFest(m);
+    if (!fest || now - (gate.fest || 0) < 100) return '';
+    gate.fest = now;
+    return JSON.stringify({ t: 'fest', n: who, ...fest });
   }
   const move = parseMove(m);
   if (!move || now - (gate.p || 0) < PIXEL_MOVE_MIN_GAP_MS) return '';
