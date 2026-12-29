@@ -33,6 +33,7 @@ import { DUTY_ATTENDEES, DUTY_ERIC_EMAIL, DUTY_ROOM_EMAIL, dutyEventBody, dutyMe
 import { syncGold, goldFor, goldResult, goldWalletKey, grantGold, readWallet, type GameGoldResult, type GameGoldWallet } from './game-gold';
 import { addMouseTossMatch, buyTossItem, equipTossItems, MOUSE_TOSS_KEY, mouseTossRows, readBag, tossBagKey, TOSS_LOAD_MAX, TOSS_PRICES, useTossItem, type MouseTossBoard, type TossBag } from './mouse-toss';
 import { closeRain, isNoonRain, openRain, RAIN_BOARD_KEY, rainRows, rainRunsKey, type RainBoard, type RainRun } from './newyear-rain';
+import { closeSheep, SHEEP_BOARD_KEY, sheepRows, sheepRunsKey, type SheepBoard } from './newyear-sheep';
 import { importBoxKey, isSealed, openText, sealText } from './secure-box';
 import { assignCsvUrl, seedAssignments, type Assignment } from './assignments';
 import { NOTEBOOK_SEED_TABS, notebookCsvUrl, parseCsv, seedFromGrids, trimGrid, type NotebookField, type NotebookItem } from './notebook';
@@ -4162,31 +4163,33 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     return { ok: !error, action, ...(error ? { error } : {}), stock: bag.stock, load: bag.load, balance: wallet.balance, prices: TOSS_PRICES, loadMax: TOSS_LOAD_MAX };
   }
 
-  /** 年貨大街「整點紅包雨」：op start 領場次編號、op save 交成績並發遊戲幣（兩者都要登入，名字取自登入身分）；其他 op 只讀排行。 */
-  private async newyearRain(payload: ApiPayload): Promise<ApiResult> {
-    const action = 'newyearRain', op = text(payload.op), now = Date.now();
+  /** 年貨大街（整點紅包雨、羊羊疊疊樂）：op start 領場次編號、op save 交成績並發遊戲幣（兩者都要登入，名字取自登入身分）；其他 op 只讀排行。 */
+  private async newyearGame(payload: ApiPayload, action: 'newyearRain' | 'newyearSheep'): Promise<ApiResult> {
+    const sheep = action === 'newyearSheep', op = text(payload.op), now = Date.now();
+    const boardKey = sheep ? SHEEP_BOARD_KEY : RAIN_BOARD_KEY, runsKey = sheep ? sheepRunsKey : rainRunsKey, goldId = sheep ? 'sheep' : 'rain';
     const holder = await this.minigameViewer(sessionToken(payload));
     if ((op === 'start' || op === 'save') && !holder) return { ok: false, action, error: '請先登入後才會列入紀錄', reason: 'TOKEN_EXPIRED' };
     if (op === 'start') {
-      const { runs, run } = openRain(await this.ctx.storage.get<RainRun[]>(rainRunsKey(holder)), crypto.randomUUID(), now);
-      await this.ctx.storage.put(rainRunsKey(holder), runs);
+      const { runs, run } = openRain(await this.ctx.storage.get<RainRun[]>(runsKey(holder)), crypto.randomUUID(), now);
+      await this.ctx.storage.put(runsKey(holder), runs);
       return { ok: true, action, runId: run.id, noon: run.noon, now };
     }
-    let board = (await this.ctx.storage.get<RainBoard>(RAIN_BOARD_KEY)) || {}, gold: GameGoldResult | undefined, extra = {};
+    let board = (await this.ctx.storage.get<RainBoard | SheepBoard>(boardKey)) || {}, gold: GameGoldResult | undefined, extra = {};
     if (op === 'save') {
       const runId = text(payload.runId), again = Boolean(runId) && board[holder]?.lastRun === runId;
       if (!again) {
-        const done = closeRain(board[holder], await this.ctx.storage.get<RainRun[]>(rainRunsKey(holder)), payload, now);
+        const runs = await this.ctx.storage.get<RainRun[]>(runsKey(holder));
+        const done = sheep ? closeSheep((board as SheepBoard)[holder], runs, payload, now) : closeRain((board as RainBoard)[holder], runs, payload, now);
         if (!done.ok) return { ok: false, action, error: done.error };
-        board = { ...board, [holder]: done.player };
-        await this.ctx.storage.put({ [RAIN_BOARD_KEY]: board, [rainRunsKey(holder)]: done.runs });
+        board = { ...board, [holder]: done.player } as RainBoard | SheepBoard;
+        await this.ctx.storage.put({ [boardKey]: board, [runsKey(holder)]: done.runs });
         extra = { record: done.record, noon: done.run.noon };
       }
-      gold = await this.gameGoldGrant(holder, 'rain', again ? 0 : goldFor('rain', { score: Number(payload.score) }), 'rain:' + runId);
+      gold = await this.gameGoldGrant(holder, goldId, again ? 0 : goldFor(goldId, { score: Number(payload.score) }), `${goldId}:${runId}`);
     }
     let hidden: string[] = [];
     try { hidden = hiddenPeopleNames((await this.snapshot()).database); } catch { /* 讀不到就不隱藏 */ }
-    return { ok: true, action, me: holder, now, noonNow: isNoonRain(now), rows: rainRows(board, hidden, now), ...extra, ...(gold ? { gold } : {}) };
+    return { ok: true, action, me: holder, now, noonNow: isNoonRain(now), rows: sheep ? sheepRows(board as SheepBoard, hidden, now) : rainRows(board as RainBoard, hidden, now), ...extra, ...(gold ? { gold } : {}) };
   }
 
   /** 頭頭是道每週排名（台北時間週一起算）：所有人讀得到；送成績要登入（minigameViewer），每人每週只留最高分，存 DO storage。
@@ -7126,7 +7129,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       if (action === 'headsSave') return await this.headsSave(payload);
       if (action === 'headsChallenge') return await this.headsChallenge(payload);
       if (action === 'headsLobby') return await this.headsLobby(payload);
-      if (action === 'newyearRain') return await this.newyearRain(payload);
+      if (action === 'newyearRain' || action === 'newyearSheep') return await this.newyearGame(payload, action);
       if (action === 'mouseTossShop') return await this.mouseTossShop(payload);
       /* 辦公室丟鼠大賽戰績榜：所有人讀得到；只有登入帳號送得出戰績，名字取自登入身分。 */
       if (action === 'mouseTossRank') {

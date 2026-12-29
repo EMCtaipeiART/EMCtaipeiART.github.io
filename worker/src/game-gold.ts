@@ -25,6 +25,7 @@ export function goldFor(game: string, data: { win?: boolean; diff?: number; scor
   if (game === 'duel' || game === 'soccer') return data.win ? 300 : 80;
   if (game === 'hoops' || game === 'deadline' || game === 'deadline2') return score < 100 ? 0 : clamp(Math.round(score / 10), 50, 400);
   if (game === 'rain') return score < 300 ? 0 : clamp(Math.round(score / 20), 50, 400);   // 過年紅包雨：60 秒一場，一般打 2,000～6,000 分
+  if (game === 'sheep') return score < 5 ? 0 : clamp(Math.round(score * 7), 50, 400);          // 過年羊羊疊疊樂：分數＝層數，一般 20～45 層
   if (game === 'vent') return score < 500 ? 0 : clamp(Math.round(score / 20), 50, 300);
   // 遠征隊：單場打贏 500；劇情模式五關打完才送一次成績（總分遠高於單場），一次給五關
   if (game === 'exp') return score <= 0 ? 0 : score > 20000 ? 2500 : 500;

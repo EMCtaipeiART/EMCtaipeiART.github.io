@@ -8,19 +8,21 @@ export const token = () => {
     return localStorage.getItem('designRequestEditorToken') || sessionStorage.getItem('designRequestEditorToken') || '';
   } catch (e) { return ''; }
 };
-export const cloud = { rows: null, me: '', skew: 0 };           // skew：手機時鐘和伺服器差多少，中午場以伺服器為準
+export const cloud = { rain: null, sheep: null, me: '', skew: 0 };           // skew：手機時鐘和伺服器差多少，中午場以伺服器為準
 export const now = () => Date.now() + cloud.skew;
-export async function rain(op, data = {}) {
+const ACTION = { rain: 'newyearRain', sheep: 'newyearSheep' };
+export async function call(game, op, data = {}) {
   const c = new AbortController(), t = setTimeout(() => c.abort(), 12000), sent = Date.now();
   try {
-    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, cache: 'no-store', signal: c.signal, body: JSON.stringify({ action: 'newyearRain', op, token: token(), ...data }) });
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, cache: 'no-store', signal: c.signal, body: JSON.stringify({ action: ACTION[game], op, token: token(), ...data }) });
     const j = await r.json();
     if (j.now) cloud.skew = j.now - (sent + Date.now()) / 2;
-    if (j.rows) { cloud.rows = j.rows; cloud.me = j.me || ''; }
+    if (j.rows) { cloud[game] = j.rows; cloud.me = j.me || ''; }
     return j;
   } catch (e) { return { ok: false, offline: true, error: '暫時連不上雲端' }; } finally { clearTimeout(t); }
 }
-export const BOARDS = [['week', '本週'], ['noon', '今日中午場'], ['best', '總榜']];
-export const ranked = key => (cloud.rows || []).filter(r => r[key] > 0).sort((a, b) => b[key] - a[key]);
-export const placeOf = key => ranked(key).findIndex(r => r.name === cloud.me) + 1;
-export const mine = () => (cloud.rows || []).find(r => cloud.me && r.name === cloud.me) || null;
+export const BOARDS = { rain: [['week', '本週'], ['noon', '今日中午場'], ['best', '總榜']], sheep: [['week', '本週'], ['best', '總榜']] };
+// 羊塔同層數時比完美次數
+export const ranked = (game, key) => (cloud[game] || []).filter(r => r[key] > 0).sort((a, b) => b[key] - a[key] || (b[key + 'Perfect'] || 0) - (a[key + 'Perfect'] || 0));
+export const placeOf = (game, key) => ranked(game, key).findIndex(r => r.name === cloud.me) + 1;
+export const mine = game => (cloud[game] || []).find(r => cloud.me && r.name === cloud.me) || null;
