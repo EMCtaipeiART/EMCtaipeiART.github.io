@@ -1,9 +1,10 @@
-// 跨年場景「頂樓跨年派對」（四樓＋五樓）：傍晚天空、城市燈火、2027 燈牌、倒數高塔、熱氣球、舊月曆、拉炮、氣泡飲塔、DJ 台、許願氣球。
+// 跨年場景「頂樓跨年派對」（四樓＋五樓）：傍晚天空、賽博龐克城市、2027 燈牌、倒數高塔、熱氣球、舊月曆、拉炮、氣泡飲塔、DJ 台、許願氣球。
 // 規格見 UI-SPEC.md §7.6。整組由後端場景開關控制；測試用網址 ?scene=nye。
 // 位置全部寫死或用固定種子；只有 SPOTS5／SPOTS4 登記碰撞（沿用聖誕版驗證過的位置），其餘放在走不到的露台、牆頂、櫃頂。
 import * as THREE from 'three';
 import {mergeGeometries} from '../character-studio/vendor/BufferGeometryUtils.js';
 import {festKit} from './fest-kit.js?v=3';
+import {createCyber} from './cyber.js?v=1';
 import {DJ_TRACKS, DJ_STOP, DJ_FAR} from './dj.js?v=3';
 
 const C = {gold:0xffc733, amber:0xd98a1a, white:0xfbf7ff, ink:0x24203a, plum:0x4a2f7a, pink:0xff5fa8, cyan:0x43d3ff, red:0xe8455a, mint:0x4fe0a0, wood:0x8a5a34, woodDark:0x5d3a20, silver:0xc9cfe0};
@@ -77,7 +78,7 @@ export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, out
   const popper = (() => { const k = kit(); k.part(t => new THREE.CylinderGeometry(.2 + t, .07 + t, .52 + 2 * t, 14), C.pink, 0, .32, 0, true, .5); k.part(t => new THREE.CylinderGeometry(.225, .215, .07, 14), C.gold, 0, .52, .11, false, .5); k.part(t => new THREE.CylinderGeometry(.18, .18, .01, 14), C.ink, 0, .557, .13, false, .5);
     [[-.13, .7, .1, C.cyan], [.12, .74, .14, C.white], [0, .8, .22, C.mint], [-.04, .7, .3, C.pink], [.15, .64, .3, C.gold], [-.17, .62, .26, 0x9b6bff]].forEach(([x, y, z, c], i) => k.box(.05, .26, .03, c, x, y, z, false, .5, 0, -x * 4 + (i % 2 ? .2 : -.2))); return k.done(); })();
 
-  // ---------- 露台：木棧板、燈串欄杆、高腳桌、暖爐、氣球；外圍是城市燈火 ----------
+  // ---------- 露台：木棧板、燈串欄杆、高腳桌、暖爐、氣球；外圍是賽博龐克城市（cyber.js） ----------
   const OUT = 7.5, LANE = 1.5;   // LANE：樓層外緣往外 1.5 是熱氣球的航道，不放東西
   const deckTex = canvasTex(1024, 1024, (g, w, h) => { for (let i = 0; i < 8; i++) { const y = i * 128, tone = ['#6b4a50', '#75535a', '#634349', '#6f4d54'][i % 4], lg = g.createLinearGradient(0, y, 0, y + 128); lg.addColorStop(0, '#8b6a6c'); lg.addColorStop(.06, tone); lg.addColorStop(.93, tone); lg.addColorStop(1, '#3f2a33'); g.fillStyle = lg; g.fillRect(0, y, w, 128);
     for (let k = 0; k < 46; k++) { const yy = y + 6 + rnd() * 116, x = rnd() * w, L = 120 + rnd() * 420; g.strokeStyle = rnd() < .6 ? 'rgba(38,20,28,' + (.08 + rnd() * .16) + ')' : 'rgba(255,214,190,' + (.04 + rnd() * .08) + ')'; g.lineWidth = 1 + rnd() * 1.6; g.beginPath(); g.moveTo(x, yy); g.bezierCurveTo(x + L * .3, yy + rnd() * 5 - 2.5, x + L * .6, yy + rnd() * 5 - 2.5, x + L, yy); g.stroke(); }
@@ -89,13 +90,6 @@ export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, out
     {f:[(FX4 + floor4[0]) * U, (FX4 + floor4[1]) * U, floor4[2] * U, floor4[3] * U], in:[(FX4 + floor4[0]) * U + .85, (FX4 + floor4[1]) * U - .85, floor4[2] * U + .85, floor4[3] * U - .85], n:4}
   ];
   const lists = {bunch:[[], [], []], post:[], bar:[], heater:[]}, putBunch = (x, y, z, s) => lists.bunch[Math.floor(rnd() * 3)].push([x, y, z, s, rnd() * 6.28]);
-  // 大樓窗戶：深色牆面＋亮著的窗；貼圖左下角一格留給屋頂
-  const cityTex = canvasTex(256, 512, (g, w, h) => { g.fillStyle = '#2b2350'; g.fillRect(0, 0, w, h); for (let y = 0; y < 32; y++) for (let x = 0; x < 16; x++) { if (y > 29 && x < 2) continue; const lit = rnd(); g.fillStyle = lit < .42 ? ['#ffd98a', '#ffc36b', '#ffe9b8', '#9fd8ff'][Math.floor(rnd() * 4)] : '#3c3268'; g.fillRect(x * 16 + 4, y * 16 + 4, 8, 9); } });
-  cityTex.wrapS = cityTex.wrapT = THREE.RepeatWrapping; cityTex.magFilter = THREE.LinearFilter;
-  const cityMat = new THREE.MeshBasicMaterial({map:cityTex}), city = [];
-  const tower = (x, z, w, d, top) => { const H = 16, g = new THREE.BoxGeometry(w, H, d), uv = g.attributes.uv; const ox = Math.floor(rnd() * 16) / 16, oy = Math.floor(rnd() * 32) / 32;
-    for (let i = 0; i < 24; i++) { const face = i >> 2; if (face === 2 || face === 3) uv.setXY(i, .02, .02); else uv.setXY(i, ox + uv.getX(i) * Math.round((face < 2 ? d : w) * 2.2) / 16, oy + uv.getY(i) * Math.round(H * 1.8) / 32); }
-    g.translate(x, top - H / 2, z); city.push(g); };
   const layerMats = Array.from({length:8}, () => new THREE.MeshBasicMaterial({color:0x5b3f86, toneMapped:false}));
   const digits = [0, 1, 2, 3].map(() => new THREE.MeshBasicMaterial({color:0x6a5c86, toneMapped:false}));
   const balloons = [];
@@ -121,8 +115,6 @@ export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, out
     for (let side = 0; side < 4; side++) { const len = side % 2 ? z1 - z0 : x1 - x0, south = side === 2; let i = 0;
       for (let d = 1.6; d < len; d += 2.5 + rnd() * .8, i++) { const [x, z] = along(side, d, LANE + 1.7 + rnd() * 2.6); if (side === 0 && Math.abs(x - mid) < 8.4) continue;
         const kind = i % 4; if (kind === 0) lists.bar.push([x, 0, z, 1.05]); else if (kind === 2 && !south) lists.heater.push([x, 0, z, 1]); else putBunch(x, 0, z, south ? .75 : 1.05 + rnd() * .3); } }
-    // 城市：露台外的大樓，北邊高、南邊低（不擋鏡頭）
-    for (let gx = O0 - 28; gx <= O1 + 28; gx += 5.2) for (let gz = P0 - 34; gz <= P1 + 16; gz += 5.4) { const x = gx + (rnd() - .5) * 1.4, z = gz + (rnd() - .5) * 1.4, w = 2.6 + rnd() * 1.6, d = 2.6 + rnd() * 1.4, r = rnd(); if (x > O0 - 2.6 && x < O1 + 2.6 && z > P0 - 2.8 && z < P1 + 2.6) continue; tower(x, z, w, d, z < P0 ? -3.5 + r * 4.5 : -6.5 + r * 4); }
 
     // ---------- 倒數高塔：八層，倒數時一層一層往上亮 ----------
     const tz = z0 - 6.2, base = kit(); base.box(2.6, .5, 1.9, C.ink, 0, .25, 0); base.box(2.3, .16, 1.7, C.gold, 0, .56, 0, false);
@@ -153,7 +145,7 @@ export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, out
       const phase = i * 2.1 + floorNo; walker(g, ring, 1.7, i * ring.len / 3, t => { lift.position.y = still ? .5 : .75 + Math.sin(t * .55 + phase) * .45; lift.rotation.z = still ? 0 : Math.sin(t * .8 + phase) * .035; flame.scale.y = 1 + Math.sin(t * 6 + phase) * .18; }, false);
       hitBox(g, 1.9, 2.2, 1.9, 0, 1.6); balloons.push({g, floor:floorNo, balloon:true, lift}); }
   }
-  add(new THREE.Mesh(mergeGeometries(city), cityMat)).userData.noMask = true;
+  const cyber = createCyber({add, canvasTex, FONT, small, still, decks:FLOORS.map(({f:[x0, x1, z0, z1]}) => [x0 - OUT, x1 + OUT, z0 - OUT, z1 + OUT])});   // 外圍是賽博龐克城市
   for (const it of multiverse.items) it.g.visible = false;   // 平行辦公室小島換成城市
 
   // ---------- 室內：牆頂三角旗＋燈串、櫃頂拉炮與氣球、地上彩紙 ----------
@@ -281,8 +273,8 @@ export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, out
   // ---------- 天空與燈光：淺色＝傍晚、深色＝夜晚 ----------
   const skyCanvas = document.createElement('canvas'); skyCanvas.width = 64; skyCanvas.height = 512; const skyTex = new THREE.CanvasTexture(skyCanvas); skyTex.colorSpace = THREE.SRGBColorSpace;
   function theme(dark){
-    const g = skyCanvas.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 512); (dark ? ['#120b36', '#231452', '#3b1d6b'] : ['#ff9d6e', '#b75f9a', '#4a3585']).forEach((c, i) => gr.addColorStop(i / 2, c)); g.fillStyle = gr; g.fillRect(0, 0, 64, 512); skyTex.needsUpdate = true; scene.background = skyTex;
-    paintDance(dark); cityMat.color.set(dark ? 0xb8b4ff : 0xffffff); deckMat.color.set(dark ? 0x9a8fd8 : 0xffffff);
+    const g = skyCanvas.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 512); (dark ? ['#070a24', '#24105a', '#7a1f86'] : ['#ff8fae', '#a656c4', '#3a2f92']).forEach((c, i) => gr.addColorStop(i / 2, c)); g.fillStyle = gr; g.fillRect(0, 0, 64, 512); skyTex.needsUpdate = true; scene.background = skyTex;
+    paintDance(dark); cyber.theme(dark); deckMat.color.set(dark ? 0x9a8fd8 : 0xffffff);
     if (!dark) { hemiLight.color.set(0xf0dcff); hemiLight.groundColor.set(0xe0a58c); hemiLight.intensity = FLAT ? 2 : .7; sun.color.set(0xffdcb4); sun.intensity = FLAT ? 0 : 1.95; }
   }
 
@@ -300,7 +292,7 @@ export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, out
   function update(ms, center){
     const dt = Math.min(.05, (ms - last) / 1000 || 0), t = now(); last = ms;
     if (still) bulbs_(null); else bulbs_(ms);
-    K.moveWalkers(t / 1000, people()); countdown(t); flyBottles(ms, t, dt); celebrate(ms, t, center); treads(ms);
+    K.moveWalkers(t / 1000, people()); cyber.update(t); countdown(t); flyBottles(ms, t, dt); celebrate(ms, t, center); treads(ms);
     // 燈牌
     const s = sign(t), key = s.lit.join(); if (key !== sigKey) { sigKey = key; s.lit.forEach((on, i) => { digits[i].color.set(on ? 0xe8912a : 0x5e4a86); }); }
     // 高塔：平常金色慢慢往上流；倒數最後一分鐘依進度一層一層亮
