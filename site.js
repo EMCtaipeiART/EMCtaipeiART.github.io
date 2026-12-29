@@ -538,6 +538,7 @@
       team.addEventListener('click',e=>{
         if(e.target.closest('.new-project-tag')){
           e.stopPropagation();setOpen(null,false);
+          if(syncFormClosed()){openErp();return}
           if(!loggedIn()){toast('請先登入才能新增設計需求',true);startLogin();return}
           if(!acc('request.create',true)){toast('此帳號沒有新增需求的權限',true);return}
           csOpen(true,true);
@@ -1542,7 +1543,18 @@
     }
     function updateRail(){syncHeroEdit();renderRailExtra();try{updateProjBadge()}catch(e){}setTimeout(()=>{try{if(innerWidth<=720){const a=document.querySelector('.rail .is-active');if(a)a.scrollIntoView({inline:'center',block:'nearest'})}}catch(err){}},0);const active=state.view==='settings'?'settings':state.view==='projects'?'projects':(['board','form','mail','detail','universe','arena'].includes(state.view)?(state.home==='projects'&&state.view!=='form'&&state.view!=='mail'?'projects':'board'):'');document.querySelectorAll('[data-nav]').forEach(b=>{const on=b.dataset.nav===active;b.classList.toggle('is-active',on);on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')})}
     const KEEP_VIEWS=['universe','arena','projects','calendar','assign','notes','wall','issues','links'];
-    function show(view){if(view!=='login'&&!session().token){state.back=view;view='login'}const pv=state.view;try{if(state.restored)sessionStorage.setItem('v5LastView',KEEP_VIEWS.includes(view)?view:'')}catch(err){}if(view==='universe')setTimeout(openPendingStory,0);state.tlLeft=null;if(view==='universe'||pv==='universe'||view==='form'||view==='mail'||view==='arena'||pv==='arena'){window.scrollTo(0,0)}if(view==='board'&&pv!=='board'){window.scrollTo(0,0);/* 回首頁：綠底收成只剩下拉列，畫面停在「最新案件列表」標題 */setTimeout(()=>{$('team')?.classList.add('is-collapsed');setTimeout(()=>{const h=document.querySelector('.section-head');if(h&&state.view==='board')window.scrollTo(0,Math.max(0,h.getBoundingClientRect().top+window.scrollY-86))},560)},0)}else if(view==='board'){$('team')?.classList.remove('is-collapsed')}
+    /* 2027/1/1（台北）起設計需求改由管理系統（ERP）填寫：首頁「開始填寫」改開管理系統；之前只顯示預告 */
+    const FORM_CLOSE_AT=Date.parse('2027-01-01T00:00:00+08:00'),ERP_URL='https://manage.emctaipei.com/dashboard',FORM_CLOSED_TEXT='設計需求已改到「管理系統」填寫。';
+    const formClosed=()=>Date.now()>=FORM_CLOSE_AT;
+    const openErp=()=>window.open(ERP_URL,'_blank','noopener');
+    function syncFormClosed(){
+      if(!formClosed())return false;
+      const bar=$('prompt'),note=$('formNotice');
+      if(bar&&!bar.classList.contains('is-erp')){bar.classList.add('is-erp');bar.insertAdjacentHTML('beforeend',`<span class="erp-only erp-text">設計需求改到「管理系統」填寫</span><a class="erp-only prompt-go" href="${ERP_URL}" target="_blank" rel="noopener">開始填寫</a>`);if(note)note.innerHTML=`<b>填單方式異動</b><span>2027/1/1 起，設計需求請到管理系統填寫。<a href="${ERP_URL}" target="_blank" rel="noopener">前往管理系統</a></span>`;if($('promptHint'))$('promptHint').hidden=true}
+      return true;
+    }
+    setTimeout(syncFormClosed,0);setInterval(syncFormClosed,30000);
+    function show(view){if(view==='form'&&syncFormClosed()){toast(FORM_CLOSED_TEXT,true);state.form=null;if(state.view!=='login')return;view='board'}if(view!=='login'&&!session().token){state.back=view;view='login'}const pv=state.view;try{if(state.restored)sessionStorage.setItem('v5LastView',KEEP_VIEWS.includes(view)?view:'')}catch(err){}if(view==='universe')setTimeout(openPendingStory,0);state.tlLeft=null;if(view==='universe'||pv==='universe'||view==='form'||view==='mail'||view==='arena'||pv==='arena'){window.scrollTo(0,0)}if(view==='board'&&pv!=='board'){window.scrollTo(0,0);/* 回首頁：綠底收成只剩下拉列，畫面停在「最新案件列表」標題 */setTimeout(()=>{$('team')?.classList.add('is-collapsed');setTimeout(()=>{const h=document.querySelector('.section-head');if(h&&state.view==='board')window.scrollTo(0,Math.max(0,h.getBoundingClientRect().top+window.scrollY-86))},560)},0)}else if(view==='board'){$('team')?.classList.remove('is-collapsed')}
       if((view==='projects'||view==='board')&&pv!==view)state.cardEnter=true;
       state.view=view;syncCaseUrl(view);
       document.body.classList.toggle('no-hero',view==='arena'||view==='projects'||view==='login'||view==='settings'||view==='thread'||view==='owner'||view==='issues'||view==='links'||view==='wall'||view==='notes'||view==='assign'||view==='calendar'||view==='outfit'||(view==='detail'&&state.home==='projects')||(innerWidth<=720&&view!=='board'&&view!=='universe'));
@@ -5123,7 +5135,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     });
     document.addEventListener('submit',e=>{
       if(e.target.id==='pwForm'){e.preventDefault();passwordLogin(e.target);return}
-      if(e.target.id==='requestForm'){e.preventDefault();submitForm()}
+      if(e.target.id==='requestForm'){e.preventDefault();if(syncFormClosed()){toast(FORM_CLOSED_TEXT,true);openErp();return}submitForm()}
       if(e.target.id==='editForm'){e.preventDefault();saveEdit()}
       if(e.target.id==='mmForm'){e.preventDefault();submitMod()}
       if(e.target.id==='prompt'){
@@ -5415,7 +5427,7 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     /* ---------- 全站導覽（新手指引）：聚光燈逐步介紹左側選單與常用功能；只介紹「目前看得到」的項目 ---------- */
     const siteTour=(()=>{
       const STEPS=[
-        {id:'form',sel:'#promptSlot',t:'從這裡開始填需求',d:'選客戶別，按「開始填寫」就能新增設計需求。首頁下方可以看設計師、案量與最新公告。'},
+        Date.now()>=Date.parse('2027-01-01T00:00:00+08:00')?{id:'form',sel:'#promptSlot',t:'填需求改到管理系統',d:'按「開始填寫」會開啟管理系統。首頁下方仍可以看設計師、案量與最新公告。'}:{id:'form',sel:'#promptSlot',t:'從這裡開始填需求',d:'選客戶別，按「開始填寫」就能新增設計需求。首頁下方可以看設計師、案量與最新公告。'},
         {id:'board',sel:'[data-nav="board"]',t:'首頁',d:'隨時按這裡回到首頁：填需求、看設計師頭像與目前案量。'},
         {id:'projects',sel:'[data-nav="projects"]',t:'專案',d:'所有案件的清單與看板，可以搜尋、篩選，點進案件看詳細內容、修改紀錄與信件。'},
         {id:'links',sel:'[data-ext="links"]',t:'短網址',d:'把很長的網址縮短，方便分享給客戶或同事。'},
