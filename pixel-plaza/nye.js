@@ -3,7 +3,7 @@
 // 位置全部寫死或用固定種子；只有 SPOTS5／SPOTS4 登記碰撞（沿用聖誕版驗證過的位置），其餘放在走不到的露台、牆頂、櫃頂。
 import * as THREE from 'three';
 import {mergeGeometries} from '../character-studio/vendor/BufferGeometryUtils.js';
-import {festKit} from './fest-kit.js';
+import {festKit} from './fest-kit.js?v=2';
 import {DJ_TRACKS, DJ_STOP} from './dj.js?v=2';
 
 const C = {gold:0xffc733, amber:0xd98a1a, white:0xfbf7ff, ink:0x24203a, plum:0x4a2f7a, pink:0xff5fa8, cyan:0x43d3ff, red:0xe8455a, mint:0x4fe0a0, wood:0x8a5a34, woodDark:0x5d3a20, silver:0xc9cfe0};
@@ -51,8 +51,8 @@ export function nyeHead(kind){
   return g;
 }
 
-export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, outlineMat, HULL_LAYER, FLAT, now, people, camera, claims, claim, quote, hop, dance, multiverse, floorTiles, hemiLight, sun, embed, share, label, music, player}){
-  const K = festKit({scene, outlineMat, HULL_LAYER, FLAT, U, seed:20270101}), {rnd, add, kit, scatter, piece, hitBox, loopOf, walker, pause} = K;
+export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, outlineMat, HULL_LAYER, FLAT, now, people, camera, claims, claim, quote, hop, dance, multiverse, floorTiles, hemiLight, sun, embed, share, label, music, player, renderer}){
+  const K = festKit({scene, outlineMat, HULL_LAYER, FLAT, U, seed:20270101, renderer}), {rnd, add, kit, scatter, piece, hitBox, loopOf, walker, pause} = K;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches, small = Math.min(innerWidth, innerHeight) <= 640 || matchMedia('(pointer: coarse)').matches;
   const picks = [], paper = K.confetti(small ? 160 : 320, PARTY), sky = K.fireworks(small ? 700 : 1600), bulbs = K.lights([C.gold, 0xfff2cf, C.gold, C.pink], 0x3a2a55);
   const pick = (obj, act, tip) => { obj.userData.pick = {kind:'fest', act, tip}; picks.push(obj); };
@@ -79,9 +79,11 @@ export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, out
 
   // ---------- 露台：木棧板、燈串欄杆、高腳桌、暖爐、氣球；外圍是城市燈火 ----------
   const OUT = 7.5, LANE = 1.5;   // LANE：樓層外緣往外 1.5 是熱氣球的航道，不放東西
-  const deckTex = canvasTex(256, 256, (g, w, h) => { for (let i = 0; i < 8; i++) { g.fillStyle = ['#7a5a6e', '#836176', '#735467', '#7e5d71'][i % 4]; g.fillRect(0, i * 32, w, 32); g.fillStyle = 'rgba(30,18,48,.55)'; g.fillRect(0, i * 32, w, 3); g.fillRect((i * 97) % 256, i * 32, 3, 32); } });
+  const deckTex = canvasTex(1024, 1024, (g, w, h) => { for (let i = 0; i < 8; i++) { const y = i * 128, tone = ['#6b4a50', '#75535a', '#634349', '#6f4d54'][i % 4], lg = g.createLinearGradient(0, y, 0, y + 128); lg.addColorStop(0, '#8b6a6c'); lg.addColorStop(.06, tone); lg.addColorStop(.93, tone); lg.addColorStop(1, '#3f2a33'); g.fillStyle = lg; g.fillRect(0, y, w, 128);
+    for (let k = 0; k < 46; k++) { const yy = y + 6 + rnd() * 116, x = rnd() * w, L = 120 + rnd() * 420; g.strokeStyle = rnd() < .6 ? 'rgba(38,20,28,' + (.08 + rnd() * .16) + ')' : 'rgba(255,214,190,' + (.04 + rnd() * .08) + ')'; g.lineWidth = 1 + rnd() * 1.6; g.beginPath(); g.moveTo(x, yy); g.bezierCurveTo(x + L * .3, yy + rnd() * 5 - 2.5, x + L * .6, yy + rnd() * 5 - 2.5, x + L, yy); g.stroke(); }
+    g.fillStyle = 'rgba(28,14,24,.85)'; g.fillRect(0, y, w, 4); g.fillRect((i * 389) % 1024, y, 4, 128); for (const d of [-14, 14]) { g.beginPath(); g.arc((i * 389) % 1024 + d, y + 26, 3.4, 0, 7); g.arc((i * 389) % 1024 + d, y + 102, 3.4, 0, 7); g.fill(); } } });
   deckTex.wrapS = deckTex.wrapT = THREE.RepeatWrapping; deckTex.repeat.set(1 / 4, 1 / 4);
-  const deckMat = FLAT ? new THREE.MeshLambertMaterial({map:deckTex}) : new THREE.MeshStandardMaterial({map:deckTex, roughness:.8}), sideMat = new THREE.MeshLambertMaterial({color:0x3a2c55});
+  const deckMat = FLAT ? new THREE.MeshLambertMaterial({map:deckTex}) : new THREE.MeshStandardMaterial({map:deckTex, roughness:.5, envMap:K.env, envMapIntensity:.35}), sideMat = new THREE.MeshLambertMaterial({color:0x3a2c55});
   const FLOORS = [
     {f:[-3, 1201 * U + 3, -100 * U, 1560 * U + 3], in:[.35, 1201 * U - .35, -2.25, 1560 * U - .35], n:5},
     {f:[(FX4 + floor4[0]) * U, (FX4 + floor4[1]) * U, floor4[2] * U, floor4[3] * U], in:[(FX4 + floor4[0]) * U + .85, (FX4 + floor4[1]) * U - .85, floor4[2] * U + .85, floor4[3] * U - .85], n:4}
@@ -125,7 +127,7 @@ export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, out
     // ---------- 倒數高塔：八層，倒數時一層一層往上亮 ----------
     const tz = z0 - 6.2, base = kit(); base.box(2.6, .5, 1.9, C.ink, 0, .25, 0); base.box(2.3, .16, 1.7, C.gold, 0, .56, 0, false);
     layerMats.forEach((_, i) => base.part(t => new THREE.CylinderGeometry(1.02 - i * .055 + t, .74 - i * .055 + t, .6 + 2 * t, 4), 0x3c2c66, 0, .96 + i * .62, 0, true, 0, Math.PI / 4)); base.cyl(.05, .09, .9, C.silver, 0, 6.05, 0); base.ball(.17, C.gold, 0, 6.5, 0);
-    const tg = new THREE.Group(); tg.position.set(mid, 0, tz); piece(tg, base.done()); layerMats.forEach((mat, i) => { const w = (1.02 - i * .055) * 1.42; const m = new THREE.Mesh(new THREE.BoxGeometry(w + .06, .16, w + .06), mat); m.position.y = 1.2 + i * .62; tg.add(m); }); tg.traverse(o => o.userData.noShift = true); add(tg);
+    const tg = new THREE.Group(); tg.position.set(mid, 0, tz); piece(tg, base.done()); layerMats.forEach((mat, i) => { const w = (1.02 - i * .055) * 1.42; const m = new THREE.Mesh(mergeGeometries([-.2, -.1, 0].map(y => new THREE.BoxGeometry(w + .05 - (y + .1) * -.08, .035, w + .05 - (y + .1) * -.08).translate(0, y, 0))), mat); m.position.y = 1.2 + i * .62; tg.add(m); }); tg.traverse(o => o.userData.noShift = true); add(tg);
     pick(tg, () => quote('🗼 ' + towerSays()), '倒數高塔');
     hitBox(tg, 2.6, 6.6, 2);
 
@@ -175,7 +177,7 @@ export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, out
   // 五樓兩根柱子：正面掛直式燈泡招牌，柱頂一顆鏡球；四樓沒有柱子，鏡球用吊桿掛著
   const BALLS = [];
   for (const [cx, front, w, zc] of PILLARS5) { const g = new THREE.Group(); g.position.set(cx * U, 0, front * U + .04); const W = w * U - .1, k = kit(); k.box(W, 3.1, .08, C.gold, 0, 1.72, 0); k.box(W - .1, 3, .02, 0x3a1f66, 0, 1.72, .045, false); piece(g, k.done());
-    const dx = Math.min(.21, (W - .36) / 2.4); [2, 0, 2, 7].forEach((num, i) => glyph(num, cx * U, 2.8 - i * .72, front * U + .13, dx, .122, .058, 4, i * 5, i + 1)); frameLeds(cx * U, 1.72, front * U + .1, W - .05, 3.05, .036);
+    const big = W > 1.2, dx = big ? .19 : .1, dy = big ? .22 : .17, rad = big ? .078 : .044; [2, 0, 2, 7].forEach((num, i) => glyph(num, cx * U + (i % 2 ? 1 : -1) * dx * 1.95, (i < 2 ? 2.42 : 1.08), front * U + .13, dx, dy, rad, 4, i * 5, i + 1)); frameLeds(cx * U, 1.72, front * U + .1, W - .05, 3.05, .036);
     hitBox(g, W, 3.3, .3); pick(g, lightShow, SHOW_TIP); g.traverse(o => { o.userData.noShift = true; }); add(g); BALLS.push([cx * U, 4.05, zc * U, 0]); }
   for (const [x, z] of BALLS4) BALLS.push([(x + FX4) * U, 4.3, z * U, 1]);
   let djTrack = -1;   // 兩個 DJ 台共用同一張歌單，點一次換下一首
@@ -337,38 +339,50 @@ export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, out
   }
 
   // ---------- 派對地板：紫金舞池磚＋慢慢換色的亮磚、掃過地面的彩光 ----------
-  const danceTex = floorTiles.map(({t}) => { const c = document.createElement('canvas'); c.width = c.height = 512; const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 4; tex.repeat.copy(t.repeat).multiplyScalar(.25); return {c, tex}; });
-  function paintDance(dark){ danceTex.forEach(({c, tex}, f) => { const g = c.getContext('2d'), S = 64, base = dark ? ['#30246b', '#392b7c'] : ['#8a72d8', '#9a83e4'], hi = dark ? ['#4a2f8c', '#7a2f78', '#2a4a8f'] : ['#b18cf0', '#e08cc8', '#7fa6f0']; let k = 11; const r = () => { k = (k * 1664525 + 1013904223) >>> 0; return k / 4294967296; };
-    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const q = r(); g.fillStyle = q < .16 ? hi[Math.floor(q * 18.7)] : base[(x + y) % 2]; g.fillRect(x * S, y * S, S, S); if ((x * 3 + y * 5) % 16 === 0) { g.fillStyle = dark ? '#c99a35' : '#ffe08a'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 - 1.571, d = i % 2 ? 8 : 19; g.lineTo(x * S + 32 + Math.cos(a) * d, y * S + 32 + Math.sin(a) * d); } g.fill(); } }
-    g.fillStyle = dark ? 'rgba(255,205,90,.34)' : 'rgba(255,236,170,.6)'; for (let i = 0; i < 8; i++) { g.fillRect(i * S, 0, 2, 512); g.fillRect(0, i * S, 512, 2); } tex.needsUpdate = true; floorTiles[f].mat.map = tex; floorTiles[f].mat.emissive.set(0x000000); }); }
-  const discoN = small ? 70 : 130, disco = new THREE.InstancedMesh(new THREE.PlaneGeometry(.94, .94).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({transparent:true, opacity:.5, depthWrite:false}), discoN), discoCol = new THREE.Color(), DISCO = [C.gold, C.pink, C.cyan, 0x9b6bff, C.mint].map(c => new THREE.Color(c));
+  // 深色亮面石材：兩種相近的深紫大理石、細紋理、細金線，每 4 格一朵裝飾藝術風的金色星芒
+  const TS = small ? 1024 : 2048, danceTex = floorTiles.map(({t}) => { const c = document.createElement('canvas'); c.width = c.height = TS; const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 8; tex.repeat.copy(t.repeat).multiplyScalar(.25); return {c, tex}; });
+  function paintDance(dark){ danceTex.forEach(({c, tex}, f) => { const g = c.getContext('2d'), S = 128, base = dark ? ['#1f1646', '#271c55'] : ['#54438f', '#5f4d9d'], gold = dark ? '#c9973a' : '#f0c765'; let k = 11; const r = () => { k = (k * 1664525 + 1013904223) >>> 0; return k / 4294967296; }; g.setTransform(TS / 1024, 0, 0, TS / 1024, 0, 0);
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const X = x * S, Y = y * S; g.save(); g.beginPath(); g.rect(X, Y, S, S); g.clip(); g.fillStyle = base[(x + y) % 2]; g.fillRect(X, Y, S, S);
+      for (let i = 0; i < 5; i++) { const cx = X + r() * S, cy = Y + r() * S, q = g.createRadialGradient(cx, cy, 0, cx, cy, 34 + r() * 46); q.addColorStop(0, r() < .5 ? 'rgba(168,140,255,.13)' : 'rgba(12,4,40,.2)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(X, Y, S, S); }
+      for (let i = 0; i < 3; i++) { let a = X + r() * S, b = Y - 4; g.strokeStyle = 'rgba(214,196,255,' + (.07 + r() * .13) + ')'; g.lineWidth = .7 + r() * 1.1; g.beginPath(); g.moveTo(a, b); while (b < Y + S) { a += (r() - .5) * 34; b += 10 + r() * 22; g.lineTo(a, b); } g.stroke(); }
+      const sh = g.createLinearGradient(X, Y, X + S, Y + S); sh.addColorStop(0, 'rgba(255,255,255,.09)'); sh.addColorStop(.5, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(0,0,0,.16)'); g.fillStyle = sh; g.fillRect(X, Y, S, S); g.restore(); }
+    g.fillStyle = 'rgba(8,3,26,.55)'; for (let i = 0; i < 8; i++) { g.fillRect(i * S - 1.5, 0, 3, 1024); g.fillRect(0, i * S - 1.5, 1024, 3); } g.fillStyle = gold; for (let i = 0; i < 8; i += 2) { g.fillRect(i * S - 1.2, 0, 2.4, 1024); g.fillRect(0, i * S - 1.2, 1024, 2.4); }
+    for (const X of [256, 768]) for (const Y of [256, 768]) { for (let i = 0; i < 8; i++) { const a = i / 8 * 6.2832, R = i % 2 ? 30 : 56; for (const d of [-1, 1]) { g.fillStyle = d < 0 ? gold : dark ? '#7d5a22' : '#c08a35'; g.beginPath(); g.moveTo(X, Y); g.lineTo(X + Math.cos(a) * R, Y + Math.sin(a) * R); g.lineTo(X + Math.cos(a + d * .39) * 13, Y + Math.sin(a + d * .39) * 13); g.fill(); } } g.strokeStyle = gold; g.lineWidth = 1.6; g.beginPath(); g.arc(X, Y, 40, 0, 7); g.stroke(); }
+    tex.needsUpdate = true; const m = floorTiles[f].mat; m.map = tex; m.emissive.set(0x000000); if (!FLAT) { m.roughness = .3; m.envMap = K.env; m.envMapIntensity = dark ? .3 : .42; } }); }
+  // 發光玻璃磚：邊緣亮、中間透，像燈光舞池
+  const glassTile = canvasTex(128, 128, (g, w) => { const q = g.createRadialGradient(64, 64, 6, 64, 64, 88); q.addColorStop(0, 'rgba(255,255,255,.5)'); q.addColorStop(.6, 'rgba(255,255,255,.62)'); q.addColorStop(1, 'rgba(255,255,255,1)'); g.fillStyle = q; g.beginPath(); g.roundRect(3, 3, 122, 122, 10); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 5; g.beginPath(); g.roundRect(6, 6, 116, 116, 8); g.stroke(); });
+  const discoN = small ? 40 : 76, disco = new THREE.InstancedMesh(new THREE.PlaneGeometry(.94, .94).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({map:glassTile, transparent:true, opacity:.5, depthWrite:false}), discoN), discoCol = new THREE.Color(), DISCO = [C.gold, C.pink, C.cyan, 0x9b6bff, C.mint].map(c => new THREE.Color(c));
   { const o = K.dummy; for (let i = 0; i < discoN; i++) { const F = FLOORS[i % 2], [q0, q1, r0, r1] = F.in, [f0, , g0] = F.f; o.position.set(f0 + Math.floor(q0 - f0 + 1 + rnd() * (q1 - q0 - 2)) + .5, .011, g0 + Math.floor(r0 - g0 + 1 + rnd() * (r1 - r0 - 2)) + .5); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrix(); disco.setMatrixAt(i, o.matrix); disco.setColorAt(i, DISCO[i % 5]); } disco.computeBoundingSphere(); disco.userData.noMask = true; add(disco); }
   const spotTex = canvasTex(128, 128, (g, w) => { const q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, 'rgba(255,255,255,.95)'); q.addColorStop(.7, 'rgba(255,255,255,.55)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, w, w); });
   // 鏡球：會轉，灑出一圈光點；光束從鏡球打到地上的彩色光圈
   const facet = canvasTex(256, 128, (g, w, h) => { for (let y = 0; y < 8; y++) for (let x = 0; x < 16; x++) { const q = rnd(); g.fillStyle = q < .22 ? '#ffffff' : q < .4 ? '#ffd9f0' : q < .55 ? '#bfe9ff' : q < .8 ? '#a7a6d8' : '#6d6aa8'; g.fillRect(x * 16, y * 16, 16, 16); g.fillStyle = '#3a3566'; g.fillRect(x * 16, y * 16, 16, 1.5); g.fillRect(x * 16, y * 16, 1.5, 16); } });
   const balls = BALLS.map(([x, y, z, hang]) => { const g = new THREE.Group(); g.position.set(x, y, z); const k = kit(); k.ball(.56, C.ink, 0, 0, 0, true); hang ? k.cyl(.03, .03, 9, C.ink, 0, 4.9, 0, false, 6) : k.cyl(.12, .2, .2, C.gold, 0, -.58, 0, true, 14); if (hang) k.cyl(.13, .13, .16, C.gold, 0, .58, 0, true, 14); piece(g, k.done());
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(.575, 24, 16), new THREE.MeshBasicMaterial({map:facet, toneMapped:false})); g.add(ball); g.traverse(o => { o.userData.noShift = true; }); add(g);
-    const dots = new THREE.Mesh(mergeGeometries(Array.from({length:small ? 60 : 96}, (_, i) => { const a = i * 2.4, d = 1.6 + Math.sqrt(i) * 1.05; return new THREE.CircleGeometry(.07 + d * .006, 12).rotateX(-Math.PI / 2).translate(Math.cos(a) * d, 0, Math.sin(a) * d); })), new THREE.MeshBasicMaterial({color:0xfff4d8, transparent:true, opacity:.5, depthWrite:false, toneMapped:false})); dots.position.set(x, .024, z); dots.userData.noMask = true; add(dots); return {x, y, z, ball, dots}; });
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(.575, 32, 16), K.env ? new THREE.MeshStandardMaterial({map:facet, metalness:.95, roughness:.12, envMap:K.env, envMapIntensity:1.25, flatShading:true}) : new THREE.MeshBasicMaterial({map:facet})); g.add(ball); g.traverse(o => { o.userData.noShift = true; }); add(g);
+    const dots = new THREE.Mesh(mergeGeometries(Array.from({length:small ? 60 : 96}, (_, i) => { const a = i * 2.4, d = 1.6 + Math.sqrt(i) * 1.05; return new THREE.PlaneGeometry(.1 + d * .007, .1 + d * .007).rotateY(0).rotateX(-Math.PI / 2).rotateY(a).translate(Math.cos(a) * d, 0, Math.sin(a) * d); })), new THREE.MeshBasicMaterial({color:0xfff4d8, transparent:true, opacity:.5, depthWrite:false, toneMapped:false})); dots.position.set(x, .024, z); dots.userData.noMask = true; add(dots); return {x, y, z, ball, dots}; });
   const lampAt = [], beamGeo = far => { const g = new THREE.CylinderGeometry(far, .06, 1, 20, 1, true).translate(0, .5, 0).rotateX(Math.PI / 2), n = g.attributes.position.count, a = new Float32Array(n * 4); for (let i = 0; i < n; i++) { a[i * 4] = a[i * 4 + 1] = a[i * 4 + 2] = 1; a[i * 4 + 3] = g.attributes.position.getZ(i) > .5 ? .12 : 1; } g.setAttribute('color', new THREE.BufferAttribute(a, 4)); return g; };
-  const beamMat = (color, opacity) => new THREE.MeshBasicMaterial({color, vertexColors:true, transparent:true, opacity, side:THREE.DoubleSide, depthWrite:false, toneMapped:false}), beam1 = beamGeo(1);
-  const beam = (color, o) => { const m = new THREE.Mesh(beam1, beamMat(color, o)); m.userData.noMask = m.userData.noShift = true; m.renderOrder = 3; add(m); return m; };
+  // 光束：邊緣柔化、越遠越淡
+  const beamMat = (color, opacity) => Object.assign(new THREE.ShaderMaterial({uniforms:{c:{value:new THREE.Color(color)}, o:{value:opacity}}, transparent:true, side:THREE.DoubleSide, depthWrite:false,
+    vertexShader:'attribute vec4 color; varying float vA; varying vec3 vN, vV; void main(){ vA = color.a; vec4 m = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = m.xyz; gl_Position = projectionMatrix * m; }',
+    fragmentShader:'uniform vec3 c; uniform float o; varying float vA; varying vec3 vN, vV; void main(){ float f = abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(c, o * vA * smoothstep(0.0, .75, f)); }'}), {opacity});
+  const beam1 = beamGeo(1);
+  const beam = (color, o) => { const m = new THREE.Mesh(beam1, beamMat(color, o)); m.onBeforeRender = () => { m.material.uniforms.o.value = m.material.opacity; }; m.userData.noMask = m.userData.noShift = true; m.renderOrder = 3; add(m); return m; };
   // 露台探照燈：往夜空掃
   const searches = FLOORS.flatMap(({f:[x0, x1, z0, z1]}, f) => [[x0 - 5, z0 - 5], [(x0 + x1) / 2 - 9.6, z0 - 5.4], [(x0 + x1) / 2 + 9.6, z0 - 5.4], [x1 + 5, z0 - 5], [x0 - 5.4, (z0 + z1) / 2], [x1 + 5.4, (z0 + z1) / 2]].map(([x, z], i) => { lampAt.push([x, 0, z, 1]); const m = beam(DISCO[(i + f) % 5], .34); m.position.set(x, .55, z); m.scale.set(1.5, 1.5, 13); return {m, i:i + f * 2}; }));
   { const k = kit(); k.cyl(.34, .42, .24, C.ink, 0, .12, 0); k.cyl(.36, .26, .34, C.gold, 0, .4, 0, true, 18); k.cyl(.28, .28, .03, 0xfff6d8, 0, .58, 0, false, 18); scatter(k.done(), lampAt); }
   // 燈泡：本體＋光暈；每 0.1 秒更新一次亮度
-  const ledMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({toneMapped:false}), LED.length), HALO = new THREE.Color(0xffa940);
+  const ledMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({toneMapped:false}), LED.length), HALO = new THREE.Color(0xffa940);
   { const o = K.dummy, col = new THREE.Color(0xffffff); LED.forEach((b, i) => { o.position.set(b.x, b.y, b.z); o.rotation.set(0, 0, 0); o.scale.setScalar(b.rad); o.updateMatrix(); ledMesh.setMatrixAt(i, o.matrix); ledMesh.setColorAt(i, col); }); ledMesh.computeBoundingSphere(); ledMesh.userData.noMask = true; add(ledMesh); }
   const haloTex = canvasTex(64, 64, (g, w) => { const q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,.9)'); q.addColorStop(.3, 'rgba(255,255,255,.4)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, w, w); });
   const haloMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({map:haloTex, transparent:true, opacity:.55, depthWrite:false, toneMapped:false}), LED.length);
   { const o = K.dummy; LED.forEach((b, i) => { o.position.set(b.x, b.y, b.z + b.rad * .6); if (b.g > 5) { o.position.set(b.x, .1, b.z); o.rotation.set(-Math.PI / 2, 0, 0); } else o.rotation.set(-.35, 0, 0); o.scale.setScalar(b.rad * 5.5); o.updateMatrix(); haloMesh.setMatrixAt(i, o.matrix); haloMesh.setColorAt(i, new THREE.Color(C.gold)); }); haloMesh.computeBoundingSphere(); haloMesh.userData.noMask = true; haloMesh.renderOrder = 2; add(haloMesh); }
-  let ledTick = -1; const ledCol = new THREE.Color(), WARM = new THREE.Color(0xffe39a), TINT = [0xffdc7a, 0xff9ccb, 0x8fe6ff, 0xffdc7a].map(c => new THREE.Color(c)), DIM = new THREE.Color(0xa06a3a);
+  let ledTick = -1; const ledCol = new THREE.Color(), WARM = new THREE.Color(0xffe39a), TINT = [0xffdc7a, 0xff9ccb, 0x8fe6ff, 0xffdc7a].map(c => new THREE.Color(c)), DIM = new THREE.Color(0xe09a48);
   function twinkle(ms, show, lit){ const tick = still ? 0 : Math.floor(ms / 100); if (tick === ledTick && !still) return; if (still && ledTick === lit.join() + show) return; ledTick = still ? lit.join() + show : tick; for (const q of steps) q.on = people().some(c => c.holder.visible && c.ride == null && Math.abs(c.holder.position.x - q.x) < .75 && Math.abs(c.holder.position.z - q.z) < 1.15);
     LED.forEach((b, i) => { const off = b.g < 4 && !lit[b.g], run = still ? 1 : b.g === 5 ? ((b.i - tick) % 4 + 4) % 4 === 0 ? 1.35 : .5 : .85 + .45 * Math.sin(tick * .55 - b.i * .7);
       if ((show || b.g > 5 && steps[b.g - 6].on) && !still) ledCol.setHSL(((b.i * .055 - tick * .035) % 1 + 1) % 1, 1, .66).multiplyScalar(b.g === 5 ? run : 1.15); else if (off) ledCol.copy(DIM).multiplyScalar(still ? .9 : .75 + .35 * Math.sin(tick * .16 - b.i * .35)); else ledCol.copy(b.g === 5 ? DISCO[b.i % 5] : b.c ? TINT[b.c - 1] : WARM).multiplyScalar(run);
       ledMesh.setColorAt(i, ledCol); haloMesh.setColorAt(i, show || off ? ledCol : ledCol.multiply(HALO)); }); ledMesh.instanceColor.needsUpdate = haloMesh.instanceColor.needsUpdate = true; haloMesh.material.opacity = show ? .8 : .55; }
   const spots = still ? [] : FLOORS.flatMap((F, f) => [0, 1, 2, 3, 4].map(i => { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({map:spotTex, color:DISCO[i], transparent:true, opacity:.3, depthWrite:false})); m.position.y = .018 + i * .001; m.userData.noMask = true; add(m); return {m, F, i:i + f * 5, home:balls[f * 2 + i % 2], ray:beam(DISCO[i], .2)}; }));
   // 踩磚變色：有人走過、跑過的那一格亮起來，離開後 0.9 秒內縮回去變回原色。依人物位置在各自畫面上算，位置本來就同步，所以每個人都看得到
-  const treadN = small ? 160 : 320, treadMat = new THREE.MeshBasicMaterial({toneMapped:false}), tread = new THREE.InstancedMesh(new THREE.PlaneGeometry(.95, .95).rotateX(-Math.PI / 2), treadMat, treadN), TREAD = [C.gold, C.pink, C.cyan, C.mint, 0xff8a3c, 0xfff1a8].map(c => new THREE.Color(c)), treadOn = new Map(), treadLast = new WeakMap(), TREAD_MS = 900;
+  const treadN = small ? 160 : 320, treadMat = new THREE.MeshBasicMaterial({map:glassTile, transparent:true, depthWrite:false, toneMapped:false}), tread = new THREE.InstancedMesh(new THREE.PlaneGeometry(.95, .95).rotateX(-Math.PI / 2), treadMat, treadN), TREAD = [C.gold, C.pink, C.cyan, C.mint, 0xff8a3c, 0xfff1a8].map(c => new THREE.Color(c)), treadOn = new Map(), treadLast = new WeakMap(), TREAD_MS = 900;
   tread.frustumCulled = false; tread.userData.noMask = true; tread.count = 0; add(tread);
   function step(x, z, ms){ const f = x > FX4 * U - 6 ? 1 : 0, {f:[f0, , g0], in:[q0, q1, r0, r1]} = FLOORS[f]; if (x < q0 || x > q1 || z < r0 || z > r1) return; const i = Math.floor(x - f0), j = Math.floor(z - g0), key = f * 1e6 + i * 1000 + j, t = treadOn.get(key); if (t) t.at = ms; else if (treadOn.size < treadN) treadOn.set(key, {x:f0 + i + .5, z:g0 + j + .5, c:TREAD[(i * 5 + j * 7 + f) % 6 | 0], from:ms, at:ms}); }
   function treads(ms){
