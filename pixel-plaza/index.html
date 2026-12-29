@@ -550,8 +550,9 @@ import {mergeGeometries, mergeVertices} from '../character-studio/vendor/BufferG
 import {makePet} from './pets3d.js?v=10';
 import {createXmas, santaSuit, xmasHead} from './xmas.js?v=9';
 import {createDj, DJ_STOP} from './dj.js?v=2';
-import {createNye, nyeHead} from './nye.js?v=7';
-import {dressPet} from './xmas-pets.js?v=5';
+import {createNye, nyeHead} from './nye.js?v=8';
+import {createCny, cnyHead, caishenSuit} from './cny.js?v=1';
+import {dressPet} from './xmas-pets.js?v=6';
 import {makePet as makeGenPet, hasPet as hasGenPet} from './pets3d-gen.js?v=19';   // 兩隻貓和兩隻狗都用生成版模型
 import {RoundedBoxGeometry} from '../character-studio/vendor/RoundedBoxGeometry.js';
 import {LineSegments2} from '../character-studio/vendor/lines/LineSegments2.js';
@@ -560,7 +561,9 @@ import {LineMaterial} from '../character-studio/vendor/lines/LineMaterial.js';
 
 const NYE_LOCAL = location.hostname === 'localhost';   // 本機預覽沒有登入，讓燈牌只在自己畫面上亮
 let nye = null;    // 跨年佈置（nye.js）
-const fest = () => xmas || nye;   // 目前的節慶場景（一次只會有一種）
+let cny = null;    // 過年佈置（cny.js）
+const party = () => nye || cny;   // 跨年、過年共用同一套互動介面（remote／pop／投影畫面）
+const fest = () => xmas || nye || cny;   // 目前的節慶場景（一次只會有一種）
 let xmas = null;   // 聖誕佈置（xmas.js），場景蓋完才建；網址加 ?xmas=0 關掉
 const PIXEL_MODE = new URLSearchParams(location.search).get('px') === '1';   // ?px=1：復古低解析像素模式
 const HD = !PIXEL_MODE, DPR = Math.min(devicePixelRatio || 1, 2);
@@ -574,14 +577,14 @@ const syncNow = () => Date.now() + clockOff;
 // 開場就同時送出出勤狀態請求（不等場景和角色圖載完）；pollOnce 第一次直接用這份，之後照常輪詢
 let earlyState = fetch('https://machi-design-api.machi-chen.workers.dev/api', {method:'POST', headers:{'Content-Type':'text/plain;charset=UTF-8'}, body:JSON.stringify({action:'pixelOfficeState', since:0}), cache:'no-store'}).then(r => r.json()).catch(() => null);
 // 節慶場景：管理者在角色頁面選（存後端、全員共用；auto＝依日期）。網址 ?scene=none／xmas／nye 只影響自己這一頁（測試用；舊的 ?xmas=0／1 仍可用）
-const SCENES = {none:'一般場景', xmas:'聖誕節場景', nye:'跨年場景'};
+const SCENES = {none:'一般場景', xmas:'聖誕節場景', nye:'跨年場景', cny:'過年場景'};
 const SCENE_Q = (q => SCENES[q.get('scene')] ? q.get('scene') : ({0:'none', 1:'xmas'})[q.get('xmas')] || '')(new URLSearchParams(location.search));
 let SCENE = SCENE_Q || (() => { try { const v = localStorage.getItem('pixelScene'); return SCENES[v] ? v : 'none'; } catch (e) { return 'none'; } })(), sceneMode = 'auto', sceneReloading = false;   // 讀不到後端開關又沒有上次紀錄時：一般場景
-let XMAS_ON = SCENE === 'xmas', NYE_ON = SCENE === 'nye';
+let XMAS_ON = SCENE === 'xmas', NYE_ON = SCENE === 'nye', CNY_ON = SCENE === 'cny';
 const sceneOf = d => SCENES[d.scene] ? d.scene : typeof d.xmas === 'boolean' ? (d.xmas ? 'xmas' : 'none') : '';
 const sceneRemember = v => { try { localStorage.setItem('pixelScene', v); } catch (e) {} };
 // 蓋場景前先等後端的設定（最多 5 秒，等不到就用上次記的）
-const sceneReady = SCENE_Q ? Promise.resolve() : Promise.race([earlyState.then(d => { const v = d && d.ok && sceneOf(d); if (v) { SCENE = v; XMAS_ON = v === 'xmas'; NYE_ON = v === 'nye'; sceneRemember(v); } }), new Promise(r => setTimeout(r, 5000))]);
+const sceneReady = SCENE_Q ? Promise.resolve() : Promise.race([earlyState.then(d => { const v = d && d.ok && sceneOf(d); if (v) { SCENE = v; XMAS_ON = v === 'xmas'; NYE_ON = v === 'nye'; CNY_ON = v === 'cny'; sceneRemember(v); } }), new Promise(r => setTimeout(r, 5000))]);
 function sceneSync(d){   // 設定和目前畫面不一樣：場景、碰撞、人物與寵物造型要整組換，直接重新整理最乾淨
   if (d.sceneMode) sceneMode = d.sceneMode;
   const v = sceneOf(d); if (SCENE_Q || !v) return;
@@ -788,7 +791,7 @@ function applyTheme(t){
   multiverse.theme(dark);
   hemiLight.color.set(dark ? 0x9fdcff : 0xf2f6ff); hemiLight.groundColor.set(dark ? 0xc45ae0 : 0xb9c2d2); hemiLight.intensity = (FLAT ? 2 : .62) * (dark ? 1.75 : 1);
   sun.intensity = (FLAT ? 0 : 2.1) * (dark ? .95 : 1); sun.color.set(dark ? 0xffc4f2 : 0xffffff);
-  if (nye) nye.theme(dark);   // 跨年：傍晚／夜晚的天空與燈光
+  if (party()) party().theme(dark);   // 跨年：傍晚／夜晚的天空與燈光
   document.documentElement.dataset.plazaTheme = dark ? 'dark' : 'light';
 }
 try { themeNow = localStorage.getItem('designRequestThemeV1') === 'dark' ? 'dark' : 'light'; } catch (e) {}
@@ -1032,7 +1035,7 @@ function syncFun(){
 }
 function collectDrop(d){ claims[d.id] = [1, Date.now()]; fnClaim(d.id, 1); stat.found++; saveStat(); const fresh = dexAdd('d', d.k); showQuote('', (fresh ? '🆕 新發現！' : '✨ ') + ITEMS[d.k][2] + '（累計撿到 ' + stat.found + ' 個）'); floatAt(d.x, 1.2, d.z, fresh ? '+1 新圖鑑！' : '+1'); syncFun(); }
 function collectNote(n){ claims[n.id] = [1, Date.now()]; fnClaim(n.id, 1); stat.notes++; saveStat(); const fresh = dexAdd('n', n.k); showQuote('', (fresh ? '🆕 ' : '') + NOTES[n.k][1] + '（累計 ' + stat.notes + ' 件）'); floatAt(n.x, 1.8, n.z, fresh ? '+1 新圖鑑！' : '+1'); syncFun(); }
-function flushPoop(p){ claims[p.id] = [1, Date.now()]; fnClaim(p.id, 1); stat.flush++; saveStat(); floatAt(p.t.x, 1.4, p.t.z, '+1 衛生之星'); if (nye) festShare('flush', 0); showQuote('', rnd(nye ? ['🚽 2026 的改稿已沖走！', '🚽 舊的一年壞運，通通沖掉！', '🚽 急件、爆肝、當機，一次沖乾淨！'] : ['🚽 嘩～沖乾淨了！衛生之星 +1', '🚽 順手沖馬桶，同事感謝你！', '🚽 清潔小天使上線，今天運氣 +1', '🚽 沖水成功！廁所又恢復清爽']) + '（累計 ' + stat.flush + ' 次）'); syncFun(); }
+function flushPoop(p){ claims[p.id] = [1, Date.now()]; fnClaim(p.id, 1); stat.flush++; saveStat(); floatAt(p.t.x, 1.4, p.t.z, '+1 衛生之星'); if (party()) festShare('flush', 0); showQuote('', rnd(cny && isCny1() ? ['🚽 初一不能掃地？沖馬桶不算啦，財氣還在！'] : cny ? ['🚽 羊年大吉，壞運通通沖走！', '🚽 除舊布新，沖得乾乾淨淨！'] : nye ? ['🚽 2026 的改稿已沖走！', '🚽 舊的一年壞運，通通沖掉！', '🚽 急件、爆肝、當機，一次沖乾淨！'] : ['🚽 嘩～沖乾淨了！衛生之星 +1', '🚽 順手沖馬桶，同事感謝你！', '🚽 清潔小天使上線，今天運氣 +1', '🚽 沖水成功！廁所又恢復清爽']) + '（累計 ' + stat.flush + ' 次）'); syncFun(); }
 function startGameplay(){ syncFun(); setInterval(syncFun, 1000); syncScreens(); setInterval(syncScreens, 400); }
 let lastCollect = 0;
 function updateGameplay(){
@@ -1219,6 +1222,9 @@ async function buildOffice(){
       claim:(id, v) => { if (!activeToken() && !NYE_LOCAL) { showQuote('', '請先登入，才能一起點燈'); return false; } claims[id] = [v, syncNow()]; if (activeToken()) fnClaim(id, v); return true; },
       dance:(c, until) => { if (!canDance(c) || c.sitting || c.moving || (c !== player && c.remote)) return false; c.dancing = true; c.danceUntil = until; return true; }});
     nye.picks.forEach(o => pickables.push(o)); nye.sleighs.forEach((b, i) => { b.g.userData.pick = {kind:'sleigh', i, tip:b.tip || '熱氣球：坐上去'}; pickables.push(b.g); }); applyTheme(themeNow); }
+  if (CNY_ON) { cny = createCny({scene, renderer, rects, U, FX4, floor4:[F4_X0, F4_X1, F4_Z0, F4_Z1], fridges, wallBoxes, doors:DOORS, outlineMat, HULL_LAYER, FLAT, now:syncNow, people:() => Object.values(chars), me:() => player, camera, claims, multiverse, floorTiles, hemiLight, sun, embed:/[?&]embed=1/.test(location.search), hop:hopChar, share:festShare, label:floatNear,
+      quote:t => showQuote('', t), claim:id => { if (!activeToken() && !NYE_LOCAL) return false; claims[id] = [1, syncNow()]; if (activeToken()) fnClaim(id, 1); return true; }});
+    cny.picks.forEach(o => pickables.push(o)); cny.sleighs.forEach((b, i) => { b.g.userData.pick = {kind:'sleigh', i, tip:b.tip}; pickables.push(b.g); }); applyTheme(themeNow); }
   dropCache.clear(); noteCache.clear(); startGameplay();   // 場景（含四樓）全部蓋好、碰撞都齊了才開始算道具：否則每個人載入的時間點不同，算出來的位置會不一樣
 }
 // 辦公室細節：依家具／顏色合併幾何，共用材質與貼圖；局部群組保留入座收起與 reflow 語意。
@@ -1802,9 +1808,9 @@ let lastProj = 0;
 function updateProjectors(force){
   if (!force && performance.now() - lastProj < 800) return; lastProj = performance.now();
   for (const p of projectors) {
-    const st = projState(p), k = st.on + ':' + (nye ? nye.screenKey(syncNow()) : st.pic); if (k === p.last) continue; p.last = k;
+    const st = projState(p), k = st.on + ':' + (party() ? party().screenKey(syncNow()) : st.pic); if (k === p.last) continue; p.last = k;
     p.plane.visible = st.on; p.beam.visible = st.on;
-    if (st.on) { const sl = nye ? ['2027 倒數'] : SLIDES[st.pic % SLIDE_N]; if (nye) nye.drawScreen(p.canvas, syncNow()); else slideCanvas(sl, p.canvas); p.tex.needsUpdate = true; slideStore[p.room] = {canvas:p.canvas, title:sl[0]}; } else delete slideStore[p.room];
+    if (st.on) { const sl = nye ? ['2027 倒數'] : cny ? ['羊年倒數'] : SLIDES[st.pic % SLIDE_N]; if (party()) party().drawScreen(p.canvas, syncNow()); else slideCanvas(sl, p.canvas); p.tex.needsUpdate = true; slideStore[p.room] = {canvas:p.canvas, title:sl[0]}; } else delete slideStore[p.room];
   }
 }
 function projectorRig(x, z, face, o){
@@ -2032,6 +2038,7 @@ async function addChar(name, i){
   scene.add(holder);
   const c = {name, holder, sprite, tex, face:seat ? (seat[3] === 'top' ? 0 : Math.PI) : -a, moving:0, phase:Math.random() * 9, wander:!seat, t:Math.random() * 5, dir:new THREE.Vector3()};
   chars[name] = c;
+  if (name === '傅思凱' && CNY_ON) c.dress = caishenSuit;   // 過年：Eric 換財神裝
   if (name === '傅思凱' && XMAS_ON) c.dress = santaSuit;   // 聖誕節：Eric 穿聖誕老人裝
   // 影片版走路圖（12 面向 × 多格）：有的人走路／跑步改用它；本人換了造型（雲端版本較新）或聖誕節換裝時照舊
   const vw = VIDEO_WALK[name], videoWalk = Boolean(vw && HD && !PIXEL_MODE && !c.dress && !(cloudChars[name] > vw.atlas));
@@ -2251,7 +2258,7 @@ async function pollOnce(){
       if (d.staffMeetings && typeof d.staffMeetings === 'object') staffMeetings = d.staffMeetings;   // 企劃／專案同仁今天在哪間會議室（後端依通訊錄信箱比對會議室行事曆）
       if (d.stories) applyStories(d.stories);
       if (d.funClaims) applyFunClaims(d.funClaims);
-      if (entryRelease && player) { entryRelease = false; player.entered = true; player.actAt = Date.now(); nyeArrive(); if (player.status === 'offwork' || player.rawStatus === 'offwork') { setOwnStatus('present'); showQuote('', '歡迎進來，已解除下班狀態'); } }   // 登入後進入辦公室：解除下班（全員下班時除外）
+      if (entryRelease && player) { entryRelease = false; player.entered = true; player.actAt = Date.now(); nyeArrive(); if (cny) setTimeout(() => cny.arrive(floorOf(player)), 1500); if (player.status === 'offwork' || player.rawStatus === 'offwork') { setOwnStatus('present'); showQuote('', '歡迎進來，已解除下班狀態'); } }   // 登入後進入辦公室：解除下班（全員下班時除外）
     }
   } catch (err) {
     live.ok = false;
@@ -2308,7 +2315,7 @@ function remoteFromState(c, e){
     if (Number.isInteger(e.ride) && (!fest() || fest().sleighs[e.ride])) { if (c.ride !== e.ride) rideSet(c, e.ride); }
     else if (c !== player && c.ride != null && !(c.remote && c.remote.wsLocal && performance.now() - c.remote.wsLocal < 3000)) { rideEnd(c); c.remote = null; c.appliedStatus = null; }
   }
-  if (!(c.xhatAt && Date.now() - c.xhatAt < 20000)) { c.xhat = ['antler', 'none'].includes(e.xhat) ? e.xhat : 'hat'; c.nhat = ['glasses', 'none'].includes(e.nhat) ? e.nhat : 'party'; }
+  if (!(c.xhatAt && Date.now() - c.xhatAt < 20000)) { c.xhat = ['antler', 'none'].includes(e.xhat) ? e.xhat : 'hat'; c.nhat = headList().some(([v]) => v === e.nhat) ? e.nhat : headDefault(c); }
   if (c === player) return;
   c.lv = Number.isFinite(e.lv) ? e.lv : 0; c.streak = Number.isFinite(e.streak) ? e.streak : 0;   // 同事的等級與連續上線天數（名牌顯示用）
   const stale = e.floor4At && Date.now() - e.floor4At >= REMOTE_STALE_MS, away = ['toilet', 'meeting'].includes(c.status) || ['toilet', 'meeting'].includes(e.status);   // 人已離線（久沒回報）但狀態是廁所／會議：不要再用舊位置把人放回座位，交給狀態安排
@@ -2378,10 +2385,10 @@ function wsHello(ws){   // 登入確認：帶站內登入 token，後端確認�
 function festShare(k, i, v = 0){ if (wsPos.send) wsPos.send({t:'fest', k, i, v}); }
 function floatNear(x, y, z, text){ if (player && Math.hypot(player.holder.position.x - x, player.holder.position.z - z) > 30 || new THREE.Vector3(x, y, z).project(camera).z > 1) return; floatAt(x, y, z, text); }
 function remoteFest(m){
-  if (!nye || !chars[m.n] || leftNames.includes(m.n)) return;
-  if (m.k === 'lift') { const sp = elevSpot(m.v === 4 ? 4 : 5); nye.pop(sp.x, 1.5, sp.z + .6, 90, {speed:5}); floatNear(sp.x, 2.6, sp.z + .6, '🎉 ' + m.n + ' 從 2027 樓回來了'); return; }
-  if (m.k === 'flush') { const c = chars[m.n], p = c.holder.position; if (c.holder.visible) floatNear(p.x, 2.6, p.z, '🚽 ' + m.n + ' 沖走了 2026 的壞運'); return; }
-  nye.remote(m.k, m.i, m.v, m.n);
+  if (!party() || !chars[m.n] || leftNames.includes(m.n)) return;
+  if (m.k === 'lift' && nye) { const sp = elevSpot(m.v === 4 ? 4 : 5); nye.pop(sp.x, 1.5, sp.z + .6, 90, {speed:5}); floatNear(sp.x, 2.6, sp.z + .6, '🎉 ' + m.n + ' 從 2027 樓回來了'); return; }
+  if (m.k === 'flush') { const c = chars[m.n], p = c.holder.position; if (c.holder.visible) floatNear(p.x, 2.6, p.z, '🚽 ' + m.n + ' 沖走了' + (cny ? '舊的壞運' : ' 2026 的壞運')); return; }
+  party().remote(m.k, m.i, m.v, m.n);
 }
 function remoteWsPos(m){   // 別人經 WebSocket 傳來的位置：直接併進同一份內插樣本
   if (leftNames.includes(m.n)) return;
@@ -2690,7 +2697,7 @@ function bgmUI(ctl, css) {
   r.oninput = () => { ctl.setVol(r.value / 100); sync(); }; ['pointerdown', 'mousedown', 'touchstart'].forEach(ev => w.addEventListener(ev, e => e.stopPropagation()));
   const hint = document.createElement('span'); hint.textContent = '點一下開啟音樂'; hint.style.cssText = 'font-size:11px;color:#ffd24a;white-space:nowrap'; w.append(b, r, hint); document.body.appendChild(w); sync(); setInterval(() => { hint.style.display = ctl.on ? 'none' : 'inline'; }, 400); return w;
 }
-const SCENE_BGM = {nye:['bgm-nye.m4a', 180]}, sceneBgm = () => SCENE_BGM[SCENE] || ['bgm-steady.m4a', 166.7];   // 節慶場景的背景音樂：[檔案, 秒數]
+const SCENE_BGM = {nye:['bgm-nye.m4a', 180], cny:['bgm-cny.m4a', 168.4]}, sceneBgm = () => SCENE_BGM[SCENE] || ['bgm-steady.m4a', 166.7];   // 節慶場景的背景音樂：[檔案, 秒數]
 const metaBgm = emcBgm(sceneBgm()[0], { vol: .28, dur: sceneBgm()[1] }); sceneReady.then(() => metaBgm.swap(...sceneBgm())); const metaBgmUI = bgmUI(metaBgm, matchMedia('(pointer:coarse)').matches ? 'left:12px;bottom:200px;' : 'left:12px;bottom:12px;');
 // DJ 台舞曲：同一層樓的人都聽得到（內嵌小視窗不播）；播放時背景音樂先停
 let djFloor = 5; const dj = createDj({bgm:metaBgm, heard:() => !expBusy && player && floorOf(player) === djFloor});
@@ -3046,14 +3053,18 @@ function spriteTop(tex){   // 站姿圖裡最高的不透明像素（0＝貼圖�
     const d = x.getImageData(0, 0, w, h).data; for (let y = 0; y < h; y++) { let n = 0; for (let i = 0; i < w; i++) if (d[(y * w + i) * 4 + 3] > 128) n++; if (n > w * .08) { top = y / h; break; } } } catch (e) {}
   spriteTops.set(tex, top); return top;
 }
+// 可以選的頭飾（第一個是預設；傅思凱過年扮財神，預設戴財神帽）
+const headList = () => CNY_ON ? [['horns', '羊角帽'], ['caishen', '財神帽'], ['none', '不戴']] : NYE_ON ? [['party', '派對帽'], ['glasses', '2027 眼鏡'], ['none', '不戴']] : [['hat', '聖誕帽'], ['antler', '麋鹿角'], ['none', '不戴']];
+const headDefault = c => CNY_ON && c.name === '傅思凱' ? 'caishen' : headList()[0][0];
+const isCny1 = () => { const t = syncNow() - Date.parse('2027-02-06T00:00:00+08:00'); return t >= 0 && t < 86400000; };
 let nyFirst = '';   // 2027 第一個進元宇宙的人：元旦當天戴小皇冠
 function xhatStep(c){
   if (SCENE === 'none') return;
-  const kind = c.left ? 'none' : NYE_ON ? (c.name === nyFirst ? 'crown' : c.nhat || 'party') : c.xhat || 'hat', solid = Boolean(c.m3d), head = solid && c.m3d.J.head, key = kind + (solid ? '3' : '2');
+  const kind = c.left ? 'none' : NYE_ON && c.name === nyFirst ? 'crown' : NYE_ON || CNY_ON ? c.nhat || headDefault(c) : c.xhat || 'hat', solid = Boolean(c.m3d), head = solid && c.m3d.J.head, key = kind + (solid ? '3' : '2');
   if (c.hatKey !== key) {
     if (c.hat) { c.hat.removeFromParent(); c.hat.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); c.hat = null; }
     c.hatKey = key;
-    if (kind !== 'none') { c.hat = (NYE_ON ? nyeHead : xmasHead)(kind); c.hat.userData.noShift = true; c.hat.traverse(o => o.userData.noMask = o.userData.noShift = true); (head || c.holder).add(c.hat);
+    if (kind !== 'none') { c.hat = (CNY_ON ? cnyHead : NYE_ON ? nyeHead : xmasHead)(kind); c.hat.userData.noShift = true; c.hat.traverse(o => o.userData.noMask = o.userData.noShift = true); (head || c.holder).add(c.hat);
       if (!head) { const k = WORLD_H * 224 / 240 / 6; c.hat.scale.set(k, k * 1.12, k); } }
   }
   if (!c.hat) return;
@@ -3061,14 +3072,14 @@ function xhatStep(c){
   const top = spriteTop(c.tex); if (top === null) { c.hat.visible = false; return; }
   const geo = c.sprite.geometry; if (!geo.boundingBox) geo.computeBoundingBox(); const bb = geo.boundingBox, k = WORLD_H * 224 / 240 / 6;
   c.hat.visible = c.sprite.visible; c.hat.rotation.y = c.face;
-  c.hat.position.set(0, c.sprite.position.y + (bb.max.y - (bb.max.y - bb.min.y) * top) * c.sprite.scale.y - ({hat:.85, party:.75, crown:.7}[kind] || .5) * k * 1.12, 0);
+  c.hat.position.set(0, c.sprite.position.y + (bb.max.y - (bb.max.y - bb.min.y) * top) * c.sprite.scale.y - ({hat:.85, party:.75, crown:.7, horns:.7, caishen:.75}[kind] || .5) * k * 1.12, 0);
 }
 function nyeArrive(){   // 元旦當天進站就報到：第一個人由後端記下來
   if (!NYE_ON || !activeToken() || !ownPlayer(player) || nyFirst || syncNow() < Date.parse('2027-01-01T00:00:00+08:00') || syncNow() >= Date.parse('2027-01-02T00:00:00+08:00')) return; const n = player.name;
   post({action:'pixelOfficeUpdate', name:n, patch:{arrive:true}}).then(async () => { live.version = 0; await pollNow(); if (nyFirst === n) showQuote('👑 2027 第一人', '你是今年第一個進元宇宙的人，小皇冠戴一整天！'); }).catch(() => {});
 }
 function setXhat(v){
-  const c = player; if (!c || !ownPlayer(c)) return; const key = NYE_ON ? 'nhat' : 'xhat', before = c[key]; c[key] = v; c.xhatAt = Date.now(); profSig = ''; renderProf();
+  const c = player; if (!c || !ownPlayer(c)) return; const key = NYE_ON || CNY_ON ? 'nhat' : 'xhat', before = c[key]; c[key] = v; c.xhatAt = Date.now(); profSig = ''; renderProf();
   if (live.ok && activeToken()) post({action:'pixelOfficeUpdate', name:c.name, patch:{[key]:v}}).catch(() => { c[key] = before; c.xhatAt = 0; showQuote('', '頭飾沒有存成功，請再試一次'); });
 }
 function updateSprite(c, dt){
@@ -3974,7 +3985,7 @@ function renderProf(){
     + (c.message ? '<div class="pf-row pf-say">「' + esc(c.message) + '」</div>' : ''))
     + (m ? '<div class="pf-row"><span class="pf-grow">🎧 ' + esc(m.title || '音樂') + '</span><button type="button" id="pfPlay">' + (playing ? '暫停' : '播放') + '</button></div>' : '')
     + (mine.length ? '<div class="pf-row"><span class="pf-grow">限時動態 ' + mine.length + ' 則</span><button type="button" id="pfStory">觀看</button></div>' : '')
-    + (me && SCENE !== 'none' ? '<div class="pf-row"><span class="pf-grow">' + (NYE_ON ? '派對' : '聖誕') + '頭飾</span>' + (NYE_ON ? [['party', '派對帽'], ['glasses', '2027 眼鏡'], ['none', '不戴']] : [['hat', '聖誕帽'], ['antler', '麋鹿角'], ['none', '不戴']]).map(([v, t]) => '<button type="button" class="pf-xhat" data-v="' + v + '"' + ((NYE_ON ? c.nhat || 'party' : c.xhat || 'hat') === v ? ' style="background:#1c9a52;color:#fff"' : '') + '>' + t + '</button>').join('') + '</div>' : '')
+    + (me && SCENE !== 'none' ? '<div class="pf-row"><span class="pf-grow">' + (CNY_ON ? '過年' : NYE_ON ? '派對' : '聖誕') + '頭飾</span>' + headList().map(([v, t]) => '<button type="button" class="pf-xhat" data-v="' + v + '"' + (((NYE_ON || CNY_ON ? c.nhat : c.xhat) || headDefault(c)) === v ? ' style="background:#1c9a52;color:#fff"' : '') + '>' + t + '</button>').join('') + '</div>' : '')
     + (adminHome && !me ? '<div class="pf-row pf-admin"><button type="button" id="pfCtl">切換操控</button></div>' : '');
   const q = sel => $('profPanel').querySelector(sel);
   q('.pf-x').onclick = profClose;
@@ -4878,7 +4889,7 @@ function catPoopSync(){
 }
 function catClean(){
   if (!catPoopOut()) return; if (catPoop) catBurst(catPoop.x, .5, catPoop.z, '#9ae6ff', 14);
-  catCare('clean'); catPoopSync(); showQuote(CAT.name, DOG ? '清乾淨了！牠搖著尾巴好像很不好意思' : '清乾淨了！牠假裝那不是牠的');
+  catCare('clean'); catPoopSync(); showQuote(CAT.name, cny && isCny1() ? '今天掃地會把財氣掃掉喔！…好啦，便便例外，清乾淨了' : DOG ? '清乾淨了！牠搖著尾巴好像很不好意思' : '清乾淨了！牠假裝那不是牠的');
 }
 function catPoopClick(){
   if (!player || AWAY.has(player.status) || !catPoop) return; const pp = player.holder.position;
@@ -4926,10 +4937,10 @@ async function catShop(item){
 let catWorn = '', catWornMeshes = [];
 function catDressSync(){
   // 聖誕週（12/21～12/25）只穿聖誕裝；其他日子有戴配件就蓋過聖誕裝，沒配件時聖誕佈置期間穿聖誕裝
-  const w = catOffice.wear || {}, day = /-12-2[1-5]$/.test(catDay()), acc = !day && (w.head || w.neck), xmas = !acc && (day || XMAS_ON), key = acc ? [w.head, w.neck, w.headColor, w.neckColor].join('|') : xmas ? 'xmas' : NYE_ON ? 'nye' : '';
+  const w = catOffice.wear || {}, day = /-12-2[1-5]$/.test(catDay()), acc = !day && (w.head || w.neck), xmas = !acc && (day || XMAS_ON), key = acc ? [w.head, w.neck, w.headColor, w.neckColor].join('|') : xmas ? 'xmas' : NYE_ON ? 'nye' : CNY_ON ? (Math.floor((syncNow() + 288e5) / 864e5) % 2 ? 'cnyA' : 'cnyB') : '';
   if (key === catWorn || !catParts || !catParts.m3d || !catParts.dressReady) return;
   catWorn = key; catWornMeshes.forEach(m => { m.removeFromParent(); m.geometry.dispose(); }); catWornMeshes = [];
-  if (key) try { catWornMeshes = dressPet(DEF.id, catParts.m3d.group, HULL_LAYER, acc ? {head:w.head, neck:w.neck, headColor:(PET_COLORS[w.headColor] || PET_COLORS[w.head === 'crown' ? 'gold' : 'red'])[0], neckColor:(PET_COLORS[w.neckColor] || PET_COLORS.red)[0]} : key === 'nye' ? {neck:'bowtie', neckColor:PET_COLORS.gold[0]} : undefined) || []; catWornMeshes.forEach(m => { m.userData.pickRoot = catG; }); } catch (e) { console.warn('寵物配件失敗', DEF.id, e); }
+  if (key) try { catWornMeshes = dressPet(DEF.id, catParts.m3d.group, HULL_LAYER, acc ? {head:w.head, neck:w.neck, headColor:(PET_COLORS[w.headColor] || PET_COLORS[w.head === 'crown' ? 'gold' : 'red'])[0], neckColor:(PET_COLORS[w.neckColor] || PET_COLORS.red)[0]} : key === 'nye' ? {neck:'bowtie', neckColor:PET_COLORS.gold[0]} : key === 'cnyA' ? {head:'horns', neck:'wool'} : key === 'cnyB' ? {neck:'tang', neckColor:PET_COLORS.red[0]} : undefined) || []; catWornMeshes.forEach(m => { m.userData.pickRoot = catG; }); } catch (e) { console.warn('寵物配件失敗', DEF.id, e); }
 }
 // ---- 日記：依今天（沒有就用最近一天）大家做了什麼，寫一段牠的心聲 ----
 function catDiary(){

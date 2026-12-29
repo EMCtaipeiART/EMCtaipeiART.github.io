@@ -6322,9 +6322,17 @@ describe('元宇宙場景切換', () => {
     expect(at('2027-01-09T00:00:00')).toBe('none');
     expect(plazaSceneAt('none', Date.parse('2027-01-01T00:00:00+08:00'))).toBe('none');
   });
+  it('switches to the Lunar New Year scene from 1/25 to 2/19, Taipei time', () => {
+    const at = (iso: string) => plazaSceneAt('auto', Date.parse(iso + '+08:00'));
+    expect(at('2027-01-24T23:59:59')).toBe('none');
+    expect(at('2027-01-25T00:00:00')).toBe('cny');
+    expect(at('2027-02-19T23:59:59')).toBe('cny');
+    expect(at('2027-02-20T00:00:00')).toBe('none');
+  });
   it('accepts party headwear and balloon seats only', async () => {
     const machi = await login();
     expect(await api({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { nhat: 'glasses', ride: 25 } }, machi)).toMatchObject({ ok: true, person: { nhat: 'glasses', ride: 25 } });
+    expect(await api({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { nhat: 'horns', ride: 42 } }, machi)).toMatchObject({ ok: true, person: { nhat: 'horns', ride: 42 } });
     expect(await api({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { nhat: 'wig' } }, machi)).toMatchObject({ ok: false });
     expect(await api({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { ride: 64 } }, machi)).toMatchObject({ ok: false });
     await api({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { ride: -1 } }, machi);
