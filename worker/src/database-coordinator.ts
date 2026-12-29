@@ -886,6 +886,8 @@ const GMAIL_INLINE_IMAGE_MAX_TOTAL_BYTES = 18 * 1024 * 1024;
  * 額外呼叫次數與回應大小的上限，不是安全性邊界；超過上限的圖片不會顯示縮圖，但文字內容仍然完整顯示。 */
 const GMAIL_THREAD_IMAGE_LIMIT_PER_MESSAGE = 6;
 const GMAIL_THREAD_IMAGE_LIMIT_TOTAL = 24;
+/** 縮圖合計上限（解碼後大小）：Durable Object 只有 128 MB 記憶體、RPC 回應上限 32 MB，圖片太多太大時整個讀信會失敗。 */
+const GMAIL_THREAD_IMAGE_MAX_TOTAL_BYTES = 15 * 1024 * 1024;
 
 function resolveGmailInlineImages(payload: ApiPayload): GmailInlineImage[] {
   const values = Array.isArray(payload.inlineImages) ? payload.inlineImages : [];
@@ -5821,7 +5823,15 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       });
     }
     // 圖片一張一張抓是開信最慢的一段：先依信件順序分配總量上限，再同時抓（一次最多 6 張，Worker 的同時連線上限）。
-    const downloads = imageJobs.flatMap(job => job.parts.map(part => ({ job, part }))).slice(0, GMAIL_THREAD_IMAGE_LIMIT_TOTAL);
+    // 前端讀取失敗後的重試會帶 skipImages：只要文字與收件人，不抓圖。
+    const candidates = imageJobs.flatMap(job => job.parts.map(part => ({ job, part }))).slice(0, GMAIL_THREAD_IMAGE_LIMIT_TOTAL);
+    let imageBytes = 0;
+    const downloads = payload.skipImages === true ? [] : candidates.filter(({ part }) => {
+      const size = Number(part.body?.size) || 0;
+      if (imageBytes + size > GMAIL_THREAD_IMAGE_MAX_TOTAL_BYTES) return false;
+      imageBytes += size;
+      return true;
+    });
     const fetched: Array<{ dataUrl: string; contentId: string } | null> = [];
     for (let start = 0; start < downloads.length; start += 6) {
       fetched.push(...await Promise.all(downloads.slice(start, start + 6).map(async ({ job, part }) => {
@@ -5847,7 +5857,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     // 沒帶 to/cc 會用的 fallback 是同一套計算方式（computeReplySuggestion），確保兩邊看到的預設值一致。
     const suggestion = rawMessages.length ? this.computeReplySuggestion(rawMessages, current.account) : { to: '', cc: '' };
     const replyFrom = text(this.getGmailTokens(current.account)?.gmail_address) || current.account;
-    return { ok: true, action: 'getCaseMailThread', threadId, messages, replyFrom, suggestedTo: suggestion.to, suggestedCc: suggestion.cc };
+    return { ok: true, action: 'getCaseMailThread', threadId, messages, imagesSkipped: candidates.length - downloads.length, replyFrom, suggestedTo: suggestion.to, suggestedCc: suggestion.cc };
   }
 
   /** 在既有信件串裡回覆一封信——讀取歷史仍使用當初寄件帳號的 token，但實際送出必須使用目前登入

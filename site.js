@@ -2669,19 +2669,45 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
     function threadPanelHtml(readOnly){
       const th=state.thread;if(!th)return '';
       if(th.loading)return '<div class="thread-cards"><div class="notice">正在讀取信件串…</div></div>';
-      if(th.error)return `<div class="thread-cards"><div class="notice error" role="alert">讀取信件串失敗：${esc(th.error)}${/Gmail|授權|SCOPE/i.test(th.error)?' <button type="button" class="btn primary" data-gmail-connect style="margin-left:6px">串接 Gmail</button>':''}</div></div>`;
+      if(th.error)return `<div class="thread-cards"><div class="notice error" role="alert">讀取信件串失敗：${esc(th.error)}${/Gmail|授權|SCOPE/i.test(th.error)?' <button type="button" class="btn primary" data-gmail-connect style="margin-left:6px">串接 Gmail</button>':''}<button type="button" class="btn" data-thread-retry="${esc(th.id)}" style="margin-left:6px">重新讀取</button>${th.fallback?`<br>收件人先帶入 ${esc(th.fallback)}，沒有帶入副本，寄出前請確認。`:''}</div></div>`;
       const msgs=th.messages||[];
       const bounced=msgs.some(m=>isBounceAddr(m.from));
-      return `<div class="thread-cards" aria-label="Gmail 信件串">${bounced?'<div class="notice error" role="alert">這條信件串裡有退信通知，先前可能有信沒送達。展開「Mail Delivery」那封可以看是哪個信箱、什麼原因。</div>':''}${msgs.map((m,i)=>threadMessageHtml(m,readOnly?i===0:false,i)).join('')||'<div class="empty">沒有信件</div>'}</div>`;
+      return `<div class="thread-cards" aria-label="Gmail 信件串">${th.light?`<div class="notice">為了順利讀取，信件串裡的圖片沒有載入。<button type="button" class="btn" data-thread-retry="${esc(th.id)}" style="margin-left:6px">重新讀取</button></div>`:''}${bounced?'<div class="notice error" role="alert">這條信件串裡有退信通知，先前可能有信沒送達。展開「Mail Delivery」那封可以看是哪個信箱、什麼原因。</div>':''}${msgs.map((m,i)=>threadMessageHtml(m,readOnly?i===0:false,i)).join('')||'<div class="empty">沒有信件</div>'}</div>`;
     }
+    /* 讀信件串：連線中斷（Safari 顯示 Load failed）時自動再試兩次，重試不抓圖片，比較快也比較不會再斷。
+     * 後端明確拒絕（有 reason，例如沒權限）就不重試。讀取不會寄信也不會改資料，重試是安全的。 */
+    async function fetchThread(id,signatureCandidates){
+      let last;
+      for(const wait of [0,800,2500]){
+        if(wait)await new Promise(r=>setTimeout(r,wait));
+        try{const data=await api('getCaseMailThread',{caseId:id,signatureCandidates,...(wait?{skipImages:true}:{})});return {...data,light:Boolean(wait&&data.imagesSkipped)}}
+        catch(err){last=err;if(err.reason||!loggedIn())break}
+      }
+      throw last instanceof TypeError?new Error('連線中斷，已自動重試仍讀不到'):last;
+    }
+    /* 信件串讀不到時的備用收件人：設計師回信給專案負責人、修改需求給設計負責人；設定表找不到信箱就留空，不猜 */
+    function replyFallbackTo(d){
+      const name=norm(d.row[d.mode==='modification'?'設計負責人':'專案負責人']);if(!name)return '';
+      const hits=(state.settings||[]).filter(r=>[r['名字'],r['顯示名']].some(v=>norm(v)===name)&&emailOf(r['帳號']));
+      return hits.length===1?withName(emailOf(hits[0]['帳號'])):'';
+    }
+    document.addEventListener('click',e=>{const b=e.target.closest?.('[data-thread-retry]');if(!b)return;const mail=state.view==='mail'&&state.mail;if(mail)saveMailDraft();loadThread(b.dataset.threadRetry,Boolean(mail));if(mail)showThreadInPlace(false);else if(state.view==='thread')renderThreadPage()});
     async function loadThread(id,applyReply){
-      state.thread={id,loading:true,messages:[],error:''};let applied=false;
+      const mine=state.thread={id,loading:true,messages:[],error:''};let applied=false;
       try{
         const sigs=[state.signature,state.gmailSignature,...st2.presets.map(p=>p.html)].filter(Boolean);
-        const data=await api('getCaseMailThread',{caseId:id,signatureCandidates:sigs});
-        state.thread={id,loading:false,messages:data.messages||[],suggestedTo:withNames(data.suggestedTo),suggestedCc:withNames(data.suggestedCc),replyFrom:data.replyFrom||'',error:''};
-        if(applyReply&&state.mail){if(state.view==='mail')saveMailDraft();const d=state.mail.drafts[state.mail.index];if(d&&d.reply&&d.id===id){if(!d.to&&state.thread.suggestedTo)d.to=state.thread.suggestedTo;if(!d.cc&&state.thread.suggestedCc)d.cc=state.thread.suggestedCc;applied=true}}
-      }catch(err){state.thread={id,loading:false,messages:[],error:err.message||'讀取失敗'}}
+        const data=await fetchThread(id,sigs);if(state.thread!==mine)return;
+        state.thread={id,loading:false,messages:data.messages||[],suggestedTo:withNames(data.suggestedTo),suggestedCc:withNames(data.suggestedCc),replyFrom:data.replyFrom||'',light:data.light,error:''};
+        if(applyReply&&state.mail){if(state.view==='mail')saveMailDraft();const d=state.mail.drafts[state.mail.index];if(d&&d.reply&&d.id===id){if(d.toFallback){if(state.thread.suggestedTo&&d.to===d.toFallback){d.to='';document.querySelectorAll('[data-chip-field="to"] [data-entry]').forEach(x=>x.remove())}d.toFallback=''}if(!d.to&&state.thread.suggestedTo)d.to=state.thread.suggestedTo;if(!d.cc&&state.thread.suggestedCc)d.cc=state.thread.suggestedCc;applied=true}}
+      }catch(err){
+        if(state.thread!==mine)return;
+        state.thread={id,loading:false,messages:[],error:err.message||'讀取失敗'};
+        if(applyReply&&state.mail){
+          if(state.view==='mail')saveMailDraft();
+          const d=state.mail.drafts[state.mail.index];
+          if(d&&d.reply&&d.id===id&&!d.sent&&!d.sending){if(!d.to){const to=replyFallbackTo(d);if(to){d.to=d.toFallback=to;applied=true}}if(d.toFallback&&d.to===d.toFallback)state.thread.fallback=d.toFallback}
+        }
+      }
       if(state.view==='mail'&&state.mail){if(!showThreadInPlace(applied)){if(!applied)saveMailDraft();renderMailKeep()}}
       else if(state.view==='thread')renderThreadPage();
     }

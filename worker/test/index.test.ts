@@ -2405,6 +2405,32 @@ describe('Machi Design API Worker', () => {
     expect(bounceRaws[0]).toContain('In-Reply-To: <msg2@mail.gmail.com>');
     expect(bounceRaws[0].slice(0, bounceRaws[0].indexOf('\r\n\r\n'))).not.toMatch(/mailer-daemon/i);
 
+    // 2026-12-29（26120202）：讀信件串斷線後的重試帶 skipImages，不抓圖但收件人照常帶出；圖片合計太大時也略過。
+    const bigImageThread = [...mockThreadMessages, {
+      id: 'gmail-big', snippet: '', payload: {
+        mimeType: 'multipart/mixed',
+        headers: [{ name: 'From', value: 'test.user@emctaipei.com' }, { name: 'To', value: 'designer@emctaipei.com' }, { name: 'Message-Id', value: '<big@mail.gmail.com>' }, { name: 'Subject', value: '測試主旨' }],
+        parts: [
+          { mimeType: 'text/plain', body: { data: toBase64Url('大圖') } },
+          { mimeType: 'image/png', headers: [], body: { attachmentId: 'too-big', size: 16 * 1024 * 1024 } }
+        ]
+      }
+    }];
+    const fetchedImages: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async input => {
+      const url = String(input);
+      if (url.includes('/attachments/')) { fetchedImages.push(url); return Response.json({ data: toBase64Url('img') }); }
+      return Response.json({ id: 'gmail-thread-1', messages: bigImageThread });
+    });
+    const lightThread = await api({ action: 'getCaseMailThread', caseId: '26080001', skipImages: true }, designerToken);
+    expect(lightThread).toMatchObject({ ok: true, suggestedTo: 'test.user@emctaipei.com' });
+    expect(Number(lightThread.imagesSkipped)).toBeGreaterThan(0);
+    expect(fetchedImages).toEqual([]);
+    const cappedThread = await api({ action: 'getCaseMailThread', caseId: '26080001' }, designerToken);
+    expect(cappedThread).toMatchObject({ ok: true, imagesSkipped: 1 });
+    expect(fetchedImages.length).toBeGreaterThan(0);
+    expect(fetchedImages.some(url => url.includes('too-big'))).toBe(false);
+
     // 2026-12-28（26120205）：寄件人自己的信箱沒有最後一封、但有更早的一封時，仍要接回同一條信件串；
     // 完全找不到時要回報 threaded:false 與原因，不能悄悄寄成獨立的一封。
     const threadSends: Array<Record<string, unknown>> = [];
