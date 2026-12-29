@@ -1,20 +1,21 @@
 // 年貨大街大廳＋各遊戲的說明、開場、暫停、結算、排行。紅包雨在 logic.js／rain.js，羊羊疊疊樂在 sheep-logic.js／sheep.js，年獸來襲在 beast-logic.js／beast.js，搶紅包在 grab-logic.js／grab.js，年夜飯搶菜在 dish-logic.js／dish.js（兩款連線共用 room.js 和下面的房間流程），麻將消消樂在 tile-logic.js／tiles.js。
-import { GHOST, whoAmI, loadAtlas, portrait, faces, ghostFace } from './who.js?v=8';
-import { start, loadArt } from './rain.js?v=8';
-import { startSheep, loadSheep } from './sheep.js?v=8';
-import { startBeast, loadBeast } from './beast.js?v=8';
-import { startGrab, loadGrab } from './grab.js?v=8';
-import { startDish, loadDish } from './dish.js?v=8';
-import { startTiles, loadTiles } from './tiles.js?v=8';
-import { clockOf, daily, FINE, tilePoints, TILES, tileWord } from './tile-logic.js?v=8';
-import { dishWord, rankOf as rankDish } from './dish-logic.js?v=8';
-import { grabWord, rankOf, SEATS } from './grab-logic.js?v=8';
-import * as room from './room.js?v=8';
-import { beastWord } from './beast-logic.js?v=8';
-import { wordOf } from './sheep-logic.js?v=8';
-import { call, token, now, cloud, mine, ranked, placeOf, BOARDS } from './cloud.js?v=8';
-import { ASK } from './logic.js?v=8';
-import { play, unlock, toggle, isOn } from './sound.js?v=8';
+import { GHOST, whoAmI, loadAtlas, portrait, faces, ghostFace } from './who.js?v=9';
+import { start, loadArt } from './rain.js?v=9';
+import { startSheep, loadSheep } from './sheep.js?v=9';
+import { startBeast, loadBeast } from './beast.js?v=9';
+import { startGrab, loadGrab } from './grab.js?v=9';
+import { startDish, loadDish } from './dish.js?v=9';
+import { startTiles, loadTiles } from './tiles.js?v=9';
+import { clockOf, daily, FINE, tilePoints, TILES, tileWord } from './tile-logic.js?v=9';
+import { dishWord, rankOf as rankDish } from './dish-logic.js?v=9';
+import { grabWord, rankOf, SEATS } from './grab-logic.js?v=9';
+import * as room from './room.js?v=9';
+import { beastWord } from './beast-logic.js?v=9';
+import { wordOf } from './sheep-logic.js?v=9';
+import { call, token, now, cloud, mine, ranked, placeOf, BOARDS } from './cloud.js?v=9';
+import { ASK } from './logic.js?v=9';
+import { play, unlock, toggle, isOn } from './sound.js?v=9';
+import { scene, warm, refresh, state } from './music.js?v=9';
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), debug = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const me = whoAmI(), fmt = n => Number(n).toLocaleString('en-US'), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 let game = 'rain'; const guestBest = { rain: 0, sheep: 0, beast: 0, grab: 0, dish: 0 }, NAMES = { rain: '紅包雨', sheep: '羊羊疊疊樂', beast: '年獸來襲', grab: '搶紅包', dish: '年夜飯搶菜', tile: '麻將消消樂' };                         // 沒登入：只在這次開著的時候記得
@@ -256,7 +257,7 @@ async function beginParty(seats) {
     board: g => { const lead = K.rank(g.players)[0], top = g.players[lead].score; g.players.forEach((p, i) => { const b = cells[i].lastChild, t = fmt(p.score); if (b.textContent !== t) b.textContent = t; cells[i].classList.toggle('lead', i === lead && top > 0); }); },
     frame: g => { const n = Math.ceil(g.t), p = g.players[mineAt], w = K.cd(p), cd = w > 0 ? Math.round((1 - Math.min(1, w)) * 20) * 5 : 100; if (n !== sec) $('time').textContent = sec = n; if (cd !== cool) { ram.style.setProperty('--p', cool = cd); ram.classList.toggle('ready', cd >= 100); } if (p.score !== sc) { const s = $('score'); s.textContent = fmt(sc = p.score); s.classList.remove('up'); void s.offsetWidth; s.classList.add('up'); } },
   }, { fast: debug && q.has('fast') });
-  if (net) { queue.forEach(m => net.on?.(m)); if (cut) net.lost?.(); } if (debug) window[K.hot] = run;
+  tune(); if (net) { queue.forEach(m => net.on?.(m)); if (cut) net.lost?.(); } if (debug) window[K.hot] = run;
 }
 /* 年夜飯：四位長輩各點一道菜 */
 function orderCards() {
@@ -366,7 +367,18 @@ const hall = keep => { if (keep !== true) dropRoom(); hide(); run?.stop(); run =
 $('shade').onclick = e => { const gm = e.target.closest('[data-game]'); if (gm) { game = gm.dataset.game; play('tap'); const keep = backTo; nextTab = ''; board(keep); return; } const t = e.target.closest('[data-tab]'); if (t) { tab = t.dataset.tab; play('tap'); drawBoard(); return; } const k = e.target.closest('[data-act]')?.dataset.act; if (!k) return; play('tap'); ({ claim, start: () => { if (game === 'tile' && $('today')) free = false; begin(); }, free: () => beginTile(true), again, go, solo, invite, make: () => enter(() => room.create(party().tag), 'room'), quick: () => enter(() => room.quick(party().tag), 'quick'), leave: () => { dropRoom(); partyIntro(); }, close: () => hide(), hall: () => hall(), rank: () => { const p = $('panel'), kept = [...p.childNodes]; home = game; board(kept); }, back: () => { if (backTo) game = home; if (backTo) $('panel').replaceChildren(...backTo); else hide(); backTo = null; }, resume: () => { hide(); run.pause(false); } })[k](); };
 $('goRain').onclick = intro; $('goSheep').onclick = introSheep; $('goBeast').onclick = introBeast; $('goGrab').onclick = introGrab; $('goDish').onclick = introDish; $('goTile').onclick = introTile; [...$('tools').children].forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); if (game === 'tile') run?.use(b.dataset.tool); })); $('turn').addEventListener('pointerdown', e => { e.preventDefault(); if (game === 'dish') run?.ult(); }); $('ram').addEventListener('pointerdown', e => { e.preventDefault(); if (game === 'grab') run?.ult(); }); $('gong').addEventListener('pointerdown', e => { e.preventDefault(); if (game === 'beast') run?.ult(); }); $('rank').onclick = () => { play('tap'); board(null); }; $('pause').onclick = pause;
 document.querySelectorAll('.spot:not(.open)').forEach(b => b.onclick = () => { play('tap'); toast(b.dataset.n + ' 準備中，敬請期待'); });
-$('snd').onclick = () => { $('snd').classList.toggle('off', !toggle()); play('tap'); }; $('snd').classList.toggle('off', !isOn());
+$('snd').onclick = () => { unlock(); $('snd').classList.toggle('off', !toggle()); refresh(); play('tap'); }; $('snd').classList.toggle('off', !isOn());
+/* 配樂跟著畫面走：大街／各遊戲、暫停、最後倒數、結算，都從畫面狀態推出來，不用每個地方各叫一次 */
+let heard = null;
+function tune() {
+  const inGame = !$('game').hidden && run, fresh = !!inGame && run !== heard; if (inGame) heard = run;
+  scene(inGame ? game : 'hall', inGame ? { fresh, stop: !!run.paused && !run.g.over, soft: !!run.g.over, hurry: !run.g.over && document.querySelector('.clock').classList.contains('hurry') } : {});
+}
+const watch = new MutationObserver(tune); [$('hall'), $('shade'), $('game')].forEach(e => watch.observe(e, { attributes: true, attributeFilter: ['hidden'] })); watch.observe(document.querySelector('.clock'), { attributes: true, attributeFilter: ['class'] });
+/* 瀏覽器規定要碰過畫面才能出聲；iPhone 只認放開手指那一下，被電話打斷後也靠這裡恢復 */
+let touched = false; for (const t of ['pointerup', 'touchend', 'keydown']) addEventListener(t, () => { unlock(); if (!touched) { touched = true; tune(); refresh(); } }, { capture: true, passive: true });
+for (const k of ['Rain', 'Sheep', 'Beast', 'Grab', 'Dish', 'Tile']) $('go' + k).addEventListener('click', () => warm(k.toLowerCase()));
+if (debug) window.BGM = state;
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('keydown', e => { if (e.key === 'Escape') pause(); });
 
 call('rain', 'board').then(clock); call('sheep', 'board'); call('grab', 'board'); call('dish', 'board'); call('tile', 'board'); call('beast', 'board').then(beastSpot);

@@ -1,6 +1,6 @@
-// 音效：WebAudio 即時合成，經過一點殘響讓聲音不乾。之後有配樂音檔時放 art/bgm.mp3 再接進來。
+// 音效：WebAudio 即時合成，經過一點殘響讓聲音不乾。配樂在 music.js。
 let ac, out, on = true; try { on = localStorage.getItem('newyearSound') !== '0'; } catch (e) {}
-export const isOn = () => on;
+export const isOn = () => on, audio = () => ac;
 export function toggle() { on = !on; try { localStorage.setItem('newyearSound', on ? '1' : '0'); } catch (e) {} if (out) out.gain.value = on ? .8 : 0; return on; }
 export function unlock() {
   if (!ac) {
@@ -11,7 +11,7 @@ export function unlock() {
     for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3.2; }
     const rv = ac.createConvolver(), rg = ac.createGain(); rv.buffer = b; rg.gain.value = .22; out.connect(rv); rv.connect(rg); rg.connect(comp);
   }
-  if (ac.state === 'suspended') ac.resume();
+  if (ac.state !== 'running') ac.resume().catch(() => {});
 }
 const P = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24], hz = i => 587.33 * 2 ** (P[Math.min(P.length - 1, i)] / 12);
 // 撥弦：基音＋兩個泛音快速衰減，像古箏
