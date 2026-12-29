@@ -44,12 +44,13 @@ html.selfie body>canvas~canvas{display:none!important}
 .sf-photo img{display:block;max-width:min(860px,100%);max-height:calc(100% - 130px);min-height:0;box-shadow:0 18px 50px rgba(0,0,0,.5);-webkit-user-select:auto;user-select:auto;-webkit-touch-callout:default;touch-action:auto}
 .sf-photo.pop img{animation:sfPop .45s cubic-bezier(.2,.9,.25,1.2) both}
 @keyframes sfPop{from{transform:translateY(30px) rotate(-4deg) scale(.82);opacity:0}to{transform:none;opacity:1}}
+.sf-x{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));z-index:1;width:44px;height:44px;display:grid;place-items:center;color:#fff;font-size:18px!important}
 .sf-acts{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;flex:none}
 .sf-acts .sf-btn{background:linear-gradient(180deg,var(--g3),var(--g2));padding:0 17px}
 .sf-acts .sf-btn:hover{filter:brightness(1.18)}
 .sf-acts .sf-btn.main{color:var(--g0);background:linear-gradient(180deg,#ffe08a,#f2b93c)}
 .sf-acts .sf-btn:disabled{opacity:.55;cursor:default}
-@media (max-width:640px){.sf-acts{display:grid;grid-template-columns:1fr 1fr;width:min(340px,100%)}.sf-photo img{max-height:calc(100% - 160px)}#selfie button{font-size:14px}}
+@media (max-width:640px){.sf-acts{display:grid;grid-template-columns:1fr 1fr;width:min(340px,100%)}.sf-out{grid-column:1/-1}.sf-photo img{max-height:calc(100% - 270px)}#selfie button{font-size:14px}}
 @media (max-height:480px) and (min-width:560px){
   .sf-bar{left:auto;right:12px;bottom:12px;top:12px;transform:none;width:148px;display:flex;flex-direction:column;justify-content:space-between;padding:12px}
   .sf-dist{flex-direction:column;gap:2px;width:100%}.sf-dist input{width:100%;flex:none}.sf-bar .sf-btn{width:100%}
@@ -70,7 +71,7 @@ export function createSelfie(api){
     root.innerHTML = '<div class="sf-frame"><i></i><i></i><i></i><i></i></div><div class="sf-hint"></div>'
       + '<div class="sf-bar"><label class="sf-dist"><span>近</span><input type="range" min="0" max="100" aria-label="遠近"><span>遠</span></label>'
       + '<button type="button" class="sf-btn" data-a="exit">' + IC.exit + '離開</button><button type="button" class="sf-shot" data-a="shot" aria-label="拍照"></button><button type="button" class="sf-btn" data-a="look" aria-pressed="true">' + IC.eye + '看鏡頭</button></div>'
-      + '<div class="sf-photo" hidden><img alt="自拍照片"><div class="sf-acts"><button type="button" class="sf-btn main" data-a="save">' + IC.save + '存檔</button><button type="button" class="sf-btn main" data-a="share"></button><button type="button" class="sf-btn" data-a="story">' + IC.story + '發限時動態</button><button type="button" class="sf-btn" data-a="again">' + IC.again + '再拍一張</button></div></div><div class="sf-flash"></div>';
+      + '<div class="sf-photo" hidden><button type="button" class="px-x sf-x" data-a="exit" title="離開自拍" aria-label="離開自拍">✕</button><img alt="自拍照片"><div class="sf-acts"><button type="button" class="sf-btn main" data-a="save">' + IC.save + '存檔</button><button type="button" class="sf-btn main" data-a="share"></button><button type="button" class="sf-btn" data-a="story">' + IC.story + '發限時動態</button><button type="button" class="sf-btn" data-a="again">' + IC.again + '再拍一張</button><button type="button" class="sf-btn sf-out" data-a="exit">' + IC.exit + '離開</button></div></div><div class="sf-flash"></div>';
     document.body.appendChild(root);
     const q = s => root.querySelector(s);
     ui = {frame:q('.sf-frame'), hint:q('.sf-hint'), bar:q('.sf-bar'), range:q('input'), look:q('[data-a=look]'), shot:q('[data-a=shot]'), photo:q('.sf-photo'), img:q('img'), save:q('[data-a=save]'), share:q('[data-a=share]'), story:q('[data-a=story]'), flash:q('.sf-flash')};
@@ -185,11 +186,11 @@ export function createSelfie(api){
   }
   async function story(){ if (!shot) return; ui.story.disabled = true; await api.story(shot.file); if (on) ui.story.disabled = false; }
 
-  // 自拍時鍵盤只給自拍用：方向鍵／WASD 調角度、＋－調遠近、空白鍵拍照、Esc 離開
+  // 自拍時鍵盤只給自拍用（看照片時 Esc 一樣直接離開）：方向鍵／WASD 調角度、＋－調遠近、空白鍵拍照、Esc 離開
   addEventListener('keydown', e => {
     if (!on || e.ctrlKey || e.metaKey || e.altKey) return; const photo = !ui.photo.hidden;
     if (e.key === 'Tab') { e.stopImmediatePropagation(); return; }
-    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (photo) again(); else close(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); return; }
     e.stopImmediatePropagation();
     if (photo || e.target === ui.range) return;
     const S = .12, k = e.code, onBtn = e.target.closest && e.target.closest('button:not(.sf-shot)');
