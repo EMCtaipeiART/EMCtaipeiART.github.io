@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseMove, sessionMatchesName, parseDance } from '../src/pixel-ws';
+import { parseFest, parseMove, pixelFrame, sessionMatchesName, parseDance } from '../src/pixel-ws';
 
 describe('pixel ws', () => {
   it('matches account to character name', () => {
@@ -24,5 +24,18 @@ describe('跳舞訊息', () => {
     expect(parseDance({ t: 'dance', on: true, beat: -1 })).toEqual({ on: true, beat: 0 });
     expect(parseDance({ t: 'dance', on: 'yes' })).toBeNull();
     expect(parseDance({ t: 'p', on: true })).toBeNull();
+  });
+});
+
+describe('節慶互動訊息', () => {
+  it('只轉送格式正確的互動，並限制頻率', () => {
+    expect(parseFest({ t: 'fest', k: 'cal', i: 3, v: 5 })).toEqual({ k: 'cal', i: 3, v: 5 });
+    expect(parseFest({ t: 'fest', k: '<b>', i: 0, v: 0 })).toBeNull();
+    expect(parseFest({ t: 'fest', k: 'cal', i: -1, v: 0 })).toBeNull();
+    expect(parseFest({ t: 'fest', k: 'cal', i: 1, v: 1.5 })).toBeNull();
+    const gate = {};
+    expect(JSON.parse(pixelFrame({ t: 'fest', k: 'pop', i: 1, v: 0, n: 'X' }, 'Anna', 1000, gate))).toEqual({ t: 'fest', n: 'Anna', k: 'pop', i: 1, v: 0 });
+    expect(pixelFrame({ t: 'fest', k: 'pop', i: 1, v: 0 }, 'Anna', 1050, gate)).toBe('');
+    expect(pixelFrame({ t: 'fest', k: 'pop', i: 1, v: 0 }, 'Anna', 1200, gate)).not.toBe('');
   });
 });

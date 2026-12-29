@@ -3,7 +3,7 @@ import { env } from 'cloudflare:workers';
 import { reset, runInDurableObject, SELF } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_CUSTOMER_NAMES, emptyDatabase } from '../../backend/schema.mjs';
-import { pixelOfficeMergeStreak, pixelOfficeBusyMeetingNow, pixelOfficeCalendarEventState, pixelOfficeMeetingRoomOf, pixelOfficeOfflineStatus, pixelOfficeStaffStatus, pixelOfficeIsWorkday, setPixelAllWorkUntil } from '../src/database-coordinator';
+import { plazaSceneAt, pixelOfficeMergeStreak, pixelOfficeBusyMeetingNow, pixelOfficeCalendarEventState, pixelOfficeMeetingRoomOf, pixelOfficeOfflineStatus, pixelOfficeStaffStatus, pixelOfficeIsWorkday, setPixelAllWorkUntil } from '../src/database-coordinator';
 import { pruneIdempotency } from '../src/model';
 import type { DatabaseCoordinator } from '../src/database-coordinator';
 import { hasRowCapability, matchesCustomerEditRule, normalizeDepartmentName, normalizeSettingsDepartments } from '../src/model';
@@ -6292,22 +6292,42 @@ describe('全員上班', () => {
   });
 });
 
-describe('聖誕節場景開關', () => {
-  it('is on by default, only admins can switch it, and every state poll carries it', async () => {
-    const read = (since = 0) => api({ action: 'pixelOfficeState', since }) as Promise<{ xmas?: boolean; version?: number }>;
+describe('元宇宙場景切換', () => {
+  type State = { scene?: string; sceneMode?: string; xmas?: boolean; version?: number };
+  const read = (since = 0) => api({ action: 'pixelOfficeState', since }) as Promise<State>;
+  it('follows the calendar until an admin picks a scene, and every state poll carries it', async () => {
     const before = await read();
-    expect(before.xmas).toBe(true);
+    expect(before.sceneMode).toBe('auto');
+    expect(before.scene).toBe(plazaSceneAt('auto', Date.now()));
     const admin = await login();
-    expect(await api({ action: 'pixelOfficeXmas', on: false }, admin)).toMatchObject({ ok: true, on: false });
+    expect(await api({ action: 'pixelOfficeScene', mode: 'nye' }, admin)).toMatchObject({ ok: true, scene: 'nye' });
     const after = await read(before.version);
-    expect(after.xmas).toBe(false);
-    expect((await read(after.version)).xmas).toBe(false);
+    expect(after).toMatchObject({ scene: 'nye', xmas: false });
+    expect(await read(after.version)).toMatchObject({ scene: 'nye' });
     const outsider = await seedSession('anna.hsu@emctaipei.com', 'Anna');
-    expect(await api({ action: 'pixelOfficeXmas', on: true }, outsider)).toMatchObject({ ok: false });
-    expect((await read()).xmas).toBe(false);
-    expect(await api({ action: 'pixelOfficeXmas' }, admin)).toMatchObject({ ok: false });
+    expect(await api({ action: 'pixelOfficeScene', mode: 'none' }, outsider)).toMatchObject({ ok: false });
+    expect(await api({ action: 'pixelOfficeScene', mode: 'party' }, admin)).toMatchObject({ ok: false });
+    // 舊版頁面的聖誕開關仍可用
     await api({ action: 'pixelOfficeXmas', on: true }, admin);
-    expect((await read()).xmas).toBe(true);
+    expect(await read()).toMatchObject({ scene: 'xmas', xmas: true });
+    expect(await api({ action: 'pixelOfficeXmas' }, admin)).toMatchObject({ ok: false });
+    await api({ action: 'pixelOfficeXmas', on: false }, admin);
+    expect(await read()).toMatchObject({ sceneMode: 'auto', xmas: false });
+  });
+  it('switches to the New Year scene from 12/30 to 1/8, Taipei time', () => {
+    const at = (iso: string) => plazaSceneAt('auto', Date.parse(iso + '+08:00'));
+    expect(at('2026-12-29T23:59:59')).toBe('none');
+    expect(at('2026-12-30T00:00:00')).toBe('nye');
+    expect(at('2027-01-08T23:59:59')).toBe('nye');
+    expect(at('2027-01-09T00:00:00')).toBe('none');
+    expect(plazaSceneAt('none', Date.parse('2027-01-01T00:00:00+08:00'))).toBe('none');
+  });
+  it('accepts party headwear and balloon seats only', async () => {
+    const machi = await login();
+    expect(await api({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { nhat: 'glasses', ride: 21 } }, machi)).toMatchObject({ ok: true, person: { nhat: 'glasses', ride: 21 } });
+    expect(await api({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { nhat: 'wig' } }, machi)).toMatchObject({ ok: false });
+    expect(await api({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { ride: 32 } }, machi)).toMatchObject({ ok: false });
+    await api({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { ride: -1 } }, machi);
   });
 });
 
