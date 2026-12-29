@@ -62,7 +62,8 @@
     .form-notice[hidden]{display:none}
     html[data-theme="dark"] .prompt.is-erp a.prompt-go{background:#fff;color:#14532d}
     .prompt.is-erp,html[data-theme="dark"] .prompt.is-erp{justify-content:center;width:fit-content;height:auto;padding:0;border:0;background:none;box-shadow:none}
-    .prompt.is-erp a.prompt-go{flex:0 0 auto;display:flex;align-items:center;justify-content:center;height:54px;padding:0 56px;border-radius:999px;background:#fff;color:var(--brand-deep);font-size:17px;text-decoration:none;box-shadow:0 14px 34px rgba(0,0,0,.28)}
+    .prompt.is-erp a.prompt-go{flex:0 0 auto;display:flex;align-items:center;justify-content:center;height:54px;padding:0 56px;border-radius:999px;background:#fff;color:var(--brand-deep);font-size:17px;text-decoration:none;box-shadow:none}
+    .hero:has(.prompt.is-erp) .new-project-tag{display:none}
     .form-notice a{margin-left:8px;color:inherit;font-weight:800;text-decoration:underline;white-space:nowrap}
     .form-notice{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;width:fit-content;max-width:720px;margin:12px auto 0;padding:9px 16px;border-radius:16px;background:#fff7e0;color:#5c3b00;font-size:14px;font-weight:600;line-height:1.5;text-align:center;box-shadow:0 8px 22px rgba(0,0,0,.16)}
     .form-notice b{padding:2px 10px;border-radius:999px;background:#8a5300;color:#fff;font-size:12.5px}

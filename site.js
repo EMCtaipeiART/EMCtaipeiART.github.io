@@ -1550,7 +1550,7 @@
     function syncFormClosed(){
       if(!formClosed())return false;
       const bar=$('prompt'),note=$('formNotice');
-      if(bar&&!bar.classList.contains('is-erp')){bar.classList.add('is-erp');bar.insertAdjacentHTML('beforeend',`<a class="erp-only prompt-go" href="${ERP_URL}" target="_blank" rel="noopener">開始填寫</a>`);if(note)note.hidden=true;if($('promptHint'))$('promptHint').hidden=true}
+      if(bar&&!bar.classList.contains('is-erp')){bar.classList.add('is-erp');bar.insertAdjacentHTML('beforeend',`<a class="erp-only prompt-go" href="${ERP_URL}" target="_blank" rel="noopener">前往填單</a>`);if(note)note.hidden=true;if($('promptHint'))$('promptHint').hidden=true}
       return true;
     }
     setTimeout(syncFormClosed,0);setInterval(syncFormClosed,30000);
