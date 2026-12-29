@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from '../character-studio/vendor/BufferGeometryUtils.js';
 import {festKit} from './fest-kit.js';
-import {DJ_TRACKS, DJ_MS} from './dj.js?v=1';
+import {DJ_TRACKS, DJ_STOP} from './dj.js?v=2';
 
 const C = {gold:0xffc733, amber:0xd98a1a, white:0xfbf7ff, ink:0x24203a, plum:0x4a2f7a, pink:0xff5fa8, cyan:0x43d3ff, red:0xe8455a, mint:0x4fe0a0, wood:0x8a5a34, woodDark:0x5d3a20, silver:0xc9cfe0};
 const PARTY = [C.gold, C.pink, C.cyan, C.white, C.mint, 0x9b6bff];
@@ -204,8 +204,8 @@ export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, out
       g.position.x += .2 * s; piece(g, djKit); const strip = lightMats.map((m, i) => { const b = new THREE.Mesh(new THREE.BoxGeometry(.4, .3, .03), m); b.position.set((i - 1) * .47, .44, .325); g.add(b); return b; });
       const glow = new THREE.Mesh(new THREE.CircleGeometry(2.6, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color:C.pink, transparent:true, opacity:0, depthWrite:false})); glow.position.set(-.3, .026, 1.9); glow.userData.noMask = true; g.add(glow);
       hitBox(g, 2.5, 1.7, .9); const o = {x:g.position.x, z:g.position.z, strip, glow, until:0, beat:0}; parties.push(o);
-      const id = act('dj', (v, who) => { djTrack = v % DJ_TRACKS.length; parties.forEach(q => { q.until = 0; }); o.until = performance.now() + (DJ_TRACKS[djTrack].ms || DJ_MS); o.beat = 0; music(djTrack, ox ? 4 : 5); if (who) label(o.x, 2.3, o.z, '🎧 ' + who + ' 播了〈' + DJ_TRACKS[djTrack].name + '〉'); });
-      pick(g, () => { play('dj', id, (djTrack + 1) % DJ_TRACKS.length); quote('🎧 現在播放〈' + DJ_TRACKS[djTrack].name + '〉，大家跳起來！再點一次換下一首'); }, 'DJ 台：播跳舞音樂');
+      const id = act('dj', (v, who) => { if (v === DJ_STOP) { parties.forEach(q => { q.until = 0; }); music(v, ox ? 4 : 5); if (who) label(o.x, 2.3, o.z, '🎧 ' + who + ' 關掉了音樂'); return; } djTrack = v % DJ_TRACKS.length; parties.forEach(q => { q.until = 0; }); o.until = performance.now() + DJ_TRACKS[djTrack].ms; o.beat = 0; music(djTrack, ox ? 4 : 5); if (who) label(o.x, 2.3, o.z, '🎧 ' + who + ' 播了〈' + DJ_TRACKS[djTrack].name + '〉'); });
+      pick(g, () => { const on = performance.now() < o.until; if (on && DJ_TRACKS.length < 2) { play('dj', id, DJ_STOP); quote('🎧 音樂先停，想跳再點一次'); return; } play('dj', id, (djTrack + 1) % DJ_TRACKS.length); quote('🎧 現在播放〈' + DJ_TRACKS[djTrack].name + '〉，大家跳起來！再點一次' + (DJ_TRACKS.length < 2 ? '關掉' : '換下一首')); }, 'DJ 台：播跳舞音樂');
     } else if (kind === 'tower') {
       piece(g, tableKit); const slots = [[], [], []]; [[3, .66], [2, 1], [1, 1.34]].forEach(([n, y], l) => { for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) slots[2 - l].push([(i - (n - 1) / 2) * .27, y, (j - (n - 1) / 2) * .27]); });
       for (const [gx, gy, gz] of slots.flat()) piece(g, glassKit, gx, gy, gz);
