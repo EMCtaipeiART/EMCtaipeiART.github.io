@@ -7,7 +7,7 @@
 <title>辦公室翻身記</title>
 <link rel="icon" href="items/s7.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Huninn&family=Noto+Sans+TC:wght@700;900&display=swap">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 <link rel="stylesheet" href="room.css?v=12">
 </head>
 <body>
@@ -23,6 +23,7 @@
   <div class="stagebar">
   <button id="bMenu" type="button" class="menu" aria-label="回到主選單"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.5 12 4l8.5 7.5M6 10v10h4.5v-5.5h3V20H18V10"/></svg><span>主選單</span></button>
   <button id="bOffice" class="menu" type="button">辦公桌</button>
+  <button id="bDaily" class="menu daily" type="button" aria-label="每日任務">每日<b>0/3</b></button>
   <div class="banner" id="banner" role="button" tabindex="0" title="看同仁闖關榜" aria-label="關卡進度，點開看同仁闖關榜">
     <b id="stageNo">第 1 關</b>
     <div class="track"><s id="stageBar"></s><span id="stageName"></span></div>
@@ -46,7 +47,7 @@
   <footer>
     <small id="myRank"></small>
     <small id="saveState"></small>
-    <div><b id="whoami">訪客</b><button id="bStart" type="button">開始遊戲</button></div>
+    <div><b id="whoami">訪客</b><button id="bHomeDaily" class="menu daily" type="button">每日任務<b>0/3</b></button><button id="bStart" type="button">開始遊戲</button></div>
   </footer>
 </dialog>
 <div id="toast" role="status" hidden></div>
@@ -55,7 +56,7 @@
   <div id="panelBody"></div>
 </dialog>
 <script src="../assets/game-gold.js?v=2"></script>
-<script type="module" src="game.js?v=13"></script>
+<script type="module" src="game.js?v=14"></script>
 <script src="../assets/play-log.js?v=1" data-game="merge"></script>
 </body>
 </html>

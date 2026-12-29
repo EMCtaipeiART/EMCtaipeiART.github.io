@@ -435,3 +435,22 @@ import {desktopOf,safeDesk,seatOf,padOf,extras,accents} from './desk-items.js';
   assert.equal(Object.keys(extras).length+accents.length+54+24,107);
   console.log('通過：桌面轉換、角色座位、桌墊、擺設上限');
 }
+
+import {dailyTasks, countDaily, atLeastDaily, claimDaily, nextDayIn} from './daily.js';
+{
+  const now = Date.parse('2026-12-29T23:59:00+08:00'), s = G.newGame(Math.random, now);
+  assert.equal(nextDayIn(now), 60000);
+  assert.equal(dailyTasks(s, now).list.length, 5);
+  countDaily(s, 'spend', 99, now); countDaily(s, 'order', 3, now);
+  assert.equal(dailyTasks(s, now).count, 1);
+  countDaily(s, 'spend', 4, now); assert.equal(dailyTasks(s, now).count, 2); assert.equal(claimDaily(s, now), 0);
+  assert(atLeastDaily(s, 'like', 3, now)); assert(!atLeastDaily(s, 'like', 2, now));
+  const kept = G.upgradeSave(JSON.parse(JSON.stringify(s)), Math.random, now);
+  assert(G.isValidSave(kept)); assert(dailyTasks(kept, now).ready);
+  s.energy = 90; s.energyAt = now;
+  assert.equal(claimDaily(s, now), 100); assert.equal(s.energy, 190); assert.equal(claimDaily(s, now), 0);
+  assert.equal(dailyTasks(s, now + 60000).count, 0); assert(!s.daily.got);   // 台北 0:00 換新
+  const fifth = [0, 1, 2].map(d => dailyTasks(s, now + d * 86400000).list[4].id);
+  assert.equal(new Set(fifth).size, 3);
+  console.log('通過：每日任務計數、任三個領獎、防重領與跨日');
+}

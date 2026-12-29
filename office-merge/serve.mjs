@@ -12,9 +12,10 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.json': 'application/json' };
 
 /* 假後端（重開就清空） */
-const ranks = { Anna: { done: 60, xp: 1700, level: 14, progress: 1 }, 余采馨: { done: 8, xp: 200, level: 4, progress: 0 } };
+const ranks = { Anna: { done: 60, xp: 1700, level: 14, progress: 1 }, 余采馨: { done: 8, xp: 200, level: 4, progress: 0 }, Noise: { done: 30, xp: 700, level: 6, progress: 2 } };
 const wallet = { pending: 3, balance: 40, claims: {}, bought: new Set() };
 const ticketBox = { count: 2, sent: [], used: new Set() };
+const visit = { visited: [], liked: [] };
 const cloudSave = { rev: 0, state: null };
 const metaDex = { d: [], n: [] };
 const gameWallet = { balance: 700, seen: {} };   // 假的遊戲幣錢包：預設有其他小遊戲賺的 700
@@ -53,6 +54,12 @@ function mock(p) {
       ticketBox.count--; ticketBox.used.add(p.useId);
     }
     return { ok: true, name: 'Machi', used: p.op === 'use', count: ticketBox.count, next: Date.now() + 6 * 86400000, sentTo: ticketBox.sent, minutes: 30 };
+  }
+  if (p.action === 'officeMergeVisit') {
+    if (p.to && !visit.visited.includes(p.to)) visit.visited.push(p.to);
+    if (p.op === 'like' && !visit.liked.includes(p.to)) visit.liked.push(p.to);
+    const room = p.op === 'status' ? null : { owner: p.to, theme: 0, show: 's1', display: [], earned: [true], title: 0, desktop: [], seat: 1, pad: 0, layout: [] };
+    return { ok: true, name: 'Machi', room, bonus: 0, ...visit, visitors: [], board: visit.liked.map(who => ({ who, count: 1 })) };
   }
   if (p.action === 'officeMergeEnergy') {
     let claimed = 0;
