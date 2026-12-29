@@ -1,25 +1,25 @@
 // 年貨大街大廳＋各遊戲的說明、開場、暫停、結算、排行。紅包雨在 logic.js／rain.js，羊羊疊疊樂在 sheep-logic.js／sheep.js，年獸來襲在 beast-logic.js／beast.js，搶紅包在 grab-logic.js／grab.js，年夜飯搶菜在 dish-logic.js／dish.js（兩款連線共用 room.js 和下面的房間流程），麻將消消樂在 tile-logic.js／tiles.js。山頂老夜市四款在 booths.js。
-import { GHOST, whoAmI, loadAtlas, faces, ghostFace } from './who.js?v=12';
-import { start, loadArt } from './rain.js?v=12';
-import { startSheep, loadSheep } from './sheep.js?v=12';
-import { startBeast, loadBeast } from './beast.js?v=12';
-import { startGrab, loadGrab } from './grab.js?v=12';
-import { startDish, loadDish } from './dish.js?v=12';
-import { startTiles, loadTiles } from './tiles.js?v=12';
-import { clockOf, daily, FINE, tilePoints, TILES, tileWord } from './tile-logic.js?v=12';
-import { dishWord, rankOf as rankDish } from './dish-logic.js?v=12';
-import { grabWord, rankOf, SEATS } from './grab-logic.js?v=12';
-import * as room from './room.js?v=12';
-import { beastWord } from './beast-logic.js?v=12';
-import { wordOf } from './sheep-logic.js?v=12';
-import { call, token, now, cloud, mine, ranked, placeOf, BOARDS } from './cloud.js?v=12';
-import { ASK } from './logic.js?v=12';
-import { play, unlock, toggle, isOn } from './sound.js?v=12';
-import { open as openStreet, nudge, folk } from './street.js?v=12';
-import { BOOTH } from './booths.js?v=12';
-import { startRich, loadRich, newsLine } from './rich.js?v=12';
-import { openWalk } from './walk.js?v=12';
-import { scene, warm, refresh, state } from './music.js?v=12';
+import { GHOST, whoAmI, loadAtlas, faces, ghostFace } from './who.js?v=13';
+import { start, loadArt } from './rain.js?v=13';
+import { startSheep, loadSheep } from './sheep.js?v=13';
+import { startBeast, loadBeast } from './beast.js?v=13';
+import { startGrab, loadGrab } from './grab.js?v=13';
+import { startDish, loadDish } from './dish.js?v=13';
+import { startTiles, loadTiles } from './tiles.js?v=13';
+import { clockOf, daily, FINE, tilePoints, TILES, tileWord } from './tile-logic.js?v=13';
+import { dishWord, rankOf as rankDish } from './dish-logic.js?v=13';
+import { grabWord, rankOf, SEATS } from './grab-logic.js?v=13';
+import * as room from './room.js?v=13';
+import { beastWord } from './beast-logic.js?v=13';
+import { wordOf } from './sheep-logic.js?v=13';
+import { call, token, now, cloud, mine, ranked, placeOf, BOARDS } from './cloud.js?v=13';
+import { ASK } from './logic.js?v=13';
+import { play, unlock, toggle, isOn } from './sound.js?v=13';
+import { open as openStreet, nudge, folk } from './street.js?v=13';
+import { BOOTH } from './booths.js?v=13';
+import { startRich, loadRich, newsLine } from './rich.js?v=13';
+import { openWalk } from './walk.js?v=13';
+import { scene, warm, refresh, state } from './music.js?v=13';
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), debug = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const me = whoAmI(), fmt = n => Number(n).toLocaleString('en-US'), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 let game = 'rain'; const guestBest = { rain: 0, sheep: 0, beast: 0, grab: 0, dish: 0, pin: 0, poke: 0, ring: 0, scoop: 0 }, NAMES = { rain: '紅包雨', sheep: '羊羊疊疊樂', beast: '年獸來襲', grab: '搶紅包', dish: '年夜飯搶菜', tile: '麻將消消樂', pin: '綿羊彈珠台', poke: '戳戳樂', ring: '套圈圈', scoop: '撈元寶', rich: '年貨大亨' };                         // 沒登入：只在這次開著的時候記得
@@ -320,7 +320,7 @@ function resultBooth(k, g, old) {
 /* ───── 年貨大亨：全公司同一張棋盤，不用倒數也沒有結算畫面 ───── */
 const richLogo = '<img class="head fair rich-logo" style="aspect-ratio:760/462" src="art/logo-rich.webp?v=1" alt="年貨大亨">', RI = n => `<img src="art/rich/${n}.webp?v=1" alt="">`;
 const richHow = `<ul class="how fair-how">
-  <li><span>${RI('gate')}</span><div>全公司<b>同一張棋盤</b>，隨時來玩<br>每天 <b>5 次</b>骰子，最多存 10 次</div></li>
+  <li><span>${RI('gate')}</span><div>全公司一起玩，每天 <b>5 次</b>骰子<br><b>滑動</b>看地圖，點頭像找同事</div></li>
   <li><span>${RI('s01')}${RI('s53')}</span><div>空店面可以<b>開店</b>、擴建<br>別人踩到要付你<b>過路費</b></div></li>
   <li><span>${RI('s42')}</span><div>別人的店能加價<b>頂讓</b><br>一人最多 4 間，兩天到期退本金</div></li>
   <li><span>${RI('red')}${RI('lot')}</span><div><b>紅包</b>能向首富討錢<br><b>籤詩</b>有好有壞</div></li>

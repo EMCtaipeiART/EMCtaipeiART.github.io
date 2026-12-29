@@ -1,8 +1,8 @@
 // 套圈圈的畫面：四層紅布架、會走的獎品、竹圈。像丟寶貝球：按住竹圈畫圈蓄旋轉，再往上甩，會往旋轉的方向彎。規則在 ring-logic.js。
-import { createRing, ROW, GOODS, SPIN, curve, twist } from './ring-logic.js?v=12';
-import { stage, loader, cover, mid, W } from './fair.js?v=12';
-import { play } from './sound.js?v=12';
-import { GOLD, WARM, COOL, rnd, TAU } from './fx.js?v=12';
+import { createRing, ROW, GOODS, SPIN, curve, twist } from './ring-logic.js?v=13';
+import { stage, loader, cover, mid, W } from './fair.js?v=13';
+import { play } from './sound.js?v=13';
+import { GOLD, WARM, COOL, rnd, TAU } from './fx.js?v=13';
 const ART = {}; export const loadRing = loader('ring', ['stall', ...Object.keys(GOODS)], ART);
 export function startRing(canvas, atlas, hooks, opt = {}) {
   const g = createRing(); let bg = null, aim = null, keyAim = null, falls = [], got = [], lift = 0, ready = 1, ph = 0, spinV = 0, keySpin = 0, trail = []; const TALL = { soda: 1.12, wine: 1.18, vase: 1, pine: 1.12, sheep: .92, tumbler: .95, cat: .95, ingot: .85, drum: .8, bomb: .95 };
