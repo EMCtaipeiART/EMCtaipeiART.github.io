@@ -1446,9 +1446,10 @@ html[data-hero-fest="nye"] .hero::after{display:block;inset:auto 0 0;height:2px;
 [data-fest="nye"] .hf-halo-left{left:-180px;top:110px}
 [data-fest="nye"] .hf-halo-right{right:-160px;bottom:-120px}
 [data-fest="nye"] .he-0{left:7%;top:42%;width:clamp(70px,9vw,130px);rotate:-6deg}
-[data-fest="nye"] .he-1{right:7%;top:40%;bottom:auto;width:clamp(75px,9.5vw,138px);rotate:12deg}
-[data-fest="nye"] .he-2{left:1%;top:auto;bottom:4%;width:clamp(50px,6.5vw,90px);rotate:-18deg;opacity:.8}
-[data-fest="nye"] .he-3{right:1%;top:auto;bottom:3%;width:clamp(48px,6vw,85px);rotate:14deg;opacity:.8}
+[data-fest="nye"] .he-1{right:7%;top:40%;bottom:auto;width:clamp(82px,10.5vw,152px);rotate:6deg}
+[data-fest="nye"] .he-2{left:1%;top:auto;bottom:4%;width:clamp(60px,7.5vw,104px);rotate:-18deg;opacity:1}
+[data-fest="nye"] .he-3{right:1%;top:auto;bottom:3%;width:clamp(58px,7vw,100px);rotate:14deg;opacity:1}
+[data-fest="nye"] .he img[src^="assets/festival/nye/"]{filter:drop-shadow(0 8px 10px rgba(8,4,30,.32))}
 [data-fest="nye"] .he-4{left:14%;right:auto;top:12%;bottom:auto;width:clamp(36px,4.5vw,62px)}
 [data-fest="nye"] .he-5{left:auto;right:14%;top:13%;bottom:auto;width:clamp(36px,4.5vw,60px)}
 .nye-midnight{position:absolute;top:28px;left:50%;transform:translateX(-50%);width:min(380px,82%);display:flex;flex-direction:column;align-items:center;color:#ffe9b3;text-align:center;text-shadow:0 2px 16px #120c3a}
@@ -1477,9 +1478,9 @@ html[data-hero-fest="nye"] .hero::after{display:block;inset:auto 0 0;height:2px;
 .nye-firework-1{right:-2%;top:32px;rotate:16deg}
 .nye-firework-2{left:3%;bottom:-64px;width:clamp(160px,20vw,280px);rotate:28deg}
 .nye-firework-3{right:-6%;bottom:6%;width:clamp(190px,24vw,330px);rotate:-12deg}
-.nye-burst{position:absolute;inset:0;background:url("assets/festival/nye-firework.svg") center/contain no-repeat;opacity:.9;transform:scale(.94)}
-.nye-firework-1 .nye-burst,.nye-firework-2 .nye-burst{filter:hue-rotate(325deg)}
-.nye-trail{position:absolute;left:50%;top:50%;width:2px;height:48%;transform-origin:bottom;background:linear-gradient(0deg,transparent,#ffe7a680,#fff4d1);opacity:0}
+.nye-firework{filter:drop-shadow(0 0 7px var(--fw,#ffd36b))}
+.nye-burst{position:absolute;inset:0;background:radial-gradient(circle,#fff 0 8%,var(--fw,#ffd36b) 34%);-webkit-mask:url("assets/festival/nye-firework.svg") center/contain no-repeat;mask:url("assets/festival/nye-firework.svg") center/contain no-repeat;transform:scale(.94)}
+.nye-trail{position:absolute;left:50%;top:50%;width:2px;height:48%;transform-origin:bottom;background:linear-gradient(0deg,transparent,var(--fw,#ffe7a6),#fff);opacity:0}
 .nye-confetti{position:absolute;inset:0}
 .nye-confetti i{position:absolute;left:var(--x);top:var(--y);width:5px;height:10px;background:linear-gradient(135deg,#fff7d8,#e4b15d 65%,#a46b35);transform:rotate(var(--turn));opacity:.8}
 .nye-confetti i:nth-child(3n){width:3px;height:3px;border-radius:50%;background:#fff0ba;box-shadow:0 0 9px #ffe5a6}
@@ -1512,7 +1513,7 @@ html[data-hero-fest="nye"] body.uni-collapse .hero{padding-top:26px}
   .nye-firework{width:180px}
   .nye-firework-0{left:-62px;top:-25px}
   .nye-firework-1{right:-70px;top:70px}
-  .nye-firework-2,.nye-firework-3,[data-fest="nye"] .he-2,[data-fest="nye"] .he-3,[data-fest="nye"] .he-4,[data-fest="nye"] .he-5,.nye-confetti i:nth-child(n+11){display:none}
+  .nye-firework:nth-child(n+3),[data-fest="nye"] .he-2,[data-fest="nye"] .he-3,[data-fest="nye"] .he-4,[data-fest="nye"] .he-5,.nye-confetti i:nth-child(n+11){display:none}
   [data-fest="nye"] .he-0{width:60px;left:-10px;top:15%}
   [data-fest="nye"] .he-1{width:62px;right:-10px;top:17%}
   [data-fest="nye"] .hf-halo{width:190px;height:190px}
