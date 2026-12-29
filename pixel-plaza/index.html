@@ -549,7 +549,8 @@ import * as THREE from 'three';
 import {mergeGeometries, mergeVertices} from '../character-studio/vendor/BufferGeometryUtils.js';
 import {makePet} from './pets3d.js?v=10';
 import {createXmas, santaSuit, xmasHead} from './xmas.js?v=9';
-import {createNye, nyeHead} from './nye.js?v=2';
+import {createDj} from './dj.js?v=1';
+import {createNye, nyeHead} from './nye.js?v=3';
 import {dressPet} from './xmas-pets.js?v=5';
 import {makePet as makeGenPet, hasPet as hasGenPet} from './pets3d-gen.js?v=19';   // 兩隻貓和兩隻狗都用生成版模型
 import {RoundedBoxGeometry} from '../character-studio/vendor/RoundedBoxGeometry.js';
@@ -1213,7 +1214,7 @@ async function buildOffice(){
   if (XMAS_ON) xmas = createXmas({scene, rects, blocked, chairSeats, U, FX4, floor4:[F4_X0, F4_X1, F4_Z0, F4_Z1], fridges, wallBoxes, outlineMat, HULL_LAYER, FLAT, themeHooks, dark:themeNow === 'dark', doors:DOORS, now:syncNow, people:() => Object.values(chars)});   // 聖誕碰撞要在 startGameplay 之前登記
   if (xmas) xmas.gingers.forEach((gb, i) => { const hit = new THREE.Mesh(new THREE.BoxGeometry(.8, 1.2, .8), new THREE.MeshBasicMaterial({transparent:true, opacity:0, depthWrite:false})); hit.position.y = .55; hit.userData.noMask = hit.userData.noShift = true; hit.userData.pickRoot = gb.g; gb.g.userData.pick = {kind:'ginger', i}; gb.g.add(hit); pickables.push(gb.g); });
   if (xmas) xmas.sleighs.forEach((sl, i) => { const hit = new THREE.Mesh(sl.deer ? new THREE.BoxGeometry(1.1, 2, 1.4) : new THREE.BoxGeometry(1.4, 1.7, 2.6), new THREE.MeshBasicMaterial({transparent:true, opacity:0, depthWrite:false})); hit.position.set(0, sl.deer ? 1 : .85, sl.deer ? 0 : -.2); hit.userData.noMask = hit.userData.noShift = true; hit.userData.pickRoot = sl.g; sl.g.userData.pick = {kind:'sleigh', i}; sl.g.add(hit); pickables.push(sl.g); });
-  if (NYE_ON) { nye = createNye({scene, rects, U, FX4, floor4:[F4_X0, F4_X1, F4_Z0, F4_Z1], fridges, wallBoxes, outlineMat, HULL_LAYER, FLAT, now:syncNow, people:() => Object.values(chars), camera, claims, multiverse, floorTiles, hemiLight, sun, embed:/[?&]embed=1/.test(location.search), hop:hopChar, share:festShare, label:floatNear,
+  if (NYE_ON) { nye = createNye({scene, rects, U, FX4, floor4:[F4_X0, F4_X1, F4_Z0, F4_Z1], fridges, wallBoxes, outlineMat, HULL_LAYER, FLAT, now:syncNow, people:() => Object.values(chars), camera, claims, multiverse, floorTiles, hemiLight, sun, embed:/[?&]embed=1/.test(location.search), hop:hopChar, share:festShare, label:floatNear, music:djPlay,
       quote:t => showQuote('', t),
       claim:(id, v) => { if (!activeToken() && !NYE_LOCAL) { showQuote('', '請先登入，才能一起點燈'); return false; } claims[id] = [v, syncNow()]; if (activeToken()) fnClaim(id, v); return true; },
       dance:(c, until) => { if (!canDance(c) || c.sitting || c.moving || (c !== player && c.remote)) return false; c.dancing = true; c.danceUntil = until; return true; }});
@@ -2669,8 +2670,9 @@ function emcBgm(url, opts) {
   const ctl = {
     start() { if (started || trying) return; trying = true; const x = A[cur]; try { x.currentTime = 0; } catch (e) {} let p; try { p = x.play(); } catch (e) { trying = false; return; } const ok = () => { trying = false; if (started) return; started = true; clearInterval(timer); timer = setInterval(tick, 100); ['pointerdown', 'mousedown', 'touchstart', 'click', 'keydown'].forEach(ev => removeEventListener(ev, once, true)); }; if (p && p.then) p.then(ok).catch(() => { trying = false; }); else ok(); },
     pause() { paused = true; A.forEach(a => a.pause()); },
-    resume() { if (!started) return; paused = false; fadeAt = performance.now(); apply(); A[cur].play().catch(() => {}); },
-    get vol() { return vol; }, get muted() { return muted; }, get on() { return started; }, get playing() { return started && !paused; }, get t() { return A[cur].currentTime; }, get d() { return A[cur].duration; }, get level() { return A.map(x => +x.volume.toFixed(2)); },
+    resume() { paused = false; if (!started) { ctl.start(); return; } fadeAt = performance.now(); apply(); A[cur].play().catch(() => {}); },
+    swap(u, dur) { if (u === url) return; url = u; o.dur = dur; const go = started && !paused; A.forEach(a => { a.pause(); a.src = u; a.load(); }); cur = 0; if (go) { fadeAt = performance.now(); apply(); A[0].play().catch(() => {}); } else if (!started) { trying = false; ctl.start(); } },   // 換一首（節慶場景各有自己的背景音樂）
+    get url() { return url; }, get vol() { return vol; }, get muted() { return muted; }, get on() { return started; }, get playing() { return started && !paused; }, get t() { return A[cur].currentTime; }, get d() { return A[cur].duration; }, get level() { return A.map(x => +x.volume.toFixed(2)); },
     setVol(v) { vol = Math.max(0, Math.min(1, v)); if (vol > 0) muted = false; save(); apply(); },
     setMuted(m) { muted = !!m; save(); apply(); }
   };
@@ -2688,7 +2690,11 @@ function bgmUI(ctl, css) {
   r.oninput = () => { ctl.setVol(r.value / 100); sync(); }; ['pointerdown', 'mousedown', 'touchstart'].forEach(ev => w.addEventListener(ev, e => e.stopPropagation()));
   const hint = document.createElement('span'); hint.textContent = '點一下開啟音樂'; hint.style.cssText = 'font-size:11px;color:#ffd24a;white-space:nowrap'; w.append(b, r, hint); document.body.appendChild(w); sync(); setInterval(() => { hint.style.display = ctl.on ? 'none' : 'inline'; }, 400); return w;
 }
-const metaBgm = emcBgm('bgm-steady.m4a', { vol: .28, dur: 166.7 }); const metaBgmUI = bgmUI(metaBgm, matchMedia('(pointer:coarse)').matches ? 'left:12px;bottom:200px;' : 'left:12px;bottom:12px;');
+const SCENE_BGM = {nye:['bgm-nye.m4a', 180]}, sceneBgm = () => SCENE_BGM[SCENE] || ['bgm-steady.m4a', 166.7];   // 節慶場景的背景音樂：[檔案, 秒數]
+const metaBgm = emcBgm(sceneBgm()[0], { vol: .28, dur: sceneBgm()[1] }); sceneReady.then(() => metaBgm.swap(...sceneBgm())); const metaBgmUI = bgmUI(metaBgm, matchMedia('(pointer:coarse)').matches ? 'left:12px;bottom:200px;' : 'left:12px;bottom:12px;');
+// DJ 台舞曲：同一層樓的人都聽得到（內嵌小視窗不播）；播放時背景音樂先停
+let djFloor = 5; const dj = createDj({bgm:metaBgm, heard:() => !expBusy && player && floorOf(player) === djFloor});
+function djPlay(n, floor){ if (/[?&]embed=1/.test(location.search)) return; djFloor = floor; dj.play(n); }
 const EXP_GAMES = {merge:{title:'辦公室翻身記', fade:'辦公室翻身記', url:'../office-merge/', note:'合成遊戲・同仁闖關榜'}, heads:{title:'頭頭是道', fade:'頭頭是道', url:'../heads/', note:'大頭連連消・轉蛋收集同事'}, toss:{title:'辦公室丟鼠大賽', fade:'辦公室丟鼠大賽', url:'../mouse-toss/', note:'丟滑鼠單挑・對電腦'}, exp:{title:'設計部遠征隊', fade:'倉庫', url:'../expedition/'}, deadline:{title:'截稿倒數 2', fade:'截稿倒數', url:'../deadline/'}, hoops:{title:'廢紙投籃 3D', fade:'廢紙投籃', url:'../hoops3d/'}, duel:{title:'辦公室對決', fade:'辦公室對決', url:'../duel/'}, fps:{title:'椅戰到底', fade:'椅戰到底', url:'../fps/', note:'辦公椅槍戰・可多人合作'}, kart:{title:'辦公室賽車', fade:'辦公室賽車', url:'../kart/'}};
 function expEnter(kind){
   const gm = EXP_GAMES[kind] || EXP_GAMES.exp;
@@ -3024,7 +3030,7 @@ const bootChars = cloudReady.then(() => {
 Promise.all([buildOffice(), loadIcons(), bootChars])
   .then(async () => { for (const c of Object.values(chars)) if (SEATS[c.name]) sitDown(c); setLoad('讀取出勤狀態', .9); live.version = 0; await Promise.race([pollNow(), new Promise(r => setTimeout(r, 12000))]);   // 人物都建好後才（重新）完整讀一次：先前 WebSocket 等提早的讀取當時人物還沒建完，那次的狀態與位置沒人接，之後讀到「沒變」就一直不補，進站後才慢慢補上
     { let n = 0; const tot = walkLoads.length; walkLoads.forEach(pr => pr.then(() => setLoad('載入走路動畫', .9 + .1 * ++n / tot))); setLoad('載入走路動畫', .9); await Promise.race([Promise.all(walkLoads), new Promise(r => setTimeout(r, 10000))]); }   // 最多等 10 秒，網路太慢就先進站，沒載完的人物走路時先用彈跳搖擺
- settleChars(); startLiveSync(); CATS.forEach(c => c.init()); if (xmas) petSites.forEach(([x, z]) => xmas.flatten(x, z, 1.3)); showTitleCard(); window.__plaza = {wheelOpen: c => wheelOpen(c), updateWheel: () => updateWheel(), get player() { return player; }, remoteFromState, catAt:CATS[0].at, wanderStep, findPath, guestAt, guestGoFloor, updateElev, elevGo, floorOf, elevInteract, fridges, fridgeInteract, get xmas() { return xmas; }, rects, stationOf, deskCells, ICON, chars, camera, seats:chairSeats, blocked, toilets, pickables, applyStatus, floorMeshes, projectors, dropsNow, notesNow, poopsNow, claims, toggleProjector, syncFun}; });
+ settleChars(); startLiveSync(); CATS.forEach(c => c.init()); if (xmas) petSites.forEach(([x, z]) => xmas.flatten(x, z, 1.3)); showTitleCard(); window.__plaza = {wheelOpen: c => wheelOpen(c), updateWheel: () => updateWheel(), get player() { return player; }, remoteFromState, catAt:CATS[0].at, wanderStep, findPath, guestAt, guestGoFloor, updateElev, elevGo, floorOf, elevInteract, fridges, fridgeInteract, get xmas() { return xmas; }, rects, stationOf, deskCells, ICON, chars, camera, seats:chairSeats, blocked, toilets, pickables, applyStatus, floorMeshes, projectors, dj, metaBgm, dropsNow, notesNow, poopsNow, claims, toggleProjector, syncFun}; });
 
 const _cam = new THREE.Vector3(), _tilt = new THREE.Quaternion(), _z = new THREE.Vector3(0, 0, 1);
 const TILT = 0, STRETCH = 1 / Math.cos(Math.atan(8.4 / 9.4)), _e = new THREE.Euler(0, 0, 0, 'YXZ');   // 垂直站立：不再後傾（避免穿進桌子、牆），高度拉長 STRETCH 倍抵消俯視縮短

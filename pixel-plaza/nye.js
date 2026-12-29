@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from '../character-studio/vendor/BufferGeometryUtils.js';
 import {festKit} from './fest-kit.js';
+import {DJ_TRACKS, DJ_MS} from './dj.js?v=1';
 
 const C = {gold:0xffc733, amber:0xd98a1a, white:0xfbf7ff, ink:0x24203a, plum:0x4a2f7a, pink:0xff5fa8, cyan:0x43d3ff, red:0xe8455a, mint:0x4fe0a0, wood:0x8a5a34, woodDark:0x5d3a20, silver:0xc9cfe0};
 const PARTY = [C.gold, C.pink, C.cyan, C.white, C.mint, 0x9b6bff];
@@ -47,7 +48,7 @@ export function nyeHead(kind){
   return g;
 }
 
-export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, outlineMat, HULL_LAYER, FLAT, now, people, camera, claims, claim, quote, hop, dance, multiverse, floorTiles, hemiLight, sun, embed, share, label}){
+export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, outlineMat, HULL_LAYER, FLAT, now, people, camera, claims, claim, quote, hop, dance, multiverse, floorTiles, hemiLight, sun, embed, share, label, music}){
   const K = festKit({scene, outlineMat, HULL_LAYER, FLAT, U, seed:20270101}), {rnd, add, kit, scatter, piece, hitBox, loopOf, walker, pause} = K;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches, small = Math.min(innerWidth, innerHeight) <= 640 || matchMedia('(pointer: coarse)').matches;
   const picks = [], paper = K.confetti(small ? 160 : 320, PARTY), sky = K.fireworks(small ? 700 : 1600), bulbs = K.lights([C.gold, 0xfff2cf, C.gold, C.pink], 0x3a2a55);
@@ -154,6 +155,7 @@ export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, out
   { const n = small ? 500 : 1100, m = new THREE.InstancedMesh(new THREE.PlaneGeometry(.15, .08).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial(), n), col = new THREE.Color(), o = K.dummy; m.receiveShadow = !FLAT;
     for (let i = 0; i < n; i++) { const [q0, q1, r0, r1] = FLOORS[i % 2].in; o.position.set(q0 + rnd() * (q1 - q0), .02 + (i % 5) * .001, r0 + rnd() * (r1 - r0)); o.rotation.set(0, rnd() * 6.28, 0); o.scale.setScalar(.8 + rnd() * .6); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, col.set(PARTY[i % PARTY.length])); }
     m.computeBoundingSphere(); m.userData.noMask = true; add(m); }
+  let djTrack = -1;   // 兩個 DJ 台共用同一張歌單，點一次換下一首
   const POPS = [];
   for (const top of [355, 592, 828]) { const x = 399 * U, z = (top + 47) * U; POPS.push([x, 2.02, z]); putBunch(x, 2.02, z - .95, .55); }
   for (const f of fridges) { POPS.push([f.cx - .2, 1.92, f.cz - .08]); }
@@ -175,8 +177,8 @@ export function createNye({scene, rects, U, FX4, floor4, fridges, wallBoxes, out
       g.position.x += .2 * s; piece(g, djKit); const strip = lightMats.map((m, i) => { const b = new THREE.Mesh(new THREE.BoxGeometry(.4, .3, .03), m); b.position.set((i - 1) * .47, .44, .325); g.add(b); return b; });
       const glow = new THREE.Mesh(new THREE.CircleGeometry(2.6, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color:C.pink, transparent:true, opacity:0, depthWrite:false})); glow.position.set(-.3, .026, 1.9); glow.userData.noMask = true; g.add(glow);
       hitBox(g, 2.5, 1.7, .9); const o = {x:g.position.x, z:g.position.z, strip, glow, until:0, beat:0}; parties.push(o);
-      const id = act('dj', (v, who) => { o.until = performance.now() + 10000; o.beat = 0; if (who) label(o.x, 2.3, o.z, '🎧 ' + who + ' 放歌了'); });
-      pick(g, () => { play('dj', id); quote(['🎧 DJ 上線！旁邊的人一起跳起來', '🎶 這首歌叫做《死線在明天》', '🔊 音量開到最大，主管不在'][Math.floor(Math.random() * 3)]); }, 'DJ 台：一起跳舞');
+      const id = act('dj', (v, who) => { djTrack = v % DJ_TRACKS.length; parties.forEach(q => { q.until = 0; }); o.until = performance.now() + (DJ_TRACKS[djTrack].ms || DJ_MS); o.beat = 0; music(djTrack, ox ? 4 : 5); if (who) label(o.x, 2.3, o.z, '🎧 ' + who + ' 播了〈' + DJ_TRACKS[djTrack].name + '〉'); });
+      pick(g, () => { play('dj', id, (djTrack + 1) % DJ_TRACKS.length); quote('🎧 現在播放〈' + DJ_TRACKS[djTrack].name + '〉，大家跳起來！再點一次換下一首'); }, 'DJ 台：播跳舞音樂');
     } else if (kind === 'tower') {
       piece(g, tableKit); const slots = [[], [], []]; [[3, .66], [2, 1], [1, 1.34]].forEach(([n, y], l) => { for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) slots[2 - l].push([(i - (n - 1) / 2) * .27, y, (j - (n - 1) / 2) * .27]); });
       for (const [gx, gy, gz] of slots.flat()) piece(g, glassKit, gx, gy, gz);
