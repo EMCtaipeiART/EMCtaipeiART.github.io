@@ -1543,6 +1543,14 @@ html[data-hero-fest="nye"] body.uni-collapse .hero{padding-top:26px}
     @media(prefers-reduced-motion:no-preference){html[data-hero-fest="xmas"][data-hero-frame="1"] .member:hover .avatar-btn:not(.avatar-plus)::after{animation:xmasWiggle .7s ease}}
     @keyframes xmasWiggle{25%{transform:rotate(-7deg)}55%{transform:rotate(5deg)}80%{transform:rotate(-2deg)}}
 
+    /* 跨年頭像框：拉炮彩帶／派對帽彩紙／金色星星煙火／香檳酒杯氣球，依設計師順序輪流套 */
+    html[data-hero-fest="nye"][data-hero-frame="1"] .avatar-btn:not(.avatar-plus)::after{content:"";position:absolute;width:130%;height:130%;left:-13.8%;top:-17.3%;background:center/100% 100% no-repeat;pointer-events:none;z-index:4}
+    html[data-hero-fest="nye"][data-hero-frame="1"] .member:nth-child(4n+1) .avatar-btn:not(.avatar-plus)::after{background-image:url("assets/festival/nye-frame-1.webp")}
+    html[data-hero-fest="nye"][data-hero-frame="1"] .member:nth-child(4n+2) .avatar-btn:not(.avatar-plus)::after{background-image:url("assets/festival/nye-frame-2.webp")}
+    html[data-hero-fest="nye"][data-hero-frame="1"] .member:nth-child(4n+3) .avatar-btn:not(.avatar-plus)::after{background-image:url("assets/festival/nye-frame-3.webp")}
+    html[data-hero-fest="nye"][data-hero-frame="1"] .member:nth-child(4n+4) .avatar-btn:not(.avatar-plus)::after{background-image:url("assets/festival/nye-frame-4.webp")}
+    @media(prefers-reduced-motion:no-preference){html[data-hero-fest="nye"][data-hero-frame="1"] .member:hover .avatar-btn:not(.avatar-plus)::after{animation:xmasWiggle .7s ease}}
+
     /* 萬聖節頭像框：首頁頭像套上幽靈框（編輯背景可關）。框內圓圈對齊頭像圓，幽靈與星星在外側 */
     html[data-hero-fest="halloween"][data-hero-frame="1"] .avatar-btn:not(.avatar-plus)::after{content:"";position:absolute;width:130%;height:130%;left:-13.8%;top:-17.3%;background:url("assets/festival/halloween-avatar-frame.webp?v=3") center/100% 100% no-repeat;pointer-events:none;z-index:4}
 
