@@ -3690,9 +3690,9 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     if (patch.arrive === true && Date.now() >= NY_START && Date.now() < NY_FIRST_UNTIL && !this.pixelOfficeNyFirst()) {   // 元旦第一個進來的人：先到先得，只記一次
       this.ctx.storage.sql.exec('INSERT INTO pixel_office_settings(key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO NOTHING', 'nyFirst2027', name, Date.now());
     }
-    if ('ride' in patch) {   // 聖誕雪橇座位（0～3）與麋鹿（4～15）、跨年熱氣球（16～31）；-1＝下車
+    if ('ride' in patch) {   // 聖誕雪橇座位（0～3）與麋鹿（4～15）、跨年熱氣球（16～21）與飛行香檳（22～25）；-1＝下車
       const ride = Number(patch.ride);
-      if (!Number.isInteger(ride) || ride < -1 || ride > 31) throw new Error('座位不正確');
+      if (!Number.isInteger(ride) || ride < -1 || ride > 63) throw new Error('座位不正確');
       if (ride < 0) delete state.ride; else state.ride = ride;
     }
     if ('binge' in patch) {

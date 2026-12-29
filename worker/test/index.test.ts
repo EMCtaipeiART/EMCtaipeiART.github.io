@@ -6324,9 +6324,9 @@ describe('元宇宙場景切換', () => {
   });
   it('accepts party headwear and balloon seats only', async () => {
     const machi = await login();
-    expect(await api({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { nhat: 'glasses', ride: 21 } }, machi)).toMatchObject({ ok: true, person: { nhat: 'glasses', ride: 21 } });
+    expect(await api({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { nhat: 'glasses', ride: 25 } }, machi)).toMatchObject({ ok: true, person: { nhat: 'glasses', ride: 25 } });
     expect(await api({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { nhat: 'wig' } }, machi)).toMatchObject({ ok: false });
-    expect(await api({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { ride: 32 } }, machi)).toMatchObject({ ok: false });
+    expect(await api({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { ride: 64 } }, machi)).toMatchObject({ ok: false });
     await api({ action: 'pixelOfficeUpdate', name: 'Machi', patch: { ride: -1 } }, machi);
   });
 });
