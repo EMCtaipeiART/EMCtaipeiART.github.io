@@ -6464,6 +6464,22 @@ describe('年貨大街整點紅包雨', () => {
     expect(await api({ action: 'newyearRain', token })).toMatchObject({ ok: true, rows: [] });
   });
 
+  it('takes every player\'s damage off one shared beast', async () => {
+    expect(await api({ action: 'newyearBeast' })).toMatchObject({ ok: true, rows: [], beast: { left: 2_000_000, people: 0 }, due: 0 });
+    expect(await api({ action: 'newyearBeast', op: 'claim' })).toMatchObject({ ok: false, reason: 'TOKEN_EXPIRED' });
+    const token = await login();
+    const run = await api({ action: 'newyearBeast', op: 'start', token }) as { runId: string };
+    await runInDurableObject(env.DATABASE_COORDINATOR.getByName('primary'), async (_instance, state) => {
+      const all = await state.storage.list<Array<{ id: string; at: number; noon: boolean }>>({ prefix: 'newyearBeast:runs:' });
+      for (const [key, runs] of all) await state.storage.put(key, runs.map(r => ({ ...r, at: r.at - 62_000 })));
+      await state.storage.put('newyearBeast:board', { Anna: { best: 5000, combo: 9, lions: 1, plays: 1, lastAt: 1, lastRun: 'x', week: '', weekBest: 0, season: Date.now() >= Date.parse('2027-01-25T00:00:00+08:00') ? 'main' : 'trial', total: 5000, claimed: 0 } });
+    });
+    const body = { action: 'newyearBeast', op: 'save', runId: run.runId, score: 6000, combo: 40, lions: 2, token };
+    expect(await api(body)).toMatchObject({ ok: true, record: true, beast: { left: 1_989_000, people: 2, down: false }, gold: { awarded: 300 } });
+    expect(await api(body)).toMatchObject({ ok: true, beast: { left: 1_989_000 }, gold: { awarded: 0 } });
+    expect(await api({ action: 'newyearBeast', op: 'claim', token })).toMatchObject({ ok: false });
+  });
+
   it('keeps the sheep tower on its own board with its own run ids', async () => {
     expect(await api({ action: 'newyearSheep' })).toMatchObject({ ok: true, rows: [] });
     expect(await api({ action: 'newyearSheep', op: 'start' })).toMatchObject({ ok: false, reason: 'TOKEN_EXPIRED' });

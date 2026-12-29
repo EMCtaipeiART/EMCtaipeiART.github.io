@@ -36,9 +36,18 @@ function baa(p = 1) {
   [[820, 1], [1750, .6]].forEach(([q, v]) => { const b = ac.createBiquadFilter(), bg = ac.createGain(); b.type = 'bandpass'; b.frequency.value = q; b.Q.value = 4; bg.gain.value = v; o.connect(b); b.connect(bg); bg.connect(g); });
   g.connect(out); o.start(t); l.start(t); o.stop(t + d + .05); l.stop(t + d + .05);
 }
+// 年獸低吼：兩個走音的鋸齒波加低頻雜音
+function roar(d = .9, v = .3) {
+  const t = ac.currentTime, fl = ac.createBiquadFilter(), g = ac.createGain(); fl.type = 'lowpass'; fl.frequency.setValueAtTime(300, t); fl.frequency.linearRampToValueAtTime(1100, t + d * .35); fl.frequency.linearRampToValueAtTime(220, t + d);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .07); g.gain.exponentialRampToValueAtTime(.001, t + d); fl.connect(g); g.connect(out);
+  for (const f of [71, 95.5]) { const o = ac.createOscillator(), l = ac.createOscillator(), lg = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 1.3, t); o.frequency.exponentialRampToValueAtTime(f * .7, t + d); l.frequency.value = 27; lg.gain.value = 13; l.connect(lg); lg.connect(o.frequency); o.connect(fl); o.start(t); l.start(t); o.stop(t + d); l.stop(t + d); }
+  noise(d * .8, v * .5, 420, .03, .6);
+}
 export function play(k, n = 0) {
   if (!on) return; unlock(); if (!ac || ac.state === 'closed') return;
   ({
+    roar: () => roar(), growl: () => roar(.5, .17), whoosh: () => noise(.3, .28, 900, 0, .7), toss: () => { noise(.12, .1, 2200, 0, .8); pluck(hz(n % 11), .07, 0, .2); }, ready: () => { gong(.26); pluck(hz(7), .15, .1); pluck(hz(10), .15, .2, .8); },
+    pop: () => { for (let i = 0; i < 3; i++) noise(.05, .26, 1300 + Math.random() * 1800, i * .035, .8); }, boom: () => { drum(.75, 0, 120); noise(.3, .34, 500, 0, .5); noise(.12, .25, 2400, .03, .7); },
     baa: () => baa(n || 1), land: () => { drum(.34, 0, 170); noise(.09, .1, 600, 0, .7); }, wind: () => { noise(.9, .3, 700, 0, 1.4); noise(.7, .2, 1300, .15, 2); },
     red: () => { pluck(hz(n % 11), .17); noise(.05, .05, 4200); },
     gold: () => { [4, 7, 10].forEach((i, j) => pluck(hz(i), .16, j * .05, .7)); },
