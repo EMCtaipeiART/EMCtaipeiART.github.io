@@ -11,6 +11,7 @@
 | 位置 | 內容 |
 | --- | --- |
 | `pixel-plaza/index.html` | 整個 3D 版（HTML＋CSS＋一支 `<script type="module">`，three.js 從 `../character-studio/vendor/` 載入）。**所有功能都在這一個檔案**，改完要保持 `node --check` 通過 |
+| `pixel-plaza/selfie.js` | 自拍：取景、拍照、存檔分享，規格見 UI-SPEC §12 |
 | `pixel-plaza/xmas.js` | 聖誕節佈置（積雪、飄雪、聖誕樹、串燈等），規格見 UI-SPEC §7.5 |
 | `pixel-plaza/cny.js` | 過年佈置（羊年），規格見 UI-SPEC §7.7 |
 | `pixel-plaza/cyber.js` | 跨年場景外圍的賽博龐克城市（大樓、招牌、飛行車、全息投影） |
