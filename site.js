@@ -44,7 +44,7 @@
     const HERO_EMOJI={
       halloween:['jack-o-lantern','ghost','balloon-purple','bat','balloon-orange','sparkles'],
       xmas:['christmas_tree','snowman','wrapped_gift','bell','snowflake','star'],
-      nye:['party_popper','nye/champagne','nye/balloon-purple','nye/balloon-gold','star','sparkles'],
+      nye:['party_popper','bottle_with_popping_cork','balloon-purple','balloon-white','star','sparkles'],
       cny:['custom-lion','fireworks','firecracker','wrapped_gift','star','sparkles'],
       valentine:['red_heart','teddy_bear','love_letter','rose','sparkling_heart','sparkles'],
       duanwu:['custom-zongzi','dragon_face','herb','canoe','leafy_green','sparkles'],

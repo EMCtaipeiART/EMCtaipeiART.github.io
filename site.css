@@ -1446,10 +1446,9 @@ html[data-hero-fest="nye"] .hero::after{display:block;inset:auto 0 0;height:2px;
 [data-fest="nye"] .hf-halo-left{left:-180px;top:110px}
 [data-fest="nye"] .hf-halo-right{right:-160px;bottom:-120px}
 [data-fest="nye"] .he-0{left:7%;top:42%;width:clamp(70px,9vw,130px);rotate:-6deg}
-[data-fest="nye"] .he-1{right:7%;top:40%;bottom:auto;width:clamp(82px,10.5vw,152px);rotate:6deg}
-[data-fest="nye"] .he-2{left:1%;top:auto;bottom:4%;width:clamp(60px,7.5vw,104px);rotate:-18deg;opacity:1}
-[data-fest="nye"] .he-3{right:1%;top:auto;bottom:3%;width:clamp(58px,7vw,100px);rotate:14deg;opacity:1}
-[data-fest="nye"] .he img[src^="assets/festival/nye/"]{filter:drop-shadow(0 8px 10px rgba(8,4,30,.32))}
+[data-fest="nye"] .he-1{right:7%;top:40%;bottom:auto;width:clamp(75px,9.5vw,138px);rotate:12deg}
+[data-fest="nye"] .he-2{left:1%;top:auto;bottom:4%;width:clamp(50px,6.5vw,90px);rotate:-18deg;opacity:.8}
+[data-fest="nye"] .he-3{right:1%;top:auto;bottom:3%;width:clamp(48px,6vw,85px);rotate:14deg;opacity:.8}
 [data-fest="nye"] .he-4{left:14%;right:auto;top:12%;bottom:auto;width:clamp(36px,4.5vw,62px)}
 [data-fest="nye"] .he-5{left:auto;right:14%;top:13%;bottom:auto;width:clamp(36px,4.5vw,60px)}
 .nye-midnight{position:absolute;top:28px;left:50%;transform:translateX(-50%);width:min(380px,82%);display:flex;flex-direction:column;align-items:center;color:#ffe9b3;text-align:center;text-shadow:0 2px 16px #120c3a}
