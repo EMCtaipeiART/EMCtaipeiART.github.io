@@ -1,21 +1,22 @@
 // 年貨大街大廳＋各遊戲的說明、開場、暫停、結算、排行。紅包雨在 logic.js／rain.js，羊羊疊疊樂在 sheep-logic.js／sheep.js，年獸來襲在 beast-logic.js／beast.js，搶紅包在 grab-logic.js／grab.js，年夜飯搶菜在 dish-logic.js／dish.js（兩款連線共用 room.js 和下面的房間流程），麻將消消樂在 tile-logic.js／tiles.js。
-import { GHOST, whoAmI, loadAtlas, portrait, faces, ghostFace } from './who.js?v=9';
-import { start, loadArt } from './rain.js?v=9';
-import { startSheep, loadSheep } from './sheep.js?v=9';
-import { startBeast, loadBeast } from './beast.js?v=9';
-import { startGrab, loadGrab } from './grab.js?v=9';
-import { startDish, loadDish } from './dish.js?v=9';
-import { startTiles, loadTiles } from './tiles.js?v=9';
-import { clockOf, daily, FINE, tilePoints, TILES, tileWord } from './tile-logic.js?v=9';
-import { dishWord, rankOf as rankDish } from './dish-logic.js?v=9';
-import { grabWord, rankOf, SEATS } from './grab-logic.js?v=9';
-import * as room from './room.js?v=9';
-import { beastWord } from './beast-logic.js?v=9';
-import { wordOf } from './sheep-logic.js?v=9';
-import { call, token, now, cloud, mine, ranked, placeOf, BOARDS } from './cloud.js?v=9';
-import { ASK } from './logic.js?v=9';
-import { play, unlock, toggle, isOn } from './sound.js?v=9';
-import { scene, warm, refresh, state } from './music.js?v=9';
+import { GHOST, whoAmI, loadAtlas, portrait, faces, ghostFace } from './who.js?v=10';
+import { start, loadArt } from './rain.js?v=10';
+import { startSheep, loadSheep } from './sheep.js?v=10';
+import { startBeast, loadBeast } from './beast.js?v=10';
+import { startGrab, loadGrab } from './grab.js?v=10';
+import { startDish, loadDish } from './dish.js?v=10';
+import { startTiles, loadTiles } from './tiles.js?v=10';
+import { clockOf, daily, FINE, tilePoints, TILES, tileWord } from './tile-logic.js?v=10';
+import { dishWord, rankOf as rankDish } from './dish-logic.js?v=10';
+import { grabWord, rankOf, SEATS } from './grab-logic.js?v=10';
+import * as room from './room.js?v=10';
+import { beastWord } from './beast-logic.js?v=10';
+import { wordOf } from './sheep-logic.js?v=10';
+import { call, token, now, cloud, mine, ranked, placeOf, BOARDS } from './cloud.js?v=10';
+import { ASK } from './logic.js?v=10';
+import { play, unlock, toggle, isOn } from './sound.js?v=10';
+import { open as openStreet, nudge, folk } from './street.js?v=10';
+import { scene, warm, refresh, state } from './music.js?v=10';
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), debug = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const me = whoAmI(), fmt = n => Number(n).toLocaleString('en-US'), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 let game = 'rain'; const guestBest = { rain: 0, sheep: 0, beast: 0, grab: 0, dish: 0 }, NAMES = { rain: '紅包雨', sheep: '羊羊疊疊樂', beast: '年獸來襲', grab: '搶紅包', dish: '年夜飯搶菜', tile: '麻將消消樂' };                         // 沒登入：只在這次開著的時候記得
@@ -199,7 +200,7 @@ async function enter(open, way) {
   show(`<h2>${party().name}</h2><p class="best word">連線中…</p><button class="btn gold" data-act="leave"><span>取消</span></button>`);
   const r = await open(); if (!r) return; joining = false;
   if (r.error) { partyIntro(); toast(r.error); return; }
-  link = room.open(r); seatsNow = r.host ? [{ id: 0, name: me, here: true }] : []; wantStart = r.host && link.public ? performance.now() + 15000 : 0; roomWire(); if (!r.host) link.send({ t: 'hi', n: me }); roomView();
+  link = room.open(r); seatsNow = r.host ? [{ id: 0, name: me, here: true }] : []; wantStart = r.host && link.public ? performance.now() + 15000 : 0; roomWire(); nudge(); if (!r.host) link.send({ t: 'hi', n: me }); roomView();
 }
 const roster = () => link?.host && link.send({ t: 'ros', s: seatsNow.map(s => [s.id, s.name, s.here ? 1 : 0]), left: wantStart ? Math.max(0, Math.ceil((wantStart - performance.now()) / 1000)) : -1 });
 function roomWire() {
@@ -372,13 +373,15 @@ $('snd').onclick = () => { unlock(); $('snd').classList.toggle('off', !toggle())
 let heard = null;
 function tune() {
   const inGame = !$('game').hidden && run, fresh = !!inGame && run !== heard; if (inGame) heard = run;
-  scene(inGame ? game : 'hall', inGame ? { fresh, stop: !!run.paused && !run.g.over, soft: !!run.g.over, hurry: !run.g.over && document.querySelector('.clock').classList.contains('hurry') } : {});
+  scene(inGame ? game : 'hall', inGame ? { fresh, stop: !!run.paused && !run.g.over, soft: !!run.g.over, hurry: !run.g.over && document.querySelector('.clock').classList.contains('hurry') } : {}); nudge();
 }
 const watch = new MutationObserver(tune); [$('hall'), $('shade'), $('game')].forEach(e => watch.observe(e, { attributes: true, attributeFilter: ['hidden'] })); watch.observe(document.querySelector('.clock'), { attributes: true, attributeFilter: ['class'] });
 /* 瀏覽器規定要碰過畫面才能出聲；iPhone 只認放開手指那一下，被電話打斷後也靠這裡恢復 */
 let touched = false; for (const t of ['pointerup', 'touchend', 'keydown']) addEventListener(t, () => { unlock(); if (!touched) { touched = true; tune(); refresh(); } }, { capture: true, passive: true });
 for (const k of ['Rain', 'Sheep', 'Beast', 'Grab', 'Dish', 'Tile']) $('go' + k).addEventListener('click', () => warm(k.toLowerCase()));
-if (debug) window.BGM = state;
+/* 大街上的同事：回報自己在哪裡；在房間等人也算在那一攤 */
+openStreet(() => ({ at: !$('game').hidden || link ? game : 'hall', ...(link?.public && $('game').hidden ? { wait: true } : {}) }));
+if (debug) window.BGM = state, window.FOLK = folk;
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('keydown', e => { if (e.key === 'Escape') pause(); });
 
 call('rain', 'board').then(clock); call('sheep', 'board'); call('grab', 'board'); call('dish', 'board'); call('tile', 'board'); call('beast', 'board').then(beastSpot);

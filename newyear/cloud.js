@@ -10,11 +10,11 @@ export const token = () => {
 };
 export const cloud = { rain: null, sheep: null, beast: null, grab: null, dish: null, tile: null, pool: null, due: 0, me: '', skew: 0 };           // skew：手機時鐘和伺服器差多少，中午場以伺服器為準
 export const now = () => Date.now() + cloud.skew;
-const ACTION = { rain: 'newyearRain', sheep: 'newyearSheep', beast: 'newyearBeast', grab: 'newyearGrab', dish: 'newyearDish', tile: 'newyearTile' };
-export async function call(game, op, data = {}) {
+const ACTION = { rain: 'newyearRain', sheep: 'newyearSheep', beast: 'newyearBeast', grab: 'newyearGrab', dish: 'newyearDish', tile: 'newyearTile', street: 'newyearStreet' };
+export async function call(game, op, data = {}, last = false) {
   const c = new AbortController(), t = setTimeout(() => c.abort(), 12000), sent = Date.now();
   try {
-    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, cache: 'no-store', signal: c.signal, body: JSON.stringify({ action: ACTION[game], op, token: token(), ...data }) });
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, cache: 'no-store', keepalive: last, signal: c.signal, body: JSON.stringify({ action: ACTION[game], op, token: token(), ...data }) });
     const j = await r.json();
     if (j.now) cloud.skew = j.now - (sent + Date.now()) / 2;
     if (j.rows) { cloud[game] = j.rows; cloud.me = j.me || ''; }

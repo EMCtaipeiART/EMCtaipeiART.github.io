@@ -35,6 +35,7 @@ import { addMouseTossMatch, buyTossItem, equipTossItems, MOUSE_TOSS_KEY, mouseTo
 import { closeRain, isNoonRain, openRain, RAIN_BOARD_KEY, rainRows, rainRunsKey, type RainBoard, type RainRun } from './newyear-rain';
 import { type BeastBoard, beastDue } from './newyear-beast';
 import { NEWYEAR_GAMES, type NewyearBoard } from './newyear-games';
+import { streetBeat, type StreetSpot } from './newyear-street';
 import { importBoxKey, isSealed, openText, sealText } from './secure-box';
 import { assignCsvUrl, seedAssignments, type Assignment } from './assignments';
 import { NOTEBOOK_SEED_TABS, notebookCsvUrl, parseCsv, seedFromGrids, trimGrid, type NotebookField, type NotebookItem } from './notebook';
@@ -1671,6 +1672,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
   private writeTail: Promise<void> = Promise.resolve();
   private dataFileCache = new Map<string, { data: unknown; expiresAt: number }>();
   private headsLobbyMap = new Map<string, LobbyEntry>();
+  private newyearStreetMap = new Map<string, StreetSpot>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -7137,6 +7139,12 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       if (action === 'headsSave') return await this.headsSave(payload);
       if (action === 'headsChallenge') return await this.headsChallenge(payload);
       if (action === 'headsLobby') return await this.headsLobby(payload);
+      if (action === 'newyearStreet') {
+        const me = await this.minigameViewer(sessionToken(payload));
+        let hidden: string[] = [];
+        try { hidden = hiddenPeopleNames((await this.snapshot()).database); } catch { /* 讀不到就不隱藏 */ }
+        return { ok: true, action, now: Date.now(), ...streetBeat(this.newyearStreetMap, me, payload as unknown as Record<string, unknown>, hidden, Date.now()) } as ApiResult;
+      }
       if (Object.hasOwn(NEWYEAR_GAMES, action)) return await this.newyearGame(payload, action);
       if (action === 'mouseTossShop') return await this.mouseTossShop(payload);
       /* 辦公室丟鼠大賽戰績榜：所有人讀得到；只有登入帳號送得出戰績，名字取自登入身分。 */

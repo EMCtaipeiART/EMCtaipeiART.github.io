@@ -21,8 +21,20 @@ button,a{font:inherit;color:inherit;border:0;background:none;cursor:pointer;text
 .spot small{font:700 10px/1 "Noto Sans TC",sans-serif;padding:3px 6px;border-radius:9px;background:#3a070a99;color:#f3c983}
 .spot.open{background:linear-gradient(#d8343a,#8d0f16);box-shadow:inset 0 0 0 2px var(--gold),0 0 16px #ffc95ccc,0 4px 10px #0008;font-size:14px}.spot.open small{background:linear-gradient(#ffe39a,#dd9a35);color:#7a1511;font-weight:900;font-size:11px}
 .spot:active{transform:translate(-50%,50%) scale(.95)}
-.me{position:absolute;left:50%;bottom:24.5cqw;width:30cqw;transform:translateX(-50%);pointer-events:none;text-align:center}
-.me::before{content:"";position:absolute;left:18%;right:18%;bottom:20px;height:12px;border-radius:50%;background:#0a040e88;filter:blur(2px)}
+.spot em{display:none;font:900 11px/1 "Noto Sans TC",sans-serif;padding:3px 6px;border-radius:9px;background:linear-gradient(#b9f3b0,#4fae58);color:#0d3a17}.spot.busy small{display:none}.spot.busy em{display:block}
+/* 大街上的同事（street.js）：原點在地圖左下角，用 transform 移動 */
+#folk{position:absolute;inset:0;overflow:hidden;pointer-events:none;isolation:isolate}
+.pal{position:absolute;left:0;bottom:0;width:0;height:0;opacity:0;transition:opacity .45s}.pal.on{opacity:1}
+.pal::before{content:"";position:absolute;left:calc(var(--w) * -.25);bottom:calc(var(--w) * -.03);width:calc(var(--w) * .5);height:calc(var(--w) * .12);border-radius:50%;background:#0a040e80}
+.pal canvas{position:absolute;left:calc(var(--w) * -.5);bottom:calc(var(--w) * -.03);width:var(--w);height:var(--w);transform-origin:50% 96%;animation:idle 2.6s var(--d) ease-in-out infinite}
+.pal.walk canvas{animation:hop .42s ease-in-out infinite}
+.pal b{position:absolute;left:0;bottom:calc(var(--w) * .97);transform:translateX(-50%);padding:1px 5px;border-radius:6px;background:#2a0a10cc;color:#ffe9b4;font:700 10px/1.35 "Noto Sans TC",sans-serif;white-space:nowrap}
+@keyframes hop{50%{transform:translateY(-7%) scale(.985,1.015)}}
+#online{position:absolute;right:3cqw;bottom:25.5cqw;padding:3px 9px 3px 20px;border-radius:99px;background:#2a0a10cc;color:#ffe9b4;font:700 12px/1.5 "Noto Sans TC",sans-serif;pointer-events:none}
+#online small{display:block;margin-left:-12px;font-size:10px;color:#f3c983}
+#online::before{content:"";position:absolute;left:8px;top:8.5px;width:7px;height:7px;border-radius:50%;background:#7be57c;box-shadow:0 0 6px #7be57c}
+.me{position:absolute;left:50%;bottom:27.5cqw;width:15cqw;transform:translateX(-50%);pointer-events:none;text-align:center}
+.me::before{content:"";position:absolute;left:18%;right:18%;bottom:19px;height:8px;border-radius:50%;background:#0a040e88;filter:blur(2px)}
 .me img{position:relative;width:100%;display:block;animation:idle 2.6s ease-in-out infinite;transform-origin:50% 96%}
 .me span{position:relative;display:inline-block;margin-top:-4px;padding:2px 10px;border-radius:9px;background:#2a0a10cc;color:#ffe9b4;font:700 12px/1.4 "Noto Sans TC",sans-serif}
 @keyframes idle{50%{transform:scale(1.015,.985)}}
@@ -125,4 +137,4 @@ button,a{font:inherit;color:inherit;border:0;background:none;cursor:pointer;text
 @container (max-width:350px){.spot{font-size:11px;padding:4px 8px}.spot small{font-size:9px;padding:2px 4px}.cap{font-size:16px}.panel .btn{font-size:17px}}
 @container (max-height:640px){.panel>.head{width:58%;margin-top:-62px}.how{gap:5px}.word{margin-top:12px;font-size:15px}
 .total{font-size:44px}}
-@media(prefers-reduced-motion:reduce){.me img,#goRain::after{animation:none}}
+@media(prefers-reduced-motion:reduce){.me img,.pal canvas,#goRain::after{animation:none}}
