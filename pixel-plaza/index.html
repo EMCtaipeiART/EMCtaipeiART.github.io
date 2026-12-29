@@ -502,7 +502,7 @@ button,summary,select,label[for],input[type=file],.cui-story,.mplay,.cp-story .t
   .hp-info{min-width:0;overflow:hidden}
   .hp-name,.hp-st{max-width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
-</style><link rel="stylesheet" href="gameui.css?v=20261211v"></head><body>
+</style><link rel="stylesheet" href="gameui.css?v=20261229"></head><body>
 <script>if(/[?&]embed=1/.test(location.search))document.documentElement.classList.add('embed')</script>
 <div id="title">
   <div class="t-inner">
@@ -543,7 +543,7 @@ button,summary,select,label[for],input[type=file],.cui-story,.mplay,.cp-story .t
 <div id="profPanel" hidden></div>
 <div id="rankPanel" hidden><div class="px-head"><span>排行榜・稱號</span><button class="px-x" type="button">✕</button></div><div class="rk-tabs" id="rankTabs"></div><div id="rankBody"></div></div>
 <div id="helpPanel" hidden><div class="px-head"><span>❓ 操作說明</span><button class="px-x" type="button">✕</button></div>
-  <div class="help-list"><div>🕹️ WASD／方向鍵移動，按住 Shift 加速跑步，按 F 跳舞（部分人物），按 P 自拍，點椅子／馬桶等物件會走過去（手機可點地面走過去，或用左下搖桿）</div><div>🎥 在空地按住滑鼠左鍵或右鍵拖曳（或 Q／E）旋轉視角，R 回正</div><div>🪑 點椅子或馬桶，人物會走過去坐下；要起身直接走動</div><div>🎮 點自己的人物或按「角色頁面」：狀態、心情、想說的話、音樂、限時動態（管理者另有全員上下班與班長工具）</div><div>✨ 撿地上的道具、沖馬桶、點投影機，圖鑑會記錄你的發現，每 5 個升一級</div><div>📡 角色依「凱曜設計部」的即時出勤狀態行動（在座／加班／用餐／廁所／會議／下班…）</div></div></div>
+  <div class="help-list"><div>🕹️ WASD／方向鍵移動，按住 Shift 加速跑步，按 F 跳舞（部分人物），按 P 自拍，點椅子／馬桶等物件會走過去（手機可點地面走過去，或用左下搖桿）</div><div>🎥 在空地按住滑鼠左鍵或右鍵拖曳（或 Q／E）旋轉視角，R 回正</div><div>🪑 點椅子或馬桶，人物會走過去坐下；要起身直接走動</div><div>🎮 點自己的人物或按「角色頁面」：狀態、心情、想說的話、自拍、音樂、限時動態（管理者另有全員上下班與班長工具）</div><div>✨ 撿地上的道具、沖馬桶、點投影機，圖鑑會記錄你的發現，每 5 個升一級</div><div>📡 角色依「凱曜設計部」的即時出勤狀態行動（在座／加班／用餐／廁所／會議／下班…）</div></div></div>
 <script type="module">
 import * as THREE from 'three';
 import {mergeGeometries, mergeVertices} from '../character-studio/vendor/BufferGeometryUtils.js';
@@ -552,7 +552,7 @@ import {createXmas, santaSuit, xmasHead} from './xmas.js?v=9';
 import {createDj, DJ_STOP} from './dj.js?v=3';
 import {createNye, nyeHead} from './nye.js?v=10';
 import {createCny, cnyHead, caishenSuit} from './cny.js?v=3';
-import {createSelfie} from './selfie.js?v=1';
+import {createSelfie} from './selfie.js?v=2';
 import {dressPet} from './xmas-pets.js?v=6';
 import {makePet as makeGenPet, hasPet as hasGenPet} from './pets3d-gen.js?v=19';   // 兩隻貓和兩隻狗都用生成版模型
 import {RoundedBoxGeometry} from '../character-studio/vendor/RoundedBoxGeometry.js';
@@ -3816,6 +3816,7 @@ function showTitleCard(){
 function updateTitleNet(){ const e = $('tNet'); if (e) e.textContent = live.ok ? '已連線到「凱曜設計部」伺服器，出勤狀態即時更新' : '目前離線：依時間規則模擬出勤狀態'; }
 // ---- 右上角按鈕的遊戲圖示（Codex 生成的精緻像素圖，pixel-plaza/icons/icon_<名稱>.png，128×128 透明底）；樣式規範見 UI-SPEC.md「按鈕」----
 const SVG_ICONS = {   // 24×24 單線條圖示：粗 1.8、圓端點，顏色吃 currentColor（由按鈕的 --ac 決定）
+  camera:'<path d="M4 8h3.5L9 5.5h6L16.5 8H20v11H4z"/><circle cx="12" cy="13" r="3.4"/>',
   role:'<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.6-3.8 3.4-6 7-6s6.4 2.2 7 6"/>',
   dex:'<path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H19v14H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19"/><path d="M9 8.5h6"/>',
   help:'<circle cx="12" cy="12" r="9"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.5-1.2 1-1.2 1.9"/><circle cx="12" cy="17" r=".7" fill="currentColor"/>',
@@ -3984,6 +3985,7 @@ function renderProf(){
       + '<button type="button" class="pf-dd' + (pfOpen === 'mood' ? ' open' : '') + '" data-open="mood"><small>心情</small><b>' + mdIcon(c.mood || '') + '<span>' + (c.mood ? MOOD_TXT[c.mood] : '無') + '</span><i></i></b></button></div>'
       + (pfOpen === 'st' ? chips('st', stIds, c.status) : pfOpen === 'mood' ? chips('mood', ['', ...Object.keys(MOOD)], c.mood || '') : '')
       + '<form class="pf-sayf" id="pfForm"><input id="pfMsg" type="text" maxlength="60" placeholder="說點什麼…" autocomplete="off"><button type="submit" title="送出">➤</button></form>'
+      + '<button type="button" class="pf-selfie" id="pfSelfie">' + svgIcon('camera', 20) + '自拍</button>'
       + (adminHome ? '<div class="pf-row pf-admin"><button type="button" id="pfLv" title="測試：播放升級特效（全樓層同步）">升級特效（測試）</button></div>' : '') : '';
   $('profPanel').innerHTML = '<div class="pf-head"><button type="button" class="px-x pf-x" title="關閉">✕</button>' + (me ? '<button type="button" class="px-x pf-set" id="pfSet" title="角色設定（音樂、限時動態…）"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>' : '') + '<div class="cp-av fr' + lvFrame(lv) + '"><img alt="" src="' + (c.avatar || '') + '">' + FR_FX + '<b class="cp-lv">Lv.' + lv + '</b></div><div class="pf-main"><div class="pf-where">' + floorOf(c) + 'F · ' + esc(roomOf(c)) + '</div><div class="pf-name">' + esc(c.name) + ' ' + stChip(c, 18, 'cp-type') + '</div><div class="pf-title">' + esc(title) + '</div></div></div>'
     + '<div class="pf-tiles">' + tile(row ? row.total : '–', '撿拾次數') + tile(row ? row.dex + '/' + (DROP_IDS.length + NOTE_IDS.length) : '–', '圖鑑') + tile(streakN + ' 天', '連續上線') + '</div>'
@@ -4004,6 +4006,7 @@ function renderProf(){
     $('profPanel').querySelectorAll('.pf-dd').forEach(b => b.onclick = () => { pfOpen = pfOpen === b.dataset.open ? '' : b.dataset.open; profSig = ''; renderProf(); });
     $('profPanel').querySelectorAll('.pf-opt').forEach(b => b.onclick = () => { const v = b.dataset.v; profClose(); if (b.dataset.k === 'st') { if (v === 'present') setOwnAuto(); else setOwnStatus(v); } else setOwnMood(v); });   // 選完就收合
     q('#pfForm').onsubmit = e => { e.preventDefault(); const t = inp.value.trim(); profClose(); setOwnMessage(t); };   // 送出後收合
+    q('#pfSelfie').onclick = () => { profClose(); selfie.open(); };
     q('#pfSet').onclick = () => { profClose(); radialOpen(); };
     if (q('#pfLv')) q('#pfLv').onclick = () => { levelUpFx(c); lvBroadcast(myLv(), true); };
   }
