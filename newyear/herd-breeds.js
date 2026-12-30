@@ -68,8 +68,8 @@ export const inSeason = (k, ms) => { const q = BREEDS[k]; return q.term >= 0 ? t
 const spans = new Map();
 export function season(k, ms) { const d = dayAt(ms), id = k + d; if (spans.has(id)) return spans.get(id); if (spans.size > 200) spans.clear(); const at = v => inSeason(k, v * DAY - AHEAD + 3600000), on = at(d); let a = d; if (on) while (at(a - 1)) a--; else while (!at(a)) a++; let b = a; while (at(b + 1)) b++; const o = { on, a, b }; spans.set(id, o); return o; }
 export const dateOf = d => { const v = new Date(d * DAY); return `${v.getUTCMonth() + 1}/${v.getUTCDate()}`; };
-/** 同一種養越多星級越高：1、3、6、10、15 隻是一到五星，每一星能力多 1.5% */
-export const STARS = [1, 3, 6, 10, 15], starOf = n => STARS.filter(v => n >= v).length, statsOf = (k, n = 1) => BREEDS[k].stats.map(v => Math.round(v * (1 + .015 * Math.max(0, starOf(n) - 1))));
+/** 同一種養越多星級越高：1、3、6、10、15、25、40、60、90、130 隻是一到十星。前五星每星能力多 1.5%，之後每星多 1%，滿星多 11%，不超過屬性相剋（EDGE） */
+export const STARS = [1, 3, 6, 10, 15, 25, 40, 60, 90, 130], plus = s => .015 * Math.min(4, Math.max(0, s - 1)) + .01 * Math.max(0, s - 5), starOf = n => STARS.filter(v => n >= v).length, statsOf = (k, n = 1) => BREEDS[k].stats.map(v => Math.round(v * (1 + plus(starOf(n)))));
 /** 羊群記成一串字，一個字一隻 */
 const mark = k => { const i = KINDS.indexOf(k); return i < 36 ? i.toString(36) : String.fromCharCode(256 + i); }, kindAt = c => KINDS[c >= '\u0100' ? c.charCodeAt(0) - 256 : parseInt(c, 36)];   // 前 36 種和以前的記法一樣
 export const packed = l => l.map(mark).join(''), unpack = s => [...(s || '')].map(kindAt).filter(Boolean);

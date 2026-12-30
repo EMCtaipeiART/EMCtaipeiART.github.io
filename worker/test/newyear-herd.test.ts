@@ -63,7 +63,7 @@ describe('年貨大街：走春牧羊', () => {
     const p = herdNew(T0), at = (n: number) => cargo(Math.floor(START.x / YARD) + n, Math.floor(START.y / YARD), slotAt(T0)), b = at(0)!; let far = null as ReturnType<typeof cargo>; for (let n = 4; !far; n++) far = at(n);
     expect(herdSync(p, '甲', { seq: 1, walk: 0, x: p.x, y: p.y, acts: [{ k: 'send', id: far.id, t: { white: 3 } }] }, {}, T0 + 1000).error).toBe('貨物太遠了'); p.x = Math.round(b.x); p.y = Math.round(b.y);
     expect(herdSync(p, '甲', { seq: 2, walk: 0, x: p.x, y: p.y, acts: [{ k: 'send', id: b.id, t: { white: 3 } }, { k: 'claim', id: b.id }] }, {}, T0 + 2000)).toMatchObject({ error: '羊還在路上', gold: [] });
-    const q = { seq: 3, walk: 0, x: p.x, y: p.y, acts: [{ k: 'claim', id: b.id }] }; expect(herdSync(p, '甲', q, {}, T0 + 3000 + FIRST_TRIP).gold).toEqual([[b.id, 30]]); expect(herdSync(p, '甲', q, {}, T0 + 4000 + FIRST_TRIP).gold).toEqual([]);
+    const q = { seq: 3, walk: 0, x: p.x, y: p.y, acts: [{ k: 'claim', id: b.id }] }; expect(herdSync(p, '甲', q, {}, T0 + 3000 + FIRST_TRIP).gold).toEqual([[b.id, 50]]); expect(herdSync(p, '甲', q, {}, T0 + 4000 + FIRST_TRIP).gold).toEqual([]);
   });
   it('新的羊：地方、節氣、生肖存得進同事名單，也打得到招呼', () => {
     const a = herdNew(T0), b = herdNew(T0), folk: HerdFolk = {}; b.sheep = Object.fromEntries((KINDS as string[]).map((k, i) => [k, i + 1])); b.out = { t18: 2, z12: 1, panda: 1 }; herdMark(folk, '乙', b, T0); herdMark(folk, '甲', a, T0); const f = JSON.parse(JSON.stringify(folk['乙']));
