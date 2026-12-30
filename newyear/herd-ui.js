@@ -1,11 +1,11 @@
 // 走春牧羊的介面：花盆、籃子、羊圈、拔羊的演出。
-import * as R from './herd-rules.js?v=32';
-import { NEWS } from './herd-news.js?v=32';
+import * as R from './herd-rules.js?v=33';
+import { NEWS } from './herd-news.js?v=33';
 import { faceImg, GHOST, paint } from './who.js?v=20';
-import { act, greet, isle, post, purse, shop, st } from './herd-save.js?v=32';
-import { portrait, worn } from './herd-wear.js?v=32';
+import { act, greet, isle, post, purse, shop, st } from './herd-save.js?v=33';
+import { portrait, worn } from './herd-wear.js?v=33';
 import { now } from './cloud.js?v=20';
-import * as FOOT from './herd-walk.js?v=32';
+import * as FOOT from './herd-walk.js?v=33';
 import { play, unlock } from './sound.js?v=19';
 const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=12`, m = w => Math.ceil(w / R.METRE).toLocaleString();
 let view = null, wish = 0, whom = '', toss = '', inn = null, pal = null, asked = false, here = null, team = {}, open = '', slot = 0, was = '', hooks = {}, toastT = 0;
@@ -162,7 +162,7 @@ function stats(up) { const p = st.p, q = up && nextArea(), a = up && R.AREAS[isl
 export function home() {
   const e = $('home'), p = st.p, up = document.body.classList.contains('ready') && p; sheet(''); e.classList.add('on'); dispatchEvent(new Event('herdhome'));
   const pets = up ? [...new Set(R.flockOf(p))].slice(-3) : ['white']; while (pets.length < 2) pets.push('white');
-  e.innerHTML = `<div class="top"><a class="hb" href="../index.html" id="leave">離開</a>${up && !st.online ? '<span class="hb off">沒登入，只存在這台裝置</span>' : ''}</div><h1><img src="art/herd/logo.webp?v=1" alt="走春牧羊"></h1>
+  e.innerHTML = `<div class="top"><a class="hb" href="../index.html" id="leave">離開</a>${up && !st.online ? '<span class="hb off">沒登入，只存在這台裝置</span>' : ''}<button class="hb snd" data-h="sound" aria-label="聲音開關">${$('snd').innerHTML}</button></div><h1><img src="art/herd/logo.webp?v=1" alt="走春牧羊"></h1>
   <div class="scene">${pets.map((k, i) => `<img class="pet p${i}" src="${pic(k + (i === 1 ? 's' : 'f'))}" alt="">`).join('')}<canvas id="hero" width="480" height="480"></canvas></div>
   <button class="news" data-h="news"><b>公告</b><span>${NEWS[0].title}</span>${fresh() ? '<em>NEW</em>' : ''}</button>
   <div class="panel">${stats(up)}</div>
@@ -171,7 +171,7 @@ export function home() {
   <nav><button data-h="rules">玩法說明</button><button data-h="shop" ${up ? '' : 'disabled'}>商城</button><button data-h="me" ${up ? '' : 'disabled'}>我的資訊</button><button data-h="folk" ${up ? '' : 'disabled'}>其他同事</button></nav>${up && hooks.name === GHOST && window.playerGate ? '<button class="make" data-h="make">創建自己的人物</button>' : ''}`;
   if (face) hero(face); const close = () => e.classList.remove('on');
   const enter = then => { unlock(); play('go'); sheet(''); let seen = p.pulled > 0; try { seen ||= !!localStorage.getItem('herdRules'); localStorage.setItem('herdRules', '1'); } catch (x) {} const ok = () => { close(); then?.(); }; if (seen) ok(); else rules('開始走春', ok); }; e.querySelector('.go').onclick = () => enter();
-  e.onclick = v => { const h = v.target.closest('[data-h]')?.dataset.h; if (!h) { if (v.target.id === 'hero' && up) { play('tap'); who(ME); } else if (open && !v.target.closest('.go')) sheet(''); return; } play('tap'); if (h === 'rules') rules('回首頁'); else if (h === 'news') news(); else if (h === 'me') who(ME); else if (h === 'foot') enter(() => sheet('foot')); else if (h === 'make') window.playerGate.open(); else { if (h === 'shop') purse(); sheet(h); $('sheet').scrollTop = 0; } };
+  e.onclick = v => { const h = v.target.closest('[data-h]')?.dataset.h; if (!h) { if (v.target.id === 'hero' && up) { play('tap'); who(ME); } else if (open && !v.target.closest('.go')) sheet(''); return; } if (h === 'sound') return dispatchEvent(new Event('herdsound')); play('tap'); if (h === 'rules') rules('回首頁'); else if (h === 'news') news(); else if (h === 'me') who(ME); else if (h === 'foot') enter(() => sheet('foot')); else if (h === 'make') window.playerGate.open(); else { if (h === 'shop') purse(); sheet(h); $('sheet').scrollTop = 0; } };
   if (up && worn(p.wear).length) pets.forEach((k, i) => portrait(k, i === 1 ? 's' : 'f', p.wear).then(u => { const q = u && e.querySelector('.pet.p' + i); if (q) { q.src = u; q.classList.add('tall'); } }));
   if (up && fresh() && p.pulled > 0 && hooks.name !== GHOST) news();   // 玩過的人自動看一次；新的人先看玩法
   $('leave').onclick = v => { if (new URLSearchParams(location.search).has('embed') && parent !== window) { v.preventDefault(); parent.postMessage({ type: 'expeditionExit' }, location.origin); } };
@@ -327,7 +327,7 @@ export function start(h) {
   $('shop').onclick = () => { play('tap'); if (open === 'shop' || open === 'pick') return sheet(''); purse(); sheet('shop'); $('sheet').scrollTop = 0; };
   $('bag').onclick = () => { play('tap'); sheet(open === 'bag' ? '' : 'bag'); }; $('farm').onclick = () => { play('tap'); sheet(['farm', 'dex', 'breed'].includes(open) ? '' : 'farm'); };
   $('team').onclick = () => { play('tap'); sheet(open === 'team' ? '' : 'team'); }; $('ride').onclick = () => { if (!halt) return; play('tap'); if (!halt.lines.includes(line)) line = halt.lines[0]; for (const f of ['view', 'train']) new Image().src = pic(f); sheet('metro'); $('sheet').scrollTop = 0; $('sheet').querySelector('.me')?.scrollIntoView({ block: 'center' }); }; $('send').onclick = () => { if (!here) return; play('tap'); if (R.tripsOf(st.p).length >= R.teamsOf(st.p)) return say(`最多同時派 ${R.teamsOf(st.p)} 隊，等羊回來再派`); pickTeam(here); swap = false; sheet('send'); $('sheet').scrollTop = 0; };
-  $('hail').onclick = () => hail(pal); $('walk').hidden = !FOOT.can(); $('walk').onclick = () => { play('tap'); if (FOOT.real.on) { plain = false; sheet(''); return footed(true); } sheet(open === 'foot' ? '' : 'foot'); }; $('stroll').onclick = e => { const b = e.target.closest('button'); if (b) footDo(b); }; $('dim').onclick = () => night(false); $('tohome').onclick = () => { play('tap'); home(); }; $('take').onclick = take; $('bloom').onclick = reap; $('crop').onclick = gather3; $('cards').onclick = () => { play('tap'); sheet(open === 'cards' ? '' : 'cards'); $('sheet').scrollTop = 0; }; $('count').onclick = () => { play('tap'); sheet(open === 'isle' ? '' : 'isle'); };
+  $('hail').onclick = () => hail(pal); $('walk').hidden = !FOOT.can(); $('walk').onclick = () => { play('tap'); if (FOOT.real.on) { plain = false; sheet(''); return footed(true); } sheet(open === 'foot' ? '' : 'foot'); }; $('stroll').onclick = e => { const b = e.target.closest('button'); if (b) footDo(b); }; $('dim').onclick = () => night(false); $('snd').onclick = () => dispatchEvent(new Event('herdsound')); $('tohome').onclick = () => { play('tap'); home(); }; $('take').onclick = take; $('bloom').onclick = reap; $('crop').onclick = gather3; $('cards').onclick = () => { play('tap'); sheet(open === 'cards' ? '' : 'cards'); $('sheet').scrollTop = 0; }; $('count').onclick = () => { play('tap'); sheet(open === 'isle' ? '' : 'isle'); };
   $('help').onclick = () => { play('tap'); sheet(''); rules('繼續走春'); };
   $('sheet').addEventListener('pointerdown', () => { held = true; }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { setTimeout(() => { held = false; }, 60); });   // 按著的時候不更新
   $('sheet').addEventListener('click', () => { deep = true; }, true);

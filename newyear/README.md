@@ -41,9 +41,9 @@
 座標是地圖百分比（`ROAD`、`STAND`），**換 `map.webp` 要一起改**。後端 `newyearStreet`（`newyear-street.ts`）：大廳每 12 秒、遊戲中每 20 秒回報，50 秒沒回報就消失；只放記憶體不寫檔；名字只給登入的人，沒登入只有人數。
 
 ## 配樂
-`music.js`＋`music/*.m4a`（Machi 用 Suno 做的）：大廳、紅包雨、羊羊、年獸、搶紅包各一首。**年夜飯搶菜、麻將的曲子還沒來，暫時借用紅包雨、大廳的**（`BORROW`，新曲到了就刪掉那一筆、在 `TRACKS` 加一列）。
+`music.js`＋`music/*.m4a`（Machi 用 Suno 做的）：大廳、紅包雨、羊羊、年獸、搶紅包、年夜飯搶菜、麻將各一首，走春牧羊兩首（`day`、`night`，台北時間 6 點、18 點換，`herd.js` 的 `tune()`）。戳戳樂、套圈圈等還沒有自己的曲子，借別款的（`BORROW`，新曲到了就刪掉那一筆、在 `TRACKS` 加一列）。
 換曲由 `main.js` 的 `tune()` 依畫面狀態決定：暫停就停、最後倒數加快 7%、結算小聲；跟右上角聲音開關連動，關聲音時不下載。
-新增曲子：Suno 錄下來的 .m4a 是 Opus，iPhone 不能播，先用 Chrome `decodeAudioData` 轉 WAV，再跑 `python3 tools/newyear-bgm.py 檔案.wav 名稱`，把印出的循環點填進 `TRACKS`。換掉同名檔案時記得把 `music.js` 裡的 `?v=` 加一。
+新增曲子：Suno 錄下來的 .m4a 是 Opus，iPhone 不能播，先用 Chrome `decodeAudioData` 轉 WAV，再跑 `python3 tools/newyear-bgm.py 檔案.wav 名稱 .5 BPM`（給 BPM 循環才會是整數小節，不會跳拍），把印出的循環點填進 `TRACKS`。換掉同名檔案時記得把 `music.js` 裡的 `?v=` 加一。
 
 ## 麻將消消樂規則
 99 張牌疊好幾層，沒被壓住的才能點；點了進下面七格牌架，三張一樣就碰掉，滿 7 張又沒道具可救就相公（輸）。全部消完＝胡牌，比用時。退回、移出三張、洗牌各一次，每次加 10 秒。暫停時牌會蓋起來。發呆 8 秒會提示一張。
