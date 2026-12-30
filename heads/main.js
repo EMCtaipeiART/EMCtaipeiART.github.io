@@ -33,7 +33,7 @@ function identify() {
     if (h && Date.now() - Number(h.at) < 86400000 && match(h.name)) return match(h.name);
     const get = k => localStorage.getItem(k) || sessionStorage.getItem(k) || '';
     if (localStorage.getItem('designRequestEditorLoggedOut') !== '1' && get('designRequestEditorToken'))
-      return match(get('designRequestEditorDisplayName')) || match(get('designRequestEditorUser'));
+      return match(get('designRequestEditorDisplayName')) || match(get('designRequestEditorUser')) || get('designRequestEditorUser').slice(0, 12);   // 還沒有角色的同事也用自己的名字存進度
   } catch (e) {}
   // 隔天元宇宙帶來的身分過期、或直接開網址時：沿用上次在這台裝置認出的人，存檔才不會變成訪客
   try { return match(localStorage.getItem('headsLastMe')); } catch (e) { return ''; }

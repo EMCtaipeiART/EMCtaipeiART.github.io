@@ -76,6 +76,10 @@ export const CHARS = [
     text: v => `盤面上的北泡泡全部膨成泡泡一起爆開（每顆半徑 ${Math.round(v)}）` } },
 ];
 export const byId = Object.fromEntries(CHARS.map(c => [c.id, c]));
+/** 名單以外、自己做好角色的新同事：也變成可以玩的頭，技能先用共用的一招 */
+export function addPeople(names) {
+  for (const id of names) if (id && !byId[id] && id !== GHOST) { const c = { id, group: '同仁', color: '#bfe3ff', skill: { name: '新人報到', kind: 'random', type: '消除', gauge: G(15, 11), val: Li(13, 24), text: v => `隨機消掉 ${v} 顆` } }; CHARS.push(c); byId[id] = c; }
+}
 export const GROUPS = ['設計部', '企劃部／專案部', '同仁', '寵物'];
 export const skillVal = (id, lv) => byId[id].skill.val(Math.max(1, Math.min(SKILL_MAX, lv || 1)));
 export const skillText = (id, lv) => byId[id].skill.text(skillVal(id, lv));

@@ -1,5 +1,6 @@
 // 大頭圖：優先用 heads/plush/<id>.webp（Higgsfield 依每人最新造型做的絨毛玩偶大頭，透明底、已裁到外框）。
 // 沒有玩偶圖的（新同事）退回舊做法：雲端圖集或 pixel-plaza/sprites-hd 裁頭、烘成圓形大頭。遊戲每幀只貼圖。
+import './people.js';
 import { CHARS, GHOST, byId } from './logic.js';
 
 const CHAR_API = 'https://emc-ai-stage-classifier.machi-chen.workers.dev/api/public/characters';

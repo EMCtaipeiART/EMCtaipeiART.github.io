@@ -9,7 +9,7 @@ export function whoAmI() {
     const h = JSON.parse(localStorage.getItem('pixelViewerHandoff') || 'null');
     if (h?.name && Date.now() - Number(h.at) < 86400000) return String(h.name);
     const get = k => localStorage.getItem(k) || sessionStorage.getItem(k) || '';
-    if (localStorage.getItem('designRequestEditorLoggedOut') !== '1' && get('designRequestEditorToken')) return get('designRequestEditorDisplayName') || get('designRequestEditorUser') || GHOST;
+    if (localStorage.getItem('designRequestEditorLoggedOut') !== '1' && get('designRequestEditorToken')) { const l = [get('designRequestEditorDisplayName'), get('designRequestEditorUser')].filter(Boolean); let c = {}; try { c = JSON.parse(localStorage.getItem(CACHE) || 'null')?.characters || {}; } catch (e) {} return l.find(n => c[n]) || l[0] || GHOST; }
   } catch (e) {}
   return GHOST;
 }

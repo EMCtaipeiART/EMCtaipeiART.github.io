@@ -19,7 +19,7 @@ function identify() {
     // 直接開網址（手機、書籤）：沿用網站目前的登入
     const get = k => localStorage.getItem(k) || sessionStorage.getItem(k) || '';
     if (localStorage.getItem('designRequestEditorLoggedOut') !== '1' && get('designRequestEditorToken'))
-      return match(get('designRequestEditorDisplayName')) || match(get('designRequestEditorUser'));
+      return match(get('designRequestEditorDisplayName')) || match(get('designRequestEditorUser')) || get('designRequestEditorUser').slice(0, 20);   // 名單以外的新同事：用登入的名字
   } catch (e) {}
   return '';
 }

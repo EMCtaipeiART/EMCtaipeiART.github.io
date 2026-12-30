@@ -4585,6 +4585,8 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
         if(err){login.error=h.get('error_description')||err;startLogin();return}
         login.busy=true;login.error='';if(state.view!=='login')startLogin();
         await googleCredential(tok);
+        /* 從小遊戲的「創建自己的人物」來登入的：登入好就回到那個遊戲（assets/player-gate.js） */
+        const back=String(saved.back||'');if(loggedIn()&&/^\/(office-merge|heads|newyear)\//.test(back))location.replace(back);
       }catch(e){login.busy=false}
     }
     setTimeout(handleRedirectLogin,700);

@@ -5644,6 +5644,13 @@ describe('平台幣', () => {
   const SERVICE = 'test-coin-service-key';
   const uuid = () => crypto.randomUUID();
 
+  it('翻身記：不在固定名單的新同事，用設定表的名字也能存進度、上榜', async () => {
+    const who = await seedDesigner('newbie@emctaipei.test', '小新');
+    expect(await api({ action: 'officeMergeEnergy', op: 'status' }, who)).toMatchObject({ ok: true, name: '小新' });
+    expect(await api({ action: 'officeMergeRank', op: 'save', name: '小新', done: 2, xp: 5, level: 1, progress: 2 }, who)).toMatchObject({ ok: true, ranks: { 小新: { done: 2 } } });
+    expect(await api({ action: 'officeMergeRank', op: 'save', name: '路人乙', done: 2, xp: 5 }, who)).toMatchObject({ ok: false });
+  });
+
   it('翻身記雲端存檔：要登入、版本對不上不覆蓋、擋掉壞資料', async () => {
     const who = await seedDesigner('mergesave@emctaipei.test', 'Noise');
     const other = await seedDesigner('mergesave2@emctaipei.test', 'Anna');

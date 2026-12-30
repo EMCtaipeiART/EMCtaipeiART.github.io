@@ -3258,7 +3258,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
 
   /** 合成遊戲「辦公室翻身記」闖關榜：每人存關卡、本關進度、完成訂單數與經驗值，只往前記（舊裝置或重新開始不會蓋掉最佳紀錄）。
    *  op:'list' 讀全部；op:'save' 記一筆並回傳全部。存 pixel_office_settings 的 merge:<名字>，不寫 GitHub。與其他元宇宙寫入一樣不驗證身分。 */
-  private officeMergeRank(payload: ApiPayload): ApiResult {
+  private officeMergeRank(payload: ApiPayload, staff: string[] = [], hidden: string[] = []): ApiResult {
     const sql = this.ctx.storage.sql;
     const json = (key: string): Row | null => {
       const row = sql.exec<{ value: string }>('SELECT value FROM pixel_office_settings WHERE key = ?', key).toArray()[0];
@@ -3276,7 +3276,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     if (text(payload.op) === 'save') {
       const name = text(payload.name), done = Number(payload.done), xp = Number(payload.xp);
       const level = Number(payload.level ?? 0), progress = Number(payload.progress ?? 0);
-      if (!OFFICE_MERGE_NAMES.includes(name)) return { ok: false, action: 'officeMergeRank', error: '找不到這位同仁' } as ApiResult;
+      if (!OFFICE_MERGE_NAMES.includes(name) && !staff.includes(name)) return { ok: false, action: 'officeMergeRank', error: '找不到這位同仁' } as ApiResult;
       const whole = (value: number, max: number) => Number.isInteger(value) && value >= 0 && value <= max;
       if (!whole(done, 100_000) || !whole(xp, 10_000_000) || !whole(level, 10_000) || !whole(progress, 100)) return { ok: false, action: 'officeMergeRank', error: '進度格式不正確' } as ApiResult;
       const old = read(name);
@@ -3289,7 +3289,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       }
     }
     const ranks: Record<string, Rank> = {};
-    for (const name of OFFICE_MERGE_NAMES) { const v = read(name); if (v) ranks[name] = v; }
+    for (const name of this.officeMergeNames()) { if (hidden.includes(name) && !OFFICE_MERGE_NAMES.includes(name)) continue; const v = read(name); if (v) ranks[name] = v; }
     return { ok: true, action: 'officeMergeRank', ranks } as ApiResult;
   }
 
@@ -3299,7 +3299,16 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     if (!session) return '';
     const row = settingsRow(database, session.account || session.user);
     const labels = [row?.['名字'], row?.['顯示名'], session.user, text(session.account).split('@')[0]].map(value => text(value).toLowerCase()).filter(Boolean);
-    return OFFICE_MERGE_NAMES.find(name => labels.includes(name.toLowerCase())) || '';
+    const known = OFFICE_MERGE_NAMES.find(name => labels.includes(name.toLowerCase()));
+    if (known) return known;
+    // 名單以外的同仁（新同事）：用設定表的名字，不必每次加人都改程式
+    return text(row?.['名字']);
+  }
+
+  /** 翻身記的所有玩家：固定名單，加上已經有進度的新同事 */
+  private officeMergeNames(): string[] {
+    const rows = this.ctx.storage.sql.exec<{ key: string }>("SELECT key FROM pixel_office_settings WHERE key LIKE 'merge:%'").toArray();
+    return [...new Set([...OFFICE_MERGE_NAMES, ...rows.map(row => row.key.slice(6))])];
   }
 
   private officeMergeEnergyRead(name: string): { pending: number; claims: Array<[string, number]>; bought: string[]; day: string; picked: number } {
@@ -3394,7 +3403,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     let used = false;
     if (op === 'send') {
       const to = text(payload.to);
-      if (!OFFICE_MERGE_NAMES.includes(to)) throw new Error('找不到這位同仁');
+      if (!this.officeMergeNames().includes(to)) throw new Error('找不到這位同仁');
       if (to === name) throw new Error('不能送給自己');
       if (sentToday().includes(to)) throw new Error(`今天已經送過 ${to} 了，明天再送吧`);
       const target = held(to);
@@ -3445,7 +3454,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       const visits = asRow(mine.visits), likes = asRow(mine.likes);
       let bonus = 0, room = null;
       if (op !== 'status') {
-        if (to === name || !OFFICE_MERGE_NAMES.includes(to) || !read('merge:' + to).done) throw new Error('請選擇已上榜的其他同事');
+        if (to === name || !this.officeMergeNames().includes(to) || !read('merge:' + to).done) throw new Error('請選擇已上榜的其他同事');
         const s = asRow(read('merge-save:' + to).state), d = asRow(s.desk);
         const display = Array.isArray(d.display) ? d.display.filter(k => typeof k === 'string' && /^[stimdw][1-9]$/.test(k)).slice(0,54) : [];
         const tabletop = payload.gallery === 12;
@@ -3469,8 +3478,8 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         today[name] = { visits, likes };
         write('merge-visits', { day, week, today, scores });
       }
-      const visitors = OFFICE_MERGE_NAMES.map(who => ({who, at:Number(asRow(asRow(today[who]).visits)[name]) || 0})).filter(v => v.at).sort((a,b)=>b.at-a.at);
-      const board = OFFICE_MERGE_NAMES.map(who => ({who, count:Number(scores[who]) || 0})).filter(v=>v.count).sort((a,b)=>b.count-a.count);
+      const visitors = this.officeMergeNames().map(who => ({who, at:Number(asRow(asRow(today[who]).visits)[name]) || 0})).filter(v => v.at).sort((a,b)=>b.at-a.at);
+      const board = this.officeMergeNames().map(who => ({who, count:Number(scores[who]) || 0})).filter(v=>v.count).sort((a,b)=>b.count-a.count);
       return {ok:true, action:'officeMergeVisit', name, room, bonus, visited:Object.keys(visits), liked:Object.keys(likes), visitors, board} as ApiResult;
     });
   }
@@ -7245,7 +7254,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         return (levelCoins ? { ...result, levelCoins } : result) as ApiResult;
       }
       if (action === 'pixelOfficeLeaderboard') { let hidden: string[] = []; try { hidden = hiddenPeopleNames((await this.snapshot()).database); } catch { /* 讀不到就不隱藏 */ } return this.pixelOfficeLeaderboard(hidden, await this.pixelFridgeTotals()); }
-      if (action === 'officeMergeRank') return this.officeMergeRank(payload);
+      if (action === 'officeMergeRank') { let staff: string[] = [], hidden: string[] = []; try { const { database } = await this.snapshot(); staff = (database.tables['設定']?.rows || []).map(row => text(row['名字'])).filter(Boolean); hidden = hiddenPeopleNames(database); } catch { /* 讀不到就只認固定名單 */ } return this.officeMergeRank(payload, staff, hidden); }
       if (action === 'pixelOfficeCat') {
         if (['buy', 'wear', 'wardrobe'].includes(text(payload.op))) return await this.pixelPetShop(payload);
         if (catRead && text(payload.op) === 'nameGet' && sessionToken(payload)) actor = await this.pixelActor(payload);

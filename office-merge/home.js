@@ -2,7 +2,8 @@
 import * as G from './logic.js';
 import { me, getRanks, onRanks, sync } from './cloud.js?v=12';
 import * as cloud from './cloud.js?v=12';
-import { face, onFaces, GHOST } from './chars.js';
+import * as looks from './chars.js';
+const { face, onFaces, GHOST } = looks;
 
 const $ = id => document.getElementById(id);
 const TOP = G.CHAPTERS.length + 1;   // 最上層：加班挑戰
@@ -15,7 +16,8 @@ const ahead = (a, b) => ((a.level || 1) - (b.level || 1)) || ((a.progress || 0) 
 
 export function ranking(state) {
   const all = {};
-  for (const [name, p] of Object.entries(others())) if (G.PEOPLE.includes(name)) all[name] = p;
+  if (me) looks.wantFace?.(me);
+  for (const [name, p] of Object.entries(others())) { all[name] = p; looks.wantFace?.(name); }
   // 自己的樓層：取雲端最佳紀錄與這台裝置較前面的那個
   const mine = { level: G.stageInfo(state).no, progress: G.stageInfo(state).have, done: state.done, xp: state.xp };
   if (me && !(all[me] && ahead(all[me], mine) > 0)) all[me] = mine;

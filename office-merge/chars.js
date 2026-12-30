@@ -55,5 +55,17 @@ async function load(name, cloud) {
   }
 }
 
-export const ready = cloudList().then(cloud => Promise.all([...PEOPLE, GHOST].map(n => load(n, cloud))))
+let listing; const cloudOnce = () => (listing ||= cloudList());
+const asked = new Set([...PEOPLE, GHOST]);
+/** 名單以外的新同事：用到才讀他的頭像；沒做過角色的用透明人 */
+export function wantFace(name) {
+  if (!name || asked.has(name)) return;
+  asked.add(name);
+  cloudOnce().then(async cloud => {
+    if (cloud[name]) await load(name, cloud);
+    if (!faces[name]) { await ready; faces[name] = faces[GHOST]; busts[name] = busts[GHOST]; }
+    listeners.forEach(fn => fn());
+  });
+}
+export const ready = cloudOnce().then(cloud => Promise.all([...PEOPLE, GHOST].map(n => load(n, cloud))))
   .then(() => listeners.forEach(fn => fn()));
