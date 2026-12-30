@@ -4191,13 +4191,16 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     if (op !== 'land' && !holder) return { ok: false, action, error: '登入後才會存到雲端', reason: 'TOKEN_EXPIRED' };
     const now = Date.now(), want = herdRegions(op === 'sync' ? body.sown : body.regions), keys = want.map(landKey);
     // 從這裡讀到寫回中間不能 await 別的東西，才不會蓋掉同一時間別人種的花
-    const got = await this.ctx.storage.get<unknown>([...(holder ? [herdKey(holder)] : []), ...keys]), lands: Record<string, HerdLand> = {};
+    const got = await this.ctx.storage.get<unknown>([...(holder ? [herdKey(holder), goldWalletKey(holder)] : []), ...keys]), lands: Record<string, HerdLand> = {};
     for (const r of want) { const l = got.get(landKey(r)) as HerdLand | undefined; if (l) lands[r] = l; }
     if (op === 'land') return { ok: true, action, now, land: Object.fromEntries(want.map(r => [r, lands[r]?.c || {}])) } as ApiResult;
     const saved = got.get(herdKey(holder)) as Herd | undefined, herd = saved || herdNew(now);
-    const done = op === 'sync' ? herdSync(herd, holder, body, lands, now) : { ok: true, dirty: !saved, changed: [] as string[], error: '' };
-    if (done.dirty) await this.ctx.storage.put<unknown>({ [herdKey(holder)]: herd, ...Object.fromEntries(done.changed.map(r => [landKey(r), lands[r]])) });
-    return { ok: done.ok, action, me: holder, now, you: herd, ...(done.error ? { error: done.error } : {}) } as ApiResult;
+    const done = op === 'sync' ? herdSync(herd, holder, body, lands, now) : { ok: true, dirty: !saved, changed: [] as string[], error: '', gold: [] as Array<[string, number]> };
+    // 派羊搬回來的遊戲幣和進度同一次寫入，不會只存一半
+    let gold: GameGoldResult | undefined; const purse: Record<string, unknown> = {};
+    if (done.gold.length) { const wallet = readWallet(got.get(goldWalletKey(holder)) as GameGoldWallet | undefined, now); let sum = 0; for (const [ref, n] of done.gold) sum += grantGold(wallet, 'herd', n, `herd:${ref}`, now); purse[goldWalletKey(holder)] = wallet; gold = goldResult(wallet, sum); }
+    if (done.dirty) await this.ctx.storage.put<unknown>({ [herdKey(holder)]: herd, ...purse, ...Object.fromEntries(done.changed.map(r => [landKey(r), lands[r]])) });
+    return { ok: done.ok, action, me: holder, now, you: herd, ...(gold ? { gold } : {}), ...(done.error ? { error: done.error } : {}) } as ApiResult;
   }
 
   /** 年貨大街（各款對照表在 newyear-games.ts）：op start 領場次編號、op save 交成績並發遊戲幣（兩者都要登入，名字取自登入身分）；其他 op 只讀排行。 */

@@ -1,6 +1,6 @@
 // 走春牧羊的進度與花。先在手機上照規則做給玩家看，再把這段時間走的路、做的事、種的花一起送到雲端；雲端回來的才算數。
 // 沒登入就只存在這台裝置，仍看得到大家種的花。
-import * as R from './herd-rules.js?v=2';
+import * as R from './herd-rules.js?v=3';
 import { call, token, now } from './cloud.js?v=20';
 const KEY = 'newyearHerd', copy = o => JSON.parse(JSON.stringify(o)), blank = () => ({ walk: 0, acts: [], sown: {}, n: 0 });
 export const st = { p: null, online: !!token(), msg: '' };
@@ -27,7 +27,7 @@ export async function sync(last) {
   if (!st.p || (busy && !last)) return; if (!fly) { if (pend.walk < 1 && !pend.acts.length && !pend.n) { due = 0; return; } fly = { ...pend, acts: pend.acts.slice(0, 40) }; pend = { ...blank(), acts: pend.acts.slice(40) }; } due = 0;
   if (!st.online) { const p = base; p.seq++; R.stride(p, fly.walk); for (const a of fly.acts) R.act(p, a, now()); p.blooms += fly.n; p.at = now(); p.x = Math.round(me.x); p.y = Math.round(me.y); for (const k in fly.sown) { const l = mine[k] ||= {}; for (const i in fly.sown[k]) l[i] = lands.get(k)?.c[i] || fly.sown[k][i]; } fly = null; try { localStorage.setItem(KEY, JSON.stringify({ p, land: mine })); } catch (e) {} return; }
   busy = true; const f = fly, j = await call('herd', 'sync', { seq: base.seq + 1, walk: Math.round(f.walk), x: Math.round(me.x), y: Math.round(me.y), acts: f.acts, sown: f.sown }, last); busy = false;
-  if (j.you) { base = j.you; fly = null; wait = 0; if (!j.ok) { pend = blank(); st.moved = [base.x, base.y]; } st.msg = j.error || ''; rebuild(); }
+  if (j.you) { base = j.you; fly = null; wait = 0; if (!j.ok) { pend = blank(); st.moved = [base.x, base.y]; } st.msg = j.error || (j.gold && !j.gold.awarded ? '今天小遊戲的遊戲幣領滿了，這次沒有入帳' : ''); rebuild(); }
   else { st.msg = j.reason === 'TOKEN_EXPIRED' ? '登入過期了，重新登入才會繼續存檔' : wait ? '' : '連不上雲端，等一下會再存'; wait = Math.min(60000, (wait || 4000) * 2); due = now() + wait; }
 }
 let asking = false;

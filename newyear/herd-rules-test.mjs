@@ -6,6 +6,15 @@ let bad = 0; const ok = (t, n) => { if (!t) { bad++; console.error('✗ ' + n); 
 // 每一區、每一批都找得到自己的品種
 for (const [z, k] of [['bamboo', 'bamboo'], ['snow', 'snow'], ['beach', 'sea'], ['meadow', 'plum']]) { let n = 0, all = 0; for (let q = 0; q < 1600; q++) { const b = R.ball(8 + q % 40, 8 + (q / 40 | 0), slot); if (b && M.zoneOf(b.x, b.y) === z) { all++; if (b.b === k) n++; } } ok(n / all > .2, `${z} 有 ${k}（${n}/${all}）`); }
 const start = [0, 1, 2, 3, 4, 5, 6, 7].map(d => R.balls(M.START.x - 1200, M.START.y - 1200, M.START.x + 1200, M.START.y + 1200, slot + d, []).length); ok(Math.min(...start) >= 2, '起點附近每一批都有毛球 ' + start);
+// 貨物：起點每一批都有紅包、派羊、收貨、上限
+{ const home = [Math.floor(M.START.x / R.YARD), Math.floor(M.START.y / R.YARD)], kinds = {}; let all = 0, none = 0; for (let d = 0; d < 60; d++) if (R.cargo(...home, slot + d)?.c !== 'red') none++; ok(!none, `起點每一批都有紅包（缺 ${none}）`);
+  for (let i = 6; i < 29; i++) for (let j = 6; j < 29; j++) { const b = R.cargo(i, j, slot); if (b) { kinds[b.c] = (kinds[b.c] || 0) + 1; all++; ok(M.open(b.x, b.y), '貨物在走得到的地方'); } } console.log('貨物', all, kinds); ok(Object.keys(kinds).length === 4 && kinds.tang > 15, '四種貨都有');
+  const p = R.newHerd(T), b = R.cargo(...home, slot), send = (t, n = T) => R.act(p, { k: 'send', id: b.id, t }, n);
+  ok(send({ white: 2 }).error && send({ white: 9 }).error && send({ white: 3, plum: 1, orange: 1 }).error, '力氣不夠、羊不夠、全派都擋'); ok(!send({ white: 3 }).error && R.flockOf(p).length === 2 && send({ white: 3 }).error, '派出去就不在身邊、不能重搬');
+  ok(R.act(p, { k: 'claim', id: b.id }, T + 1000).error, '還沒到不能收'); const g = R.act(p, { k: 'claim', id: b.id }, T + R.FIRST_TRIP); ok(g.gold === 30 && R.flockOf(p).length === 5 && R.act(p, { k: 'claim', id: b.id }, T + 1e6).error, '收貨一次，羊回來');
+  p.gold = R.GOLD_DAY - 10; p.trips = [{ id: '1,1,1', c: 'red', t: { white: 3 }, at: 0, ms: 1 }]; ok(R.act(p, { k: 'claim', id: '1,1,1' }, T).gold === 10 && R.goldLeft(p, T) === 0 && R.goldLeft(p, T + 24 * R.HOUR) === R.GOLD_DAY, '每天上限，隔天重算');
+  p.out = { white: 3, plum: 1 }; p.took = []; ok(!send({ white: 3 }).error && p.out.white === 0, '自己挑的隊伍也扣掉'); R.act(p, { k: 'claim', id: b.id }, T + 1e7); ok(p.out.white === 3, '回來後歸隊');
+  p.cake = 1; p.pots[0] = { b: 'white', w: 0, at: T, need: 20000 }; ok(!R.act(p, { k: 'feed', i: 0 }, T).error && p.pots[0].w === R.FEED && R.act(p, { k: 'feed', i: 0 }, T).error, '餵年糕'); }
 // 花：併進去、不蓋別人的、有上限
 { const gi = Math.floor(M.START.x / R.CELL) + 4, gj = Math.floor(M.START.y / R.CELL) + 3, key = R.regionOf(gi, gj), i = R.indexOf(gi, gj), l = {}; const n = R.sowInto(l, key, { [i]: 'a'.repeat(25) }, 10); ok(n === 10, '一次有上限'); const was = l[i]; R.sowInto(l, key, { [i]: 'b'.repeat(25) }, 99); ok([...was].every((c, s) => c === '.' || l[i][s] === c), '不蓋掉已經有的花'); ok(R.sowInto(l, key, { 999: 'a'.repeat(25), 3: 'zz' }, 99) === 0, '亂送的不收'); ok(R.regionOk('14,14') && !R.regionOk('0,0') && !R.regionOk('14,14;x'), '區碼檢查'); }
 // 模擬：每天走三趟，每趟 6 分鐘，直接朝最近的毛球走
