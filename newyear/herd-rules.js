@@ -1,6 +1,6 @@
 // 走春牧羊的規則：撿毛球、種進花盆、走路讓牠長大、拔出小羊、羊走過開花。前台和 Worker（worker/src/newyear-herd.ts）共用。
 // 前台先照規則做給玩家看，每十幾秒把「做了哪些事」送到雲端再做一次，以雲端的結果為準。
-import { land, noise, open, place, places, rand, hash, zoneOf, MID, SHORE, START } from './herd-map.js?v=10';
+import { land, noise, open, place, places, rand, hash, zoneOf, MID, SHORE, START } from './herd-map.js?v=11';
 /** need：要走多遠才長大（40 ＝ 1 公尺）；bloom：走過開哪種花（art/herd/f?.webp） */
 export const BREEDS = {
   white: { n: '紅花白羊', need: 20000, bloom: -1, tip: '花色跟著地區變' }, plum: { n: '梅花羊', need: 30000, bloom: 7, tip: '走過開梅花' }, orange: { n: '金桔羊', need: 30000, bloom: 5, tip: '走過開萬壽菊' },
@@ -85,6 +85,10 @@ export const cardsOf = p => p.cards || {}, cardCount = p => DECK.filter(k => k i
 export function cardAt(i, j, now) { const q = Number.isInteger(i) && Number.isInteger(j) ? place(i, j) : null; return q ? { c: q.k.slice(2) + (rand(i, j, 900 + dayOf(now) % 9973 * 3) < NIGHT ? '-n' : '-d'), x: q.x, y: q.y + 50 } : null; }
 
 /* ───── 玩家 ───── */
+/* 散步模式：真的走了幾公尺。foot = { d 哪天, m 今天, a 累積, b 最遠一天, got 今天領過的目標, log 最近七天 [[哪天, 公尺]] } */
+export const GOALS = [{ m: 500, cake: 1, get: '年糕 1 份' }, { m: 1000, cake: 2, ball: 1, get: '年糕 2 份、毛球 1 顆' }, { m: 3000, rare: 1, get: '稀有毛球 1 顆' }];
+export const footOf = (p, now) => { const f = p.foot || { a: 0, b: 0, log: [] }, d = dayOf(now); return f.d === d ? f : { ...f, d, m: 0, got: [] }; };
+export function stroll(p, m, now) { if (!(m > 0)) return; const f = footOf(p, now), v = f.m + m; p.foot = { d: f.d, m: v, a: f.a + m, b: Math.max(f.b, v), got: f.got, log: [...f.log.filter(q => q[0] > f.d - 7 && q[0] !== f.d), [f.d, Math.round(v)]] }; }
 export const newHerd = now => ({ v: 1, seq: 0, at: now, x: Math.round(START.x), y: Math.round(START.y + 60), walk: 0, blooms: 0, pulled: 0, got: [], bag: { white: 1, plum: 1 }, pots: [null, null], sheep: { white: 3, plum: 1, orange: 1 }, out: null, seen: ['white', 'plum', 'orange'] });
 export const bagOf = p => KINDS.reduce((a, k) => a + (p.bag[k] || 0), 0);
 /** 花盆長了多少；放著每小時也會長 90 公尺 */
@@ -106,6 +110,7 @@ export function act(p, a, now) {
     p.got = p.got.filter(g => Number(g.split(',')[2]) >= slot - 1).concat(b.id); p.bag[b.b] = (p.bag[b.b] || 0) + 1; return { b: b.b, x: b.x, y: b.y };
   }
   if (a.k === 'plant') { const i = Number(a.i), b = BREEDS[a.b] && a.b; if (!b || !(p.bag[b] > 0)) return { error: '籃子裡沒有這種毛球' }; if (!(i >= 0 && i < p.pots.length) || p.pots[i]) return { error: '這個花盆有東西了' }; p.bag[b]--; p.pots[i] = { b, w: 0, at: now, need: p.pulled + p.pots.filter(Boolean).length < 2 ? FIRST : BREEDS[b].need }; return { b }; }
+  if (a.k === 'goal') { const i = Number(a.i), g = GOALS[i], f = footOf(p, now); if (!Number.isInteger(i) || !g || f.m < g.m) return { error: '還沒走到這個目標' }; if (f.got.includes(i)) return { error: '今天領過了' }; p.foot = { ...f, got: [...f.got, i] }; if (g.cake) p.cake = (p.cake || 0) + g.cake; const b = g.rare ? (f.d % 2 ? 'gold' : 'lion') : g.ball ? KINDS[f.d % 6] : ''; if (b) p.bag[b] = (p.bag[b] || 0) + 1; return { i, cake: g.cake || 0, b }; }
   if (a.k === 'drop') { const b = BREEDS[a.b] && a.b; if (!b || !(p.bag[b] > 0)) return { error: '籃子裡沒有這種毛球' }; p.bag[b]--; return { b }; }
   if (a.k === 'pull') { const i = Number(a.i), q = p.pots[i]; if (!q) return { error: '花盆是空的' }; if (!ripe(q, now)) return { error: '還沒長好' }; const fresh = !p.seen.includes(q.b); if (fresh) p.seen.push(q.b); p.sheep[q.b] = (p.sheep[q.b] || 0) + 1; if (p.out && flockOf(p).length < OUT) p.out[q.b] = (p.out[q.b] || 0) + 1; p.pots[i] = null; p.pulled++; const n = potsOf(p); const pot = n > p.pots.length; while (p.pots.length < n) p.pots.push(null); return { b: q.b, fresh, pot }; }
   if (a.k === 'feed') { const q = p.pots[Number(a.i)]; if (!(p.cake > 0)) return { error: '沒有年糕了' }; if (!q || ripe(q, now)) return { error: '這盆不用餵' }; p.cake--; q.w += FEED; return {}; }

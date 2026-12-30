@@ -1,9 +1,9 @@
 // 走春牧羊的介面：花盆、籃子、羊圈、拔羊的演出。
-import * as R from './herd-rules.js?v=10';
+import * as R from './herd-rules.js?v=11';
 import { faceImg, GHOST, paint } from './who.js?v=20';
-import { act, greet, isle, post, st } from './herd-save.js?v=10';
+import { act, greet, isle, post, st } from './herd-save.js?v=11';
 import { now } from './cloud.js?v=20';
-import * as FOOT from './herd-walk.js?v=10';
+import * as FOOT from './herd-walk.js?v=11';
 import { play, unlock } from './sound.js?v=19';
 const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=7`, m = w => Math.ceil(w / R.METRE).toLocaleString();
 let view = null, wish = 0, whom = '', toss = '', inn = null, pal = null, asked = false, here = null, team = {}, open = '', slot = 0, was = '', hooks = {}, toastT = 0;
@@ -56,7 +56,7 @@ function isleSheet() {
 }
 /* ───── 人物資訊：自己和同事都看得到 ───── */
 export const ME = '@me';
-const mine = () => { const p = st.p; return { n: hooks.name, me: 1, on: true, b: p.blooms, w: Math.round(p.walk / R.METRE), s: p.sheep, c: R.cardCount(p), r: p.sent || 0, f: R.flockOf(p).map(k => R.KINDS.indexOf(k)).join(''), x: hooks.me.x, y: hooks.me.y, ago: '' }; };
+const mine = () => { const p = st.p; return { n: hooks.name, me: 1, on: true, b: p.blooms, w: Math.round(p.walk / R.METRE), s: p.sheep, c: R.cardCount(p), r: p.sent || 0, k: p.foot && [p.foot.d, p.foot.m, p.foot.a, p.foot.b], f: R.flockOf(p).map(k => R.KINDS.indexOf(k)).join(''), x: hooks.me.x, y: hooks.me.y, ago: '' }; };
 const called = f => f.me ? hooks.name === GHOST ? '訪客（我）' : `${safe(f.n)}（我）` : safe(f.n);
 /** 全部的人，種花多的在前面 */
 const ranks = () => [...hooks.dots(), ...(st.online ? [mine()] : [])].sort((a, b) => b.b - a.b);
@@ -67,30 +67,46 @@ function whoSheet() {
   const all = ranks(), f = whom === ME ? mine() : hooks.dots().find(q => q.n === whom); if (!f) return ''; const at = all.findIndex(q => q.n === f.n) + 1, gap = Math.hypot(f.x - hooks.me.x, f.y - hooks.me.y), met = !f.me && st.online && R.metOf(st.p, now()).includes(f.n), n = {}; [...(f.f || '')].forEach(c => { const k = R.KINDS[c]; if (k) n[k] = (n[k] || 0) + 1; });
   const own = f.s || n, kinds = R.KINDS.filter(k => own[k] > 0), tile = (v, w) => `<div><b>${v}</b><small>${w}</small></div>`, others = [mine(), ...hooks.dots().sort((a, b) => b.on - a.on || b.at - a.at)].filter(q => q.n !== f.n);
   return `<div class="card">${faceImg(f.n)}<div><h2>${called(f)}</h2><p><i class="${f.on ? 'on' : ''}"></i>${f.me ? '' : f.on ? '散步中・' : `${f.ago}・`}${hooks.where(f.x, f.y)}${f.me ? '' : `<br>離你 ${far(gap / R.METRE)}`}</p></div></div><button class="x" aria-label="關閉"></button>
-  <div class="nums">${tile(num(f.b), '種的花')}${tile(at && f.b ? `第 ${at} 名` : '還沒上榜', '種花排名')}${tile('w' in f ? far(f.w) : '—', '走過的路')}${tile(f.s ? num(kinds.reduce((a, k) => a + own[k], 0)) + ' 隻' : '—', '養的羊')}${tile('c' in f ? `${f.c}/${R.DECK.length}` : '—', '明信片')}${tile('r' in f ? `${num(f.r)} 次` : '—', '派羊搬貨')}</div>
+  <div class="nums">${tile(num(f.b), '種的花')}${tile(at && f.b ? `第 ${at} 名` : '還沒上榜', '種花排名')}${tile('w' in f ? far(f.w) : '—', '走過的路')}${tile(f.s ? num(kinds.reduce((a, k) => a + own[k], 0)) + ' 隻' : '—', '養的羊')}${tile('c' in f ? `${f.c}/${R.DECK.length}` : '—', '明信片')}${tile('r' in f ? `${num(f.r)} 次` : '—', '派羊搬貨')}</div>${f.k ? `<h3>散步紀錄</h3>${footNums({ m: f.k[0] === R.dayOf(now()) ? f.k[1] : 0, a: f.k[2], b: f.k[3] })}` : ''}
   <h3>${f.s ? `養過的羊 ${kinds.length}/${R.KINDS.length} 種` : '帶在身邊的羊'}</h3><div class="herd">${(f.s ? R.KINDS : kinds).map(k => `<div class="${own[k] ? '' : 'off'}"><img src="${pic(k + 'f')}" alt=""><small>${own[k] ? `${R.BREEDS[k].n} ×${own[k]}` : '還沒有'}</small></div>`).join('')}</div>
   ${f.me ? '<div class="two"><button data-to2="farm">打開羊圈</button><button data-to2="cards">明信片收藏冊</button></div>' : `<div class="two"><button data-hail="1" ${st.online && !met && gap < R.HAIL * 1.3 ? '' : 'disabled'}>${!st.online ? '登入後能打招呼' : met ? '今天打過招呼了' : gap < R.HAIL * 1.3 ? '打招呼' : '走近能打招呼'}</button><button data-to2="cards">寄明信片</button></div>`}
   ${others.length > (f.me ? 0 : 1) || !f.me ? `<h3>看其他人</h3><div class="crew">${others.map(q => `<button data-who="${q.me ? ME : safe(q.n)}" class="${q.on ? 'on' : ''}">${faceImg(q.n)}<b>${q.me ? '我' : safe(q.n)}</b></button>`).join('')}</div>` : ''}`;
 }
 function folkSheet() { const l = ranks(), on = l.filter(f => f.on && !f.me).length; return `<h2>島上的同事 ${l.filter(f => !f.me).length} 位<span>${on ? `${on} 位正在散步` : '現在沒有人在散步'}</span></h2><button class="x" aria-label="關閉"></button>${l.length ? l.map(rankRow).join('') : '<p>還沒有同事來過，第一個種花的就是你。</p>'}<p>依種的花排名，點一位看詳細資訊。</p>`; }
 
-/* ───── 真實走路 ───── */
-let touched = 0, dark = false, lamp = ''; addEventListener('pointerdown', () => { touched = performance.now(); }, true);
-const metres = () => FOOT.real.m < 1000 ? `${Math.floor(FOOT.real.m)} 公尺` : `${(FOOT.real.m / 1000).toFixed(2)} 公里`, SAY = { walk: '走路中', rest: '等你邁開腳步', ride: '搭車中，先休息' };
+/* ───── 散步模式 ───── */
+let touched = 0, dark = false, lamp = '', plain = false; addEventListener('pointerdown', () => { touched = performance.now(); }, true);
+const len = m => m < 1000 ? `${Math.floor(m)} 公尺` : `${(m / 1000).toFixed(2)} 公里`, SAY = { walk: '走路中', rest: '等你邁開腳步', ride: '搭車中，先休息', off: '' };
+const lasted = () => { const s = Math.max(0, Math.floor((Date.now() - FOOT.real.t) / 1000)), z = v => String(v).padStart(2, '0'); return s < 3600 ? `${s / 60 | 0}:${z(s % 60)}` : `${s / 3600 | 0}:${z((s / 60 | 0) % 60)}:${z(s % 60)}`; };
 export const dim = () => dark;
 function night(v) { dark = v; $('dim').classList.toggle('on', v); if (v) footed(true); }
-/** 每 0.3 秒更新走了多遠；走了一陣子沒碰畫面就變暗省電 */
+/** 今天的目標：進度條上三個點，走到就打勾 */
+const goalBar = () => { const f = R.footOf(st.p, now()), top = R.GOALS.at(-1).m, next = R.GOALS.find((g, i) => !f.got.includes(i)), pos = [22, 48, 100], w = f.m >= top ? 100 : (() => { let a = 0, x = 0; for (let i = 0; i < 3; i++) { const g = R.GOALS[i].m; if (f.m < g) return x + (pos[i] - x) * (f.m - a) / (g - a); a = g; x = pos[i]; } return 100; })(); return `<div class="aim"><i><u style="width:${w}%"></u></i>${R.GOALS.map((g, i) => `<span class="${f.got.includes(i) ? 'ok' : ''}" style="left:${pos[i]}%"><em></em>${g.m < 1000 ? g.m + ' 公尺' : g.m / 1000 + ' 公里'}</span>`).join('')}</div><p class="nextgoal">${next ? `今天再走 ${len(Math.max(1, next.m - f.m))}，送${next.get}` : '今天的目標都走完了！'}</p>`; };
+/** 走到目標就自動領，不用停下來按 */
+function reach() { const f = R.footOf(st.p, now()); R.GOALS.forEach((g, i) => { if (f.m < g.m || f.got.includes(i)) return; const r = act({ k: 'goal', i }); if (r.error) return; play('saved'); try { navigator.vibrate?.(200); } catch (e) {} say(`今天走到 ${len(g.m)}，拿到${r.cake ? `年糕 ${r.cake} 份` : ''}${r.cake && r.b ? '、' : ''}${r.b ? `${R.BREEDS[r.b].n}的毛球` : ''}`, 5000); lamp = ''; }); }
+/** 每 0.3 秒更新；走了一陣子沒碰畫面就變暗省電 */
 function footed(force) {
-  const on = FOOT.real.on, s = FOOT.state(), k = on ? `${s}${metres()}${FOOT.real.steps}` : ''; $('walk').classList.toggle('on', on); if (!on) { if (dark) night(false); lamp = ''; return; }
-  if (k !== lamp || force) { lamp = k; $('kfoot').textContent = metres(); $('dim').innerHTML = `<b>${metres()}</b><span>${FOOT.real.motion ? `${num(FOOT.real.steps)} 步・` : ''}${SAY[s]}</span><small>走路請看路，點一下回到畫面</small>`; const e = $('sheet').querySelector('.foot'); if (open === 'foot' && e) e.innerHTML = footNow(); }
+  const on = FOOT.real.on, s = FOOT.state(), f = R.footOf(st.p, now()); reach(); $('walk').classList.toggle('on', on); document.body.classList.toggle('stroll', on && !plain); if (!on) { if (dark) night(false); lamp = ''; $('kfoot').textContent = '散步'; return; }
+  const k = `${s}${Math.floor(FOOT.real.m)}${FOOT.real.steps}${dark ? '' : lasted()}`; if (k !== lamp || force) {
+    lamp = k; const dist = len(FOOT.real.m); $('kfoot').textContent = dist; if (dark) $('dim').innerHTML = `<b>${dist}</b><span>${FOOT.real.motion ? `${num(FOOT.real.steps)} 步・` : ''}${SAY[s]}</span><span class="g">${$('stroll').querySelector('.nextgoal')?.textContent || ''}</span><small>走路請看路，點一下回到畫面</small>`;
+    if (!plain) { if (!$('stroll').children.length) $('stroll').innerHTML = `<div class="board"><p class="st"></p><b class="far"></b><div class="nums"></div><div class="gb"></div></div><div class="ctl"><button data-foot="plain">遊戲畫面</button><button data-foot="dim">省電畫面</button><button data-foot="stop" class="end">結束散步</button></div>`; const q = v => $('stroll').querySelector(v); q('.st').innerHTML = `<i class="${s}"></i>${SAY[s]}${FOOT.real.geo === 'no' ? '・方向看手機朝向' : ''}`; q('.far').textContent = dist; q('.nums').innerHTML = `${FOOT.real.motion ? `<div><b>${num(FOOT.real.steps)}</b><small>步數</small></div>` : ''}<div><b>${lasted()}</b><small>時間</small></div><div><b>${len(f.m)}</b><small>今天</small></div>`; const h = goalBar(); if (q('.gb').dataset.k !== h) { q('.gb').dataset.k = h; q('.gb').innerHTML = h; } }
+  }
   if (!dark && !open && s === 'walk' && performance.now() - touched > 40000) night(true);
 }
-const footNow = () => `<b>${metres()}</b><span>${FOOT.real.motion ? `${num(FOOT.real.steps)} 步・` : ''}${SAY[FOOT.state()]}</span>`;
+/** 最近七天的長條 */
+function week() { const f = R.footOf(st.p, now()), l = Array.from({ length: 7 }, (_, i) => { const d = f.d - 6 + i; return [d, d === f.d ? f.m : f.log.find(q => q[0] === d)?.[1] || 0]; }), top = Math.max(500, ...l.map(q => q[1])); return `<div class="week">${l.map(([d, m]) => `<div class="${d === f.d ? 'now' : ''}"><small>${m ? m < 1000 ? Math.round(m) : (m / 1000).toFixed(1) + 'k' : ''}</small><i style="height:${m ? Math.max(5, m / top * 100) * .56 : 2}px"></i><b>${d === f.d ? '今天' : '日一二三四五六'[new Date(d * 86400000).getUTCDay()]}</b></div>`).join('')}</div>`; }
+const footNums = f => `<div class="nums">${[[len(f.m), '今天'], [len(f.a), '累積'], [len(f.b), '最遠一天']].map(v => `<div><b>${v[0]}</b><small>${v[1]}</small></div>`).join('')}</div>`;
+let trip = null;
 function footSheet() {
-  if (FOOT.real.on) return `<h2>真實走路</h2><button class="x" aria-label="關閉"></button><div class="foot">${footNow()}</div>${FOOT.real.geo === 'no' ? '<p>沒有開啟定位，方向改看手機朝向。</p>' : ''}<div class="two"><button data-foot="dim">省電畫面</button><button data-foot="stop">結束走路</button></div><p>走路請看路，過馬路先收起手機。</p>`;
-  return `<h2>帶手機出門走走</h2><button class="x" aria-label="關閉"></button><ul class="tips"><li><b>你走，人物就跟著走</b>往你走的方向前進。真的走 1 公尺，遊戲裡走 ${FOOT.GAIN} 公尺，小羊長得更快。</li><li><b>遊戲要開著</b>沒碰畫面會自動變暗省電。收起手機再打開，會補算這段直線距離。</li><li><b>會問你兩個權限</b>「動作」用來計步，「位置」用來看方向。位置只在這支手機裡計算，不會存也不會傳出去。</li></ul><button class="act" data-foot="go">開始走路</button><p>走路請看路，過馬路先收起手機。搭車不會算。</p>`;
+  const f = R.footOf(st.p, now()), x = '<button class="x" aria-label="關閉"></button>', rec = `<h3>今天的目標</h3>${goalBar()}<h3>散步紀錄</h3>${footNums(f)}${f.a ? week() : ''}`;
+  if (trip) return `<h2>散步回來了</h2>${x}<div class="foot"><b>${trip.m}</b><span>${trip.s}</span></div>${rec}`;
+  return `<h2>散步模式</h2>${x}<p class="lead2">拿著手機在路上走，人物會往同一個方向跟著走。真的走 1 公尺，遊戲裡走 ${FOOT.GAIN} 公尺。</p><button class="act" data-foot="go">開始散步</button>${rec}<h3>出門前看一下</h3><ul class="tips"><li>走路請看路，過馬路先收起手機。</li><li>遊戲要開著才會算，沒碰畫面會自動變暗省電。收起手機再打開，會補算這段直線距離；搭車不算。</li><li>會問「動作」和「位置」權限，用來計步和看方向。位置只在這支手機裡計算，不會存也不會傳出去；同事只看得到你走了多遠。</li></ul>`;
 }
-async function footGo(b) { b.disabled = true; b.textContent = '等你按同意…'; const ok = await FOOT.start({ away: m => say(`收起手機時走了 ${num(m)} 公尺，小羊也長大了`, 4500) }); if (!ok) { b.disabled = false; b.textContent = '再試一次'; return say('沒有拿到權限，請到瀏覽器設定允許動作或位置', 5000); } touched = performance.now(); sheet(''); footed(true); say(FOOT.real.geo === 'no' ? '開始走吧！方向看手機朝向' : '開始走吧！人物會跟著你', 3500); }
+async function footGo(b) { b.disabled = true; b.textContent = '等你按同意…'; const ok = await FOOT.start({ away: m => say(`收起手機時走了 ${num(m)} 公尺，小羊也長大了`, 4500) }); if (!ok) { b.disabled = false; b.textContent = '再試一次'; return say('沒有拿到權限，請到瀏覽器設定允許動作或位置', 5000); } touched = performance.now(); plain = false; lamp = ''; $('stroll').innerHTML = ''; sheet(''); footed(true); }
+function footDo(b) {
+  const v = b.dataset.foot; play('tap'); if (v === 'go') return footGo(b); if (v === 'dim') { sheet(''); return night(true); } if (v === 'plain') { plain = true; footed(true); return say('點右邊的腳印回到散步畫面', 3000); }
+  hooks.footSave(); reach(); trip = { m: len(FOOT.real.m), s: `${FOOT.real.motion ? `${num(FOOT.real.steps)} 步・` : ''}走了 ${lasted()}` }; FOOT.stop(); footed(true); sheet('foot'); $('sheet').scrollTop = 0;
+}
 
 /* ───── 首頁 ───── */
 let face = null;
@@ -102,7 +118,7 @@ export function home() {
   <div class="scene">${pets.map((k, i) => `<img class="pet p${i}" src="${pic(k + (i === 1 ? 's' : 'f'))}" alt="">`).join('')}<canvas id="hero" width="480" height="480"></canvas></div>
   <div class="panel">${up ? `<div class="nums">${[[num(p.blooms), '種的花'], [num(R.sheepOf(p)) + ' 隻', '養的羊'], [`${R.cardCount(p)}/${R.DECK.length}`, '明信片'], [far(p.walk / R.METRE), '走過的路']].map(v => `<div><b>${v[0]}</b><small>${v[1]}</small></div>`).join('')}</div><button class="all" data-h="isle"><span>全公司種了 <b>${num(isle.n)}</b> 朵花</span><i><u style="width:${q ? Math.max(3, Math.min(100, (isle.n - a) / (q.at - a) * 100)) : 100}%"></u></i><small>${q ? `再 ${num(Math.max(1, q.at - isle.n))} 朵開放「${q.n}」` : '整座島都開放了'}</small></button>` : '<p class="wait">帶著羊群逛大島，走到哪、花開到哪</p>'}</div>
   <button class="go" ${up ? '' : 'disabled'}>${up ? p.walk > 0 ? '繼續走春' : '開始走春' : '載入中…'}</button>
-  ${FOOT.can() ? `<button class="make out" data-h="foot" ${up ? '' : 'disabled'}>帶手機出門走走</button>` : ''}
+  ${FOOT.can() ? `<button class="make out" data-h="foot" ${up ? '' : 'disabled'}>散步模式</button>` : ''}
   <nav><button data-h="rules">玩法說明</button><button data-h="me" ${up ? '' : 'disabled'}>我的資訊</button><button data-h="folk" ${up ? '' : 'disabled'}>島上同事</button></nav>${up && hooks.name === GHOST && window.playerGate ? '<button class="make" data-h="make">創建自己的人物</button>' : ''}`;
   if (face) hero(face); const close = () => e.classList.remove('on');
   const enter = then => { unlock(); play('go'); sheet(''); let seen = p.pulled > 0; try { seen ||= !!localStorage.getItem('herdRules'); localStorage.setItem('herdRules', '1'); } catch (x) {} const ok = () => { close(); then?.(); }; if (seen) ok(); else rules('開始走春', ok); }; e.querySelector('.go').onclick = () => enter();
@@ -126,7 +142,7 @@ export function hud(force) {
 export function hint() { const p = st.p, t = now(); if (open || here || inn) return ''; if (R.tripsOf(p).some(q => R.back(q, t)) && p.sent < 4) return '羊回來了，點右邊的推車收貨'; if (p.pots.some(q => R.ripe(q, t))) return p.pulled < 4 ? '長好了，點花盆把小羊拔出來！' : ''; if (p.pulled < 4 && R.bagOf(p) && p.pots.some(q => !q)) return '點下面的花盆，種下毛球'; if (p.pulled < 2 && p.pots.some(Boolean)) return '按住畫面散步，小羊會跟著長大'; if (p.pulled < 4 && !R.bagOf(p)) return '跟著箭頭去撿毛球'; if (!p.sent && p.pulled) return '跟著紅色箭頭，派羊去搬紅包'; return ''; }
 const card = (k, n, foot, off) => `<img src="${pic(k)}" alt="" class="${off ? 'off' : ''}"><b>${n}</b>${foot}`;
 function sheet(v) {
-  if (v !== 'bag') toss = ''; open = v; const e = $('sheet'), p = st.p; e.classList.toggle('on', !!v); if (!v) return;
+  if (v !== 'bag') toss = ''; if (v !== 'foot') trip = null; open = v; const e = $('sheet'), p = st.p; e.classList.toggle('on', !!v); if (!v) return;
   if (v === 'plant' || v === 'bag') { const l = R.KINDS.filter(k => p.bag[k] > 0), show = v === 'plant' ? l : R.KINDS;
     e.innerHTML = `<h2>${v === 'plant' ? '種哪一顆？' : `毛球籃子 ${R.bagOf(p)}/${R.BAG}`}</h2><button class="x" aria-label="關閉"></button><div class="grid">${show.map(k => { const q = R.BREEDS[k], n = p.bag[k] || 0, first = p.pulled + p.pots.filter(Boolean).length < 2; return v === 'plant' ? `<button data-b="${k}">${card('w-' + k, `${q.n} ×${n}`, `<small>走 ${m(first ? R.FIRST : q.need)} 公尺</small>`)}</button>` : `<div>${card('w-' + k, `${q.n} ×${n}`, `<small>${R.FOUND[k]}</small>${n ? `<button class="toss${toss === k ? ' sure' : ''}" data-toss="${k}" aria-label="丟掉一顆${q.n}的毛球">${toss === k ? '確定丟' : '丟掉'}</button>` : ''}`, !n)}</div>`; }).join('')}</div><p>${v === 'plant' ? l.length ? '關掉遊戲也會慢慢長，走路長得快很多。' : '籃子空了，跟著箭頭去撿毛球。' : '不要的可以丟掉，丟了拿不回來。毛球每 6 小時換一批，不同地方撿到的品種不一樣。'}</p>`; }
   else if (v === 'isle') { e.innerHTML = isleSheet(); paint(e); }
@@ -157,10 +173,10 @@ export function start(h) {
   $('dock').onclick = e => { const b = e.target.closest('button.pot'); if (!b) return; const i = Number(b.dataset.i), q = st.p.pots[i]; play('tap'); if (!q) { slot = i; sheet('plant'); } else if (R.ripe(q, now())) pull(i); else if (st.p.cake > 0) { slot = i; sheet('pot'); } else say(`${R.BREEDS[q.b].n}還要走 ${m(q.need - R.grown(q, now()))} 公尺`); };
   $('bag').onclick = () => { play('tap'); sheet(open === 'bag' ? '' : 'bag'); }; $('farm').onclick = () => { play('tap'); sheet(open === 'farm' ? '' : 'farm'); };
   $('team').onclick = () => { play('tap'); sheet(open === 'team' ? '' : 'team'); }; $('send').onclick = () => { if (!here) return; play('tap'); if (R.tripsOf(st.p).length >= R.TEAMS) return say(`最多同時派 ${R.TEAMS} 隊，等羊回來再派`); pickTeam(here); sheet('send'); };
-  $('hail').onclick = () => hail(pal); $('walk').hidden = !FOOT.can(); $('walk').onclick = () => { play('tap'); sheet(open === 'foot' ? '' : 'foot'); }; $('dim').onclick = () => night(false); $('tohome').onclick = () => { play('tap'); home(); }; $('take').onclick = take; $('cards').onclick = () => { play('tap'); sheet(open === 'cards' ? '' : 'cards'); $('sheet').scrollTop = 0; }; $('count').onclick = () => { play('tap'); sheet(open === 'isle' ? '' : 'isle'); };
+  $('hail').onclick = () => hail(pal); $('walk').hidden = !FOOT.can(); $('walk').onclick = () => { play('tap'); if (FOOT.real.on) { plain = false; sheet(''); return footed(true); } sheet(open === 'foot' ? '' : 'foot'); }; $('stroll').onclick = e => { const b = e.target.closest('button'); if (b) footDo(b); }; $('dim').onclick = () => night(false); $('tohome').onclick = () => { play('tap'); home(); }; $('take').onclick = take; $('cards').onclick = () => { play('tap'); sheet(open === 'cards' ? '' : 'cards'); $('sheet').scrollTop = 0; }; $('count').onclick = () => { play('tap'); sheet(open === 'isle' ? '' : 'isle'); };
   $('help').onclick = () => { play('tap'); sheet(''); rules('繼續走春'); };
   $('sheet').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.className === 'x') return sheet('');
-    if (b.dataset.foot) { play('tap'); if (b.dataset.foot === 'go') return footGo(b); if (b.dataset.foot === 'dim') { sheet(''); return night(true); } const w = metres(); FOOT.stop(); sheet(''); footed(true); return say(`這趟走了 ${w}，辛苦了`, 4000); }
+    if (b.dataset.foot) return footDo(b);
     if (b.dataset.toss) { const k = b.dataset.toss, y = $('sheet').scrollTop; play('tap'); if (toss !== k) toss = k; else { const r = act({ k: 'drop', b: k }); if (r.error) say(r.error); else say(`丟掉 1 顆${R.BREEDS[k].n}的毛球`); if (!(st.p.bag[k] > 0)) toss = ''; hud(true); } sheet('bag'); $('sheet').scrollTop = y; return; }
     if (b.dataset.who) { play('tap'); return who(b.dataset.who); } if (b.dataset.hail) { b.disabled = true; return hail(whom); } if (b.dataset.to2) { play('tap'); const n = whom; sheet(b.dataset.to2); e.currentTarget.scrollTop = 0; if (n !== ME && b.dataset.to2 === 'cards') say(R.cardCount(st.p) ? `選一張明信片，再選${n}` : '走到景點先收集一張明信片'); return; }
     if (b.dataset.card) { view = b.dataset.card; play('tap'); sheet('card'); e.currentTarget.scrollTop = 0; return; } if (b.dataset.back) { play('tap'); return sheet('cards'); } if (b.dataset.w) { wish = Number(b.dataset.w); play('tap'); for (const q of $('sheet').querySelectorAll('[data-w]')) q.className = q === b ? 'on' : ''; return; } if (b.dataset.to) return mail(Number(b.dataset.to));
@@ -177,7 +193,7 @@ const ring = l => l.map(k => `<img src="${pic(k)}" alt="">`).join('');
 export function rules(ready, then) {
   const e = $('rules'), B = R.BREEDS, needs = R.KINDS.map(k => B[k].need), rows = [
     [ring(['whitef', 'plumf', 'orangef']), '帶羊散步', '手指按住畫面，往想去的方向拖，羊群就會跟著走。點一下是走到那裡，電腦可以按 WASD 或方向鍵，放開就停。'],
-    ...(FOOT.can() ? [[ring(['whites']), '帶手機出門走走', `按右邊的腳印，拿著手機在路上走，人物會往同一個方向跟著走。真的走 1 公尺，遊戲裡走 ${FOOT.GAIN} 公尺。遊戲要開著才會算，搭車不算。`]] : []),
+    ...(FOOT.can() ? [[ring(['whites']), '散步模式', `按右邊的腳印，拿著手機在路上走，人物會往同一個方向跟著走。真的走 1 公尺，遊戲裡走 ${FOOT.GAIN} 公尺。每天走到 ${R.GOALS.map(g => len(g.m)).join('、')}都有獎勵。遊戲要開著才會算，搭車不算。`]] : []),
     [ring(['f7', 'f5', 'f4']), '走過開花', '羊踩過的草地會開花，每種羊開的花不一樣。花會留在島上，全公司都看得到。'],
     [ring(['cloud0']), '開放新區', `島的外圈有霧。全公司種的花加起來夠多，霧就散開一圈，最先要 ${R.AREAS[1].at.toLocaleString()} 朵，一共 ${R.AREAS.length} 區。每開一區，大家都能領年糕 ${R.AREA_GIFT} 份。點左上角的花可以看進度。`],
     [ring(['w-white', 'w-plum', 'w-gold']), '撿毛球', `跟著箭頭找毛球，走近就會撿起來。籃子最多放 ${R.BAG} 顆，不要的可以點籃子丟掉。毛球每 ${R.SLOT / R.HOUR} 小時換一批。`],

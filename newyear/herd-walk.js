@@ -31,7 +31,7 @@ export class Compass {
 /** 收起手機這段時間走了幾公尺（直線）；太近、太快、不準都不算 */
 export function awayWalk(a, b) { if (!a || !b || a.acc > 60 || b.acc > 60) return 0; const d = gapOf(a, b).d, s = (b.t - a.t) / 1000; return s > 15 && d > Math.max(35, (a.acc + b.acc) * .8) && d / s < AWAY ? d : 0; }
 
-export const real = { on: false, m: 0, steps: 0, bank: 0, geo: 'wait', motion: false };
+export const real = { on: false, m: 0, t: 0, steps: 0, bank: 0, geo: 'wait', motion: false };
 let feet, sky, north = null, lock = null, watch = null, left = null, back = 0, gpsTill = 0, hooks = {};
 const clock = () => performance.now();
 const add = m => { real.m += m; real.bank += m; };
@@ -48,7 +48,7 @@ export const can = () => matchMedia('(pointer:coarse)').matches && ('DeviceMotio
 /** 一定要在按下按鈕的當下呼叫：iPhone 只准這時候問權限 */
 export async function start(h) {
   if (real.on) return true; hooks = h; const ask = E => typeof E?.requestPermission === 'function' ? E.requestPermission().catch(() => 'denied') : Promise.resolve('granted');
-  const both = [ask(window.DeviceMotionEvent), ask(window.DeviceOrientationEvent)]; feet = new Counter(); sky = new Compass(); Object.assign(real, { m: 0, steps: 0, bank: 0, geo: 'wait', motion: false }); north = left = null; back = gpsTill = 0;
+  const both = [ask(window.DeviceMotionEvent), ask(window.DeviceOrientationEvent)]; feet = new Counter(); sky = new Compass(); Object.assign(real, { m: 0, t: Date.now(), steps: 0, bank: 0, geo: 'wait', motion: false }); north = left = null; back = gpsTill = 0;
   const [mo, or] = await Promise.all(both), moves = mo === 'granted' && 'DeviceMotionEvent' in window;
   if (moves) addEventListener('devicemotion', onMotion); if (or === 'granted') for (const n of ['deviceorientationabsolute', 'deviceorientation']) addEventListener(n, onTurn);
   const geo = await new Promise(ok => { if (!navigator.geolocation) return ok(false); const t = setTimeout(() => ok(true), 15000); watch = navigator.geolocation.watchPosition(q => { clearTimeout(t); onFix(q); ok(true); }, e => { if (e.code === 1) { real.geo = 'no'; clearTimeout(t); ok(false); } }, { enableHighAccuracy: true, maximumAge: 3000 }); });

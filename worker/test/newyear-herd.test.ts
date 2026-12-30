@@ -5,9 +5,14 @@ import { balls, cardAt, cargo, FIRST_TRIP, YARD, indexOf, regionOf, slotAt, CELL
 
 const T0 = Date.UTC(2027, 0, 20, 2);
 describe('年貨大街：走春牧羊', () => {
+  it('散步紀錄：公尺數照時間設上限，走到目標能領，同事看得到累積', () => {
+    const p = herdNew(T0), folk: HerdFolk = {}; const r = herdSync(p, '甲', { seq: 1, walk: 0, real: 620, acts: [{ k: 'goal', i: 0 }, { k: 'goal', i: 1 }] }, {}, T0 + 600000); expect(p.foot).toMatchObject({ m: 620, a: 620, got: [0] }); expect(p.cake).toBe(1); expect(r.error).toBeTruthy();
+    herdSync(p, '甲', { seq: 2, walk: 0, real: 1e9 }, {}, T0 + 610000); expect(p.foot!.a).toBeLessThan(600 * 2.3 + 60);
+    const q = herdNew(T0); herdSync(q, '乙', { seq: 1, walk: 0 }, {}, T0 + 300000); herdSync(q, '乙', { seq: 2, walk: 0, real: 320, away: 38400 }, {}, T0 + 301000); expect(q.foot!.a).toBe(320); expect(q.walk).toBe(38400); herdMark(folk, '甲', p, T0); expect(folk['甲'].k![2]).toBe(Math.round(p.foot!.a));
+  });
   it('真實走路：沒走到的路也讓花盆長大，超過走路速度的部分不算', () => {
     const p = herdNew(T0); herdSync(p, '甲', { seq: 1, walk: 0, away: 24000 }, {}, T0 + 300000); expect(p.walk).toBe(24000);
-    herdSync(p, '甲', { seq: 2, walk: 0, away: 1e9 }, {}, T0 + 310000); expect(p.walk).toBeLessThan(24000 + 3200);
+    herdSync(p, '甲', { seq: 2, walk: 0, away: 1e9 }, {}, T0 + 310000); expect(p.walk).toBeLessThan(310 * 2.3 * 120 + 1000);
     herdSync(p, '甲', { seq: 3, walk: 0, away: -5 }, {}, T0 + 320000); expect(p.walk).toBeGreaterThanOrEqual(24000);
   });
   it('走路讓花盆長大、重送不重算、別的裝置擋下', () => {

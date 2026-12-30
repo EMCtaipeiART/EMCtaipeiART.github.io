@@ -1,6 +1,6 @@
 // 走春牧羊的同事：附近的同事和他們的羊群。正在玩的會走動，離線的留在最後的位置休息。位置每十幾秒更新一次，中間用走的補起來。
-import * as R from './herd-rules.js?v=10';
-import { folk } from './herd-save.js?v=10';
+import * as R from './herd-rules.js?v=11';
+import { folk } from './herd-save.js?v=11';
 import { now } from './cloud.js?v=20';
 import { atlasOf, walkOf } from './who.js?v=20';
 const LIVE = 60000, SEE = 1500, MOST = 6, LAMBS = 8, TAU = Math.PI * 2, crew = new Map(), looks = new Map();
