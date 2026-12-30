@@ -1,10 +1,12 @@
 // 走春牧羊的地面：一塊 512 見方，把草、公園、沙、水、石板一層層疊起來。全部用數字算，不碰畫布，
 // 所以可以放在背景執行緒做（走路不會頓），也避開 iPhone 偶爾把材質貼成全黑的問題。
 // 頁面用 new Worker 載入這個檔；收到 { tex } 記住材質，收到 { i, j, px } 回傳算好的像素。
-import { land, LAWN, noise, roads, roadGap, ROAD } from './herd-map.js?v=27';
+import { land, LAWN, load, noise, roads, roadGap, ROAD } from './herd-map.js?v=28';
 export const CH = 512, TILE = { grass: 380, moss: 300, path: 158, water: 420, sand: 400 };
 const MASK = 256, S = MASK + 1, G = 8, N = CH / G + 3, step = CH / MASK, KEYS = ['river', 'wood', 'road', 'main', 'dark', 'light'];
 const A = Object.fromEntries(KEYS.map(k => [k, new Float32Array(S * S)])), F = Object.fromEntries(KEYS.map(k => [k, new Float32Array(N * N)])), W1 = new Float32Array(S * S), W2 = new Float32Array(S * S), m = new Float32Array(S * S);
+/** 餘數：西邊和北邊的座標是負的，也要落在 0～w */
+const wrap = (v, w) => ((v % w) + w) % w;
 const hex = v => [parseInt(v.slice(1, 3), 16), parseInt(v.slice(3, 5), 16), parseInt(v.slice(5, 7), 16)];
 /** tex：{ 材質: { n 邊長, d RGBA } }，已縮到要用的大小。回傳 px×px 的 RGBA */
 export function bake(i, j, px, tex) {
@@ -20,9 +22,9 @@ export function bake(i, j, px, tex) {
   /** 疊一層：f(p) 給 0～1 的濃度；材質或純色 */
   const lay = (name, f, tint) => {
     let any = false; for (let p = 0; p < S * S; p++) { const a = f(p); m[p] = a > 1 ? 1 : a > 0 ? a : 0; if (a > 0) any = true; } if (!any) return;
-    const c = tint && hex(tint), t = !tint && tex[name], w = TILE[name], cols = t && new Int32Array(px); if (t) for (let x = 0; x < px; x++) cols[x] = Math.min(t.n - 1, ((x0 + x * CH / px) % w) / w * t.n | 0) * 4;
+    const c = tint && hex(tint), t = !tint && tex[name], w = TILE[name], cols = t && new Int32Array(px); if (t) for (let x = 0; x < px; x++) cols[x] = Math.min(t.n - 1, wrap(x0 + x * CH / px, w) / w * t.n | 0) * 4;
     for (let y = 0; y < px; y++) {
-      const v = at[y], fy = fr[y], r0 = v * S, r1 = r0 + S, base = y * px * 4, row = t ? Math.min(t.n - 1, ((y0 + y * CH / px) % w) / w * t.n | 0) * t.n * 4 : 0;
+      const v = at[y], fy = fr[y], r0 = v * S, r1 = r0 + S, base = y * px * 4, row = t ? Math.min(t.n - 1, wrap(y0 + y * CH / px, w) / w * t.n | 0) * t.n * 4 : 0;
       for (let u = 0; u < MASK; u++) {
         const a = m[r0 + u], b = m[r0 + u + 1], d = m[r1 + u], e = m[r1 + u + 1]; if (!(a || b || d || e)) continue; const L = a + (d - a) * fy, R = b + (e - b) * fy, full = a === 1 && b === 1 && d === 1 && e === 1;
         for (let x = from[u], z = from[u + 1]; x < z; x++) {
@@ -47,4 +49,4 @@ export function bake(i, j, px, tex) {
   lay('', p => (ROAD - 10 - A.main[p]) / 6 * .34 > .34 ? .34 : (ROAD - 10 - A.main[p]) / 6 * .34, '#aeb9c9');   // 大馬路偏灰藍，一眼分得出來
   return out;
 }
-if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) { let tex = null; self.onmessage = e => { const q = e.data; if (q.tex) { tex = q.tex; return; } const d = bake(q.i, q.j, q.px, tex); self.postMessage({ k: q.k, d: d.buffer }, [d.buffer]); }; }
+if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) { let tex = null; self.onmessage = e => { const q = e.data; if (q.tex) { tex = q.tex; return; } const x = q.i * CH, y = q.j * CH, go = () => { const d = bake(q.i, q.j, q.px, tex); self.postMessage({ k: q.k, d: d.buffer }, [d.buffer]); }, l = load(x - 700, y - 700, x + CH + 700, y + CH + 700); if (l) l.then(go, () => self.postMessage({ k: q.k })); else go(); }; }

@@ -1,0 +1,2 @@
+// 由 tools/build-herd-city.mjs 產生，不要手改。街道資料 © OpenStreetMap 貢獻者（ODbL），2026-12-30 擷取。
+export default {"names":"石牌路二段|天母北路|中山北路七段81巷|石牌路二段343巷|石牌路二段357巷|石牌路二段330巷","roads":"P40:`f?YPT3hS1`@aX1nG[P1`Nma1\\i1T226TfBooo2MUCoCc`1T248X_Fooo2]Ga?b>l>`2FT268Za>[iQ3gT1WR1c]1bZ1SOTQ1T28>fa?kgR3aKcIW3c7Je3XEmAX5X1Z8V=T2:4ZQ=UQP3`1V1","parks":"","signs":"0\\X@QhS3V?0n\\=a_P3T72V[B_[Q3lC4TYFQTP3V@6nn=_ZR3VA8lS?eTS3VA"};

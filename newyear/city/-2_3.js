@@ -1,0 +1,2 @@
+// 由 tools/build-herd-city.mjs 產生，不要手改。街道資料 © OpenStreetMap 貢獻者（ODbL），2026-12-30 擷取。
+export default {"names":"長泰街|武成街|萬大路424巷|萬大路486巷|萬大路534巷|長泰街282巷|長泰街308巷|武成街28巷|長泰街231巷","roads":"T208eab1PP`4Y[2hIQb1P>U;aIT226mmd1RXb4Vh1lU3VHPW1T226a]b1ndf4d;\\8nQ2`U1T246oo_1bc`4U]5`i1X?o4T268UYb1X\\a4\\LV@fT1RHT8h4T286oo_1\\Vf4of1WOhT1fET2:4old1hi`4W6gIT2<4Wjf1V^`4k5U>T2>4oa`1\\le4gJZ]1T2@4oRb1RZa4e:QZ1","parks":"","signs":"0oee1hPa4j:2kQd1Pkc4VC2gWb1Tif4\\@4gbb1P_a4`:6oja1\\da4h?8cR`1nTf4h?>[o`1Rcf4P6@_Xb1^d`4hD"};

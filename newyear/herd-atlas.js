@@ -1,8 +1,8 @@
 // 走春牧羊的大地圖：一次只看一種東西（景點、花田、大花、貨物、同事），可以拖、可以放大；擠在一起的先合成一個數字，點一下就放大散開。
 // 街道、公園、河直接照地圖資料畫，放大也清楚。只有要變的時候才重畫，不耗電。
-import * as M from './herd-map.js?v=27';
-import * as R from './herd-rules.js?v=27';
-import { field, st } from './herd-save.js?v=27';
+import * as M from './herd-map.js?v=28';
+import * as R from './herd-rules.js?v=28';
+import { field, st } from './herd-save.js?v=28';
 import { faceImg, paint } from './who.js?v=20';
 import { now } from './cloud.js?v=20';
 import { play } from './sound.js?v=19';
@@ -14,7 +14,7 @@ const WAY = ['東', '東南', '南', '西南', '西', '西北', '北', '東北']
 
 /* ───── 每一頁有哪些東西：top 越大越優先顯示 ───── */
 const LIST = {
-  spot() { const got = R.spotsOf(st.p, now()); return M.places(0, 0, M.SIZE, M.SIZE).map(q => { const ok = got.includes(`${q.i},0`), c = R.cardAt(q.i, 0, now())?.c, fresh = c && !(c in R.cardsOf(st.p)); return { id: 's' + q.i, x: q.x, y: q.y, n: q.n, im: pic(q.k), ok, top: (fresh && !ok ? 3 : 0) + (R.grandNeed(q.i) > R.GRAND.need ? 2 : 0), d: ok ? '今天拿過明信片了' : fresh ? '有還沒收集到的明信片' : '可以拿明信片' }; }); },
+  spot() { const got = R.spotsOf(st.p, now()); return M.SPOTS.map(q => { const ok = got.includes(`${q.i},0`), c = R.cardAt(q.i, 0, now())?.c, fresh = c && !(c in R.cardsOf(st.p)); return { id: 's' + q.i, x: q.x, y: q.y, n: q.n, im: pic(q.k), ok, top: (fresh && !ok ? 3 : 0) + (R.grandNeed(q.i) > R.GRAND.need ? 2 : 0), d: ok ? '今天拿過明信片了' : fresh ? '有還沒收集到的明信片' : '可以拿明信片' }; }); },
   field() { return R.FIELDLIST.map(i => { const f = R.fieldInfo(i), q = field(i), need = R.fieldNeed(i), p = q[1] / need, gifts = R.fieldGifts(st.p, i, q).length, mine = st.p.plot?.[i]; return { id: 'f' + i, x: f.x, y: f.y, n: f.n, im: pic(q[2] ? 'd-lamb' : 'd-sign'), ring: q[2] ? 1 : p, hot: gifts > 0, top: gifts * 9 + (q[2] ? 3 : p * 4) + need / 8000, d: `${q[2] ? `盛開中，還剩 ${days(q[2] + R.FIELD.ms - now())}` : `花力 ${num(q[1])}/${num(need)}`}${gifts ? `・有 ${gifts} 份禮物可以收` : mine?.[0] === q[0] && mine[1] >= R.FIELD.help ? '・有幫忙' : ''}` }; }); },
   grand() { return hooks.grands().map(q => ({ id: 'g' + q.i, x: q.x, y: q.y, n: q.n, im: pic(q.on ? 'b-' + q.b : q.p / q.need >= .5 ? 'b-bud' : 'b-sprout'), ring: q.on ? 1 : q.p / q.need, hot: q.on && !q.got, ok: q.on && !!q.got, top: q.on ? q.got ? 2 : 9 : q.p / q.need, d: q.on ? `開著，${q.left}・${q.got ? '收過了' : '可以收禮物'}` : `花力 ${num(q.p)}/${num(q.need)}` })); },
   cargo() { const m = hooks.me, r = 7000, f = R.flockOf(st.p); return R.cargos(m.x - r, m.y - r, m.x + r, m.y + r, R.slotAt(now()), st.p.took || [], R.haulLv(st.p)).map(b => { const g = R.CARGO[b.c], can = R.canCarry(f, b.c); return { id: 'c' + b.id, x: b.x, y: b.y, n: g.n, im: pic('c-' + b.c), dim: !can, top: (can ? 9 : 0) + g.need / 5, d: `${g.need} 份力氣${g.el ? `，${R.TYPES[g.el]}羊加倍` : ''}・${g.get}` }; }); },
@@ -29,12 +29,12 @@ const high = () => view.s * tall / box, cv = () => $('chart'), px = v => v / vie
 function trace(c, p, shut) { c.moveTo(X(p[0][0]), Y(p[0][1])); for (let i = 1; i < p.length; i++) c.lineTo(X(p[i][0]), Y(p[i][1])); if (shut) c.closePath(); }
 const bounds = new Map(), seen = (o, m) => { let b = bounds.get(o); if (!b) { b = [1e9, 1e9, -1e9, -1e9]; for (const [x, y] of o.p) { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); } bounds.set(o, b); } return b[2] + m > view.x && b[0] - m < view.x + view.s && b[3] + m > view.y && b[1] - m < view.y + high(); };
 function base() {
-  const e = cv(), z = Math.min(2, devicePixelRatio || 1), n = Math.round(box * z), o = Math.round(tall * z); if (e.width !== n || e.height !== o) { e.width = n; e.height = o; } const c = e.getContext('2d'); c.setTransform(z, 0, 0, z, 0, 0); c.fillStyle = '#fff6e8'; c.fillRect(0, 0, box, tall); c.fillStyle = '#bfe39a'; { const [a, b, d, f] = M.BOX; c.fillRect(X(a), Y(b), px(d - a), px(f - b)); } c.lineJoin = c.lineCap = 'round';
-  c.fillStyle = '#7cc466'; c.beginPath(); for (const g of M.PARKS) if (seen(g, 0)) trace(c, g.p, true); c.fill();
+  const e = cv(), z = Math.min(2, devicePixelRatio || 1), n = Math.round(box * z), o = Math.round(tall * z); if (e.width !== n || e.height !== o) { e.width = n; e.height = o; } const c = e.getContext('2d'); c.setTransform(z, 0, 0, z, 0, 0); c.fillStyle = '#bfe39a'; c.fillRect(0, 0, box, tall); c.lineJoin = c.lineCap = 'round';
+  c.fillStyle = '#7cc466'; c.beginPath(); for (const g of M.PARKS) if (g && seen(g, 0)) trace(c, g.p, true); c.fill();
   for (const w of M.WATERS) if (seen(w, w.h)) { c.beginPath(); trace(c, w.p, !w.h); if (w.h) { c.strokeStyle = '#74c6e6'; c.lineWidth = Math.max(1, px(w.h * 2)); c.stroke(); } else { c.fillStyle = '#74c6e6'; c.fill(); } }
-  const wide = view.s > 26000, l = M.WAYS.filter(r => seen(r, 60) && !(wide && r.c < 60)), w = r => r.c > 200 ? px(420) : Math.max(r.c > 100 ? 2.6 : r.c > 60 ? 1.8 : 1.1, px(r.c > 100 ? 120 : 84)); for (const top of [0, 1]) for (const r of l) { c.beginPath(); trace(c, r.p); c.lineWidth = w(r) + (top ? 0 : 1.8); c.strokeStyle = r.c > 200 ? '#c9ccd2' : top ? r.c > 100 ? '#fff0bf' : '#fffdf4' : '#d8b97e'; c.stroke(); }
+  const least = view.s > 80000 ? 100 : view.s > 26000 ? 60 : 0, l = M.WAYS.filter(r => r.c >= least && seen(r, 60)), w = r => r.c > 200 ? px(420) : Math.max(r.c > 100 ? 2.6 : r.c > 60 ? 1.8 : 1.1, px(r.c > 100 ? 120 : 84)); for (const top of [0, 1]) for (const r of l) { c.beginPath(); trace(c, r.p); c.lineWidth = w(r) + (top ? 0 : 1.8); c.strokeStyle = r.c > 200 ? '#c9ccd2' : top ? r.c > 100 ? '#fff0bf' : '#fffdf4' : '#d8b97e'; c.stroke(); }
   if (view.s < 11000) { c.font = '700 11px "Noto Sans TC",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 3; c.strokeStyle = '#fffdf4'; c.fillStyle = '#8a6a3c'; const used = new Set(), at = []; for (const q of M.signs(view.x, view.y, view.x + view.s, view.y + high())) { const x = X(q.x), y = Y(q.y); if (used.has(q.n) || x < 30 || y < 12 || x > box - 30 || y > tall - 12 || /巷/.test(q.n) && view.s > 5000 || at.some(o => Math.hypot(o[0] - x, o[1] - y) < 58)) continue; used.add(q.n); at.push([x, y]); c.save(); c.translate(x, y); c.rotate(q.a); c.strokeText(q.n, 0, 0); c.fillText(q.n, 0, 0); c.restore(); } }
-  c.imageSmoothingQuality = 'high'; const v = 240 / M.SIZE; c.drawImage(hooks.veil, view.x * v, view.y * v, view.s * v, high() * v, 0, 0, box, tall);
+  c.imageSmoothingQuality = 'high'; { const [a, b, d, f] = M.WORLD; c.drawImage(hooks.veil, X(a), Y(b), px(hooks.veil.width * hooks.FOG), px(hooks.veil.height * hooks.FOG)); c.fillStyle = '#fff6e8'; c.beginPath(); c.rect(0, 0, box, tall); c.rect(X(a) + 2, Y(b) + 2, px(hooks.veil.width * hooks.FOG) - 4, px(hooks.veil.height * hooks.FOG) - 4); c.fill('evenodd'); }
 }
 
 /* ───── 圖釘：先放重要的，太近的併進旁邊那一個 ───── */
@@ -50,14 +50,17 @@ function info() {
   const e = $('about'), q = items.find(v => v.id === picked); if (group) { e.innerHTML = `<p>這裡有 ${group.length} 個，點一個看</p><div class="pick">${group.map(v => `<button data-item="${safe(v.id)}">${safe(v.n)}</button>`).join('')}</div>`; return; }
   e.innerHTML = q ? `<div><b>${safe(q.n)}</b><small>${q.d}</small></div><em>${way(q)}</em>${q.who ? `<button data-person="${safe(q.who)}">看資訊</button>` : ''}` : `<p>${items.length ? TIP[tab] : EMPTY[tab] || TIP[tab]}</p>`;
 }
+/** 縮到最小剛好看到整個市區 */
+const most = () => Math.max(M.WORLD[2] - M.WORLD[0], (M.WORLD[3] - M.WORLD[1]) * box / tall) * 1.06;
 function draw() {
-  queued = false; if (!$('big').classList.contains('on')) return; view.s = clamp(view.s, NEAR, M.SIZE * .82); const [x0, y0, x1, y1] = M.BOX, m = view.s * .2; view.x = clamp(view.x, x0 - m, Math.max(x0 - m, x1 + m - view.s)); view.y = clamp(view.y, y0 - m, Math.max(y0 - m, y1 + m - high()));
+  queued = false; if (!$('big').classList.contains('on')) return; view.s = clamp(view.s, NEAR, most()); const [x0, y0, x1, y1] = M.WORLD, m = view.s * .2; view.x = clamp(view.x, x0 - m, Math.max(x0 - m, x1 + m - view.s)); view.y = clamp(view.y, y0 - m, Math.max(y0 - m, y1 + m - high()));
+  { const h = R.HOMEX, v = R.HOMEY, r = hooks.rim + 3000, a = Math.max(view.x, h - r), b = Math.max(view.y, v - r), d = Math.min(view.x + view.s, h + r), f = Math.min(view.y + high(), v + r); if (a < d && b < f) M.load(a, b, d, f)?.then(redraw, () => {}); }   // 看到哪裡讀到哪裡，還有霧的地方先不讀
   base(); layout(); const e = $('pins'); e.innerHTML = pins.map(pin).join('') + `<span class="here" style="left:${X(hooks.me.x)}px;top:${Y(hooks.me.y)}px"></span>`; if (tab === 'folk') paint(e);
 }
 const fit = () => { const e = $('plan'); box = e.clientWidth; tall = e.clientHeight; };
 const redraw = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };
 /** 以畫面上 (x, y) 為中心放大或縮小 */
-function zoom(k, x = box / 2, y = tall / 2) { const s = clamp(view.s / k, NEAR, M.SIZE * .82); view.x += x / box * (view.s - s); view.y += y / box * (view.s - s); view.s = s; group = null; redraw(); }
+function zoom(k, x = box / 2, y = tall / 2) { const s = clamp(view.s / k, NEAR, most()); view.x += x / box * (view.s - s); view.y += y / box * (view.s - s); view.s = s; group = null; redraw(); }
 function center(x, y, s = view.s) { view = { x: x - s / 2, y: y - s * tall / box / 2, s }; }
 const list = () => LIST[tab]().filter(q => q.who || !hooks.inFog(q.x, q.y)); let fingers = 0;
 /** 開著的時候跟著雲端更新：同事走到哪、花田長到哪 */

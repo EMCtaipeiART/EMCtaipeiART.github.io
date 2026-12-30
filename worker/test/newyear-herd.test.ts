@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { herdBuy, herdCount, herdFolkFor, herdPost, herdGreet, herdMark, herdNew, herdRegions, herdSync, type HerdFolk, type HerdLand } from '../src/newyear-herd';
-import { START } from '../../newyear/herd-map.js';
+import { World } from '../../newyear/herd-rules.js';
+const { START } = World;
 import { balls, cardAt, cargo, FIRST_TRIP, FIELD, fieldInfo, FIELDLIST, YARD, indexOf, regionOf, slotAt, CELL } from '../../newyear/herd-rules.js';
 
 const T0 = Date.UTC(2027, 0, 20, 2);
@@ -29,7 +30,7 @@ describe('年貨大街：走春牧羊', () => {
   it('花種在共用土地上，記誰種了幾朵；太遠、太多、亂送都擋', () => {
     const p = herdNew(T0), lands: Record<string, HerdLand> = {}, gi = Math.floor(p.x / CELL) + 4, gj = Math.floor(p.y / CELL) + 3, k = regionOf(gi, gj), i = indexOf(gi, gj);
     const r = herdSync(p, '甲', { seq: 1, walk: 0, x: p.x, y: p.y, sown: { [k]: { [i]: 'a'.repeat(25), [i + 1]: 'b'.repeat(25) }, '20,14': { 1: 'a'.repeat(25) }, bad: {} } }, lands, T0 + 1000);
-    expect(r.changed).toEqual([k]); expect(p.blooms).toBeLessThanOrEqual(30); expect(lands[k].who['甲']).toBe(p.blooms); expect(herdRegions(['0,0', '14,14', '14,14', '__proto__'])).toEqual(['14,14']);
+    expect(r.changed).toEqual([k]); expect(p.blooms).toBeLessThanOrEqual(30); expect(lands[k].who['甲']).toBe(p.blooms); expect(herdRegions(['-30,0', '14,14', '14,14', '__proto__'])).toEqual(['14,14']);
   });
   it('景點大花：花力照走的路給上限，兩個人合力種開，走近才收得到', () => {
     const a = herdNew(T0), b = herdNew(T0), g: Record<string, number[]> = {}, isle = { n: 1e9, t: [] as number[] }, run = (p: typeof a, me: string, seq: number, walk: number, more: object, t: number) => herdSync(p, me, { seq, walk, x: p.x, y: p.y, ...more }, {}, t, isle, g);

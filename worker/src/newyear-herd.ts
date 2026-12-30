@@ -1,8 +1,12 @@
 /** 走春牧羊：規則在 newyear/herd-rules.js，和前台共用；這裡把前台送來的「走了多遠、做了哪些事、種了哪些花」重做一次並擋住不合理的數字。
  *  每人一份進度、每 2048 見方的土地一份花（全公司共用），都存 Durable Object storage，不進 JSON 快照。 */
-import { act, areaOf, ball, bloomsIn, buy, CARDS, cardAt, cardCount, cardsOf, cargo, clear, dayOf, fieldAt, fieldStep, flockOf, GOODS, goHome, grandAt, GREETS, growField, METRE, metOf, LETTERS, newHerd, owns, postedOf, POSTS, pour, regionOk, soaked, SPEED, stride, stroll, sowInto, tend, TREATS, WATER, WISHES } from '../../newyear/herd-rules.js';
+import { act, areaOf, ball, bloomsIn, buy, CARDS, cardAt, cardCount, cardsOf, cargo, clear, dayOf, fieldAt, fieldStep, flockOf, GOODS, goHome, grandAt, GREETS, growField, METRE, metOf, LETTERS, newHerd, owns, postedOf, POSTS, pour, regionOk, soaked, SPEED, stride, stroll, sowInto, tend, TREATS, WATER, WISHES, World } from '../../newyear/herd-rules.js';
 import { BREEDS, KINDS, packed, unpack } from '../../newyear/herd-breeds.js';
-import { MAP, open, PARKS, place, START } from '../../newyear/herd-map.js';
+import CITY from '../../newyear/city/all.js';
+const { MAP, open, PARKS, place, START } = World;   // 要用規則裡的那一份地圖，外圍的街道才會在裡面
+
+/** 外圍市區的街道：第一次有人玩的時候放進地圖，之後就在記憶體裡 */
+let whole = false; const city = () => { if (whole) return; whole = true; for (const [k, d] of Object.entries(CITY)) World.addTile(k, d); };
 
 type Pot = { b: string; w: number; at: number; need: number } | null;
 export type Herd = { v: number; map?: number; seq: number; at: number; x: number; y: number; walk: number; blooms: number; pulled: number; got: string[]; bag: Record<string, number>; pots: Pot[]; sheep: Record<string, number>; out: Record<string, number> | null; seen: string[];
@@ -26,11 +30,11 @@ export type HerdLand = { c: Record<string, string>; who: Record<string, number> 
 export const herdKey = (name: string) => `newyear-herd:p:${name}`, landKey = (region: string) => `newyear-herd:land:${region}`;
 export const herdNew = (now: number) => newHerd(now) as unknown as Herd;
 /** 前台要看或要種的區；格式不對、在海上的丟掉，一次最多 12 區 */
-export const herdRegions = (v: unknown): string[] => [...new Set((Array.isArray(v) ? v : Object.keys((v as object) || {})).map(String))].filter(regionOk).slice(0, 12);
+export const herdRegions = (v: unknown): string[] => (city(), [...new Set((Array.isArray(v) ? v : Object.keys((v as object) || {})).map(String))].filter(regionOk).slice(0, 12));
 
 /** 同步一次。回傳哪些區的花有變、結果是不是這次才算的 */
 export function herdSync(p: Herd, me: string, payload: Record<string, unknown>, lands: Record<string, HerdLand>, now: number, isle: HerdIsle = { n: 1e9, t: [] }, grand: HerdGrand = {}, field: HerdGrand = {}): { ok: boolean; dirty: boolean; grown?: boolean; tilled?: boolean; error?: string; changed: string[]; gold: Array<[string, number]> } {
-  const seq = Number(payload.seq), changed: string[] = [], gold: Array<[string, number]> = [];   // gold：[哪一趟, 遊戲幣]，由呼叫的人發進錢包
+  city(); const seq = Number(payload.seq), changed: string[] = [], gold: Array<[string, number]> = [];   // gold：[哪一趟, 遊戲幣]，由呼叫的人發進錢包
   if (seq === p.seq) return { ok: true, dirty: false, changed, gold };                                  // 斷線重送：上次已經算過
   if (seq !== p.seq + 1) return { ok: false, dirty: false, error: '別的裝置剛剛玩過，已更新到最新', changed, gold };
   // 走路最快就是 SPEED；離線太久只認 3 分鐘份，免得一次灌一大段
@@ -68,6 +72,7 @@ export function herdSync(p: Herd, me: string, payload: Record<string, unknown>, 
 
 /** 換成台北地圖以前留下的位置沒有意義了：還沒回來玩的人先站在辦公室附近，回來就從辦公室出發 */
 export function herdSettle(folk: HerdFolk) {
+  city();
   for (const n of Object.keys(folk)) { const f = folk[n]; if (f.m === MAP) continue; const h = [...n].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 99991, 7); f.m = MAP; f.x = START.x; f.y = START.y + 60; for (let i = 0; i < 24; i++) { const a = h % 628 / 100 + i * 2.4, r = 260 + (h + i * 97) % 640, x = Math.round(START.x + Math.cos(a) * r), y = Math.round(START.y + 60 + Math.sin(a) * r); if (open(x, y)) { f.x = x; f.y = y; break; } } }
   return folk;
 }
