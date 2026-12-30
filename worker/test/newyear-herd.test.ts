@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { herdFolkFor, herdGreet, herdMark, herdNew, herdRegions, herdSync, type HerdFolk, type HerdLand } from '../src/newyear-herd';
+import { herdCount, herdFolkFor, herdGreet, herdMark, herdNew, herdRegions, herdSync, type HerdFolk, type HerdLand } from '../src/newyear-herd';
 import { START } from '../../newyear/herd-map.js';
 import { balls, cargo, FIRST_TRIP, YARD, indexOf, regionOf, slotAt, CELL } from '../../newyear/herd-rules.js';
 
@@ -33,5 +33,12 @@ describe('年貨大街：走春牧羊', () => {
     expect(herdGreet(a, '甲', '乙', b, folk, T0).error).toBeTruthy(); expect(herdGreet(a, '甲', '乙', b, folk, T0 + 86400000).error).toBeUndefined(); expect(herdGreet(a, '甲', 'constructor', b, folk, T0).error).toBeTruthy(); expect(herdGreet(a, '甲', '甲', a, folk, T0).error).toBeTruthy();
     folk['乙'].x += 9000; expect(herdGreet(a, '甲', '乙', b, folk, T0 + 2 * 86400000).error).toBe('走近一點再打招呼'); for (let n = 0; n < 6; n++) { const c = herdNew(T0); folk['乙'] = { ...folk['乙'], x: c.x }; herdGreet(c, '丙' + n, '乙', b, folk, T0 + 3 * 86400000); } expect(b.treat?.n).toBe(3); expect(b.mail).toHaveLength(8);
     herdSync(b, '乙', { seq: 1, walk: 0, acts: [{ k: 'read', n: 7 }] }, {}, T0 + 1000); expect(b.mail).toHaveLength(1); herdMark(folk, '丁', herdNew(T0), T0 + 20 * 86400000); expect(Object.keys(folk)).toEqual(['丁']);
+  });
+  it('開放新區：花夠多才散霧，霧裡不能去也不能撿', () => {
+    const p = herdNew(T0), lands: Record<string, HerdLand> = {}, isle = { n: 7999, t: [] as number[] }, gi = Math.floor(p.x / CELL) + 4, gj = Math.floor(p.y / CELL) + 3, k = regionOf(gi, gj), x = p.x;
+    expect(herdSync(p, '甲', { seq: 1, walk: 0, x: p.x, y: p.y, acts: [{ k: 'area', s: 1 }] }, lands, T0 + 1000, isle).error).toBe('這一區還沒開放');
+    herdSync(p, '甲', { seq: 2, walk: 0, x: p.x, y: p.y, sown: { [k]: { [indexOf(gi, gj)]: 'a'.repeat(25) } } }, lands, T0 + 2000, isle); expect(isle.n).toBe(7999 + p.blooms); expect(isle.t[1]).toBe(T0 + 2000); expect(herdCount(Object.values(lands)).n).toBe(p.blooms);
+    herdSync(p, '甲', { seq: 3, walk: 0, x: p.x, y: p.y, acts: [{ k: 'area', s: 1 }] }, lands, T0 + 3000, isle); expect(p.cake).toBe(2); expect(p.area).toBe(1);
+    p.x = x + 7300; herdSync(p, '甲', { seq: 4, walk: 5000, x: x + 9500, y: p.y }, lands, T0 + 120000, isle); expect(p.x).toBeLessThan(x + 8500); p.x = x + 12000; herdSync(p, '甲', { seq: 5, walk: 0, x: x + 12000, y: p.y }, lands, T0 + 130000, isle); expect(p.x).toBe(x);
   });
 });

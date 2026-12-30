@@ -1,12 +1,13 @@
 // 走春牧羊的進度與花。先在手機上照規則做給玩家看，再把這段時間走的路、做的事、種的花一起送到雲端；雲端回來的才算數。
 // 沒登入就只存在這台裝置，仍看得到大家種的花。
-import * as R from './herd-rules.js?v=4';
+import * as R from './herd-rules.js?v=5';
 import { call, token, now } from './cloud.js?v=20';
 const KEY = 'newyearHerd', copy = o => JSON.parse(JSON.stringify(o)), blank = () => ({ walk: 0, acts: [], sown: {}, n: 0 });
 export const st = { p: null, online: !!token(), msg: '' };
 let base = null, pend = blank(), fly = null, busy = false, due = 0, me = null, wait = 0;
 export const folk = new Map();    // 同事 → { x, y, at, f }
-let folkAt = 0; const meet = j => { if (!j.folk) return; folkAt = now(); folk.clear(); for (const n in j.folk) folk.set(n, j.folk[n]); };
+let folkAt = 0; export const isle = { n: 0, area: 0, known: false };   // 全公司種了幾朵花、霧散到第幾區
+const meet = j => { if (j.isle) { isle.n = j.isle.n; isle.area = R.areaOf(isle.n); isle.known = true; } if (!j.folk) return; folkAt = now(); folk.clear(); for (const n in j.folk) folk.set(n, j.folk[n]); };
 export const lands = new Map();   // 區碼 → { c: {格: 花}, at: 讀取時間, ok: 可以種了 }
 const local = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } };
 let mine = {};                   // 沒登入的人自己種的花
@@ -14,7 +15,7 @@ function rebuild() { const p = copy(base); for (const b of [fly, pend]) if (b) {
 /** 進場：登入的人讀雲端，連不上就先擋著（不然會拿舊進度蓋過去） */
 export async function openHerd(who) {
   me = who; if (st.online) { const j = await call('herd', 'open'); if (j.you) { base = j.you; rebuild(); meet(j); return true; } if (j.reason !== 'TOKEN_EXPIRED') return false; st.online = false; }
-  const l = local(); base = l?.p || R.newHerd(now()); mine = l?.land || {}; rebuild(); return true;
+  const j = await call('herd', 'land', { regions: [] }); meet(j); const l = local(); base = l?.p || R.newHerd(now()); mine = l?.land || {}; rebuild(); return true;
 }
 export const at = (x, y) => { me = { x, y }; };
 export function walk(d) { pend.walk += d; R.stride(st.p, d); due ||= now() + 12000; }

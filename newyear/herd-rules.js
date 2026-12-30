@@ -1,6 +1,6 @@
 // 走春牧羊的規則：撿毛球、種進花盆、走路讓牠長大、拔出小羊、羊走過開花。前台和 Worker（worker/src/newyear-herd.ts）共用。
 // 前台先照規則做給玩家看，每十幾秒把「做了哪些事」送到雲端再做一次，以雲端的結果為準。
-import { land, noise, open, places, rand, hash, zoneOf, MID, SHORE, START } from './herd-map.js?v=4';
+import { land, noise, open, places, rand, hash, zoneOf, MID, SHORE, START } from './herd-map.js?v=5';
 /** need：要走多遠才長大（40 ＝ 1 公尺）；bloom：走過開哪種花（art/herd/f?.webp） */
 export const BREEDS = {
   white: { n: '紅花白羊', need: 20000, bloom: -1, tip: '花色跟著地區變' }, plum: { n: '梅花羊', need: 30000, bloom: 7, tip: '走過開梅花' }, orange: { n: '金桔羊', need: 30000, bloom: 5, tip: '走過開萬壽菊' },
@@ -55,6 +55,19 @@ export const dayOf = now => Math.floor((now + 8 * HOUR) / (24 * HOUR));
 /** 今天還能從走春牧羊領多少遊戲幣 */
 export const goldLeft = (p, now) => Math.max(0, GOLD_DAY - (p.gday === dayOf(now) ? p.gold || 0 : 0));
 
+/* ───── 開放新區：外圈有霧，全公司種的花夠多就散開一圈 ───── */
+/** at：全公司累計種幾朵花開放；r：離牧場多遠以內走得到；a：這一區有什麼 */
+export const AREAS = [
+  { n: '牧場周邊', at: 0, r: 4500, a: '紅花白羊、梅花羊、金桔羊、竹葉羊' }, { n: '茶亭竹林', at: 8000, r: 7500, a: '竹露茶亭、更多竹葉羊' }, { n: '雪山腳', at: 30000, r: 11000, a: '第一次下雪，找得到雪花羊' }, { n: '福安廟前', at: 80000, r: 14500, a: '廟和老街，舞獅羊常出沒' },
+  { n: '瑞雪山', at: 160000, r: 18500, a: '大片雪地' }, { n: '牌樓古道', at: 280000, r: 23000, a: '迎春牌樓和老街' }, { n: '金沙海岸', at: 450000, r: 99999, a: '整座島，海邊找得到貝殼羊' }
+];
+export const AREA_GIFT = 2, areaOf = n => AREAS.findLastIndex(q => n >= q.at);
+/** 離霧還有多遠：正數在霧裡。邊緣有一點彎曲才自然；r 可以給中間值，散霧動畫用 */
+export const fogAt = (x, y, r) => Math.hypot(x - HOMEX, y - HOMEY) - r * (1 + (noise(x, y, 2600, 410) - .5) * .16);
+export const clear = (x, y, area, slack = 0) => fogAt(x, y, AREAS[area].r) < slack;
+/** 人在霧裡（換規則或資料舊了）就回牧場 */
+export function goHome(p, area) { if (clear(p.x, p.y, area, 60)) return false; p.x = Math.round(START.x); p.y = Math.round(START.y + 60); return true; }
+
 /* ───── 同事：走近打招呼，每人每天一次；前幾次你拿到對方羊群的毛球，對方收到年糕 ───── */
 export const HAIL = 200, GREETS = 5, TREATS = 3, metOf = (p, now) => p.met?.d === dayOf(now) ? p.met.l : [];
 
@@ -82,6 +95,7 @@ export function act(p, a, now) {
   if (a.k === 'plant') { const i = Number(a.i), b = BREEDS[a.b] && a.b; if (!b || !(p.bag[b] > 0)) return { error: '籃子裡沒有這種毛球' }; if (!(i >= 0 && i < p.pots.length) || p.pots[i]) return { error: '這個花盆有東西了' }; p.bag[b]--; p.pots[i] = { b, w: 0, at: now, need: p.pulled + p.pots.filter(Boolean).length < 2 ? FIRST : BREEDS[b].need }; return { b }; }
   if (a.k === 'pull') { const i = Number(a.i), q = p.pots[i]; if (!q) return { error: '花盆是空的' }; if (!ripe(q, now)) return { error: '還沒長好' }; const fresh = !p.seen.includes(q.b); if (fresh) p.seen.push(q.b); p.sheep[q.b] = (p.sheep[q.b] || 0) + 1; if (p.out && flockOf(p).length < OUT) p.out[q.b] = (p.out[q.b] || 0) + 1; p.pots[i] = null; p.pulled++; const n = potsOf(p); const pot = n > p.pots.length; while (p.pots.length < n) p.pots.push(null); return { b: q.b, fresh, pot }; }
   if (a.k === 'feed') { const q = p.pots[Number(a.i)]; if (!(p.cake > 0)) return { error: '沒有年糕了' }; if (!q || ripe(q, now)) return { error: '這盆不用餵' }; p.cake--; q.w += FEED; return {}; }
+  if (a.k === 'area') { const s = Math.floor(Number(a.s)); if (!(s > (p.area || 0) && s < AREAS.length)) return { error: '這一區的禮物領過了' }; p.area = s; p.cake = (p.cake || 0) + AREA_GIFT; return { cake: AREA_GIFT }; }
   if (a.k === 'read') { p.mail = (p.mail || []).slice(Math.max(0, Math.floor(Number(a.n)) || 0)); return {}; }
   if (a.k === 'send') {   // 派身邊的羊去搬，至少留一隻
     const [i, j, s] = String(a.id).split(',').map(Number), slot = slotAt(now); if (!(s === slot || (s === slot - 1 && now % SLOT < 300000))) return { error: '貨物換新一批了' };
