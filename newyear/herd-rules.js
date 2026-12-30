@@ -1,9 +1,9 @@
 // 走春牧羊的規則：撿毛球、種進花盆、走路讓牠長大、拔出小羊、羊走過開花。前台和 Worker（worker/src/newyear-herd.ts）共用。
 // 前台先照規則做給玩家看，每十幾秒把「做了哪些事」送到雲端再做一次，以雲端的結果為準。
-import FIELDS from './herd-parks.js?v=25';
-import { edge, land, noise, lawn, paved, place, places, rand, hash, parkAt, zoneOf, MAP, MID, SHORE, START, street, toRoad } from './herd-map.js?v=25';
-export * from './herd-breeds.js?v=25';
-import { BREEDS, draw, KINDS } from './herd-breeds.js?v=25';
+import FIELDS from './herd-parks.js?v=26';
+import { edge, land, noise, lawn, paved, place, places, rand, hash, parkAt, zoneOf, MAP, MID, SHORE, START, street, toRoad } from './herd-map.js?v=26';
+export * from './herd-breeds.js?v=26';
+import { BREEDS, draw, KINDS } from './herd-breeds.js?v=26';
 export const HOUR = 3600000, SLOT = 6 * HOUR, GRID = 820, OUT = 16, IDLE = 3600 / HOUR, SPEED = 172, FIRST = 4000, METRE = 40, REACH = 260;
 /** 羊越多花盆越多：[需要幾隻, 花盆數] */
 export const POTS = [[0, 2], [12, 3], [30, 4]];
@@ -242,6 +242,16 @@ export const soil = (x, y) => { const l = land(x, y); return l.sea < -26 && l.ri
 const LOCAL = [[0, 2, 9], [1, 5, 2], [4, 6, 2], [3, 7, 0], [8, 1, 6]];
 export function kindOf(b, x, y, r) { const k = BREEDS[b].bloom; if (k[0] >= 0) return k[r * k.length | 0]; const l = LOCAL[Math.floor(noise(x, y, 1400, 400) * 4.99)]; return l[r * l.length | 0]; }
 /** 把新種的花併進一區；已經有花的位置不蓋。回傳真的種下幾朵 */
+/** 澆花：每天第一次走進有花的一塊地（128 見方，和存花的格子一樣），那裡有幾朵就加幾朵到自己的花數，最多 WATER 朵。
+ *  p.water = { d 哪天, n 今天加了幾朵, c 區 → 64 個十六進位字，一個位元一塊地 }；n 是 0 時只記下來不加（空地自己種的，當天回頭走不再算） */
+export const WATER = 10, wateredToday = (p, now) => p.water?.d === dayOf(now) ? p.water.n : 0;
+export const soaked = (p, k, i, now) => p.water?.d === dayOf(now) && !!(parseInt(p.water.c[k]?.[i >> 2] || '0', 16) >> (i & 3) & 1);
+export function pour(p, k, i, n, now) {
+  if (soaked(p, k, i, now)) return 0; const d = dayOf(now); if (p.water?.d !== d) p.water = { d, n: 0, c: {} };
+  const s = p.water.c[k] || '0'.repeat(64), h = i >> 2; p.water.c[k] = s.slice(0, h) + (parseInt(s[h], 16) | 1 << (i & 3)).toString(16) + s.slice(h + 1);
+  n = Math.min(WATER, n); p.water.n += n; p.blooms += n; return n;
+}
+export const bloomsIn = v => { let n = 0; for (const x of v || '') if (x !== '.') n++; return n; };
 export function sowInto(region, key, cells, max) {
   const [ri, rj] = key.split(',').map(Number); let n = 0;
   for (const [i, v] of Object.entries(cells)) { const c = Number(i); if (!(Number.isInteger(c) && c >= 0 && c < 256) || typeof v !== 'string' || v.length !== FULL) continue; const old = region[c] || EMPTY; let out = ''; for (let s = 0; s < FULL; s++) { let ch = old[s]; if (ch === '.' && KINDCHAR.includes(v[s]) && n < max) { const q = bed(ri * 16 + c % 16, rj * 16 + (c >> 4), s); if (soil(q.x, q.y)) { ch = v[s]; n++; } } out += ch; } if (out !== old) region[c] = out; }

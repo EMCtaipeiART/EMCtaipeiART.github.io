@@ -1,13 +1,13 @@
 // 走春牧羊：手指帶路、羊群跟隨、走過開花、撿毛球。地圖在 herd-map.js、玩法規則在 herd-rules.js、存檔在 herd-save.js、介面在 herd-ui.js；這裡負責畫和走路。
-import * as M from './herd-map.js?v=25';
-import * as R from './herd-rules.js?v=25';
-import { dress, parts, TOP } from './herd-wear.js?v=25';
-import { isle, st, openHerd, at as here, walk, act, sow as sowAt, grand, tended, field, tilled, tick, lands, away, strolled } from './herd-save.js?v=25';
-import * as FOOT from './herd-walk.js?v=25';
-import * as UI from './herd-ui.js?v=25';
-import * as F from './herd-folk.js?v=25';
-import { liveAtlas, openAtlas } from './herd-atlas.js?v=25';
-import { bake, CH, TILE } from './herd-ground.js?v=25';
+import * as M from './herd-map.js?v=26';
+import * as R from './herd-rules.js?v=26';
+import { dress, parts, TOP } from './herd-wear.js?v=26';
+import { isle, st, openHerd, at as here, walk, act, sow as sowAt, water, grand, tended, field, tilled, tick, lands, away, strolled } from './herd-save.js?v=26';
+import * as FOOT from './herd-walk.js?v=26';
+import * as UI from './herd-ui.js?v=26';
+import * as F from './herd-folk.js?v=26';
+import { liveAtlas, openAtlas } from './herd-atlas.js?v=26';
+import { bake, CH, TILE } from './herd-ground.js?v=26';
 import { now } from './cloud.js?v=20';
 import { play, unlock } from './sound.js?v=19';
 import { image, whoAmI, atlasOf, walkOf } from './who.js?v=20';
@@ -26,7 +26,7 @@ const canvas = (w, h) => { const e = document.createElement('canvas'); e.width =
 const tiles = new Map(), spare = []; let baker = null, texs = null, job = null, need = [];
 function readTex() { const o = {}; for (const g of M.GROUND) { const n = Math.round(TILE[g] * PX / CH), e = canvas(n, n), q = e.getContext('2d', { willReadFrequently: true }); q.imageSmoothingQuality = 'high'; q.drawImage(ART['g-' + g], 0, 0, n, n); o[g] = { n, d: q.getImageData(0, 0, n, n).data }; e.width = e.height = 0; } return o; }
 function openGround() {
-  texs = readTex(); try { baker = new Worker(new URL('./herd-ground.js?v=25', import.meta.url), { type: 'module' }); baker.onmessage = e => { const k = job?.k; job = null; if (e.data.k === k) keep(k, new Uint8ClampedArray(e.data.d)); next(); }; baker.onerror = () => { baker = null; job = null; }; baker.postMessage({ tex: texs }); } catch (e) { baker = null; }   // 開不了背景執行緒就在這裡算
+  texs = readTex(); try { baker = new Worker(new URL('./herd-ground.js?v=26', import.meta.url), { type: 'module' }); baker.onmessage = e => { const k = job?.k; job = null; if (e.data.k === k) keep(k, new Uint8ClampedArray(e.data.d)); next(); }; baker.onerror = () => { baker = null; job = null; }; baker.postMessage({ tex: texs }); } catch (e) { baker = null; }   // 開不了背景執行緒就在這裡算
 }
 function keep(k, d) { const e = spare.pop() || canvas(PX, PX); e.getContext('2d', { alpha: false }).putImageData(new ImageData(d, PX, PX), 0, 0); e.born = performance.now(); tiles.set(k, e); const most = Math.max(16, need.length + 3); for (const o of tiles.keys()) { if (tiles.size <= most) break; if (need.includes(o)) continue; spare.push(tiles.get(o)); tiles.delete(o); } while (spare.length > 3) { const o = spare.pop(); o.width = o.height = 0; } }
 function next() { if (job) return; const k = need.find(q => !tiles.has(q)); if (!k) return; const [i, j] = k.split(',').map(Number); if (!baker) { keep(k, bake(i, j, PX, texs)); return; } job = { k }; baker.postMessage({ i, j, k, px: PX }); }
@@ -74,7 +74,9 @@ const beds = new Map(), FL = R.CELL, born = new Map(), wet = (x, y) => !R.soil(x
 function bedsAt(gi, gj) { const v = lands.get(R.regionOf(gi, gj))?.c[R.indexOf(gi, gj)]; if (!v) return null; const k = gi * 9999 + gj; let b = beds.get(k); if (b?.v !== v) { b = { v, l: [] }; for (let q = 0; q < R.FULL; q++) if (v[q] !== '.') { const f = R.bed(gi, gj, q); if (offRoad(f.x, f.y)) continue; f.k = R.KINDCHAR.indexOf(v[q]); f.t = born.get(k * 25 + q) ?? -9; b.l.push(f); } beds.set(k, b); if (beds.size > 700) beds.delete(beds.keys().next().value); } return b.l; }
 /** 走過的路兩旁開花：從路邊往草地裡長，近的先開滿；one 是只種靠近的那一邊 */
 function verge(x, y, breed) { if (M.lawn(x, y) && !M.paved(x, y)) { for (let q = 0; q < 4; q++) { const a = Math.random() * TAU, u = 18 + Math.random() * (60 + q * 45); if (sow(x + Math.cos(a) * u, y + Math.sin(a) * u, breed)) return; } return; } const o = M.toRoad(x, y, 170); if (!o) return; for (let q = 0; q < 3; q++) { const g = Math.random() < .5 ? 1 : -1, u = o.h + 10 + Math.random() ** 1.7 * (70 + q * 60), v = (Math.random() - .5) * 60; if (sow(o.X - o.ty * u * g + o.tx * v, o.Y + o.tx * u * g + o.ty * v, breed)) return; } }
-function sow(x, y, breed) { const gi = Math.floor(x / FL), gj = Math.floor(y / FL), z = FL / R.SIDE, q = Math.floor((y - gj * FL) / z) * R.SIDE + Math.floor((x - gi * FL) / z), f = R.bed(gi, gj, q); if (offRoad(f.x, f.y)) return false; const k = (gi * 9999 + gj) * 25 + q; if ((pad || plot >= 0) && t - (steps.get(k) ?? -99) > 20) { const a = pad && Math.hypot(f.x - pad.x, f.y - pad.y - 40) < R.GRAND.r, b = plot >= 0 && M.parkAt(f.x, f.y) === plot; if (a || b) steps.set(k, t); if (a) tended(pad.i); if (b) tilled(plot); } if (sowAt(gi, gj, q, R.kindOf(breed, x, y, Math.random()))) { born.set(k, t + Math.random() * .4); if (born.size > 3000) for (const [a, b] of born) { if (t - b > 3) born.delete(a); } return true; } return false; }
+function sow(x, y, breed) { const gi = Math.floor(x / FL), gj = Math.floor(y / FL), z = FL / R.SIDE, q = Math.floor((y - gj * FL) / z) * R.SIDE + Math.floor((x - gi * FL) / z), f = R.bed(gi, gj, q); if (offRoad(f.x, f.y)) return false; const k = (gi * 9999 + gj) * 25 + q; if ((pad || plot >= 0) && t - (steps.get(k) ?? -99) > 20) { const a = pad && Math.hypot(f.x - pad.x, f.y - pad.y - 40) < R.GRAND.r, b = plot >= 0 && M.parkAt(f.x, f.y) === plot; if (a || b) steps.set(k, t); if (a) tended(pad.i); if (b) tilled(plot); } if (sowAt(gi, gj, q, R.kindOf(breed, x, y, Math.random()))) { born.set(k, t + Math.random() * .4); if (born.size > 3000) for (const [a, b] of born) { if (t - b > 3) born.delete(a); } return true; } const n = water(gi, gj); if (n) rain(f.x, f.y, n); return false; }
+/** 澆花的水滴和加了幾朵；同時最多 6 處，太密就只算不畫 */
+let drops = [], told = localStorage.getItem('herdWater'); function rain(x, y, n) { if (drops.length < 6) drops.push({ x, y, n, t }); if (!told && !$('say').classList.contains('on')) { told = 1; try { localStorage.setItem('herdWater', '1'); } catch (e) {} UI.say('走過開著的花會幫忙澆花，也算進你的花數', 4200); } }
 
 /* ───── 迷霧：全公司種的花不夠多，外圈就看不到也走不到 ───── */
 let rim = R.AREAS[0].r, melt = null, warned = -9; const veil = canvas(240, 240);
@@ -197,6 +199,7 @@ function draw() {
   put(me.y, () => { const x = me.x - X, y = me.y - Y; sh(x, y - 2, 54, 20); if (atlas) F.body(c, atlas, x, y, me.f, me.go ? me.step : -1); });
   list.sort((a, b) => a[0] - b[0]); for (const l of list) if (l[2]) flower(l[2]); plain(); for (const l of list) if (l[1]) l[1]();   // 花鋪在最底下，不會擋到人物、東西和文字
   clouds(X, Y); boxes.length = 0; for (const f of tags) f(); tags.length = 0;
+  drops = drops.filter(d => t - d.t < 1.1); for (const d of drops) { const q = (t - d.t) / 1.1, x = d.x - X, y = d.y - Y; c.save(); c.fillStyle = '#4fc3f7'; c.strokeStyle = '#ffffff'; c.lineWidth = 2; for (let i = 0; i < 5; i++) { const e = q * 1.9 - i * .14; if (e <= 0 || e >= 1) continue; const a = x + (i * 37 % 5 - 2) * 11, b = y - 58 + e * e * 54; c.beginPath(); c.moveTo(a, b - 9); c.quadraticCurveTo(a + 7, b + 1, a, b + 4); c.quadraticCurveTo(a - 7, b + 1, a, b - 9); c.stroke(); c.fill(); } c.globalAlpha = Math.min(1, (1 - q) * 3); c.font = '900 17px "Noto Sans TC",sans-serif'; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 5; c.strokeStyle = '#fffaf0'; c.strokeText('+' + d.n, x, y - 34 - q * 26); c.fillStyle = '#1273b8'; c.fillText('+' + d.n, x, y - 34 - q * 26); c.restore(); }
   flown = flown.filter(b => t - b.t < .7); for (const b of flown) if (woolArt(b.b)) { const q = (t - b.t) / .7, e = q * q, x = (b.x - X) * (1 - e) + (W - 40) * e, y = (b.y - Y - 30) * (1 - e) + 150 * e - Math.sin(q * 3.14) * 60, z = 50 * (1 - q * .4), im = ART['w-' + b.b]; c.drawImage(mini('w-' + b.b, im, 54), x - z / 2, y - z / 2, z, z * im.height / im.width); }
   if (goal2 && (goal2.x < X + 20 || goal2.x > X + W - 20 || goal2.y < Y + 90 || goal2.y > Y + H - 130)) { const dx = goal2.x - me.x, dy = goal2.y - me.y, a = Math.atan2(dy, dx), x = Math.max(30, Math.min(W - 30, me.x - X + Math.cos(a) * 172)), y = dodge(x, me.y - 40 - Y + Math.sin(a) * 186), im = ART['c-' + goal2.c], s = 32 / Math.max(im.width, im.height); c.save(); c.translate(x, y); c.fillStyle = '#c9371f'; c.beginPath(); c.arc(0, 0, 25, 0, TAU); c.fill(); c.save(); c.rotate(a); c.beginPath(); c.moveTo(38 + Math.sin(t * 5) * 2, 0); c.lineTo(20, -11); c.lineTo(20, 11); c.fill(); c.restore(); c.fillStyle = '#fffaf0'; c.beginPath(); c.arc(0, 0, 21, 0, TAU); c.fill(); c.drawImage(mini('c-' + goal2.c, im, 92), -im.width * s / 2, -im.height * s / 2, im.width * s, im.height * s); label(Math.round(Math.hypot(dx, dy) / R.METRE) + ' 公尺', 0, 39); c.restore(); }
   if (aim && R.bagOf(st.p) < R.bagMax(st.p) && woolArt(aim.b)) { const dx = aim.x - me.x, dy = aim.y - me.y, d = Math.hypot(dx, dy); if (aim.x < X + 20 || aim.x > X + W - 20 || aim.y < Y + 90 || aim.y > Y + H - 130) { const a = Math.atan2(dy, dx), x = me.x - X + Math.cos(a) * 128, y = dodge(x, me.y - 40 - Y + Math.sin(a) * 128), im = ART['w-' + aim.b]; c.save(); c.translate(x, y); c.fillStyle = '#d79b36'; c.beginPath(); c.arc(0, 0, 24, 0, TAU); c.fill(); c.save(); c.rotate(a); c.beginPath(); c.moveTo(36 + Math.sin(t * 5) * 2, 0); c.lineTo(20, -11); c.lineTo(20, 11); c.fill(); c.restore(); c.fillStyle = '#fffaf0'; c.beginPath(); c.arc(0, 0, 21, 0, TAU); c.fill(); c.drawImage(mini('w-' + aim.b, im, 54), -16, -17, 32, 32 * im.height / im.width); c.font = '800 12px "Noto Sans TC",sans-serif'; c.textAlign = 'center'; c.lineWidth = 4; c.lineJoin = 'round'; c.strokeStyle = '#fffaf0'; const w = Math.round(d / R.METRE) + ' 公尺'; c.strokeText(w, 0, 39); c.fillStyle = '#7a2b12'; c.fillText(w, 0, 39); c.restore(); } }

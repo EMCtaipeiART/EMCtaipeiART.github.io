@@ -1,6 +1,6 @@
 /** 走春牧羊：規則在 newyear/herd-rules.js，和前台共用；這裡把前台送來的「走了多遠、做了哪些事、種了哪些花」重做一次並擋住不合理的數字。
  *  每人一份進度、每 2048 見方的土地一份花（全公司共用），都存 Durable Object storage，不進 JSON 快照。 */
-import { act, areaOf, ball, buy, CARDS, cardAt, cardCount, cardsOf, cargo, clear, dayOf, fieldAt, fieldStep, flockOf, GOODS, goHome, grandAt, GREETS, growField, METRE, metOf, LETTERS, newHerd, owns, postedOf, POSTS, regionOk, SPEED, stride, stroll, sowInto, tend, TREATS, WISHES } from '../../newyear/herd-rules.js';
+import { act, areaOf, ball, bloomsIn, buy, CARDS, cardAt, cardCount, cardsOf, cargo, clear, dayOf, fieldAt, fieldStep, flockOf, GOODS, goHome, grandAt, GREETS, growField, METRE, metOf, LETTERS, newHerd, owns, postedOf, POSTS, pour, regionOk, soaked, SPEED, stride, stroll, sowInto, tend, TREATS, WATER, WISHES } from '../../newyear/herd-rules.js';
 import { BREEDS, KINDS, packed, unpack } from '../../newyear/herd-breeds.js';
 import { MAP, open, PARKS, place, START } from '../../newyear/herd-map.js';
 
@@ -8,7 +8,7 @@ type Pot = { b: string; w: number; at: number; need: number } | null;
 export type Herd = { v: number; map?: number; seq: number; at: number; x: number; y: number; walk: number; blooms: number; pulled: number; got: string[]; bag: Record<string, number>; pots: Pot[]; sheep: Record<string, number>; out: Record<string, number> | null; seen: string[];
   trips?: Array<{ id: string; c: string; t: Record<string, number>; at: number; ms: number }>; took?: string[]; cake?: number; sent?: number; gday?: number; gold?: number;
   met?: { d: number; l: string[] }; treat?: { d: number; n: number }; mail?: Array<{ n: string; cake: number; c?: string; w?: number }>; area?: number;
-  own?: string[]; wear?: Record<string, string>; bell?: number; shop?: { d: number; n: Record<string, number> }; bills?: string[]; mix?: number; plot?: Record<string, number[]>; reap?: { d: number; n: number }; aid?: Record<string, number[]>; big?: { d: number; n: number; l: string[] }; air?: number; foot?: { d: number; m: number; a: number; b: number; got: number[]; log: number[][] }; cards?: Record<string, number>; spots?: { d: number; l: string[] }; posted?: { d: number; l: string[] }; sets?: number; letters?: Array<{ n: string; c: string; w: number; d: number }> };
+  own?: string[]; wear?: Record<string, string>; bell?: number; water?: { d: number; n: number; c: Record<string, string> }; shop?: { d: number; n: Record<string, number> }; bills?: string[]; mix?: number; plot?: Record<string, number[]>; reap?: { d: number; n: number }; aid?: Record<string, number[]>; big?: { d: number; n: number; l: string[] }; air?: number; foot?: { d: number; m: number; a: number; b: number; got: number[]; log: number[][] }; cards?: Record<string, number>; spots?: { d: number; l: string[] }; posted?: { d: number; l: string[] }; sets?: number; letters?: Array<{ n: string; c: string; w: number; d: number }> };
 /** 全公司種了幾朵花、各區什麼時候開放（用來決定霧散到哪） */
 export type HerdIsle = { n: number; t: number[] };
 export const ISLE_KEY = 'newyear-herd:isle', LAND_PREFIX = 'newyear-herd:land:', herdArea = (isle: HerdIsle) => areaOf(isle.n) as number;
@@ -56,8 +56,12 @@ export function herdSync(p: Herd, me: string, payload: Record<string, unknown>, 
     if (a?.k === 'send') { const [i, j, s] = String(a.id).split(',').map(Number), b = cargo(i, j, s) as { x: number; y: number } | null; if (!b || fog(b.x, b.y) || Math.hypot(b.x - p.x, b.y - p.y) > walk * 1.3 + 900) { error ||= '貨物太遠了'; continue; } }
     const r = act(p, a, now) as { error?: string; gold?: number; id?: string }; if (r.error) error ||= r.error; else if (r.gold) gold.push([String(r.id), r.gold]);
   }
-  let left = Math.min(900, 30 + Math.round(walk * .5)); const sown = (payload.sown || {}) as Record<string, Record<string, string>>;
-  for (const k of herdRegions(sown)) { const [i, j] = k.split(',').map(Number); if (Math.hypot((i + .5) * 2048 - p.x, (j + .5) * 2048 - p.y) > walk * 1.3 + 3400) continue; const l = (lands[k] ||= { c: {}, who: {} }), n = sowInto(l.c, k, sown[k] || {}, left) as number; if (n) { left -= n; p.blooms += n; isle.n += n; l.who[me] = (l.who[me] || 0) + n; changed.push(k); } }
+  let left = Math.min(900, 30 + Math.round(walk * .5)); const sown = (payload.sown || {}) as Record<string, Record<string, string>>, off = (k: string) => { const [i, j] = k.split(',').map(Number); return Math.hypot((i + .5) * 2048 - p.x, (j + .5) * 2048 - p.y) > walk * 1.3 + 3400; };
+  // 澆花：先算澆花再種新的，這次剛種的才不會算進去；有幾朵以雲端這份為準，不看前台送來的數字。不加進全公司的花數
+  // 剛進場羊群一站就會澆到周圍十塊地，所以底數比種花高；每塊地都要在走過的附近
+  let can = Math.min(1200, 150 + Math.round(walk)); const wet = (payload.wet || {}) as Record<string, unknown>;
+  for (const k of herdRegions(wet)) { if (!lands[k] || !Array.isArray(wet[k])) continue; const [ri, rj] = k.split(',').map(Number); for (const i of (wet[k] as unknown[]).slice(0, 256)) { if (typeof i !== 'number' || !Number.isInteger(i) || i < 0 || i > 255 || Math.hypot((ri * 16 + i % 16 + .5) * 128 - p.x, (rj * 16 + (i >> 4) + .5) * 128 - p.y) > walk * 1.3 + 900 || soaked(p, k, i, now)) continue; const n = Math.min(WATER, bloomsIn(lands[k].c[i])); if (n && n <= can) can -= pour(p, k, i, n, now); } }
+  for (const k of herdRegions(sown)) { if (off(k)) continue; const l = (lands[k] ||= { c: {}, who: {} }), bare = Object.keys(sown[k] || {}).filter(i => !l.c[i]), n = sowInto(l.c, k, sown[k] || {}, left) as number; if (n) { left -= n; p.blooms += n; isle.n += n; l.who[me] = (l.who[me] || 0) + n; changed.push(k); for (const i of bare) if (l.c[i]) pour(p, k, Number(i), 0, now); } }
   for (let s = area + 1; s <= herdArea(isle); s++) isle.t[s] = now;
   return { ok: true, dirty: true, grown, tilled, changed, gold, ...(error ? { error } : {}) };
 }

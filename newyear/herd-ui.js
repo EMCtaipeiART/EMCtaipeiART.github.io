@@ -1,11 +1,11 @@
 // 走春牧羊的介面：花盆、籃子、羊圈、拔羊的演出。
-import * as R from './herd-rules.js?v=25';
-import { NEWS } from './herd-news.js?v=25';
+import * as R from './herd-rules.js?v=26';
+import { NEWS } from './herd-news.js?v=26';
 import { faceImg, GHOST, paint } from './who.js?v=20';
-import { act, greet, isle, post, purse, shop, st } from './herd-save.js?v=25';
-import { portrait, worn } from './herd-wear.js?v=25';
+import { act, greet, isle, post, purse, shop, st } from './herd-save.js?v=26';
+import { portrait, worn } from './herd-wear.js?v=26';
 import { now } from './cloud.js?v=20';
-import * as FOOT from './herd-walk.js?v=25';
+import * as FOOT from './herd-walk.js?v=26';
 import { play, unlock } from './sound.js?v=19';
 const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=12`, m = w => Math.ceil(w / R.METRE).toLocaleString();
 let view = null, wish = 0, whom = '', toss = '', inn = null, pal = null, asked = false, here = null, team = {}, open = '', slot = 0, was = '', hooks = {}, toastT = 0;
@@ -78,7 +78,7 @@ export function opened(area) {
 }
 function isleSheet() {
   const q = nextArea(), from = R.AREAS[isle.area].at, l = ranks().filter(f => f.b > 0);
-  return `<h2>全公司種了 ${num(isle.n)} 朵花</h2><button class="x" aria-label="關閉"></button>${q ? `<div class="goal"><b>再 ${num(Math.max(1, q.at - isle.n))} 朵，開放「${q.n}」</b><i><u style="width:${Math.max(2, Math.min(100, (isle.n - from) / (q.at - from) * 100))}%"></u></i></div>` : '<div class="goal"><b>整個台北都開放了！</b></div>'}${fieldList()}${grandList()}<h3>開放區域</h3><ol class="areas">${R.AREAS.map((a, i) => `<li class="${i <= isle.area ? 'ok' : ''}"><b>${a.n}</b><small>${a.a}</small><em>${i <= isle.area ? '已開放' : `${num(a.at)} 朵`}</em></li>`).join('')}</ol>${l.length ? `<h3>種最多花</h3>${l.map(rankRow).join('')}` : ''}${st.online ? '' : '<p>登入後種的花才會算進全公司。</p>'}`;
+  return `<h2>全公司種了 ${num(isle.n)} 朵花</h2><button class="x" aria-label="關閉"></button>${q ? `<div class="goal"><b>再 ${num(Math.max(1, q.at - isle.n))} 朵，開放「${q.n}」</b><i><u style="width:${Math.max(2, Math.min(100, (isle.n - from) / (q.at - from) * 100))}%"></u></i></div>` : '<div class="goal"><b>整個台北都開放了！</b></div>'}<p class="wet">你種的花 <b>${num(st.p.blooms)}</b> 朵，今天澆花加了 <b>${num(R.wateredToday(st.p, now()))}</b> 朵</p>${fieldList()}${grandList()}<h3>開放區域</h3><ol class="areas">${R.AREAS.map((a, i) => `<li class="${i <= isle.area ? 'ok' : ''}"><b>${a.n}</b><small>${a.a}</small><em>${i <= isle.area ? '已開放' : `${num(a.at)} 朵`}</em></li>`).join('')}</ol>${l.length ? `<h3>種最多花</h3>${l.map(rankRow).join('')}` : ''}${st.online ? '' : '<p>登入後種的花才會算進全公司。</p>'}`;
 }
 /* ───── 人物資訊：自己和同事都看得到 ───── */
 export const ME = '@me';
@@ -208,7 +208,7 @@ function morph(a, b) {
 }
 function kids(a, b) { const x = [...a.childNodes], y = [...b.childNodes]; y.forEach((n, i) => x[i] ? morph(x[i], n) : a.append(n)); x.slice(y.length).forEach(n => n.remove()); }
 /** 一直在變的（走路、種花）不算，其他有變就馬上更新；走路這類每 2 秒跟一次 */
-const SLOW = new Set(['seq', 'at', 'x', 'y', 'w', 'walk', 'blooms', 'foot', 'plot', 'aid']); let mark = '', lately = 0, held = false; const faces = paint;
+const SLOW = new Set(['seq', 'at', 'x', 'y', 'w', 'walk', 'blooms', 'foot', 'plot', 'aid', 'water']); let mark = '', lately = 0, held = false; const faces = paint;
 export function live() {
   if (!st.p || held) return; const k = JSON.stringify(st.p, (n, v) => SLOW.has(n) ? 0 : v) + st.gold, t = performance.now(); if (k === mark && t - lately < 2000) return; mark = k; lately = t;
   const e = $('sheet'), h = $('home'); if (h.classList.contains('on') && document.body.classList.contains('ready')) { const q = document.createElement('div'); q.innerHTML = stats(true); kids(h.querySelector('.panel'), q); }
@@ -321,6 +321,7 @@ export function rules(ready, then) {
     [ring(['whitef', 'plumf', 'orangef']), '帶羊散步', '人物走在路上，公園的草地也能走進去。手指按住畫面往想去的方向拖，會順著路走，羊群跟在後面；點一下是走到那裡。電腦可以按 WASD 或方向鍵，放開就停。'],
     ...(FOOT.can() ? [[ring(['whites']), '散步模式', `按右邊的腳印，拿著手機在路上走，人物會往同一個方向跟著走。真的走 1 公尺，遊戲裡走 ${FOOT.GAIN} 公尺。每天走到 ${R.GOALS.map(g => len(g.m)).join('、')}都有獎勵。遊戲要開著才會算，搭車不算。`]] : []),
     [ring(['f7', 'f5', 'f4']), '走過開花', '走過的路，兩旁草地會開花；走進公園，走到哪就開到哪，適合種一大片花田。每種羊開的花不同，花會留著，全公司都看得到。'],
+    [ring(['f2', 'f6', 'f3']), '澆花', `走過已經開好的花會幫忙澆花，那一小塊地有幾朵就加幾朵到你的花數，一塊最多 ${R.WATER} 朵。同一塊地每天算一次，隔天可以再澆，所以花開滿的地方也不會白走。`],
     [ring(['d-sign', 'd-lamb']), '公園花田', `每座公園都是一塊花田。在公園裡種花、走過花叢都算花力，大家一起算，進度到 ${R.FIELD.steps.map(q => q.at * 100 + '%').join('、')} 各有一份禮物，出過 ${R.FIELD.help} 點花力的人走進公園就能收。種滿會盛開 ${R.FIELD.ms / 864e5} 天，送${R.FIELD.steps[2].get}，謝了再種下一輪。每天最多收 ${R.FIELD.day} 份。`],
     [ring(['b-plum', 'b-snow', 'b-orange']), '景點大花', `每個景點旁邊都有一株大花。大家帶羊在景點旁邊走，兩旁每開一格花就加 1 點花力，開滿的地方再走也算，一般景點 ${num(R.GRAND.need)} 點、小巨蛋這類大景點 ${num(R.GRAND.big)} 點就會開。大花開一天，走到的人都能收一顆毛球，出過 ${R.GRAND.help} 點花力的人多拿年糕 ${R.GRAND.cake} 份。每天最多收 ${R.GRAND.day} 朵，什麼顏色的大花送同一家的羊，大景點有機會開出稀有的毛球。`],
     [ring(['cloud0']), '開放新區', `外圈有霧。全公司種的花加起來夠多，霧就散開一圈，最先要 ${R.AREAS[1].at.toLocaleString()} 朵，一共 ${R.AREAS.length} 區。每開一區，大家都能領年糕 ${R.AREA_GIFT} 份。點左上角的花可以看進度和開著的大花。`],

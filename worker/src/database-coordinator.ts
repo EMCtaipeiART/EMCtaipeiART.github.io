@@ -4202,7 +4202,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     let hidden: string[] = [];
     try { hidden = hiddenPeopleNames((await this.snapshot()).database); } catch { /* 讀不到就不隱藏 */ }
     if (!(await this.ctx.storage.get(ISLE_KEY))) await this.ctx.storage.put(ISLE_KEY, herdCount((await this.ctx.storage.list<HerdLand>({ prefix: LAND_PREFIX })).values()));
-    const now = Date.now(), want = herdRegions(op === 'sync' ? body.sown : body.regions), to = op === 'greet' || op === 'post' ? text(payload.to).slice(0, 20) : '', keys = [FOLK_KEY, ISLE_KEY, GRAND_KEY, FIELD_KEY, ...want.map(landKey), ...(to && to !== holder ? [herdKey(to)] : [])];
+    const now = Date.now(), want = herdRegions(op === 'sync' ? [...Object.keys((body.sown as object) || {}), ...Object.keys((body.wet as object) || {})] : body.regions), to = op === 'greet' || op === 'post' ? text(payload.to).slice(0, 20) : '', keys = [FOLK_KEY, ISLE_KEY, GRAND_KEY, FIELD_KEY, ...want.map(landKey), ...(to && to !== holder ? [herdKey(to)] : [])];
     // 從這裡讀到寫回中間不能 await 別的東西，才不會蓋掉同一時間別人種的花
     const got = await this.ctx.storage.get<unknown>([...(holder ? [herdKey(holder), goldWalletKey(holder)] : []), ...keys]), lands: Record<string, HerdLand> = {}, folk = herdSettle((got.get(FOLK_KEY) as HerdFolk | undefined) || {}), isle = got.get(ISLE_KEY) as HerdIsle, grand = (got.get(GRAND_KEY) as HerdGrand | undefined) || {}, field = (got.get(FIELD_KEY) as HerdGrand | undefined) || {};
     for (const r of want) { const l = got.get(landKey(r)) as HerdLand | undefined; if (l) lands[r] = l; }

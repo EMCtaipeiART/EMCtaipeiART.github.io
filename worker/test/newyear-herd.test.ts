@@ -81,4 +81,13 @@ describe('年貨大街：走春牧羊', () => {
     herdBuy(p, 9999, 'luck-gold', '', 'abcdefgh03', T0); expect(herdPost(p, 'A', 'B', q, folk, 'luck-gold', 0, T0)).toEqual({}); expect(q.cards?.['luck-gold']).toBeUndefined(); expect(q.letters?.[0]).toMatchObject({ n: 'A', c: 'luck-gold' });
     const r = herdSync(p, 'A', { seq: 1, walk: 0, x: p.x, y: p.y, acts: [{ k: 'wear', s: 'h', g: '' }, { k: 'wear', s: 'n', g: 'scarf' }] }, {}, T0 + 1000); expect(r.error).toBe('還沒有這個裝扮'); expect(p.wear).toEqual({ h: '' });
   });
+  it('澆花：同事種的算進自己的花數，同一塊每天一次，自己剛種的和太遠的不算', () => {
+    const p = herdNew(T0), gi = Math.floor(p.x / CELL) + 4, gj = Math.floor(p.y / CELL) + 3, k = regionOf(gi, gj), i = indexOf(gi, gj), isle = { n: 100, t: [] as number[] }, far = '1,1', lands: Record<string, HerdLand> = { [k]: { c: { [i]: 'aaaa' + '.'.repeat(21) }, who: {} }, [far]: { c: { 5: 'a'.repeat(25) }, who: {} } };
+    herdSync(p, '甲', { seq: 1, walk: 0, x: p.x, y: p.y, wet: { [k]: [i, i, 999, '3', i + 1], [far]: [5], __proto__x: [1] } }, lands, T0 + 1000, isle); expect(p.blooms).toBe(4); expect(isle.n).toBe(100);
+    herdSync(p, '甲', { seq: 2, walk: 0, x: p.x, y: p.y, wet: { [k]: [i] } }, lands, T0 + 2000, isle); expect(p.blooms).toBe(4);
+    const j = i % 16 < 15 ? i + 1 : i - 1; herdSync(p, '甲', { seq: 3, walk: 0, x: p.x, y: p.y, wet: { [k]: [j] }, sown: { [k]: { [j]: 'a'.repeat(25) } } }, lands, T0 + 3000, isle); const n = p.blooms; expect(n).toBeGreaterThan(4); expect(isle.n).toBe(100 + n - 4);
+    herdSync(p, '甲', { seq: 4, walk: 0, x: p.x, y: p.y, wet: { [k]: [j] } }, lands, T0 + 4000, isle); expect(p.blooms).toBe(n);
+    herdSync(p, '甲', { seq: 5, walk: 0, x: p.x, y: p.y, wet: { [k]: [i, j] } }, lands, T0 + 86400000, isle); expect(p.blooms).toBe(n + 4 + Math.min(10, n - 4));
+    const all = Object.fromEntries(Array.from({ length: 256 }, (_, q) => [q, 'a'.repeat(25)])), q = herdNew(T0); herdSync(q, '乙', { seq: 1, walk: 0, x: q.x, y: q.y, wet: { [k]: Array.from({ length: 256 }, (_, z) => z) } }, { [k]: { c: all, who: {} } }, T0 + 1000, isle); expect(q.blooms).toBe(150);
+  });
 });

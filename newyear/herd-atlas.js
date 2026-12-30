@@ -1,8 +1,8 @@
 // 走春牧羊的大地圖：一次只看一種東西（景點、花田、大花、貨物、同事），可以拖、可以放大；擠在一起的先合成一個數字，點一下就放大散開。
 // 街道、公園、河直接照地圖資料畫，放大也清楚。只有要變的時候才重畫，不耗電。
-import * as M from './herd-map.js?v=25';
-import * as R from './herd-rules.js?v=25';
-import { field, st } from './herd-save.js?v=25';
+import * as M from './herd-map.js?v=26';
+import * as R from './herd-rules.js?v=26';
+import { field, st } from './herd-save.js?v=26';
 import { faceImg, paint } from './who.js?v=20';
 import { now } from './cloud.js?v=20';
 import { play } from './sound.js?v=19';
