@@ -1,17 +1,17 @@
 // 走春牧羊的進度與花。先在手機上照規則做給玩家看，再把這段時間走的路、做的事、種的花一起送到雲端；雲端回來的才算數。
 // 沒登入就只存在這台裝置，仍看得到大家種的花。
-import * as R from './herd-rules.js?v=24';
+import * as R from './herd-rules.js?v=25';
 import { call, token, now } from './cloud.js?v=20';
 const KEY = 'newyearHerd', copy = o => JSON.parse(JSON.stringify(o)), blank = () => ({ walk: 0, away: 0, real: 0, acts: [], sown: {}, grand: {}, field: {}, n: 0 });
-export const st = { p: null, online: !!token(), msg: '' };
+export const st = { p: null, online: !!token(), msg: '', gold: null };   // gold：手上的遊戲幣
 let base = null, pend = blank(), fly = null, busy = false, due = 0, me = null, wait = 0;
 export const folk = new Map();    // 同事 → { x, y, at, f }
 let folkAt = 0; export const isle = { n: 0, area: 0, known: false, grand: {}, news: [], field: {}, ripe: [] };   // 全公司種了幾朵花、霧散到第幾區
-const meet = j => { if (j.grand) { if (isle.fresh) for (const i in j.grand) if (j.grand[i][2] && !(isle.grand[i]?.[0] === j.grand[i][0] && isle.grand[i][2]) && now() - j.grand[i][2] < 600000) isle.news.push(Number(i)); isle.grand = j.grand; } if (j.field) { if (isle.fresh) for (const i in j.field) if (j.field[i][2] && !(isle.field[i]?.[0] === j.field[i][0] && isle.field[i][2]) && now() - j.field[i][2] < 600000) isle.ripe.push(Number(i)); isle.field = j.field; } isle.fresh ||= !!j.grand; if (j.isle) { isle.n = j.isle.n; isle.area = R.areaOf(isle.n); isle.known = true; } if (!j.folk) return; folkAt = now(); folk.clear(); for (const n in j.folk) folk.set(n, j.folk[n]); };
+const meet = j => { if (j.balance !== undefined) st.gold = j.balance; if (j.grand) { if (isle.fresh) for (const i in j.grand) if (j.grand[i][2] && !(isle.grand[i]?.[0] === j.grand[i][0] && isle.grand[i][2]) && now() - j.grand[i][2] < 600000) isle.news.push(Number(i)); isle.grand = j.grand; } if (j.field) { if (isle.fresh) for (const i in j.field) if (j.field[i][2] && !(isle.field[i]?.[0] === j.field[i][0] && isle.field[i][2]) && now() - j.field[i][2] < 600000) isle.ripe.push(Number(i)); isle.field = j.field; } isle.fresh ||= !!j.grand; if (j.isle) { isle.n = j.isle.n; isle.area = R.areaOf(isle.n); isle.known = true; } if (!j.folk) return; folkAt = now(); folk.clear(); for (const n in j.folk) folk.set(n, j.folk[n]); };
 export const lands = new Map();   // 區碼 → { c: {格: 花}, at: 讀取時間, ok: 可以種了 }
 const local = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } };
 let mine = {};                   // 沒登入的人自己種的花
-function rebuild() { const p = copy(base); for (const b of [fly, pend]) if (b) { R.stride(p, b.walk + b.away); R.stroll(p, b.real, now()); for (const a of b.acts) R.act(p, a, now()); p.blooms += b.n; for (const i in b.field) { const r = R.fieldAt(isle.field, i, now())[0], v = p.plot?.[i]; p.plot = { ...p.plot, [i]: v?.[0] === r ? [r, v[1] + b.field[i], v[2]] : [r, b.field[i], 0] }; } } st.p = p; }
+function rebuild() { const p = copy(base); for (const b of [fly, pend]) if (b) { R.stride(p, b.walk + b.away, now(), base.at); R.stroll(p, b.real, now()); for (const a of b.acts) R.act(p, a, now()); p.blooms += b.n; for (const i in b.field) { const r = R.fieldAt(isle.field, i, now())[0], v = p.plot?.[i]; p.plot = { ...p.plot, [i]: v?.[0] === r ? [r, v[1] + b.field[i], v[2]] : [r, b.field[i], 0] }; } } st.p = p; }
 /** 進場：登入的人讀雲端，連不上就先擋著（不然會拿舊進度蓋過去） */
 export async function openHerd(who) {
   me = who; if (st.online) { const j = await call('herd', 'open'); if (j.you) { base = j.you; rebuild(); meet(j); return true; } if (j.reason !== 'TOKEN_EXPIRED') return false; st.online = false; }
@@ -26,9 +26,9 @@ export function field(i) { const q = R.fieldAt(isle.field, i, now()); if (!q[2])
 /** 在公園裡種了一朵花、或走過一格花叢：加 1 點花力 */
 export function tilled(i) { if (!st.online) return; const q = field(i), top = R.fieldNeed(i); if (q[2] || q[1] >= top) return; const s = R.fieldStep(i, q); pend.field[i] = (pend.field[i] || 0) + 1; q[1]++; const v = st.p.plot?.[i]; st.p.plot = { ...st.p.plot, [i]: v?.[0] === q[0] ? [q[0], v[1] + 1, v[2]] : [q[0], 1, 0] }; due = q[1] >= top || R.fieldStep(i, q) > s ? Math.min(due || Infinity, now() + 300) : due || now() + 12000; }
 export const at = (x, y) => { me = { x, y }; };
-export function walk(d) { pend.walk += d; R.stride(st.p, d); due ||= now() + 12000; }
+export function walk(d) { pend.walk += d; R.stride(st.p, d, now()); due ||= now() + 12000; }
 /** 真的走了、但人物沒走到的路（被河擋住、開著選單、收起手機）：小羊照樣長大 */
-export function away(d) { pend.away += d; R.stride(st.p, d); due ||= now() + 12000; }
+export function away(d) { pend.away += d; R.stride(st.p, d, now()); due ||= now() + 12000; }
 /** 散步模式：真的走了幾公尺 */
 export function strolled(m) { if (!(m > 0)) return; pend.real += m; R.stroll(st.p, m, now()); due ||= now() + 12000; }
 export function act(a) { const r = R.act(st.p, a, now()); if (!r.error) { pend.acts.push(a); due = Math.min(due || Infinity, now() + 700); } return r; }
@@ -47,9 +47,12 @@ export async function sync(last) {
 }
 /** 打招呼、寄明信片：先把自己的進度送上去，再請雲端處理兩邊 */
 export const greet = to => ask('greet', { to }), post = (to, c, w) => ask('post', { to, c, w });
+/** 商城：連不上時留著這次的編號，再按一次不會扣兩次 */
+const bills = {}; export async function shop(item, b = '') { const k = item + b, id = bills[k] ||= Math.random().toString(36).slice(2, 12).padEnd(10, '0') + Date.now().toString(36), j = await ask('buy', { item, b, id }); if (j.you) delete bills[k]; return j; }
+export const purse = () => st.online && call('herd', 'shop').then(j => { if (j.balance !== undefined) st.gold = j.balance; }).catch(() => {});
 async function ask(op, body) {
   for (let n = 0; busy && n < 30; n++) await new Promise(r => setTimeout(r, 200)); if (busy) return { error: '連不上雲端，等一下再試' };
-  await sync(); if (fly) return { error: '連不上雲端，等一下再試' }; busy = true; const j = await call('herd', op, body); busy = false; if (j.you) { base = j.you; rebuild(); } return j;
+  await sync(); if (fly) return { error: '連不上雲端，等一下再試' }; busy = true; const j = await call('herd', op, body); busy = false; if (j.balance !== undefined) st.gold = j.balance; if (j.you) { base = j.you; rebuild(); } return j;
 }
 let asking = false;
 /** 每格畫面叫一次：該存就存、附近的花還沒讀就去讀 */

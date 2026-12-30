@@ -133,6 +133,8 @@
 - 面板出口：`herd-ui.js` 的 `sheet()` 會呼叫 `exits()` 補上固定的叉叉和返回按鈕，`track()` 記上一頁；新增資訊頁要在 `PAGE` 加名字，沒加的只有叉叉（適合種花、派羊這種做完就關的小面板）。
 - 即時更新：`herd-ui.js` 的 `live()` 每 0.3 秒看一次進度有沒有變，有變就把開著的面板重畫在記憶體裡、再用 `morph()` 只改不同的地方；`SLOW` 裡一直在變的欄位每 2 秒跟一次。按鈕等待連線時加 `data-busy`，那段時間不更新。首頁和大地圖由 `herd.js` 的 `frame()` 每秒叫一次。
 - 升級提示：`herd-ui.js` 的 `toNext()` 算這種羊再幾隻升星、再拔幾隻籃子升級，撿到毛球和拔出小羊時顯示，滿級的那一行不出現。
+- 商城：商品、價格、每天限量都在 `herd-rules.js` 的 `GOODS`，前台和 Worker 共用；扣遊戲幣只在 Worker（`newyearHerd` 的 `buy`，和進度同一次寫入，`id` 相同不重複扣）。`p.own` 買過的、`p.wear` 現在戴的（n 脖子、h 頭上、pot 花盆）、`p.bell` 加速鈴響到何時。配件圖 `wr-名字-角度`，位置在 `herd-wear.js` 的 `FIT`，32 種羊共用；花盆圖是 `potb0～3`、`potg0～3`。祝福明信片放在 `CARDS` 但不在 `DECK`。
+- 派羊每日上限 `GOLD_DAY` 5,000，另外受 `game-gold.ts` 的小遊戲合計每日 5,000 限制。
 - 首頁公告：內容在 `herd-news.js`（最新的放最前面，`id` 換新就會出現 NEW 並讓玩過的人自動看到一次；看過的 id 記在 localStorage `herdNews`），畫面是 `herd-ui.js` 的 `news()`。
 - 公園花田：規則在 `herd-rules.js` 的 `FIELD`、`fieldAt`、`growField`、`fieldGifts`；公園資料（名字、立牌位置、種得下幾朵）在 `herd-parks.js`，由 `node tools/build-herd-parks.mjs` 從地圖算出來，重做地圖後要再跑一次，**公園順序不能變**（紀錄靠編號）。全公司共用一份 `newyear-herd:field`（公園編號 → [第幾輪, 花力, 盛開時間, 幫忙人數]），每個人出了多少、收過哪幾份記在自己的 `plot`（[第幾輪, 花力, 收過的階段]）。動作 `field` 是收禮。圖是 `d-sign`、`d-lamb`。
 - 大地圖：`herd-atlas.js`，一次只列一種（景點、花田、大花、貨物、同事），直接用地圖資料畫街道；圖釘先放重要的，太近的併成一個數字，點了放大。

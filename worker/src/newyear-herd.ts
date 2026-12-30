@@ -1,6 +1,6 @@
 /** 走春牧羊：規則在 newyear/herd-rules.js，和前台共用；這裡把前台送來的「走了多遠、做了哪些事、種了哪些花」重做一次並擋住不合理的數字。
  *  每人一份進度、每 2048 見方的土地一份花（全公司共用），都存 Durable Object storage，不進 JSON 快照。 */
-import { act, areaOf, ball, cardAt, cardCount, cardsOf, cargo, clear, dayOf, fieldAt, fieldStep, flockOf, goHome, grandAt, GREETS, growField, METRE, metOf, LETTERS, newHerd, postedOf, POSTS, regionOk, SPEED, stride, stroll, sowInto, tend, TREATS, WISHES } from '../../newyear/herd-rules.js';
+import { act, areaOf, ball, buy, CARDS, cardAt, cardCount, cardsOf, cargo, clear, dayOf, fieldAt, fieldStep, flockOf, GOODS, goHome, grandAt, GREETS, growField, METRE, metOf, LETTERS, newHerd, owns, postedOf, POSTS, regionOk, SPEED, stride, stroll, sowInto, tend, TREATS, WISHES } from '../../newyear/herd-rules.js';
 import { BREEDS, KINDS, packed, unpack } from '../../newyear/herd-breeds.js';
 import { MAP, open, PARKS, place, START } from '../../newyear/herd-map.js';
 
@@ -8,7 +8,7 @@ type Pot = { b: string; w: number; at: number; need: number } | null;
 export type Herd = { v: number; map?: number; seq: number; at: number; x: number; y: number; walk: number; blooms: number; pulled: number; got: string[]; bag: Record<string, number>; pots: Pot[]; sheep: Record<string, number>; out: Record<string, number> | null; seen: string[];
   trips?: Array<{ id: string; c: string; t: Record<string, number>; at: number; ms: number }>; took?: string[]; cake?: number; sent?: number; gday?: number; gold?: number;
   met?: { d: number; l: string[] }; treat?: { d: number; n: number }; mail?: Array<{ n: string; cake: number; c?: string; w?: number }>; area?: number;
-  mix?: number; plot?: Record<string, number[]>; reap?: { d: number; n: number }; aid?: Record<string, number[]>; big?: { d: number; n: number; l: string[] }; air?: number; foot?: { d: number; m: number; a: number; b: number; got: number[]; log: number[][] }; cards?: Record<string, number>; spots?: { d: number; l: string[] }; posted?: { d: number; l: string[] }; sets?: number; letters?: Array<{ n: string; c: string; w: number; d: number }> };
+  own?: string[]; wear?: Record<string, string>; bell?: number; shop?: { d: number; n: Record<string, number> }; bills?: string[]; mix?: number; plot?: Record<string, number[]>; reap?: { d: number; n: number }; aid?: Record<string, number[]>; big?: { d: number; n: number; l: string[] }; air?: number; foot?: { d: number; m: number; a: number; b: number; got: number[]; log: number[][] }; cards?: Record<string, number>; spots?: { d: number; l: string[] }; posted?: { d: number; l: string[] }; sets?: number; letters?: Array<{ n: string; c: string; w: number; d: number }> };
 /** 全公司種了幾朵花、各區什麼時候開放（用來決定霧散到哪） */
 export type HerdIsle = { n: number; t: number[] };
 export const ISLE_KEY = 'newyear-herd:isle', LAND_PREFIX = 'newyear-herd:land:', herdArea = (isle: HerdIsle) => areaOf(isle.n) as number;
@@ -20,7 +20,7 @@ export const FIELD_KEY = 'newyear-herd:field';
 /** 離這座公園多遠（公園的外框，在裡面是 0） */
 const parkGap = (i: number, x: number, y: number) => { const g = (PARKS as Array<{ x0: number; y0: number; x1: number; y1: number }>)[i]; return g ? Math.hypot(Math.max(g.x0 - x, 0, x - g.x1), Math.max(g.y0 - y, 0, y - g.y1)) : 1e9; };
 /** 島上每個人最後走到哪、帶哪些羊（f 是品種編號串） */
-export type HerdFolk = Record<string, { x: number; y: number; at: number; f: string; b?: number; w?: number; s?: Record<string, number>; c?: number; r?: number; k?: number[]; m?: number }>;
+export type HerdFolk = Record<string, { x: number; y: number; at: number; f: string; b?: number; w?: number; s?: Record<string, number>; c?: number; r?: number; k?: number[]; m?: number; o?: Record<string, string> }>;
 export const FOLK_KEY = 'newyear-herd:folk';
 export type HerdLand = { c: Record<string, string>; who: Record<string, number> };
 export const herdKey = (name: string) => `newyear-herd:p:${name}`, landKey = (region: string) => `newyear-herd:land:${region}`;
@@ -40,7 +40,7 @@ export function herdSync(p: Herd, me: string, payload: Record<string, unknown>, 
   // 沒用到的留著，因為收起手機再打開時，常常先存一次檔、定位才回來補算
   const air = Math.min(7200, (p.air || 0) + Math.max(0, now - p.at) / 1000), real = Math.max(0, Math.min(Number(payload.real) || 0, air * 2.3 + 10)), away = Math.max(0, Math.min(Number(payload.away) || 0, air * 2.3 * 3 * METRE + 400));
   p.air = Math.max(0, air - Math.max(real / 2.3, away / (2.3 * 3 * METRE))); stroll(p, real, now);
-  p.seq = seq; stride(p, walk + away); p.at = now;
+  p.seq = seq; stride(p, walk + away, now, p.at); p.at = now;
   if (!fog(x, y) && Number.isFinite(x) && Number.isFinite(y) && open(x, y) && Math.hypot(x - p.x, y - p.y) <= walk * 1.3 + 400) { p.x = x; p.y = y; }
   let error = '', grown = false, tilled = false, power = Math.min(900, 30 + Math.round(walk * .5)); const far = (q: { x: number; y: number }, r: number) => fog(q.x, q.y) || Math.hypot(q.x - p.x, q.y - p.y) > walk * 1.3 + r;
   // 景點大花：花力和種花一樣照走的路給上限，要在景點附近
@@ -70,7 +70,7 @@ export function herdSettle(folk: HerdFolk) {
 
 /** 記下這個人走到哪；兩週沒來的拿掉 */
 export function herdMark(folk: HerdFolk, me: string, p: Herd, now: number) {
-  folk[me] = { m: MAP, x: p.x, y: p.y, at: now, f: packed(flockOf(p) as string[]), b: p.blooms,
+  folk[me] = { m: MAP, x: p.x, y: p.y, at: now, f: packed(flockOf(p) as string[]), b: p.blooms, ...(p.wear?.n || p.wear?.h ? { o: { ...(p.wear.n ? { n: p.wear.n } : {}), ...(p.wear.h ? { h: p.wear.h } : {}) } } : {}),   // o 羊戴的配件
     // 人物資訊：走了幾公尺、每種羊幾隻、幾張明信片、派羊幾次
     w: Math.round(p.walk / METRE), s: Object.fromEntries((KINDS as string[]).filter(k => p.sheep[k] > 0).map(k => [k, p.sheep[k]])), c: cardCount(p) as number, r: p.sent || 0, ...(p.foot ? { k: [p.foot.d, p.foot.m, p.foot.a, p.foot.b].map(Math.round) } : {}) };   // k 散步：哪天、那天幾公尺、累積、最遠一天
   for (const n of Object.keys(folk)) if (now - folk[n].at > 14 * 86400000) delete folk[n];
@@ -91,10 +91,16 @@ export function herdGreet(p: Herd, me: string, to: string, other: Herd | undefin
 
 /** 寄明信片：每天 5 張、每位同事一張；自己那張留著，對方也會收進收藏冊 */
 export function herdPost(p: Herd, me: string, to: string, other: Herd | undefined, folk: HerdFolk, c: string, w: number, now: number): { error?: string } {
-  if (!other || !Object.hasOwn(folk, to) || to === me) return { error: '找不到這位同事' }; if (!Object.hasOwn(cardsOf(p), c)) return { error: '還沒有這張明信片' }; if (!(Number.isInteger(w) && w >= 0 && w < WISHES.length)) return { error: '選一句祝福再寄' };
+  if (!other || !Object.hasOwn(folk, to) || to === me) return { error: '找不到這位同事' }; const luck = !!(GOODS as Record<string, { card?: number }>)[c]?.card; if (!Object.hasOwn(CARDS, c) || !(luck ? owns(p, c) : Object.hasOwn(cardsOf(p), c))) return { error: '還沒有這張明信片' }; if (!(Number.isInteger(w) && w >= 0 && w < WISHES.length)) return { error: '選一句祝福再寄' };
   const l = postedOf(p, now) as string[], day = dayOf(now) as number; if (l.includes(to)) return { error: '今天寄給對方了' }; if (l.length >= POSTS) return { error: `每天最多寄 ${POSTS} 張` };
-  p.posted = { d: day, l: [...l, to] }; if (!Object.hasOwn(cardsOf(other), c)) other.cards = { ...cardsOf(other), [c]: day };
+  p.posted = { d: day, l: [...l, to] }; if (!luck && !Object.hasOwn(cardsOf(other), c)) other.cards = { ...cardsOf(other), [c]: day };
   other.letters = [...(other.letters || []), { n: me, c, w, d: day }].slice(-LETTERS); other.mail = [...(other.mail || []), { n: me, cake: 0, c, w }].slice(-12); return {};
+}
+
+/** 商城：id 是這次購買的編號，斷線重按同一個編號不會再扣一次。回傳要從錢包扣多少 */
+export function herdBuy(p: Herd, balance: number, g: string, b: string, id: string, now: number): { error?: string; price: number } {
+  if (!/^[a-z0-9]{8,24}$/.test(id)) return { error: '購買資料不正確', price: 0 }; if (p.bills?.includes(id)) return { price: 0 };
+  const r = buy(p, balance, g, b, now) as { error?: string; price?: number }; if (r.error) return { error: r.error, price: 0 }; p.bills = [...(p.bills || []), id].slice(-12); return { price: r.price || 0 };
 }
 
 /** 還沒有總數時，把已經種下的花加起來；之後每次同步累加 */

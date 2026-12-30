@@ -1,7 +1,7 @@
 // 走春牧羊的同事：附近的同事和他們的羊群。正在玩的會走動，離線的留在最後的位置休息。位置每十幾秒更新一次，中間用走的補起來。
-import { street, toRoad } from './herd-map.js?v=24';
-import * as R from './herd-rules.js?v=24';
-import { folk } from './herd-save.js?v=24';
+import { street, toRoad } from './herd-map.js?v=25';
+import * as R from './herd-rules.js?v=25';
+import { folk } from './herd-save.js?v=25';
 import { now } from './cloud.js?v=20';
 import { atlasOf, walkOf } from './who.js?v=20';
 const LIVE = 60000, SEE = 1500, MOST = 6, LAMBS = 8, TAU = Math.PI * 2, crew = new Map(), looks = new Map();
@@ -22,7 +22,7 @@ function stroll(n) { const a = looks.get(n); if (a && !a.asked) { a.asked = 1; w
 export function scan(me, met) {
   const l = [...folk].map(([n, f]) => ({ n, f, d: Math.hypot(f.x - me.x, f.y - me.y) })).filter(q => q.d < SEE).sort((a, b) => a.d - b.d).slice(0, MOST), on = new Set(l.map(q => q.n)); for (const n of crew.keys()) if (!on.has(n)) crew.delete(n);
   for (const { n, f: g } of l) {
-    const o = street(g.x, g.y) ? g : toRoad(g.x, g.y), f = o ? { ...g, x: o.x, y: o.y } : g; let a = crew.get(n); if (!a) crew.set(n, a = { n, x: f.x, y: f.y, dx: 0, dy: 1, face: 0, step: 0, l: [], hi: -9 }); if (Math.hypot(f.x - a.x, f.y - a.y) > 1800) { a.x = f.x; a.y = f.y; a.l = []; } a.tx = f.x; a.ty = f.y; a.on = live(f); look(n);
+    const o = street(g.x, g.y) ? g : toRoad(g.x, g.y), f = o ? { ...g, x: o.x, y: o.y } : g; let a = crew.get(n); if (!a) crew.set(n, a = { n, x: f.x, y: f.y, dx: 0, dy: 1, face: 0, step: 0, l: [], hi: -9 }); if (Math.hypot(f.x - a.x, f.y - a.y) > 1800) { a.x = f.x; a.y = f.y; a.l = []; } a.tx = f.x; a.ty = f.y; a.on = live(f); a.o = f.o; look(n);
     const kinds = R.unpack(f.f).slice(0, 16), show = kinds.length > LAMBS ? kinds.filter((_, i) => Math.floor(i * LAMBS / kinds.length) !== Math.floor((i - 1) * LAMBS / kinds.length)) : kinds; if (a.key !== f.f) { a.key = f.f; a.l = show.map((b, i) => a.l[i] ? { ...a.l[i], b } : { b, x: a.x + Math.sin(i * 2.4) * 60, y: a.y + 50 + Math.cos(i * 2.4) * 24, dir: i % 2 ? 1 : -1, h: i * 1.7, v: 'f', z: .88 + (i * 7 % 5) * .05 }); }
   }
   let best = null, d = R.HAIL; for (const a of crew.values()) { const q = Math.hypot(a.x - me.x, a.y - me.y); if (q < d && !met.includes(a.n)) { d = q; best = a.n; } } return best;
@@ -39,7 +39,7 @@ export const cheer = (n, t) => { const a = crew.get(n); if (a) a.hi = t; };
 const ago = v => v < 3600000 ? `${Math.max(1, Math.round(v / 60000))} 分鐘前` : v < 86400000 ? `${Math.round(v / 3600000)} 小時前` : `${Math.round(v / 86400000)} 天前`;
 export function draw(c, k, X, Y, W, H, t) {   // k：herd.js 給的工具 { put, sh, sheep }
   for (const a of crew.values()) {
-    for (const s of a.l) if (s.x > X - 40 && s.x < X + W + 40 && s.y > Y - 10 && s.y < Y + H + 70) k.sheep(s);
+    for (const s of a.l) if (s.x > X - 40 && s.x < X + W + 40 && s.y > Y - 10 && s.y < Y + H + 70) k.sheep(s, a.o);
     if (a.x < X - 80 || a.x > X + W + 80 || a.y < Y - 20 || a.y > Y + H + 150) continue;
     k.put(a.y, () => {
       const x = a.x - X, y = a.y - Y, cheer = t - a.hi < 3.5, hop = cheer ? Math.abs(Math.sin(t * 7)) * 9 : 0, im = looks.get(a.n); k.sh(x, y - 2, 54, 20); if (im) body(c, im, x, y, a.face, a.go ? a.step : -1, hop);

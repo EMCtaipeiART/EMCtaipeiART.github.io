@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { herdCount, herdFolkFor, herdPost, herdGreet, herdMark, herdNew, herdRegions, herdSync, type HerdFolk, type HerdLand } from '../src/newyear-herd';
+import { herdBuy, herdCount, herdFolkFor, herdPost, herdGreet, herdMark, herdNew, herdRegions, herdSync, type HerdFolk, type HerdLand } from '../src/newyear-herd';
 import { START } from '../../newyear/herd-map.js';
 import { balls, cardAt, cargo, FIRST_TRIP, FIELD, fieldInfo, FIELDLIST, YARD, indexOf, regionOf, slotAt, CELL } from '../../newyear/herd-rules.js';
 
@@ -70,5 +70,15 @@ describe('年貨大街：走春牧羊', () => {
     expect(herdPost(p, '甲', '乙', undefined, folk, c, 0, T0).error).toBeTruthy(); expect(herdPost(p, '甲', '甲', o, folk, c, 0, T0).error).toBeTruthy(); expect(herdPost(p, '甲', '乙', o, folk, 'constructor', 0, T0).error).toBeTruthy(); expect(herdPost(p, '甲', '乙', o, folk, c, 99, T0).error).toBeTruthy();
     expect(herdPost(p, '甲', '乙', o, folk, c, 2, T0).error).toBeUndefined(); expect(p.cards).toHaveProperty(c); expect(o.cards).toHaveProperty(c); expect(o.letters?.[0]).toMatchObject({ n: '甲', c, w: 2 }); expect(o.mail?.[0]).toMatchObject({ n: '甲', cake: 0, c, w: 2 }); expect(herdPost(p, '甲', '乙', o, folk, c, 1, T0).error).toBe('今天寄給對方了');
     for (let n = 0; n < 4; n++) { folk['丙' + n] = folk.乙; expect(herdPost(p, '甲', '丙' + n, herdNew(T0), folk, c, 0, T0).error).toBeUndefined(); } folk.丁 = folk.乙; expect(herdPost(p, '甲', '丁', herdNew(T0), folk, c, 0, T0).error).toBe('每天最多寄 5 張'); expect(herdPost(p, '甲', '丁', herdNew(T0), folk, c, 0, T0 + 86400000).error).toBeUndefined();
+  });
+  it('商城：同一個編號不重複扣，裝扮同事看得到，祝福明信片不會變成對方的收藏', () => {
+    const p = herdNew(T0), q = herdNew(T0), folk: HerdFolk = {};
+    expect(herdBuy(p, 100, 'cake', '', 'abcdefgh01', T0)).toMatchObject({ price: 0, error: expect.stringContaining('遊戲幣不夠') });
+    expect(herdBuy(p, 1000, 'cake', '', 'abcdefgh01', T0)).toEqual({ price: 150 }); expect(herdBuy(p, 850, 'cake', '', 'abcdefgh01', T0)).toEqual({ price: 0 }); expect(p.cake).toBe(1);
+    expect(herdBuy(p, 1000, 'cake', '', '../x', T0).error).toBeTruthy(); expect(herdBuy(p, 9999, 'hat', '', 'abcdefgh02', T0).price).toBe(2000);
+    herdMark(folk, 'A', p, T0); herdMark(folk, 'B', q, T0); expect(folk.A.o).toEqual({ h: 'hat' }); expect(folk.B.o).toBeUndefined();
+    expect(herdPost(p, 'A', 'B', q, folk, 'luck-gold', 0, T0).error).toBeTruthy(); expect(herdPost(p, 'A', 'B', q, folk, 'scarf', 0, T0).error).toBeTruthy();
+    herdBuy(p, 9999, 'luck-gold', '', 'abcdefgh03', T0); expect(herdPost(p, 'A', 'B', q, folk, 'luck-gold', 0, T0)).toEqual({}); expect(q.cards?.['luck-gold']).toBeUndefined(); expect(q.letters?.[0]).toMatchObject({ n: 'A', c: 'luck-gold' });
+    const r = herdSync(p, 'A', { seq: 1, walk: 0, x: p.x, y: p.y, acts: [{ k: 'wear', s: 'h', g: '' }, { k: 'wear', s: 'n', g: 'scarf' }] }, {}, T0 + 1000); expect(r.error).toBe('還沒有這個裝扮'); expect(p.wear).toEqual({ h: '' });
   });
 });

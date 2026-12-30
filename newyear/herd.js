@@ -1,12 +1,13 @@
 // 走春牧羊：手指帶路、羊群跟隨、走過開花、撿毛球。地圖在 herd-map.js、玩法規則在 herd-rules.js、存檔在 herd-save.js、介面在 herd-ui.js；這裡負責畫和走路。
-import * as M from './herd-map.js?v=24';
-import * as R from './herd-rules.js?v=24';
-import { isle, st, openHerd, at as here, walk, act, sow as sowAt, grand, tended, field, tilled, tick, lands, away, strolled } from './herd-save.js?v=24';
-import * as FOOT from './herd-walk.js?v=24';
-import * as UI from './herd-ui.js?v=24';
-import * as F from './herd-folk.js?v=24';
-import { liveAtlas, openAtlas } from './herd-atlas.js?v=24';
-import { bake, CH, TILE } from './herd-ground.js?v=24';
+import * as M from './herd-map.js?v=25';
+import * as R from './herd-rules.js?v=25';
+import { dress, parts, TOP } from './herd-wear.js?v=25';
+import { isle, st, openHerd, at as here, walk, act, sow as sowAt, grand, tended, field, tilled, tick, lands, away, strolled } from './herd-save.js?v=25';
+import * as FOOT from './herd-walk.js?v=25';
+import * as UI from './herd-ui.js?v=25';
+import * as F from './herd-folk.js?v=25';
+import { liveAtlas, openAtlas } from './herd-atlas.js?v=25';
+import { bake, CH, TILE } from './herd-ground.js?v=25';
 import { now } from './cloud.js?v=20';
 import { play, unlock } from './sound.js?v=19';
 import { image, whoAmI, atlasOf, walkOf } from './who.js?v=20';
@@ -25,7 +26,7 @@ const canvas = (w, h) => { const e = document.createElement('canvas'); e.width =
 const tiles = new Map(), spare = []; let baker = null, texs = null, job = null, need = [];
 function readTex() { const o = {}; for (const g of M.GROUND) { const n = Math.round(TILE[g] * PX / CH), e = canvas(n, n), q = e.getContext('2d', { willReadFrequently: true }); q.imageSmoothingQuality = 'high'; q.drawImage(ART['g-' + g], 0, 0, n, n); o[g] = { n, d: q.getImageData(0, 0, n, n).data }; e.width = e.height = 0; } return o; }
 function openGround() {
-  texs = readTex(); try { baker = new Worker(new URL('./herd-ground.js?v=24', import.meta.url), { type: 'module' }); baker.onmessage = e => { const k = job?.k; job = null; if (e.data.k === k) keep(k, new Uint8ClampedArray(e.data.d)); next(); }; baker.onerror = () => { baker = null; job = null; }; baker.postMessage({ tex: texs }); } catch (e) { baker = null; }   // 開不了背景執行緒就在這裡算
+  texs = readTex(); try { baker = new Worker(new URL('./herd-ground.js?v=25', import.meta.url), { type: 'module' }); baker.onmessage = e => { const k = job?.k; job = null; if (e.data.k === k) keep(k, new Uint8ClampedArray(e.data.d)); next(); }; baker.onerror = () => { baker = null; job = null; }; baker.postMessage({ tex: texs }); } catch (e) { baker = null; }   // 開不了背景執行緒就在這裡算
 }
 function keep(k, d) { const e = spare.pop() || canvas(PX, PX); e.getContext('2d', { alpha: false }).putImageData(new ImageData(d, PX, PX), 0, 0); e.born = performance.now(); tiles.set(k, e); const most = Math.max(16, need.length + 3); for (const o of tiles.keys()) { if (tiles.size <= most) break; if (need.includes(o)) continue; spare.push(tiles.get(o)); tiles.delete(o); } while (spare.length > 3) { const o = spare.pop(); o.width = o.height = 0; } }
 function next() { if (job) return; const k = need.find(q => !tiles.has(q)); if (!k) return; const [i, j] = k.split(',').map(Number); if (!baker) { keep(k, bake(i, j, PX, texs)); return; } job = { k }; baker.postMessage({ i, j, k, px: PX }); }
@@ -157,6 +158,8 @@ function update(dt) {
 
 /* ───── 畫 ───── */
 const shade = canvas(64, 32); { const q = shade.getContext('2d'); q.scale(1, .5); const g = q.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#16300a88'); g.addColorStop(.55, '#16300a55'); g.addColorStop(1, '#16300a00'); q.fillStyle = g; q.fillRect(0, 0, 64, 64); }
+/** 羊的圖，戴著配件的先疊好存起來，每格只畫一次；up 是上面多留的高度 */
+function coat(b, v, o) { const id = b + v, im = ART[id], l = parts(v, o); if (!l.length || !has(...l)) return { e: mini(id, im, 60), r: im.height / im.width, up: 0 }; const e = small['o' + id + l] ||= dress(im, v, o, Math.min(im.width, 60 * k * dpr * 1.05), f => ART[f]); return { e, r: im.height / im.width, up: TOP }; }
 const small = {}; function mini(key, im, w) { return small[key + w] ||= (() => { const s = Math.min(1, w * k * dpr * 1.05 / im.width), e = canvas(Math.max(1, im.width * s | 0), Math.max(1, im.height * s | 0)), q = e.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(im, 0, 0, e.width, e.height); return e; })(); }
 const label = (w, x, y) => { c.font = '800 12px "Noto Sans TC",sans-serif'; c.textAlign = 'center'; c.lineWidth = 4; c.lineJoin = 'round'; c.strokeStyle = '#fffaf0'; c.strokeText(w, x, y); c.fillStyle = '#7a2b12'; c.fillText(w, x, y); };
 /** 路面上的標線和路名 */
@@ -178,7 +181,7 @@ function draw() {
   for (const b of wool) if (woolArt(b.b) && b.x > X - 40 && b.x < X + W + 40 && b.y > Y - 20 && b.y < Y + H + 70) put(b.y, () => { const x = b.x - X, y = b.y - Y, u = Math.sin(t * 2.6 + b.x) * 4, im = ART['w-' + b.b], z = 50, q = (t * .7 + b.x) % 1; c.save(); c.globalAlpha = (1 - q) * .8; c.strokeStyle = '#fff6c4'; c.lineWidth = 3; c.beginPath(); c.ellipse(x, y - 4, 20 + q * 26, 9 + q * 12, 0, 0, TAU); c.stroke(); c.restore(); sh(x, y - 2, 44, 17); c.drawImage(mini('w-' + b.b, im, 54), x - z / 2, y - z * im.height / im.width - 6 + u, z, z * im.height / im.width); });
   for (const b of loot) if (b.x > X - 70 && b.x < X + W + 70 && b.y > Y - 20 && b.y < Y + H + 110) put(b.y, () => { const x = b.x - X, y = b.y - Y, im = ART['c-' + b.c], z = b.c === 'red' ? 66 : 88, h = z * im.height / im.width, q = (t * .5 + b.x) % 1, u = 1 + Math.sin(t * 2.2 + b.x) * .018; c.save(); c.strokeStyle = '#ffd34d'; c.lineWidth = 4; c.globalAlpha = (1 - q) * .9; c.beginPath(); c.ellipse(x, y - 6, 40 + q * 34, 17 + q * 15, 0, 0, TAU); c.stroke(); c.restore(); sh(x, y - 4, z * 1.15, z * .4); c.drawImage(mini('c-' + b.c, im, 92), x - z / 2 / u, y - h * u, z / u, h * u); tag(`要 ${R.CARGO[b.c].need} 份力氣`, x, y - h - 12); });
   for (const q of crews) { const a = t - q.t, up = Math.min(1, Math.max(0, (a - .9) / .4)), im = ART['c-' + q.c], z = q.c === 'red' ? 66 : 88, h = z * im.height / im.width, n = q.l.length, cols = Math.min(4, Math.ceil(Math.sqrt(n * 1.6))), rows = Math.ceil(n / cols), fade = 1 - q.gone; if (q.x < X - 200 || q.x > X + W + 200 || q.y < Y - 200 || q.y > Y + H + 200) continue;
-    q.l.forEach((s, i) => { const r = i / cols | 0, m = Math.min(cols, n - r * cols), tx = q.x + (i % cols - (m - 1) / 2) * 34 + (r % 2) * 9, ty = q.y + (r - (rows - 1) / 2) * 20 + 8, e = Math.min(1, a / .9), g = e * e * (3 - 2 * e); s.px = s.x + (tx - s.x) * g; s.py = s.y + (ty - s.y) * g; const run = a < .9 || a > 1.3, dir = a < .9 ? (tx > s.x ? 1 : -1) : q.dir || 1; if (sheepArt(s.b)) put(s.py, () => { const v = ART[s.b + 's'], w = 54 * s.z, sx = s.px - X, sy = s.py - Y, k = run ? Math.abs(Math.sin(t * 13 + i * 1.7)) : 0; c.save(); c.globalAlpha = fade; sh(sx, sy - 2, w * .9, w * .3); c.translate(sx, sy - k * 7); c.scale(dir, 1); c.drawImage(mini(s.b + 's', v, 60), -w / 2, -w * v.height / v.width, w, w * v.height / v.width); c.restore(); }); });
+    q.l.forEach((s, i) => { const r = i / cols | 0, m = Math.min(cols, n - r * cols), tx = q.x + (i % cols - (m - 1) / 2) * 34 + (r % 2) * 9, ty = q.y + (r - (rows - 1) / 2) * 20 + 8, e = Math.min(1, a / .9), g = e * e * (3 - 2 * e); s.px = s.x + (tx - s.x) * g; s.py = s.y + (ty - s.y) * g; const run = a < .9 || a > 1.3, dir = a < .9 ? (tx > s.x ? 1 : -1) : q.dir || 1; if (sheepArt(s.b)) put(s.py, () => { const v = coat(s.b, 's', st.p.wear), w = 54 * s.z, sx = s.px - X, sy = s.py - Y, k = run ? Math.abs(Math.sin(t * 13 + i * 1.7)) : 0; c.save(); c.globalAlpha = fade; sh(sx, sy - 2, w * .9, w * .3); c.translate(sx, sy - k * 7); c.scale(dir, 1); c.drawImage(v.e, -w / 2, -w * (v.r + v.up), w, w * (v.r + v.up)); c.restore(); }); });
     put(q.y + (up ? rows * 12 + 6 : -2), () => { c.save(); c.globalAlpha = fade; c.translate(q.x - X, q.y - Y - up * 40 - (a > 1.3 ? Math.abs(Math.sin(t * 13)) * 5 : 0)); c.rotate(a > 1.3 ? Math.sin(t * 6.5) * .05 : 0); if (!up) sh(0, -4, z * 1.15, z * .4); c.drawImage(mini('c-' + q.c, im, 92), -z / 2, -h, z, h); c.restore(); }); }
   const S = M.CELL * 6; for (let j = Math.floor(Y / S); j <= (Y + H + 170) / S; j++) for (let i = Math.floor((X - 90) / S); i <= (X + W + 90) / S; i++) for (const p of grove(i, j)) { if (p.x < X - 100 || p.x > X + W + 100 || p.y < Y - 20 || p.y > Y + H + 190) continue; put(p.y, () => { const im = ART['t-' + p.k], w = M.RADIUS[p.k] * p.z, h = w * im.height / im.width, x = p.x - X, y = p.y - Y; sh(x, y - 3, w * .78, w * .27); const hide = me.y < p.y && me.y > p.y - h * .85 && Math.abs(me.x - p.x) < w * .42; p.o = (p.o ?? 1) + ((hide ? .5 : 1) - (p.o ?? 1)) * .14; c.save(); c.globalAlpha = p.o; c.translate(x, y); const sway = p.k === 'rock' || p.k === 'tea' || p.k === 'sign' ? 0 : Math.sin(t * .9 + p.x) * .012; c.transform(p.flip ? -1 : 1, 0, sway, 1, 0, 0); c.drawImage(mini(p.k, im, M.RADIUS[p.k] * 1.15), -w / 2, -h + 4, w, h); c.restore(); if (p.k === 'cherry' && petals.length < 26 && Math.random() < .006) petals.push({ x: p.x + (Math.random() - .5) * w * .8, y: p.y - h * .6, a: Math.random() * 6, l: 0 }); }); }
   for (const p of M.places(X - 260, Y - 40, X + W + 260, Y + H + 460)) has(p.k) && put(p.y - 8, () => { const im = ART[p.k], w = M.PLACES[p.k][1], h = w * im.height / im.width, x = p.x - X, y = p.y - Y; sh(x, y - 14, w * 1.02, w * .3); const hide = me.y < p.y - 8 && me.y > p.y - h * .92 && Math.abs(me.x - p.x) < w * .5; p.o = (p.o ?? 1) + ((hide ? .45 : 1) - (p.o ?? 1)) * .14; c.globalAlpha = p.o; c.drawImage(mini(p.k, im, w), x - w / 2, y - h + 6, w, h); c.globalAlpha = 1; tag(p.n, x, y - h - 4); });
@@ -189,8 +192,8 @@ function draw() {
     sh(x, y - 8, w * .9, w * .28); const hide = me.y < g.y - 6 && me.y > g.y - h * .9 && Math.abs(me.x - g.x) < w * .4; g.o = (g.o ?? 1) + ((hide ? .5 : 1) - (g.o ?? 1)) * .14; c.save(); c.globalAlpha = g.o; c.translate(x, y); c.transform(1, 0, Math.sin(t * 1.1 + g.x) * .02, 1, 0, 0); c.drawImage(mini(id, im, q[2] ? 230 : 150), -w / 2, -h + 6, w, h); c.restore();
     if (q[2]) tag(ready ? `大花開了，${lasts(q[2] + R.GRAND.ms - now())}` : `收過了，${lasts(q[2] + R.GRAND.ms - now())}`, x, y + 24); else if (pad === p || q[1]) tag(`大花 ${q[1].toLocaleString()}/${full.toLocaleString()}`, x, y + 24, v);
   }); }
-  const lamb = s => sheepArt(s.b) && put(s.y, () => { const im = ART[s.b + s.v], w = 56 * s.z, h = w * im.height / im.width, x = s.x - X, y = s.y - Y, b = s.go ? Math.abs(Math.sin(s.h)) : 0, q = s.go ? Math.sin(s.h * 2) * .04 : Math.sin(t * 2 + s.h) * .018; sh(x, y - 2, w * (.92 - b * .16), w * .32); c.save(); c.translate(x, y - b * 8); c.rotate(s.go ? Math.sin(s.h) * .06 : 0); c.scale((s.v === 's' ? s.dir : 1) * (1 - q), 1 + q); c.drawImage(mini(s.b + s.v, im, 60), -w / 2, -h, w, h); c.restore(); });
-  for (const s of flock) lamb(s); F.draw(c, { put, sh, sheep: lamb }, X, Y, W, H, t);
+  const lamb = (s, o) => sheepArt(s.b) && put(s.y, () => { const im = coat(s.b, s.v, o), w = 56 * s.z, h = w * (im.r + im.up), x = s.x - X, y = s.y - Y, b = s.go ? Math.abs(Math.sin(s.h)) : 0, q = s.go ? Math.sin(s.h * 2) * .04 : Math.sin(t * 2 + s.h) * .018; sh(x, y - 2, w * (.92 - b * .16), w * .32); c.save(); c.translate(x, y - b * 8); c.rotate(s.go ? Math.sin(s.h) * .06 : 0); c.scale((s.v === 's' ? s.dir : 1) * (1 - q), 1 + q); c.drawImage(im.e, -w / 2, -h, w, h); c.restore(); });
+  for (const s of flock) lamb(s, st.p.wear); F.draw(c, { put, sh, sheep: lamb }, X, Y, W, H, t);
   put(me.y, () => { const x = me.x - X, y = me.y - Y; sh(x, y - 2, 54, 20); if (atlas) F.body(c, atlas, x, y, me.f, me.go ? me.step : -1); });
   list.sort((a, b) => a[0] - b[0]); for (const l of list) if (l[2]) flower(l[2]); plain(); for (const l of list) if (l[1]) l[1]();   // 花鋪在最底下，不會擋到人物、東西和文字
   clouds(X, Y); boxes.length = 0; for (const f of tags) f(); tags.length = 0;
