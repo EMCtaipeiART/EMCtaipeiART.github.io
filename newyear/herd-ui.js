@@ -1,9 +1,9 @@
 // 走春牧羊的介面：花盆、籃子、羊圈、拔羊的演出。
-import * as R from './herd-rules.js?v=13';
+import * as R from './herd-rules.js?v=14';
 import { faceImg, GHOST, paint } from './who.js?v=20';
-import { act, greet, isle, post, st } from './herd-save.js?v=13';
+import { act, greet, isle, post, st } from './herd-save.js?v=14';
 import { now } from './cloud.js?v=20';
-import * as FOOT from './herd-walk.js?v=13';
+import * as FOOT from './herd-walk.js?v=14';
 import { play, unlock } from './sound.js?v=19';
 const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=7`, m = w => Math.ceil(w / R.METRE).toLocaleString();
 let view = null, wish = 0, whom = '', toss = '', inn = null, pal = null, asked = false, here = null, team = {}, open = '', slot = 0, was = '', hooks = {}, toastT = 0;
@@ -16,8 +16,21 @@ export function near(b) { if (b?.id === here?.id) return; here = b; $('send').hi
 export function stop(id, why = '') {   // why：'got' 這裡今天拿過了、'full' 今天拿滿了，只提示不能按；新手提示要出現時讓給它
   if (!st.p.pulled) id = why = ''; inn = id || null; if (id || hint()) why = ''; const b = $('take'), t = id ? '拿明信片' : why === 'full' ? `今天的明信片拿滿 ${R.CARD_DAY} 張了` : why ? '今天拿過了，明天再來' : ''; b.hidden = !t; b.disabled = !id; if (t && b.textContent !== t) b.textContent = t;
 }
+let prize = null; export const busy = () => !!(open || $('pull').className || $('rules').classList.contains('on'));
+/** 走到開著的大花旁邊：出現「收大花的禮物」按鈕 */
+export function gift2(q) { prize = st.p.pulled ? q : null; $('bloom').hidden = !prize; }
+const party = (html, ms = 5000) => { const e = $('pull'); e.innerHTML = html; e.className = 'on'; const end = () => { clearTimeout(t); e.className = ''; e.onclick = null; }, t = setTimeout(end, ms); setTimeout(() => { if (e.className) e.onclick = end; }, 900); };
+/** 就在旁邊的時候大花開了 */
+export function bloomed(n, b, h) { play('saved'); party(`<div class="stage grand"><i class="rays"></i><img class="s" src="${pic('b-' + b)}" alt=""></div><h2><em>大花開了</em>${n}</h2><p>${h > 1 ? `${h} 個人一起種出來的，` : ''}開一天，走到的人都能收禮物</p>`); }
+function reap() { if (!prize) return; const q = prize, r = act({ k: 'grand', i: q.i, r: q.r }); gift2(null); if (r.error) return say(r.error); play('pop'); setTimeout(() => play('saved'), 500); party(`<div class="stage grand"><i class="rays"></i><img class="s" src="${pic('b-' + r.b)}" alt=""></div><h2>${q.n}的大花</h2><div class="got"><p><img src="${pic('w-' + r.b)}" alt="">${R.BREEDS[r.b].n}的毛球</p>${r.help ? `<p><img src="${pic('c-slice')}" alt="">你有幫忙種，多送年糕 ${r.cake} 份</p>` : ''}</div>`); hud(true); }
+const WAY = ['東', '東南', '南', '西南', '西', '西北', '北', '東北'], way = q => `${WAY[(Math.round(Math.atan2(q.y - hooks.me.y, q.x - hooks.me.x) / Math.PI * 4) + 8) % 8]}方 ${far(Math.hypot(q.x - hooks.me.x, q.y - hooks.me.y) / R.METRE)}`;
+/** 開著的大花，和快要開的 */
+function grandList() {
+  const l = hooks.grands(), dist = q => Math.hypot(q.x - hooks.me.x, q.y - hooks.me.y), on = l.filter(q => q.on).sort((a, b) => a.got - b.got || dist(a) - dist(b)).slice(0, 8), up = l.filter(q => !q.on).sort((a, b) => b.p / b.need - a.p / a.need).slice(0, 4);
+  return `<h3>景點大花<small>今天收了 ${R.grandDay(st.p, now())}/${R.GRAND.day}</small></h3>${on.map(q => `<div class="trip"><img src="${pic('b-' + q.b)}" alt=""><div><b>${q.n}</b><small>${way(q)}・${q.left}</small></div><em class="${q.got ? '' : 'can'}">${q.got ? '收過了' : '可以收'}</em></div>`).join('')}${up.map(q => `<div class="trip"><img src="${pic(q.p / q.need >= .5 ? 'b-bud' : 'b-sprout')}" alt=""><div><b>${q.n}</b><small>${way(q)}</small></div><span><em>${num(q.p)}/${num(q.need)}</em><i><u style="width:${q.p / q.need * 100}%"></u></i></span></div>`).join('')}<p>${l.length ? '' : '還沒有人開始種。'}帶羊在景點旁邊走就會累積花力，大家一起算。${st.online ? '' : '登入後走的才算。'}</p>`;
+}
 /** 台北全圖上標出已開放區域的景點，今天拿過的打勾 */
-export function spots(l, more) { const got = R.spotsOf(st.p, now()); $('spots').innerHTML = l.map(q => `<span class="${got.includes(`${q.i},${q.j}`) ? 'ok' : ''}" style="left:${q.x * 100}%;top:${q.y * 100}%"></span>`).join(''); $('spotnote').innerHTML = `<i></i>景點<i class="ok"></i>今天拿過了<b>明信片 ${got.length}/${R.CARD_DAY}</b>`; $('zoom').hidden = !more; $('zoom').textContent = more; }
+export function spots(l, more) { const got = R.spotsOf(st.p, now()); $('spots').innerHTML = l.map(q => `<span class="${q.b ? 'bl' : got.includes(`${q.i},${q.j}`) ? 'ok' : ''}" style="${q.b ? `background-image:url(${pic('b-' + q.b)});` : ''}left:${q.x * 100}%;top:${q.y * 100}%"></span>`).join(''); $('spotnote').innerHTML = `<i></i>景點<i class="ok"></i>今天拿過了${l.some(q => q.b) ? `<img src="${pic('b-plum')}" alt="">大花開了` : ''}<b>明信片 ${got.length}/${R.CARD_DAY}</b>`; $('zoom').hidden = !more; $('zoom').textContent = more; }
 const md = d => { const q = new Date(d * 86400000); return `${q.getUTCMonth() + 1}.${q.getUTCDate()}`; }, art = c => `art/herd/p-${c}.webp?v=7`;
 /** 一張明信片：q = { c 哪一張, d 哪天, n 誰寄的, w 哪句祝福 } */
 const postcard = q => `<div class="pc"><div><img src="${art(q.c)}" alt="${R.CARDS[q.c].join('，')}"><i class="mark">走春<b>${md(q.d)}</b></i></div><p><b>${R.CARDS[q.c][1]}</b><small>${R.CARDS[q.c][0]}</small></p>${q.n ? `<p class="wish">${R.WISHES[q.w] || ''}<small>${safe(q.n)} 寄來的</small></p>` : ''}</div>`;
@@ -56,7 +69,7 @@ export function opened(area) {
 }
 function isleSheet() {
   const q = nextArea(), from = R.AREAS[isle.area].at, l = ranks().filter(f => f.b > 0);
-  return `<h2>全公司種了 ${num(isle.n)} 朵花</h2><button class="x" aria-label="關閉"></button>${q ? `<div class="goal"><b>再 ${num(Math.max(1, q.at - isle.n))} 朵，開放「${q.n}」</b><i><u style="width:${Math.max(2, Math.min(100, (isle.n - from) / (q.at - from) * 100))}%"></u></i></div>` : '<div class="goal"><b>整個台北都開放了！</b></div>'}<ol class="areas">${R.AREAS.map((a, i) => `<li class="${i <= isle.area ? 'ok' : ''}"><b>${a.n}</b><small>${a.a}</small><em>${i <= isle.area ? '已開放' : `${num(a.at)} 朵`}</em></li>`).join('')}</ol>${l.length ? `<h3>種最多花</h3>${l.map(rankRow).join('')}` : ''}${st.online ? '' : '<p>登入後種的花才會算進全公司。</p>'}`;
+  return `<h2>全公司種了 ${num(isle.n)} 朵花</h2><button class="x" aria-label="關閉"></button>${q ? `<div class="goal"><b>再 ${num(Math.max(1, q.at - isle.n))} 朵，開放「${q.n}」</b><i><u style="width:${Math.max(2, Math.min(100, (isle.n - from) / (q.at - from) * 100))}%"></u></i></div>` : '<div class="goal"><b>整個台北都開放了！</b></div>'}${grandList()}<h3>開放區域</h3><ol class="areas">${R.AREAS.map((a, i) => `<li class="${i <= isle.area ? 'ok' : ''}"><b>${a.n}</b><small>${a.a}</small><em>${i <= isle.area ? '已開放' : `${num(a.at)} 朵`}</em></li>`).join('')}</ol>${l.length ? `<h3>種最多花</h3>${l.map(rankRow).join('')}` : ''}${st.online ? '' : '<p>登入後種的花才會算進全公司。</p>'}`;
 }
 /* ───── 人物資訊：自己和同事都看得到 ───── */
 export const ME = '@me';
@@ -143,7 +156,7 @@ export function hud(force) {
   $('nbag').textContent = `${R.bagOf(p)}/${R.BAG}`; $('nsheep').textContent = R.sheepOf(p); $('ncard').textContent = `${R.cardCount(p)}/${R.DECK.length}`; $('nbloom').textContent = p.blooms.toLocaleString();
 }
 /** 新手一步一步的提示 */
-export function hint() { const p = st.p, t = now(); if (open || here || inn) return ''; if (R.tripsOf(p).some(q => R.back(q, t)) && p.sent < 4) return '羊回來了，點右邊的推車收貨'; if (p.pots.some(q => R.ripe(q, t))) return p.pulled < 4 ? '長好了，點花盆把小羊拔出來！' : ''; if (p.pulled < 4 && R.bagOf(p) && p.pots.some(q => !q)) return '點下面的花盆，種下毛球'; if (p.pulled < 2 && p.pots.some(Boolean)) return '按住畫面散步，小羊會跟著長大'; if (p.pulled < 4 && !R.bagOf(p)) return '跟著箭頭去撿毛球'; if (!p.sent && p.pulled) return '跟著紅色箭頭，派羊去搬紅包'; return ''; }
+export function hint() { const p = st.p, t = now(); if (open || here || inn || prize) return ''; if (R.tripsOf(p).some(q => R.back(q, t)) && p.sent < 4) return '羊回來了，點右邊的推車收貨'; if (p.pots.some(q => R.ripe(q, t))) return p.pulled < 4 ? '長好了，點花盆把小羊拔出來！' : ''; if (p.pulled < 4 && R.bagOf(p) && p.pots.some(q => !q)) return '點下面的花盆，種下毛球'; if (p.pulled < 2 && p.pots.some(Boolean)) return '按住畫面散步，小羊會跟著長大'; if (p.pulled < 4 && !R.bagOf(p)) return '跟著箭頭去撿毛球'; if (!p.sent && p.pulled) return '跟著紅色箭頭，派羊去搬紅包'; return ''; }
 const card = (k, n, foot, off) => `<img src="${pic(k)}" alt="" class="${off ? 'off' : ''}"><b>${n}</b>${foot}`;
 function sheet(v) {
   if (v !== 'bag') toss = ''; if (v !== 'foot') trip = null; open = v; const e = $('sheet'), p = st.p; e.classList.toggle('on', !!v); if (!v) return;
@@ -177,7 +190,7 @@ export function start(h) {
   $('dock').onclick = e => { const b = e.target.closest('button.pot'); if (!b) return; const i = Number(b.dataset.i), q = st.p.pots[i]; play('tap'); if (!q) { slot = i; sheet('plant'); } else if (R.ripe(q, now())) pull(i); else if (st.p.cake > 0) { slot = i; sheet('pot'); } else say(`${R.BREEDS[q.b].n}還要走 ${m(q.need - R.grown(q, now()))} 公尺`); };
   $('bag').onclick = () => { play('tap'); sheet(open === 'bag' ? '' : 'bag'); }; $('farm').onclick = () => { play('tap'); sheet(open === 'farm' ? '' : 'farm'); };
   $('team').onclick = () => { play('tap'); sheet(open === 'team' ? '' : 'team'); }; $('send').onclick = () => { if (!here) return; play('tap'); if (R.tripsOf(st.p).length >= R.TEAMS) return say(`最多同時派 ${R.TEAMS} 隊，等羊回來再派`); pickTeam(here); sheet('send'); };
-  $('hail').onclick = () => hail(pal); $('walk').hidden = !FOOT.can(); $('walk').onclick = () => { play('tap'); if (FOOT.real.on) { plain = false; sheet(''); return footed(true); } sheet(open === 'foot' ? '' : 'foot'); }; $('stroll').onclick = e => { const b = e.target.closest('button'); if (b) footDo(b); }; $('dim').onclick = () => night(false); $('tohome').onclick = () => { play('tap'); home(); }; $('take').onclick = take; $('cards').onclick = () => { play('tap'); sheet(open === 'cards' ? '' : 'cards'); $('sheet').scrollTop = 0; }; $('count').onclick = () => { play('tap'); sheet(open === 'isle' ? '' : 'isle'); };
+  $('hail').onclick = () => hail(pal); $('walk').hidden = !FOOT.can(); $('walk').onclick = () => { play('tap'); if (FOOT.real.on) { plain = false; sheet(''); return footed(true); } sheet(open === 'foot' ? '' : 'foot'); }; $('stroll').onclick = e => { const b = e.target.closest('button'); if (b) footDo(b); }; $('dim').onclick = () => night(false); $('tohome').onclick = () => { play('tap'); home(); }; $('take').onclick = take; $('bloom').onclick = reap; $('cards').onclick = () => { play('tap'); sheet(open === 'cards' ? '' : 'cards'); $('sheet').scrollTop = 0; }; $('count').onclick = () => { play('tap'); sheet(open === 'isle' ? '' : 'isle'); };
   $('help').onclick = () => { play('tap'); sheet(''); rules('繼續走春'); };
   $('sheet').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.className === 'x') return sheet('');
     if (b.dataset.foot) return footDo(b);
@@ -198,15 +211,16 @@ export function rules(ready, then) {
   const e = $('rules'), B = R.BREEDS, needs = R.KINDS.map(k => B[k].need), rows = [
     [ring(['whitef', 'plumf', 'orangef']), '帶羊散步', '手指按住畫面，往想去的方向拖，羊群就會跟著走。點一下是走到那裡，電腦可以按 WASD 或方向鍵，放開就停。'],
     ...(FOOT.can() ? [[ring(['whites']), '散步模式', `按右邊的腳印，拿著手機在路上走，人物會往同一個方向跟著走。真的走 1 公尺，遊戲裡走 ${FOOT.GAIN} 公尺。每天走到 ${R.GOALS.map(g => len(g.m)).join('、')}都有獎勵。遊戲要開著才會算，搭車不算。`]] : []),
-    [ring(['f7', 'f5', 'f4']), '走過開花', '羊踩過的草地會開花，每種羊開的花不一樣。花會留在街上，全公司都看得到。'],
-    [ring(['cloud0']), '開放新區', `外圈有霧。全公司種的花加起來夠多，霧就散開一圈，最先要 ${R.AREAS[1].at.toLocaleString()} 朵，一共 ${R.AREAS.length} 區。每開一區，大家都能領年糕 ${R.AREA_GIFT} 份。點左上角的花可以看進度。`],
+    [ring(['f7', 'f5', 'f4']), '走過開花', '你和羊走過的地方都會開花，走在馬路、巷子裡也一樣，每種羊開的花不同。花會留在街上，全公司都看得到。'],
+    [ring(['b-plum', 'b-snow', 'b-orange']), '景點大花', `每個景點旁邊都有一株大花。大家帶羊在景點旁邊走，每踩過一格花就加 1 點花力，一般景點 ${num(R.GRAND.need)} 點、小巨蛋這類大景點 ${num(R.GRAND.big)} 點就會開。大花開一天，走到的人都能收一顆毛球，出過 ${R.GRAND.help} 點花力的人多拿年糕 ${R.GRAND.cake} 份。每天最多收 ${R.GRAND.day} 朵，大景點有機會開出財神羊或舞獅羊的毛球。`],
+    [ring(['cloud0']), '開放新區', `外圈有霧。全公司種的花加起來夠多，霧就散開一圈，最先要 ${R.AREAS[1].at.toLocaleString()} 朵，一共 ${R.AREAS.length} 區。每開一區，大家都能領年糕 ${R.AREA_GIFT} 份。點左上角的花可以看進度和開著的大花。`],
     [ring(['w-white', 'w-plum', 'w-gold']), '撿毛球', `跟著箭頭找毛球，走近就會撿起來。籃子最多放 ${R.BAG} 顆，不要的可以點籃子丟掉。毛球每 ${R.SLOT / R.HOUR} 小時換一批。`],
     [ring(['pot0', 'pot1', 'pot2']), '種進花盆', `點花盆選一顆種下，走路就會長大。前兩盆只要 ${m(R.FIRST)} 公尺，之後依品種要 ${m(Math.min(...needs))}～${m(Math.max(...needs))} 公尺。關掉遊戲每小時也會長 ${m(R.IDLE * R.HOUR)} 公尺。`],
     [ring(['pot3']), '拔出小羊', `花盆搖起來就是長好了，點一下拔出來。養到 ${R.POTS[1][0]} 隻有第 3 個花盆，${R.POTS[2][0]} 隻有第 4 個。`],
     [ring(['c-red', 'c-cake', 'c-tang']), '派羊搬貨', `跟著紅色箭頭找貨物，走近就能派羊搬回辦公室，搬好點推車收貨。最多同時派 ${R.TEAMS} 隊，至少留一隻陪你。羊派越多，回來越快；財神羊和舞獅羊一隻抵兩隻。`],
     [ring(['bamboof', 'goldf', 'c-slice']), '遇到同事', `街上看得到同事和他們的羊群，名牌亮綠點的正在散步。走近可以打招呼，每人每天一次：你拿到一顆對方羊群的毛球（每天前 ${R.GREETS} 位），對方收到年糕（每天前 ${R.TREATS} 次）。點人物可以看對方的資訊，點自己也可以；點小地圖看大家在哪裡。`],
     [`<img class="snap" src="${art('mrt-d')}" alt="">`, '收集明信片', `走到小巨蛋、捷運站、廟、公園這些景點就能拿明信片，每個景點每天一次（大地圖的橘點，打勾的今天拿過了），每天最多 ${R.CARD_DAY} 張，重複的換年糕。一共 ${R.DECK.length} 張，集到 ${R.SETS.map(q => q.n).join('、')} 張都有禮物。點右邊的明信片可以寄給同事，每天 ${R.POSTS} 張，寄出後自己也留著。`],
-    [ring(['lionf', 'snowf', 'seaf']), '收集八種羊', `公園、水邊、便利商店附近撿得到不同的羊。一次最多帶 ${R.OUT} 隻出門，點羊圈可以挑要帶誰。`]];
+    [ring(['lionf', 'snowf', 'seaf']), '收集八種羊', `公園、水邊、大馬路旁撿得到不同的羊。一次最多帶 ${R.OUT} 隻出門，點羊圈可以挑要帶誰。`]];
   e.innerHTML = `<div class="book"><h1>走春牧羊</h1><p class="lead">帶著羊群逛台北，走到哪、花開到哪。</p>${rows.map(r => `<section><span>${r[0]}</span><div><h3>${r[1]}</h3><p>${r[2]}</p></div></section>`).join('')}<h3 class="sub">哪裡撿得到</h3><div class="grid">${R.KINDS.map(k => `<div>${card(k + 'f', B[k].n, `<small>${R.FOUND[k]}</small>`)}</div>`).join('')}</div><h3 class="sub">搬什麼、送什麼</h3><div class="grid">${Object.entries(R.CARGO).map(([k, g]) => `<div>${card('c-' + k, g.n, `<small>${g.need} 份力氣<br>${g.get}</small>`)}</div>`).join('')}</div><p class="note">年糕可以餵花盆，讓小羊少走 ${m(R.FEED)} 公尺。遊戲幣每天最多領 ${R.GOLD_DAY}，要登入才會入帳。</p><p class="note">登入後進度自動存到雲端；沒登入只存在這台裝置。</p></div><button class="go" ${ready ? '' : 'disabled'}>${ready || '載入中…'}</button>`;
   e.classList.add('on'); e.querySelector('.go').onclick = () => { unlock(); play('go'); e.classList.remove('on'); then?.(); };
 }

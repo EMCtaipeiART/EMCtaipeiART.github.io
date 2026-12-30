@@ -31,6 +31,13 @@ describe('年貨大街：走春牧羊', () => {
     const r = herdSync(p, '甲', { seq: 1, walk: 0, x: p.x, y: p.y, sown: { [k]: { [i]: 'a'.repeat(25), [i + 1]: 'b'.repeat(25) }, '20,14': { 1: 'a'.repeat(25) }, bad: {} } }, lands, T0 + 1000);
     expect(r.changed).toEqual([k]); expect(p.blooms).toBeLessThanOrEqual(30); expect(lands[k].who['甲']).toBe(p.blooms); expect(herdRegions(['0,0', '14,14', '14,14', '__proto__'])).toEqual(['14,14']);
   });
+  it('景點大花：花力照走的路給上限，兩個人合力種開，走近才收得到', () => {
+    const a = herdNew(T0), b = herdNew(T0), g: Record<string, number[]> = {}, isle = { n: 1e9, t: [] as number[] }, run = (p: typeof a, me: string, seq: number, walk: number, more: object, t: number) => herdSync(p, me, { seq, walk, x: p.x, y: p.y, ...more }, {}, t, isle, g);
+    expect(run(a, '甲', 1, 0, { grand: { 0: 9999, 7: 50, 999: 5, x: 5 } }, T0 + 1000).grown).toBe(true); expect(g).toEqual({ 0: [0, 30, 0, 0] }); expect(run(a, '甲', 2, 0, { grand: { 0: -5 }, acts: [{ k: 'grand', i: 0, r: 0 }] }, T0 + 2000)).toMatchObject({ grown: false, error: '這朵大花已經謝了' });
+    let t = T0; for (let n = 3; !g[0][2]; n++) { t += 12000; run(n % 2 ? a : b, '甲', (n % 2 ? a : b).seq + 1, 2000, { grand: { 0: 400 } }, t); expect(n).toBeLessThan(20); } expect(g[0][1]).toBe(2000); expect(g[0][3]).toBe(2);
+    expect(run(a, '甲', a.seq + 1, 0, { acts: [{ k: 'grand', i: 0, r: 1 }] }, t).error).toBe('這朵大花已經謝了'); expect(run(a, '甲', a.seq + 1, 0, { acts: [{ k: 'grand', i: 0, r: 0 }] }, t).error).toBeUndefined(); expect(a.cake).toBe(2); expect(run(a, '甲', a.seq + 1, 0, { acts: [{ k: 'grand', i: 0, r: 0 }] }, t).error).toBe('這朵大花收過了');
+    b.x += 5000; expect(run(b, '乙', b.seq + 1, 0, { x: b.x, acts: [{ k: 'grand', i: 0, r: 0 }] }, t).error).toBe('景點太遠了');
+  });
   it('派羊搬貨：遠的擋下，收貨只給一次遊戲幣', () => {
     const p = herdNew(T0), at = (n: number) => cargo(Math.floor(START.x / YARD) + n, Math.floor(START.y / YARD), slotAt(T0)), b = at(0)!; let far = null as ReturnType<typeof cargo>; for (let n = 4; !far; n++) far = at(n);
     expect(herdSync(p, '甲', { seq: 1, walk: 0, x: p.x, y: p.y, acts: [{ k: 'send', id: far.id, t: { white: 3 } }] }, {}, T0 + 1000).error).toBe('貨物太遠了'); p.x = Math.round(b.x); p.y = Math.round(b.y);

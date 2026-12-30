@@ -1,13 +1,13 @@
 // 走春牧羊的規則：撿毛球、種進花盆、走路讓牠長大、拔出小羊、羊走過開花。前台和 Worker（worker/src/newyear-herd.ts）共用。
 // 前台先照規則做給玩家看，每十幾秒把「做了哪些事」送到雲端再做一次，以雲端的結果為準。
-import { edge, hidden, land, noise, open, place, places, rand, hash, zoneOf, MAP, MID, SHORE, START } from './herd-map.js?v=13';
+import { edge, land, noise, open, place, places, rand, hash, zoneOf, MAP, MID, SHORE, START } from './herd-map.js?v=14';
 /** need：要走多遠才長大（40 ＝ 1 公尺）；bloom：走過開哪種花（art/herd/f?.webp） */
 export const BREEDS = {
   white: { n: '紅花白羊', need: 20000, bloom: -1, tip: '花色跟著地區變' }, plum: { n: '梅花羊', need: 30000, bloom: 7, tip: '走過開梅花' }, orange: { n: '金桔羊', need: 30000, bloom: 5, tip: '走過開萬壽菊' },
   bamboo: { n: '竹葉羊', need: 36000, bloom: 6, tip: '走過開勿忘草' }, snow: { n: '雪花羊', need: 36000, bloom: 8, tip: '走過開水仙' }, sea: { n: '貝殼羊', need: 36000, bloom: 4, tip: '走過開紫羅蘭' },
   gold: { n: '財神羊', need: 60000, bloom: 1, tip: '走過開小黃菊' }, lion: { n: '舞獅羊', need: 60000, bloom: 9, tip: '走過開牡丹' }
 };
-export const KINDS = Object.keys(BREEDS), FOUND = { white: '到處都有', plum: '街道和巷子', orange: '街道和巷子', bamboo: '公園裡', snow: '便利商店附近', sea: '河邊和水池邊', gold: '很少見，到處碰運氣', lion: '景點附近偶爾出現' };
+export const KINDS = Object.keys(BREEDS), FOUND = { white: '到處都有', plum: '街道和巷子', orange: '街道和巷子', bamboo: '公園裡', snow: '大馬路旁', sea: '河邊和水池邊', gold: '很少見，到處碰運氣', lion: '景點附近偶爾出現' };
 export const HOUR = 3600000, SLOT = 6 * HOUR, GRID = 820, BAG = 10, OUT = 16, IDLE = 3600 / HOUR, SPEED = 172, FIRST = 4000, METRE = 40, REACH = 260;
 /** 羊越多花盆越多：[需要幾隻, 花盆數] */
 export const POTS = [[0, 2], [12, 3], [30, 4]];
@@ -15,14 +15,14 @@ export const sheepOf = p => KINDS.reduce((a, k) => a + (p.sheep[k] || 0), 0), po
 
 /* ───── 毛球：每 6 小時換一批，大家看到的位置一樣，各撿各的 ───── */
 export const slotAt = now => Math.floor(now / SLOT);
-const known = new Map(), covered = (x, y) => hidden(x, y) || places(x - 270, y - 60, x + 270, y + 330).some(p => y < p.y + 40 && y > p.y - 310);
+const known = new Map(), covered = (x, y) => places(x - 270, y - 60, x + 270, y + 330).some(p => y < p.y + 40 && y > p.y - 310);
 /** 這一格這一批的毛球；算過就記住 */
 export function ball(i, j, slot) { const k = `${i},${j},${slot}`; if (!known.has(k)) { if (known.size > 4000) known.clear(); known.set(k, findBall(i, j, slot)); } return known.get(k); }
 function findBall(i, j, slot) {
   if (rand(i, j, 500 + slot % 9973 * 7) > .7) return null; const k = 501 + slot % 9973 * 7; let x = 0, y = 0, q0 = 0;
-  for (; q0 < 8; q0++) { x = (i + .1 + rand(i, j, k + q0 * 20) * .8) * GRID; y = (j + .1 + rand(i, j, k + 1 + q0 * 20) * .8) * GRID; if (open(x, y) && !covered(x, y)) break; } if (q0 > 7) return null;   // 別藏在建築後面
+  for (; q0 < 8; q0++) { x = (i + .1 + rand(i, j, k + q0 * 20) * .8) * GRID; y = (j + .1 + rand(i, j, k + 1 + q0 * 20) * .8) * GRID; if (open(x, y) && !covered(x, y)) break; } if (q0 > 7) return null;   // 別藏在景點後面
   const z = zoneOf(x, y), q = rand(i, j, k + 2), near = places(x - 700, y - 700, x + 700, y + 700).length; let b = 'white';
-  if (q < .05) b = 'gold'; else if (near && q < .16) b = 'lion'; else if (q > .4) b = z === 'bamboo' ? 'bamboo' : z === 'shop' ? 'snow' : z === 'beach' ? 'sea' : hash(i, j, k + 3) % 2 ? 'plum' : 'orange';
+  if (q < .05) b = 'gold'; else if (near && q < .16) b = 'lion'; else if (q > .4) b = z === 'bamboo' ? 'bamboo' : z === 'main' ? 'snow' : z === 'beach' ? 'sea' : hash(i, j, k + 3) % 2 ? 'plum' : 'orange';
   return { id: `${i},${j},${slot}`, b, x, y };
 }
 export function balls(x0, y0, x1, y1, slot, got) { const out = []; for (let j = Math.floor(y0 / GRID); j <= y1 / GRID; j++) for (let i = Math.floor(x0 / GRID); i <= x1 / GRID; i++) { const b = ball(i, j, slot); if (b && !got.includes(b.id) && b.x > x0 && b.x < x1 && b.y > y0 && b.y < y1) out.push(b); } return out; }
@@ -90,6 +90,22 @@ export const cardsOf = p => p.cards || {}, cardCount = p => DECK.filter(k => k i
 /** 這個景點今天送哪一張；每天會換，夜晚的比較少 */
 export function cardAt(i, j, now) { const q = Number.isInteger(i) && Number.isInteger(j) ? place(i, j) : null; if (!q) return null; const k = q.k.slice(2); return { c: k + (`${k}-n` in CARDS && rand(i, j, 900 + dayOf(now) % 9973 * 3) < NIGHT ? '-n' : '-d'), x: q.x, y: q.y + 50 }; }
 
+/* ───── 景點大花：大家在同一個景點旁邊走，花力種滿就開一朵大花，開一天，走到的人都能收一份禮 ───── */
+/** r：離景點多近算；ms：開多久；help：出多少花力算有幫忙；day：每天最多收幾朵；cake：幫忙的人多拿幾份年糕 */
+export const GRAND = { r: 560, need: 1000, big: 2000, ms: 24 * HOUR, help: 100, day: 5, cake: 2 };
+const FAMOUS = ['office', 'arena', 'airport', 'xing', 'mrt', 'night', 'creative', 'mall'], famous = i => FAMOUS.includes(place(i, 0)?.k.slice(2)), COMMON = ['plum', 'orange', 'bamboo', 'snow', 'sea'];
+export const grandNeed = i => famous(i) ? GRAND.big : GRAND.need;
+/** 第 i 個景點第 r 朵大花是哪一種（用羊的品種表示，送的毛球也是這一種）；有名的景點才開得出稀有的 */
+export const grandKind = (i, r) => famous(i) && rand(i, r, 951) < .3 ? hash(i, r, 952) % 2 ? 'gold' : 'lion' : COMMON[hash(i, r, 953) % COMMON.length];
+/** 現在的樣子 [第幾朵, 花力, 什麼時候開的（0 還沒開）, 幾個人幫忙]；開滿一天就謝了，換下一朵從頭種 */
+export const grandAt = (g, i, now) => { const q = Object.hasOwn(g, i) && g[i]; return !q ? [0, 0, 0, 0] : q[2] && now >= q[2] + GRAND.ms ? [q[0] + 1, 0, 0, 0] : [...q]; };
+/** 替景點加花力；回傳有沒有算進去 */
+export function tend(g, p, i, n, now) {
+  if (!place(i, 0) || !(n > 0)) return false; const q = grandAt(g, i, now); if (q[2]) return false; const a = p.aid?.[i], had = a?.[0] === q[0] ? a[1] : 0;
+  p.aid = { ...p.aid, [i]: [q[0], had + n] }; if (had < GRAND.help && had + n >= GRAND.help) q[3]++; q[1] = Math.min(grandNeed(i), q[1] + n); if (q[1] >= grandNeed(i)) q[2] = now; g[i] = q; return true;
+}
+export const grandGot = (p, i, r) => !!p.big?.l.includes(`${i},${r}`), grandDay = (p, now) => p.big?.d === dayOf(now) ? p.big.n : 0;
+
 /* ───── 玩家 ───── */
 /* 散步模式：真的走了幾公尺。foot = { d 哪天, m 今天, a 累積, b 最遠一天, got 今天領過的目標, log 最近七天 [[哪天, 公尺]] } */
 export const GOALS = [{ m: 500, cake: 1, get: '年糕 1 份' }, { m: 1000, cake: 2, ball: 1, get: '年糕 2 份、毛球 1 顆' }, { m: 3000, rare: 1, get: '稀有毛球 1 顆' }];
@@ -124,6 +140,10 @@ export function act(p, a, now) {
   if (a.k === 'card') {
     const [i, j] = String(a.id).split(',').map(Number), b = cardAt(i, j, now), l = spotsOf(p, now); if (!b) return { error: '這裡沒有明信片' }; const id = `${i},${j}`; if (l.includes(id)) return { error: '這裡今天拿過了，明天再來' }; if (l.length >= CARD_DAY) return { error: `明信片每天最多拿 ${CARD_DAY} 張` };
     p.spots = { d: dayOf(now), l: l.concat(id) }; const fresh = !(b.c in cardsOf(p)); if (fresh) p.cards = { ...cardsOf(p), [b.c]: dayOf(now) }; else p.cake = (p.cake || 0) + 1; return { c: b.c, fresh, cake: fresh ? 0 : 1 };
+  }
+  if (a.k === 'grand') {   // 花有沒有開、離得近不近由呼叫的人先查
+    const { i, r } = a; if (!Number.isInteger(i) || !Number.isInteger(r) || r < 0 || !place(i, 0)) return { error: '這裡沒有大花' }; if (grandGot(p, i, r)) return { error: '這朵大花收過了' }; const n = grandDay(p, now); if (n >= GRAND.day) return { error: `大花的禮物每天最多收 ${GRAND.day} 份` };
+    p.big = { d: dayOf(now), n: n + 1, l: [...(p.big?.l || []), `${i},${r}`].slice(-60) }; const b = grandKind(i, r), v = p.aid?.[i], help = v?.[0] === r && v[1] >= GRAND.help; p.bag[b] = (p.bag[b] || 0) + 1; if (help) p.cake = (p.cake || 0) + GRAND.cake; return { b, help, cake: help ? GRAND.cake : 0 };
   }
   if (a.k === 'set') { const i = p.sets || 0, g = SETS[i], won = []; if (!g || cardCount(p) < g.n) return { error: '明信片還不夠' }; p.sets = i + 1; p.cake = (p.cake || 0) + (g.cake || 0); for (let n = 0; n < (g.rare || 0); n++) { const b = n % 2 ? 'lion' : 'gold'; p.bag[b] = (p.bag[b] || 0) + 1; won.push(b); } return { n: g.n, cake: g.cake || 0, balls: won }; }
   if (a.k === 'read') { p.mail = (p.mail || []).slice(Math.max(0, Math.floor(Number(a.n)) || 0)); return {}; }

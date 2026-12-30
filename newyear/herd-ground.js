@@ -1,14 +1,14 @@
 // 走春牧羊的地面：一塊 512 見方，把草、公園、沙、水、石板一層層疊起來。全部用數字算，不碰畫布，
 // 所以可以放在背景執行緒做（走路不會頓），也避開 iPhone 偶爾把材質貼成全黑的問題。
 // 頁面用 new Worker 載入這個檔；收到 { tex } 記住材質，收到 { i, j, px } 回傳算好的像素。
-import { land, noise, roads, roadGap, ROAD } from './herd-map.js?v=13';
+import { land, noise, roads, roadGap, ROAD } from './herd-map.js?v=14';
 export const CH = 512, TILE = { grass: 380, moss: 300, path: 158, water: 420, sand: 400 };
 const MASK = 256, S = MASK + 1, G = 8, N = CH / G + 3, step = CH / MASK, KEYS = ['river', 'wood', 'road', 'main', 'dark', 'light'];
 const A = Object.fromEntries(KEYS.map(k => [k, new Float32Array(S * S)])), F = Object.fromEntries(KEYS.map(k => [k, new Float32Array(N * N)])), W1 = new Float32Array(S * S), W2 = new Float32Array(S * S), m = new Float32Array(S * S);
 const hex = v => [parseInt(v.slice(1, 3), 16), parseInt(v.slice(3, 5), 16), parseInt(v.slice(5, 7), 16)];
 /** tex：{ 材質: { n 邊長, d RGBA } }，已縮到要用的大小。回傳 px×px 的 RGBA */
 export function bake(i, j, px, tex) {
-  const x0 = i * CH, y0 = j * CH, l = roads(x0 - 140, y0 - 140, x0 + CH + 140, y0 + CH + 140), big = l.filter(e => e.h > 60), out = new Uint8ClampedArray(px * px * 4);
+  const x0 = i * CH, y0 = j * CH, l = roads(x0 - 140, y0 - 140, x0 + CH + 140, y0 + CH + 140), big = l.filter(e => e.h > 100), out = new Uint8ClampedArray(px * px * 4);
   for (let b = 0, o = 0; b < N; b++) for (let a = 0; a < N; a++, o++) { const x = x0 + (a - 1) * G, y = y0 + (b - 1) * G, t = land(x, y); F.river[o] = t.river; F.wood[o] = t.wood; F.road[o] = Math.min(400, roadGap(x, y, l)); F.main[o] = Math.min(400, roadGap(x, y, big)); F.dark[o] = noise(x, y, 420, 310); F.light[o] = noise(x, y, 380, 311); }
   // 粗格子算地形，細格子補邊緣的毛邊；邊界取樣點和隔壁那塊相同，接起來沒有縫
   for (let v = 0, p = 0; v < S; v++) for (let u = 0; u < S; u++, p++) {
