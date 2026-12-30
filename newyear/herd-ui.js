@@ -1,9 +1,10 @@
 // 走春牧羊的介面：花盆、籃子、羊圈、拔羊的演出。
-import * as R from './herd-rules.js?v=20';
+import * as R from './herd-rules.js?v=21';
+import { NEWS } from './herd-news.js?v=21';
 import { faceImg, GHOST, paint } from './who.js?v=20';
-import { act, greet, isle, post, st } from './herd-save.js?v=20';
+import { act, greet, isle, post, st } from './herd-save.js?v=21';
 import { now } from './cloud.js?v=20';
-import * as FOOT from './herd-walk.js?v=20';
+import * as FOOT from './herd-walk.js?v=21';
 import { play, unlock } from './sound.js?v=19';
 const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=12`, m = w => Math.ceil(w / R.METRE).toLocaleString();
 let view = null, wish = 0, whom = '', toss = '', inn = null, pal = null, asked = false, here = null, team = {}, open = '', slot = 0, was = '', hooks = {}, toastT = 0;
@@ -134,18 +135,28 @@ function footDo(b) {
 /* ───── 首頁 ───── */
 let face = null;
 export function hero(im) { face = im; const e = $('hero'); if (!e) return; const h = im.height, q = e.getContext('2d'); q.clearRect(0, 0, e.width, e.height); q.imageSmoothingQuality = 'high'; q.drawImage(im, 0, 0, h, h, 0, 0, e.width, e.height); e.classList.add('on'); }
+/* ───── 公告：內容在 herd-news.js ───── */
+let told = ''; try { told = localStorage.getItem('herdNews') || ''; } catch (x) {}
+const fresh = () => told !== NEWS[0].id;
+function news() {
+  told = NEWS[0].id; try { localStorage.setItem('herdNews', told); } catch (x) {} document.querySelector('#home .news em')?.remove();
+  const e = $('rules'); e.innerHTML = `<div class="book"><h1>公告</h1>${NEWS.map(q => `<h2 class="day"><small>${q.day}</small>${q.title}</h2>${q.rows.map(r => `<section><span${r[0][0].startsWith('p-') ? ' class="wide"' : ''}>${ring(r[0])}</span><div><h3>${r[1]}</h3><p>${r[2]}</p></div></section>`).join('')}${q.foot ? `<p class="note">${q.foot}</p>` : ''}`).join('')}</div><button class="go">知道了</button>`;
+  e.classList.add('on'); e.querySelector('.go').onclick = () => { unlock(); play('tap'); e.classList.remove('on'); };
+}
 export function home() {
   const e = $('home'), p = st.p, up = document.body.classList.contains('ready') && p, q = up && nextArea(), a = up && R.AREAS[isle.area].at; sheet(''); e.classList.add('on'); dispatchEvent(new Event('herdhome'));
   const pets = up ? [...new Set(R.flockOf(p))].slice(-3) : ['white']; while (pets.length < 2) pets.push('white');
   e.innerHTML = `<div class="top"><a class="hb" href="../index.html" id="leave">離開</a>${up && !st.online ? '<span class="hb off">沒登入，只存在這台裝置</span>' : ''}</div><h1><img src="art/herd/logo.webp?v=1" alt="走春牧羊"></h1>
   <div class="scene">${pets.map((k, i) => `<img class="pet p${i}" src="${pic(k + (i === 1 ? 's' : 'f'))}" alt="">`).join('')}<canvas id="hero" width="480" height="480"></canvas></div>
+  <button class="news" data-h="news"><b>公告</b><span>${NEWS[0].title}</span>${fresh() ? '<em>NEW</em>' : ''}</button>
   <div class="panel">${up ? `<div class="nums">${[[num(p.blooms), '種的花'], [num(R.sheepOf(p)) + ' 隻', '養的羊'], [`${R.cardCount(p)}/${R.DECK.length}`, '明信片'], [far(p.walk / R.METRE), '走過的路']].map(v => `<div><b>${v[0]}</b><small>${v[1]}</small></div>`).join('')}</div><button class="all" data-h="isle"><span>全公司種了 <b>${num(isle.n)}</b> 朵花</span><i><u style="width:${q ? Math.max(3, Math.min(100, (isle.n - a) / (q.at - a) * 100)) : 100}%"></u></i><small>${q ? `再 ${num(Math.max(1, q.at - isle.n))} 朵開放「${q.n}」` : '整個台北都開放了'}</small></button>` : '<p class="wait">帶著羊群逛台北，走到哪、花開到哪</p>'}</div>
   <button class="go" ${up ? '' : 'disabled'}>${up ? p.walk > 0 ? '繼續走春' : '開始走春' : '載入中…'}</button>
   ${FOOT.can() ? `<button class="make out" data-h="foot" ${up ? '' : 'disabled'}>散步模式</button>` : ''}
   <nav><button data-h="rules">玩法說明</button><button data-h="me" ${up ? '' : 'disabled'}>我的資訊</button><button data-h="folk" ${up ? '' : 'disabled'}>其他同事</button></nav>${up && hooks.name === GHOST && window.playerGate ? '<button class="make" data-h="make">創建自己的人物</button>' : ''}`;
   if (face) hero(face); const close = () => e.classList.remove('on');
   const enter = then => { unlock(); play('go'); sheet(''); let seen = p.pulled > 0; try { seen ||= !!localStorage.getItem('herdRules'); localStorage.setItem('herdRules', '1'); } catch (x) {} const ok = () => { close(); then?.(); }; if (seen) ok(); else rules('開始走春', ok); }; e.querySelector('.go').onclick = () => enter();
-  e.onclick = v => { const h = v.target.closest('[data-h]')?.dataset.h; if (!h) { if (v.target.id === 'hero' && up) { play('tap'); who(ME); } else if (open && !v.target.closest('.go')) sheet(''); return; } play('tap'); if (h === 'rules') rules('回首頁'); else if (h === 'me') who(ME); else if (h === 'foot') enter(() => sheet('foot')); else if (h === 'make') window.playerGate.open(); else { sheet(h); $('sheet').scrollTop = 0; } };
+  e.onclick = v => { const h = v.target.closest('[data-h]')?.dataset.h; if (!h) { if (v.target.id === 'hero' && up) { play('tap'); who(ME); } else if (open && !v.target.closest('.go')) sheet(''); return; } play('tap'); if (h === 'rules') rules('回首頁'); else if (h === 'news') news(); else if (h === 'me') who(ME); else if (h === 'foot') enter(() => sheet('foot')); else if (h === 'make') window.playerGate.open(); else { sheet(h); $('sheet').scrollTop = 0; } };
+  if (up && fresh() && p.pulled > 0 && hooks.name !== GHOST) news();   // 玩過的人自動看一次；新的人先看玩法
   $('leave').onclick = v => { if (new URLSearchParams(location.search).has('embed') && parent !== window) { v.preventDefault(); parent.postMessage({ type: 'expeditionExit' }, location.origin); } };
 }
 const flockCount = () => { const n = {}; R.flockOf(st.p).forEach(k => { n[k] = (n[k] || 0) + 1; }); return n; };
