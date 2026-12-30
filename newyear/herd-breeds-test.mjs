@@ -1,0 +1,21 @@
+// 走春牧羊的羊：數量、分布，以及模擬對打看平不平衡（對戰還沒上線，這裡只用來檢查能力值）
+import * as B from './herd-breeds.js';
+let bad = 0; const ok = (t, n) => { if (!t) { bad++; console.error('✗ ' + n); } }, K = B.KINDS, types = Object.keys(B.TYPES);
+ok(K.length >= 30 && K.length <= 36, '種類 ' + K.length); ok(K.slice(0, 8).join() === 'white,plum,orange,bamboo,snow,sea,gold,lion', '舊的八種順序不能動'); ok(new Set(K.map(k => B.BREEDS[k].n)).size === K.length, '名字不重複');
+const per = types.map(t => K.filter(k => B.BREEDS[k].type === t).length); ok(Math.max(...per) - Math.min(...per) <= 1, '五行數量 ' + per); ok(B.unpack(B.packed(K)).join() === K.join() && B.unpack('0167').join() === 'white,plum,gold,lion' && !B.unpack('z!').length, '羊群的存法新舊相容');
+for (const t of types) ok(types.filter(o => B.edge(t, o) > 1).length === 1 && types.filter(o => B.edge(t, o) < 1).length === 1, '相剋對稱 ' + t);
+for (const tier of [0, 1, 2, 3]) { const l = K.filter(k => B.BREEDS[k].tier === tier).map(k => B.BREEDS[k].stats.reduce((a, v) => a * v, 1) ** .25); ok(Math.max(...l) / Math.min(...l) < 1.03, `同級強度相同 ${tier}：${l.map(v => v.toFixed(1))}`); }
+/** 簡單的對打：速度決定出手間隔，攻防決定傷害，加上運氣和一成五的會心一擊 */
+let seed = 7; const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }, luck = () => .7 + rnd() * .6, hit = () => luck() * (rnd() < .15 ? 2 : 1);
+function fight(x, y, e = 1) { let p = x[0] * 10, q = y[0] * 10, s = rnd() / x[3], t = rnd() / y[3]; for (;;) if (s < t) { q -= 55 * x[1] / y[2] * e * hit(); if (q <= 0) return 1; s += luck() / x[3]; } else { p -= 55 * y[1] / x[2] / e * hit(); if (p <= 0) return 0; t += luck() / y[3]; } }
+const S = (k, n = 1) => B.statsOf(k, n), at = t => K.filter(k => B.BREEDS[k].tier === t), pct = v => Math.round(v * 100) + '%', AVG = (l, m, f, N = 40) => { let v = 0, c = 0; for (const a of l) for (const b of m) if (a !== b) for (let n = 0; n < N; n++) { v += f(a, b); c++; } return v / c; };
+const flat = (a, b) => fight(S(a), S(b)), real = (a, b) => fight(S(a), S(b), B.edge(B.BREEDS[a].type, B.BREEDS[b].type));
+for (const t of [0, 1, 2, 3]) { const r = at(t).map(k => [k, AVG([k], at(t), flat, 200)]); console.log(B.TIERS[t].n, r.map(q => B.BREEDS[q[0]].n + pct(q[1])).join(' ')); ok(r.every(q => q[1] > .38 && q[1] < .62), '同級沒有一面倒的 ' + t); }
+const types2 = types.map(t => AVG(K.filter(k => B.BREEDS[k].type === t), K, real)); console.log('五行對全部', types.map((t, i) => B.TYPES[t] + pct(types2[i])).join(' ')); ok(types2.every(v => v > .4 && v < .6), '五行平均');
+const up = AVG(at(0), at(1), flat), up2 = AVG(at(0), at(2), flat), up3 = AVG(at(0), at(3), flat), anti = AVG(at(0), at(0), (a, b) => fight(S(a), S(b), B.EDGE)), anti3 = AVG(at(0), at(3), (a, b) => fight(S(a), S(b), B.EDGE)), star = AVG(at(0), at(3), (a, b) => fight(S(a, 15), S(b)));
+console.log('常見對少見', pct(up), '對稀有', pct(up2), '對傳說', pct(up3), '｜剋屬性：對同級', pct(anti), '對傳說', pct(anti3), '｜五星常見對一星傳說', pct(star));
+ok(up > .3 && up < .48 && up3 > .1 && up3 < .35, '高級有優勢但不是必勝'); ok(anti > .65 && anti < .92, '剋屬性有感但不是必勝'); ok(anti3 > .4, '剋屬性能以小搏大'); ok(star > .4, '常見的養得多也有用');
+// 抽到的比例
+const n = {}, tier = [0, 0, 0, 0], N = 60000; for (let i = 0; i < N; i++) { const k = B.draw(Math.random(), Math.random(), { zone: ['lane', 'lane', 'lane', 'main', 'park', 'water'][i % 6], spot: i % 5 === 0, night: i % 2 === 0 }); n[k] = (n[k] || 0) + 1; tier[B.BREEDS[k].tier]++; } ok(Object.keys(n).length === K.length, '每一種都抽得到 ' + Object.keys(n).length); ok(tier.every((v, i) => Math.abs(v / N - B.TIERS[i].rate) < .012), '稀有度比例 ' + tier); for (let i = 0; i < 4; i++) { const l = K.filter(k => B.BREEDS[k].tier === i).map(k => n[k]); console.log(B.TIERS[i].n, l.length + ' 種，最多／最少', (Math.max(...l) / Math.min(...l)).toFixed(1)); }
+for (let i = 0; i < 3000; i++) { ok(B.BREEDS[B.draw(Math.random(), Math.random(), { min: 2 })].tier >= 2, '稀有獎'); ok(B.BREEDS[B.draw(Math.random(), Math.random(), { max: 1 })].tier <= 1, '一般獎'); ok(!['lantern', 'firework', 'moon'].includes(B.draw(Math.random(), Math.random(), { night: false })), '白天沒有夜晚的羊'); }
+console.log(bad ? `herd-breeds: ${bad} 項不對` : `herd-breeds ok（${K.length} 種，五行各 ${per}）`); process.exit(bad ? 1 : 0);

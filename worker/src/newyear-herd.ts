@@ -1,6 +1,7 @@
 /** 走春牧羊：規則在 newyear/herd-rules.js，和前台共用；這裡把前台送來的「走了多遠、做了哪些事、種了哪些花」重做一次並擋住不合理的數字。
  *  每人一份進度、每 2048 見方的土地一份花（全公司共用），都存 Durable Object storage，不進 JSON 快照。 */
-import { act, areaOf, ball, cardAt, cardCount, cardsOf, cargo, clear, dayOf, flockOf, goHome, grandAt, GREETS, KINDS, METRE, metOf, LETTERS, newHerd, postedOf, POSTS, regionOk, SPEED, stride, stroll, sowInto, tend, TREATS, WISHES } from '../../newyear/herd-rules.js';
+import { act, areaOf, ball, cardAt, cardCount, cardsOf, cargo, clear, dayOf, flockOf, goHome, grandAt, GREETS, METRE, metOf, LETTERS, newHerd, postedOf, POSTS, regionOk, SPEED, stride, stroll, sowInto, tend, TREATS, WISHES } from '../../newyear/herd-rules.js';
+import { BREEDS, KINDS, packed, unpack } from '../../newyear/herd-breeds.js';
 import { MAP, open, place, START } from '../../newyear/herd-map.js';
 
 type Pot = { b: string; w: number; at: number; need: number } | null;
@@ -62,7 +63,7 @@ export function herdSettle(folk: HerdFolk) {
 
 /** 記下這個人走到哪；兩週沒來的拿掉 */
 export function herdMark(folk: HerdFolk, me: string, p: Herd, now: number) {
-  folk[me] = { m: MAP, x: p.x, y: p.y, at: now, f: (flockOf(p) as string[]).map(k => KINDS.indexOf(k)).join(''), b: p.blooms,
+  folk[me] = { m: MAP, x: p.x, y: p.y, at: now, f: packed(flockOf(p) as string[]), b: p.blooms,
     // 人物資訊：走了幾公尺、每種羊幾隻、幾張明信片、派羊幾次
     w: Math.round(p.walk / METRE), s: Object.fromEntries((KINDS as string[]).filter(k => p.sheep[k] > 0).map(k => [k, p.sheep[k]])), c: cardCount(p) as number, r: p.sent || 0, ...(p.foot ? { k: [p.foot.d, p.foot.m, p.foot.a, p.foot.b].map(Math.round) } : {}) };   // k 散步：哪天、那天幾公尺、累積、最遠一天
   for (const n of Object.keys(folk)) if (now - folk[n].at > 14 * 86400000) delete folk[n];
@@ -75,7 +76,8 @@ export function herdGreet(p: Herd, me: string, to: string, other: Herd | undefin
   const met = metOf(p, now) as string[], day = dayOf(now); if (met.includes(to)) return { error: '今天打過招呼了' };
   if (Math.hypot(spot.x - p.x, spot.y - p.y) > 1500) return { error: '走近一點再打招呼' };
   p.met = { d: day, l: [...met, to] }; let ball = '';
-  if (met.length < GREETS && spot.f) { const n = [...(me + to)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, day); ball = KINDS[Number(spot.f[n % spot.f.length])] || 'white'; p.bag[ball] = (p.bag[ball] || 0) + 1; }
+  if (met.length < GREETS && spot.f) { const n = [...(me + to)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, day); const l = (unpack(spot.f) as string[]).filter(k => (BREEDS as Record<string, { tier: number }>)[k].tier < 3); ball = l[n % l.length] || 'white';   // 傳說羊的毛球不會從打招呼拿到
+    p.bag[ball] = (p.bag[ball] || 0) + 1; }
   const had = other.treat?.d === day ? other.treat.n : 0, cake = had < TREATS ? 1 : 0; other.treat = { d: day, n: had + cake }; if (cake) other.cake = (other.cake || 0) + 1;
   other.mail = [...(other.mail || []), { n: me, cake }].slice(-12); return ball ? { ball } : {};
 }
