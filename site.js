@@ -5573,16 +5573,18 @@ if(['已完成','暫停中'].includes(column.status))return byNewest(a,b);const 
       const AS_GAMES=[
         {k:'merge',t:'辦公室翻身記',u:'office-merge/'},/* 2026-11-28 */
         {k:'heads',t:'頭頭是道',u:'heads/'},/* 2026-12-17 */
-        {k:'toss',t:'辦公室丟鼠大賽',u:'mouse-toss/'},/* 2026-12-04 */
-        {k:'fps',t:'椅戰到底',u:'fps/'},/* 2026-11-15 */
-        {k:'kart',t:'辦公椅甩尾王',u:'kart/'},/* 2026-11-14 */
-        {k:'duel',t:'辦公室對決',u:'duel/'},/* 2026-11-13 */
-        {k:'hoops',t:'廢紙投籃 3D',u:'hoops3d/'},/* 2026-11-13 */
-        {k:'deadline',t:'截稿倒數 2',u:'deadline/'},/* 2026-11-13 */
-        {k:'exp',t:'設計部遠征隊',u:'expedition/'}/* 2026-11-13 */
+        {k:'herd',t:'走春牧羊',u:'newyear/herd.html'},/* 2026-12-30 */
+        /* 以下 2026-12-30 起先隱藏（網址照常能玩）；拿掉 off 就會再出現 */
+        {k:'toss',t:'辦公室丟鼠大賽',u:'mouse-toss/',off:1},/* 2026-12-04 */
+        {k:'fps',t:'椅戰到底',u:'fps/',off:1},/* 2026-11-15 */
+        {k:'kart',t:'辦公椅甩尾王',u:'kart/',off:1},/* 2026-11-14 */
+        {k:'duel',t:'辦公室對決',u:'duel/',off:1},/* 2026-11-13 */
+        {k:'hoops',t:'廢紙投籃 3D',u:'hoops3d/',off:1},/* 2026-11-13 */
+        {k:'deadline',t:'截稿倒數 2',u:'deadline/',off:1},/* 2026-11-13 */
+        {k:'exp',t:'設計部遠征隊',u:'expedition/',off:1}/* 2026-11-13 */
       ];
       function gameUrl(g){if(g.k==='merge')return mergeUrl();let n='';try{n=String(viewerPayload().name||'')}catch(err){}return g.u+(n?'?me='+encodeURIComponent(n):'')}
-      function gamesMenuHtml(){return `<div class="as-games${S.gamesOpen?' open':''}"><button type="button" class="as-merge as-games-btn" data-as="games" aria-haspopup="true" aria-expanded="${S.gamesOpen?'true':'false'}">小遊戲<i class="as-caret" aria-hidden="true"></i></button>${S.gamesOpen?`<div class="as-games-menu" role="menu">${AS_GAMES.map(g=>`<a role="menuitem" class="as-game${g.k==='merge'?' is-merge':g.k==='heads'?' is-heads':''}" data-as-game="${g.k}" href="${esc(gameUrl(g))}" target="_blank" rel="noopener">${esc(g.t)}</a>`).join('')}</div>`:''}</div>`}
+      function gamesMenuHtml(){return `<div class="as-games${S.gamesOpen?' open':''}"><button type="button" class="as-merge as-games-btn" data-as="games" aria-haspopup="true" aria-expanded="${S.gamesOpen?'true':'false'}">小遊戲<i class="as-caret" aria-hidden="true"></i></button>${S.gamesOpen?`<div class="as-games-menu" role="menu">${AS_GAMES.filter(g=>!g.off).map(g=>`<a role="menuitem" class="as-game is-${g.k}" data-as-game="${g.k}" href="${esc(gameUrl(g))}" target="_blank" rel="noopener">${esc(g.t)}</a>`).join('')}</div>`:''}</div>`}
       /* ---------- 案件通知：設計師收到新需求／新修改、提出需求的專案或企劃收到設計師回覆（和左側「專案」紅點同一份判斷與已讀紀錄） ---------- */
       const noticeLine=x=>{const r=allRowsRaw().find(r=>idKey(r)===x.id)||{};return NT_LABEL[x.type]+'　'+x.id+' '+[r['客戶別'],r['專案名稱']].filter(Boolean).join('_')};
       function noticeHtml(items){
