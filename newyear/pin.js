@@ -1,8 +1,8 @@
 // 綿羊彈珠台的畫面：斜著看的木頭台子（真的透視，不是平面圖）、拉弓、擋板、會滾的羊。規則和物理在 pin-logic.js。
-import { createPin, BW, BH, WALLS, SLINGS, BUMPERS, NAILS, TARGETS, WHEEL, HOLES, FLIP, FLEN, CUPS, LETTERS } from './pin-logic.js?v=18';
-import { stage, loader, cover, mid, W } from './fair.js?v=18';
-import { play } from './sound.js?v=18';
-import { GOLD, WARM, WHITE, rnd, TAU } from './fx.js?v=18';
+import { createPin, BW, BH, WALLS, SLINGS, BUMPERS, NAILS, TARGETS, WHEEL, HOLES, FLIP, FLEN, CUPS, LETTERS } from './pin-logic.js?v=19';
+import { stage, loader, cover, mid, W } from './fair.js?v=19';
+import { play } from './sound.js?v=19';
+import { GOLD, WARM, WHITE, rnd, TAU } from './fx.js?v=19';
 const ART = {}; export const loadPin = loader('pin', ['board', 'white', 'gold', 'fat', 'bomb', 'dizzy', 'joy', 'gong', 'drum', 'crack', 'wheel', 'bowl', 'bag', 'charm', 'nail', 'bat', 'plunger', '/high'], ART);
 const K = .27, NAME = { gold: '金羊上場，分數 ×3', fat: '胖羊上場，撞得又大力又值錢', bomb: '爆炸羊上場，撞 7 下就爆' };
 export function startPin(canvas, atlas, hooks, opt = {}) {

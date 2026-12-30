@@ -1,21 +1,21 @@
 // 年貨大亨的畫面：全公司同一張棋盤。骰子、買賣都由雲端算（rich-rules.js 在 Worker 裡跑），這裡只播動畫和顯示最新狀態。
-import { TILES, N, GROUPS, SEASONS, LEASE, MAX_SHOPS, RATE, SALARY, ITEMS, BAG, CUP, FERRY, ZONES, ZONE, deal, tollOf, setOf, priceAt } from './rich-rules.js?v=18';
-import { loader, W } from './fair.js?v=18';
-import { atlasOf, faceImg, paint } from './who.js?v=18';
-import { play } from './sound.js?v=18';
-import { makeFx, GOLD, WARM, rnd, TAU } from './fx.js?v=18';
-import { call, token, now, cloud } from './cloud.js?v=18';
+import { TILES, N, GROUPS, SEASONS, LEASE, MAX_SHOPS, RATE, SALARY, ITEMS, BAG, CUP, FERRY, ZONES, ZONE, SELL, HOME, KEEP, TASKS, HOME_TOP, batch, crew, heatAt, heatNext, homeKind, shopOf, owned, deal, tollOf, setOf, priceAt } from './rich-rules.js?v=19';
+import { loader, W } from './fair.js?v=19';
+import { atlasOf, faceImg, paint } from './who.js?v=19';
+import { play } from './sound.js?v=19';
+import { makeFx, GOLD, WARM, rnd, TAU } from './fx.js?v=19';
+import { call, token, now, cloud } from './cloud.js?v=19';
 const ART = {}, LV = ['攤車', '店面', '大樓']; export const loadRich = loader('rich', ['m0', 'm1', 'm2', 'm3', 'm4', 'm5', 'store', 'cup', 'ferry', 'boat', 'box', 'pick', 'block', 'flag', 'pass', 'jf', 'jr', 'fish', 'gate', 'shrine', 'cave', 'pool', 'red', 'lot', 'empty', 'cracker', 'beast', ...[0, 1, 2, 3, 4, 5].flatMap(g => [1, 2, 3].map(l => `s${g}${l}`))], ART);
 const $ = id => document.getElementById(id), fmt = n => Math.round(n).toLocaleString('en-US'), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), wait = ms => new Promise(r => setTimeout(r, ms));
 const HUE = ['#e8618c', '#e08a35', '#4fae5a', '#8d63d6', '#2ea6b8', '#e2b32c'];
-export const left = (t, b = now()) => { const m = Math.max(0, Math.ceil((t - b) / 60000)); return m >= 1440 ? `${Math.floor(m / 1440)} 天 ${Math.floor(m % 1440 / 60)} 小時` : m >= 60 ? `${Math.floor(m / 60)} 小時` : `${m} 分`; };
+export const left = (t, b = now()) => { const m = Math.max(0, Math.ceil((t - b) / 60000)); return m >= 1440 ? `${Math.floor(m / 1440)} 天${m % 1440 >= 60 ? ` ${Math.floor(m % 1440 / 60)} 小時` : ''}` : m >= 60 ? `${Math.floor(m / 60)} 小時` : `${m} 分`; };
 /** 動態的一句話；me 用「你」稱呼 */
 export function line(e, me = '') {
   const w = e.who === me ? '你' : esc(e.who || ''), o = e.o === me ? '你' : esc(e.o || ''), T = e.i >= 0 ? TILES[e.i].n : '';
   return { join: `${w}來到年貨大街`, buy: `${w}開了${T}攤`, up: `${w}把${T}擴建成${LV[(e.lv || 2) - 1]}`, take: `${w}頂下${o}的${T}店`, toll: `${w}付給${o} ${fmt(e.v)}`, beast: `年獸搶走${w} ${fmt(e.v)}`, pool: `${w}抱走聚寶盆 ${fmt(e.v)}`, rob: `${w}向${o}討走紅包 ${fmt(e.v)}`, big: `${w}拿到大紅包 ${fmt(e.v)}`, chest: `${w}在${T}撿到寶箱`, stop: `${w}被${o}的路障黏在${T}`, guard: `${w}趕跑年獸，領賞 ${fmt(e.v)}`, cup: `${w}連擲五個聖筊，抱走 ${fmt(e.v)}` }[e.k] || '';
 }
 /** 不在的時候的一句話 */
-export const newsLine = e => { const w = `<b>${esc(e.who || '')}</b>`, T = e.i >= 0 ? TILES[e.i].n : ''; return { toll: [`${w} 踩到你的${T}店`, e.v], take: [`${w} 把你的${T}店頂走了`, e.v], rob: [`${w} 向你討走紅包`, -e.v], gift: [`${w} 發紅包給你`, e.v], end: [`${T}店租約到期，退回本金`, e.v], stop: [`${w} 被你的路障黏在${T}`, 0] }[e.k] || ['', 0]; };
+export const newsLine = e => { const w = `<b>${esc(e.who || '')}</b>`, T = e.i >= 0 ? TILES[e.i].n : ''; return { toll: [`${w} 踩到你的${T}店${e.sold ? '，順便把貨買光' : ''}`, e.v], take: [`${w} 把你的${T}店頂走了`, e.v], rob: [`${w} 向你討走紅包`, -e.v], gift: [`${w} 發紅包給你`, e.v], end: [`${T}店租約到期，退回本金`, e.v], stop: [`${w} 被你的路障黏在${T}`, 0] }[e.k] || ['', 0]; };
 
 /* 骰子：丟進漆盤裡的立方體。世界座標 x 右、y 往前、z 往上，斜 55 度往下看；不管轉到哪個角度，最低的那個角永遠貼著盤面（或在彈跳的弧線上） */
 const FACES = [[1, [0, 0, 1]], [6, [0, 0, -1]], [2, [0, 1, 0]], [5, [0, -1, 0]], [3, [1, 0, 0]], [4, [-1, 0, 0]]], PIPS = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [-1, 0], [-1, 1], [1, -1], [1, 0], [1, 1]] };
@@ -196,6 +196,36 @@ export function startRich(canvas, atlas, hooks, first, debug) {
     return `<div class="goods"><b>雜貨鋪<small>${y.bag.length >= BAG ? '包包滿了，先用掉一張' : '每次可以買一張道具'}</small></b><p>${Object.entries(ITEMS).map(([id, T]) => { const c = ten(T.c * u); return `<button type="button" data-shop="${id}" data-cost="${c}" ${busy || y.cash < c || y.bag.length >= BAG ? 'disabled' : ''}><img src="art/rich/${id}.webp?v=1" alt=""><u>${T.n}</u><em>${fmt(c)}</em></button>`; }).join('')}</p></div>`;
   }
 
+  /* ───── 顧店與每日任務：從下面滑上來的一張單子 ───── */
+  let sheet = '', sheetHtml = ''; const mst = t => { const m = Math.max(1, Math.ceil((t - now()) / 60000)); return m >= 60 ? `${Math.floor(m / 60)} 小時${m % 60 ? ` ${m % 60} 分` : ''}` : `${m} 分`; };
+  const book = () => ({ season: S.season.id, tiles: S.tiles, players: { [cloud.me]: S.you } }), shops = () => S.you ? [HOME, ...owned(book(), cloud.me)] : [], done = b => b && b.end <= now();
+  function shopRow(i) {
+    const st = book(), t = shopOf(st, cloud.me, i), g = i === HOME ? homeKind(cloud.me) : TILES[i].g, h = heatAt(g, now()), up = crew(st, cloud.me, i), cash = S.you.cash, b = t.biz; let low;
+    if (done(b)) low = `<button type="button" class="sb gold wide" data-care="collect" data-i="${i}">賣完了，收錢 ${fmt(b.v)}</button>`;
+    else if (b) low = `<div class="sold"><i style="width:${Math.round(Math.min(1, (now() - b.at) / (b.end - b.at)) * 100)}%"></i><span>${SELL[b.m].n}中，${mst(b.end)}後收 ${fmt(b.v)}</span></div>`;
+    else low = `<div class="sells">${SELL.map((x, m) => { const q = batch(st, cloud.me, i, m, now()); return `<button type="button" class="sb" data-care="stock" data-i="${i}" data-m="${m}" data-cost="${q.c}" data-v="${q.v}" ${cash < q.c ? 'disabled' : ''}><b>${x.n}</b><small>${x.h} 小時</small><em>賺 ${fmt(q.v - q.c)}</em></button>`; }).join('')}</div>`;
+    return `<li><div class="hd"><img src="art/rich/s${g}${i === HOME ? Math.ceil(t.lv / 2) : t.lv}.webp?v=1" alt=""><div><b>${i === HOME ? '自家攤位' : TILES[i].n}<i style="background:${HUE[g]}">${GROUPS[g]}${h > 1 ? '・熱賣' : h < 1 ? '・冷清' : ''}</i></b><small>${i === HOME ? `第 ${t.lv} 級${up ? '' : '，已經最大'}・別人搶不走` : `${LV[t.lv - 1]}・過路費 ${fmt(tollOf(st, i, now()))}・租約 ${Math.max(1, Math.ceil((t.end - now()) / 3600000))} 小時`}${b ? '' : `<br>進貨本錢 ${fmt(batch(st, cloud.me, i, 0, now()).c)}`}</small></div>${up ? `<button type="button" class="sb red" data-care="build" data-i="${i}" data-cost="${up.cost}" ${cash < up.cost ? 'disabled' : ''}><b>擴建</b><small>${fmt(up.cost)}</small></button>` : ''}</div>${low}</li>`;
+  }
+  function sheetBody() {
+    const y = S.you; if (sheet === 'task') { const got = y.tasks.filter(q => q.got).length; return `<h3>今天的任務</h3><p class="mk">完成一個領一顆骰子，三個都領完再送一張道具</p><ul>${y.tasks.map((q, j) => `<li class="task"><div><b>${q.t}</b><div class="sold"><i style="width:${q.c / q.n * 100}%"></i><span>${q.c}／${q.n}</span></div></div><button type="button" class="sb gold" data-care="reward" data-i="${j}" ${q.got || q.c < q.n ? 'disabled' : ''}>${q.got ? '領過了' : '領骰子'}</button></li>`).join('')}</ul><p class="mk">${got === TASKS.length ? '今天都完成了，明天換新的' : `已領 ${got}／${TASKS.length}，每天半夜換新任務`}</p>`; }
+    const l = shops(), n = l.filter(i => done(shopOf(book(), cloud.me, i).biz)).length, hot = GROUPS.map((n, g) => [n, heatAt(g, now())]);
+    return `<h3>顧店</h3><p class="mk"><span>熱賣 <b class="up">${hot.filter(q => q[1] > 1).map(q => q[0]).join('、')}</b></span><span>冷清 <b>${hot.filter(q => q[1] < 1).map(q => q[0]).join('、')}</b></span><span>${mst(heatNext(now()))}後換行情</span></p><ul>${l.map(shopRow).join('')}</ul>${n > 1 ? `<button type="button" class="sb gold wide" data-care="collect" data-i="-1">${n} 間一起收錢</button>` : l.length === 1 ? '<p class="mk">停在空店面可以開店，最多再顧 ' + MAX_SHOPS + ' 間</p>' : ''}`;
+  }
+  function drawSheet() {
+    const y = S.you, on = !!y && !S.season.over, B = $('care'), c1 = on ? shops().filter(i => { const b = shopOf(book(), cloud.me, i).biz; return !b || done(b); }).length : 0, c2 = on ? y.tasks.filter(q => !q.got && q.c >= q.n).length : 0; $('duty').hidden = !on || cam.all;
+    for (const [id, n] of [['goCare', c1], ['goTask', c2]]) { const e = $(id).querySelector('i'); if (e.textContent !== String(n || '')) e.textContent = n || ''; } if (!on) sheet = '';
+    B.hidden = !sheet; if (!sheet) { sheetHtml = ''; return; } const h = sheetBody(); if (h === sheetHtml) return; const top = sheetHtml ? $('careIn').scrollTop : 0; sheetHtml = h; $('careIn').innerHTML = h; $('careIn').scrollTop = top;
+  }
+  const openSheet = k => { if (busy) return; play('tap'); sheet = sheet === k ? '' : k; aim = ''; who = ''; pick = -1; sheetHtml = ''; bar(); };
+  async function care(d) {
+    if (busy || dead) return; const op = d.care, i = +d.i, j = await send(op, op === 'stock' ? { i, m: +d.m, cost: +d.cost, v: +d.v } : op === 'build' ? { i, cost: +d.cost } : { i }); if (!j) return; busy = false; take(j); const y = Math.max(190, $('care').offsetTop * W / canvas.clientWidth - 34), big = (t, z = 26) => fx.say(W / 2, y, t, { size: z, big: 1, life: 1.2 });
+    if (op === 'collect') { play('gold'); big(`收到 ${fmt(j.deal.cost)}`); fx.burst(W / 2, y, 26, { v: 260 }); } else if (op === 'stock') play('drop', 6); else if (op === 'build') { play('saved'); play('cracker'); big('擴建完成！', 30); fx.burst(W / 2, y, 30, { v: 280 }); }
+    else { play('saved'); big(j.deal.id ? `骰子 +1，再送${ITEMS[j.deal.id].n}` : j.deal.v ? `骰子 +1，再送 ${fmt(j.deal.v)}` : '骰子 +1', 26); fx.burst(W / 2, y, 26, { v: 260 }); } navigator.vibrate?.(15); back();
+  }
+  /** 每秒看一次：貨賣完了、骰子補好了 */
+  let asked = 0; function tickCare() { if (dead || paused || document.hidden || busy) return; drawSheet(); const y = S.you; if (!y || S.season.over) return; if (y.next && now() > y.next + 500 && now() - asked > 8000) { asked = now(); look(); } else if (!y.rolls) rollText(); }
+  const rollText = () => { const y = S.you, h = `<span>${mst(y.next)}後補骰子</span><small>先去顧店，做任務也能拿骰子</small>`; if ($('roll').innerHTML !== h) $('roll').innerHTML = h; };
+
   /* ───── 下方操作列 ───── */
   const rate = i => fmt(TILES[i].p * priceAt({ season: S.season.id }, now()));
   function bar() {
@@ -205,11 +235,13 @@ export function startRich(canvas, atlas, hooks, first, debug) {
     if (T.k === 'shop') {
       a = `${T.n}<i style="background:${HUE[T.g]}">${GROUPS[T.g]}</i>`; const set = q ? setOf(st, i) : 1, more = (q?.flag > now() ? '・招財旗 ×2' : '') + (hot(i) ? '・廟會 ×2' : ''); b = q ? `${own ? '你' : esc(q.o)}的${LV[q.lv - 1]}・過路費 <em>${fmt(tollOf(st, i, now()))}</em>${set > 1 ? `・同行 ×${set}` : ''}${more}<br>租約剩 ${left(q.end)}` : `空店面・開店 ${rate(i)}<br>過路費 ${fmt(TILES[i].p * priceAt(st, now()) * RATE[0])} 起，租期兩天`;
       if (y && y.can && i === y.pos && !S.season.over) { const d = deal(st, cloud.me, i, now()), poor = d && d.cost > y.cash; if (d?.k === 'safe') b += `・${left(d.until)}後可頂讓`; else if (d?.k === 'full') b += `・你已經有 ${MAX_SHOPS} 間店`; else if (d) act = `<button type="button" class="btn gold" data-buy="${d.cost}" ${poor ? 'disabled' : ''}><span>${{ buy: '開店', up: '擴建', take: '頂讓' }[d.k]} ${fmt(d.cost)}</span></button>`; else if (own) b += '・已經蓋到最大'; }
+      if (own && !act && !S.season.over) act = small('data-do="care"', '顧店');
     } else b = { gate: `經過就領過年獎金 ${fmt(SALARY * priceAt(st, now()))}`, shrine: '每天第一次來，多一次骰子', cave: '被咬走一點現金，有鞭炮就沒事', pool: '停在這裡整盆抱走', red: '拆紅包：錢、鞭炮，還能向首富討', lot: '抽籤：上籤擴建，下籤破財', cup: '聖筊一直加碼，陰筊全部收回', ferry: '付船錢直接到對岸，還能釣魚', store: '停下來可以買一張道具' }[T.k];
     bag(); let own2 = ''; if (y && !busy && !S.season.over) { if (aim) own2 = itemBar(y); else if (y.act && pick < 0 && !who) own2 = stopBar(y, st); } if (own2) { who = ''; D.innerHTML = own2; }
     else if (!who) D.innerHTML = `<img src="art/rich/${im}.webp?v=1" alt=""><div><b>${a}</b><small>${b}</small></div>${act}`;
     $('game').style.setProperty('--lift', Math.max(0, D.offsetHeight - 58) + 'px');
-    R.disabled = busy || (!!y && y.rolls < 1) || (S.season.over && !y?.prize); R.innerHTML = !y ? '<span>登入後一起玩</span><small>現在先看看大家的棋盤</small>' : S.season.over ? y.prize ? `<span>領結算獎勵 ${fmt(y.prize)}</span>` : `<span>結算第 ${y.place || '-'} 名</span>` : y.rolls > 0 ? `<span>擲骰子</span><small>還有 ${y.rolls} 次</small>` : '<span>明天再來</span><small>每天 5 次，最多存 10 次</small>';
+    R.disabled = busy || (!!y && y.rolls < 1) || (S.season.over && !y?.prize); R.innerHTML = !y ? '<span>登入後一起玩</span><small>現在先看看大家的棋盤</small>' : S.season.over ? y.prize ? `<span>領結算獎勵 ${fmt(y.prize)}</span>` : `<span>結算第 ${y.place || '-'} 名</span>` : y.rolls > 0 ? `<span>擲骰子</span><small>還有 ${y.rolls} 次${y.next ? `・${mst(y.next)}後補一次` : `・已存滿 ${KEEP} 次`}</small>` : '';
+    if (y && !S.season.over && y.rolls < 1) rollText(); drawSheet();
   }
   /* 上面那排同事：照身家排，點了就跳過去看 */
   let stripKey = '';
@@ -262,7 +294,7 @@ export function startRich(canvas, atlas, hooks, first, debug) {
   async function roll(num = 0) {
     if (busy || dead) return; const y = S.you; if (!y) return hooks.login?.();
     if (S.season.over) { if (!y.prize) return; busy = true; const j = await call('rich', 'claim'); busy = false; if (dead) return; take(j); hooks.toast(j.ok ? j.gold?.awarded ? `遊戲幣 +${fmt(j.gold.awarded)}` : '今天的遊戲幣已領滿，明天再來領' : j.error || '沒有領到，請再試一次'); return back(); }
-    if (y.rolls < 1) return; busy = true; pick = -1; who = ''; aim = ''; home(); card = null; dice = { t: 0, age: 0, spin: 0, dur: 9, n: null }; play('shuffle'); bar(); const [j] = await Promise.all([call('rich', 'roll', { seq: y.seq + 1, ...(num ? { step: num } : {}) }), wait(650)]); if (dead) return;
+    if (y.rolls < 1) return; busy = true; sheet = ''; pick = -1; who = ''; aim = ''; home(); card = null; dice = { t: 0, age: 0, spin: 0, dur: 9, n: null }; play('shuffle'); bar(); const [j] = await Promise.all([call('rich', 'roll', { seq: y.seq + 1, ...(num ? { step: num } : {}) }), wait(650)]); if (dead) return;
     if (!j.ok) { dice = null; busy = false; take(j); hooks.toast(j.error || '骰子掉到桌下了，請再試一次'); return back(); }
     const next = j, old = S; S = { ...next, log: old.log, tiles: old.tiles, people: old.people, pool: old.pool, beast: old.beast, chests: old.chests, blocks: old.blocks, you: { ...next.you, can: false, act: null } }; await show(j.ev); if (dead) return; take(next); busy = false; dice = null; back(); if (j.gold?.awarded) fx.say(W / 2, midY() - 165, `遊戲幣 +${j.gold.awarded}`, { size: 19, life: 1.6 });
   }
@@ -285,7 +317,7 @@ export function startRich(canvas, atlas, hooks, first, debug) {
   async function look() { if (busy || dead || paused || document.hidden) return; const day = x => Math.floor((x + 8 * 3600000) / 86400000), j = await call('rich', S.you && day(S.now) !== day(now()) ? 'open' : 'board'); if (busy || dead || !take(j)) return; back(); }
   /* 手指：滑動看地圖，輕點看店或看人 */
   const at = e => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
-  function down(e) { if (paused) return; const [x, y] = at(e); drag = { id: e.pointerId, x, y, x0: x, y0: y, t: performance.now(), moved: false }; cam.vx = cam.vy = 0; try { canvas.setPointerCapture(e.pointerId); } catch (e) {} }
+  function down(e) { if (paused) return; if (sheet) { sheet = ''; play('tap'); return bar(); } const [x, y] = at(e); drag = { id: e.pointerId, x, y, x0: x, y0: y, t: performance.now(), moved: false }; cam.vx = cam.vy = 0; try { canvas.setPointerCapture(e.pointerId); } catch (e) {} }
   function move(e) { if (!drag || e.pointerId !== drag.id) return; const [x, y] = at(e); if (!drag.moved && Math.hypot(x - drag.x0, y - drag.y0) < 7) return; if (!drag.moved) { drag.moved = true; cam.follow = ''; cam.to = null; drag.x = x; drag.y = y; drag.t = performance.now(); stripKey = ''; strip(); return; } const n = performance.now(), dt = Math.max(.008, (n - drag.t) / 1000), dx = (drag.x - x) / cam.z, dy = (drag.y - y) / cam.z; cam.x += dx; cam.y += dy; cam.vx = cam.vx * .5 + dx / dt * .5; cam.vy = cam.vy * .5 + dy / dt * .5; drag.x = x; drag.y = y; drag.t = n; }
   function up(e) { if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null; if (d.moved) { if (performance.now() - d.t > 90) cam.vx = cam.vy = 0; const v = Math.hypot(cam.vx, cam.vy); if (v > 2200) { cam.vx *= 2200 / v; cam.vy *= 2200 / v; } return; } if (e.type === 'pointercancel' || busy) return; tapAt(d.x0, d.y0); }
   function tapAt(x, y) {
@@ -294,8 +326,8 @@ export function startRich(canvas, atlas, hooks, first, debug) {
     for (let i = 0; i < N; i++) { const p = SPOT[i], d = Math.min(Math.hypot(wx - p.x, (wy - p.y) * 1.4) - 34, Math.hypot(wx - p.bx, wy - p.by + 32) - (p.up ? 34 : 50)); if (d < 0 && d < best) { best = d; hit = i; } } if (hit < 0 && !cam.all) { pick = -1; who = ''; return bar(); }
     play('tap'); who = ''; pick = hit; if (aim && !cam.all && hit >= 0 && !aimOk(hit)) { hooks.toast(aim === 'flag' ? '招財旗要插在自己的店' : '這裡不能擺'); pick = -1; } if (cam.all) { cam.all = false; $('game').classList.remove('far'); go(...(hit < 0 ? [wx, wy] : spot(hit))); } bar();
   }
-  const wheel = e => { e.preventDefault(); cam.follow = ''; cam.to = null; cam.x += e.deltaX / cam.z; cam.y += e.deltaY / cam.z; }, mate = e => { const b = e.target.closest('[data-n]'); if (b && !busy) see(b.dataset.n); }, zoom = () => { if (busy) return; play('tap'); cam.all = !cam.all; $('game').classList.toggle('far', cam.all); bag(); if (!cam.all && !cam.follow && !cam.to) home(); };
-  const click = e => { const b = e.target.closest('button'), d = b?.dataset; if (!b || busy) return; if (d.buy) buy(+d.buy); else if (d.step) roll(+d.step); else if (d.shop) other('store', { id: d.shop, cost: +d.cost }); else if (d.do === 'cancel') { aim = ''; pick = -1; play('tap'); bar(); } else if (d.do === 'use') other('use', { id: aim, i: pick }); else if (d.do === 'cup') throwCup(); else if (d.do === 'take') other('cup'); else if (d.do === 'ferry') other('ferry'); }, hold = e => { const b = e.target.closest('[data-item]'); if (!b || busy) return; play('tap'); aim = aim === b.dataset.item ? '' : b.dataset.item; who = ''; pick = -1; bar(); }, key = e => { if (e.code === 'Space' && !e.repeat && !paused && $('shade').hidden) { e.preventDefault(); roll(); } };
-  const L = [[canvas, 'pointerdown', down], [canvas, 'pointermove', move], [canvas, 'pointerup', up], [canvas, 'pointercancel', up], [canvas, 'wheel', wheel, { passive: false }], [$('mates'), 'click', mate], [$('whole'), 'click', zoom], [$('deal'), 'click', click], [$('bag'), 'click', hold], [$('roll'), 'click', () => roll()], [window, 'resize', size], [window, 'keydown', key], [document, 'visibilitychange', look]]; L.forEach(([a, n, f, o]) => a.addEventListener(n, f, o)); poll = setInterval(look, 25000); back(); raf = requestAnimationFrame(q => { last = q; frame(q); });
-  return { g, state: () => S, busy: () => busy, roll, buy, look, cam, walkers, SPOT, sx, sy, midY, pause(v) { paused = v; if (!v) look(); }, get paused() { return false; }, stop() { dead = true; clearInterval(poll); cancelAnimationFrame(raf); L.forEach(([a, n, f]) => a.removeEventListener(n, f)); } };
+  const wheel = e => { e.preventDefault(); cam.follow = ''; cam.to = null; cam.x += e.deltaX / cam.z; cam.y += e.deltaY / cam.z; }, mate = e => { const b = e.target.closest('[data-n]'); if (b && !busy) see(b.dataset.n); }, zoom = () => { if (busy) return; play('tap'); cam.all = !cam.all; $('game').classList.toggle('far', cam.all); bag(); drawSheet(); if (!cam.all && !cam.follow && !cam.to) home(); };
+  const click = e => { const b = e.target.closest('button'), d = b?.dataset; if (!b || busy) return; if (d.care) care(d); else if (d.do === 'care') openSheet('shop'); else if (d.close) { sheet = ''; play('tap'); bar(); } else if (d.buy) buy(+d.buy); else if (d.step) roll(+d.step); else if (d.shop) other('store', { id: d.shop, cost: +d.cost }); else if (d.do === 'cancel') { aim = ''; pick = -1; play('tap'); bar(); } else if (d.do === 'use') other('use', { id: aim, i: pick }); else if (d.do === 'cup') throwCup(); else if (d.do === 'take') other('cup'); else if (d.do === 'ferry') other('ferry'); }, hold = e => { const b = e.target.closest('[data-item]'); if (!b || busy) return; play('tap'); aim = aim === b.dataset.item ? '' : b.dataset.item; who = ''; pick = -1; bar(); }, key = e => { if (e.code === 'Space' && !e.repeat && !paused && $('shade').hidden) { e.preventDefault(); roll(); } };
+  const L = [[canvas, 'pointerdown', down], [canvas, 'pointermove', move], [canvas, 'pointerup', up], [canvas, 'pointercancel', up], [canvas, 'wheel', wheel, { passive: false }], [$('mates'), 'click', mate], [$('whole'), 'click', zoom], [$('deal'), 'click', click], [$('care'), 'click', click], [$('goCare'), 'click', () => openSheet('shop')], [$('goTask'), 'click', () => openSheet('task')], [$('bag'), 'click', hold], [$('roll'), 'click', () => roll()], [window, 'resize', size], [window, 'keydown', key], [document, 'visibilitychange', look]]; L.forEach(([a, n, f, o]) => a.addEventListener(n, f, o)); poll = setInterval(look, 25000); const sec = setInterval(tickCare, 1000); back(); raf = requestAnimationFrame(q => { last = q; frame(q); });
+  return { g, state: () => S, busy: () => busy, roll, buy, look, cam, walkers, SPOT, sx, sy, midY, pause(v) { paused = v; if (!v) look(); }, get paused() { return false; }, stop() { dead = true; clearInterval(poll); clearInterval(sec); $('care').hidden = $('duty').hidden = true; cancelAnimationFrame(raf); L.forEach(([a, n, f]) => a.removeEventListener(n, f)); } };
 }

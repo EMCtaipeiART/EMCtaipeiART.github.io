@@ -1,25 +1,25 @@
 // 年貨大街大廳＋各遊戲的說明、開場、暫停、結算、排行。紅包雨在 logic.js／rain.js，羊羊疊疊樂在 sheep-logic.js／sheep.js，年獸來襲在 beast-logic.js／beast.js，搶紅包在 grab-logic.js／grab.js，年夜飯搶菜在 dish-logic.js／dish.js（兩款連線共用 room.js 和下面的房間流程），麻將消消樂在 tile-logic.js／tiles.js。山頂老夜市四款在 booths.js。
-import { GHOST, whoAmI, loadAtlas, faceImg, paint } from './who.js?v=18';
-import { start, loadArt } from './rain.js?v=18';
-import { startSheep, loadSheep } from './sheep.js?v=18';
-import { startBeast, loadBeast } from './beast.js?v=18';
-import { startGrab, loadGrab } from './grab.js?v=18';
-import { startDish, loadDish } from './dish.js?v=18';
-import { startTiles, loadTiles } from './tiles.js?v=18';
-import { clockOf, daily, FINE, tilePoints, TILES, tileWord } from './tile-logic.js?v=18';
-import { dishWord, rankOf as rankDish } from './dish-logic.js?v=18';
-import { grabWord, rankOf, SEATS } from './grab-logic.js?v=18';
-import * as room from './room.js?v=18';
-import { beastWord } from './beast-logic.js?v=18';
-import { wordOf } from './sheep-logic.js?v=18';
-import { call, token, now, cloud, mine, ranked, placeOf, BOARDS } from './cloud.js?v=18';
-import { ASK } from './logic.js?v=18';
-import { play, unlock, toggle, isOn } from './sound.js?v=18';
-import { open as openStreet, nudge, folk } from './street.js?v=18';
-import { BOOTH } from './booths.js?v=18';
-import { startRich, loadRich, newsLine } from './rich.js?v=18';
-import { openWalk } from './walk.js?v=18';
-import { scene, warm, refresh, state } from './music.js?v=18';
+import { GHOST, whoAmI, loadAtlas, faceImg, paint } from './who.js?v=19';
+import { start, loadArt } from './rain.js?v=19';
+import { startSheep, loadSheep } from './sheep.js?v=19';
+import { startBeast, loadBeast } from './beast.js?v=19';
+import { startGrab, loadGrab } from './grab.js?v=19';
+import { startDish, loadDish } from './dish.js?v=19';
+import { startTiles, loadTiles } from './tiles.js?v=19';
+import { clockOf, daily, FINE, tilePoints, TILES, tileWord } from './tile-logic.js?v=19';
+import { dishWord, rankOf as rankDish } from './dish-logic.js?v=19';
+import { grabWord, rankOf, SEATS } from './grab-logic.js?v=19';
+import * as room from './room.js?v=19';
+import { beastWord } from './beast-logic.js?v=19';
+import { wordOf } from './sheep-logic.js?v=19';
+import { call, token, now, cloud, mine, ranked, placeOf, BOARDS } from './cloud.js?v=19';
+import { ASK } from './logic.js?v=19';
+import { play, unlock, toggle, isOn } from './sound.js?v=19';
+import { open as openStreet, nudge, folk } from './street.js?v=19';
+import { BOOTH } from './booths.js?v=19';
+import { startRich, loadRich, newsLine } from './rich.js?v=19';
+import { openWalk } from './walk.js?v=19';
+import { scene, warm, refresh, state } from './music.js?v=19';
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), debug = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const me = whoAmI(), fmt = n => Number(n).toLocaleString('en-US'), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 let game = 'rain'; const guestBest = { rain: 0, sheep: 0, beast: 0, grab: 0, dish: 0, pin: 0, poke: 0, ring: 0, scoop: 0 }, NAMES = { rain: '紅包雨', sheep: '羊羊疊疊樂', beast: '年獸來襲', grab: '搶紅包', dish: '年夜飯搶菜', tile: '麻將消消樂', pin: '綿羊彈珠台', poke: '戳戳樂', ring: '套圈圈', scoop: '撈元寶', rich: '年貨大亨' };                         // 沒登入：只在這次開著的時候記得
@@ -321,8 +321,9 @@ function resultBooth(k, g, old) {
 /* ───── 年貨大亨：全公司同一張棋盤，不用倒數也沒有結算畫面 ───── */
 const richLogo = '<img class="head fair rich-logo" style="aspect-ratio:760/462" src="art/logo-rich.webp?v=1" alt="年貨大亨">', RI = n => `<img src="art/rich/${n}.webp?v=1" alt="">`;
 const richHow = `<ul class="how fair-how">
-  <li><span>${RI('gate')}</span><div>全公司一起玩，每天 <b>5 次</b>骰子<br><b>滑動</b>看地圖，點頭像找同事</div></li>
-  <li><span>${RI('s01')}${RI('s53')}</span><div>停在空店面可以<b>開店</b>，別人踩到要付<b>過路費</b><br>最多 5 間，兩天到期退本金</div></li>
+  <li><span>${RI('gate')}</span><div>全公司一起玩，骰子<b>每小時補 1 次</b><br><b>滑動</b>看地圖，點頭像找同事</div></li>
+  <li><span>${RI('s01')}${RI('s53')}</span><div>停在空店面可以<b>開店</b>，別人踩到要付<b>過路費</b><br>最多 4 間，兩天到期退本金</div></li>
+  <li><span>${RI('store')}${RI('lot')}</span><div><b>顧店</b>進貨、選賣法，賣完回來收錢<br><b>任務</b>每天三個，完成就送骰子</div></li>
   <li><span>${RI('box')}${RI('pick')}</span><div><b>寶箱</b>每 4 小時出現，先經過先拿<br><b>道具</b>收在右邊，點了就能用</div></li>
   <li><span>${RI('cup')}${RI('ferry')}</span><div><b>擲筊</b>聖筊一路加碼，見好就收<br><b>渡船</b>直達對岸，順便釣魚</div></li>
   <li><span>${'<img src="art/lantern.webp?v=1" alt="">'}${RI('beast')}</span><div>每天一區<b>廟會</b>，過路費兩倍<br><b>年獸</b>會搶錢，有鞭炮反而領賞</div></li></ul>`;
@@ -334,7 +335,7 @@ async function beginRich() {
   let j; if (!await prepare('rich', async () => { [j] = await Promise.all([call('rich', token() ? 'open' : 'board'), loadRich()]); }, '擺棋盤中…')) return;
   if (!j.tiles) return toast(j.reason === 'TOKEN_EXPIRED' ? '登入已過期，請重新登入' : j.error || '暫時連不上雲端');
   hide(); unlock(); run?.stop(); $('hall').hidden = true; const G = $('game'); G.hidden = false; G.className = 'rich'; $('ask').hidden = true; asking = null; document.querySelector('.clock').classList.remove('hurry'); let sc = -1;
-  run = startRich($('cv'), atlas, { toast, login: () => toast('登入設計需求系統後就能一起玩'), frame: g => { if (g.score !== sc) $('score').textContent = fmt(sc = g.score); }, state: s => { $('time').textContent = s.you ? s.you.rolls : '–'; $('hands').textContent = s.you?.guard || ''; $('hands').hidden = !s.you?.guard; if (s.you) $('goRich').querySelector('small').textContent = s.season.over ? '已結算' : s.you.rolls ? `剩 ${s.you.rolls} 次` : '明天再來'; } }, j, debug);
+  run = startRich($('cv'), atlas, { toast, login: () => toast('登入設計需求系統後就能一起玩'), frame: g => { if (g.score !== sc) $('score').textContent = fmt(sc = g.score); }, state: s => { $('time').textContent = s.you ? s.you.rolls : '–'; $('hands').textContent = s.you?.guard || ''; $('hands').hidden = !s.you?.guard; if (s.you) $('goRich').querySelector('small').textContent = s.season.over ? '已結算' : s.you.rolls ? `剩 ${s.you.rolls} 次` : '去顧店'; } }, j, debug);
   tune(); if (debug) window.RICH = run; const n = j.you?.news || []; if (n.length) richNews(n);
 }
 function richNews(list) {
@@ -434,7 +435,7 @@ openStreet(() => ({ at: !$('game').hidden || link ? game : 'hall', ...(link?.pub
 if (debug) window.BGM = state, window.FOLK = folk;
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('keydown', e => { if (e.key === 'Escape') pause(); });
 
-call('rain', 'board').then(clock); call('sheep', 'board'); call('grab', 'board'); call('dish', 'board'); call('tile', 'board'); call('beast', 'board').then(beastSpot); for (const k in BOOTH) call(k, 'board'); call('rich', 'board').then(j => { if (j.you && !j.season.over) $('goRich').querySelector('small').textContent = j.you.rolls ? `剩 ${j.you.rolls} 次` : '看棋盤'; });
+call('rain', 'board').then(clock); call('sheep', 'board'); call('grab', 'board'); call('dish', 'board'); call('tile', 'board'); call('beast', 'board').then(beastSpot); for (const k in BOOTH) call(k, 'board'); call('rich', 'board').then(j => { if (j.you && !j.season.over) $('goRich').querySelector('small').textContent = j.you.rolls ? `剩 ${j.you.rolls} 次` : '去顧店'; });
 openWalk(me);
 const bar = document.querySelector('.bar i');
 Promise.all([loadArt(p => bar.style.width = 6 + p * 94 + '%'), loadAtlas(me).then(i => { atlas = i; }), document.fonts?.load('900 20px "Noto Serif TC"', '恭喜發財').catch(() => {})])
