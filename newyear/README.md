@@ -130,5 +130,8 @@
 - 開放新區：`herd-rules.js` 的 `AREAS` 定每一區要全公司累計幾朵花（`at`）、離辦公室多遠以內走得到（`r`）。總數存 `newyear-herd:isle`（第一次用到時把已種的花加起來），只增不減。霧裡不能走、不能撿、不能派羊，前後端都擋。要調快慢改 `at` 就好，前台與 Worker 要一起上線；已開放的區如果調高 `at` 會重新起霧，人在裡面會回到牧場。
 - 走路與種花：人物能站在路面（`herd-map.js` 的 `paved`）和公園草地（`lawn`），兩個合起來是 `street`；所有道路同寬（`ROAD`），路的等級 `c` 只用來分顏色和撿得到什麼羊；離馬路遠的公園由 `build-herd-taipei.mjs` 開小路接過去，`stride()` 負責順著路走和轉進路口、`route()` 是點地走路的路線、`toRoad()` 把草地上的位置拉回路上。花由 `herd.js` 的 `verge()` 種在路兩旁草地，路面不開花。毛球在路上、貨物在路邊；每條路都連得到辦公室、每個景點門口都貼著路，由 `build-herd-taipei.mjs` 保證，`herd-test.mjs` 會查。畫面順序：花最底層，說明文字用 `tag()` 最後畫。
 - 景點大花：規則在 `herd-rules.js` 的 `GRAND`、`grandAt`、`tend`、`grandKind`；全公司共用一份 `newyear-herd:grand`（景點編號 → [第幾朵, 花力, 開花時間, 幫忙人數]），滿一天自動換下一朵。每個人出了多少記在自己的 `aid`，收過的記在 `big`。前台隨同步送 `grand`，Worker 照走的路給上限並檢查距離；動作 `grand` 是收禮。花的位置由 `herd.js` 的 `stalk()` 挑空地，圖是 `b-*.webp`。
-- 明信片：`herd-rules.js` 的 `CARDS`（六種老景點各有白天 `-d` 與夜晚 `-n`，八種台北景點只有 `-d`，共 20 張）、`cardAt`（景點今天送哪一張，每天會換，夜晚約三成五）、`SETS`（集滿禮）。拿卡是一般動作 `card`；寄卡走 op `post`（`herdPost`），只能選 `WISHES` 裡的祝福，不收自由文字。對方也會收進收藏冊，最近 12 封存在 `letters`。圖是 `art/herd/p-*.webp`（768×512），不預先載入，打開收藏冊才讀。
+- 公園花田：規則在 `herd-rules.js` 的 `FIELD`、`fieldAt`、`growField`、`fieldGifts`；公園資料（名字、立牌位置、種得下幾朵）在 `herd-parks.js`，由 `node tools/build-herd-parks.mjs` 從地圖算出來，重做地圖後要再跑一次，**公園順序不能變**（紀錄靠編號）。全公司共用一份 `newyear-herd:field`（公園編號 → [第幾輪, 花力, 盛開時間, 幫忙人數]），每個人出了多少、收過哪幾份記在自己的 `plot`（[第幾輪, 花力, 收過的階段]）。動作 `field` 是收禮。圖是 `d-sign`、`d-lamb`。
+- 大地圖：`herd-atlas.js`，一次只列一種（景點、花田、大花、貨物、同事），直接用地圖資料畫街道；圖釘先放重要的，太近的併成一個數字，點了放大。
+- 籃子與搬貨隊：`ROOM` 定羊幾隻對應籃子幾顆、同時幾隊；`mix` 是同種 3 顆換高一級 1 顆。貨物的 `el` 是哪種屬性力氣加倍，`rate` 是出現機會；要加貨物就加一筆並放一張 `c-<id>.webp`。
+- 明信片：`herd-rules.js` 的 `CARDS`（每種景點有白天 `-d`，部分有夜晚 `-n`；`PARKCARDS` 四張只從公園花田盛開拿得到，共 36 張）、`cardAt`（景點今天送哪一張，每天會換，夜晚約三成五）、`SETS`（集滿禮）。拿卡是一般動作 `card`；寄卡走 op `post`（`herdPost`），只能選 `WISHES` 裡的祝福，不收自由文字。對方也會收進收藏冊，最近 12 封存在 `letters`。圖是 `art/herd/p-*.webp`（768×512），不預先載入，打開收藏冊才讀。
 - 還沒做：大廳入口。

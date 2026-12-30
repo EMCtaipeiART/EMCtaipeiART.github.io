@@ -10,6 +10,7 @@ on:
       - 'newyear/herd-breeds.js'
       - 'newyear/herd-map.js'
       - 'newyear/herd-taipei.js'
+      - 'newyear/herd-parks.js'
       - '.github/workflows/deploy-worker.yml'
   workflow_dispatch:
 

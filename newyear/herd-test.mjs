@@ -1,7 +1,7 @@
 // 走春牧羊的台北地圖：資料沒有被改到、從辦公室走得到各地、景點不壓在路上
 import * as M from './herd-map.js'; import DATA from './herd-taipei.js';
 let bad = 0; const ok = (t, n) => { if (!t) { bad++; console.error('✗ ' + n); } };
-const sum = [...JSON.stringify(DATA)].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0; ok(sum === 3177743792, '地圖資料沒有被改到（指紋 ' + sum + '）；若是故意改版，請更新這個數字');
+const sum = [...JSON.stringify(DATA)].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0; ok(sum === 1166279220, '地圖資料沒有被改到（指紋 ' + sum + '）；若是故意改版，請更新這個數字');
 const stand = (x, y) => M.open(x, y), S = M.START, all = M.places(0, 0, M.SIZE, M.SIZE);
 ok(stand(S.x, S.y + 60) && M.roadGap(S.x, S.y + 60, M.roads(S.x, S.y + 60, S.x, S.y + 60)) < M.ROAD, '起點站在巷子上'); ok(M.where(S.x, S.y + 60) === '凱曜辦公室', '起點就是辦公室'); ok(all.length > 200 && all[0].k === 'l-office', '景點 ' + all.length); ok(M.places(S.x - 4500, S.y - 4500, S.x + 4500, S.y + 4500).length >= 6, '起點附近有景點');
 ok(all.every((p, i) => M.place(i, 0) === p && !M.place(i, 1) && M.PLACES[p.k]), '景點編號');

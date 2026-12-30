@@ -31,7 +31,7 @@ import { auditActor, diffAudit, maskRecipients, type AuditEntry } from './audit'
 import { POINT_PRICE, openNextRound, assertNotBlocked, getAuctionUser, grantItem, setAuctionUser, taipeiMonthKey, userLimit, saveAuctionImage, AUCTION_DEFAULTS, auctionGetItem, monthlyUsed, redeemNow, ensureAuctionV2, cancelAuction, cancelOrder, cleanAuctionInput, endAuctionNow, ensureAuctionTables, extendOrder, placeBid, publicItem, publicOrder, redeemOrder, resendOrderMail, sweepAuctions, type AuctionCtx, type AuctionItem, type AuctionOrder } from './auction';
 import { DUTY_ATTENDEES, DUTY_ERIC_EMAIL, DUTY_ROOM_EMAIL, dutyEventBody, dutyMeetings, dutyMonthKey, dutyOf, isDutyName, type DutyMeeting, type DutyOverrides } from './duty';
 import { RICH_OPS, richAct, richKey, richNew, richView, type RichDone, type RichState } from './newyear-rich';
-import { FOLK_KEY, herdArea, herdCount, herdFolkFor, herdGreet, herdPost, herdKey, herdMark, herdNew, herdRegions, herdSettle, herdSync, GRAND_KEY, ISLE_KEY, LAND_PREFIX, landKey, type Herd, type HerdFolk, type HerdGrand, type HerdIsle, type HerdLand } from './newyear-herd';
+import { FIELD_KEY, FOLK_KEY, herdArea, herdCount, herdFolkFor, herdGreet, herdPost, herdKey, herdMark, herdNew, herdRegions, herdSettle, herdSync, GRAND_KEY, ISLE_KEY, LAND_PREFIX, landKey, type Herd, type HerdFolk, type HerdGrand, type HerdIsle, type HerdLand } from './newyear-herd';
 import { goHome } from '../../newyear/herd-rules.js';
 import { syncGold, goldFor, goldResult, goldWalletKey, grantGold, readWallet, type GameGoldResult, type GameGoldWallet } from './game-gold';
 import { addMouseTossMatch, buyTossItem, equipTossItems, MOUSE_TOSS_KEY, mouseTossRows, readBag, tossBagKey, TOSS_LOAD_MAX, TOSS_PRICES, useTossItem, type MouseTossBoard, type TossBag } from './mouse-toss';
@@ -4202,25 +4202,25 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     let hidden: string[] = [];
     try { hidden = hiddenPeopleNames((await this.snapshot()).database); } catch { /* 讀不到就不隱藏 */ }
     if (!(await this.ctx.storage.get(ISLE_KEY))) await this.ctx.storage.put(ISLE_KEY, herdCount((await this.ctx.storage.list<HerdLand>({ prefix: LAND_PREFIX })).values()));
-    const now = Date.now(), want = herdRegions(op === 'sync' ? body.sown : body.regions), to = op === 'greet' || op === 'post' ? text(payload.to).slice(0, 20) : '', keys = [FOLK_KEY, ISLE_KEY, GRAND_KEY, ...want.map(landKey), ...(to && to !== holder ? [herdKey(to)] : [])];
+    const now = Date.now(), want = herdRegions(op === 'sync' ? body.sown : body.regions), to = op === 'greet' || op === 'post' ? text(payload.to).slice(0, 20) : '', keys = [FOLK_KEY, ISLE_KEY, GRAND_KEY, FIELD_KEY, ...want.map(landKey), ...(to && to !== holder ? [herdKey(to)] : [])];
     // 從這裡讀到寫回中間不能 await 別的東西，才不會蓋掉同一時間別人種的花
-    const got = await this.ctx.storage.get<unknown>([...(holder ? [herdKey(holder), goldWalletKey(holder)] : []), ...keys]), lands: Record<string, HerdLand> = {}, folk = herdSettle((got.get(FOLK_KEY) as HerdFolk | undefined) || {}), isle = got.get(ISLE_KEY) as HerdIsle, grand = (got.get(GRAND_KEY) as HerdGrand | undefined) || {};
+    const got = await this.ctx.storage.get<unknown>([...(holder ? [herdKey(holder), goldWalletKey(holder)] : []), ...keys]), lands: Record<string, HerdLand> = {}, folk = herdSettle((got.get(FOLK_KEY) as HerdFolk | undefined) || {}), isle = got.get(ISLE_KEY) as HerdIsle, grand = (got.get(GRAND_KEY) as HerdGrand | undefined) || {}, field = (got.get(FIELD_KEY) as HerdGrand | undefined) || {};
     for (const r of want) { const l = got.get(landKey(r)) as HerdLand | undefined; if (l) lands[r] = l; }
-    if (op === 'land') return { ok: true, action, now, isle, grand, folk: herdFolkFor(folk, holder, hidden), land: Object.fromEntries(want.map(r => [r, lands[r]?.c || {}])) } as ApiResult;
+    if (op === 'land') return { ok: true, action, now, isle, grand, field, folk: herdFolkFor(folk, holder, hidden), land: Object.fromEntries(want.map(r => [r, lands[r]?.c || {}])) } as ApiResult;
     const saved = got.get(herdKey(holder)) as Herd | undefined, herd = saved || herdNew(now);
     if (op === 'greet' || op === 'post') {
       const other = got.get(herdKey(to)) as Herd | undefined, hi = hidden.includes(to) ? { error: '找不到這位同事' } : op === 'post' ? herdPost(herd, holder, to, other, folk, text(payload.c), Number(payload.w), now) : herdGreet(herd, holder, to, other, folk, now);
       if (!hi.error) await this.ctx.storage.put<unknown>({ [herdKey(holder)]: herd, [herdKey(to)]: other });
       return { ok: !hi.error, action, me: holder, now, you: herd, ...hi } as ApiResult;
     }
-    const done = op === 'sync' ? herdSync(herd, holder, body, lands, now, isle, grand) : { ok: true, dirty: goHome(herd, herdArea(isle)) || !saved, grown: false, changed: [] as string[], error: '', gold: [] as Array<[string, number]> };
+    const done = op === 'sync' ? herdSync(herd, holder, body, lands, now, isle, grand, field) : { ok: true, dirty: goHome(herd, herdArea(isle)) || !saved, grown: false, tilled: false, changed: [] as string[], error: '', gold: [] as Array<[string, number]> };
     // 派羊搬回來的遊戲幣和進度同一次寫入，不會只存一半
     let gold: GameGoldResult | undefined; const more: Record<string, unknown> = {};
     if (done.gold.length) { const wallet = readWallet(got.get(goldWalletKey(holder)) as GameGoldWallet | undefined, now); let sum = 0; for (const [ref, n] of done.gold) sum += grantGold(wallet, 'herd', n, `herd:${ref}`, now); more[goldWalletKey(holder)] = wallet; gold = goldResult(wallet, sum); }
-    if (done.changed.length) more[ISLE_KEY] = isle; if (done.grown) more[GRAND_KEY] = grand;
+    if (done.changed.length) more[ISLE_KEY] = isle; if (done.grown) more[GRAND_KEY] = grand; if (done.tilled) more[FIELD_KEY] = field;
     if (op === 'sync' && done.dirty) { herdMark(folk, holder, herd, now); more[FOLK_KEY] = folk; }
     if (done.dirty) await this.ctx.storage.put<unknown>({ [herdKey(holder)]: herd, ...more, ...Object.fromEntries(done.changed.map(r => [landKey(r), lands[r]])) });
-    return { ok: done.ok, action, me: holder, now, you: herd, isle, grand, folk: herdFolkFor(folk, holder, hidden), ...(gold ? { gold } : {}), ...(done.error ? { error: done.error } : {}) } as ApiResult;
+    return { ok: done.ok, action, me: holder, now, you: herd, isle, grand, field, folk: herdFolkFor(folk, holder, hidden), ...(gold ? { gold } : {}), ...(done.error ? { error: done.error } : {}) } as ApiResult;
   }
 
   /** 年貨大街（各款對照表在 newyear-games.ts）：op start 領場次編號、op save 交成績並發遊戲幣（兩者都要登入，名字取自登入身分）；其他 op 只讀排行。 */

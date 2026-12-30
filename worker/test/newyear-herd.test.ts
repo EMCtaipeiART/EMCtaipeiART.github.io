@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { herdCount, herdFolkFor, herdPost, herdGreet, herdMark, herdNew, herdRegions, herdSync, type HerdFolk, type HerdLand } from '../src/newyear-herd';
 import { START } from '../../newyear/herd-map.js';
-import { balls, cardAt, cargo, FIRST_TRIP, YARD, indexOf, regionOf, slotAt, CELL } from '../../newyear/herd-rules.js';
+import { balls, cardAt, cargo, FIRST_TRIP, FIELD, fieldInfo, FIELDLIST, YARD, indexOf, regionOf, slotAt, CELL } from '../../newyear/herd-rules.js';
 
 const T0 = Date.UTC(2027, 0, 20, 2);
 describe('年貨大街：走春牧羊', () => {
@@ -37,6 +37,12 @@ describe('年貨大街：走春牧羊', () => {
     let t = T0; for (let n = 3; !g[0][2]; n++) { t += 12000; run(n % 2 ? a : b, '甲', (n % 2 ? a : b).seq + 1, 2000, { grand: { 0: 400 } }, t); expect(n).toBeLessThan(20); } expect(g[0][1]).toBe(2000); expect(g[0][3]).toBe(2);
     expect(run(a, '甲', a.seq + 1, 0, { acts: [{ k: 'grand', i: 0, r: 1 }] }, t).error).toBe('這朵大花已經謝了'); expect(run(a, '甲', a.seq + 1, 0, { acts: [{ k: 'grand', i: 0, r: 0 }] }, t).error).toBeUndefined(); expect(a.cake).toBe(2); expect(run(a, '甲', a.seq + 1, 0, { acts: [{ k: 'grand', i: 0, r: 0 }] }, t).error).toBe('這朵大花收過了');
     b.x += 5000; expect(run(b, '乙', b.seq + 1, 0, { x: b.x, acts: [{ k: 'grand', i: 0, r: 0 }] }, t).error).toBe('景點太遠了');
+  });
+  it('公園花田：花力照走的路給上限，要在公園裡，長到了才收得到', () => {
+    const i = FIELDLIST[0] as number, f = fieldInfo(i), a = herdNew(T0), g: Record<string, number[]> = {}, isle = { n: 1e9, t: [] as number[] }, run = (walk: number, more: object, t: number) => herdSync(a, '甲', { seq: a.seq + 1, walk, x: a.x, y: a.y, ...more }, {}, t, isle, {}, g);
+    const away = herdNew(T0); away.x += 9000; expect(herdSync(away, '乙', { seq: 1, walk: 0, field: { [i]: 50 } }, {}, T0 + 1000, isle, {}, g).tilled).toBe(false); a.x = f.x; a.y = f.y;
+    expect(run(0, { field: { [i]: 9999, 999: 5, x: 5 }, acts: [{ k: 'field', i, r: 0, s: 0 }] }, T0 + 1000)).toMatchObject({ tilled: true, error: '花田還沒長到這個階段' }); expect(g).toEqual({ [i]: [0, 30, 0, 0] });
+    let t = T0; for (let n = 0; !g[i][2]; n++) { t += 12000; run(2000, { field: { [i]: 900 } }, t); expect(n).toBeLessThan(40); } expect(run(0, { acts: [0, 1, 2].map(s => ({ k: 'field', i, r: 0, s })) }, t).error).toBeUndefined(); expect(a.plot![i][2]).toBe(7); expect(run(0, { acts: [{ k: 'field', i, r: 0, s: 2 }] }, t).error).toBe('這份收過了'); expect(run(0, { acts: [{ k: 'field', i, r: 0, s: 2 }] }, t + FIELD.ms).error).toBe('花田還沒長到這個階段');
   });
   it('派羊搬貨：遠的擋下，收貨只給一次遊戲幣', () => {
     const p = herdNew(T0), at = (n: number) => cargo(Math.floor(START.x / YARD) + n, Math.floor(START.y / YARD), slotAt(T0)), b = at(0)!; let far = null as ReturnType<typeof cargo>; for (let n = 4; !far; n++) far = at(n);

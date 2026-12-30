@@ -1,20 +1,24 @@
 /** 走春牧羊：規則在 newyear/herd-rules.js，和前台共用；這裡把前台送來的「走了多遠、做了哪些事、種了哪些花」重做一次並擋住不合理的數字。
  *  每人一份進度、每 2048 見方的土地一份花（全公司共用），都存 Durable Object storage，不進 JSON 快照。 */
-import { act, areaOf, ball, cardAt, cardCount, cardsOf, cargo, clear, dayOf, flockOf, goHome, grandAt, GREETS, METRE, metOf, LETTERS, newHerd, postedOf, POSTS, regionOk, SPEED, stride, stroll, sowInto, tend, TREATS, WISHES } from '../../newyear/herd-rules.js';
+import { act, areaOf, ball, cardAt, cardCount, cardsOf, cargo, clear, dayOf, fieldAt, fieldStep, flockOf, goHome, grandAt, GREETS, growField, METRE, metOf, LETTERS, newHerd, postedOf, POSTS, regionOk, SPEED, stride, stroll, sowInto, tend, TREATS, WISHES } from '../../newyear/herd-rules.js';
 import { BREEDS, KINDS, packed, unpack } from '../../newyear/herd-breeds.js';
-import { MAP, open, place, START } from '../../newyear/herd-map.js';
+import { MAP, open, PARKS, place, START } from '../../newyear/herd-map.js';
 
 type Pot = { b: string; w: number; at: number; need: number } | null;
 export type Herd = { v: number; map?: number; seq: number; at: number; x: number; y: number; walk: number; blooms: number; pulled: number; got: string[]; bag: Record<string, number>; pots: Pot[]; sheep: Record<string, number>; out: Record<string, number> | null; seen: string[];
   trips?: Array<{ id: string; c: string; t: Record<string, number>; at: number; ms: number }>; took?: string[]; cake?: number; sent?: number; gday?: number; gold?: number;
   met?: { d: number; l: string[] }; treat?: { d: number; n: number }; mail?: Array<{ n: string; cake: number; c?: string; w?: number }>; area?: number;
-  aid?: Record<string, number[]>; big?: { d: number; n: number; l: string[] }; air?: number; foot?: { d: number; m: number; a: number; b: number; got: number[]; log: number[][] }; cards?: Record<string, number>; spots?: { d: number; l: string[] }; posted?: { d: number; l: string[] }; sets?: number; letters?: Array<{ n: string; c: string; w: number; d: number }> };
+  mix?: number; plot?: Record<string, number[]>; reap?: { d: number; n: number }; aid?: Record<string, number[]>; big?: { d: number; n: number; l: string[] }; air?: number; foot?: { d: number; m: number; a: number; b: number; got: number[]; log: number[][] }; cards?: Record<string, number>; spots?: { d: number; l: string[] }; posted?: { d: number; l: string[] }; sets?: number; letters?: Array<{ n: string; c: string; w: number; d: number }> };
 /** 全公司種了幾朵花、各區什麼時候開放（用來決定霧散到哪） */
 export type HerdIsle = { n: number; t: number[] };
 export const ISLE_KEY = 'newyear-herd:isle', LAND_PREFIX = 'newyear-herd:land:', herdArea = (isle: HerdIsle) => areaOf(isle.n) as number;
 /** 景點大花：景點編號 → [第幾朵, 花力, 什麼時候開的, 幾個人幫忙] */
 export type HerdGrand = Record<string, number[]>;
 export const GRAND_KEY = 'newyear-herd:grand';
+/** 公園花田：公園編號 → [第幾輪, 花力, 什麼時候盛開的, 幾個人幫忙] */
+export const FIELD_KEY = 'newyear-herd:field';
+/** 離這座公園多遠（公園的外框，在裡面是 0） */
+const parkGap = (i: number, x: number, y: number) => { const g = (PARKS as Array<{ x0: number; y0: number; x1: number; y1: number }>)[i]; return g ? Math.hypot(Math.max(g.x0 - x, 0, x - g.x1), Math.max(g.y0 - y, 0, y - g.y1)) : 1e9; };
 /** 島上每個人最後走到哪、帶哪些羊（f 是品種編號串） */
 export type HerdFolk = Record<string, { x: number; y: number; at: number; f: string; b?: number; w?: number; s?: Record<string, number>; c?: number; r?: number; k?: number[]; m?: number }>;
 export const FOLK_KEY = 'newyear-herd:folk';
@@ -25,7 +29,7 @@ export const herdNew = (now: number) => newHerd(now) as unknown as Herd;
 export const herdRegions = (v: unknown): string[] => [...new Set((Array.isArray(v) ? v : Object.keys((v as object) || {})).map(String))].filter(regionOk).slice(0, 12);
 
 /** 同步一次。回傳哪些區的花有變、結果是不是這次才算的 */
-export function herdSync(p: Herd, me: string, payload: Record<string, unknown>, lands: Record<string, HerdLand>, now: number, isle: HerdIsle = { n: 1e9, t: [] }, grand: HerdGrand = {}): { ok: boolean; dirty: boolean; grown?: boolean; error?: string; changed: string[]; gold: Array<[string, number]> } {
+export function herdSync(p: Herd, me: string, payload: Record<string, unknown>, lands: Record<string, HerdLand>, now: number, isle: HerdIsle = { n: 1e9, t: [] }, grand: HerdGrand = {}, field: HerdGrand = {}): { ok: boolean; dirty: boolean; grown?: boolean; tilled?: boolean; error?: string; changed: string[]; gold: Array<[string, number]> } {
   const seq = Number(payload.seq), changed: string[] = [], gold: Array<[string, number]> = [];   // gold：[哪一趟, 遊戲幣]，由呼叫的人發進錢包
   if (seq === p.seq) return { ok: true, dirty: false, changed, gold };                                  // 斷線重送：上次已經算過
   if (seq !== p.seq + 1) return { ok: false, dirty: false, error: '別的裝置剛剛玩過，已更新到最新', changed, gold };
@@ -38,21 +42,24 @@ export function herdSync(p: Herd, me: string, payload: Record<string, unknown>, 
   p.air = Math.max(0, air - Math.max(real / 2.3, away / (2.3 * 3 * METRE))); stroll(p, real, now);
   p.seq = seq; stride(p, walk + away); p.at = now;
   if (!fog(x, y) && Number.isFinite(x) && Number.isFinite(y) && open(x, y) && Math.hypot(x - p.x, y - p.y) <= walk * 1.3 + 400) { p.x = x; p.y = y; }
-  let error = '', grown = false, power = Math.min(900, 30 + Math.round(walk * .5)); const far = (q: { x: number; y: number }, r: number) => fog(q.x, q.y) || Math.hypot(q.x - p.x, q.y - p.y) > walk * 1.3 + r;
+  let error = '', grown = false, tilled = false, power = Math.min(900, 30 + Math.round(walk * .5)); const far = (q: { x: number; y: number }, r: number) => fog(q.x, q.y) || Math.hypot(q.x - p.x, q.y - p.y) > walk * 1.3 + r;
   // 景點大花：花力和種花一樣照走的路給上限，要在景點附近
   for (const [k, v] of Object.entries((payload.grand || {}) as Record<string, unknown>).slice(0, 12)) { const i = /^\d{1,3}$/.test(k) ? Number(k) : -1, q = place(i, 0) as { x: number; y: number } | null, n = Math.min(power, Math.floor(Number(v) || 0)); if (!q || !(n > 0) || far(q, 1200)) continue; if (tend(grand, p, i, n, now)) { power -= n; grown = true; } }
+  // 公園花田：一樣照走的路給上限，要在那座公園裡或旁邊
+  let till = Math.min(900, 30 + Math.round(walk * .5)); for (const [k, v] of Object.entries((payload.field || {}) as Record<string, unknown>).slice(0, 12)) { const i = /^\d{1,3}$/.test(k) ? Number(k) : -1, n = Math.min(till, Math.floor(Number(v) || 0)); if (!(n > 0) || parkGap(i, p.x, p.y) > walk * 1.3 + 500) continue; if (growField(field, p, i, n, now)) { till -= n; tilled = true; } }
   for (const a of (Array.isArray(payload.acts) ? payload.acts : []).slice(0, 40) as Array<Record<string, unknown>>) {
     if (a?.k === 'pick') { const [i, j] = String(a.id).split(','); if (Math.hypot((Number(i) + .5) * 820 - p.x, (Number(j) + .5) * 820 - p.y) > walk * 1.3 + 1700) { error ||= '毛球太遠了'; continue; } const b = ball(...(String(a.id).split(',').map(Number) as [number, number, number])) as { x: number; y: number } | null; if (b && fog(b.x, b.y)) { error ||= '那裡還有霧'; continue; } }
     if (a?.k === 'area' && !(Number(a.s) <= area)) { error ||= '這一區還沒開放'; continue; }
     if (a?.k === 'card') { const [i, j] = String(a.id).split(',').map(Number), b = cardAt(i, j, now) as { x: number; y: number } | null; if (!b || fog(b.x, b.y) || Math.hypot(b.x - p.x, b.y - p.y) > walk * 1.3 + 900) { error ||= '景點太遠了'; continue; } }
     if (a?.k === 'grand') { const q = place(Number(a.i), 0) as { x: number; y: number } | null, g = grandAt(grand, Number(a.i), now) as number[]; if (!q || far(q, 1200)) { error ||= '景點太遠了'; continue; } if (!g[2] || g[0] !== a.r) { error ||= '這朵大花已經謝了'; continue; } }
+    if (a?.k === 'field') { const i = Number(a.i), g = fieldAt(field, i, now) as number[]; if (parkGap(i, p.x, p.y) > walk * 1.3 + 500) { error ||= '花田太遠了'; continue; } if (g[0] !== a.r || !(Number(a.s) < fieldStep(i, g))) { error ||= '花田還沒長到這個階段'; continue; } }
     if (a?.k === 'send') { const [i, j, s] = String(a.id).split(',').map(Number), b = cargo(i, j, s) as { x: number; y: number } | null; if (!b || fog(b.x, b.y) || Math.hypot(b.x - p.x, b.y - p.y) > walk * 1.3 + 900) { error ||= '貨物太遠了'; continue; } }
     const r = act(p, a, now) as { error?: string; gold?: number; id?: string }; if (r.error) error ||= r.error; else if (r.gold) gold.push([String(r.id), r.gold]);
   }
   let left = Math.min(900, 30 + Math.round(walk * .5)); const sown = (payload.sown || {}) as Record<string, Record<string, string>>;
   for (const k of herdRegions(sown)) { const [i, j] = k.split(',').map(Number); if (Math.hypot((i + .5) * 2048 - p.x, (j + .5) * 2048 - p.y) > walk * 1.3 + 3400) continue; const l = (lands[k] ||= { c: {}, who: {} }), n = sowInto(l.c, k, sown[k] || {}, left) as number; if (n) { left -= n; p.blooms += n; isle.n += n; l.who[me] = (l.who[me] || 0) + n; changed.push(k); } }
   for (let s = area + 1; s <= herdArea(isle); s++) isle.t[s] = now;
-  return { ok: true, dirty: true, grown, changed, gold, ...(error ? { error } : {}) };
+  return { ok: true, dirty: true, grown, tilled, changed, gold, ...(error ? { error } : {}) };
 }
 
 /** 換成台北地圖以前留下的位置沒有意義了：還沒回來玩的人先站在辦公室附近，回來就從辦公室出發 */
