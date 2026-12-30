@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { herdBuy, herdCount, herdFade, herdFolkFor, herdPost, herdGreet, herdMark, herdNew, herdRegions, herdRide, herdSync, type HerdFolk, type HerdLand } from '../src/newyear-herd';
 import { World } from '../../newyear/herd-rules.js';
 const { START } = World;
+import { KINDS, unpack, untally } from '../../newyear/herd-breeds.js';
 import { balls, cardAt, cargo, FIRST_TRIP, FIELD, fieldInfo, FIELDLIST, YARD, indexOf, regionOf, slotAt, CELL, STOPS, exitOf, bloomsIn, hourOf, BLOOM_FROM } from '../../newyear/herd-rules.js';
 
 const T0 = Date.UTC(2027, 0, 20, 2);
@@ -63,6 +64,10 @@ describe('年貨大街：走春牧羊', () => {
     expect(herdSync(p, '甲', { seq: 1, walk: 0, x: p.x, y: p.y, acts: [{ k: 'send', id: far.id, t: { white: 3 } }] }, {}, T0 + 1000).error).toBe('貨物太遠了'); p.x = Math.round(b.x); p.y = Math.round(b.y);
     expect(herdSync(p, '甲', { seq: 2, walk: 0, x: p.x, y: p.y, acts: [{ k: 'send', id: b.id, t: { white: 3 } }, { k: 'claim', id: b.id }] }, {}, T0 + 2000)).toMatchObject({ error: '羊還在路上', gold: [] });
     const q = { seq: 3, walk: 0, x: p.x, y: p.y, acts: [{ k: 'claim', id: b.id }] }; expect(herdSync(p, '甲', q, {}, T0 + 3000 + FIRST_TRIP).gold).toEqual([[b.id, 30]]); expect(herdSync(p, '甲', q, {}, T0 + 4000 + FIRST_TRIP).gold).toEqual([]);
+  });
+  it('新的羊：地方、節氣、生肖存得進同事名單，也打得到招呼', () => {
+    const a = herdNew(T0), b = herdNew(T0), folk: HerdFolk = {}; b.sheep = Object.fromEntries((KINDS as string[]).map((k, i) => [k, i + 1])); b.out = { t18: 2, z12: 1, panda: 1 }; herdMark(folk, '乙', b, T0); herdMark(folk, '甲', a, T0); const f = JSON.parse(JSON.stringify(folk['乙']));
+    expect(untally(f.s)).toEqual(b.sheep); expect((unpack(f.f) as string[]).sort()).toEqual(['panda', 't18', 't18', 'z12']); expect(JSON.stringify(f).length).toBeLessThan(700); expect(['panda', 't18', 'z12']).toContain(herdGreet(a, '甲', '乙', b, folk, T0).ball);
   });
   it('同事：看得到走到哪、每天打一次招呼，兩邊各有禮物', () => {
     const a = herdNew(T0), b = herdNew(T0), folk: HerdFolk = {}; herdMark(folk, '甲', a, T0); herdMark(folk, '乙', b, T0); expect(Object.keys(herdFolkFor(folk, '甲', []))).toEqual(['乙']); expect(herdFolkFor(folk, '甲', ['乙'])).toEqual({}); expect(folk['乙'].f).toHaveLength(5);

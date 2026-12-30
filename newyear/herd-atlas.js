@@ -1,8 +1,8 @@
 // 走春牧羊的大地圖：一次只看一種東西（景點、花田、大花、貨物、同事），可以拖、可以放大；擠在一起的先合成一個數字，點一下就放大散開。
 // 街道、公園、河直接照地圖資料畫，放大也清楚。只有要變的時候才重畫，不耗電。
-import * as M from './herd-map.js?v=30';
-import * as R from './herd-rules.js?v=30';
-import { field, st } from './herd-save.js?v=30';
+import * as M from './herd-map.js?v=31';
+import * as R from './herd-rules.js?v=31';
+import { field, st } from './herd-save.js?v=31';
 import { faceImg, paint } from './who.js?v=20';
 import { now } from './cloud.js?v=20';
 import { play } from './sound.js?v=19';
@@ -18,7 +18,7 @@ const LIST = {
   field() { return R.FIELDLIST.map(i => { const f = R.fieldInfo(i), q = field(i), need = R.fieldNeed(i), p = q[1] / need, gifts = R.fieldGifts(st.p, i, q).length, mine = st.p.plot?.[i]; return { id: 'f' + i, x: f.x, y: f.y, n: f.n, im: pic(q[2] ? 'd-lamb' : 'd-sign'), ring: q[2] ? 1 : p, hot: gifts > 0, top: gifts * 9 + (q[2] ? 3 : p * 4) + need / 8000, d: `${q[2] ? `盛開中，還剩 ${days(q[2] + R.FIELD.ms - now())}` : `花力 ${num(q[1])}/${num(need)}`}${gifts ? `・有 ${gifts} 份禮物可以收` : mine?.[0] === q[0] && mine[1] >= R.FIELD.help ? '・有幫忙' : ''}` }; }); },
   grand() { return hooks.grands().map(q => ({ id: 'g' + q.i, x: q.x, y: q.y, n: q.n, im: pic(q.on ? 'b-' + q.b : q.p / q.need >= .5 ? 'b-bud' : 'b-sprout'), ring: q.on ? 1 : q.p / q.need, hot: q.on && !q.got, ok: q.on && !!q.got, top: q.on ? q.got ? 2 : 9 : q.p / q.need, d: q.on ? `開著，${q.left}・${q.got ? '收過了' : '可以收禮物'}` : `花力 ${num(q.p)}/${num(q.need)}` })); },
   metro() { return [...R.STOPS.values()].map(q => ({ id: 'm' + q.i, x: q.x, y: q.y, n: q.n, im: pic(q.n === '台北車站' ? 'l-station' : 'l-mrt'), top: q.lines.length, d: q.lines.map(k => R.RAIL[k].n).join('、') + (q.by ? '・旁邊是' + q.by : '') })); },
-  cargo() { const m = hooks.me, r = 7000, f = R.flockOf(st.p); return R.cargos(m.x - r, m.y - r, m.x + r, m.y + r, R.slotAt(now()), st.p.took || [], R.haulLv(st.p)).map(b => { const g = R.CARGO[b.c], can = R.canCarry(f, b.c); return { id: 'c' + b.id, x: b.x, y: b.y, n: g.n, im: pic('c-' + b.c), dim: !can, top: (can ? 9 : 0) + g.need / 5, d: `${g.need} 份力氣${g.el ? `，${R.TYPES[g.el]}羊加倍` : ''}・${g.get}` }; }); },
+  cargo() { const m = hooks.me, r = 7000, f = R.flockOf(st.p); return R.cargos(m.x - r, m.y - r, m.x + r, m.y + r, R.slotAt(now()), st.p.took || [], R.haulLv(st.p)).map(b => { const g = R.CARGO[b.c], can = R.canCarry(f, b.c); return { id: 'c' + b.id, x: b.x, y: b.y, n: g.n, im: pic('c-' + b.c), dim: !can, top: (can ? 9 : 0) + g.need / 5, d: `送 ${g.get}・要 ${g.need} 份力氣${g.el ? `，${R.TYPES[g.el]}羊加倍` : ''}` }; }); },
   folk() { return hooks.dots().map(f => ({ id: 'p' + f.n, x: f.x, y: f.y, n: f.n, who: f.n, on: f.on, top: f.on ? 9 : 0, d: f.on ? '正在散步' : f.ago })); }
 };
 const EMPTY = { grand: '還沒有人開始種大花，帶羊在景點旁邊走就會累積花力', cargo: '附近沒有貨物，換個地方走走', folk: '還沒有同事來過', spot: '', field: '', metro: '' };
