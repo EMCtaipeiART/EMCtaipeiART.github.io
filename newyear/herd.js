@@ -1,8 +1,9 @@
 // 走春牧羊：手指帶路、羊群跟隨、走過開花、撿毛球。地圖在 herd-map.js、玩法規則在 herd-rules.js、存檔在 herd-save.js、介面在 herd-ui.js；這裡負責畫和走路。
-import * as M from './herd-map.js?v=3';
-import * as R from './herd-rules.js?v=3';
-import { st, openHerd, at as here, walk, act, sow as sowAt, tick, lands } from './herd-save.js?v=3';
-import * as UI from './herd-ui.js?v=3';
+import * as M from './herd-map.js?v=4';
+import * as R from './herd-rules.js?v=4';
+import { st, openHerd, at as here, walk, act, sow as sowAt, tick, lands } from './herd-save.js?v=4';
+import * as UI from './herd-ui.js?v=4';
+import * as F from './herd-folk.js?v=4';
 import { now } from './cloud.js?v=20';
 import { play, unlock } from './sound.js?v=19';
 import { image, whoAmI, atlasOf } from './who.js?v=19';
@@ -98,7 +99,7 @@ function update(dt) {
     s.vx += (ax - s.vx) * Math.min(1, dt * 7); s.vy += (ay - s.vy) * Math.min(1, dt * 7); const X = s.x + s.vx * dt, Y = s.y + s.vy * dt; if (!blocked(X, Y)) { s.x = X; s.y = Y; } else if (!blocked(X, s.y)) s.x = X; else if (!blocked(s.x, Y)) s.y = Y; else if (far > 260) { s.x = at[0]; s.y = at[1]; } if (far > 30) shove(s, 10);
     const w = Math.hypot(s.vx, s.vy); s.go = w > 22; if (s.go) { s.h += dt * (5 + w * .035); const ang = Math.abs(s.vy) / (Math.abs(s.vx) + .01), v = ang < 1.1 ? 's' : s.vy > 0 ? 'f' : 'b'; if (v !== s.v && t - (s.turn || 0) > .22) { s.v = v; s.turn = t; } if (Math.abs(s.vx) > 14) s.dir = s.vx > 0 ? 1 : -1; if (Math.random() < dt * 8) sow(s.x + (Math.random() - .5) * 70, s.y + (Math.random() - .5) * 40, s.b); } else if (t - (s.turn || 0) > 1.2 && s.v === 'b') { s.v = 'f'; s.turn = t; }
   });
-  for (const q of crews) crewStep(q, dt); crews = crews.filter(q => q.gone < 1);
+  F.step(dt, t, me); for (const q of crews) crewStep(q, dt); crews = crews.filter(q => q.gone < 1);
   gather(); here(me.x, me.y); tick(); if (st.moved) { [me.x, me.y] = st.moved; cam.x = me.x; cam.y = me.y; trail = []; st.moved = null; flock.length = 0; herdUp(); } if (st.msg) { UI.say(st.msg, 3200); st.msg = ''; UI.redraw(); }
   const lead = me.go ? .32 : 0; cam.x += (me.x + me.vx * lead - cam.x) * (1 - Math.exp(-dt * 4)); cam.y += (me.y + me.vy * lead - cam.y) * (1 - Math.exp(-dt * 4));
 }
@@ -123,7 +124,8 @@ function draw() {
     put(q.y + (up ? rows * 12 + 6 : -2), () => { c.save(); c.globalAlpha = fade; c.translate(q.x - X, q.y - Y - up * 40 - (a > 1.3 ? Math.abs(Math.sin(t * 13)) * 5 : 0)); c.rotate(a > 1.3 ? Math.sin(t * 6.5) * .05 : 0); if (!up) sh(0, -4, z * 1.15, z * .4); c.drawImage(mini('c-' + q.c, im, 92), -z / 2, -h, z, h); c.restore(); }); }
   const S = M.CELL * 6; for (let j = Math.floor(Y / S); j <= (Y + H + 170) / S; j++) for (let i = Math.floor((X - 90) / S); i <= (X + W + 90) / S; i++) for (const p of grove(i, j)) { if (p.x < X - 100 || p.x > X + W + 100 || p.y < Y - 20 || p.y > Y + H + 190) continue; put(p.y, () => { const im = ART['t-' + p.k], w = M.RADIUS[p.k] * p.z, h = w * im.height / im.width, x = p.x - X, y = p.y - Y; sh(x, y - 3, w * .78, w * .27); const hide = me.y < p.y && me.y > p.y - h * .85 && Math.abs(me.x - p.x) < w * .42; p.o = (p.o ?? 1) + ((hide ? .5 : 1) - (p.o ?? 1)) * .14; c.save(); c.globalAlpha = p.o; c.translate(x, y); const sway = p.k === 'rock' || p.k === 'tea' || p.k === 'sign' ? 0 : Math.sin(t * .9 + p.x) * .012; c.transform(p.flip ? -1 : 1, 0, sway, 1, 0, 0); c.drawImage(mini(p.k, im, M.RADIUS[p.k] * 1.15), -w / 2, -h + 4, w, h); c.restore(); if (p.k === 'cherry' && petals.length < 26 && Math.random() < .006) petals.push({ x: p.x + (Math.random() - .5) * w * .8, y: p.y - h * .6, a: Math.random() * 6, l: 0 }); }); }
   for (const p of M.places(X - 220, Y - 40, X + W + 220, Y + H + 420)) put(p.y - 8, () => { const im = ART[p.k], [n, w] = M.PLACES[p.k], h = w * im.height / im.width, x = p.x - X, y = p.y - Y; sh(x, y - 14, w * 1.02, w * .3); c.drawImage(mini(p.k, im, w), x - w / 2, y - h + 6, w, h); });
-  for (const s of flock) put(s.y, () => { const im = ART[s.b + s.v], w = 56 * s.z, h = w * im.height / im.width, x = s.x - X, y = s.y - Y, b = s.go ? Math.abs(Math.sin(s.h)) : 0, q = s.go ? Math.sin(s.h * 2) * .04 : Math.sin(t * 2 + s.h) * .018; sh(x, y - 2, w * (.92 - b * .16), w * .32); c.save(); c.translate(x, y - b * 8); c.rotate(s.go ? Math.sin(s.h) * .06 : 0); c.scale((s.v === 's' ? s.dir : 1) * (1 - q), 1 + q); c.drawImage(mini(s.b + s.v, im, 60), -w / 2, -h, w, h); c.restore(); });
+  const lamb = s => put(s.y, () => { const im = ART[s.b + s.v], w = 56 * s.z, h = w * im.height / im.width, x = s.x - X, y = s.y - Y, b = s.go ? Math.abs(Math.sin(s.h)) : 0, q = s.go ? Math.sin(s.h * 2) * .04 : Math.sin(t * 2 + s.h) * .018; sh(x, y - 2, w * (.92 - b * .16), w * .32); c.save(); c.translate(x, y - b * 8); c.rotate(s.go ? Math.sin(s.h) * .06 : 0); c.scale((s.v === 's' ? s.dir : 1) * (1 - q), 1 + q); c.drawImage(mini(s.b + s.v, im, 60), -w / 2, -h, w, h); c.restore(); });
+  for (const s of flock) lamb(s); F.draw(c, { put, sh, sheep: lamb }, X, Y, W, H, t);
   put(me.y, () => { const x = me.x - X, y = me.y - Y, b = me.go ? Math.abs(Math.sin(me.step * .052)) * 6 : 0, z = 104; sh(x, y - 2, 54, 20); if (!atlas) return; const n = atlas.n; c.save(); c.translate(x, y - b); c.rotate(me.go ? Math.sin(me.step * .052) * .035 : 0); c.drawImage(atlas.c, atlas.s * (me.f % n), 0, atlas.s, atlas.s, -z / 2, -z * atlas.foot, z, z); c.restore(); });
   list.sort((a, b) => a[0] - b[0]); let bent = false; for (const l of list) { if (l[2]) { bent = true; flower(l[2]); } else { if (bent) { plain(); bent = false; } l[1](); } } plain();
   flown = flown.filter(b => t - b.t < .7); for (const b of flown) { const q = (t - b.t) / .7, e = q * q, x = (b.x - X) * (1 - e) + (W - 40) * e, y = (b.y - Y - 30) * (1 - e) + 150 * e - Math.sin(q * 3.14) * 60, z = 50 * (1 - q * .4), im = ART['w-' + b.b]; c.drawImage(mini('w-' + b.b, im, 54), x - z / 2, y - z / 2, z, z * im.height / im.width); }
@@ -134,16 +136,16 @@ function draw() {
 }
 let last = 0, hud = 0; const mini2 = $('map').firstChild.getContext('2d');
 function panel() {
-  let n = M.ZONES[M.zoneOf(me.x, me.y)]; const p = M.places(me.x - 260, me.y - 160, me.x + 260, me.y + 60)[0]; if (p) n = M.PLACES[p.k][0]; if (n !== seen) $('zone').textContent = seen = n; lookWool(); UI.hud(); const h = UI.hint(), tip = $('tip'); if (h) tip.textContent = h; tip.style.opacity = h ? 1 : 0;
-  const z = 640 / M.SIZE, r = 26; mini2.imageSmoothingQuality = 'high'; mini2.drawImage(ART.island, me.x * z - r, me.y * z - r, r * 2, r * 2, 0, 0, 168, 168); mini2.fillStyle = '#fff'; mini2.beginPath(); mini2.arc(84, 84, 13, 0, TAU); mini2.fill(); mini2.fillStyle = '#e8372c'; mini2.beginPath(); mini2.arc(84, 84, 9, 0, TAU); mini2.fill();
+  let n = M.ZONES[M.zoneOf(me.x, me.y)]; const p = M.places(me.x - 260, me.y - 160, me.x + 260, me.y + 60)[0]; if (p) n = M.PLACES[p.k][0]; if (n !== seen) $('zone').textContent = seen = n; lookWool(); UI.meet(st.online ? F.scan(me, R.metOf(st.p, now())) : (F.scan(me, []), null)); UI.hud(); const h = UI.hint(), tip = $('tip'); if (h) tip.textContent = h; tip.style.opacity = h ? 1 : 0;
+  const z = 640 / M.SIZE, r = 26; mini2.imageSmoothingQuality = 'high'; mini2.drawImage(ART.island, me.x * z - r, me.y * z - r, r * 2, r * 2, 0, 0, 168, 168); for (const f of F.dots()) { const x = 84 + (f.x - me.x) * z * 84 / r, y = 84 + (f.y - me.y) * z * 84 / r; if (Math.hypot(x - 84, y - 84) > 80) continue; mini2.fillStyle = '#fff'; mini2.beginPath(); mini2.arc(x, y, 9, 0, TAU); mini2.fill(); mini2.fillStyle = f.on ? '#1c9a3f' : '#e09a1f'; mini2.beginPath(); mini2.arc(x, y, 6, 0, TAU); mini2.fill(); } mini2.fillStyle = '#fff'; mini2.beginPath(); mini2.arc(84, 84, 13, 0, TAU); mini2.fill(); mini2.fillStyle = '#e8372c'; mini2.beginPath(); mini2.arc(84, 84, 9, 0, TAU); mini2.fill();
 }
 function frame(now) { requestAnimationFrame(frame); if (($('big').classList.contains('on') || $('rules').classList.contains('on'))) { last = now; return; } const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; update(dt); work(3); draw(); if ((hud -= dt) < 0) { hud = .3; panel(); } }
-$('map').onclick = () => { const i = $('big').querySelector('i'); i.style.left = me.x / M.SIZE * 100 + '%'; i.style.top = me.y / M.SIZE * 100 + '%'; $('big').classList.add('on'); }; $('big').onclick = () => $('big').classList.remove('on');
+$('map').onclick = () => { const i = $('big').querySelector('i'); i.style.left = me.x / M.SIZE * 100 + '%'; i.style.top = me.y / M.SIZE * 100 + '%'; UI.people(F.dots(), M.SIZE, me); $('big').classList.add('on'); }; $('big').onclick = () => $('big').classList.remove('on');
 document.addEventListener('gesturestart', e => e.preventDefault());
 UI.rules();
 try {
-  await Promise.all(files.map(async f => { ART[f] = await image(`./art/herd/${f}.webp?v=3`); })); size(); const ok = await openHerd(me); if (!ok) { $('zone').textContent = '連不上雲端'; UI.say('連不上雲端，請稍後重新整理', 1e7); throw new Error('offline'); }
-  if (!Q.get('at') && M.open(st.p.x, st.p.y)) { cam.x = me.x = st.p.x; cam.y = me.y = st.p.y; } here(me.x, me.y); herdUp(); if (!st.online) $('guest').hidden = false; UI.start({ flock: herdUp, send: dispatch }); document.body.classList.add('ready'); UI.ready();
-  atlasOf(whoAmI()).then(im => { const h = im.height, n = Math.min(12, Math.round(im.width / h)), s = 240, e = canvas(s * n, s), q = e.getContext('2d', { willReadFrequently: true }); q.imageSmoothingQuality = 'high'; q.drawImage(im, 0, 0, h * n, h, 0, 0, s * n, s); const d = q.getImageData(0, 0, s, s).data; let foot = s - 1; for (; foot > s / 2; foot--) { let hit = 0; for (let x = 0; x < s; x++) if (d[(foot * s + x) * 4 + 3] > 60) hit++; if (hit > 3) break; } atlas = { c: e, n, s, foot: (foot + 1) / s }; }).catch(() => {});
+  await Promise.all(files.map(async f => { ART[f] = await image(`./art/herd/${f}.webp?v=4`); })); size(); const ok = await openHerd(me); if (!ok) { $('zone').textContent = '連不上雲端'; UI.say('連不上雲端，請稍後重新整理', 1e7); throw new Error('offline'); }
+  if (!Q.get('at') && M.open(st.p.x, st.p.y)) { cam.x = me.x = st.p.x; cam.y = me.y = st.p.y; } here(me.x, me.y); herdUp(); if (!st.online) $('guest').hidden = false; UI.start({ flock: herdUp, send: dispatch, cheer: n => F.cheer(n, t) }); document.body.classList.add('ready'); UI.ready();
+  atlasOf(whoAmI()).then(im => { atlas = F.prep(im); }).catch(() => {});
   window.emcPower?.rate(() => ($('big').classList.contains('on') || $('rules').classList.contains('on')) ? 30 : 60); requestAnimationFrame(frame); window.herd = { me, flock, M, tiles, makeTile, st, lands, R, act, wool: () => wool, loot: () => loot, crews: () => crews, set hold(p) { hold = p && { p, id: 0, t }; } };
 } catch (e) { if (e.message !== 'offline') $('zone').textContent = '圖片沒載到，請重新整理'; throw e; }

@@ -1,6 +1,6 @@
 // 走春牧羊的規則：撿毛球、種進花盆、走路讓牠長大、拔出小羊、羊走過開花。前台和 Worker（worker/src/newyear-herd.ts）共用。
 // 前台先照規則做給玩家看，每十幾秒把「做了哪些事」送到雲端再做一次，以雲端的結果為準。
-import { land, noise, open, places, rand, hash, zoneOf, MID, SHORE, START } from './herd-map.js?v=3';
+import { land, noise, open, places, rand, hash, zoneOf, MID, SHORE, START } from './herd-map.js?v=4';
 /** need：要走多遠才長大（40 ＝ 1 公尺）；bloom：走過開哪種花（art/herd/f?.webp） */
 export const BREEDS = {
   white: { n: '紅花白羊', need: 20000, bloom: -1, tip: '花色跟著地區變' }, plum: { n: '梅花羊', need: 30000, bloom: 7, tip: '走過開梅花' }, orange: { n: '金桔羊', need: 30000, bloom: 5, tip: '走過開萬壽菊' },
@@ -51,9 +51,12 @@ export const power = b => b === 'gold' || b === 'lion' ? 2 : 1, countOf = t => K
 export const tripMs = (b, team, first) => first ? FIRST_TRIP : Math.round((CARGO[b.c].min * 60 + Math.hypot(b.x - HOMEX, b.y - HOMEY) / 90) * 1000 * Math.max(.5, Math.min(1, CARGO[b.c].need / Math.max(1, powerOf(team)))));
 export const tripsOf = p => p.trips || [], back = (q, now) => now >= q.at + q.ms;
 export const awayOf = p => { const o = {}; for (const q of tripsOf(p)) for (const k in q.t) o[k] = (o[k] || 0) + q.t[k]; return o; };
-const dayOf = now => Math.floor((now + 8 * HOUR) / (24 * HOUR));
+export const dayOf = now => Math.floor((now + 8 * HOUR) / (24 * HOUR));
 /** 今天還能從走春牧羊領多少遊戲幣 */
 export const goldLeft = (p, now) => Math.max(0, GOLD_DAY - (p.gday === dayOf(now) ? p.gold || 0 : 0));
+
+/* ───── 同事：走近打招呼，每人每天一次；前幾次你拿到對方羊群的毛球，對方收到年糕 ───── */
+export const HAIL = 200, GREETS = 5, TREATS = 3, metOf = (p, now) => p.met?.d === dayOf(now) ? p.met.l : [];
 
 /* ───── 玩家 ───── */
 export const newHerd = now => ({ v: 1, seq: 0, at: now, x: Math.round(START.x), y: Math.round(START.y + 60), walk: 0, blooms: 0, pulled: 0, got: [], bag: { white: 1, plum: 1 }, pots: [null, null], sheep: { white: 3, plum: 1, orange: 1 }, out: null, seen: ['white', 'plum', 'orange'] });
@@ -79,6 +82,7 @@ export function act(p, a, now) {
   if (a.k === 'plant') { const i = Number(a.i), b = BREEDS[a.b] && a.b; if (!b || !(p.bag[b] > 0)) return { error: '籃子裡沒有這種毛球' }; if (!(i >= 0 && i < p.pots.length) || p.pots[i]) return { error: '這個花盆有東西了' }; p.bag[b]--; p.pots[i] = { b, w: 0, at: now, need: p.pulled + p.pots.filter(Boolean).length < 2 ? FIRST : BREEDS[b].need }; return { b }; }
   if (a.k === 'pull') { const i = Number(a.i), q = p.pots[i]; if (!q) return { error: '花盆是空的' }; if (!ripe(q, now)) return { error: '還沒長好' }; const fresh = !p.seen.includes(q.b); if (fresh) p.seen.push(q.b); p.sheep[q.b] = (p.sheep[q.b] || 0) + 1; if (p.out && flockOf(p).length < OUT) p.out[q.b] = (p.out[q.b] || 0) + 1; p.pots[i] = null; p.pulled++; const n = potsOf(p); const pot = n > p.pots.length; while (p.pots.length < n) p.pots.push(null); return { b: q.b, fresh, pot }; }
   if (a.k === 'feed') { const q = p.pots[Number(a.i)]; if (!(p.cake > 0)) return { error: '沒有年糕了' }; if (!q || ripe(q, now)) return { error: '這盆不用餵' }; p.cake--; q.w += FEED; return {}; }
+  if (a.k === 'read') { p.mail = (p.mail || []).slice(Math.max(0, Math.floor(Number(a.n)) || 0)); return {}; }
   if (a.k === 'send') {   // 派身邊的羊去搬，至少留一隻
     const [i, j, s] = String(a.id).split(',').map(Number), slot = slotAt(now); if (!(s === slot || (s === slot - 1 && now % SLOT < 300000))) return { error: '貨物換新一批了' };
     const b = cargo(i, j, s), took = p.took || [], trips = tripsOf(p); if (!b || took.includes(b.id)) return { error: '這個已經搬過了' }; if (trips.length >= TEAMS) return { error: `最多同時派 ${TEAMS} 隊，先收貨` };

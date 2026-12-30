@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { herdNew, herdRegions, herdSync, type HerdLand } from '../src/newyear-herd';
+import { herdFolkFor, herdGreet, herdMark, herdNew, herdRegions, herdSync, type HerdFolk, type HerdLand } from '../src/newyear-herd';
 import { START } from '../../newyear/herd-map.js';
 import { balls, cargo, FIRST_TRIP, YARD, indexOf, regionOf, slotAt, CELL } from '../../newyear/herd-rules.js';
 
@@ -26,5 +26,12 @@ describe('年貨大街：走春牧羊', () => {
     expect(herdSync(p, '甲', { seq: 1, walk: 0, x: p.x, y: p.y, acts: [{ k: 'send', id: far.id, t: { white: 3 } }] }, {}, T0 + 1000).error).toBe('貨物太遠了'); p.x = Math.round(b.x); p.y = Math.round(b.y);
     expect(herdSync(p, '甲', { seq: 2, walk: 0, x: p.x, y: p.y, acts: [{ k: 'send', id: b.id, t: { white: 3 } }, { k: 'claim', id: b.id }] }, {}, T0 + 2000)).toMatchObject({ error: '羊還在路上', gold: [] });
     const q = { seq: 3, walk: 0, x: p.x, y: p.y, acts: [{ k: 'claim', id: b.id }] }; expect(herdSync(p, '甲', q, {}, T0 + 3000 + FIRST_TRIP).gold).toEqual([[b.id, 30]]); expect(herdSync(p, '甲', q, {}, T0 + 4000 + FIRST_TRIP).gold).toEqual([]);
+  });
+  it('同事：看得到走到哪、每天打一次招呼，兩邊各有禮物', () => {
+    const a = herdNew(T0), b = herdNew(T0), folk: HerdFolk = {}; herdMark(folk, '甲', a, T0); herdMark(folk, '乙', b, T0); expect(Object.keys(herdFolkFor(folk, '甲', []))).toEqual(['乙']); expect(herdFolkFor(folk, '甲', ['乙'])).toEqual({}); expect(folk['乙'].f).toHaveLength(5);
+    const before = Object.values(a.bag).reduce((x, y) => x + y, 0); expect(herdGreet(a, '甲', '乙', b, folk, T0).ball).toBeTruthy(); expect(Object.values(a.bag).reduce((x, y) => x + y, 0)).toBe(before + 1); expect(b).toMatchObject({ cake: 1, mail: [{ n: '甲', cake: 1 }] });
+    expect(herdGreet(a, '甲', '乙', b, folk, T0).error).toBeTruthy(); expect(herdGreet(a, '甲', '乙', b, folk, T0 + 86400000).error).toBeUndefined(); expect(herdGreet(a, '甲', 'constructor', b, folk, T0).error).toBeTruthy(); expect(herdGreet(a, '甲', '甲', a, folk, T0).error).toBeTruthy();
+    folk['乙'].x += 9000; expect(herdGreet(a, '甲', '乙', b, folk, T0 + 2 * 86400000).error).toBe('走近一點再打招呼'); for (let n = 0; n < 6; n++) { const c = herdNew(T0); folk['乙'] = { ...folk['乙'], x: c.x }; herdGreet(c, '丙' + n, '乙', b, folk, T0 + 3 * 86400000); } expect(b.treat?.n).toBe(3); expect(b.mail).toHaveLength(8);
+    herdSync(b, '乙', { seq: 1, walk: 0, acts: [{ k: 'read', n: 7 }] }, {}, T0 + 1000); expect(b.mail).toHaveLength(1); herdMark(folk, '丁', herdNew(T0), T0 + 20 * 86400000); expect(Object.keys(folk)).toEqual(['丁']);
   });
 });
