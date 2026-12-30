@@ -1,6 +1,6 @@
 // 走春牧羊的同事：附近的同事和他們的羊群。正在玩的會走動，離線的留在最後的位置休息。位置每十幾秒更新一次，中間用走的補起來。
-import * as R from './herd-rules.js?v=7';
-import { folk } from './herd-save.js?v=7';
+import * as R from './herd-rules.js?v=8';
+import { folk } from './herd-save.js?v=8';
 import { now } from './cloud.js?v=20';
 import { atlasOf, walkOf } from './who.js?v=20';
 const LIVE = 60000, SEE = 1500, MOST = 6, LAMBS = 8, TAU = Math.PI * 2, crew = new Map(), looks = new Map();
@@ -49,4 +49,6 @@ export function draw(c, k, X, Y, W, H, t) {   // k：herd.js 給的工具 { put,
   }
 }
 /** 小地圖和全島圖上的點 */
-export const dots = () => [...folk].map(([n, f]) => ({ n, x: f.x, y: f.y, on: live(f), b: f.b || 0 }));
+export const dots = () => [...folk].map(([n, f]) => ({ ...f, n, on: live(f), b: f.b || 0, ago: live(f) ? '' : `${ago(now() - f.at)}來過` }));
+/** 地圖上這一點踩到哪位同事；疊在一起時選前面那位 */
+export const at = (x, y) => [...crew.values()].filter(a => Math.abs(x - a.x) < 34 && y < a.y + 10 && y > a.y - 130).sort((a, b) => b.y - a.y)[0] || null;

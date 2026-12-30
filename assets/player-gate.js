@@ -192,6 +192,8 @@
     paintPill();
   });
 
+  window.playerGate = { open: function () { choose(); } };
+
   // ---- 開場判斷 ----
   function start() {
     if (location.hash === BACK) { history.replaceState(null, '', location.pathname + location.search); if (signedIn()) { changed = true; afterSignIn(); return; } }
