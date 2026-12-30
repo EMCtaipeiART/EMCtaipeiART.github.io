@@ -1,10 +1,10 @@
 // 走春牧羊的規則：撿毛球、種進花盆、走路讓牠長大、拔出小羊、羊走過開花。前台和 Worker（worker/src/newyear-herd.ts）共用。
 // 前台先照規則做給玩家看，每十幾秒把「做了哪些事」送到雲端再做一次，以雲端的結果為準。
-import OLDPARKS from './herd-parks.js?v=29';
-import { FIELDS as NEWPARKS, land, noise, lawn, onTile, paved, place, places, rand, hash, parkAt, shore, zoneOf, MAP, START, street, toRoad } from './herd-map.js?v=29';
-export * from './herd-breeds.js?v=29';
-import * as World from './herd-map.js?v=29'; export { World };   // 規則實際用的那一份地圖：雲端、測試、工具要從這裡拿，網址不同會變成兩份
-import { BREEDS, draw, KINDS } from './herd-breeds.js?v=29';
+import OLDPARKS from './herd-parks.js?v=30';
+import { FIELDS as NEWPARKS, land, noise, lawn, onTile, paved, place, places, rand, hash, parkAt, shore, zoneOf, MAP, START, street, toRoad } from './herd-map.js?v=30';
+export * from './herd-breeds.js?v=30';
+import * as World from './herd-map.js?v=30'; export { World };   // 規則實際用的那一份地圖：雲端、測試、工具要從這裡拿，網址不同會變成兩份
+import { BREEDS, draw, KINDS } from './herd-breeds.js?v=30';
 const FIELDS = [...OLDPARKS, ...NEWPARKS];   // 公園花田：舊地圖的在前面，編號不變
 export const HOUR = 3600000, SLOT = 6 * HOUR, GRID = 820, OUT = 16, IDLE = 3600 / HOUR, SPEED = 172, FIRST = 4000, METRE = 40, REACH = 260;
 /** 羊越多花盆越多：[需要幾隻, 花盆數] */
@@ -290,6 +290,14 @@ export function pour(p, k, i, n, now) {
   const s = p.water.c[k] || '0'.repeat(64), h = i >> 2; p.water.c[k] = s.slice(0, h) + (parseInt(s[h], 16) | 1 << (i & 3)).toString(16) + s.slice(h + 1);
   n = Math.min(WATER, n); p.water.n += n; p.blooms += n; return n;
 }
+/** 花的時效：種下或澆水後開 7 天，一塊地一起算。l = { c 格 → 花, t 格 → 最後照顧的時間（小時） }；
+ *  這個規則上線前種的花沒有記時間，從上線那時算起（BLOOM_FROM，改了會讓舊花提早或延後謝） */
+export const BLOOM_LIFE = 7 * 24, WILT = 48, BLOOM_FROM = Math.floor(Date.UTC(2026, 11, 30, 15) / HOUR), hourOf = now => Math.floor(now / HOUR);
+export const bloomLeft = (l, i, h) => (l.t?.[i] ?? BLOOM_FROM) + BLOOM_LIFE - h;
+/** 照顧過這塊地：重新算 7 天。五小時內照顧過的不重記，少寫幾次雲端；回傳有沒有改 */
+export function refresh(l, i, now, sown) { const h = hourOf(now); if (!sown && l.t?.[i] > h - 5) return false; (l.t ||= {})[i] = h; return true; }
+/** 把謝掉的花清掉，回傳清了幾塊地 */
+export function fade(l, now) { const h = hourOf(now); let n = 0; for (const i in l.c) if (bloomLeft(l, i, h) <= 0) { delete l.c[i]; if (l.t) delete l.t[i]; n++; } return n; }
 export const bloomsIn = v => { let n = 0; for (const x of v || '') if (x !== '.') n++; return n; };
 export function sowInto(region, key, cells, max) {
   const [ri, rj] = key.split(',').map(Number); let n = 0;

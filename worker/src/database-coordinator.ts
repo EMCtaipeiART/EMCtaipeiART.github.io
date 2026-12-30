@@ -31,7 +31,7 @@ import { auditActor, diffAudit, maskRecipients, type AuditEntry } from './audit'
 import { POINT_PRICE, openNextRound, assertNotBlocked, getAuctionUser, grantItem, setAuctionUser, taipeiMonthKey, userLimit, saveAuctionImage, AUCTION_DEFAULTS, auctionGetItem, monthlyUsed, redeemNow, ensureAuctionV2, cancelAuction, cancelOrder, cleanAuctionInput, endAuctionNow, ensureAuctionTables, extendOrder, placeBid, publicItem, publicOrder, redeemOrder, resendOrderMail, sweepAuctions, type AuctionCtx, type AuctionItem, type AuctionOrder } from './auction';
 import { DUTY_ATTENDEES, DUTY_ERIC_EMAIL, DUTY_ROOM_EMAIL, dutyEventBody, dutyMeetings, dutyMonthKey, dutyOf, isDutyName, type DutyMeeting, type DutyOverrides } from './duty';
 import { RICH_OPS, richAct, richKey, richNew, richView, type RichDone, type RichState } from './newyear-rich';
-import { FIELD_KEY, FOLK_KEY, herdArea, herdBuy, herdCount, herdFolkFor, herdGreet, herdPost, herdKey, herdMark, herdNew, herdRegions, herdRide, herdSettle, herdSync, GRAND_KEY, ISLE_KEY, LAND_PREFIX, landKey, type Herd, type HerdFolk, type HerdGrand, type HerdIsle, type HerdLand } from './newyear-herd';
+import { FIELD_KEY, FOLK_KEY, herdArea, herdBuy, herdCount, herdFade, herdFolkFor, herdGreet, herdPost, herdKey, herdMark, herdNew, herdRegions, herdRide, herdSettle, herdSync, GRAND_KEY, ISLE_KEY, LAND_PREFIX, landKey, type Herd, type HerdFolk, type HerdGrand, type HerdIsle, type HerdLand } from './newyear-herd';
 import { goHome } from '../../newyear/herd-rules.js';
 import { syncGold, goldFor, goldResult, goldWalletKey, grantGold, readWallet, type GameGoldResult, type GameGoldWallet } from './game-gold';
 import { addMouseTossMatch, buyTossItem, equipTossItems, MOUSE_TOSS_KEY, mouseTossRows, readBag, tossBagKey, TOSS_LOAD_MAX, TOSS_PRICES, useTossItem, type MouseTossBoard, type TossBag } from './mouse-toss';
@@ -4205,8 +4205,8 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     const now = Date.now(), want = herdRegions(op === 'sync' ? [...Object.keys((body.sown as object) || {}), ...Object.keys((body.wet as object) || {})] : body.regions), to = op === 'greet' || op === 'post' ? text(payload.to).slice(0, 20) : '', keys = [FOLK_KEY, ISLE_KEY, GRAND_KEY, FIELD_KEY, ...want.map(landKey), ...(to && to !== holder ? [herdKey(to)] : [])];
     // 從這裡讀到寫回中間不能 await 別的東西，才不會蓋掉同一時間別人種的花
     const got = await this.ctx.storage.get<unknown>([...(holder ? [herdKey(holder), goldWalletKey(holder)] : []), ...keys]), lands: Record<string, HerdLand> = {}, folk = herdSettle((got.get(FOLK_KEY) as HerdFolk | undefined) || {}), isle = got.get(ISLE_KEY) as HerdIsle, grand = (got.get(GRAND_KEY) as HerdGrand | undefined) || {}, field = (got.get(FIELD_KEY) as HerdGrand | undefined) || {};
-    for (const r of want) { const l = got.get(landKey(r)) as HerdLand | undefined; if (l) lands[r] = l; }
-    if (op === 'land') return { ok: true, action, now, isle, grand, field, folk: herdFolkFor(folk, holder, hidden), land: Object.fromEntries(want.map(r => [r, lands[r]?.c || {}])) } as ApiResult;
+    for (const r of want) { const l = got.get(landKey(r)) as HerdLand | undefined; if (l) { herdFade(l, now); lands[r] = l; } }
+    if (op === 'land') return { ok: true, action, now, isle, grand, field, folk: herdFolkFor(folk, holder, hidden), land: Object.fromEntries(want.map(r => [r, lands[r]?.c || {}])), age: Object.fromEntries(want.map(r => [r, lands[r]?.t || {}])) } as ApiResult;
     const saved = got.get(herdKey(holder)) as Herd | undefined, herd = saved || herdNew(now);
     const purse = readWallet(got.get(goldWalletKey(holder)) as GameGoldWallet | undefined, now);
     if (op === 'shop') return { ok: true, action, me: holder, now, balance: purse.balance } as ApiResult;

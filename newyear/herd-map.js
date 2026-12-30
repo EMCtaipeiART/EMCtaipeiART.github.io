@@ -1,8 +1,8 @@
 // 走春牧羊的世界：縮小版台北（1 公尺＝11 單位），以復興北路 231 巷的辦公室為中心，往外到整個台北市區。
 // 中間 4.4 公里見方在 herd-taipei.js（tools/build-herd-taipei.mjs），外面的市區在 herd-city.js（外框、河、景點）和 city/ 裡一塊一塊的街道（tools/build-herd-city.mjs）；樹由座標算出來。
 // 每個人看到的要一模一樣（只用整數雜湊與加減乘除）。花和明信片紀錄靠座標與景點順序對應，正式開放後不要再重做地圖資料。
-import DATA from './herd-taipei.js?v=29';
-import CITY from './herd-city.js?v=29';
+import DATA from './herd-taipei.js?v=30';
+import CITY from './herd-city.js?v=30';
 export const SEED = 2027, MAP = 2, UNIT = 11;
 export const GROUND = ['grass', 'moss', 'path', 'water', 'sand'];
 export const hash = (x, y, k = 0) => { let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(k + SEED, 1274126177); h = Math.imul(h ^ h >>> 13, 1274126177); h = Math.imul(h ^ h >>> 16, 2246822519); return (h ^ h >>> 13) >>> 0; };

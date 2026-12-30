@@ -1,11 +1,11 @@
 // 走春牧羊的介面：花盆、籃子、羊圈、拔羊的演出。
-import * as R from './herd-rules.js?v=29';
-import { NEWS } from './herd-news.js?v=29';
+import * as R from './herd-rules.js?v=30';
+import { NEWS } from './herd-news.js?v=30';
 import { faceImg, GHOST, paint } from './who.js?v=20';
-import { act, greet, isle, post, purse, shop, st } from './herd-save.js?v=29';
-import { portrait, worn } from './herd-wear.js?v=29';
+import { act, greet, isle, post, purse, shop, st } from './herd-save.js?v=30';
+import { portrait, worn } from './herd-wear.js?v=30';
 import { now } from './cloud.js?v=20';
-import * as FOOT from './herd-walk.js?v=29';
+import * as FOOT from './herd-walk.js?v=30';
 import { play, unlock } from './sound.js?v=19';
 const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=12`, m = w => Math.ceil(w / R.METRE).toLocaleString();
 let view = null, wish = 0, whom = '', toss = '', inn = null, pal = null, asked = false, here = null, team = {}, open = '', slot = 0, was = '', hooks = {}, toastT = 0;
@@ -346,6 +346,7 @@ export function rules(ready, then) {
     ...(FOOT.can() ? [[ring(['whites']), '散步模式', `按右邊的腳印，拿著手機在路上走，人物會往同一個方向跟著走。真的走 1 公尺，遊戲裡走 ${FOOT.GAIN} 公尺。每天走到 ${R.GOALS.map(g => len(g.m)).join('、')}都有獎勵。遊戲要開著才會算，搭車不算。`]] : []),
     [ring(['f7', 'f5', 'f4']), '走過開花', '走過的路，兩旁草地會開花；走進公園，走到哪就開到哪，適合種一大片花田。每種羊開的花不同，花會留著，全公司都看得到。'],
     [ring(['f2', 'f6', 'f3']), '澆花', `走過已經開好的花會幫忙澆花，那一小塊地有幾朵就加幾朵到你的花數，一塊最多 ${R.WATER} 朵。同一塊地每天算一次，隔天可以再澆，所以花開滿的地方也不會白走。`],
+    [ring(['f8', 'f1', 'f11']), '花開 7 天', `花種下後開 ${R.BLOOM_LIFE / 24} 天，時間到就謝了，空出來的地可以再種。有人走過澆水，那一小塊地就重新算 ${R.BLOOM_LIFE / 24} 天。剩不到 ${R.WILT / 24} 天的花會變枯黃，走過去就能救回來。謝掉的花不會扣你的花數，也不會扣全公司的總數。`],
     [ring(['d-sign', 'd-lamb']), '公園花田', `每座公園都是一塊花田。在公園裡種花、走過花叢都算花力，大家一起算，進度到 ${R.FIELD.steps.map(q => q.at * 100 + '%').join('、')} 各有一份禮物，出過 ${R.FIELD.help} 點花力的人走進公園就能收。種滿會盛開 ${R.FIELD.ms / 864e5} 天，送${R.FIELD.steps[2].get}，謝了再種下一輪。每天最多收 ${R.FIELD.day} 份。`],
     [ring(['b-plum', 'b-snow', 'b-orange']), '景點大花', `每個景點旁邊都有一株大花。大家帶羊在景點旁邊走，兩旁每開一格花就加 1 點花力，開滿的地方再走也算，一般景點 ${num(R.GRAND.need)} 點、小巨蛋這類大景點 ${num(R.GRAND.big)} 點就會開。大花開一天，走到的人都能收一顆毛球，出過 ${R.GRAND.help} 點花力的人多拿年糕 ${R.GRAND.cake} 份。每天最多收 ${R.GRAND.day} 朵，什麼顏色的大花送同一家的羊，大景點有機會開出稀有的毛球。`],
     [ring(['cloud0']), '開放新區', `外圈有霧。全公司種的花加起來夠多，霧就散開一圈，最先要 ${R.AREAS[1].at.toLocaleString()} 朵，一共 ${R.AREAS.length} 區。每開一區，大家都能領年糕 ${R.AREA_GIFT} 份。點左上角的花可以看進度和開著的大花。`],
