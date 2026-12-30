@@ -1,11 +1,11 @@
 // 走春牧羊的介面：花盆、籃子、羊圈、拔羊的演出。
-import * as R from './herd-rules.js?v=15';
+import * as R from './herd-rules.js?v=16';
 import { faceImg, GHOST, paint } from './who.js?v=20';
-import { act, greet, isle, post, st } from './herd-save.js?v=15';
+import { act, greet, isle, post, st } from './herd-save.js?v=16';
 import { now } from './cloud.js?v=20';
-import * as FOOT from './herd-walk.js?v=15';
+import * as FOOT from './herd-walk.js?v=16';
 import { play, unlock } from './sound.js?v=19';
-const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=8`, m = w => Math.ceil(w / R.METRE).toLocaleString();
+const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=9`, m = w => Math.ceil(w / R.METRE).toLocaleString();
 let view = null, wish = 0, whom = '', toss = '', inn = null, pal = null, asked = false, here = null, team = {}, open = '', slot = 0, was = '', hooks = {}, toastT = 0;
 export function say(t, ms = 2200) { const e = $('say'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), ms); }
 const num = v => Math.round(v).toLocaleString();
@@ -31,7 +31,7 @@ function grandList() {
 }
 /** 台北全圖上標出已開放區域的景點，今天拿過的打勾 */
 export function spots(l, more) { const got = R.spotsOf(st.p, now()); $('spots').innerHTML = l.map(q => `<span class="${q.b ? 'bl' : got.includes(`${q.i},${q.j}`) ? 'ok' : ''}" style="${q.b ? `background-image:url(${pic('b-' + q.b)});` : ''}left:${q.x * 100}%;top:${q.y * 100}%"></span>`).join(''); $('spotnote').innerHTML = `<i></i>景點<i class="ok"></i>今天拿過了${l.some(q => q.b) ? `<img src="${pic('b-plum')}" alt="">大花開了` : ''}<b>明信片 ${got.length}/${R.CARD_DAY}</b>`; $('zoom').hidden = !more; $('zoom').textContent = more; }
-const md = d => { const q = new Date(d * 86400000); return `${q.getUTCMonth() + 1}.${q.getUTCDate()}`; }, art = c => `art/herd/p-${c}.webp?v=8`;
+const md = d => { const q = new Date(d * 86400000); return `${q.getUTCMonth() + 1}.${q.getUTCDate()}`; }, art = c => `art/herd/p-${c}.webp?v=9`;
 /** 一張明信片：q = { c 哪一張, d 哪天, n 誰寄的, w 哪句祝福 } */
 const postcard = q => `<div class="pc"><div><img src="${art(q.c)}" alt="${R.CARDS[q.c].join('，')}"><i class="mark">走春<b>${md(q.d)}</b></i></div><p><b>${R.CARDS[q.c][1]}</b><small>${R.CARDS[q.c][0]}</small></p>${q.n ? `<p class="wish">${R.WISHES[q.w] || ''}<small>${safe(q.n)} 寄來的</small></p>` : ''}</div>`;
 function show(top, q, foot, ms) { const e = $('pull'); e.innerHTML = `<h2 class="top">${top}</h2>${postcard(q)}${foot ? `<p>${foot}</p>` : ''}`; e.className = 'on card'; const end = () => { clearTimeout(t); e.className = ''; e.onclick = null; }, t = setTimeout(end, ms); setTimeout(() => { if (e.className) e.onclick = end; }, 900); }
@@ -209,10 +209,10 @@ const ring = l => l.map(k => `<img src="${pic(k)}" alt="">`).join('');
 /** 開頭與「？」的遊戲規則；數字直接讀規則檔，改數值不用改這裡 */
 export function rules(ready, then) {
   const e = $('rules'), B = R.BREEDS, needs = R.KINDS.map(k => B[k].need), rows = [
-    [ring(['whitef', 'plumf', 'orangef']), '帶羊散步', '手指按住畫面，往想去的方向拖，羊群就會跟著走。點一下是走到那裡，電腦可以按 WASD 或方向鍵，放開就停。'],
+    [ring(['whitef', 'plumf', 'orangef']), '帶羊散步', '人物只走在路上。手指按住畫面往想去的方向拖，會順著路走，羊群跟在後面；點一下是走到那裡。電腦可以按 WASD 或方向鍵，放開就停。'],
     ...(FOOT.can() ? [[ring(['whites']), '散步模式', `按右邊的腳印，拿著手機在路上走，人物會往同一個方向跟著走。真的走 1 公尺，遊戲裡走 ${FOOT.GAIN} 公尺。每天走到 ${R.GOALS.map(g => len(g.m)).join('、')}都有獎勵。遊戲要開著才會算，搭車不算。`]] : []),
-    [ring(['f7', 'f5', 'f4']), '走過開花', '你和羊走過的地方都會開花，走在馬路、巷子裡也一樣，每種羊開的花不同。花會留在街上，全公司都看得到。'],
-    [ring(['b-plum', 'b-snow', 'b-orange']), '景點大花', `每個景點旁邊都有一株大花。大家帶羊在景點旁邊走，每踩過一格花就加 1 點花力，一般景點 ${num(R.GRAND.need)} 點、小巨蛋這類大景點 ${num(R.GRAND.big)} 點就會開。大花開一天，走到的人都能收一顆毛球，出過 ${R.GRAND.help} 點花力的人多拿年糕 ${R.GRAND.cake} 份。每天最多收 ${R.GRAND.day} 朵，大景點有機會開出財神羊或舞獅羊的毛球。`],
+    [ring(['f7', 'f5', 'f4']), '走過開花', '走過的路，兩旁草地會開花，從路邊往裡面長；來回多走幾趟，花田就越來越寬。每種羊開的花不同，花會留著，全公司都看得到。'],
+    [ring(['b-plum', 'b-snow', 'b-orange']), '景點大花', `每個景點旁邊都有一株大花。大家帶羊在景點旁邊走，兩旁每開一格花就加 1 點花力，開滿的地方再走也算，一般景點 ${num(R.GRAND.need)} 點、小巨蛋這類大景點 ${num(R.GRAND.big)} 點就會開。大花開一天，走到的人都能收一顆毛球，出過 ${R.GRAND.help} 點花力的人多拿年糕 ${R.GRAND.cake} 份。每天最多收 ${R.GRAND.day} 朵，大景點有機會開出財神羊或舞獅羊的毛球。`],
     [ring(['cloud0']), '開放新區', `外圈有霧。全公司種的花加起來夠多，霧就散開一圈，最先要 ${R.AREAS[1].at.toLocaleString()} 朵，一共 ${R.AREAS.length} 區。每開一區，大家都能領年糕 ${R.AREA_GIFT} 份。點左上角的花可以看進度和開著的大花。`],
     [ring(['w-white', 'w-plum', 'w-gold']), '撿毛球', `跟著箭頭找毛球，走近就會撿起來。籃子最多放 ${R.BAG} 顆，不要的可以點籃子丟掉。毛球每 ${R.SLOT / R.HOUR} 小時換一批。`],
     [ring(['pot0', 'pot1', 'pot2']), '種進花盆', `點花盆選一顆種下，走路就會長大。前兩盆只要 ${m(R.FIRST)} 公尺，之後依品種要 ${m(Math.min(...needs))}～${m(Math.max(...needs))} 公尺。關掉遊戲每小時也會長 ${m(R.IDLE * R.HOUR)} 公尺。`],

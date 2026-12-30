@@ -36,6 +36,14 @@ for (const a of roads) for (const b of roads) if (a !== b && a.n.replace(/[一�
 // 斷掉的路口接起來
 for (const r of roads) for (const e of [0, 1]) { const q = e ? r.p.at(-1) : r.p[0]; if (!inBox(q, -40)) continue; let best = null; for (const o of roads) { if (o === r) continue; const c = near(q[0], q[1], o.p); if (!best || c.d - o.h < best.g) best = { ...c, g: c.d - o.h }; } if (best && best.g > -10 && best.d < 760) { if (e) r.p.push([best.x, best.y]); else r.p.unshift([best.x, best.y]); } }
 for (let n = 0; n < 3; n++) for (let i = roads.length; i--;) { const r = roads[i]; if (r.h > LANE || r.n === HOMELANE) continue; const loose = [r.p[0], r.p.at(-1)].filter(q => inBox(q, -40) && !roads.some(o => o !== r && near(q[0], q[1], o.p).d < o.h + 20)).length; if (loose === 2 || loose && len(r.p) < 1100) roads.splice(i, 1); }
+// 人物只能走在路上，所以每條路都要連得到辦公室：連不到的接到最近的路，太遠就不畫
+const reach = r => r.bb ||= [Math.min(...r.p.map(q => q[0])) - 120, Math.min(...r.p.map(q => q[1])) - 120, Math.max(...r.p.map(q => q[0])) + 120, Math.max(...r.p.map(q => q[1])) + 120], apart = (a, b) => { const u = reach(a), v = reach(b); return u[0] > v[2] || v[0] > u[2] || u[1] > v[3] || v[1] > u[3]; };
+const joined = (a, b) => !apart(a, b) && (even(a.p).some(q => near(q[0], q[1], b.p).d < a.h + b.h - 26) || even(b.p).some(q => near(q[0], q[1], a.p).d < a.h + b.h - 26));
+for (let n = 0; n < 60; n++) {
+  const on = new Set(roads.filter(r => r.n === HOMELANE).slice(0, 1)), todo = [...on]; while (todo.length) { const a = todo.pop(); for (const b of roads) if (!on.has(b) && joined(a, b)) { on.add(b); todo.push(b); } }
+  const off = roads.filter(r => !on.has(r)); if (!off.length) break; let best = null; for (const r of off) for (const e of [0, 1]) { const q = e ? r.p.at(-1) : r.p[0]; for (const o of on) { const c = near(q[0], q[1], o.p); if (!best || c.d < best.d) best = { ...c, r, e }; } }
+  if (best.d < 1500) { best.r.bb = null; if (best.e) best.r.p.push([best.x, best.y]); else best.r.p.unshift([best.x, best.y]); } else for (const r of off) roads.splice(roads.indexOf(r), 1);
+}
 roads.push({ h: 210, n: '松山機場跑道', p: [at(-640, 1385), at(1900, 1330)] });
 const waters = F.filter(f => f.type === 'water' && f.path.length > 1).map(f => { const p = f.path.map(xy), shut = f.path.length > 3 && f.path[0] + '' === f.path.at(-1) + ''; if (!shut) { if (!['基隆河', ''].includes(f.name)) return null; return { h: f.name ? 620 : 62, p: thin(p, 20) }; } return { h: 0, p: ring(p, 10) }; }).filter(w => w && w.p.some(q => inBox(q, 900)) && (w.h || area(w.p) > 90000));
 const parks = F.filter(f => f.type === 'park' && f.path.length > 3 && !/球場|練習場|游泳/.test(f.name || '')).map(f => ({ n: f.name || '', p: ring(f.path.map(xy), 14) })).filter(w => w.p.length > 2 && w.p.some(q => inBox(q)) && area(w.p) > 160000);
@@ -48,7 +56,9 @@ const nearR = grid(roads), nearW = grid(waters), nearP = grid(parks);
 const road = (x, y) => { let m = 500; for (const r of nearR(x, y)) m = Math.min(m, segGap(x, y, r.p) - r.h); return m; }, wet = (x, y) => { let m = 500; for (const w of nearW(x, y)) m = Math.min(m, w.h ? segGap(x, y, w.p) - w.h : (inside(x, y, w.p) ? -1 : 1) * segGap(x, y, w.p, 1)); return m; }, park = (x, y) => nearP(x, y).find(p => inside(x, y, p.p));
 /* 擺景點：正面朝南，不壓路、不擋到北邊的路、彼此不重疊 */
 const put = [], cell = new Map(), ck = (x, y) => Math.floor(x / 600) + ',' + Math.floor(y / 600), clash = (x, y, w, h, k) => { const i = Math.floor(x / 600), j = Math.floor(y / 600); for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) for (const o of cell.get(i + a + ',' + (j + b)) || []) if (Math.abs(o.x - x) < (o.w + w) / 2 * 1.02 && y - h * (o.k ? 1 : .8) < o.y + (o.k ? 175 : 34) && o.y - o.h * .8 < y + (k ? 175 : 34)) return true; return false; };
-const fits = (x, y, w, h, s = 0, k = '') => { if (!inBox([x, y], -120)) return false; for (const u of [-.46, -.23, 0, .23, .46]) { if (road(x + w * u, y + 6) < 4 || road(x + w * u, y - 30) < 4 || road(x + w * u, y - h * .4) < 4 || road(x + w * u, y - h * .7) < 0 || road(x + w * u, y - h - 8) < -12 - s || wet(x + w * u, y) < 40 || wet(x + w * u, y - 110) < 40) return false; } return !clash(x, y, w, h, k); };
+/** 門口（建築前面一點）離走得到的路多遠 */
+let porch = 70; const door = (x, y) => { let m = 500; for (const r of nearR(x, y)) if (r.h < 200) m = Math.min(m, segGap(x, y + 50, r.p) - r.h); return m; };
+const fits = (x, y, w, h, s = 0, k = '') => { if (!inBox([x, y], -120)) return false; for (const u of [-.46, -.23, 0, .23, .46]) { if (road(x + w * u, y + 6) < 4 || road(x + w * u, y - 30) < 4 || road(x + w * u, y - h * .4) < 4 || road(x + w * u, y - h * .7) < 0 || road(x + w * u, y - h - 8) < -12 - s || wet(x + w * u, y) < 40 || wet(x + w * u, y - 110) < 40) return false; } return door(x, y) < porch && !clash(x, y, w, h, k); };
 const add = o => { put.push(o); const k = ck(o.x, o.y); if (!cell.has(k)) cell.set(k, []); cell.get(k).push(o); return o; };
 const seek = (x, y, w, h, far, s, k) => { for (let r = 0; r <= far; r += 45) for (let a = 0; a < (r ? 16 : 1); a++) { const X = Math.round(x + Math.cos(a * .3927) * r), Y = Math.round(y + Math.sin(a * .3927) * r); if (fits(X, Y, w, h, s, k)) return [X, Y]; } return null; };
 /* 景點 */
@@ -57,7 +67,7 @@ const spot = (k, n, x, y, far = 700) => { const [w, h] = SIZE[k], q = seek(x, y,
 // 起點：辦公室門口的巷子
 const lane = roads.filter(r => r.n === '復興北路231巷'); let start = null, best = 1e9; for (const r of lane) for (let i = 1; i < r.p.length; i++) for (let t = 0; t <= 1; t += .02) { const x = r.p[i - 1][0] + (r.p[i][0] - r.p[i - 1][0]) * t, y = r.p[i - 1][1] + (r.p[i][1] - r.p[i - 1][1]) * t, d = Math.hypot(x - OX, y - OY); if (d < best) { best = d; start = [Math.round(x), Math.round(y)]; } }
 // 景點的順序和名字固定（明信片、大花的紀錄靠它），清單在 tools/herd-places.json；壓到路的往旁邊挪
-for (const [k, n, x, y] of JSON.parse(fs.readFileSync(new URL('./herd-places.json', import.meta.url)))) if (!spot(k, n, x, y, 1600)) throw new Error('放不下 ' + n);
+for (const [k, n, x, y] of JSON.parse(fs.readFileSync(new URL('./herd-places.json', import.meta.url)))) { porch = 70; if (spot(k, n, x, y, 1500)) continue; porch = 150; if (!spot(k, n, x, y, 5000)) throw new Error('放不下 ' + n); }
 /* 路名：畫在路面上，同名的隔遠一點 */
 const signs = [], by = new Map(); for (const r of roads.filter(r => r.n && r.h).sort((a, b) => b.h - a.h)) for (let i = 1; i < r.p.length; i++) { const a = r.p[i - 1], b = r.p[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < r.n.length * 24 + 40) continue; const x = Math.round((a[0] + b[0]) / 2), y = Math.round((a[1] + b[1]) / 2); if (!inBox([x, y]) || (by.get(r.n) || []).some(q => Math.hypot(q[0] - x, q[1] - y) < (r.h > 60 ? 1700 : 1500)) || signs.some(q => Math.abs(q[1] - x) < 260 && Math.abs(q[2] - y) < 200)) continue; let ang = Math.atan2(b[1] - a[1], b[0] - a[0]); if (ang > Math.PI / 2) ang -= Math.PI; if (ang <= -Math.PI / 2) ang += Math.PI; signs.push([nameOf(r.n), x, y, Math.round(ang * 100) + 200]); by.set(r.n, [...(by.get(r.n) || []), [x, y]]); }
 /* 壓縮：差值、之字形、可見字元 */

@@ -1,13 +1,13 @@
 // 走春牧羊的規則：撿毛球、種進花盆、走路讓牠長大、拔出小羊、羊走過開花。前台和 Worker（worker/src/newyear-herd.ts）共用。
 // 前台先照規則做給玩家看，每十幾秒把「做了哪些事」送到雲端再做一次，以雲端的結果為準。
-import { edge, land, noise, open, place, places, rand, hash, zoneOf, MAP, MID, SHORE, START } from './herd-map.js?v=15';
+import { edge, land, noise, place, places, rand, hash, zoneOf, MAP, MID, SHORE, START, street, toRoad } from './herd-map.js?v=16';
 /** need：要走多遠才長大（40 ＝ 1 公尺）；bloom：走過開哪種花（art/herd/f?.webp） */
 export const BREEDS = {
   white: { n: '紅花白羊', need: 20000, bloom: -1, tip: '花色跟著地區變' }, plum: { n: '梅花羊', need: 30000, bloom: 7, tip: '走過開梅花' }, orange: { n: '金桔羊', need: 30000, bloom: 5, tip: '走過開萬壽菊' },
   bamboo: { n: '竹葉羊', need: 36000, bloom: 6, tip: '走過開勿忘草' }, snow: { n: '雪花羊', need: 36000, bloom: 8, tip: '走過開水仙' }, sea: { n: '貝殼羊', need: 36000, bloom: 4, tip: '走過開紫羅蘭' },
   gold: { n: '財神羊', need: 60000, bloom: 1, tip: '走過開小黃菊' }, lion: { n: '舞獅羊', need: 60000, bloom: 9, tip: '走過開牡丹' }
 };
-export const KINDS = Object.keys(BREEDS), FOUND = { white: '到處都有', plum: '街道和巷子', orange: '街道和巷子', bamboo: '公園裡', snow: '大馬路旁', sea: '河邊和水池邊', gold: '很少見，到處碰運氣', lion: '景點附近偶爾出現' };
+export const KINDS = Object.keys(BREEDS), FOUND = { white: '到處都有', plum: '街道和巷子', orange: '街道和巷子', bamboo: '公園旁的路', snow: '大馬路旁', sea: '水邊最多，路上偶爾有', gold: '很少見，到處碰運氣', lion: '景點附近偶爾出現' };
 export const HOUR = 3600000, SLOT = 6 * HOUR, GRID = 820, BAG = 10, OUT = 16, IDLE = 3600 / HOUR, SPEED = 172, FIRST = 4000, METRE = 40, REACH = 260;
 /** 羊越多花盆越多：[需要幾隻, 花盆數] */
 export const POTS = [[0, 2], [12, 3], [30, 4]];
@@ -19,10 +19,10 @@ const known = new Map(), covered = (x, y) => places(x - 270, y - 60, x + 270, y 
 /** 這一格這一批的毛球；算過就記住 */
 export function ball(i, j, slot) { const k = `${i},${j},${slot}`; if (!known.has(k)) { if (known.size > 4000) known.clear(); known.set(k, findBall(i, j, slot)); } return known.get(k); }
 function findBall(i, j, slot) {
-  if (rand(i, j, 500 + slot % 9973 * 7) > .7) return null; const k = 501 + slot % 9973 * 7; let x = 0, y = 0, q0 = 0;
-  for (; q0 < 8; q0++) { x = (i + .1 + rand(i, j, k + q0 * 20) * .8) * GRID; y = (j + .1 + rand(i, j, k + 1 + q0 * 20) * .8) * GRID; if (open(x, y) && !covered(x, y)) break; } if (q0 > 7) return null;   // 別藏在景點後面
-  const z = zoneOf(x, y), q = rand(i, j, k + 2), near = places(x - 700, y - 700, x + 700, y + 700).length; let b = 'white';
-  if (q < .05) b = 'gold'; else if (near && q < .16) b = 'lion'; else if (q > .4) b = z === 'bamboo' ? 'bamboo' : z === 'main' ? 'snow' : z === 'beach' ? 'sea' : hash(i, j, k + 3) % 2 ? 'plum' : 'orange';
+  if (rand(i, j, 500 + slot % 9973 * 7) > .92) return null; const k = 501 + slot % 9973 * 7; let x = 0, y = 0, q0 = 0, z = '';
+  for (; q0 < 8; q0++) { x = (i + .1 + rand(i, j, k + q0 * 20) * .8) * GRID; y = (j + .1 + rand(i, j, k + 1 + q0 * 20) * .8) * GRID; const z0 = zoneOf(x, y), o = toRoad(x, y, 700); if (!o) continue; const u = (rand(i, j, k + 3 + q0 * 20) - .5) * o.h * 1.1; x = o.X - o.ty * u; y = o.Y + o.tx * u; if (Math.floor(x / GRID) === i && Math.floor(y / GRID) === j && street(x, y) && !covered(x, y)) { z = [z0, ...[1, -1].map(g => zoneOf(o.X - o.ty * (o.h + 110) * g, o.Y + o.tx * (o.h + 110) * g))].find(v => v === 'beach' || v === 'bamboo') || ([1, -1].some(g => zoneOf(o.X - o.ty * (o.h + 420) * g, o.Y + o.tx * (o.h + 420) * g) === 'beach') ? 'beach' : z0); break; } } if (q0 > 7) return null;   // 都在路面上，種類看旁邊是什麼地方；別藏在景點後面
+  const q = rand(i, j, k + 2), near = places(x - 700, y - 700, x + 700, y + 700).length; let b = 'white';
+  if (q < .05) b = 'gold'; else if (near && q < .16) b = 'lion'; else if (q > .16 && q < .2) b = 'sea'; else if (q > .4) b = z === 'bamboo' ? 'bamboo' : z === 'main' ? 'snow' : z === 'beach' ? 'sea' : hash(i, j, k + 3) % 2 ? 'plum' : 'orange';
   return { id: `${i},${j},${slot}`, b, x, y };
 }
 export function balls(x0, y0, x1, y1, slot, got) { const out = []; for (let j = Math.floor(y0 / GRID); j <= y1 / GRID; j++) for (let i = Math.floor(x0 / GRID); i <= x1 / GRID; i++) { const b = ball(i, j, slot); if (b && !got.includes(b.id) && b.x > x0 && b.x < x1 && b.y > y0 && b.y < y1) out.push(b); } return out; }
@@ -39,7 +39,7 @@ export function cargo(i, j, slot) { const k = `${i},${j},${slot}`; if (!heaps.ha
 function findCargo(i, j, slot) {
   const k = 701 + slot % 9973 * 11, home = i === Math.floor(START.x / YARD) && j === Math.floor(START.y / YARD); if (!home && rand(i, j, k) > .74) return null;
   for (let q = 0; q < (home ? 40 : 9); q++) {
-    const x = (i + .1 + rand(i, j, k + 1 + q * 3) * .8) * YARD, y = (j + .1 + rand(i, j, k + 2 + q * 3) * .8) * YARD; if (!open(x, y) || !soil(x, y) || covered(x, y)) continue;
+    let x = (i + .1 + rand(i, j, k + 1 + q * 3) * .8) * YARD, y = (j + .1 + rand(i, j, k + 2 + q * 3) * .8) * YARD; const o = toRoad(x, y, 900); if (!o) continue; const g = rand(i, j, k + 4) < .5 ? 1 : -1; x = o.X - o.ty * (o.h + 34) * g; y = o.Y + o.tx * (o.h + 34) * g; if (Math.floor(x / YARD) !== i || Math.floor(y / YARD) !== j || !soil(x, y) || toRoad(x, y).d < 34 || street(x, y) || covered(x, y)) continue;   // 放在路邊的草地上
     const r = rand(i, j, k + 3); return { id: `${i},${j},${slot}`, c: home || r < .42 ? 'red' : r < .67 ? 'cake' : r < .87 ? 'goods' : 'tang', x, y };
   }
   return null;

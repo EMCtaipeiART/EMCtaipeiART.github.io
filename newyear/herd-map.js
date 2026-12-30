@@ -1,7 +1,7 @@
 // 走春牧羊的世界：縮小版台北（1 公尺＝11 單位），以復興北路 231 巷的辦公室為中心。
 // 街道、公園、河、景點在 herd-taipei.js（tools/build-herd-taipei.mjs 從午餐地圖的 OpenStreetMap 資料產生）；樹由座標算出來。
 // 每個人看到的要一模一樣（只用整數雜湊與加減乘除）。花和明信片紀錄靠座標與景點順序對應，正式開放後不要再重做地圖資料。
-import DATA from './herd-taipei.js?v=15';
+import DATA from './herd-taipei.js?v=16';
 export const SEED = 2027, MAP = 2, SIZE = 60000, MID = SIZE / 2, SHORE = 27000, UNIT = 11;
 export const GROUND = ['grass', 'moss', 'path', 'water', 'sand'];
 export const hash = (x, y, k = 0) => { let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(k + SEED, 1274126177); h = Math.imul(h ^ h >>> 13, 1274126177); h = Math.imul(h ^ h >>> 16, 2246822519); return (h ^ h >>> 13) >>> 0; };
@@ -49,6 +49,33 @@ export const zoneOf = (x, y) => { const l = land(x, y); return l.river > 0 ? 'se
 /** 能不能走：水裡不行，除非在路上（有橋） */
 export function open(x, y) { const l = land(x, y); if (l.sea > -30) return false; return l.river < -4 || roadGap(x, y, roads(x, y, x, y)) < ROAD + 8; }
 
+/* ───── 人物只走在路上 ───── */
+const WALK = e => e.h < 200, SHY = 8;   // 跑道不能走；SHY：腳離路邊留一點
+const nearOn = (x, y, e) => { let m = 1e18, o = null; for (let q = 1; q < e.p.length; q++) { const a = e.p[q - 1], b = e.p[q], dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy || 1, t = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / L), X = a[0] + dx * t, Y = a[1] + dy * t, d = (X - x) ** 2 + (Y - y) ** 2; if (d < m) { m = d; const l = Math.sqrt(L); o = { X, Y, tx: dx / l, ty: dy / l }; } } o.d = Math.sqrt(m); o.h = e.h; return o; };
+/** 這一點站不站得住（在路面上） */
+export function street(x, y) { if (edge(x, y) > -30) return false; for (const e of at(ways, x, y)) if (WALK(e) && x > e.x0 && x < e.x1 && y > e.y0 && y < e.y1 && segment(x, y, e.p) <= e.h - SHY) return true; return false; }
+const pull = (x, y, o) => { const r = o.h - SHY - .5; return o.d <= r ? [x, y] : [o.X + (x - o.X) / o.d * r, o.Y + (y - o.Y) / o.d * r]; };
+/** 最近的路：回傳路面上最近的一點 x, y，還有路中線 X, Y、方向 tx, ty、半寬 h、離中線 d；附近沒有路就是 null */
+export function toRoad(x, y, far = 2600) { for (const r of [170, 700, far]) { let best = null; for (const e of r === 170 ? at(ways, x, y) : roads(x - r, y - r, x + r, y + r)) { if (!WALK(e)) continue; const o = nearOn(x, y, e); if ((!best || o.d - o.h < best.d - best.h) && edge(o.X, o.Y) < -30) best = o; } if (best && best.d - best.h < r) { [best.x, best.y] = pull(x, y, best); return best; } } return null; }
+/** 往 (dx, dy) 走 s：前面是路就直走，到路邊就順著路走，快到路口會自己對準要轉進去的路；走不了回 null */
+export function stride(x, y, dx, dy, s) {
+  if (street(x + dx * s, y + dy * s)) return [x + dx * s, y + dy * s]; let best = null, m = .12;
+  const l = []; for (const e of at(ways, x, y)) if (WALK(e)) l.push(nearOn(x, y, e));
+  for (const o of l) if (o.d < o.h) for (const g of [1, -1]) { const v = (o.tx * dx + o.ty * dy) * g; if (v <= m) continue; const [X, Y] = pull(x + o.tx * g * s, y + o.ty * g * s, nearOn2(x + o.tx * g * s, y + o.ty * g * s)); if (((X - x) * dx + (Y - y) * dy) > s * .05) { m = v; best = [X, Y]; } }
+  if (best && m > .5) return best;
+  for (const o of l) if (o.d < 150 && Math.abs(o.tx * dx + o.ty * dy) > .7 && street(o.X + dx * 60, o.Y + dy * 60)) { const d = Math.hypot(o.X - x, o.Y - y); if (d < 2) continue; const u = x + (o.X - x) / d * s, v = y + (o.Y - y) / d * s; if (street(u, v)) return [u, v]; }
+  return best;
+}
+const nearOn2 = (x, y) => { let b = null; for (const e of at(ways, x, y)) if (WALK(e)) { const o = nearOn(x, y, e); if (!b || o.d - o.h < b.d - b.h) b = o; } return b || { X: x, Y: y, d: 0, h: 99 }; };
+/** 沿著路從 a 走到 b 的轉折點；找不到就是空的 */
+export function route(ax, ay, bx, by) {
+  const Z = 20, R = 80, n = R * 2 + 1, from = new Int32Array(n * n).fill(-1), cx = Math.round(ax / Z), cy = Math.round(ay / Z), id = (i, j) => (j - cy + R) * n + i - cx + R, gi = Math.round(bx / Z), gj = Math.round(by / Z), todo = [[cx, cy]]; from[id(cx, cy)] = id(cx, cy); let end = null, m = 1e9;
+  for (let q = 0; q < todo.length; q++) { const [i, j] = todo[q], d = Math.hypot(i - gi, j - gj); if (d < m) { m = d; end = [i, j]; if (d < 1.5) break; } for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = i + a, v = j + b; if (Math.abs(u - cx) > R || Math.abs(v - cy) > R || from[id(u, v)] >= 0 || !street(u * Z, v * Z)) continue; from[id(u, v)] = id(i, j); todo.push([u, v]); } }
+  if (!end) return []; const l = [m < 1.5 ? [bx, by] : [end[0] * Z, end[1] * Z]]; let c = id(...end); while (from[c] !== c) { c = from[c]; l.unshift([(c % n + cx - R) * Z, ((c / n | 0) + cy - R) * Z]); }
+  // 拉直：看得到的下一點直接走過去
+  const see = (a, b) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let s = 14; s < d; s += 14) if (!street(a[0] + (b[0] - a[0]) * s / d, a[1] + (b[1] - a[1]) * s / d)) return false; return true; }, out = []; let at0 = [ax, ay]; for (let i = 0; i < l.length;) { let k = i; for (let q = Math.min(l.length - 1, i + 60); q > i; q--) if (see(at0, l[q])) { k = q; break; } out.push(l[k]); at0 = l[k]; i = k + 1; } return out;
+}
+
 /* ───── 樹、石頭、花叢：每 CELL 一格最多一個 ───── */
 export const CELL = 74;
 const PLANT = { meadow: [['cherry', 3], ['camphor', 4], ['plum', 2], ['azalea', 4], ['shrub', 3], ['kumquat', 1]], bamboo: [['cherry', 4], ['camphor', 4], ['bamboo', 2], ['azalea', 3], ['shrub', 2], ['plum', 1], ['tea', 1]], beach: [['camphor', 2], ['shrub', 3], ['rock', 2], ['azalea', 1]] };
@@ -59,9 +86,10 @@ export function plant(i, j, l) {
   const gap = roadGap(x, y, l); if (gap < ROAD + 26) return null; const z = t.river > -300 ? 'beach' : t.wood > .06 ? 'bamboo' : 'meadow', lump = noise(x, y, 620, 110), side = gap < 150;
   // 公園裡成片，街上種在路邊和街廓裡
   const p = z === 'bamboo' ? .1 + lump * .42 : z === 'meadow' ? .06 + Math.max(0, lump - .4) * .75 : Math.max(0, lump - .4) * .7; if (rand(i, j, 102) > p + (side ? .1 : .015)) return null;
-  const L = side && z === 'meadow' && rand(i, j, 103) < .6 ? [['azalea', 3], ['shrub', 3], ['kumquat', 2]] : PLANT[z], sum = L.reduce((a, b) => a + b[1], 0); let q = rand(i, j, 104) * sum; for (const [k, w] of L) if ((q -= w) < 0) return { k, x, y, z: .82 + rand(i, j, 105) * .36, flip: rand(i, j, 106) < .5, i, j };
+  const L = side && z === 'meadow' && rand(i, j, 103) < .6 ? [['azalea', 3], ['shrub', 3], ['kumquat', 2]] : PLANT[z], sum = L.reduce((a, b) => a + b[1], 0); let q = rand(i, j, 104) * sum; for (const [k, w] of L) if ((q -= w) < 0) return { k: BIGTREE[k] && (roadGap(x, y - 70, l) < ROAD || roadGap(x, y - 120, l) < ROAD) ? LOW[(i + j) % 3] : k, x, y, z: .82 + rand(i, j, 105) * .36, flip: rand(i, j, 106) < .5, i, j };
   return null;
 }
+const BIGTREE = { cherry: 1, camphor: 1, plum: 1, bamboo: 1 }, LOW = ['azalea', 'shrub', 'azalea'];
 /** 出生點：辦公室門口（往下 60 是巷子中間） */
 export const START = { x: DATA.start[0], y: DATA.start[1] - 60 };
 
