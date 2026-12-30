@@ -1,66 +1,87 @@
-// 走春牧羊的世界：一座大島，地形、河、路、樹、村子全部由座標算出來，不存地圖檔。
-// 每個人用同一個 SEED，看到的島一模一樣（只用整數雜湊與加減乘除，不用三角函數，各家手機算出來才會相同）。
-// 改這裡的數字會讓整座島換樣子，正式開放後不要再動。
-export const SEED = 2027, SIZE = 60000, MID = SIZE / 2, SHORE = 27000;
-export const GROUND = ['grass', 'moss', 'path', 'water', 'sand', 'snow'];
+// 走春牧羊的世界：縮小版台北（1 公尺＝11 單位），以復興北路 231 巷的辦公室為中心。
+// 街道、公園、河、景點、房子在 herd-taipei.js（tools/build-herd-taipei.mjs 從午餐地圖的 OpenStreetMap 資料產生）；樹由座標算出來。
+// 每個人看到的要一模一樣（只用整數雜湊與加減乘除）。花和明信片紀錄靠座標與景點順序對應，正式開放後不要再重做地圖資料。
+import DATA from './herd-taipei.js?v=13';
+export const SEED = 2027, MAP = 2, SIZE = 60000, MID = SIZE / 2, SHORE = 27000, UNIT = 11;
+export const GROUND = ['grass', 'moss', 'path', 'water', 'sand'];
 export const hash = (x, y, k = 0) => { let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(k + SEED, 1274126177); h = Math.imul(h ^ h >>> 13, 1274126177); h = Math.imul(h ^ h >>> 16, 2246822519); return (h ^ h >>> 13) >>> 0; };
 export const rand = (x, y, k) => hash(x, y, k) / 4294967296;
 const fade = t => t * t * (3 - 2 * t), mix = (a, b, t) => a + (b - a) * t, clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
 export const step = (a, b, v) => fade(clamp((v - a) / (b - a)));
 /** 平滑雜訊 0～1，s 是一個起伏的大小 */
 export function noise(x, y, s, k) { x /= s; y /= s; const i = Math.floor(x), j = Math.floor(y), u = fade(x - i), v = fade(y - j); return mix(mix(rand(i, j, k), rand(i + 1, j, k), u), mix(rand(i, j + 1, k), rand(i + 1, j + 1, k), u), v); }
-const fbm = (x, y, s, k) => noise(x, y, s, k) * .57 + noise(x, y, s / 2.1, k + 1) * .29 + noise(x, y, s / 4.3, k + 2) * .14;
 
-/* ───── 村子與路：每 STEP 一個路口，往右、往下各連一條彎路 ───── */
-const STEP = 1500, nodes = new Map(), edges = new Map();
-export function node(i, j) { const k = i * 4096 + j; let n = nodes.get(k); if (!n) { const x = (i + .2 + rand(i, j, 11) * .6) * STEP, y = (j + .2 + rand(i, j, 12) * .6) * STEP, r = Math.sqrt((x - MID) ** 2 + (y - MID) ** 2); n = { i, j, x, y, on: r < SHORE * .9, r }; nodes.set(k, n); } return n; }
-function edge(i, j, d) {
-  const k = (i * 4096 + j) * 2 + d; let e = edges.get(k); if (e !== undefined) return e; const a = node(i, j), b = d ? node(i, j + 1) : node(i + 1, j); e = null;
-  if (a.on && b.on && rand(i, j, 20 + d) < .74) { const dx = b.x - a.x, dy = b.y - a.y, u = (rand(i, j, 30 + d) - .5) * .75, v = (rand(i, j, 40 + d) - .5) * .75, c1 = [a.x + dx * .33 - dy * u, a.y + dy * .33 + dx * u], c2 = [a.x + dx * .67 - dy * v, a.y + dy * .67 + dx * v], p = []; for (let q = 0; q <= 22; q++) { const t = q / 22, s = 1 - t; p.push([a.x * s * s * s + 3 * c1[0] * s * s * t + 3 * c2[0] * s * t * t + b.x * t * t * t, a.y * s * s * s + 3 * c1[1] * s * s * t + 3 * c2[1] * s * t * t + b.y * t * t * t]); } if (p.some(q => land(q[0], q[1]).sea > -60)) { edges.set(k, null); return null; } const X = p.map(q => q[0]), Y = p.map(q => q[1]); e = { p, x0: Math.min(...X) - 160, x1: Math.max(...X) + 160, y0: Math.min(...Y) - 160, y1: Math.max(...Y) + 160 }; }
-  edges.set(k, e); return e;
-}
-/** 某個範圍內的路 */
-export function roads(x0, y0, x1, y1) { const out = []; for (let j = Math.floor(y0 / STEP) - 2; j <= y1 / STEP + 1; j++) for (let i = Math.floor(x0 / STEP) - 2; i <= x1 / STEP + 1; i++) for (const d of [0, 1]) { const e = edge(i, j, d); if (e && e.x1 > x0 && e.x0 < x1 && e.y1 > y0 && e.y0 < y1) out.push(e); } return out; }
-/** 離路中心多遠；l 是先篩過的路 */
-export function roadGap(x, y, l) { let m = 1e9; for (const e of l) { if (x < e.x0 || x > e.x1 || y < e.y0 || y > e.y1) continue; const p = e.p; for (let q = 1; q < p.length; q++) { const a = p[q - 1], b = p[q], dx = b[0] - a[0], dy = b[1] - a[1], t = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy)), X = a[0] + dx * t - x, Y = a[1] + dy * t - y, d = X * X + Y * Y; if (d < m) m = d; } } return Math.sqrt(m); }
+/* ───── 讀資料：數字是差值加之字形編碼；全部放進 600 見方的格子方便查 ───── */
+function* ints(s) { let n = 0, m = 1; for (let i = 0; i < s.length; i++) { const v = s.charCodeAt(i) - 48; n += (v & 31) * m; if (v & 32) m *= 32; else { yield n % 2 ? -(n + 1) / 2 : n / 2; n = 0; m = 1; } } }
+const reader = s => { const g = ints(s); let end = false; const num = () => { const r = g.next(); end = !!r.done; return r.value; }; return { num, done: () => end, line: () => { const p = []; let x = 0, y = 0; for (let n = num(); n > 0; n--) { x += num(); y += num(); p.push([x, y]); } return p; } }; };
+const G = 600, NAMES = DATA.names.split('|'), NONE = []; export const BOX = DATA.box;
+const put = (g, o, x0, y0, x1, y1) => { for (let j = Math.floor(y0 / G); j <= y1 / G; j++) for (let i = Math.floor(x0 / G); i <= x1 / G; i++) { const k = i * 4096 + j, l = g.get(k); if (l) l.push(o); else g.set(k, [o]); } };
+const at = (g, x, y) => g.get(Math.floor(x / G) * 4096 + Math.floor(y / G)) || NONE;
+const span = (g, x0, y0, x1, y1) => { const a = Math.floor(x0 / G), b = Math.floor(y0 / G), c = Math.floor(x1 / G), d = Math.floor(y1 / G); if (a === c && b === d) return g.get(a * 4096 + b) || NONE; const out = new Set(); for (let j = b; j <= d; j++) for (let i = a; i <= c; i++) for (const o of g.get(i * 4096 + j) || NONE) out.add(o); return [...out]; };
+const wide = (o, m) => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of o.p) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } o.x0 = x0 - m; o.x1 = x1 + m; o.y0 = y0 - m; o.y1 = y1 + m; return o; };
+/** 太長的路切成一段段，查起來才快 */
+const cut = (p, f) => { for (let i = 0; i < p.length - 1; i += 4) f(p.slice(i, i + 5)); };
+export const ROAD = 46;   // 標準路的半寬；大路比較寬，roadGap 已經把差距扣掉
+const ways = new Map(), wet = new Map(), green = new Map(), homes = new Map(), marks = new Map();
+{ const r = reader(DATA.roads); for (;;) { const h = r.num(); if (r.done()) break; const n = r.num(); cut(r.line(), p => { const o = wide({ h, n, p }, h + 170); put(ways, o, o.x0, o.y0, o.x1, o.y1); }); } }
+{ const r = reader(DATA.waters); for (;;) { const h = r.num(); if (r.done()) break; const add = p => { const o = wide({ h, p }, h + 420); put(wet, o, o.x0, o.y0, o.x1, o.y1); }, p = r.line(); if (h) cut(p, add); else add(p); } }
+{ const r = reader(DATA.parks); for (;;) { const n = r.num(); if (r.done()) break; const o = wide({ n, p: r.line() }, 120); put(green, o, o.x0, o.y0, o.x1, o.y1); } }
+/** 房子：種類、寬度；底邊中間是 x, y */
+export const HOUSES = ['old', 'arcade', 'breakfast', 'tea', 'cafe', 'store', 'tower', 'fruit'];
+{ const r = reader(DATA.houses); let x = 0; for (;;) { const t = r.num(); if (r.done()) break; x += r.num(); const y = r.num(), w = r.num(), o = { k: HOUSES[t], x, y, w, flip: false }; put(homes, o, x - w / 2 - 40, y - w * 1.4, x + w / 2 + 40, y + 60); } }
+{ const r = reader(DATA.signs); for (;;) { const n = r.num(); if (r.done()) break; const x = r.num(), y = r.num(), a = (r.num() - 200) / 100; put(marks, { n: NAMES[n], x, y, a }, x, y, x, y); } }
 
-/** 地形：sea 海（>0 是水）、river 河（>0 是水）、cold 雪山、wood 竹林、beach 沙灘；數值越大越濃 */
+/* ───── 路、水、公園 ───── */
+/** 某個範圍內的路（一段一段的） */
+export const roads = (x0, y0, x1, y1) => span(ways, x0, y0, x1, y1);
+export const houses = (x0, y0, x1, y1) => span(homes, x0, y0, x1, y1), signs = (x0, y0, x1, y1) => span(marks, x0, y0, x1, y1);
+const segment = (x, y, p, shut) => { let m = 1e18; for (let q = shut ? 0 : 1; q < p.length; q++) { const a = p[(q || p.length) - 1], b = p[q], dx = b[0] - a[0], dy = b[1] - a[1], t = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)), X = a[0] + dx * t - x, Y = a[1] + dy * t - y, d = X * X + Y * Y; if (d < m) m = d; } return Math.sqrt(m); };
+const inside = (x, y, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
+/** 離路多遠：小於 ROAD 就在路上（不管那條路多寬）；l 是先篩過的路 */
+export function roadGap(x, y, l) { let m = 1e9; for (const e of l) { if (x < e.x0 || x > e.x1 || y < e.y0 || y > e.y1) continue; const d = segment(x, y, e.p) - e.h + ROAD; if (d < m) m = d; } return m; }
+/** 超出地圖多遠（正數在外面） */
+export const edge = (x, y) => Math.max(BOX[0] - x, x - BOX[2], BOX[1] - y, y - BOX[3]);
+/** 地形：river 水（>0 是水）、wood 公園（>0 在裡面）、sea 地圖外 */
 export function land(x, y) {
-  const dx = x - MID, dy = y - MID, r = Math.sqrt(dx * dx + dy * dy) + (fbm(x, y, 9000, 50) - .5) * 11000, wx = (noise(x, y, 1500, 60) - .5) * 520, wy = (noise(x, y, 1500, 61) - .5) * 520, n = fbm(x + wx, y + wy, 7600, 70), near = step(1300, 2600, Math.sqrt(dx * dx + dy * dy));
-  const cold = -dy / SHORE + (fbm(x, y, 6500, 80) - .5) * 1.1 - .42, wood = fbm(x, y, 5200, 90) - .53;
-  // 河：雜訊的等高線，自然會彎；離中間太近的不要
-  const river = near * (62 + 46 * noise(x, y, 2600, 71)) - Math.abs(n - .5) * 7600 * 1.7;
-  return { sea: r - SHORE, river, beach: r - SHORE + 1500, cold: Math.min(cold, (SHORE - 1900 - r) / 3000), wood };
+  let river = -400, wood = -.5; for (const w of at(wet, x, y)) { if (x < w.x0 || x > w.x1 || y < w.y0 || y > w.y1) continue; const d = segment(x, y, w.p, !w.h), v = w.h ? w.h - d : inside(x, y, w.p) ? d : -d; if (v > river) river = v; }
+  for (const g of at(green, x, y)) { if (x < g.x0 || x > g.x1 || y < g.y0 || y > g.y1) continue; const d = segment(x, y, g.p, true) / 200, v = Math.min(.5, inside(x, y, g.p) ? d : -d); if (v > wood) wood = v; }
+  return { sea: edge(x, y), river, wood };
 }
-export const zoneOf = (x, y) => { const l = land(x, y); return l.sea > 0 ? 'sea' : l.beach > 0 ? 'beach' : l.cold > 0 ? 'snow' : l.wood > 0 ? 'bamboo' : 'meadow'; };
-export const ZONES = { meadow: '春日花田', bamboo: '聽風竹林', snow: '瑞雪山', beach: '金沙海灘', sea: '海上' };
-export const ROAD = 46;
+/** 'shop' 便利商店附近、'beach' 水邊、'bamboo' 公園、'meadow' 街上 */
+export const zoneOf = (x, y) => { const l = land(x, y); return l.river > 0 ? 'sea' : l.river > -300 ? 'beach' : l.wood > 0 ? 'bamboo' : at(homes, x, y).some(h => h.k === 'store') || houses(x - 420, y - 420, x + 420, y + 420).some(h => h.k === 'store' && Math.abs(h.x - x) < 480 && Math.abs(h.y - y) < 480) ? 'shop' : 'meadow'; };
 /** 能不能走：水裡不行，除非在路上（有橋） */
 export function open(x, y) { const l = land(x, y); if (l.sea > -30) return false; return l.river < -4 || roadGap(x, y, roads(x, y, x, y)) < ROAD + 8; }
+/** 踩到房子的牆 */
+export const built = (x, y) => { for (const h of at(homes, x, y)) if (Math.abs(x - h.x) < h.w * .44 && y < h.y + 4 && y > h.y - 92) return true; return false; };
+/** 被房子擋住、看不到的地方：不放毛球和貨物 */
+export const hidden = (x, y) => { for (const h of at(homes, x, y)) if (Math.abs(x - h.x) < h.w * .5 + 24 && y < h.y + 20 && y > h.y - h.w * 1.05) return true; return false; };
 
 /* ───── 樹、石頭、花叢：每 CELL 一格最多一個 ───── */
 export const CELL = 74;
-const PLANT = { meadow: [['cherry', 3], ['camphor', 3], ['plum', 2], ['azalea', 3], ['shrub', 3], ['rock', 1], ['tea', 1]], bamboo: [['bamboo', 9], ['shrub', 2], ['rock', 2], ['camphor', 1]], snow: [['pine', 8], ['rock', 2], ['plum', 1]], beach: [['palm', 5], ['rock', 2], ['shrub', 1]] };
-export const RADIUS = { cherry: 150, camphor: 150, plum: 140, kumquat: 90, bamboo: 150, pine: 142, palm: 150, azalea: 74, rock: 78, shrub: 62, tea: 104, sign: 74 };
+const PLANT = { meadow: [['cherry', 3], ['camphor', 4], ['plum', 2], ['azalea', 4], ['shrub', 3], ['kumquat', 1]], bamboo: [['cherry', 4], ['camphor', 4], ['bamboo', 2], ['azalea', 3], ['shrub', 2], ['plum', 1], ['tea', 1]], beach: [['camphor', 2], ['shrub', 3], ['rock', 2], ['azalea', 1]] };
+export const RADIUS = { cherry: 150, camphor: 150, plum: 140, kumquat: 90, bamboo: 150, azalea: 74, rock: 78, shrub: 62, tea: 104 };
 /** 這一格長什麼；l 是附近的路 */
 export function plant(i, j, l) {
   const x = (i + .15 + rand(i, j, 100) * .7) * CELL, y = (j + .15 + rand(i, j, 101) * .7) * CELL, t = land(x, y); if (t.sea > -90 || t.river > -26) return null;
-  const z = t.beach > 0 ? 'beach' : t.cold > 0 ? 'snow' : t.wood > 0 ? 'bamboo' : 'meadow', gap = roadGap(x, y, l); if (gap < ROAD + 26) return null;
-  // 成片成片地長，中間留空地；路邊多種一點花叢
-  const lump = noise(x, y, 620, 110), side = gap < 150, p = z === 'bamboo' ? .16 + lump * .62 : z === 'meadow' ? Math.max(0, lump - .4) * 1.15 : z === 'snow' ? Math.max(0, lump - .3) * .8 : Math.max(0, lump - .5) * .55; if (rand(i, j, 102) > p + (side ? .1 : .015)) return null;
-  const L = side && z === 'meadow' && rand(i, j, 103) < .55 ? [['azalea', 3], ['shrub', 3], ['kumquat', 1], ['rock', 1]] : PLANT[z], sum = L.reduce((a, b) => a + b[1], 0); let q = rand(i, j, 104) * sum; for (const [k, w] of L) if ((q -= w) < 0) return { k, x, y, z: .82 + rand(i, j, 105) * .36, flip: rand(i, j, 106) < .5, i, j };
+  const gap = roadGap(x, y, l); if (gap < ROAD + 26) return null; const z = t.river > -300 ? 'beach' : t.wood > .06 ? 'bamboo' : 'meadow', lump = noise(x, y, 620, 110), side = gap < 150;
+  // 公園裡成片，街上種在路邊和房子之間的空地
+  const p = z === 'bamboo' ? .1 + lump * .42 : z === 'meadow' ? .07 + Math.max(0, lump - .45) * .6 : Math.max(0, lump - .4) * .7; if (rand(i, j, 102) > p + (side ? .1 : .015)) return null;
+  for (const h of houses(x - 200, y - 40, x + 200, y + 260)) if (Math.abs(x - h.x) < h.w * .5 + 34 && y < h.y + 46 && y > h.y - h.w * .95) return null;
+  const L = side && z === 'meadow' && rand(i, j, 103) < .6 ? [['azalea', 3], ['shrub', 3], ['kumquat', 2]] : PLANT[z], sum = L.reduce((a, b) => a + b[1], 0); let q = rand(i, j, 104) * sum; for (const [k, w] of L) if ((q -= w) < 0) return { k, x, y, z: .82 + rand(i, j, 105) * .36, flip: rand(i, j, 106) < .5, i, j };
   return null;
 }
-/** 出生點：島中間的路口 */
-export const START = (() => { const c = Math.floor(MID / STEP); return node(c, c); })();
+/** 出生點：辦公室門口（往下 60 是巷子中間） */
+export const START = { x: DATA.start[0], y: DATA.start[1] - 60 };
 
-/* ───── 景點：村口有手繪的廟、花市、牧場、老街、茶亭、牌樓 ───── */
-export const PLACES = { 'l-temple': ['福安宮', 330], 'l-market': ['大花市', 310], 'l-farm': ['羊咩牧場', 330], 'l-street': ['紅磚老街', 320], 'l-tea': ['竹露茶亭', 280], 'l-gate': ['迎春牌樓', 290] };
-const HOME = { 0: 'l-farm', 1: 'l-temple', 4096: 'l-market' }, spots = new Map();
-/** 這個路口有沒有景點；x, y 是建築底部中間（蓋在路口上方，不擋路） */
-export function place(i, j) {
-  const k = i * 4096 + j; if (spots.has(k)) return spots.get(k); const n = node(i, j); let p = null;
-  if (n.on) { const near = HOME[(i - START.i) * 4096 + (j - START.j)], x = n.x + (rand(i, j, 121) - .5) * 60, y = n.y - 92, l = land(x, y - 60); if ((near || rand(i, j, 120) < .3) && l.sea < -300 && l.river < -90) { const z = zoneOf(x, y), L = z === 'bamboo' ? ['l-tea', 'l-tea', 'l-temple', 'l-gate'] : z === 'meadow' ? ['l-market', 'l-farm', 'l-street', 'l-temple', 'l-gate'] : ['l-temple', 'l-street', 'l-gate']; p = { k: near || L[hash(i, j, 122) % L.length], x, y, i, j }; } }
-  spots.set(k, p); return p;
+/* ───── 景點 ───── */
+/** [總稱, 圖的寬度]；每一個自己的名字在 place().n */
+export const PLACES = { 'l-office': ['凱曜辦公室', 340], 'l-arena': ['小巨蛋', 440], 'l-airport': ['松山機場', 460], 'l-xing': ['行天宮', 400], 'l-mrt': ['捷運站', 370], 'l-night': ['夜市', 340], 'l-creative': ['松山文創園區', 410], 'l-mall': ['百貨公司', 370], 'l-temple': ['福安宮', 330], 'l-market': ['大花市', 310], 'l-farm': ['羊咩牧場', 330], 'l-street': ['紅磚老街', 320], 'l-tea': ['竹露茶亭', 280], 'l-gate': ['迎春牌樓', 290] };
+const SPOTS = DATA.places.map(([k, n, x, y], i) => ({ k: 'l-' + k, n, x, y, i, j: 0 }));
+/** 第 i 個景點（編號寫成「i,0」）；x, y 是建築底部中間 */
+export const place = (i, j) => (j === 0 && SPOTS[i]) || null;
+export const places = (x0, y0, x1, y1) => SPOTS.filter(p => p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1);
+/** 這裡叫什麼：景點、公園、路名 */
+export function where(x, y) {
+  const p = places(x - 260, y - 160, x + 260, y + 60)[0]; if (p) return p.n; for (const g of at(green, x, y)) if (g.n >= 0 && inside(x, y, g.p)) return NAMES[g.n];
+  let d = 330, n = ''; for (const e of at(ways, x, y)) if (e.n >= 0) { const q = Math.max(0, segment(x, y, e.p) - e.h) + (e.h < 40 ? 20 : 0); if (q < d) { d = q; n = NAMES[e.n]; } } return n || (land(x, y).river > -500 ? '河岸' : '台北街頭');
 }
-export function places(x0, y0, x1, y1) { const out = []; for (let j = Math.floor(y0 / STEP) - 1; j <= y1 / STEP + 1; j++) for (let i = Math.floor(x0 / STEP) - 1; i <= x1 / STEP + 1; i++) { const p = place(i, j); if (p && p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1) out.push(p); } return out; }

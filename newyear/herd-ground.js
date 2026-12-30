@@ -1,15 +1,15 @@
-// 走春牧羊的地面：一塊 512 見方，把草、苔、雪、沙、水、石板一層層疊起來。全部用數字算，不碰畫布，
+// 走春牧羊的地面：一塊 512 見方，把草、公園、沙、水、石板一層層疊起來。全部用數字算，不碰畫布，
 // 所以可以放在背景執行緒做（走路不會頓），也避開 iPhone 偶爾把材質貼成全黑的問題。
 // 頁面用 new Worker 載入這個檔；收到 { tex } 記住材質，收到 { i, j, px } 回傳算好的像素。
-import { land, noise, roads, roadGap, ROAD } from './herd-map.js?v=12';
-export const CH = 512, TILE = { grass: 380, moss: 300, path: 158, water: 420, sand: 400, snow: 460 };
-const MASK = 256, S = MASK + 1, G = 8, N = CH / G + 3, step = CH / MASK, KEYS = ['sea', 'river', 'beach', 'cold', 'wood', 'road', 'dark', 'light'];
+import { land, noise, roads, roadGap, ROAD } from './herd-map.js?v=13';
+export const CH = 512, TILE = { grass: 380, moss: 300, path: 158, water: 420, sand: 400 };
+const MASK = 256, S = MASK + 1, G = 8, N = CH / G + 3, step = CH / MASK, KEYS = ['river', 'wood', 'road', 'main', 'dark', 'light'];
 const A = Object.fromEntries(KEYS.map(k => [k, new Float32Array(S * S)])), F = Object.fromEntries(KEYS.map(k => [k, new Float32Array(N * N)])), W1 = new Float32Array(S * S), W2 = new Float32Array(S * S), m = new Float32Array(S * S);
 const hex = v => [parseInt(v.slice(1, 3), 16), parseInt(v.slice(3, 5), 16), parseInt(v.slice(5, 7), 16)];
 /** tex：{ 材質: { n 邊長, d RGBA } }，已縮到要用的大小。回傳 px×px 的 RGBA */
 export function bake(i, j, px, tex) {
-  const x0 = i * CH, y0 = j * CH, l = roads(x0 - 140, y0 - 140, x0 + CH + 140, y0 + CH + 140), out = new Uint8ClampedArray(px * px * 4);
-  for (let b = 0, o = 0; b < N; b++) for (let a = 0; a < N; a++, o++) { const x = x0 + (a - 1) * G, y = y0 + (b - 1) * G, t = land(x, y); F.sea[o] = t.sea; F.river[o] = t.river; F.beach[o] = t.beach; F.cold[o] = t.cold; F.wood[o] = t.wood; F.road[o] = Math.min(400, roadGap(x, y, l)); F.dark[o] = noise(x, y, 420, 310); F.light[o] = noise(x, y, 380, 311); }
+  const x0 = i * CH, y0 = j * CH, l = roads(x0 - 140, y0 - 140, x0 + CH + 140, y0 + CH + 140), big = l.filter(e => e.h > 60), out = new Uint8ClampedArray(px * px * 4);
+  for (let b = 0, o = 0; b < N; b++) for (let a = 0; a < N; a++, o++) { const x = x0 + (a - 1) * G, y = y0 + (b - 1) * G, t = land(x, y); F.river[o] = t.river; F.wood[o] = t.wood; F.road[o] = Math.min(400, roadGap(x, y, l)); F.main[o] = Math.min(400, roadGap(x, y, big)); F.dark[o] = noise(x, y, 420, 310); F.light[o] = noise(x, y, 380, 311); }
   // 粗格子算地形，細格子補邊緣的毛邊；邊界取樣點和隔壁那塊相同，接起來沒有縫
   for (let v = 0, p = 0; v < S; v++) for (let u = 0; u < S; u++, p++) {
     const gx = u * step / G + 1, gy = v * step / G + 1, a = gx | 0, b = gy | 0, fx = gx - a, fy = gy - b, o = b * N + a, w0 = (1 - fx) * (1 - fy), w1 = fx * (1 - fy), w2 = (1 - fx) * fy, w3 = fx * fy;
@@ -32,20 +32,19 @@ export function bake(i, j, px, tex) {
       }
     }
   };
-  const rag = p => W1[p] * 16 + W2[p] * 9, wet = p => Math.max(A.river[p], A.sea[p]) + rag(p) * .5, gap = p => A.road[p] + rag(p) * .55;
+  const rag = p => W1[p] * 16 + W2[p] * 9, wet = p => A.river[p] + rag(p) * .5, gap = p => A.road[p] + rag(p) * .55;
   lay('grass', () => 1); for (let o = 3; o < out.length; o += 4) out[o] = 255;
-  lay('moss', p => (A.wood[p] + W1[p] * .05 + W2[p] * .03) * 26 + .5);
-  lay('', p => (A.cold[p] > -.03 && A.cold[p] < .06 ? .18 : 0) * (1 - Math.abs(A.cold[p] - .01) / .05), '#4a78b8');
-  lay('snow', p => (A.cold[p] + W1[p] * .045 + W2[p] * .03) * 60 + .5);
-  lay('sand', p => Math.max((A.beach[p] + rag(p) * 3) / 22 + .5, (A.river[p] + 30 + rag(p)) / 5));   // 沙灘和河岸
+  lay('moss', p => (A.wood[p] + W1[p] * .05 + W2[p] * .03) * 22 + .5);
+  lay('sand', p => (A.river[p] + 30 + rag(p)) / 5);   // 河岸
   // 大片明暗，讓重複的材質看不出格子
-  lay('', p => A.cold[p] > -.01 || A.beach[p] > 0 ? 0 : (A.dark[p] - .5) * .42, '#2d6a1c'); lay('', p => A.cold[p] > -.01 ? 0 : (A.light[p] - .52) * .42, '#fff6b0');
+  lay('', p => (A.dark[p] - .5) * .42, '#2d6a1c'); lay('', p => (A.light[p] - .52) * .42, '#fff6b0');
   lay('', p => Math.min(1, (wet(p) + 9) / 7) * .42, '#7c5a26');
   lay('water', p => wet(p) / 3);
-  lay('', p => { const w = wet(p); return w > 0 && w < 16 ? (1 - Math.abs(w - 6) / 10) * .85 : 0; }, '#f4fffd'); lay('', p => Math.min(.5, Math.max(A.river[p] - 22, A.sea[p] - 40) / 260), '#126a9c');
+  lay('', p => { const w = wet(p); return w > 0 && w < 16 ? (1 - Math.abs(w - 6) / 10) * .85 : 0; }, '#f4fffd'); lay('', p => Math.min(.5, (A.river[p] - 22) / 260), '#126a9c');
   // 路：外圍一圈深色土邊、石板、內側陰影；過河的地方加橋影
   lay('', p => wet(p) > -6 ? Math.min(1, (ROAD + 24 - A.road[p]) / 12) * .5 : 0, '#0b4668');
   lay('', p => Math.min(1, (ROAD + 9 - gap(p)) / 8) * .5, '#6b5423'); lay('path', p => (ROAD - gap(p)) / 3); lay('', p => { const g = gap(p); return g < ROAD && g > ROAD - 9 ? (g - ROAD + 9) / 9 * .32 : 0; }, '#7d5a24');
+  lay('', p => (ROAD - 10 - A.main[p]) / 6 * .34 > .34 ? .34 : (ROAD - 10 - A.main[p]) / 6 * .34, '#aeb9c9');   // 大馬路偏灰藍，一眼分得出來
   return out;
 }
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) { let tex = null; self.onmessage = e => { const q = e.data; if (q.tex) { tex = q.tex; return; } const d = bake(q.i, q.j, q.px, tex); self.postMessage({ k: q.k, d: d.buffer }, [d.buffer]); }; }

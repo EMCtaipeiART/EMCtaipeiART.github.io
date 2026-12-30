@@ -114,17 +114,18 @@
 
 ## 走春牧羊（還沒放進大廳）
 - 網址 `newyear/herd.html`，大廳沒有入口。`?at=x,y` 可直接站到某個座標，`?me=名字` 換人物。每次打開先看到遊戲規則，遊戲中按「？」再看一次；規則文字裡的數字直接讀 `herd-rules.js`。
-- `herd-map.js`：整座島的規則（60000×60000），全部由座標和 `SEED` 算出來，不存地圖檔。只用整數雜湊與加減乘除，各家手機算出來才會相同。**花已經存在雲端，不要再改裡面的數字**，不然花和景點位置會對不上；`herd-test.mjs` 會檢查島的指紋。
+- `herd-map.js`＋`herd-taipei.js`：縮小版台北（60000×60000，1 公尺＝11 單位，中心是復興北路 231 巷 19 號的辦公室）。街道、公園、水、房子、景點、路名在 `herd-taipei.js`，由 `node tools/build-herd-taipei.mjs <map-emc-art>/public/atlas.json` 產生（OpenStreetMap 資料，畫面上要保留「© OpenStreetMap 貢獻者」）；樹由座標和 `SEED` 算。**花靠座標、明信片紀錄靠景點順序，上線後不要重做地圖資料**，`herd-test.mjs` 的指紋會擋。路有寬窄，`roadGap()` 已扣掉路寬，一律跟 `ROAD` 比。
+- 2026-12-30 由小島換成台北：玩家紀錄沒有 `map: 2` 的，`goHome()` 只把位置搬到辦公室，其他不動；同事羊群的舊位置由 Worker `herdSettle()` 散到辦公室附近；以前種的花座標不變，壓到路或水的只是不畫，數量照算。
 - `herd-rules.js`：玩法規則與所有數值（品種、要走多遠、花盆、籃子、毛球位置、花的格子），前台和 Worker（`worker/src/newyear-herd.ts`）共用，改了兩邊要一起上線。`herd-rules-test.mjs` 模擬連玩七天的羊數，改數值後必跑。
 - `herd-save.js`：前台先照規則做給玩家看，每 12 秒（撿、種、拔之後 0.7 秒）把走的路、動作、新種的花送雲端再算一次，以雲端為準；斷線重送同一個 `seq` 不會重算。沒登入只存 localStorage。
 - `herd-ui.js`：規則頁、花盆、籃子、羊圈、拔羊。`herd.js`：畫面與走路。`herd-ground.js`：地面每 512 一塊，在背景執行緒用數字算（不要改回畫布材質填色：iPhone 會偶爾貼成黑色），`herd.js` 先備好四周一圈，還沒好的先用全島圖頂著。走路動作在 `herd-folk.js` 的 `body()`，用元宇宙的走路圖（`who.js` 的 `walkOf`，站、左腳、站、右腳），同事真的在走才去讀。站著不動時畫面降為每秒 30 格。
 - 雲端：每人一份 `newyear-herd:p:名字`；花是全公司共用，每 2048 見方一份 `newyear-herd:land:區碼`，裡面 `who` 記每個人在這區種了幾朵（之後做開放新區和獎勵用）。
 - 真實走路：`herd-walk.js`（計步、定位、權限、不睡眠），`herd.js` 的 `afoot()` 讓人物跟著走；沒走到的距離走 `away()` 只算花盆長大，Worker 每次最多認 2 小時、每秒 2.3 公尺。改門檻後跑 `node newyear/herd-walk-test.mjs`。散步紀錄在進度的 `foot`、每日目標在 `herd-rules.js` 的 `GOALS`，介面在 `herd-ui.js` 的「散步模式」段。
-- 首頁：`herd-ui.js` 的 `home()`，背景 `art/herd/cover.webp`、標題 `logo.webp`。第一次玩按開始會先看玩法。人物資訊卡是 `whoSheet()`，同事的數字由 Worker `herdMark` 在每次存檔時更新，舊資料沒有的欄位顯示「—」。
-- 素材在 `art/herd/`（使用者的 ChatGPT 生成）：`g-` 地面、`t-` 樹石、`f0～f11` 花、`l-` 景點、`w-` 毛球、`pot0～3` 花盆，綿羊檔名結尾 f 正面／s 側面／b 背面；`island.webp` 是用同一套規則畫的全島圖。
+- 首頁：`herd-ui.js` 的 `home()`，背景 `art/herd/cover2.webp`、標題 `logo.webp`。第一次玩按開始會先看玩法。人物資訊卡是 `whoSheet()`，同事的數字由 Worker `herdMark` 在每次存檔時更新，舊資料沒有的欄位顯示「—」。
+- 素材在 `art/herd/`（使用者的 ChatGPT 生成）：`g-` 地面、`t-` 樹石、`f0～f11` 花、`l-` 景點、`w-` 毛球、`pot0～3` 花盆，綿羊檔名結尾 f 正面／s 側面／b 背面；`taipei.webp` 是用同一套規則畫的台北全圖、`h-` 是街屋。
 - 派羊搬貨：貨物和毛球一樣每 6 小時換一批、各搬各的（`cargo`、`CARGO`、`tripMs` 都在 `herd-rules.js`）。派出去的羊記在 `trips`，不算在身邊的隊伍裡。遊戲幣每天上限 `GOLD_DAY`，收貨時由 Worker 和進度同一次寫進錢包（`herd:貨物編號`，重送不重複發），另外仍受全部小遊戲每日 5,000 的上限。
 - 同事羊群（`herd-folk.js`）：每次同步時 Worker 把這個人的位置和身邊的羊記進 `newyear-herd:folk`（全公司一份，兩週沒來就拿掉，設定表「隱藏人物」不會出現）。前台有人在玩時每 12 秒問一次、沒人時 45 秒，中間用走的補起來；一次最多畫附近 6 位、每位 8 隻羊。60 秒內有同步算「正在散步」。
 - 打招呼（`op: greet`，規則在 `herdGreet`）：每人每天一次，前 `GREETS` 位給我一顆對方羊群的毛球，對方每天前 `TREATS` 次收到年糕；對方的 `mail` 記下誰來過，看過就用 `read` 清掉。
-- 開放新區：`herd-rules.js` 的 `AREAS` 定每一區要全公司累計幾朵花（`at`）、離牧場多遠以內走得到（`r`）。總數存 `newyear-herd:isle`（第一次用到時把已種的花加起來），只增不減。霧裡不能走、不能撿、不能派羊，前後端都擋。要調快慢改 `at` 就好，前台與 Worker 要一起上線；已開放的區如果調高 `at` 會重新起霧，人在裡面會回到牧場。
-- 明信片：`herd-rules.js` 的 `CARDS`（六個景點，各有白天 `-d` 與夜晚 `-n`）、`cardAt`（景點今天送哪一張，每天會換，夜晚約三成五）、`SETS`（集滿禮）。拿卡是一般動作 `card`；寄卡走 op `post`（`herdPost`），只能選 `WISHES` 裡的祝福，不收自由文字。對方也會收進收藏冊，最近 12 封存在 `letters`。圖是 `art/herd/p-*.webp`（768×512），不預先載入，打開收藏冊才讀。
+- 開放新區：`herd-rules.js` 的 `AREAS` 定每一區要全公司累計幾朵花（`at`）、離辦公室多遠以內走得到（`r`）。總數存 `newyear-herd:isle`（第一次用到時把已種的花加起來），只增不減。霧裡不能走、不能撿、不能派羊，前後端都擋。要調快慢改 `at` 就好，前台與 Worker 要一起上線；已開放的區如果調高 `at` 會重新起霧，人在裡面會回到牧場。
+- 明信片：`herd-rules.js` 的 `CARDS`（六種老景點各有白天 `-d` 與夜晚 `-n`，八種台北景點只有 `-d`，共 20 張）、`cardAt`（景點今天送哪一張，每天會換，夜晚約三成五）、`SETS`（集滿禮）。拿卡是一般動作 `card`；寄卡走 op `post`（`herdPost`），只能選 `WISHES` 裡的祝福，不收自由文字。對方也會收進收藏冊，最近 12 封存在 `letters`。圖是 `art/herd/p-*.webp`（768×512），不預先載入，打開收藏冊才讀。
 - 還沒做：大廳入口。

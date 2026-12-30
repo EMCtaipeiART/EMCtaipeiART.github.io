@@ -1,10 +1,10 @@
 /** 走春牧羊：規則在 newyear/herd-rules.js，和前台共用；這裡把前台送來的「走了多遠、做了哪些事、種了哪些花」重做一次並擋住不合理的數字。
  *  每人一份進度、每 2048 見方的土地一份花（全公司共用），都存 Durable Object storage，不進 JSON 快照。 */
 import { act, areaOf, ball, cardAt, cardCount, cardsOf, cargo, clear, dayOf, flockOf, goHome, GREETS, KINDS, METRE, metOf, LETTERS, newHerd, postedOf, POSTS, regionOk, SPEED, stride, stroll, sowInto, TREATS, WISHES } from '../../newyear/herd-rules.js';
-import { open } from '../../newyear/herd-map.js';
+import { built, MAP, open, START } from '../../newyear/herd-map.js';
 
 type Pot = { b: string; w: number; at: number; need: number } | null;
-export type Herd = { v: number; seq: number; at: number; x: number; y: number; walk: number; blooms: number; pulled: number; got: string[]; bag: Record<string, number>; pots: Pot[]; sheep: Record<string, number>; out: Record<string, number> | null; seen: string[];
+export type Herd = { v: number; map?: number; seq: number; at: number; x: number; y: number; walk: number; blooms: number; pulled: number; got: string[]; bag: Record<string, number>; pots: Pot[]; sheep: Record<string, number>; out: Record<string, number> | null; seen: string[];
   trips?: Array<{ id: string; c: string; t: Record<string, number>; at: number; ms: number }>; took?: string[]; cake?: number; sent?: number; gday?: number; gold?: number;
   met?: { d: number; l: string[] }; treat?: { d: number; n: number }; mail?: Array<{ n: string; cake: number; c?: string; w?: number }>; area?: number;
   air?: number; foot?: { d: number; m: number; a: number; b: number; got: number[]; log: number[][] }; cards?: Record<string, number>; spots?: { d: number; l: string[] }; posted?: { d: number; l: string[] }; sets?: number; letters?: Array<{ n: string; c: string; w: number; d: number }> };
@@ -12,7 +12,7 @@ export type Herd = { v: number; seq: number; at: number; x: number; y: number; w
 export type HerdIsle = { n: number; t: number[] };
 export const ISLE_KEY = 'newyear-herd:isle', LAND_PREFIX = 'newyear-herd:land:', herdArea = (isle: HerdIsle) => areaOf(isle.n) as number;
 /** 島上每個人最後走到哪、帶哪些羊（f 是品種編號串） */
-export type HerdFolk = Record<string, { x: number; y: number; at: number; f: string; b?: number; w?: number; s?: Record<string, number>; c?: number; r?: number; k?: number[] }>;
+export type HerdFolk = Record<string, { x: number; y: number; at: number; f: string; b?: number; w?: number; s?: Record<string, number>; c?: number; r?: number; k?: number[]; m?: number }>;
 export const FOLK_KEY = 'newyear-herd:folk';
 export type HerdLand = { c: Record<string, string>; who: Record<string, number> };
 export const herdKey = (name: string) => `newyear-herd:p:${name}`, landKey = (region: string) => `newyear-herd:land:${region}`;
@@ -48,9 +48,15 @@ export function herdSync(p: Herd, me: string, payload: Record<string, unknown>, 
   return { ok: true, dirty: true, changed, gold, ...(error ? { error } : {}) };
 }
 
+/** 換成台北地圖以前留下的位置沒有意義了：還沒回來玩的人先站在辦公室附近，回來就從辦公室出發 */
+export function herdSettle(folk: HerdFolk) {
+  for (const n of Object.keys(folk)) { const f = folk[n]; if (f.m === MAP) continue; const h = [...n].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 99991, 7); f.m = MAP; f.x = START.x; f.y = START.y + 60; for (let i = 0; i < 24; i++) { const a = h % 628 / 100 + i * 2.4, r = 260 + (h + i * 97) % 640, x = Math.round(START.x + Math.cos(a) * r), y = Math.round(START.y + 60 + Math.sin(a) * r); if (open(x, y) && !built(x, y)) { f.x = x; f.y = y; break; } } }
+  return folk;
+}
+
 /** 記下這個人走到哪；兩週沒來的拿掉 */
 export function herdMark(folk: HerdFolk, me: string, p: Herd, now: number) {
-  folk[me] = { x: p.x, y: p.y, at: now, f: (flockOf(p) as string[]).map(k => KINDS.indexOf(k)).join(''), b: p.blooms,
+  folk[me] = { m: MAP, x: p.x, y: p.y, at: now, f: (flockOf(p) as string[]).map(k => KINDS.indexOf(k)).join(''), b: p.blooms,
     // 人物資訊：走了幾公尺、每種羊幾隻、幾張明信片、派羊幾次
     w: Math.round(p.walk / METRE), s: Object.fromEntries((KINDS as string[]).filter(k => p.sheep[k] > 0).map(k => [k, p.sheep[k]])), c: cardCount(p) as number, r: p.sent || 0, ...(p.foot ? { k: [p.foot.d, p.foot.m, p.foot.a, p.foot.b].map(Math.round) } : {}) };   // k 散步：哪天、那天幾公尺、累積、最遠一天
   for (const n of Object.keys(folk)) if (now - folk[n].at > 14 * 86400000) delete folk[n];

@@ -1,13 +1,13 @@
 // 走春牧羊的規則：撿毛球、種進花盆、走路讓牠長大、拔出小羊、羊走過開花。前台和 Worker（worker/src/newyear-herd.ts）共用。
 // 前台先照規則做給玩家看，每十幾秒把「做了哪些事」送到雲端再做一次，以雲端的結果為準。
-import { land, noise, open, place, places, rand, hash, zoneOf, MID, SHORE, START } from './herd-map.js?v=12';
+import { edge, hidden, land, noise, open, place, places, rand, hash, zoneOf, MAP, MID, SHORE, START } from './herd-map.js?v=13';
 /** need：要走多遠才長大（40 ＝ 1 公尺）；bloom：走過開哪種花（art/herd/f?.webp） */
 export const BREEDS = {
   white: { n: '紅花白羊', need: 20000, bloom: -1, tip: '花色跟著地區變' }, plum: { n: '梅花羊', need: 30000, bloom: 7, tip: '走過開梅花' }, orange: { n: '金桔羊', need: 30000, bloom: 5, tip: '走過開萬壽菊' },
   bamboo: { n: '竹葉羊', need: 36000, bloom: 6, tip: '走過開勿忘草' }, snow: { n: '雪花羊', need: 36000, bloom: 8, tip: '走過開水仙' }, sea: { n: '貝殼羊', need: 36000, bloom: 4, tip: '走過開紫羅蘭' },
   gold: { n: '財神羊', need: 60000, bloom: 1, tip: '走過開小黃菊' }, lion: { n: '舞獅羊', need: 60000, bloom: 9, tip: '走過開牡丹' }
 };
-export const KINDS = Object.keys(BREEDS), FOUND = { white: '到處都有', plum: '春日花田', orange: '春日花田', bamboo: '聽風竹林', snow: '瑞雪山', sea: '金沙海灘', gold: '很少見，到處碰運氣', lion: '景點附近偶爾出現' };
+export const KINDS = Object.keys(BREEDS), FOUND = { white: '到處都有', plum: '街道和巷子', orange: '街道和巷子', bamboo: '公園裡', snow: '便利商店附近', sea: '河邊和水池邊', gold: '很少見，到處碰運氣', lion: '景點附近偶爾出現' };
 export const HOUR = 3600000, SLOT = 6 * HOUR, GRID = 820, BAG = 10, OUT = 16, IDLE = 3600 / HOUR, SPEED = 172, FIRST = 4000, METRE = 40, REACH = 260;
 /** 羊越多花盆越多：[需要幾隻, 花盆數] */
 export const POTS = [[0, 2], [12, 3], [30, 4]];
@@ -15,19 +15,19 @@ export const sheepOf = p => KINDS.reduce((a, k) => a + (p.sheep[k] || 0), 0), po
 
 /* ───── 毛球：每 6 小時換一批，大家看到的位置一樣，各撿各的 ───── */
 export const slotAt = now => Math.floor(now / SLOT);
-const known = new Map();
+const known = new Map(), covered = (x, y) => hidden(x, y) || places(x - 270, y - 60, x + 270, y + 330).some(p => y < p.y + 40 && y > p.y - 310);
 /** 這一格這一批的毛球；算過就記住 */
 export function ball(i, j, slot) { const k = `${i},${j},${slot}`; if (!known.has(k)) { if (known.size > 4000) known.clear(); known.set(k, findBall(i, j, slot)); } return known.get(k); }
 function findBall(i, j, slot) {
-  if (rand(i, j, 500 + slot % 9973 * 7) > .66) return null; const k = 501 + slot % 9973 * 7, x = (i + .15 + rand(i, j, k) * .7) * GRID, y = (j + .15 + rand(i, j, k + 1) * .7) * GRID;
-  if (!open(x, y)) return null; for (const p of places(x - 230, y - 40, x + 230, y + 240)) if (y < p.y + 24 && y > p.y - 200) return null;   // 別藏在建築後面
+  if (rand(i, j, 500 + slot % 9973 * 7) > .7) return null; const k = 501 + slot % 9973 * 7; let x = 0, y = 0, q0 = 0;
+  for (; q0 < 8; q0++) { x = (i + .1 + rand(i, j, k + q0 * 20) * .8) * GRID; y = (j + .1 + rand(i, j, k + 1 + q0 * 20) * .8) * GRID; if (open(x, y) && !covered(x, y)) break; } if (q0 > 7) return null;   // 別藏在建築後面
   const z = zoneOf(x, y), q = rand(i, j, k + 2), near = places(x - 700, y - 700, x + 700, y + 700).length; let b = 'white';
-  if (q < .05) b = 'gold'; else if (near && q < .16) b = 'lion'; else if (q > .4) b = z === 'bamboo' ? 'bamboo' : z === 'snow' ? 'snow' : z === 'beach' ? 'sea' : hash(i, j, k + 3) % 2 ? 'plum' : 'orange';
+  if (q < .05) b = 'gold'; else if (near && q < .16) b = 'lion'; else if (q > .4) b = z === 'bamboo' ? 'bamboo' : z === 'shop' ? 'snow' : z === 'beach' ? 'sea' : hash(i, j, k + 3) % 2 ? 'plum' : 'orange';
   return { id: `${i},${j},${slot}`, b, x, y };
 }
 export function balls(x0, y0, x1, y1, slot, got) { const out = []; for (let j = Math.floor(y0 / GRID); j <= y1 / GRID; j++) for (let i = Math.floor(x0 / GRID); i <= x1 / GRID; i++) { const b = ball(i, j, slot); if (b && !got.includes(b.id) && b.x > x0 && b.x < x1 && b.y > y0 && b.y < y1) out.push(b); } return out; }
 
-/* ───── 貨物：派羊搬回牧場。和毛球一樣每 6 小時換一批，各搬各的 ───── */
+/* ───── 貨物：派羊搬回辦公室。和毛球一樣每 6 小時換一批，各搬各的 ───── */
 /** need：要幾份力氣；min：基本要幾分鐘 */
 export const CARGO = {
   red: { n: '大紅包', need: 3, min: 2, gold: 30, get: '30 遊戲幣' }, cake: { n: '年糕', need: 4, min: 3, cake: 1, get: '年糕 1 份' },
@@ -38,16 +38,15 @@ const heaps = new Map();
 export function cargo(i, j, slot) { const k = `${i},${j},${slot}`; if (!heaps.has(k)) { if (heaps.size > 2000) heaps.clear(); heaps.set(k, findCargo(i, j, slot)); } return heaps.get(k); }
 function findCargo(i, j, slot) {
   const k = 701 + slot % 9973 * 11, home = i === Math.floor(START.x / YARD) && j === Math.floor(START.y / YARD); if (!home && rand(i, j, k) > .74) return null;
-  for (let q = 0; q < 6; q++) {
-    const x = (i + .1 + rand(i, j, k + 1 + q * 3) * .8) * YARD, y = (j + .1 + rand(i, j, k + 2 + q * 3) * .8) * YARD; if (!open(x, y) || !soil(x, y)) continue;
-    let hid = false; for (const p of places(x - 260, y - 60, x + 260, y + 260)) if (y < p.y + 40 && y > p.y - 220) hid = true; if (hid) continue;
+  for (let q = 0; q < (home ? 40 : 9); q++) {
+    const x = (i + .1 + rand(i, j, k + 1 + q * 3) * .8) * YARD, y = (j + .1 + rand(i, j, k + 2 + q * 3) * .8) * YARD; if (!open(x, y) || !soil(x, y) || covered(x, y)) continue;
     const r = rand(i, j, k + 3); return { id: `${i},${j},${slot}`, c: home || r < .42 ? 'red' : r < .67 ? 'cake' : r < .87 ? 'goods' : 'tang', x, y };
   }
   return null;
 }
 export function cargos(x0, y0, x1, y1, slot, took) { const out = []; for (let j = Math.floor(y0 / YARD); j <= y1 / YARD; j++) for (let i = Math.floor(x0 / YARD); i <= x1 / YARD; i++) { const b = cargo(i, j, slot); if (b && !took.includes(b.id) && b.x > x0 && b.x < x1 && b.y > y0 && b.y < y1) out.push(b); } return out; }
 export const power = b => b === 'gold' || b === 'lion' ? 2 : 1, countOf = t => KINDS.reduce((a, k) => a + (t[k] || 0), 0), powerOf = t => KINDS.reduce((a, k) => a + (t[k] || 0) * power(k), 0);
-/** 多派羊會更快，最多快一倍；離牧場越遠越久；第一趟很快 */
+/** 多派羊會更快，最多快一倍；離辦公室越遠越久；第一趟很快 */
 export const tripMs = (b, team, first) => first ? FIRST_TRIP : Math.round((CARGO[b.c].min * 60 + Math.hypot(b.x - HOMEX, b.y - HOMEY) / 90) * 1000 * Math.max(.5, Math.min(1, CARGO[b.c].need / Math.max(1, powerOf(team)))));
 export const tripsOf = p => p.trips || [], back = (q, now) => now >= q.at + q.ms;
 export const awayOf = p => { const o = {}; for (const q of tripsOf(p)) for (const k in q.t) o[k] = (o[k] || 0) + q.t[k]; return o; };
@@ -56,40 +55,47 @@ export const dayOf = now => Math.floor((now + 8 * HOUR) / (24 * HOUR));
 export const goldLeft = (p, now) => Math.max(0, GOLD_DAY - (p.gday === dayOf(now) ? p.gold || 0 : 0));
 
 /* ───── 開放新區：外圈有霧，全公司種的花夠多就散開一圈 ───── */
-/** at：全公司累計種幾朵花開放；r：離牧場多遠以內走得到；a：這一區有什麼 */
+/** at：全公司累計種幾朵花開放；r：離辦公室多遠以內走得到；a：這一區有什麼 */
 export const AREAS = [
-  { n: '牧場周邊', at: 0, r: 4500, a: '紅花白羊、梅花羊、金桔羊、竹葉羊' }, { n: '茶亭竹林', at: 8000, r: 7500, a: '竹露茶亭、更多竹葉羊' }, { n: '雪山腳', at: 30000, r: 11000, a: '第一次下雪，找得到雪花羊' }, { n: '福安廟前', at: 80000, r: 14500, a: '廟和老街，舞獅羊常出沒' },
-  { n: '瑞雪山', at: 160000, r: 18500, a: '大片雪地' }, { n: '牌樓古道', at: 280000, r: 23000, a: '迎春牌樓和老街' }, { n: '金沙海岸', at: 450000, r: 99999, a: '整座島，海邊找得到貝殼羊' }
+  { n: '辦公室周邊', at: 0, r: 4500, a: '復興北路、民生東路的巷子，有梅花羊、金桔羊、雪花羊' },
+  { n: '南京復興', at: 8000, r: 7500, a: '捷運中山國中站、南京復興站' },
+  { n: '小巨蛋與夜市', at: 30000, r: 11000, a: '小巨蛋、遼寧街夜市' },
+  { n: '榮星與松山機場', at: 80000, r: 14500, a: '榮星花園、松山機場、捷運行天宮站' },
+  { n: '行天宮與東區', at: 160000, r: 18500, a: '行天宮、捷運忠孝復興站、百貨公司' },
+  { n: '民生三民', at: 280000, r: 23000, a: '捷運南京三民站、國父紀念館站、建國花市' },
+  { n: '大台北', at: 450000, r: 99999, a: '松山文創園區、晴光夜市、基隆河' }
 ];
 export const AREA_GIFT = 2, areaOf = n => AREAS.findLastIndex(q => n >= q.at);
 /** 離霧還有多遠：正數在霧裡。邊緣有一點彎曲才自然；r 可以給中間值，散霧動畫用 */
-export const fogAt = (x, y, r) => Math.hypot(x - HOMEX, y - HOMEY) - r * (1 + (noise(x, y, 2600, 410) - .5) * .16);
+export const fogAt = (x, y, r) => Math.max(edge(x, y) + 60, Math.hypot(x - HOMEX, y - HOMEY) - r * (1 + (noise(x, y, 2600, 410) - .5) * .16));   // 地圖外永遠是霧
 export const clear = (x, y, area, slack = 0) => fogAt(x, y, AREAS[area].r) < slack;
-/** 人在霧裡（換規則或資料舊了）就回牧場 */
-export function goHome(p, area) { if (clear(p.x, p.y, area, 60)) return false; p.x = Math.round(START.x); p.y = Math.round(START.y + 60); return true; }
+/** 人在霧裡、或還站在舊地圖的位置，就回辦公室 */
+export function goHome(p, area) { const old = p.map !== MAP; p.map = MAP; if (!old && clear(p.x, p.y, area, 60)) return false; p.x = Math.round(START.x); p.y = Math.round(START.y + 60); return true; }
 
 /* ───── 同事：走近打招呼，每人每天一次；前幾次你拿到對方羊群的毛球，對方收到年糕 ───── */
 export const HAIL = 200, GREETS = 5, TREATS = 3, metOf = (p, now) => p.met?.d === dayOf(now) ? p.met.l : [];
 
-/* ───── 明信片：走到景點拿，六個景點各有白天和夜晚兩張；可以寄給同事 ───── */
+/* ───── 明信片：走到景點拿，六種老景點各有白天和夜晚兩張、八種台北景點各一張；可以寄給同事 ───── */
 export const CARDS = {
   'farm-d': ['羊咩牧場', '花田放風'], 'farm-n': ['羊咩牧場', '星空下的羊圈'], 'temple-d': ['福安宮', '新年第一炷香'], 'temple-n': ['福安宮', '廟口放天燈'], 'market-d': ['大花市', '春天擺滿攤'], 'market-n': ['大花市', '夜裡買花去'],
-  'street-d': ['紅磚老街', '老街慢慢走'], 'street-n': ['紅磚老街', '燈籠亮起來'], 'tea-d': ['竹露茶亭', '竹林泡壺茶'], 'tea-n': ['竹露茶亭', '螢火蟲作伴'], 'gate-d': ['迎春牌樓', '過橋迎春'], 'gate-n': ['迎春牌樓', '煙火滿天']
+  'street-d': ['紅磚老街', '老街慢慢走'], 'street-n': ['紅磚老街', '燈籠亮起來'], 'tea-d': ['竹露茶亭', '竹林泡壺茶'], 'tea-n': ['竹露茶亭', '螢火蟲作伴'], 'gate-d': ['迎春牌樓', '過橋迎春'], 'gate-n': ['迎春牌樓', '煙火滿天'],
+  'office-d': ['凱曜辦公室', '上班前先放羊'], 'arena-d': ['小巨蛋', '今晚看演唱會'], 'airport-d': ['松山機場', '圍牆邊看飛機'], 'xing-d': ['行天宮', '新年求平安'],
+  'mrt-d': ['捷運站', '坐捷運去放風'], 'night-d': ['夜市', '從頭吃到尾'], 'creative-d': ['松山文創園區', '今天來寫生'], 'mall-d': ['百貨公司', '新年大採買']
 };
 export const DECK = Object.keys(CARDS), CARD_NEAR = 250, CARD_DAY = 8, POSTS = 5, LETTERS = 12, NIGHT = .35;
 export const WISHES = ['新年快樂，萬事如意！', '這裡好漂亮，下次一起來！', '祝你羊羊得意，好事成雙！', '工作辛苦了，記得休息喔！', '恭喜發財，紅包拿來！', '謝謝你這一年的幫忙！'];
 /** 集到幾張送什麼 */
-export const SETS = [{ n: 4, cake: 3, get: '年糕 3 份' }, { n: 8, rare: 1, get: '稀有毛球 1 顆' }, { n: 12, rare: 2, get: '稀有毛球 2 顆' }];
+export const SETS = [{ n: 4, cake: 3, get: '年糕 3 份' }, { n: 8, rare: 1, get: '稀有毛球 1 顆' }, { n: 12, rare: 2, get: '稀有毛球 2 顆' }, { n: 16, cake: 5, get: '年糕 5 份' }, { n: 20, rare: 3, get: '稀有毛球 3 顆' }];
 export const cardsOf = p => p.cards || {}, cardCount = p => DECK.filter(k => k in cardsOf(p)).length, spotsOf = (p, now) => p.spots?.d === dayOf(now) ? p.spots.l : [], postedOf = (p, now) => p.posted?.d === dayOf(now) ? p.posted.l : [];
 /** 這個景點今天送哪一張；每天會換，夜晚的比較少 */
-export function cardAt(i, j, now) { const q = Number.isInteger(i) && Number.isInteger(j) ? place(i, j) : null; return q ? { c: q.k.slice(2) + (rand(i, j, 900 + dayOf(now) % 9973 * 3) < NIGHT ? '-n' : '-d'), x: q.x, y: q.y + 50 } : null; }
+export function cardAt(i, j, now) { const q = Number.isInteger(i) && Number.isInteger(j) ? place(i, j) : null; if (!q) return null; const k = q.k.slice(2); return { c: k + (`${k}-n` in CARDS && rand(i, j, 900 + dayOf(now) % 9973 * 3) < NIGHT ? '-n' : '-d'), x: q.x, y: q.y + 50 }; }
 
 /* ───── 玩家 ───── */
 /* 散步模式：真的走了幾公尺。foot = { d 哪天, m 今天, a 累積, b 最遠一天, got 今天領過的目標, log 最近七天 [[哪天, 公尺]] } */
 export const GOALS = [{ m: 500, cake: 1, get: '年糕 1 份' }, { m: 1000, cake: 2, ball: 1, get: '年糕 2 份、毛球 1 顆' }, { m: 3000, rare: 1, get: '稀有毛球 1 顆' }];
 export const footOf = (p, now) => { const f = p.foot || { a: 0, b: 0, log: [] }, d = dayOf(now); return f.d === d ? f : { ...f, d, m: 0, got: [] }; };
 export function stroll(p, m, now) { if (!(m > 0)) return; const f = footOf(p, now), v = f.m + m; p.foot = { d: f.d, m: v, a: f.a + m, b: Math.max(f.b, v), got: f.got, log: [...f.log.filter(q => q[0] > f.d - 7 && q[0] !== f.d), [f.d, Math.round(v)]] }; }
-export const newHerd = now => ({ v: 1, seq: 0, at: now, x: Math.round(START.x), y: Math.round(START.y + 60), walk: 0, blooms: 0, pulled: 0, got: [], bag: { white: 1, plum: 1 }, pots: [null, null], sheep: { white: 3, plum: 1, orange: 1 }, out: null, seen: ['white', 'plum', 'orange'] });
+export const newHerd = now => ({ v: 1, map: MAP, seq: 0, at: now, x: Math.round(START.x), y: Math.round(START.y + 60), walk: 0, blooms: 0, pulled: 0, got: [], bag: { white: 1, plum: 1 }, pots: [null, null], sheep: { white: 3, plum: 1, orange: 1 }, out: null, seen: ['white', 'plum', 'orange'] });
 export const bagOf = p => KINDS.reduce((a, k) => a + (p.bag[k] || 0), 0);
 /** 花盆長了多少；放著每小時也會長 90 公尺 */
 export const grown = (q, now) => Math.min(q.need, q.w + Math.max(0, now - q.at) * IDLE), ripe = (q, now) => !!q && grown(q, now) >= q.need;
