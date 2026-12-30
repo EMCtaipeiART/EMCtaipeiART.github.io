@@ -1,0 +1,41 @@
+// 走春牧羊的進度與花。先在手機上照規則做給玩家看，再把這段時間走的路、做的事、種的花一起送到雲端；雲端回來的才算數。
+// 沒登入就只存在這台裝置，仍看得到大家種的花。
+import * as R from './herd-rules.js?v=2';
+import { call, token, now } from './cloud.js?v=20';
+const KEY = 'newyearHerd', copy = o => JSON.parse(JSON.stringify(o)), blank = () => ({ walk: 0, acts: [], sown: {}, n: 0 });
+export const st = { p: null, online: !!token(), msg: '' };
+let base = null, pend = blank(), fly = null, busy = false, due = 0, me = null, wait = 0;
+export const lands = new Map();   // 區碼 → { c: {格: 花}, at: 讀取時間, ok: 可以種了 }
+const local = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } };
+let mine = {};                   // 沒登入的人自己種的花
+function rebuild() { const p = copy(base); for (const b of [fly, pend]) if (b) { R.stride(p, b.walk); for (const a of b.acts) R.act(p, a, now()); p.blooms += b.n; } st.p = p; }
+/** 進場：登入的人讀雲端，連不上就先擋著（不然會拿舊進度蓋過去） */
+export async function openHerd(who) {
+  me = who; if (st.online) { const j = await call('herd', 'open'); if (j.you) { base = j.you; rebuild(); return true; } if (j.reason !== 'TOKEN_EXPIRED') return false; st.online = false; }
+  const l = local(); base = l?.p || R.newHerd(now()); mine = l?.land || {}; rebuild(); return true;
+}
+export const at = (x, y) => { me = { x, y }; };
+export function walk(d) { pend.walk += d; R.stride(st.p, d); due ||= now() + 12000; }
+export function act(a) { const r = R.act(st.p, a, now()); if (!r.error) { pend.acts.push(a); due = Math.min(due || Infinity, now() + 700); } return r; }
+/** 在格子的某個位置開一朵花；那一區還沒讀到或已經有花就不種 */
+export function sow(gi, gj, s, kind) {
+  const k = R.regionOf(gi, gj), l = lands.get(k); if (!l?.ok) return false; const i = R.indexOf(gi, gj), v = l.c[i] || R.EMPTY; if (v[s] !== '.') return false;
+  const put = o => o.slice(0, s) + R.KINDCHAR[kind] + o.slice(s + 1); l.c[i] = put(v); const q = pend.sown[k] ||= {}; q[i] = put(q[i] || R.EMPTY); pend.n++; st.p.blooms++; return true;
+}
+const merge = (l, c) => { for (const i in c) { const a = l.c[i]; l.c[i] = a ? [...a].map((x, s) => c[i][s] !== '.' ? c[i][s] : x).join('') : c[i]; } };
+export async function sync(last) {
+  if (!st.p || (busy && !last)) return; if (!fly) { if (pend.walk < 1 && !pend.acts.length && !pend.n) { due = 0; return; } fly = { ...pend, acts: pend.acts.slice(0, 40) }; pend = { ...blank(), acts: pend.acts.slice(40) }; } due = 0;
+  if (!st.online) { const p = base; p.seq++; R.stride(p, fly.walk); for (const a of fly.acts) R.act(p, a, now()); p.blooms += fly.n; p.at = now(); p.x = Math.round(me.x); p.y = Math.round(me.y); for (const k in fly.sown) { const l = mine[k] ||= {}; for (const i in fly.sown[k]) l[i] = lands.get(k)?.c[i] || fly.sown[k][i]; } fly = null; try { localStorage.setItem(KEY, JSON.stringify({ p, land: mine })); } catch (e) {} return; }
+  busy = true; const f = fly, j = await call('herd', 'sync', { seq: base.seq + 1, walk: Math.round(f.walk), x: Math.round(me.x), y: Math.round(me.y), acts: f.acts, sown: f.sown }, last); busy = false;
+  if (j.you) { base = j.you; fly = null; wait = 0; if (!j.ok) { pend = blank(); st.moved = [base.x, base.y]; } st.msg = j.error || ''; rebuild(); }
+  else { st.msg = j.reason === 'TOKEN_EXPIRED' ? '登入過期了，重新登入才會繼續存檔' : wait ? '' : '連不上雲端，等一下會再存'; wait = Math.min(60000, (wait || 4000) * 2); due = now() + wait; }
+}
+let asking = false;
+/** 每格畫面叫一次：該存就存、附近的花還沒讀就去讀 */
+export function tick() {
+  if (due && now() > due && !busy) sync(); if (asking) return;
+  const need = []; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const k = `${Math.floor((me.x + a * 1100) / 2048)},${Math.floor((me.y + b * 1100) / 2048)}`, l = lands.get(k); if (!need.includes(k) && R.regionOk(k) && !(l && now() - l.at < 90000)) need.push(k); }
+  if (!need.length) return; asking = true;
+  call('herd', 'land', { regions: need }).then(j => { const t = now(); for (const k of need) { let l = lands.get(k); if (!l) lands.set(k, l = { c: {}, at: 0, ok: false }); if (j.land) { merge(l, j.land[k] || {}); l.at = t; l.ok = true; } else l.at = t - 80000; if (!st.online) { if (mine[k]) merge(l, mine[k]); l.ok = true; } } if (lands.size > 60) for (const k of lands.keys()) { if (lands.size <= 40) break; if (!need.includes(k) && !pend.sown[k] && !fly?.sown[k]) lands.delete(k); } }).finally(() => { asking = false; });
+}
+const leave = () => { if (document.visibilityState === 'hidden') sync(true); }; document.addEventListener('visibilitychange', leave); addEventListener('pagehide', () => sync(true));

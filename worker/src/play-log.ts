@@ -8,7 +8,7 @@ export const PLAY_GAMES: Record<string, string> = {
   hoops: '廢紙投籃 3D', deadline: '截稿倒數 2', exp: '設計部遠征隊', soccer: '大顆足球賽', vent: '出氣擂台',
   // 年貨大街每一款分開記；newyear 是在大街上逛（2026-12-29 以前整條街都記在這一項）
   newyear: '年貨大街・逛大街', 'ny-rain': '年貨大街・整點紅包雨', 'ny-sheep': '年貨大街・羊羊疊疊樂', 'ny-beast': '年貨大街・年獸來襲', 'ny-grab': '年貨大街・搶紅包', 'ny-dish': '年貨大街・年夜飯搶菜', 'ny-tile': '年貨大街・麻將消消樂',
-  'ny-pin': '年貨大街・綿羊彈珠台', 'ny-poke': '年貨大街・戳戳樂', 'ny-ring': '年貨大街・套圈圈', 'ny-scoop': '年貨大街・撈元寶', 'ny-rich': '年貨大街・年貨大亨'
+  'ny-pin': '年貨大街・綿羊彈珠台', 'ny-poke': '年貨大街・戳戳樂', 'ny-ring': '年貨大街・套圈圈', 'ny-scoop': '年貨大街・撈元寶', 'ny-rich': '年貨大街・年貨大亨', 'ny-herd': '年貨大街・走春牧羊'
 };
 /** 篩選用的合併項目 */
 export const PLAY_GROUPS: Record<string, { title: string; games: string[] }> = { 'ny-all': { title: '年貨大街（全部）', games: Object.keys(PLAY_GAMES).filter(id => id === 'newyear' || id.startsWith('ny-')) } };

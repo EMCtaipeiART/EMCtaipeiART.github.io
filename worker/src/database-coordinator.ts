@@ -31,6 +31,7 @@ import { auditActor, diffAudit, maskRecipients, type AuditEntry } from './audit'
 import { POINT_PRICE, openNextRound, assertNotBlocked, getAuctionUser, grantItem, setAuctionUser, taipeiMonthKey, userLimit, saveAuctionImage, AUCTION_DEFAULTS, auctionGetItem, monthlyUsed, redeemNow, ensureAuctionV2, cancelAuction, cancelOrder, cleanAuctionInput, endAuctionNow, ensureAuctionTables, extendOrder, placeBid, publicItem, publicOrder, redeemOrder, resendOrderMail, sweepAuctions, type AuctionCtx, type AuctionItem, type AuctionOrder } from './auction';
 import { DUTY_ATTENDEES, DUTY_ERIC_EMAIL, DUTY_ROOM_EMAIL, dutyEventBody, dutyMeetings, dutyMonthKey, dutyOf, isDutyName, type DutyMeeting, type DutyOverrides } from './duty';
 import { RICH_OPS, richAct, richKey, richNew, richView, type RichDone, type RichState } from './newyear-rich';
+import { herdKey, herdNew, herdRegions, herdSync, landKey, type Herd, type HerdLand } from './newyear-herd';
 import { syncGold, goldFor, goldResult, goldWalletKey, grantGold, readWallet, type GameGoldResult, type GameGoldWallet } from './game-gold';
 import { addMouseTossMatch, buyTossItem, equipTossItems, MOUSE_TOSS_KEY, mouseTossRows, readBag, tossBagKey, TOSS_LOAD_MAX, TOSS_PRICES, useTossItem, type MouseTossBoard, type TossBag } from './mouse-toss';
 import { closeRain, isNoonRain, openRain, RAIN_BOARD_KEY, rainRows, rainRunsKey, type RainBoard, type RainRun } from './newyear-rain';
@@ -4184,6 +4185,21 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     return { ok: done.ok, action, me: holder, now, ...view, ...(done.ok ? {} : { error: done.error }), ...(done.ev ? { ev: done.ev } : {}), ...(done.deal ? { deal: done.deal } : {}), ...(gold ? { gold } : {}) } as ApiResult;
   }
 
+  /** 走春牧羊：op open 進場、sync 送出走路與動作（要登入）；land 讀附近的花（不必登入）。規則在 newyear/herd-rules.js。 */
+  private async newyearHerd(payload: ApiPayload): Promise<ApiResult> {
+    const action = 'newyearHerd', op = text(payload.op), body = payload as unknown as Record<string, unknown>, holder = await this.minigameViewer(sessionToken(payload));
+    if (op !== 'land' && !holder) return { ok: false, action, error: '登入後才會存到雲端', reason: 'TOKEN_EXPIRED' };
+    const now = Date.now(), want = herdRegions(op === 'sync' ? body.sown : body.regions), keys = want.map(landKey);
+    // 從這裡讀到寫回中間不能 await 別的東西，才不會蓋掉同一時間別人種的花
+    const got = await this.ctx.storage.get<unknown>([...(holder ? [herdKey(holder)] : []), ...keys]), lands: Record<string, HerdLand> = {};
+    for (const r of want) { const l = got.get(landKey(r)) as HerdLand | undefined; if (l) lands[r] = l; }
+    if (op === 'land') return { ok: true, action, now, land: Object.fromEntries(want.map(r => [r, lands[r]?.c || {}])) } as ApiResult;
+    const saved = got.get(herdKey(holder)) as Herd | undefined, herd = saved || herdNew(now);
+    const done = op === 'sync' ? herdSync(herd, holder, body, lands, now) : { ok: true, dirty: !saved, changed: [] as string[], error: '' };
+    if (done.dirty) await this.ctx.storage.put<unknown>({ [herdKey(holder)]: herd, ...Object.fromEntries(done.changed.map(r => [landKey(r), lands[r]])) });
+    return { ok: done.ok, action, me: holder, now, you: herd, ...(done.error ? { error: done.error } : {}) } as ApiResult;
+  }
+
   /** 年貨大街（各款對照表在 newyear-games.ts）：op start 領場次編號、op save 交成績並發遊戲幣（兩者都要登入，名字取自登入身分）；其他 op 只讀排行。 */
   private async newyearGame(payload: ApiPayload, action: string): Promise<ApiResult> {
     const game = NEWYEAR_GAMES[action], op = text(payload.op), now = Date.now();
@@ -7164,6 +7180,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         return { ok: true, action, now: Date.now(), ...streetBeat(this.newyearStreetMap, me, payload as unknown as Record<string, unknown>, hidden, Date.now()) } as ApiResult;
       }
       if (action === 'newyearRich') return await this.newyearRich(payload);
+      if (action === 'newyearHerd') return await this.newyearHerd(payload);
       if (Object.hasOwn(NEWYEAR_GAMES, action)) return await this.newyearGame(payload, action);
       if (action === 'mouseTossShop') return await this.mouseTossShop(payload);
       /* 辦公室丟鼠大賽戰績榜：所有人讀得到；只有登入帳號送得出戰績，名字取自登入身分。 */
