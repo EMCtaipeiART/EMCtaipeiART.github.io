@@ -1,9 +1,9 @@
 // 走春牧羊的介面：花盆、籃子、羊圈、拔羊的演出。
-import * as R from './herd-rules.js?v=11';
+import * as R from './herd-rules.js?v=12';
 import { faceImg, GHOST, paint } from './who.js?v=20';
-import { act, greet, isle, post, st } from './herd-save.js?v=11';
+import { act, greet, isle, post, st } from './herd-save.js?v=12';
 import { now } from './cloud.js?v=20';
-import * as FOOT from './herd-walk.js?v=11';
+import * as FOOT from './herd-walk.js?v=12';
 import { play, unlock } from './sound.js?v=19';
 const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=7`, m = w => Math.ceil(w / R.METRE).toLocaleString();
 let view = null, wish = 0, whom = '', toss = '', inn = null, pal = null, asked = false, here = null, team = {}, open = '', slot = 0, was = '', hooks = {}, toastT = 0;
@@ -13,7 +13,11 @@ const mmss = v => { const q = Math.max(0, Math.ceil(v / 1000)); return q >= 60 ?
 /** 走到貨物旁邊：出現「派羊」按鈕 */
 export function near(b) { if (b?.id === here?.id) return; here = b; $('send').hidden = !b; if (b) $('send').textContent = `派羊搬${R.CARGO[b.c].n}`; else if (open === 'send') sheet(''); }
 /** 走到景點旁邊：出現「拿明信片」按鈕（先拔過一隻羊再教這個） */
-export function stop(id) { if (!st.p.pulled) id = null; if (id === inn) return; inn = id; $('take').hidden = !id; }
+export function stop(id, why = '') {   // why：'got' 這裡今天拿過了、'full' 今天拿滿了，只提示不能按；新手提示要出現時讓給它
+  if (!st.p.pulled) id = why = ''; inn = id || null; if (id || hint()) why = ''; const b = $('take'), t = id ? '拿明信片' : why === 'full' ? `今天的明信片拿滿 ${R.CARD_DAY} 張了` : why ? '今天拿過了，明天再來' : ''; b.hidden = !t; b.disabled = !id; if (t && b.textContent !== t) b.textContent = t;
+}
+/** 全島圖上標出已開放區域的景點，今天拿過的打勾 */
+export function spots(l, more) { const got = R.spotsOf(st.p, now()); $('spots').innerHTML = l.map(q => `<span class="${got.includes(`${q.i},${q.j}`) ? 'ok' : ''}" style="left:${q.x * 100}%;top:${q.y * 100}%"></span>`).join(''); $('spotnote').innerHTML = `<i></i>景點<i class="ok"></i>今天拿過了<b>明信片 ${got.length}/${R.CARD_DAY}</b>`; $('zoom').hidden = !more; $('zoom').textContent = more; }
 const md = d => { const q = new Date(d * 86400000); return `${q.getUTCMonth() + 1}.${q.getUTCDate()}`; }, art = c => `art/herd/p-${c}.webp?v=7`;
 /** 一張明信片：q = { c 哪一張, d 哪天, n 誰寄的, w 哪句祝福 } */
 const postcard = q => `<div class="pc"><div><img src="${art(q.c)}" alt="${R.CARDS[q.c].join('，')}"><i class="mark">走春<b>${md(q.d)}</b></i></div><p><b>${R.CARDS[q.c][1]}</b><small>${R.CARDS[q.c][0]}</small></p>${q.n ? `<p class="wish">${R.WISHES[q.w] || ''}<small>${safe(q.n)} 寄來的</small></p>` : ''}</div>`;
@@ -201,7 +205,7 @@ export function rules(ready, then) {
     [ring(['pot3']), '拔出小羊', `花盆搖起來就是長好了，點一下拔出來。養到 ${R.POTS[1][0]} 隻有第 3 個花盆，${R.POTS[2][0]} 隻有第 4 個。`],
     [ring(['c-red', 'c-cake', 'c-tang']), '派羊搬貨', `跟著紅色箭頭找貨物，走近就能派羊搬回牧場，搬好點推車收貨。最多同時派 ${R.TEAMS} 隊，至少留一隻陪你。羊派越多，回來越快；財神羊和舞獅羊一隻抵兩隻。`],
     [ring(['bamboof', 'goldf', 'c-slice']), '遇到同事', `島上看得到同事和他們的羊群，名牌亮綠點的正在散步。走近可以打招呼，每人每天一次：你拿到一顆對方羊群的毛球（每天前 ${R.GREETS} 位），對方收到年糕（每天前 ${R.TREATS} 次）。點人物可以看對方的資訊，點自己也可以；點小地圖看大家在哪裡。`],
-    [`<img class="snap" src="${art('temple-d')}" alt="">`, '收集明信片', `走到廟、花市、茶亭這些景點就能拿明信片，每個景點每天一次，每天最多 ${R.CARD_DAY} 張，重複的換年糕。一共 ${R.DECK.length} 張，集到 ${R.SETS.map(q => q.n).join('、')} 張都有禮物。點右邊的明信片可以寄給同事，每天 ${R.POSTS} 張，寄出後自己也留著。`],
+    [`<img class="snap" src="${art('temple-d')}" alt="">`, '收集明信片', `走到廟、花市、茶亭這些景點就能拿明信片，每個景點每天一次（大地圖的橘點，打勾的今天拿過了），每天最多 ${R.CARD_DAY} 張，重複的換年糕。一共 ${R.DECK.length} 張，集到 ${R.SETS.map(q => q.n).join('、')} 張都有禮物。點右邊的明信片可以寄給同事，每天 ${R.POSTS} 張，寄出後自己也留著。`],
     [ring(['lionf', 'snowf', 'seaf']), '收集八種羊', `不同地方撿得到不同的羊，走遠一點才收得齊。一次最多帶 ${R.OUT} 隻出門，點羊圈可以挑要帶誰。`]];
   e.innerHTML = `<div class="book"><h1>走春牧羊</h1><p class="lead">帶著羊群逛大島，走到哪、花開到哪。</p>${rows.map(r => `<section><span>${r[0]}</span><div><h3>${r[1]}</h3><p>${r[2]}</p></div></section>`).join('')}<h3 class="sub">哪裡撿得到</h3><div class="grid">${R.KINDS.map(k => `<div>${card(k + 'f', B[k].n, `<small>${R.FOUND[k]}</small>`)}</div>`).join('')}</div><h3 class="sub">搬什麼、送什麼</h3><div class="grid">${Object.entries(R.CARGO).map(([k, g]) => `<div>${card('c-' + k, g.n, `<small>${g.need} 份力氣<br>${g.get}</small>`)}</div>`).join('')}</div><p class="note">年糕可以餵花盆，讓小羊少走 ${m(R.FEED)} 公尺。遊戲幣每天最多領 ${R.GOLD_DAY}，要登入才會入帳。</p><p class="note">登入後進度自動存到雲端；沒登入只存在這台裝置。</p></div><button class="go" ${ready ? '' : 'disabled'}>${ready || '載入中…'}</button>`;
   e.classList.add('on'); e.querySelector('.go').onclick = () => { unlock(); play('go'); e.classList.remove('on'); then?.(); };
