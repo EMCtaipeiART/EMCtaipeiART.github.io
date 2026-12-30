@@ -31,7 +31,7 @@ import { auditActor, diffAudit, maskRecipients, type AuditEntry } from './audit'
 import { POINT_PRICE, openNextRound, assertNotBlocked, getAuctionUser, grantItem, setAuctionUser, taipeiMonthKey, userLimit, saveAuctionImage, AUCTION_DEFAULTS, auctionGetItem, monthlyUsed, redeemNow, ensureAuctionV2, cancelAuction, cancelOrder, cleanAuctionInput, endAuctionNow, ensureAuctionTables, extendOrder, placeBid, publicItem, publicOrder, redeemOrder, resendOrderMail, sweepAuctions, type AuctionCtx, type AuctionItem, type AuctionOrder } from './auction';
 import { DUTY_ATTENDEES, DUTY_ERIC_EMAIL, DUTY_ROOM_EMAIL, dutyEventBody, dutyMeetings, dutyMonthKey, dutyOf, isDutyName, type DutyMeeting, type DutyOverrides } from './duty';
 import { RICH_OPS, richAct, richKey, richNew, richView, type RichDone, type RichState } from './newyear-rich';
-import { FIELD_KEY, FOLK_KEY, herdArea, herdBuy, herdCount, herdFolkFor, herdGreet, herdPost, herdKey, herdMark, herdNew, herdRegions, herdSettle, herdSync, GRAND_KEY, ISLE_KEY, LAND_PREFIX, landKey, type Herd, type HerdFolk, type HerdGrand, type HerdIsle, type HerdLand } from './newyear-herd';
+import { FIELD_KEY, FOLK_KEY, herdArea, herdBuy, herdCount, herdFolkFor, herdGreet, herdPost, herdKey, herdMark, herdNew, herdRegions, herdRide, herdSettle, herdSync, GRAND_KEY, ISLE_KEY, LAND_PREFIX, landKey, type Herd, type HerdFolk, type HerdGrand, type HerdIsle, type HerdLand } from './newyear-herd';
 import { goHome } from '../../newyear/herd-rules.js';
 import { syncGold, goldFor, goldResult, goldWalletKey, grantGold, readWallet, type GameGoldResult, type GameGoldWallet } from './game-gold';
 import { addMouseTossMatch, buyTossItem, equipTossItems, MOUSE_TOSS_KEY, mouseTossRows, readBag, tossBagKey, TOSS_LOAD_MAX, TOSS_PRICES, useTossItem, type MouseTossBoard, type TossBag } from './mouse-toss';
@@ -4214,6 +4214,10 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       const g = text(payload.item).slice(0, 20), r = herdBuy(herd, purse.balance, g, text(body.b).slice(0, 20), text(body.id), now);
       if (r.price) { purse.balance -= r.price; purse.log = [...purse.log, { at: now, game: `herd:買${g}`, amount: -r.price }].slice(-50); herdMark(folk, holder, herd, now); await this.ctx.storage.put<unknown>({ [herdKey(holder)]: herd, [goldWalletKey(holder)]: purse, [FOLK_KEY]: folk }); }
       return { ok: !r.error, action, me: holder, now, you: herd, balance: purse.balance, ...(r.error ? { error: r.error } : {}) } as ApiResult;
+    }
+    if (op === 'ride') {
+      const r = herdRide(herd, body.to, isle); if (!r.error) { herdMark(folk, holder, herd, now); await this.ctx.storage.put<unknown>({ [herdKey(holder)]: herd, [FOLK_KEY]: folk }); }
+      return { ok: !r.error, action, me: holder, now, you: herd, ...r } as ApiResult;
     }
     if (op === 'greet' || op === 'post') {
       const other = got.get(herdKey(to)) as Herd | undefined, hi = hidden.includes(to) ? { error: '找不到這位同事' } : op === 'post' ? herdPost(herd, holder, to, other, folk, text(payload.c), Number(payload.w), now) : herdGreet(herd, holder, to, other, folk, now);

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { herdBuy, herdCount, herdFolkFor, herdPost, herdGreet, herdMark, herdNew, herdRegions, herdSync, type HerdFolk, type HerdLand } from '../src/newyear-herd';
+import { herdBuy, herdCount, herdFolkFor, herdPost, herdGreet, herdMark, herdNew, herdRegions, herdRide, herdSync, type HerdFolk, type HerdLand } from '../src/newyear-herd';
 import { World } from '../../newyear/herd-rules.js';
 const { START } = World;
-import { balls, cardAt, cargo, FIRST_TRIP, FIELD, fieldInfo, FIELDLIST, YARD, indexOf, regionOf, slotAt, CELL } from '../../newyear/herd-rules.js';
+import { balls, cardAt, cargo, FIRST_TRIP, FIELD, fieldInfo, FIELDLIST, YARD, indexOf, regionOf, slotAt, CELL, STOPS, exitOf } from '../../newyear/herd-rules.js';
 
 const T0 = Date.UTC(2027, 0, 20, 2);
 describe('年貨大街：走春牧羊', () => {
@@ -44,6 +44,11 @@ describe('年貨大街：走春牧羊', () => {
     const away = herdNew(T0); away.x += 9000; expect(herdSync(away, '乙', { seq: 1, walk: 0, field: { [i]: 50 } }, {}, T0 + 1000, isle, {}, g).tilled).toBe(false); a.x = f.x; a.y = f.y;
     expect(run(0, { field: { [i]: 9999, 999: 5, x: 5 }, acts: [{ k: 'field', i, r: 0, s: 0 }] }, T0 + 1000)).toMatchObject({ tilled: true, error: '花田還沒長到這個階段' }); expect(g).toEqual({ [i]: [0, 30, 0, 0] });
     let t = T0; for (let n = 0; !g[i][2]; n++) { t += 12000; run(2000, { field: { [i]: 900 } }, t); expect(n).toBeLessThan(40); } expect(run(0, { acts: [0, 1, 2].map(s => ({ k: 'field', i, r: 0, s })) }, t).error).toBeUndefined(); expect(a.plot![i][2]).toBe(7); expect(run(0, { acts: [{ k: 'field', i, r: 0, s: 2 }] }, t).error).toBe('這份收過了'); expect(run(0, { acts: [{ k: 'field', i, r: 0, s: 2 }] }, t + FIELD.ms).error).toBe('花田還沒長到這個階段');
+  });
+  it('搭捷運：在站旁邊才能搭，還有霧的站不行，到站後從新位置存檔', () => {
+    const p = herdNew(T0), stop = (n: string) => STOPS.get(n)!, home = stop('中山國中'), isle = { n: 500000, t: [] as number[] }; expect(herdRide(p, stop('台北101').i, isle).error).toBe('走到捷運站旁邊再搭車'); Object.assign(p, exitOf(home)); const walk = p.walk;
+    expect(herdRide(p, stop('北投').i, isle).error).toBe('這一站還有霧，過不去'); expect(herdRide(p, 'x', isle).error).toBeTruthy(); expect(herdRide(p, home.i, isle).error).toBe('你已經在這一站了'); expect(herdRide(p, stop('台北101').i, isle).error).toBeUndefined();
+    expect(Math.hypot(p.x - stop('台北101').x, p.y - stop('台北101').y)).toBeLessThan(900); expect(p.walk).toBe(walk); const at = [p.x, p.y]; expect(herdSync(p, '甲', { seq: 1, walk: 0, x: START.x, y: START.y + 60 }, {}, T0 + 1000, isle).ok).toBe(true); expect([p.x, p.y]).toEqual(at);
   });
   it('派羊搬貨：遠的擋下，收貨只給一次遊戲幣', () => {
     const p = herdNew(T0), at = (n: number) => cargo(Math.floor(START.x / YARD) + n, Math.floor(START.y / YARD), slotAt(T0)), b = at(0)!; let far = null as ReturnType<typeof cargo>; for (let n = 4; !far; n++) far = at(n);

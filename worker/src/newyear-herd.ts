@@ -1,6 +1,6 @@
 /** 走春牧羊：規則在 newyear/herd-rules.js，和前台共用；這裡把前台送來的「走了多遠、做了哪些事、種了哪些花」重做一次並擋住不合理的數字。
  *  每人一份進度、每 2048 見方的土地一份花（全公司共用），都存 Durable Object storage，不進 JSON 快照。 */
-import { act, areaOf, ball, bloomsIn, buy, CARDS, cardAt, cardCount, cardsOf, cargo, clear, dayOf, fieldAt, fieldStep, flockOf, GOODS, goHome, grandAt, GREETS, growField, METRE, metOf, LETTERS, newHerd, owns, postedOf, POSTS, pour, regionOk, soaked, SPEED, stride, stroll, sowInto, tend, TREATS, WATER, WISHES, World } from '../../newyear/herd-rules.js';
+import { act, areaOf, ball, bloomsIn, buy, CARDS, cardAt, cardCount, cardsOf, cargo, clear, dayOf, fieldAt, fieldStep, flockOf, GOODS, goHome, grandAt, GREETS, growField, METRE, metOf, LETTERS, newHerd, owns, postedOf, POSTS, pour, regionOk, ride, soaked, SPEED, stride, stroll, sowInto, tend, TREATS, WATER, WISHES, World } from '../../newyear/herd-rules.js';
 import { BREEDS, KINDS, packed, unpack } from '../../newyear/herd-breeds.js';
 import CITY from '../../newyear/city/all.js';
 const { MAP, open, PARKS, place, START } = World;   // 要用規則裡的那一份地圖，外圍的街道才會在裡面
@@ -105,6 +105,9 @@ export function herdPost(p: Herd, me: string, to: string, other: Herd | undefine
   p.posted = { d: day, l: [...l, to] }; if (!luck && !Object.hasOwn(cardsOf(other), c)) other.cards = { ...cardsOf(other), [c]: day };
   other.letters = [...(other.letters || []), { n: me, c, w, d: day }].slice(-LETTERS); other.mail = [...(other.mail || []), { n: me, cake: 0, c, w }].slice(-12); return {};
 }
+
+/** 搭捷運：換到另一站，不算走路 */
+export const herdRide = (p: Herd, to: unknown, isle: HerdIsle): { error?: string } => { city(); goHome(p, herdArea(isle)); return ride(p, Number(to), herdArea(isle)) as { error?: string }; };
 
 /** 商城：id 是這次購買的編號，斷線重按同一個編號不會再扣一次。回傳要從錢包扣多少 */
 export function herdBuy(p: Herd, balance: number, g: string, b: string, id: string, now: number): { error?: string; price: number } {

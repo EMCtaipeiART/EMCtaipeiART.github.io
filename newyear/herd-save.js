@@ -1,6 +1,6 @@
 // 走春牧羊的進度與花。先在手機上照規則做給玩家看，再把這段時間走的路、做的事、種的花一起送到雲端；雲端回來的才算數。
 // 沒登入就只存在這台裝置，仍看得到大家種的花。
-import * as R from './herd-rules.js?v=28';
+import * as R from './herd-rules.js?v=29';
 import { call, token, now } from './cloud.js?v=20';
 const KEY = 'newyearHerd', copy = o => JSON.parse(JSON.stringify(o)), blank = () => ({ walk: 0, away: 0, real: 0, acts: [], sown: {}, wet: {}, grand: {}, field: {}, n: 0 });
 export const st = { p: null, online: !!token(), msg: '', gold: null };   // gold：手上的遊戲幣
@@ -63,6 +63,12 @@ export const purse = () => st.online && call('herd', 'shop').then(j => { if (j.b
 async function ask(op, body) {
   for (let n = 0; busy && n < 30; n++) await new Promise(r => setTimeout(r, 200)); if (busy) return { error: '連不上雲端，等一下再試' };
   await sync(); if (fly) return { error: '連不上雲端，等一下再試' }; busy = true; const no = ++turn, j = await call('herd', op, body); if (no === turn) busy = false; if (j.balance !== undefined) st.gold = j.balance; if (j.you && j.you.seq >= base.seq) { base = j.you; rebuild(); } return j;
+}
+/** 搭捷運：先把走過的路存好，再換位置。成功就把人放到新的站（st.moved） */
+export async function ride(to) {
+  if (st.online) { const j = await ask('ride', { to }); if (!j.ok) return { error: j.error || '連不上雲端，等一下再試' }; }
+  else { await sync(); const r = R.ride(base, to, isle.area); if (r.error) return r; try { localStorage.setItem(KEY, JSON.stringify({ p: base, land: mine })); } catch (e) {} rebuild(); }
+  return { x: base.x, y: base.y };
 }
 let asking = false;
 /** 每格畫面叫一次：該存就存、附近的花還沒讀就去讀 */

@@ -1,10 +1,10 @@
 // 走春牧羊的規則：撿毛球、種進花盆、走路讓牠長大、拔出小羊、羊走過開花。前台和 Worker（worker/src/newyear-herd.ts）共用。
 // 前台先照規則做給玩家看，每十幾秒把「做了哪些事」送到雲端再做一次，以雲端的結果為準。
-import OLDPARKS from './herd-parks.js?v=28';
-import { FIELDS as NEWPARKS, land, noise, lawn, onTile, paved, place, places, rand, hash, parkAt, shore, zoneOf, MAP, START, street, toRoad } from './herd-map.js?v=28';
-export * from './herd-breeds.js?v=28';
-export * as World from './herd-map.js?v=28';   // 規則實際用的那一份地圖：雲端、測試、工具要從這裡拿，網址不同會變成兩份
-import { BREEDS, draw, KINDS } from './herd-breeds.js?v=28';
+import OLDPARKS from './herd-parks.js?v=29';
+import { FIELDS as NEWPARKS, land, noise, lawn, onTile, paved, place, places, rand, hash, parkAt, shore, zoneOf, MAP, START, street, toRoad } from './herd-map.js?v=29';
+export * from './herd-breeds.js?v=29';
+import * as World from './herd-map.js?v=29'; export { World };   // 規則實際用的那一份地圖：雲端、測試、工具要從這裡拿，網址不同會變成兩份
+import { BREEDS, draw, KINDS } from './herd-breeds.js?v=29';
 const FIELDS = [...OLDPARKS, ...NEWPARKS];   // 公園花田：舊地圖的在前面，編號不變
 export const HOUR = 3600000, SLOT = 6 * HOUR, GRID = 820, OUT = 16, IDLE = 3600 / HOUR, SPEED = 172, FIRST = 4000, METRE = 40, REACH = 260;
 /** 羊越多花盆越多：[需要幾隻, 花盆數] */
@@ -72,6 +72,7 @@ export const goldLeft = (p, now) => Math.max(0, GOLD_DAY - (p.gday === dayOf(now
 
 /* ───── 開放新區：外圈有霧，全公司種的花夠多就散開一圈 ───── */
 /** at：全公司累計種幾朵花開放；r：離辦公室多遠以內走得到；a：這一區有什麼 */
+export const RIDE_NEAR = 900;   // 雲端認定「在站旁邊」的距離，比畫面上按鈕出現的距離寬一點
 export const AREAS = [
   { n: '辦公室周邊', at: 0, r: 4500, a: '復興北路、民生東路的巷子，有梅花羊、金桔羊、雪花羊' },
   { n: '南京復興', at: 8000, r: 7500, a: '捷運中山國中站、南京復興站' },
@@ -85,6 +86,31 @@ export const AREAS = [
   { n: '南港與文山', at: 1250000, r: 90000, a: '台北市立動物園、南港、木柵、天母' },
   { n: '北投', at: 1700000, r: 160000, a: '北投溫泉、新北投、關渡平原' }
 ];
+/* ───── 搭捷運：走到捷運站旁邊，直接到另一個已開放的站。照真實路線的順序排，只用來選站；免費，搭車不算走路 ───── */
+export const RAIL = [
+  { n: '文湖線', c: '#b5792a', l: '動物園 木柵 萬芳社區 萬芳醫院 辛亥 麟光 六張犁 科技大樓 大安 忠孝復興 南京復興 中山國中 松山機場 大直 劍南路 西湖 港墘 文德 內湖 大湖公園 葫洲 東湖 南港軟體園區 南港展覽館' },
+  { n: '淡水信義線', c: '#d9142c', l: '廣慈 象山 台北101 信義安和 大安 大安森林公園 東門 中正紀念堂 台大醫院 台北車站 中山 雙連 民權西路 圓山 劍潭 士林 芝山 明德 石牌 唭哩岸 奇岩 北投 新北投' },
+  { n: '松山新店線', c: '#0b8457', l: '南京三民 小巨蛋 南京復興 松江南京 中山 北門 西門 小南門 中正紀念堂 古亭 台電大樓 公館 萬隆 景美' },
+  { n: '中和新蘆線', c: '#e08a00', l: '大橋頭 民權西路 中山國小 行天宮 松江南京 忠孝新生 東門 古亭' },
+  { n: '板南線', c: '#0a69b3', l: '南港展覽館 昆陽 後山埤 永春 國父紀念館 忠孝復興 忠孝新生 善導寺 台北車站 西門 龍山寺' }
+].map(q => ({ ...q, l: q.l.split(' ') }));
+const HALT = { 台北車站: '台北車站', 小巨蛋: '小巨蛋', 松山機場: '松山機場' }, SEEN = ['arena', 'airport', 'xing', 'night', 'creative', 'stadium', 'brewery', 'hall', 'art', 'museum', '101', 'palace', 'grand', 'cks', 'lungshan', 'zoo', 'wheel', 'spring', 'campus'];
+/** 站名 → { i 景點編號, n 站名, x, y, by 旁邊的大景點, lines 有哪幾條線 } */
+export const STOPS = new Map();
+for (const [k, q] of RAIL.entries()) for (const n of q.l) { const had = STOPS.get(n); if (had) { had.lines.push(k); continue; } const e = World.SPOTS.find(v => v.n === (HALT[n] || `捷運${n}站`)); if (!e) continue; let by = '', d = 6000; for (const v of World.SPOTS) { const z = Math.hypot(v.x - e.x, v.y - e.y); if (v !== e && z < d && SEEN.includes(v.k.slice(2)) && v.n !== n) { d = z; by = v.n; } } STOPS.set(n, { i: e.i, n, x: e.x, y: e.y, by, lines: [k] }); }
+const HALTS = new Map([...STOPS.values()].map(q => [q.i, q])); export const stopAt = i => HALTS.get(i);
+/** 出站站在哪裡：景點門口最近的路 */
+export function exitOf(q) {
+  const x = Math.round(q.x), y = Math.round(q.y + 60); if (World.street(x, y)) return { x, y }; const o = World.toRoad(x, y, 700); if (!o) return null;
+  for (let r = 0; r < 40; r += 4) for (let a = 0; a < 8; a++) { const X = Math.round(o.x + Math.cos(a * Math.PI / 4) * r), Y = Math.round(o.y + Math.sin(a * Math.PI / 4) * r); if (World.street(X, Y)) return { x: X, y: Y }; } return null;   // 路邊的點取整數後可能剛好踩出去，往旁邊挪一點
+}
+export const stopOpen = (q, area) => clear(q.x, q.y, area);
+/** 搭車：人要在某一站旁邊，那一站也要開放了。前台（沒登入）和雲端共用；要先讀好那附近的街道 */
+export function ride(p, to, area) {
+  const q = stopAt(to); if (!q) return { error: '沒有這一站' }; if (!stopOpen(q, area)) return { error: '這一站還有霧，過不去' };
+  let at = null, d = RIDE_NEAR; for (const v of HALTS.values()) { const e = Math.hypot(v.x - p.x, v.y + 50 - p.y); if (e < d) { d = e; at = v; } } if (!at) return { error: '走到捷運站旁邊再搭車' }; if (at === q) return { error: '你已經在這一站了' };
+  const o = exitOf(q); if (!o) return { error: '這一站現在不能出站' }; p.x = o.x; p.y = o.y; return { n: q.n };
+}
 export const AREA_GIFT = 2, areaOf = n => AREAS.findLastIndex(q => n >= q.at);
 /** 離霧還有多遠：正數在霧裡。邊緣有一點彎曲才自然；r 可以給中間值，散霧動畫用 */
 export const fogAt = (x, y, r) => Math.max(shore(x, y) + 60, Math.hypot(x - HOMEX, y - HOMEY) - r - Math.min(r, 23000) * (noise(x, y, 2600, 410) - .5) * .16);   // 地圖外永遠是霧

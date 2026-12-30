@@ -129,6 +129,7 @@
 - 同事羊群（`herd-folk.js`）：每次同步時 Worker 把這個人的位置和身邊的羊記進 `newyear-herd:folk`（全公司一份，兩週沒來就拿掉，設定表「隱藏人物」不會出現）。前台有人在玩時每 12 秒問一次、沒人時 45 秒，中間用走的補起來；一次最多畫附近 6 位、每位 8 隻羊。60 秒內有同步算「正在散步」。
 - 打招呼（`op: greet`，規則在 `herdGreet`）：每人每天一次，前 `GREETS` 位給我一顆對方羊群的毛球，對方每天前 `TREATS` 次收到年糕；對方的 `mail` 記下誰來過，看過就用 `read` 清掉。
 - 開放新區：`herd-rules.js` 的 `AREAS` 定每一區要全公司累計幾朵花（`at`）、離辦公室多遠以內走得到（`r`）。總數存 `newyear-herd:isle`（第一次用到時把已種的花加起來），只增不減。霧裡不能走、不能撿、不能派羊，前後端都擋。要調快慢改 `at` 就好，前台與 Worker 要一起上線；已開放的區如果調高 `at` 會重新起霧，人在裡面會回到牧場。
+- 搭捷運：路線和站名在 `herd-rules.js` 的 `RAIL`，站名對到地圖上的「捷運○○站」景點（台北車站、小巨蛋、松山機場用地標本身）。`ride()` 前後端共用：人要在站旁 `RIDE_NEAR` 內、目的站要已開放。前台走 `herd-save.js` 的 `ride()`，會先把走過的路存好再換位置（op `ride`，Worker 的 `herdRide`）；`herd.js` 的 `travel()` 先讀好目的地的街道，等地面畫好才開門，搭車途中（`UI.riding()`）不能走、不撿、不種。圖是 `art/herd/train.webp`、`view.webp`（左右可接續）。
 - 走路與種花：人物能站在路面（`herd-map.js` 的 `paved`）和公園草地（`lawn`），兩個合起來是 `street`；所有道路同寬（`ROAD`），路的等級 `c` 只用來分顏色和撿得到什麼羊；離馬路遠的公園由 `build-herd-taipei.mjs` 開小路接過去，`stride()` 負責順著路走和轉進路口、`route()` 是點地走路的路線、`toRoad()` 把草地上的位置拉回路上。花由 `herd.js` 的 `verge()` 種在路兩旁草地，路面不開花。毛球在路上、貨物在路邊；每條路都連得到辦公室、每個景點門口都貼著路，由 `build-herd-taipei.mjs` 保證，`herd-test.mjs` 會查。畫面順序：花最底層，說明文字用 `tag()` 最後畫。
 - 景點大花：規則在 `herd-rules.js` 的 `GRAND`、`grandAt`、`tend`、`grandKind`；全公司共用一份 `newyear-herd:grand`（景點編號 → [第幾朵, 花力, 開花時間, 幫忙人數]），滿一天自動換下一朵。每個人出了多少記在自己的 `aid`，收過的記在 `big`。前台隨同步送 `grand`，Worker 照走的路給上限並檢查距離；動作 `grand` 是收禮。花的位置由 `herd.js` 的 `stalk()` 挑空地，圖是 `b-*.webp`。
 - 面板出口：`herd-ui.js` 的 `sheet()` 會呼叫 `exits()` 補上固定的叉叉和返回按鈕，`track()` 記上一頁；新增資訊頁要在 `PAGE` 加名字，沒加的只有叉叉（適合種花、派羊這種做完就關的小面板）。
