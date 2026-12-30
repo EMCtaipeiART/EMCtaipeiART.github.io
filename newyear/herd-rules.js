@@ -1,8 +1,8 @@
 // 走春牧羊的規則：撿毛球、種進花盆、走路讓牠長大、拔出小羊、羊走過開花。前台和 Worker（worker/src/newyear-herd.ts）共用。
 // 前台先照規則做給玩家看，每十幾秒把「做了哪些事」送到雲端再做一次，以雲端的結果為準。
-import { edge, land, noise, place, places, rand, hash, zoneOf, MAP, MID, SHORE, START, street, toRoad } from './herd-map.js?v=17';
-export * from './herd-breeds.js?v=17';
-import { BREEDS, draw, KINDS } from './herd-breeds.js?v=17';
+import { edge, land, noise, lawn, paved, place, places, rand, hash, zoneOf, MAP, MID, SHORE, START, street, toRoad } from './herd-map.js?v=18';
+export * from './herd-breeds.js?v=18';
+import { BREEDS, draw, KINDS } from './herd-breeds.js?v=18';
 export const HOUR = 3600000, SLOT = 6 * HOUR, GRID = 820, BAG = 10, OUT = 16, IDLE = 3600 / HOUR, SPEED = 172, FIRST = 4000, METRE = 40, REACH = 260;
 /** 羊越多花盆越多：[需要幾隻, 花盆數] */
 export const POTS = [[0, 2], [12, 3], [30, 4]];
@@ -15,7 +15,7 @@ const known = new Map(), covered = (x, y) => places(x - 270, y - 60, x + 270, y 
 export function ball(i, j, slot) { const k = `${i},${j},${slot}`; if (!known.has(k)) { if (known.size > 4000) known.clear(); known.set(k, findBall(i, j, slot)); } return known.get(k); }
 function findBall(i, j, slot) {
   if (rand(i, j, 500 + slot % 9973 * 7) > .92) return null; const k = 501 + slot % 9973 * 7; let x = 0, y = 0, q0 = 0, z = '';
-  for (; q0 < 8; q0++) { x = (i + .1 + rand(i, j, k + q0 * 20) * .8) * GRID; y = (j + .1 + rand(i, j, k + 1 + q0 * 20) * .8) * GRID; const z0 = zoneOf(x, y), o = toRoad(x, y, 700); if (!o) continue; const u = (rand(i, j, k + 3 + q0 * 20) - .5) * o.h * 1.1; x = o.X - o.ty * u; y = o.Y + o.tx * u; if (Math.floor(x / GRID) === i && Math.floor(y / GRID) === j && street(x, y) && !covered(x, y)) { z = [z0, ...[1, -1].map(g => zoneOf(o.X - o.ty * (o.h + 110) * g, o.Y + o.tx * (o.h + 110) * g))].find(v => v === 'beach' || v === 'bamboo') || ([1, -1].some(g => zoneOf(o.X - o.ty * (o.h + 420) * g, o.Y + o.tx * (o.h + 420) * g) === 'beach') ? 'beach' : z0); break; } } if (q0 > 7) return null;   // 都在路面上，種類看旁邊是什麼地方；別藏在景點後面
+  for (; q0 < 8; q0++) { x = (i + .1 + rand(i, j, k + q0 * 20) * .8) * GRID; y = (j + .1 + rand(i, j, k + 1 + q0 * 20) * .8) * GRID; const z0 = zoneOf(x, y); if (lawn(x, y) && !covered(x, y)) { z = 'bamboo'; break; } const o = toRoad(x, y, 700); if (!o) continue; const u = (rand(i, j, k + 3 + q0 * 20) - .5) * o.h * 1.1; x = o.X - o.ty * u; y = o.Y + o.tx * u; if (Math.floor(x / GRID) === i && Math.floor(y / GRID) === j && street(x, y) && !covered(x, y)) { z = [z0, ...[1, -1].map(g => zoneOf(o.X - o.ty * (o.h + 110) * g, o.Y + o.tx * (o.h + 110) * g))].find(v => v === 'beach' || v === 'bamboo') || ([1, -1].some(g => zoneOf(o.X - o.ty * (o.h + 420) * g, o.Y + o.tx * (o.h + 420) * g) === 'beach') ? 'beach' : z0); break; } } if (q0 > 7) return null;   // 公園草地上的就在原地，其他都在路面上，種類看旁邊是什麼地方；別藏在景點後面
   const b = draw(rand(i, j, k + 2), rand(i, j, k + 6), { zone: z === 'bamboo' ? 'park' : z === 'beach' || z === 'sea' ? 'water' : z === 'main' ? 'main' : 'lane', spot: places(x - 700, y - 700, x + 700, y + 700).length > 0, night: slot % 4 > 1 });   // 每 6 小時一批：台北時間 8 點、14 點、20 點、2 點換
   return { id: `${i},${j},${slot}`, b, x, y };
 }
@@ -33,7 +33,7 @@ export function cargo(i, j, slot) { const k = `${i},${j},${slot}`; if (!heaps.ha
 function findCargo(i, j, slot) {
   const k = 701 + slot % 9973 * 11, home = i === Math.floor(START.x / YARD) && j === Math.floor(START.y / YARD); if (!home && rand(i, j, k) > .74) return null;
   for (let q = 0; q < (home ? 40 : 9); q++) {
-    let x = (i + .1 + rand(i, j, k + 1 + q * 3) * .8) * YARD, y = (j + .1 + rand(i, j, k + 2 + q * 3) * .8) * YARD; const o = toRoad(x, y, 900); if (!o) continue; const g = rand(i, j, k + 4) < .5 ? 1 : -1; x = o.X - o.ty * (o.h + 34) * g; y = o.Y + o.tx * (o.h + 34) * g; if (Math.floor(x / YARD) !== i || Math.floor(y / YARD) !== j || !soil(x, y) || toRoad(x, y).d < 34 || street(x, y) || covered(x, y)) continue;   // 放在路邊的草地上
+    let x = (i + .1 + rand(i, j, k + 1 + q * 3) * .8) * YARD, y = (j + .1 + rand(i, j, k + 2 + q * 3) * .8) * YARD; const o = toRoad(x, y, 900); if (!o) continue; const g = rand(i, j, k + 4) < .5 ? 1 : -1; x = o.X - o.ty * (o.h + 34) * g; y = o.Y + o.tx * (o.h + 34) * g; if (Math.floor(x / YARD) !== i || Math.floor(y / YARD) !== j || !soil(x, y) || toRoad(x, y).d < 34 || paved(x, y) || covered(x, y)) continue;   // 放在路邊的草地上
     const r = rand(i, j, k + 3); return { id: `${i},${j},${slot}`, c: home || r < .42 ? 'red' : r < .67 ? 'cake' : r < .87 ? 'goods' : 'tang', x, y };
   }
   return null;

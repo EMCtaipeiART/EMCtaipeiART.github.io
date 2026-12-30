@@ -6,6 +6,10 @@ on:
     paths:
       - 'worker/**'
       - 'newyear/rich-rules.js'
+      - 'newyear/herd-rules.js'
+      - 'newyear/herd-breeds.js'
+      - 'newyear/herd-map.js'
+      - 'newyear/herd-taipei.js'
       - '.github/workflows/deploy-worker.yml'
   workflow_dispatch:
 

@@ -33,9 +33,11 @@ for (const o of order) for (const way of o.l) {
 }
 // 同一條路中間的缺口補起來
 for (const a of roads) for (const b of roads) if (a !== b && a.n.replace(/[一二三四五六七八九十]段$/, '') === b.n.replace(/[一二三四五六七八九十]段$/, '')) for (const [i, j] of [[0, 0], [0, 1], [1, 0], [1, 1]]) { const u = i ? a.p.at(-1) : a.p[0], v = j ? b.p.at(-1) : b.p[0], w = i ? a.p.at(-2) : a.p[1], L = Math.hypot(v[0] - u[0], v[1] - u[1]), K = Math.hypot(u[0] - w[0], u[1] - w[1]) || 1; if (L > 8 && L < 900 && ((v[0] - u[0]) * (u[0] - w[0]) + (v[1] - u[1]) * (u[1] - w[1])) / L / K > .8) { if (i) a.p.push([...v]); else a.p.unshift([...v]); } }
+// 畫出來和走起來全部同寬；c 留著原本的等級（分顏色、分大馬路旁和巷弄）
+const WIDE = 46; for (const r of roads) { r.c = r.h; r.h = WIDE; }
 // 斷掉的路口接起來
 for (const r of roads) for (const e of [0, 1]) { const q = e ? r.p.at(-1) : r.p[0]; if (!inBox(q, -40)) continue; let best = null; for (const o of roads) { if (o === r) continue; const c = near(q[0], q[1], o.p); if (!best || c.d - o.h < best.g) best = { ...c, g: c.d - o.h }; } if (best && best.g > -10 && best.d < 760) { if (e) r.p.push([best.x, best.y]); else r.p.unshift([best.x, best.y]); } }
-for (let n = 0; n < 3; n++) for (let i = roads.length; i--;) { const r = roads[i]; if (r.h > LANE || r.n === HOMELANE) continue; const loose = [r.p[0], r.p.at(-1)].filter(q => inBox(q, -40) && !roads.some(o => o !== r && near(q[0], q[1], o.p).d < o.h + 20)).length; if (loose === 2 || loose && len(r.p) < 1100) roads.splice(i, 1); }
+for (let n = 0; n < 3; n++) for (let i = roads.length; i--;) { const r = roads[i]; if (r.c > LANE || r.n === HOMELANE) continue; const loose = [r.p[0], r.p.at(-1)].filter(q => inBox(q, -40) && !roads.some(o => o !== r && near(q[0], q[1], o.p).d < o.h + 20)).length; if (loose === 2 || loose && len(r.p) < 1100) roads.splice(i, 1); }
 // 人物只能走在路上，所以每條路都要連得到辦公室：連不到的接到最近的路，太遠就不畫
 const reach = r => r.bb ||= [Math.min(...r.p.map(q => q[0])) - 120, Math.min(...r.p.map(q => q[1])) - 120, Math.max(...r.p.map(q => q[0])) + 120, Math.max(...r.p.map(q => q[1])) + 120], apart = (a, b) => { const u = reach(a), v = reach(b); return u[0] > v[2] || v[0] > u[2] || u[1] > v[3] || v[1] > u[3]; };
 const joined = (a, b) => !apart(a, b) && (even(a.p).some(q => near(q[0], q[1], b.p).d < a.h + b.h - 26) || even(b.p).some(q => near(q[0], q[1], a.p).d < a.h + b.h - 26));
@@ -44,9 +46,15 @@ for (let n = 0; n < 60; n++) {
   const off = roads.filter(r => !on.has(r)); if (!off.length) break; let best = null; for (const r of off) for (const e of [0, 1]) { const q = e ? r.p.at(-1) : r.p[0]; for (const o of on) { const c = near(q[0], q[1], o.p); if (!best || c.d < best.d) best = { ...c, r, e }; } }
   if (best.d < 1500) { best.r.bb = null; if (best.e) best.r.p.push([best.x, best.y]); else best.r.p.unshift([best.x, best.y]); } else for (const r of off) roads.splice(roads.indexOf(r), 1);
 }
-roads.push({ h: 210, n: '松山機場跑道', p: [at(-640, 1385), at(1900, 1330)] });
+roads.push({ h: 210, c: 210, n: '松山機場跑道', p: [at(-640, 1385), at(1900, 1330)] });
 const waters = F.filter(f => f.type === 'water' && f.path.length > 1).map(f => { const p = f.path.map(xy), shut = f.path.length > 3 && f.path[0] + '' === f.path.at(-1) + ''; if (!shut) { if (!['基隆河', ''].includes(f.name)) return null; return { h: f.name ? 620 : 62, p: thin(p, 20) }; } return { h: 0, p: ring(p, 10) }; }).filter(w => w && w.p.some(q => inBox(q, 900)) && (w.h || area(w.p) > 90000));
 const parks = F.filter(f => f.type === 'park' && f.path.length > 3 && !/球場|練習場|游泳/.test(f.name || '')).map(f => ({ n: f.name || '', p: ring(f.path.map(xy), 14) })).filter(w => w.p.length > 2 && w.p.some(q => inBox(q)) && area(w.p) > 160000);
+// 公園草地可以走進去：離馬路遠的開一條小路通到公園，太遠或隔著水就不畫這座公園
+const holds = (x, y, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
+const soaked = (x, y, m) => waters.some(w => { const d = near(x, y, w.h ? w.p : [...w.p, w.p[0]]).d; return w.h ? d < w.h + m : d < m || holds(x, y, w.p); });
+for (let i = parks.length; i--;) { const p = parks[i], l = []; for (const q of even([...p.p, p.p[0]])) { if (!inBox(q, -60)) continue; let b = null; for (const r of roads) { if (r.h > 200) continue; const c = near(q[0], q[1], r.p); if (inBox([c.x, c.y], -60) && (!b || c.d < b.d)) b = { d: c.d, q, c }; } if (b && b.d < 1700) l.push(b); }
+  const ways = []; for (const { d, q, c } of l.sort((a, b) => a.d - b.d)) { if (ways.some(w => Math.hypot(w.q[0] - q[0], w.q[1] - q[1]) < 3500) || soaked(q[0], q[1], 60)) continue; let dry = true; for (let s = 0; s < d && dry; s += 30) dry = !soaked(c.x + (q[0] - c.x) * s / d, c.y + (q[1] - c.y) * s / d, 20); if (dry) ways.push({ d, q, c }); }   // 大公園每隔一段開一個入口
+  if (!ways.length) { parks.splice(i, 1); continue; } for (const { d, q, c } of ways) if (d >= 125) roads.push({ h: WIDE, c: LANE, n: '', p: [[c.x, c.y], [q[0], q[1]]] }); }
 /* 查詢 */
 const segGap = (x, y, p, shut) => { let m = 1e9; for (let i = shut ? 0 : 1; i < p.length; i++) { const a = p[(i || p.length) - 1], b = p[i], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); m = Math.min(m, Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y)); } return m; };
 const inside = (x, y, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
@@ -73,6 +81,6 @@ const signs = [], by = new Map(); for (const r of roads.filter(r => r.n && r.h).
 /* 壓縮：差值、之字形、可見字元 */
 const enc = l => l.map(v => { v = Math.round(v); let n = v < 0 ? -v * 2 - 1 : v * 2, s = ''; while (n >= 32) { s += String.fromCharCode((32 | n & 31) + 48); n = Math.floor(n / 32); } return s + String.fromCharCode(n + 48); }).join('');
 const line = p => { let a = 0, b = 0; const o = [p.length]; for (const q of p) { const x = Math.round(q[0]), y = Math.round(q[1]); o.push(x - a, y - b); a = x; b = y; } return o; };
-const out = { box: BOX, start, names: null, roads: enc(roads.flatMap(r => [r.h, nameOf(r.n), ...line(r.p)])), waters: enc(waters.flatMap(r => [r.h, ...line(r.p)])), parks: enc(parks.flatMap(r => [nameOf(r.n), ...line(r.p)])), signs: enc(signs.flat()), places: places.map(p => [p.k, p.n, p.x, p.y]) }; out.names = names.join('|');
+const out = { box: BOX, start, names: null, roads: enc(roads.flatMap(r => [r.c, nameOf(r.n), ...line(r.p)])), waters: enc(waters.flatMap(r => [r.h, ...line(r.p)])), parks: enc(parks.flatMap(r => [nameOf(r.n), ...line(r.p)])), signs: enc(signs.flat()), places: places.map(p => [p.k, p.n, p.x, p.y]) }; out.names = names.join('|');
 fs.writeFileSync(new URL('../newyear/herd-taipei.js', import.meta.url), `// 由 tools/build-herd-taipei.mjs 產生，不要手改。街道資料 © OpenStreetMap 貢獻者（ODbL），2026-10-02 擷取。\nexport default ${JSON.stringify(out)};\n`);
 const d = (p, r) => p.filter(q => Math.hypot(q.x - start[0], q.y - start[1]) < r).length; console.log({ start, box: BOX, roads: roads.length, waters: waters.length, parks: parks.length, signs: signs.length, places: places.length, near: [4500, 7500, 11000].map(r => d(places, r)), kinds: places.reduce((a, p) => (a[p.k] = (a[p.k] || 0) + 1, a), {}), kb: fs.statSync(new URL('../newyear/herd-taipei.js', import.meta.url)).size / 1024 | 0 });
