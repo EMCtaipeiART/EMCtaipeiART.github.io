@@ -60,7 +60,7 @@ const HOME = { 0: 'l-farm', 1: 'l-temple', 4096: 'l-market' }, spots = new Map()
 /** 這個路口有沒有景點；x, y 是建築底部中間（蓋在路口上方，不擋路） */
 export function place(i, j) {
   const k = i * 4096 + j; if (spots.has(k)) return spots.get(k); const n = node(i, j); let p = null;
-  if (n.on) { const near = HOME[(i - START.i) * 4096 + (j - START.j)], x = n.x + (rand(i, j, 121) - .5) * 60, y = n.y - 92, l = land(x, y - 60); if ((near || rand(i, j, 120) < .3) && l.sea < -300 && l.river < -90) { const z = zoneOf(x, y), L = z === 'bamboo' ? ['l-tea', 'l-tea', 'l-temple', 'l-gate'] : z === 'meadow' ? ['l-market', 'l-farm', 'l-street', 'l-temple', 'l-gate'] : ['l-temple', 'l-street', 'l-gate']; p = { k: near || L[hash(i, j, 122) % L.length], x, y }; } }
+  if (n.on) { const near = HOME[(i - START.i) * 4096 + (j - START.j)], x = n.x + (rand(i, j, 121) - .5) * 60, y = n.y - 92, l = land(x, y - 60); if ((near || rand(i, j, 120) < .3) && l.sea < -300 && l.river < -90) { const z = zoneOf(x, y), L = z === 'bamboo' ? ['l-tea', 'l-tea', 'l-temple', 'l-gate'] : z === 'meadow' ? ['l-market', 'l-farm', 'l-street', 'l-temple', 'l-gate'] : ['l-temple', 'l-street', 'l-gate']; p = { k: near || L[hash(i, j, 122) % L.length], x, y, i, j }; } }
   spots.set(k, p); return p;
 }
 export function places(x0, y0, x1, y1) { const out = []; for (let j = Math.floor(y0 / STEP) - 1; j <= y1 / STEP + 1; j++) for (let i = Math.floor(x0 / STEP) - 1; i <= x1 / STEP + 1; i++) { const p = place(i, j); if (p && p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1) out.push(p); } return out; }

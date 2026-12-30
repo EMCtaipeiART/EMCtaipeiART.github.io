@@ -1,6 +1,6 @@
 // 走春牧羊的進度與花。先在手機上照規則做給玩家看，再把這段時間走的路、做的事、種的花一起送到雲端；雲端回來的才算數。
 // 沒登入就只存在這台裝置，仍看得到大家種的花。
-import * as R from './herd-rules.js?v=5';
+import * as R from './herd-rules.js?v=6';
 import { call, token, now } from './cloud.js?v=20';
 const KEY = 'newyearHerd', copy = o => JSON.parse(JSON.stringify(o)), blank = () => ({ walk: 0, acts: [], sown: {}, n: 0 });
 export const st = { p: null, online: !!token(), msg: '' };
@@ -33,10 +33,11 @@ export async function sync(last) {
   if (j.you) { base = j.you; fly = null; wait = 0; if (!j.ok) { pend = blank(); st.moved = [base.x, base.y]; } st.msg = j.error || (j.gold && !j.gold.awarded ? '今天小遊戲的遊戲幣領滿了，這次沒有入帳' : ''); rebuild(); }
   else { st.msg = j.reason === 'TOKEN_EXPIRED' ? '登入過期了，重新登入才會繼續存檔' : wait ? '' : '連不上雲端，等一下會再存'; wait = Math.min(60000, (wait || 4000) * 2); due = now() + wait; }
 }
-/** 打招呼：先把自己走到哪送上去，再請雲端發兩邊的禮物 */
-export async function greet(to) {
+/** 打招呼、寄明信片：先把自己的進度送上去，再請雲端處理兩邊 */
+export const greet = to => ask('greet', { to }), post = (to, c, w) => ask('post', { to, c, w });
+async function ask(op, body) {
   for (let n = 0; busy && n < 30; n++) await new Promise(r => setTimeout(r, 200)); if (busy) return { error: '連不上雲端，等一下再試' };
-  await sync(); if (fly) return { error: '連不上雲端，等一下再試' }; busy = true; const j = await call('herd', 'greet', { to }); busy = false; if (j.you) { base = j.you; rebuild(); } return j;
+  await sync(); if (fly) return { error: '連不上雲端，等一下再試' }; busy = true; const j = await call('herd', op, body); busy = false; if (j.you) { base = j.you; rebuild(); } return j;
 }
 let asking = false;
 /** 每格畫面叫一次：該存就存、附近的花還沒讀就去讀 */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { herdCount, herdFolkFor, herdGreet, herdMark, herdNew, herdRegions, herdSync, type HerdFolk, type HerdLand } from '../src/newyear-herd';
+import { herdCount, herdFolkFor, herdPost, herdGreet, herdMark, herdNew, herdRegions, herdSync, type HerdFolk, type HerdLand } from '../src/newyear-herd';
 import { START } from '../../newyear/herd-map.js';
-import { balls, cargo, FIRST_TRIP, YARD, indexOf, regionOf, slotAt, CELL } from '../../newyear/herd-rules.js';
+import { balls, cardAt, cargo, FIRST_TRIP, YARD, indexOf, regionOf, slotAt, CELL } from '../../newyear/herd-rules.js';
 
 const T0 = Date.UTC(2027, 0, 20, 2);
 describe('年貨大街：走春牧羊', () => {
@@ -40,5 +40,12 @@ describe('年貨大街：走春牧羊', () => {
     herdSync(p, '甲', { seq: 2, walk: 0, x: p.x, y: p.y, sown: { [k]: { [indexOf(gi, gj)]: 'a'.repeat(25) } } }, lands, T0 + 2000, isle); expect(isle.n).toBe(7999 + p.blooms); expect(isle.t[1]).toBe(T0 + 2000); expect(herdCount(Object.values(lands)).n).toBe(p.blooms);
     herdSync(p, '甲', { seq: 3, walk: 0, x: p.x, y: p.y, acts: [{ k: 'area', s: 1 }] }, lands, T0 + 3000, isle); expect(p.cake).toBe(2); expect(p.area).toBe(1);
     p.x = x + 7300; herdSync(p, '甲', { seq: 4, walk: 5000, x: x + 9500, y: p.y }, lands, T0 + 120000, isle); expect(p.x).toBeLessThan(x + 8500); p.x = x + 12000; herdSync(p, '甲', { seq: 5, walk: 0, x: x + 12000, y: p.y }, lands, T0 + 130000, isle); expect(p.x).toBe(x);
+  });
+  it('明信片：走到景點才拿得到，寄給同事兩邊都有，每天有上限', () => {
+    const p = herdNew(T0), o = herdNew(T0); let id = '', far = ''; for (let i = 0; i < 80; i++) for (let j = 0; j < 80; j++) { const b = cardAt(i, j, T0) as { x: number; y: number } | null; if (!b) continue; const d = Math.hypot(b.x - p.x, b.y - p.y); if (d < 300) id = `${i},${j}`; else if (d > 9000) far = `${i},${j}`; } expect(id).toBeTruthy();
+    const r = herdSync(p, '甲', { seq: 1, walk: 0, x: p.x, y: p.y, acts: [{ k: 'card', id: far }, { k: 'card', id }] }, {}, T0 + 1000); expect(r.error).toBe('景點太遠了'); expect(Object.keys(p.cards || {})).toHaveLength(1); const c = Object.keys(p.cards || {})[0], folk = { 乙: { x: 0, y: 0, at: T0, f: '0' } } as HerdFolk;
+    expect(herdPost(p, '甲', '乙', undefined, folk, c, 0, T0).error).toBeTruthy(); expect(herdPost(p, '甲', '甲', o, folk, c, 0, T0).error).toBeTruthy(); expect(herdPost(p, '甲', '乙', o, folk, 'constructor', 0, T0).error).toBeTruthy(); expect(herdPost(p, '甲', '乙', o, folk, c, 99, T0).error).toBeTruthy();
+    expect(herdPost(p, '甲', '乙', o, folk, c, 2, T0).error).toBeUndefined(); expect(p.cards).toHaveProperty(c); expect(o.cards).toHaveProperty(c); expect(o.letters?.[0]).toMatchObject({ n: '甲', c, w: 2 }); expect(o.mail?.[0]).toMatchObject({ n: '甲', cake: 0, c, w: 2 }); expect(herdPost(p, '甲', '乙', o, folk, c, 1, T0).error).toBe('今天寄給對方了');
+    for (let n = 0; n < 4; n++) { folk['丙' + n] = folk.乙; expect(herdPost(p, '甲', '丙' + n, herdNew(T0), folk, c, 0, T0).error).toBeUndefined(); } folk.丁 = folk.乙; expect(herdPost(p, '甲', '丁', herdNew(T0), folk, c, 0, T0).error).toBe('每天最多寄 5 張'); expect(herdPost(p, '甲', '丁', herdNew(T0), folk, c, 0, T0 + 86400000).error).toBeUndefined();
   });
 });

@@ -1,9 +1,9 @@
 // 走春牧羊：手指帶路、羊群跟隨、走過開花、撿毛球。地圖在 herd-map.js、玩法規則在 herd-rules.js、存檔在 herd-save.js、介面在 herd-ui.js；這裡負責畫和走路。
-import * as M from './herd-map.js?v=5';
-import * as R from './herd-rules.js?v=5';
-import { isle, st, openHerd, at as here, walk, act, sow as sowAt, tick, lands } from './herd-save.js?v=5';
-import * as UI from './herd-ui.js?v=5';
-import * as F from './herd-folk.js?v=5';
+import * as M from './herd-map.js?v=6';
+import * as R from './herd-rules.js?v=6';
+import { isle, st, openHerd, at as here, walk, act, sow as sowAt, tick, lands } from './herd-save.js?v=6';
+import * as UI from './herd-ui.js?v=6';
+import * as F from './herd-folk.js?v=6';
 import { now } from './cloud.js?v=20';
 import { play, unlock } from './sound.js?v=19';
 import { image, whoAmI, atlasOf } from './who.js?v=19';
@@ -149,7 +149,7 @@ function draw() {
 }
 let last = 0, hud = 0; const mini2 = $('map').firstChild.getContext('2d');
 function panel() {
-  let n = M.ZONES[M.zoneOf(me.x, me.y)]; const p = M.places(me.x - 260, me.y - 160, me.x + 260, me.y + 60)[0]; if (p) n = M.PLACES[p.k][0]; if (n !== seen) $('zone').textContent = seen = n; lookWool(); UI.meet(st.online ? F.scan(me, R.metOf(st.p, now())) : (F.scan(me, []), null)); UI.hud(); if (isle.known && !melt && (st.p.area || 0) < isle.area) UI.opened(isle.area); const h = UI.hint(), tip = $('tip'); if (h) tip.textContent = h; tip.style.opacity = h ? 1 : 0;
+  let n = M.ZONES[M.zoneOf(me.x, me.y)]; const p = M.places(me.x - 260, me.y - 160, me.x + 260, me.y + 60)[0]; if (p) n = M.PLACES[p.k][0]; if (n !== seen) $('zone').textContent = seen = n; lookWool(); { let by = null, d = R.CARD_NEAR; const got = R.spotsOf(st.p, now()); if (got.length < R.CARD_DAY) for (const q of M.places(me.x - 300, me.y - 400, me.x + 300, me.y + 300)) { const e = Math.hypot(q.x - me.x, q.y + 50 - me.y), k = `${q.i},${q.j}`; if (e < d && !got.includes(k)) { d = e; by = k; } } UI.stop(by); } UI.meet(st.online ? F.scan(me, R.metOf(st.p, now())) : (F.scan(me, []), null)); UI.hud(); if (isle.known && !melt && (st.p.area || 0) < isle.area) UI.opened(isle.area); UI.sets(); const h = UI.hint(), tip = $('tip'); if (h) tip.textContent = h; tip.style.opacity = h ? 1 : 0;
   const z = 640 / M.SIZE, r = 26; mini2.imageSmoothingQuality = 'high'; mini2.drawImage(ART.island, me.x * z - r, me.y * z - r, r * 2, r * 2, 0, 0, 168, 168); { const v = 240 / M.SIZE, s = r / z * v; mini2.drawImage(veil, me.x * v - s, me.y * v - s, s * 2, s * 2, 0, 0, 168, 168); } for (const f of F.dots()) { const x = 84 + (f.x - me.x) * z * 84 / r, y = 84 + (f.y - me.y) * z * 84 / r; if (Math.hypot(x - 84, y - 84) > 80) continue; mini2.fillStyle = '#fff'; mini2.beginPath(); mini2.arc(x, y, 9, 0, TAU); mini2.fill(); mini2.fillStyle = f.on ? '#1c9a3f' : '#e09a1f'; mini2.beginPath(); mini2.arc(x, y, 6, 0, TAU); mini2.fill(); } mini2.fillStyle = '#fff'; mini2.beginPath(); mini2.arc(84, 84, 13, 0, TAU); mini2.fill(); mini2.fillStyle = '#e8372c'; mini2.beginPath(); mini2.arc(84, 84, 9, 0, TAU); mini2.fill();
 }
 function frame(now) { requestAnimationFrame(frame); if (($('big').classList.contains('on') || $('rules').classList.contains('on'))) { last = now; return; } const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; update(dt); work(3); draw(); if ((hud -= dt) < 0) { hud = .3; panel(); } }
@@ -157,7 +157,7 @@ $('map').onclick = () => { const i = $('big').querySelector('i'); i.style.left =
 document.addEventListener('gesturestart', e => e.preventDefault());
 UI.rules();
 try {
-  await Promise.all(files.map(async f => { ART[f] = await image(`./art/herd/${f}.webp?v=5`); })); size(); const ok = await openHerd(me); if (!ok) { $('zone').textContent = '連不上雲端'; UI.say('連不上雲端，請稍後重新整理', 1e7); throw new Error('offline'); }
+  await Promise.all(files.map(async f => { ART[f] = await image(`./art/herd/${f}.webp?v=6`); })); size(); const ok = await openHerd(me); if (!ok) { $('zone').textContent = '連不上雲端'; UI.say('連不上雲端，請稍後重新整理', 1e7); throw new Error('offline'); }
   if (!Q.get('at') && M.open(st.p.x, st.p.y)) { cam.x = me.x = st.p.x; cam.y = me.y = st.p.y; } { const now = isle.area, was = Math.min(now, st.p.area || 0); if (!R.clear(me.x, me.y, now, -150)) { cam.x = me.x = M.START.x; cam.y = me.y = M.START.y + 60; } setRim(R.AREAS[R.clear(me.x, me.y, was, -150) ? was : now].r); } here(me.x, me.y); herdUp(); if (!st.online) $('guest').hidden = false; UI.start({ flock: herdUp, send: dispatch, cheer: n => F.cheer(n, t), clear: clearFog, dots: F.dots }); document.body.classList.add('ready'); UI.ready();
   atlasOf(whoAmI()).then(im => { atlas = F.prep(im); }).catch(() => {});
   window.emcPower?.rate(() => ($('big').classList.contains('on') || $('rules').classList.contains('on')) ? 30 : 60); requestAnimationFrame(frame); window.herd = { me, flock, M, tiles, makeTile, st, lands, R, act, wool: () => wool, loot: () => loot, isle, rim: () => rim, crews: () => crews, set hold(p) { hold = p && { p, id: 0, t }; } };

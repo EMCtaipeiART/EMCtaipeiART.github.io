@@ -1,12 +1,13 @@
 /** 走春牧羊：規則在 newyear/herd-rules.js，和前台共用；這裡把前台送來的「走了多遠、做了哪些事、種了哪些花」重做一次並擋住不合理的數字。
  *  每人一份進度、每 2048 見方的土地一份花（全公司共用），都存 Durable Object storage，不進 JSON 快照。 */
-import { act, areaOf, ball, cargo, clear, dayOf, flockOf, goHome, GREETS, KINDS, metOf, newHerd, regionOk, SPEED, stride, sowInto, TREATS } from '../../newyear/herd-rules.js';
+import { act, areaOf, ball, cardAt, cardsOf, cargo, clear, dayOf, flockOf, goHome, GREETS, KINDS, metOf, LETTERS, newHerd, postedOf, POSTS, regionOk, SPEED, stride, sowInto, TREATS, WISHES } from '../../newyear/herd-rules.js';
 import { open } from '../../newyear/herd-map.js';
 
 type Pot = { b: string; w: number; at: number; need: number } | null;
 export type Herd = { v: number; seq: number; at: number; x: number; y: number; walk: number; blooms: number; pulled: number; got: string[]; bag: Record<string, number>; pots: Pot[]; sheep: Record<string, number>; out: Record<string, number> | null; seen: string[];
   trips?: Array<{ id: string; c: string; t: Record<string, number>; at: number; ms: number }>; took?: string[]; cake?: number; sent?: number; gday?: number; gold?: number;
-  met?: { d: number; l: string[] }; treat?: { d: number; n: number }; mail?: Array<{ n: string; cake: number }>; area?: number };
+  met?: { d: number; l: string[] }; treat?: { d: number; n: number }; mail?: Array<{ n: string; cake: number; c?: string; w?: number }>; area?: number;
+  cards?: Record<string, number>; spots?: { d: number; l: string[] }; posted?: { d: number; l: string[] }; sets?: number; letters?: Array<{ n: string; c: string; w: number; d: number }> };
 /** 全公司種了幾朵花、各區什麼時候開放（用來決定霧散到哪） */
 export type HerdIsle = { n: number; t: number[] };
 export const ISLE_KEY = 'newyear-herd:isle', LAND_PREFIX = 'newyear-herd:land:', herdArea = (isle: HerdIsle) => areaOf(isle.n) as number;
@@ -33,6 +34,7 @@ export function herdSync(p: Herd, me: string, payload: Record<string, unknown>, 
   for (const a of (Array.isArray(payload.acts) ? payload.acts : []).slice(0, 40) as Array<Record<string, unknown>>) {
     if (a?.k === 'pick') { const [i, j] = String(a.id).split(','); if (Math.hypot((Number(i) + .5) * 820 - p.x, (Number(j) + .5) * 820 - p.y) > walk * 1.3 + 1700) { error ||= '毛球太遠了'; continue; } const b = ball(...(String(a.id).split(',').map(Number) as [number, number, number])) as { x: number; y: number } | null; if (b && fog(b.x, b.y)) { error ||= '那裡還有霧'; continue; } }
     if (a?.k === 'area' && !(Number(a.s) <= area)) { error ||= '這一區還沒開放'; continue; }
+    if (a?.k === 'card') { const [i, j] = String(a.id).split(',').map(Number), b = cardAt(i, j, now) as { x: number; y: number } | null; if (!b || fog(b.x, b.y) || Math.hypot(b.x - p.x, b.y - p.y) > walk * 1.3 + 900) { error ||= '景點太遠了'; continue; } }
     if (a?.k === 'send') { const [i, j, s] = String(a.id).split(',').map(Number), b = cargo(i, j, s) as { x: number; y: number } | null; if (!b || fog(b.x, b.y) || Math.hypot(b.x - p.x, b.y - p.y) > walk * 1.3 + 900) { error ||= '貨物太遠了'; continue; } }
     const r = act(p, a, now) as { error?: string; gold?: number; id?: string }; if (r.error) error ||= r.error; else if (r.gold) gold.push([String(r.id), r.gold]);
   }
@@ -58,6 +60,14 @@ export function herdGreet(p: Herd, me: string, to: string, other: Herd | undefin
   if (met.length < GREETS && spot.f) { const n = [...(me + to)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, day); ball = KINDS[Number(spot.f[n % spot.f.length])] || 'white'; p.bag[ball] = (p.bag[ball] || 0) + 1; }
   const had = other.treat?.d === day ? other.treat.n : 0, cake = had < TREATS ? 1 : 0; other.treat = { d: day, n: had + cake }; if (cake) other.cake = (other.cake || 0) + 1;
   other.mail = [...(other.mail || []), { n: me, cake }].slice(-12); return ball ? { ball } : {};
+}
+
+/** 寄明信片：每天 5 張、每位同事一張；自己那張留著，對方也會收進收藏冊 */
+export function herdPost(p: Herd, me: string, to: string, other: Herd | undefined, folk: HerdFolk, c: string, w: number, now: number): { error?: string } {
+  if (!other || !Object.hasOwn(folk, to) || to === me) return { error: '找不到這位同事' }; if (!Object.hasOwn(cardsOf(p), c)) return { error: '還沒有這張明信片' }; if (!(Number.isInteger(w) && w >= 0 && w < WISHES.length)) return { error: '選一句祝福再寄' };
+  const l = postedOf(p, now) as string[], day = dayOf(now) as number; if (l.includes(to)) return { error: '今天寄給對方了' }; if (l.length >= POSTS) return { error: `每天最多寄 ${POSTS} 張` };
+  p.posted = { d: day, l: [...l, to] }; if (!Object.hasOwn(cardsOf(other), c)) other.cards = { ...cardsOf(other), [c]: day };
+  other.letters = [...(other.letters || []), { n: me, c, w, d: day }].slice(-LETTERS); other.mail = [...(other.mail || []), { n: me, cake: 0, c, w }].slice(-12); return {};
 }
 
 /** 還沒有總數時，把已經種下的花加起來；之後每次同步累加 */

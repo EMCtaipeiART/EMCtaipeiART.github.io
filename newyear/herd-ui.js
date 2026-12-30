@@ -1,18 +1,40 @@
 // 走春牧羊的介面：花盆、籃子、羊圈、拔羊的演出。
-import * as R from './herd-rules.js?v=5';
+import * as R from './herd-rules.js?v=6';
 import { faceImg, paint } from './who.js?v=19';
-import { act, greet, isle, st } from './herd-save.js?v=5';
+import { act, greet, isle, post, st } from './herd-save.js?v=6';
 import { now } from './cloud.js?v=20';
 import { play, unlock } from './sound.js?v=19';
-const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=5`, m = w => Math.ceil(w / R.METRE).toLocaleString();
-let pal = null, asked = false, here = null, team = {}, open = '', slot = 0, was = '', hooks = {}, toastT = 0;
+const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=6`, m = w => Math.ceil(w / R.METRE).toLocaleString();
+let view = null, wish = 0, inn = null, pal = null, asked = false, here = null, team = {}, open = '', slot = 0, was = '', hooks = {}, toastT = 0;
 export function say(t, ms = 2200) { const e = $('say'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), ms); }
 const mmss = v => { const q = Math.max(0, Math.ceil(v / 1000)); return q >= 60 ? `${q / 60 | 0} 分 ${String(q % 60).padStart(2, '0')} 秒` : `${q} 秒`; };
 /** 走到貨物旁邊：出現「派羊」按鈕 */
 export function near(b) { if (b?.id === here?.id) return; here = b; $('send').hidden = !b; if (b) $('send').textContent = `派羊搬${R.CARGO[b.c].n}`; else if (open === 'send') sheet(''); }
+/** 走到景點旁邊：出現「拿明信片」按鈕（先拔過一隻羊再教這個） */
+export function stop(id) { if (!st.p.pulled) id = null; if (id === inn) return; inn = id; $('take').hidden = !id; }
+const md = d => { const q = new Date(d * 86400000); return `${q.getUTCMonth() + 1}.${q.getUTCDate()}`; }, art = c => `art/herd/p-${c}.webp?v=6`;
+/** 一張明信片：q = { c 哪一張, d 哪天, n 誰寄的, w 哪句祝福 } */
+const postcard = q => `<div class="pc"><div><img src="${art(q.c)}" alt="${R.CARDS[q.c].join('，')}"><i class="mark">走春<b>${md(q.d)}</b></i></div><p><b>${R.CARDS[q.c][1]}</b><small>${R.CARDS[q.c][0]}</small></p>${q.n ? `<p class="wish">${R.WISHES[q.w] || ''}<small>${safe(q.n)} 寄來的</small></p>` : ''}</div>`;
+function show(top, q, foot, ms) { const e = $('pull'); e.innerHTML = `<h2 class="top">${top}</h2>${postcard(q)}${foot ? `<p>${foot}</p>` : ''}`; e.className = 'on card'; const end = () => { clearTimeout(t); e.className = ''; e.onclick = null; }, t = setTimeout(end, ms); setTimeout(() => { if (e.className) e.onclick = end; }, 900); }
+function take() { if (!inn) return; const r = act({ k: 'card', id: inn }); stop(null); if (r.error) return say(r.error); play('saved'); show(r.fresh ? '拿到新的明信片' : '這張已經有了', { c: r.c, d: R.dayOf(now()) }, r.fresh ? `收集了 ${R.cardCount(st.p)}/${R.DECK.length} 張，可以寄給同事` : `換成年糕 ${r.cake} 份`, 6000); hud(true); }
+/** 集滿一組就送禮，每組一次 */
+export function sets() {
+  const g = R.SETS[st.p.sets || 0]; if (!g || R.cardCount(st.p) < g.n || open || $('pull').className || $('rules').classList.contains('on')) return; const r = act({ k: 'set' }); if (r.error) return; const e = $('pull'); play('saved');
+  e.innerHTML = `<div class="stage"><i class="rays"></i><img class="s" src="${pic(r.balls.length ? 'goldf' : 'c-cake')}" alt=""></div><h2><em>明信片收集</em>集滿 ${r.n} 張了</h2><div class="got">${r.cake ? `<p><img src="${pic('c-slice')}" alt="">年糕 ${r.cake} 份</p>` : ''}${r.balls.map(b => `<p><img src="${pic('w-' + b)}" alt="">${R.BREEDS[b].n}的毛球</p>`).join('')}</div>`; e.className = 'on'; const end = () => { clearTimeout(t); e.className = ''; e.onclick = null; }, t = setTimeout(end, 5000); setTimeout(() => { if (e.className) e.onclick = end; }, 900); hud(true);
+}
+function album() {
+  const p = st.p, have = R.cardsOf(p), g = R.SETS[p.sets || 0], n = R.cardCount(p), l = [...(p.letters || [])].reverse();
+  return `<h2>明信片 ${n}/${R.DECK.length}<span>今天拿了 ${R.spotsOf(p, now()).length}/${R.CARD_DAY}</span></h2><button class="x" aria-label="關閉"></button><div class="deck">${R.DECK.map(c => c in have ? `<button data-card="${c}"><img src="${art(c)}" alt="" loading="lazy"><b>${R.CARDS[c][1]}</b></button>` : `<div><i>?</i><b>${R.CARDS[c][0]}</b></div>`).join('')}</div><p>${g ? `集到 ${g.n} 張送${g.get}。` : '十二張都收齊了！'}走到景點就能拿，每個景點每天一次。夜晚的比較少見。</p>${l.length ? `<h3>同事寄來的</h3>${l.map((q, i) => `<button class="trip" data-let="${i}">${faceImg(q.n)}<div><b>${safe(q.n)}</b><small>${R.WISHES[q.w] || ''}</small></div><img class="mini" src="${art(q.c)}" alt=""></button>`).join('')}` : ''}`;
+}
+function cardSheet() {
+  const p = st.p, t = now(), sent = R.postedOf(p, t), l = hooks.dots(), left = R.POSTS - sent.length;
+  return `<h2>寄給同事<span>今天還能寄 ${left} 張</span></h2><button class="x" aria-label="關閉"></button>${postcard({ c: view, d: R.cardsOf(p)[view] })}${!st.online ? '<p>登入後才能寄給同事。</p>' : !l.length ? '<p>還沒有同事來島上，等對方玩過一次就能寄。</p>' : `<h3>寫一句祝福</h3><div class="wishes">${R.WISHES.map((w, i) => `<button data-w="${i}" class="${i === wish ? 'on' : ''}">${w}</button>`).join('')}</div><h3>寄給誰</h3><div class="to">${l.map((f, i) => `<button data-to="${i}" ${sent.includes(f.n) || left < 1 ? 'disabled' : ''}>${faceImg(f.n)}<b>${safe(f.n)}</b>${sent.includes(f.n) ? '<small>今天寄過了</small>' : ''}</button>`).join('')}</div><p>寄出後，自己這張也會留著。</p>`}<button class="auto" data-back="1">回收藏冊</button>`;
+}
+let mailing = false;
+async function mail(i) { const f = hooks.dots()[i]; if (!f || mailing) return; mailing = true; play('tap'); say(`正在寄給${f.n}…`, 9000); const r = await post(f.n, view, wish); mailing = false; if (!r.ok) return say(r.error || '連不上雲端，等一下再試'); play('saved'); say(`明信片寄給${f.n}了`, 3000); hud(true); if (open === 'card') { const y = $('sheet').scrollTop; sheet('card'); $('sheet').scrollTop = y; } }
 const safe = v => String(v).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 /** 走到同事旁邊：出現「打招呼」按鈕。順便看看有沒有人來跟我打過招呼 */
-export function meet(n) { if (n !== pal) { pal = n; $('hail').hidden = !n; if (n) $('hail').textContent = `跟${n}打招呼`; } const l = st.p.mail; if (!l?.length || open || $('pull').className) { asked ||= !l?.length; return; } if (asked) { const q = l[0]; say(`${q.n}跟你打招呼${q.cake ? '，送你年糕 1 份' : ''}`, 3200); play('charm'); act({ k: 'read', n: 1 }); hud(true); } else { asked = true; sheet('mail'); act({ k: 'read', n: l.length }); } }
+export function meet(n) { if (n !== pal) { pal = n; $('hail').hidden = !n; if (n) $('hail').textContent = `跟${n}打招呼`; } const l = st.p.mail; if (!l?.length || open || $('pull').className) { asked ||= !l?.length; return; } if (asked) { const q = l[0]; if (q.c) show(`${safe(q.n)}寄明信片給你`, { ...q, d: R.dayOf(now()) }, '收進明信片收藏冊了', 9000); else say(`${q.n}跟你打招呼${q.cake ? '，送你年糕 1 份' : ''}`, 3200); play('charm'); act({ k: 'read', n: 1 }); hud(true); } else { asked = true; sheet('mail'); act({ k: 'read', n: l.length }); } }
 async function hail() { const n = pal, b = $('hail'); if (!n || b.disabled) return; b.disabled = true; play('tap'); const r = await greet(n); b.disabled = false; if (!r.ok) return say(r.error || '連不上雲端，等一下再試'); hooks.cheer?.(n); play('saved'); say(r.ball ? `${n}送你${R.BREEDS[r.ball].n}的毛球，你也送上新年祝福` : `跟${n}說了新年快樂`, 3200); meet(null); hud(true); }
 /** 全島圖上標出同事 */
 export function people(l, size, me) {
@@ -41,17 +63,19 @@ export function hud(force) {
   if (key === was && !force) return; was = key;
   if ($('dock').children.length !== pots.length + (more ? 1 : 0)) $('dock').innerHTML = pots.map((_, i) => `<button class="pot" data-i="${i}"><span class="ball"></span><img alt=""><b></b><i><u></u></i></button>`).join('') + (more ? `<div class="pot lock"><img src="${pic('pot0')}" alt=""><b>${more[0]} 隻羊<br>多一盆</b></div>` : '');
   pots.forEach((q, i) => { const e = $('dock').children[i], im = e.querySelector('img'), src = pic('pot' + (!q ? 0 : q.r ? 3 : q.g > .5 ? 2 : 1)); if (im.getAttribute('src') !== src) im.src = src; e.className = 'pot' + (q ? q.r ? ' ripe' : ' grow' : ' free'); e.querySelector('b').textContent = !q ? '種毛球' : q.r ? '拔羊！' : `${q.left} 公尺`; e.querySelector('u').style.width = (q ? q.g * 100 : 0) + '%'; e.querySelector('.ball').style.backgroundImage = q ? `url(${pic('w-' + q.b)})` : ''; e.setAttribute('aria-label', !q ? '空花盆，種毛球' : `${R.BREEDS[q.b].n}，${q.r ? '可以拔了' : `還要走 ${q.left} 公尺`}`); });
-  $('nbag').textContent = `${R.bagOf(p)}/${R.BAG}`; $('nsheep').textContent = R.sheepOf(p); $('nbloom').textContent = p.blooms.toLocaleString();
+  $('nbag').textContent = `${R.bagOf(p)}/${R.BAG}`; $('nsheep').textContent = R.sheepOf(p); $('ncard').textContent = `${R.cardCount(p)}/${R.DECK.length}`; $('nbloom').textContent = p.blooms.toLocaleString();
 }
 /** 新手一步一步的提示 */
-export function hint() { const p = st.p, t = now(); if (open || here) return ''; if (R.tripsOf(p).some(q => R.back(q, t)) && p.sent < 4) return '羊回來了，點右邊的推車收貨'; if (p.pots.some(q => R.ripe(q, t))) return p.pulled < 4 ? '長好了，點花盆把小羊拔出來！' : ''; if (p.pulled < 4 && R.bagOf(p) && p.pots.some(q => !q)) return '點下面的花盆，種下毛球'; if (p.pulled < 2 && p.pots.some(Boolean)) return '按住畫面散步，小羊會跟著長大'; if (p.pulled < 4 && !R.bagOf(p)) return '跟著箭頭去撿毛球'; if (!p.sent && p.pulled) return '跟著紅色箭頭，派羊去搬紅包'; return ''; }
+export function hint() { const p = st.p, t = now(); if (open || here || inn) return ''; if (R.tripsOf(p).some(q => R.back(q, t)) && p.sent < 4) return '羊回來了，點右邊的推車收貨'; if (p.pots.some(q => R.ripe(q, t))) return p.pulled < 4 ? '長好了，點花盆把小羊拔出來！' : ''; if (p.pulled < 4 && R.bagOf(p) && p.pots.some(q => !q)) return '點下面的花盆，種下毛球'; if (p.pulled < 2 && p.pots.some(Boolean)) return '按住畫面散步，小羊會跟著長大'; if (p.pulled < 4 && !R.bagOf(p)) return '跟著箭頭去撿毛球'; if (!p.sent && p.pulled) return '跟著紅色箭頭，派羊去搬紅包'; return ''; }
 const card = (k, n, foot, off) => `<img src="${pic(k)}" alt="" class="${off ? 'off' : ''}"><b>${n}</b>${foot}`;
 function sheet(v) {
   open = v; const e = $('sheet'), p = st.p; e.classList.toggle('on', !!v); if (!v) return;
   if (v === 'plant' || v === 'bag') { const l = R.KINDS.filter(k => p.bag[k] > 0), show = v === 'plant' ? l : R.KINDS;
     e.innerHTML = `<h2>${v === 'plant' ? '種哪一顆？' : `毛球籃子 ${R.bagOf(p)}/${R.BAG}`}</h2><button class="x" aria-label="關閉"></button><div class="grid">${show.map(k => { const q = R.BREEDS[k], n = p.bag[k] || 0, first = p.pulled + p.pots.filter(Boolean).length < 2; return v === 'plant' ? `<button data-b="${k}">${card('w-' + k, `${q.n} ×${n}`, `<small>走 ${m(first ? R.FIRST : q.need)} 公尺</small>`)}</button>` : `<div>${card('w-' + k, `${q.n} ×${n}`, `<small>${R.FOUND[k]}</small>`, !n)}</div>`; }).join('')}</div><p>${v === 'plant' ? l.length ? '關掉遊戲也會慢慢長，走路長得快很多。' : '籃子空了，跟著箭頭去撿毛球。' : '毛球每 6 小時換一批，不同地方撿到的品種不一樣。'}</p>`; }
   else if (v === 'isle') { e.innerHTML = isleSheet(); paint(e); }
-  else if (v === 'mail') { const l = p.mail || [], n = l.reduce((a, q) => a + q.cake, 0); e.innerHTML = `<h2>同事來打過招呼${n ? `<span>收到年糕 ${n} 份</span>` : ''}</h2><button class="x" aria-label="關閉"></button>${l.map(q => `<div class="trip">${faceImg(q.n)}<div><b>${safe(q.n)}</b><small>${q.cake ? '新年快樂！送你年糕 1 份' : '新年快樂！'}</small></div></div>`).join('')}<p>年糕可以餵花盆，讓小羊快點長大。</p>`; paint(e); }
+  else if (v === 'mail') { const l = p.mail || [], n = l.reduce((a, q) => a + q.cake, 0); e.innerHTML = `<h2>${l.some(q => q.c) ? '同事寄來的心意' : '同事來打過招呼'}${n ? `<span>收到年糕 ${n} 份</span>` : ''}</h2><button class="x" aria-label="關閉"></button>${l.map(q => q.c ? `<div class="trip">${faceImg(q.n)}<div><b>${safe(q.n)}寄明信片給你</b><small>${R.WISHES[q.w] || ''}</small></div><img class="mini" src="${art(q.c)}" alt=""></div>` : `<div class="trip">${faceImg(q.n)}<div><b>${safe(q.n)}</b><small>${q.cake ? '新年快樂！送你年糕 1 份' : '新年快樂！'}</small></div></div>`).join('')}${l.some(q => q.c) ? '<p>明信片都收進收藏冊了，點右邊的明信片可以回寄。</p>' : ''}${n ? '<p>年糕可以餵花盆，讓小羊快點長大。</p>' : ''}`; paint(e); }
+  else if (v === 'cards') { e.innerHTML = album(); paint(e); }
+  else if (v === 'card') { e.innerHTML = cardSheet(); paint(e); }
   else if (v === 'pot') { const q = p.pots[slot]; if (!q) return sheet(''); e.innerHTML = `<h2>${R.BREEDS[q.b].n}<span>還要走 ${m(q.need - R.grown(q, now()))} 公尺</span></h2><button class="x" aria-label="關閉"></button><button class="act" data-feed="1"><img src="${pic('c-slice')}" alt="">餵年糕，少走 ${m(R.FEED)} 公尺</button><p>還有 ${p.cake} 份年糕。</p>`; }
   else if (v === 'send') { if (!here) return sheet(''); const g = R.CARGO[here.c], n = flockCount(), w = R.powerOf(team), l = R.flockOf(p).length, ok = w >= g.need;
     e.innerHTML = `<h2 class="with"><img src="${pic('c-' + here.c)}" alt=""><i>派羊搬${g.n}<span>搬回來送你 ${g.get}</span></i></h2><button class="x" aria-label="關閉"></button><div class="grid">${R.KINDS.filter(k => n[k]).map(k => `<div>${card(k + 'f', R.BREEDS[k].n, `<small>身邊 ${n[k]} 隻${R.power(k) > 1 ? '・力氣 2' : ''}</small><span class="step"><button data-t="${k}" data-d="-1" aria-label="少派一隻${R.BREEDS[k].n}" ${team[k] ? '' : 'disabled'}>−</button><em>${team[k] || 0}</em><button data-t="${k}" data-d="1" aria-label="多派一隻${R.BREEDS[k].n}" ${(team[k] || 0) < n[k] && R.countOf(team) < l - 1 ? '' : 'disabled'}>＋</button></span>`)}</div>`).join('')}</div><button class="act" data-go="1" ${ok ? '' : 'disabled'}>${ok ? `出發，約 ${mmss(R.tripMs(here, team, !p.sent))}` : `還差 ${g.need - w} 份力氣`}</button><p>力氣 ${w}/${g.need}，多派幾隻會更快回來。至少留一隻陪你。</p>`; }
@@ -73,9 +97,11 @@ export function start(h) {
   $('dock').onclick = e => { const b = e.target.closest('button.pot'); if (!b) return; const i = Number(b.dataset.i), q = st.p.pots[i]; play('tap'); if (!q) { slot = i; sheet('plant'); } else if (R.ripe(q, now())) pull(i); else if (st.p.cake > 0) { slot = i; sheet('pot'); } else say(`${R.BREEDS[q.b].n}還要走 ${m(q.need - R.grown(q, now()))} 公尺`); };
   $('bag').onclick = () => { play('tap'); sheet(open === 'bag' ? '' : 'bag'); }; $('farm').onclick = () => { play('tap'); sheet(open === 'farm' ? '' : 'farm'); };
   $('team').onclick = () => { play('tap'); sheet(open === 'team' ? '' : 'team'); }; $('send').onclick = () => { if (!here) return; play('tap'); if (R.tripsOf(st.p).length >= R.TEAMS) return say(`最多同時派 ${R.TEAMS} 隊，等羊回來再派`); pickTeam(here); sheet('send'); };
-  $('hail').onclick = hail; $('count').onclick = () => { play('tap'); sheet(open === 'isle' ? '' : 'isle'); };
+  $('hail').onclick = hail; $('take').onclick = take; $('cards').onclick = () => { play('tap'); sheet(open === 'cards' ? '' : 'cards'); $('sheet').scrollTop = 0; }; $('count').onclick = () => { play('tap'); sheet(open === 'isle' ? '' : 'isle'); };
   $('help').onclick = () => { play('tap'); sheet(''); rules('繼續走春'); };
   $('sheet').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.className === 'x') return sheet('');
+    if (b.dataset.card) { view = b.dataset.card; play('tap'); sheet('card'); e.currentTarget.scrollTop = 0; return; } if (b.dataset.back) { play('tap'); return sheet('cards'); } if (b.dataset.w) { wish = Number(b.dataset.w); play('tap'); for (const q of $('sheet').querySelectorAll('[data-w]')) q.className = q === b ? 'on' : ''; return; } if (b.dataset.to) return mail(Number(b.dataset.to));
+    if (b.dataset.let) { const q = [...st.p.letters].reverse()[Number(b.dataset.let)]; play('tap'); sheet(''); return show(`${safe(q.n)}寄來的明信片`, q, '', 20000); }
     if (b.dataset.b) { const r = act({ k: 'plant', i: slot, b: b.dataset.b }); if (r.error) say(r.error); else { play('land'); say(`種下${R.BREEDS[r.b].n}了，走路讓牠長大`); } sheet(''); hud(true); return; }
     if (b.dataset.t) { team[b.dataset.t] = Math.max(0, (team[b.dataset.t] || 0) + Number(b.dataset.d)); play('tap'); return sheet('send'); }
     if (b.dataset.go) { const g = here, r = hooks.send(g, team); if (r.error) return say(r.error); say(`${R.countOf(team)} 隻羊去搬${R.CARGO[g.c].n}了`); sheet(''); near(null); hud(true); return; }
@@ -95,6 +121,7 @@ export function rules(ready) {
     [ring(['pot3']), '拔出小羊', `花盆搖起來就是長好了，點一下拔出來。養到 ${R.POTS[1][0]} 隻有第 3 個花盆，${R.POTS[2][0]} 隻有第 4 個。`],
     [ring(['c-red', 'c-cake', 'c-tang']), '派羊搬貨', `跟著紅色箭頭找貨物，走近就能派羊搬回牧場，搬好點推車收貨。最多同時派 ${R.TEAMS} 隊，至少留一隻陪你。羊派越多，回來越快；財神羊和舞獅羊一隻抵兩隻。`],
     [ring(['bamboof', 'goldf', 'c-slice']), '遇到同事', `島上看得到同事和他們的羊群，名牌亮綠點的正在散步。走近可以打招呼，每人每天一次：你拿到一顆對方羊群的毛球（每天前 ${R.GREETS} 位），對方收到年糕（每天前 ${R.TREATS} 次）。點小地圖可以看大家在哪裡。`],
+    [`<img class="snap" src="${art('temple-d')}" alt="">`, '收集明信片', `走到廟、花市、茶亭這些景點就能拿明信片，每個景點每天一次，每天最多 ${R.CARD_DAY} 張，重複的換年糕。一共 ${R.DECK.length} 張，集到 ${R.SETS.map(q => q.n).join('、')} 張都有禮物。點右邊的明信片可以寄給同事，每天 ${R.POSTS} 張，寄出後自己也留著。`],
     [ring(['lionf', 'snowf', 'seaf']), '收集八種羊', `不同地方撿得到不同的羊，走遠一點才收得齊。一次最多帶 ${R.OUT} 隻出門，點羊圈可以挑要帶誰。`]];
   e.innerHTML = `<div class="book"><h1>走春牧羊</h1><p class="lead">帶著羊群逛大島，走到哪、花開到哪。</p>${rows.map(r => `<section><span>${r[0]}</span><div><h3>${r[1]}</h3><p>${r[2]}</p></div></section>`).join('')}<h3 class="sub">哪裡撿得到</h3><div class="grid">${R.KINDS.map(k => `<div>${card(k + 'f', B[k].n, `<small>${R.FOUND[k]}</small>`)}</div>`).join('')}</div><h3 class="sub">搬什麼、送什麼</h3><div class="grid">${Object.entries(R.CARGO).map(([k, g]) => `<div>${card('c-' + k, g.n, `<small>${g.need} 份力氣<br>${g.get}</small>`)}</div>`).join('')}</div><p class="note">年糕可以餵花盆，讓小羊少走 ${m(R.FEED)} 公尺。遊戲幣每天最多領 ${R.GOLD_DAY}，要登入才會入帳。</p><p class="note">登入後進度自動存到雲端；沒登入只存在這台裝置。</p></div><button class="go" ${ready ? '' : 'disabled'}>${ready || '載入中…'}</button>`;
   e.classList.add('on'); e.querySelector('.go').onclick = () => { unlock(); play('go'); e.classList.remove('on'); };

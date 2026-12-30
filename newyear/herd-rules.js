@@ -1,6 +1,6 @@
 // 走春牧羊的規則：撿毛球、種進花盆、走路讓牠長大、拔出小羊、羊走過開花。前台和 Worker（worker/src/newyear-herd.ts）共用。
 // 前台先照規則做給玩家看，每十幾秒把「做了哪些事」送到雲端再做一次，以雲端的結果為準。
-import { land, noise, open, places, rand, hash, zoneOf, MID, SHORE, START } from './herd-map.js?v=5';
+import { land, noise, open, place, places, rand, hash, zoneOf, MID, SHORE, START } from './herd-map.js?v=6';
 /** need：要走多遠才長大（40 ＝ 1 公尺）；bloom：走過開哪種花（art/herd/f?.webp） */
 export const BREEDS = {
   white: { n: '紅花白羊', need: 20000, bloom: -1, tip: '花色跟著地區變' }, plum: { n: '梅花羊', need: 30000, bloom: 7, tip: '走過開梅花' }, orange: { n: '金桔羊', need: 30000, bloom: 5, tip: '走過開萬壽菊' },
@@ -71,6 +71,19 @@ export function goHome(p, area) { if (clear(p.x, p.y, area, 60)) return false; p
 /* ───── 同事：走近打招呼，每人每天一次；前幾次你拿到對方羊群的毛球，對方收到年糕 ───── */
 export const HAIL = 200, GREETS = 5, TREATS = 3, metOf = (p, now) => p.met?.d === dayOf(now) ? p.met.l : [];
 
+/* ───── 明信片：走到景點拿，六個景點各有白天和夜晚兩張；可以寄給同事 ───── */
+export const CARDS = {
+  'farm-d': ['羊咩牧場', '花田放風'], 'farm-n': ['羊咩牧場', '星空下的羊圈'], 'temple-d': ['福安宮', '新年第一炷香'], 'temple-n': ['福安宮', '廟口放天燈'], 'market-d': ['大花市', '春天擺滿攤'], 'market-n': ['大花市', '夜裡買花去'],
+  'street-d': ['紅磚老街', '老街慢慢走'], 'street-n': ['紅磚老街', '燈籠亮起來'], 'tea-d': ['竹露茶亭', '竹林泡壺茶'], 'tea-n': ['竹露茶亭', '螢火蟲作伴'], 'gate-d': ['迎春牌樓', '過橋迎春'], 'gate-n': ['迎春牌樓', '煙火滿天']
+};
+export const DECK = Object.keys(CARDS), CARD_NEAR = 250, CARD_DAY = 8, POSTS = 5, LETTERS = 12, NIGHT = .35;
+export const WISHES = ['新年快樂，萬事如意！', '這裡好漂亮，下次一起來！', '祝你羊羊得意，好事成雙！', '工作辛苦了，記得休息喔！', '恭喜發財，紅包拿來！', '謝謝你這一年的幫忙！'];
+/** 集到幾張送什麼 */
+export const SETS = [{ n: 4, cake: 3, get: '年糕 3 份' }, { n: 8, rare: 1, get: '稀有毛球 1 顆' }, { n: 12, rare: 2, get: '稀有毛球 2 顆' }];
+export const cardsOf = p => p.cards || {}, cardCount = p => DECK.filter(k => k in cardsOf(p)).length, spotsOf = (p, now) => p.spots?.d === dayOf(now) ? p.spots.l : [], postedOf = (p, now) => p.posted?.d === dayOf(now) ? p.posted.l : [];
+/** 這個景點今天送哪一張；每天會換，夜晚的比較少 */
+export function cardAt(i, j, now) { const q = Number.isInteger(i) && Number.isInteger(j) ? place(i, j) : null; return q ? { c: q.k.slice(2) + (rand(i, j, 900 + dayOf(now) % 9973 * 3) < NIGHT ? '-n' : '-d'), x: q.x, y: q.y + 50 } : null; }
+
 /* ───── 玩家 ───── */
 export const newHerd = now => ({ v: 1, seq: 0, at: now, x: Math.round(START.x), y: Math.round(START.y + 60), walk: 0, blooms: 0, pulled: 0, got: [], bag: { white: 1, plum: 1 }, pots: [null, null], sheep: { white: 3, plum: 1, orange: 1 }, out: null, seen: ['white', 'plum', 'orange'] });
 export const bagOf = p => KINDS.reduce((a, k) => a + (p.bag[k] || 0), 0);
@@ -96,6 +109,11 @@ export function act(p, a, now) {
   if (a.k === 'pull') { const i = Number(a.i), q = p.pots[i]; if (!q) return { error: '花盆是空的' }; if (!ripe(q, now)) return { error: '還沒長好' }; const fresh = !p.seen.includes(q.b); if (fresh) p.seen.push(q.b); p.sheep[q.b] = (p.sheep[q.b] || 0) + 1; if (p.out && flockOf(p).length < OUT) p.out[q.b] = (p.out[q.b] || 0) + 1; p.pots[i] = null; p.pulled++; const n = potsOf(p); const pot = n > p.pots.length; while (p.pots.length < n) p.pots.push(null); return { b: q.b, fresh, pot }; }
   if (a.k === 'feed') { const q = p.pots[Number(a.i)]; if (!(p.cake > 0)) return { error: '沒有年糕了' }; if (!q || ripe(q, now)) return { error: '這盆不用餵' }; p.cake--; q.w += FEED; return {}; }
   if (a.k === 'area') { const s = Math.floor(Number(a.s)); if (!(s > (p.area || 0) && s < AREAS.length)) return { error: '這一區的禮物領過了' }; p.area = s; p.cake = (p.cake || 0) + AREA_GIFT; return { cake: AREA_GIFT }; }
+  if (a.k === 'card') {
+    const [i, j] = String(a.id).split(',').map(Number), b = cardAt(i, j, now), l = spotsOf(p, now); if (!b) return { error: '這裡沒有明信片' }; const id = `${i},${j}`; if (l.includes(id)) return { error: '這裡今天拿過了，明天再來' }; if (l.length >= CARD_DAY) return { error: `明信片每天最多拿 ${CARD_DAY} 張` };
+    p.spots = { d: dayOf(now), l: l.concat(id) }; const fresh = !(b.c in cardsOf(p)); if (fresh) p.cards = { ...cardsOf(p), [b.c]: dayOf(now) }; else p.cake = (p.cake || 0) + 1; return { c: b.c, fresh, cake: fresh ? 0 : 1 };
+  }
+  if (a.k === 'set') { const i = p.sets || 0, g = SETS[i], won = []; if (!g || cardCount(p) < g.n) return { error: '明信片還不夠' }; p.sets = i + 1; p.cake = (p.cake || 0) + (g.cake || 0); for (let n = 0; n < (g.rare || 0); n++) { const b = n % 2 ? 'lion' : 'gold'; p.bag[b] = (p.bag[b] || 0) + 1; won.push(b); } return { n: g.n, cake: g.cake || 0, balls: won }; }
   if (a.k === 'read') { p.mail = (p.mail || []).slice(Math.max(0, Math.floor(Number(a.n)) || 0)); return {}; }
   if (a.k === 'send') {   // 派身邊的羊去搬，至少留一隻
     const [i, j, s] = String(a.id).split(',').map(Number), slot = slotAt(now); if (!(s === slot || (s === slot - 1 && now % SLOT < 300000))) return { error: '貨物換新一批了' };
