@@ -1,14 +1,15 @@
 // 走春牧羊的介面：花盆、籃子、羊圈、拔羊的演出。
-import * as R from './herd-rules.js?v=23';
-import { NEWS } from './herd-news.js?v=23';
+import * as R from './herd-rules.js?v=24';
+import { NEWS } from './herd-news.js?v=24';
 import { faceImg, GHOST, paint } from './who.js?v=20';
-import { act, greet, isle, post, st } from './herd-save.js?v=23';
+import { act, greet, isle, post, st } from './herd-save.js?v=24';
 import { now } from './cloud.js?v=20';
-import * as FOOT from './herd-walk.js?v=23';
+import * as FOOT from './herd-walk.js?v=24';
 import { play, unlock } from './sound.js?v=19';
 const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=12`, m = w => Math.ceil(w / R.METRE).toLocaleString();
 let view = null, wish = 0, whom = '', toss = '', inn = null, pal = null, asked = false, here = null, team = {}, open = '', slot = 0, was = '', hooks = {}, toastT = 0;
-export function say(t, ms = 2200) { const e = $('say'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), ms); }
+/** more：第二行小字 */
+export function say(t, ms = 2200, more = '') { const e = $('say'); e.textContent = t; if (more) { const s = document.createElement('small'); s.textContent = more; e.append(s); } e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), ms); }
 const num = v => Math.round(v).toLocaleString();
 const mmss = v => { const q = Math.max(0, Math.ceil(v / 1000)); return q >= 60 ? `${q / 60 | 0} 分 ${String(q % 60).padStart(2, '0')} 秒` : `${q} 秒`; };
 /** 走到貨物旁邊：出現「派羊」按鈕 */
@@ -209,6 +210,8 @@ export function live() {
   const e = $('sheet'), h = $('home'); if (h.classList.contains('on') && document.body.classList.contains('ready')) { const q = document.createElement('div'); q.innerHTML = stats(true); kids(h.querySelector('.panel'), q); }
   if (!open || e.querySelector('[data-busy]')) return; const v = open, q = document.createElement('div'); draw(v, q, () => {}); if (open !== v) return; exits(v, q); kids(e, q); faces(e);
 }
+/** 還差幾隻升級：這種羊的星等，和採集能力（籃子） */
+export function toNext(k) { const p = st.p, n = p.sheep[k] || 0, s = R.STARS[R.starOf(n)], lv = R.sackLv(p), q = R.SACK[lv]; return [s ? `${R.BREEDS[k].n}再養 ${s - n} 隻升 ${R.starOf(n) + 1} 星` : '', q ? `再拔 ${q[0] - p.pulled} 隻小羊，籃子變 ${q[1]} 顆` : ''].filter(Boolean); }
 function draw(v, e = $('sheet'), paint = faces) {
   if (v !== 'bag') toss = ''; if (v !== 'foot') trip = null; open = v; const p = st.p; e.classList.toggle('on', !!v); if (!v) return;
   if (v === 'plant' || v === 'bag') { const l = R.KINDS.filter(k => p.bag[k] > 0).sort((a, b) => R.BREEDS[b].tier - R.BREEDS[a].tier), show = l;
@@ -245,7 +248,7 @@ function breedSheet() {
 export const redraw = () => { hud(true); if (open) sheet(open); };
 function pull(i) {
   const lv = R.sackLv(st.p), r = act({ k: 'pull', i }); if (r.error) return say(r.error); const up = R.sackLv(st.p) > lv, q = R.BREEDS[r.b], e = $('pull'); play('drop', 2); setTimeout(() => { play('pop'); play('baa'); }, 620); if (r.fresh) setTimeout(() => play('saved'), 900);
-  e.innerHTML = `<div class="stage"><i class="rays"></i><img class="p" src="${pic('pot3')}" alt=""><img class="e" src="${pic('pot0')}" alt=""><img class="s" src="${pic(r.b + 'f')}" alt=""></div><h2>${r.fresh ? '<em>第一次遇到</em>' : ''}${q.n}</h2><p class="kind">${rare(q)}${type(q.type)}</p><p>${q.tip}${r.pot ? '・多了一個花盆' : ''}</p>${up ? `<p class="lvup">採集能力升到 Lv.${lv + 1}！<br>${sackGain(lv + 1)}</p>` : ''}`; e.className = 'on'; const end = () => { clearTimeout(t); e.className = ''; e.onclick = null; hooks.flock?.(); }, t = setTimeout(end, up ? 5000 : 3000); setTimeout(() => { if (e.className) e.onclick = end; }, 900); hud(true);
+  e.innerHTML = `<div class="stage"><i class="rays"></i><img class="p" src="${pic('pot3')}" alt=""><img class="e" src="${pic('pot0')}" alt=""><img class="s" src="${pic(r.b + 'f')}" alt=""></div><h2>${r.fresh ? '<em>第一次遇到</em>' : ''}${q.n}</h2><p class="kind">${rare(q)}${type(q.type)}</p><p>${q.tip}${r.pot ? '・多了一個花盆' : ''}</p>${up ? `<p class="lvup">採集能力升到 Lv.${lv + 1}！<br>${sackGain(lv + 1)}</p>` : ''}<p class="next">${toNext(r.b).join('<br>')}</p>`; e.className = 'on'; const end = () => { clearTimeout(t); e.className = ''; e.onclick = null; hooks.flock?.(); }, t = setTimeout(end, up ? 5000 : 3000); setTimeout(() => { if (e.className) e.onclick = end; }, 900); hud(true);
 }
 function gift(id) {
   const r = act({ k: 'claim', id }); if (r.error) return say(r.error); const g = R.CARGO[r.c], e = $('pull'), got = []; if (g.gold) got.push([st.online ? r.gold ? `${r.gold} 遊戲幣` : '今天的遊戲幣領滿了' : '登入後才領得到遊戲幣', 'c-coin']); if (r.cake) got.push([`年糕 ${r.cake} 份，可以餵花盆`, 'c-slice']); for (const b of r.balls) got.push([`${R.BREEDS[b].n}的毛球`, 'w-' + b]);
