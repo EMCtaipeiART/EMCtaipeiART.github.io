@@ -1,11 +1,11 @@
 // 走春牧羊的介面：花盆、籃子、羊圈、拔羊的演出。
-import * as R from './herd-rules.js?v=14';
+import * as R from './herd-rules.js?v=15';
 import { faceImg, GHOST, paint } from './who.js?v=20';
-import { act, greet, isle, post, st } from './herd-save.js?v=14';
+import { act, greet, isle, post, st } from './herd-save.js?v=15';
 import { now } from './cloud.js?v=20';
-import * as FOOT from './herd-walk.js?v=14';
+import * as FOOT from './herd-walk.js?v=15';
 import { play, unlock } from './sound.js?v=19';
-const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=7`, m = w => Math.ceil(w / R.METRE).toLocaleString();
+const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=8`, m = w => Math.ceil(w / R.METRE).toLocaleString();
 let view = null, wish = 0, whom = '', toss = '', inn = null, pal = null, asked = false, here = null, team = {}, open = '', slot = 0, was = '', hooks = {}, toastT = 0;
 export function say(t, ms = 2200) { const e = $('say'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), ms); }
 const num = v => Math.round(v).toLocaleString();
@@ -31,7 +31,7 @@ function grandList() {
 }
 /** 台北全圖上標出已開放區域的景點，今天拿過的打勾 */
 export function spots(l, more) { const got = R.spotsOf(st.p, now()); $('spots').innerHTML = l.map(q => `<span class="${q.b ? 'bl' : got.includes(`${q.i},${q.j}`) ? 'ok' : ''}" style="${q.b ? `background-image:url(${pic('b-' + q.b)});` : ''}left:${q.x * 100}%;top:${q.y * 100}%"></span>`).join(''); $('spotnote').innerHTML = `<i></i>景點<i class="ok"></i>今天拿過了${l.some(q => q.b) ? `<img src="${pic('b-plum')}" alt="">大花開了` : ''}<b>明信片 ${got.length}/${R.CARD_DAY}</b>`; $('zoom').hidden = !more; $('zoom').textContent = more; }
-const md = d => { const q = new Date(d * 86400000); return `${q.getUTCMonth() + 1}.${q.getUTCDate()}`; }, art = c => `art/herd/p-${c}.webp?v=7`;
+const md = d => { const q = new Date(d * 86400000); return `${q.getUTCMonth() + 1}.${q.getUTCDate()}`; }, art = c => `art/herd/p-${c}.webp?v=8`;
 /** 一張明信片：q = { c 哪一張, d 哪天, n 誰寄的, w 哪句祝福 } */
 const postcard = q => `<div class="pc"><div><img src="${art(q.c)}" alt="${R.CARDS[q.c].join('，')}"><i class="mark">走春<b>${md(q.d)}</b></i></div><p><b>${R.CARDS[q.c][1]}</b><small>${R.CARDS[q.c][0]}</small></p>${q.n ? `<p class="wish">${R.WISHES[q.w] || ''}<small>${safe(q.n)} 寄來的</small></p>` : ''}</div>`;
 function show(top, q, foot, ms) { const e = $('pull'); e.innerHTML = `<h2 class="top">${top}</h2>${postcard(q)}${foot ? `<p>${foot}</p>` : ''}`; e.className = 'on card'; const end = () => { clearTimeout(t); e.className = ''; e.onclick = null; }, t = setTimeout(end, ms); setTimeout(() => { if (e.className) e.onclick = end; }, 900); }
