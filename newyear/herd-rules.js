@@ -1,6 +1,6 @@
 // 走春牧羊的規則：撿毛球、種進花盆、走路讓牠長大、拔出小羊、羊走過開花。前台和 Worker（worker/src/newyear-herd.ts）共用。
 // 前台先照規則做給玩家看，每十幾秒把「做了哪些事」送到雲端再做一次，以雲端的結果為準。
-import { land, noise, open, place, places, rand, hash, zoneOf, MID, SHORE, START } from './herd-map.js?v=9';
+import { land, noise, open, place, places, rand, hash, zoneOf, MID, SHORE, START } from './herd-map.js?v=10';
 /** need：要走多遠才長大（40 ＝ 1 公尺）；bloom：走過開哪種花（art/herd/f?.webp） */
 export const BREEDS = {
   white: { n: '紅花白羊', need: 20000, bloom: -1, tip: '花色跟著地區變' }, plum: { n: '梅花羊', need: 30000, bloom: 7, tip: '走過開梅花' }, orange: { n: '金桔羊', need: 30000, bloom: 5, tip: '走過開萬壽菊' },
@@ -102,10 +102,11 @@ export function act(p, a, now) {
   while (p.pots.length < potsOf(p)) p.pots.push(null);
   if (a.k === 'pick') {
     const [i, j, s] = String(a.id).split(',').map(Number), slot = slotAt(now); if (!(s === slot || (s === slot - 1 && now % SLOT < 300000))) return { error: '毛球換新一批了' };
-    const b = ball(i, j, s); if (!b || p.got.includes(b.id)) return { error: '這顆已經撿過了' }; if (bagOf(p) >= BAG) return { error: '籃子滿了，先種幾顆' };
+    const b = ball(i, j, s); if (!b || p.got.includes(b.id)) return { error: '這顆已經撿過了' }; if (bagOf(p) >= BAG) return { error: '籃子滿了，先種幾顆或丟掉不要的' };
     p.got = p.got.filter(g => Number(g.split(',')[2]) >= slot - 1).concat(b.id); p.bag[b.b] = (p.bag[b.b] || 0) + 1; return { b: b.b, x: b.x, y: b.y };
   }
   if (a.k === 'plant') { const i = Number(a.i), b = BREEDS[a.b] && a.b; if (!b || !(p.bag[b] > 0)) return { error: '籃子裡沒有這種毛球' }; if (!(i >= 0 && i < p.pots.length) || p.pots[i]) return { error: '這個花盆有東西了' }; p.bag[b]--; p.pots[i] = { b, w: 0, at: now, need: p.pulled + p.pots.filter(Boolean).length < 2 ? FIRST : BREEDS[b].need }; return { b }; }
+  if (a.k === 'drop') { const b = BREEDS[a.b] && a.b; if (!b || !(p.bag[b] > 0)) return { error: '籃子裡沒有這種毛球' }; p.bag[b]--; return { b }; }
   if (a.k === 'pull') { const i = Number(a.i), q = p.pots[i]; if (!q) return { error: '花盆是空的' }; if (!ripe(q, now)) return { error: '還沒長好' }; const fresh = !p.seen.includes(q.b); if (fresh) p.seen.push(q.b); p.sheep[q.b] = (p.sheep[q.b] || 0) + 1; if (p.out && flockOf(p).length < OUT) p.out[q.b] = (p.out[q.b] || 0) + 1; p.pots[i] = null; p.pulled++; const n = potsOf(p); const pot = n > p.pots.length; while (p.pots.length < n) p.pots.push(null); return { b: q.b, fresh, pot }; }
   if (a.k === 'feed') { const q = p.pots[Number(a.i)]; if (!(p.cake > 0)) return { error: '沒有年糕了' }; if (!q || ripe(q, now)) return { error: '這盆不用餵' }; p.cake--; q.w += FEED; return {}; }
   if (a.k === 'area') { const s = Math.floor(Number(a.s)); if (!(s > (p.area || 0) && s < AREAS.length)) return { error: '這一區的禮物領過了' }; p.area = s; p.cake = (p.cake || 0) + AREA_GIFT; return { cake: AREA_GIFT }; }
