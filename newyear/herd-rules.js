@@ -1,10 +1,10 @@
 // 走春牧羊的規則：撿毛球、種進花盆、走路讓牠長大、拔出小羊、羊走過開花。前台和 Worker（worker/src/newyear-herd.ts）共用。
 // 前台先照規則做給玩家看，每十幾秒把「做了哪些事」送到雲端再做一次，以雲端的結果為準。
-import OLDPARKS from './herd-parks.js?v=35';
-import { FIELDS as NEWPARKS, land, noise, lawn, onTile, paved, place, places, rand, hash, parkAt, shore, zoneOf, MAP, START, street, toRoad } from './herd-map.js?v=35';
-export * from './herd-breeds.js?v=35';
-import * as World from './herd-map.js?v=35'; export { World };   // 規則實際用的那一份地圖：雲端、測試、工具要從這裡拿，網址不同會變成兩份
-import { BREEDS, draw, KINDS, localBall, seasonBall, special } from './herd-breeds.js?v=35';
+import OLDPARKS from './herd-parks.js?v=36';
+import { FIELDS as NEWPARKS, land, noise, lawn, onTile, paved, place, places, rand, hash, parkAt, shore, zoneOf, MAP, START, street, toRoad } from './herd-map.js?v=36';
+export * from './herd-breeds.js?v=36';
+import * as World from './herd-map.js?v=36'; export { World };   // 規則實際用的那一份地圖：雲端、測試、工具要從這裡拿，網址不同會變成兩份
+import { BREEDS, draw, KINDS, localBall, seasonBall, special } from './herd-breeds.js?v=36';
 const FIELDS = [...OLDPARKS, ...NEWPARKS];   // 公園花田：舊地圖的在前面，編號不變
 export const HOUR = 3600000, SLOT = 6 * HOUR, GRID = 820, OUT = 16, IDLE = 3600 / HOUR, SPEED = 172, FIRST = 4000, METRE = 40, REACH = 260;
 /** 羊越多花盆越多：[需要幾隻, 花盆數] */
@@ -194,6 +194,21 @@ export { parkAt };
 export const GOALS = [{ m: 500, cake: 1, get: '年糕 1 份' }, { m: 1000, cake: 2, ball: 1, get: '年糕 2 份、毛球 1 顆' }, { m: 3000, rare: 1, get: '稀有毛球 1 顆' }];
 export const footOf = (p, now) => { const f = p.foot || { a: 0, b: 0, log: [] }, d = dayOf(now); return f.d === d ? f : { ...f, d, m: 0, got: [] }; };
 export function stroll(p, m, now) { if (!(m > 0)) return; const f = footOf(p, now), v = f.m + m; p.foot = { d: f.d, m: v, a: f.a + m, b: Math.max(f.b, v), got: f.got, log: [...f.log.filter(q => q[0] > f.d - 7 && q[0] !== f.d), [f.d, Math.round(v)]] }; }
+/* 每日任務：每天三項，走路、養羊、外出各抽一項，大家一樣，台北時間半夜換。
+   p.day = { d 哪天, w b u s 當天開始時的步數、花數、拔羊數、派羊數, pick 今天撿幾顆, got 領過哪幾份 }，做了多少用現在減掉開始時的；p.days 三項都領過的天數 */
+export const TASKS = {
+  walk: { n: '走 1,000 公尺', to: 1000, g: 0, of: (p, d) => (p.walk - d.w) / METRE }, bloom: { n: '種花和澆花 1,500 朵', to: 1500, g: 0, of: (p, d) => p.blooms - d.b }, water: { n: '幫開著的花澆水 300 朵', to: 300, g: 0, of: (p, d, now) => wateredToday(p, now) },
+  pick: { n: '撿 8 顆毛球', to: 8, g: 1, of: (p, d) => d.pick }, pull: { n: '拔出 3 隻小羊', to: 3, g: 1, of: (p, d) => p.pulled - d.u },
+  send: { n: '派羊搬 3 趟貨', to: 3, g: 2, of: (p, d) => (p.sent || 0) - d.s }, card: { n: '到 2 個景點拿明信片', to: 2, g: 2, of: (p, d, now) => spotsOf(p, now).length }
+};
+export const TASK_GIFT = { gold: 100, cake: 1 }, TASK_ALL = { gold: 300, week: 7 };
+/** 換日就重記起點；每次加步數、花數之前要先叫 */
+export function today(p, now) { const d = dayOf(now); if (p.day?.d !== d) p.day = { d, w: p.walk, b: p.blooms, u: p.pulled, s: p.sent || 0, pick: 0, got: [] }; return p.day; }
+export const tasksOn = d => [0, 1, 2].map(g => { const l = Object.keys(TASKS).filter(k => TASKS[k].g === g); return l[rand(d, g, 977) * l.length | 0]; });
+/** 今天的任務：三項加上全部完成的禮物（i 是 3）；done 可以領了、got 領過了 */
+export function tasksOf(p, now) { const d = today(p, now), l = tasksOn(d.d).map((k, i) => { const q = TASKS[k], v = Math.max(0, Math.min(q.to, Math.floor(q.of(p, d, now)))); return { i, k, n: q.n, to: q.to, v, done: v >= q.to, got: d.got.includes(i) }; }), v = l.filter(q => q.done).length; return [...l, { i: 3, k: 'all', n: '三項都完成', to: 3, v, done: v > 2, got: d.got.includes(3) }]; }
+/** 發遊戲幣：每天在走春牧羊最多領 GOLD_DAY */
+const earn = (p, n, now) => { const gold = Math.min(n, goldLeft(p, now)), d = dayOf(now); p.gold = (p.gday === d ? p.gold || 0 : 0) + gold; p.gday = d; return gold; };
 export const newHerd = now => ({ v: 1, map: MAP, seq: 0, at: now, x: Math.round(START.x), y: Math.round(START.y + 60), walk: 0, blooms: 0, pulled: 0, got: [], bag: { white: 1, plum: 1 }, pots: [null, null], sheep: { white: 3, plum: 1, orange: 1 }, out: null, seen: ['white', 'plum', 'orange'] });
 export const bagOf = p => KINDS.reduce((a, k) => a + (p.bag[k] || 0), 0);
 /** 籃子算格子：同一種 STACK 顆疊一格。bagMax 是幾格；roomFor：這一種還放不放得下（還沒疊滿的那格可以繼續放） */
@@ -238,11 +253,16 @@ export function buy(p, gold, g, b, now) {
 }
 /** 做一件事，成功回 true 或小羊品種，不行回錯誤字串 */
 export function act(p, a, now) {
-  while (p.pots.length < potsOf(p)) p.pots.push(null);
+  while (p.pots.length < potsOf(p)) p.pots.push(null); const day = today(p, now);
+  if (a.k === 'task') {
+    const q = tasksOf(p, now)[a.i]; if (!Number.isInteger(a.i) || !q) return { error: '沒有這個任務' }; if (q.got) return { error: '今天領過了' }; if (!q.done) return { error: '這個任務還沒做完' }; day.got = [...day.got, q.i];
+    if (q.i < 3) { p.cake = (p.cake || 0) + TASK_GIFT.cake; return { i: q.i, id: `task-${day.d}-${q.i}`, gold: earn(p, TASK_GIFT.gold, now), coins: TASK_GIFT.gold, cake: TASK_GIFT.cake, b: '' }; }
+    p.days = (p.days || 0) + 1; const t = p.days % TASK_ALL.week ? 1 : 2, b = draw(rand(day.d, p.days, 978), rand(day.d, p.days, 979), { min: t, max: t }); p.bag[b] = (p.bag[b] || 0) + 1; return { i: 3, id: `task-${day.d}-3`, gold: earn(p, TASK_ALL.gold, now), coins: TASK_ALL.gold, cake: 0, b };
+  }
   if (a.k === 'pick') {
     const [i, j, s] = String(a.id).split(',').map(Number), slot = slotAt(now); if (!(s === slot || (s === slot - 1 && now % SLOT < 300000))) return { error: '毛球換新一批了' };
     const b = ball(i, j, s); if (!b || p.got.includes(b.id)) return { error: '這顆已經撿過了' }; if (!roomFor(p, b.b)) return { error: '籃子滿了，先種幾顆或丟掉不要的' };
-    p.got = p.got.filter(g => Number(g.split(',')[2]) >= slot - 1).concat(b.id); p.bag[b.b] = (p.bag[b.b] || 0) + 1; return { b: b.b, x: b.x, y: b.y };
+    p.got = p.got.filter(g => Number(g.split(',')[2]) >= slot - 1).concat(b.id); p.bag[b.b] = (p.bag[b.b] || 0) + 1; day.pick++; return { b: b.b, x: b.x, y: b.y };
   }
   if (a.k === 'plant') { const i = Number(a.i), b = BREEDS[a.b] && a.b; if (!b || !(p.bag[b] > 0)) return { error: '籃子裡沒有這種毛球' }; if (!(i >= 0 && i < p.pots.length) || p.pots[i]) return { error: '這個花盆有東西了' }; p.bag[b]--; p.pots[i] = { b, w: 0, at: now, need: p.pulled + p.pots.filter(Boolean).length < 2 ? FIRST : BREEDS[b].need }; return { b }; }
   if (a.k === 'goal') { const i = Number(a.i), g = GOALS[i], f = footOf(p, now); if (!Number.isInteger(i) || !g || f.m < g.m) return { error: '還沒走到這個目標' }; if (f.got.includes(i)) return { error: '今天領過了' }; p.foot = { ...f, got: [...f.got, i] }; if (g.cake) p.cake = (p.cake || 0) + g.cake; const b = g.rare || g.ball ? draw(rand(f.d, p.pulled, 961 + i), rand(f.d, p.pulled, 971 + i), g.rare ? { min: 2 } : { max: 1 }) : ''; if (b) p.bag[b] = (p.bag[b] || 0) + 1; return { i, cake: g.cake || 0, b }; }
@@ -284,7 +304,7 @@ export function act(p, a, now) {
     if (g.card) { const l = DECK.filter(k => !PARKCARDS.includes(k) && !(k in cardsOf(p))); if (l.length) { card = l[u(820) * l.length | 0]; p.cards = { ...cardsOf(p), [card]: dayOf(now) }; } else cake += 3; }   // 都集滿了換年糕
     if (g.grow) { for (const v of p.pots) if (v && !ripe(v, now)) { v.w += g.grow; grow++; } if (!grow) cake++; }   // 花盆是空的換年糕
     if (g.bell) p.bell = Math.max(now, p.bell || 0) + SPEEDY.ms;
-    if (cake) p.cake = (p.cake || 0) + cake; const gold = Math.min(g.gold || 0, goldLeft(p, now)), d = dayOf(now); p.gold = (p.gday === d ? p.gold || 0 : 0) + gold; p.gday = d; return { c: q.c, gold, coins: g.gold || 0, full: !!g.gold && gold < g.gold, cake, balls: won, lamb, fresh, card, grow: grow ? g.grow : 0, bell: g.bell || 0, id: q.id };
+    if (cake) p.cake = (p.cake || 0) + cake; const gold = earn(p, g.gold || 0, now); return { c: q.c, gold, coins: g.gold || 0, full: !!g.gold && gold < g.gold, cake, balls: won, lamb, fresh, card, grow: grow ? g.grow : 0, bell: g.bell || 0, id: q.id };
   }
   if (a.k === 'wear') { const g = String(a.g || ''), s = String(a.s), q = Object.hasOwn(GOODS, g) && GOODS[g]; if (!['n', 'h', 'pot'].includes(s) || (g && (!q || q.slot !== s || !owns(p, g)))) return { error: '還沒有這個裝扮' }; p.wear = { ...p.wear, [s]: g }; return {}; }
   if (a.k === 'out') { if (a.o === null) { p.out = null; return {}; } const o = {}; let n = 0; for (const k of KINDS) { const v = Math.max(0, Math.min(p.sheep[k] || 0, Math.floor(Number(a.o?.[k]) || 0), OUT - n)); if (v) { o[k] = v; n += v; } } if (!n) return { error: '至少帶一隻羊' }; p.out = o; return {}; }

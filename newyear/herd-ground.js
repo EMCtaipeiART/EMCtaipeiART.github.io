@@ -1,7 +1,7 @@
 // 走春牧羊的地面：一塊 512 見方，把草、公園、沙、水、石板一層層疊起來。全部用數字算，不碰畫布，
 // 所以可以放在背景執行緒做（走路不會頓），也避開 iPhone 偶爾把材質貼成全黑的問題。
 // 頁面用 new Worker 載入這個檔；收到 { tex } 記住材質，收到 { i, j, px } 回傳算好的像素。
-import { land, LAWN, load, noise, roads, roadGap, ROAD } from './herd-map.js?v=35';
+import { land, LAWN, load, noise, roads, roadGap, ROAD } from './herd-map.js?v=36';
 export const CH = 512, TILE = { grass: 380, moss: 300, path: 158, water: 420, sand: 400 };
 const MASK = 256, S = MASK + 1, G = 8, N = CH / G + 3, step = CH / MASK, KEYS = ['river', 'wood', 'road', 'main', 'dark', 'light'];
 const A = Object.fromEntries(KEYS.map(k => [k, new Float32Array(S * S)])), F = Object.fromEntries(KEYS.map(k => [k, new Float32Array(N * N)])), W1 = new Float32Array(S * S), W2 = new Float32Array(S * S), m = new Float32Array(S * S);

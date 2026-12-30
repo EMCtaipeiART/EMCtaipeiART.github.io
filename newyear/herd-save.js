@@ -1,6 +1,6 @@
 // 走春牧羊的進度與花。先在手機上照規則做給玩家看，再把這段時間走的路、做的事、種的花一起送到雲端；雲端回來的才算數。
 // 沒登入就只存在這台裝置，仍看得到大家種的花。
-import * as R from './herd-rules.js?v=35';
+import * as R from './herd-rules.js?v=36';
 import { call, token, now } from './cloud.js?v=20';
 const KEY = 'newyearHerd', copy = o => JSON.parse(JSON.stringify(o)), blank = () => ({ walk: 0, away: 0, real: 0, acts: [], sown: {}, wet: {}, grand: {}, field: {}, n: 0 });
 export const st = { p: null, online: !!token(), msg: '', gold: null };   // gold：手上的遊戲幣
@@ -13,7 +13,7 @@ const local = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null
 let mine = {}, when = {};        // 沒登入的人自己種的花、每塊地最後照顧的時間
 const land = k => ({ c: mine[k] ||= {}, t: when[k] ||= {} });
 const soak = (p, w) => { for (const k in w) for (const i in w[k]) R.pour(p, k, Number(i), w[k][i], now()); };
-function rebuild() { const p = copy(base); for (const b of [fly, pend]) if (b) { R.stride(p, b.walk + b.away, now(), base.at); R.stroll(p, b.real, now()); for (const a of b.acts) R.act(p, a, now()); p.blooms += b.n; soak(p, b.wet); for (const i in b.field) { const r = R.fieldAt(isle.field, i, now())[0], v = p.plot?.[i]; p.plot = { ...p.plot, [i]: v?.[0] === r ? [r, v[1] + b.field[i], v[2]] : [r, b.field[i], 0] }; } } st.p = p; }
+function rebuild() { const p = copy(base); R.today(p, now()); for (const b of [fly, pend]) if (b) { R.stride(p, b.walk + b.away, now(), base.at); R.stroll(p, b.real, now()); for (const a of b.acts) R.act(p, a, now()); p.blooms += b.n; soak(p, b.wet); for (const i in b.field) { const r = R.fieldAt(isle.field, i, now())[0], v = p.plot?.[i]; p.plot = { ...p.plot, [i]: v?.[0] === r ? [r, v[1] + b.field[i], v[2]] : [r, b.field[i], 0] }; } } st.p = p; }
 /** 進場：登入的人讀雲端，連不上就先擋著（不然會拿舊進度蓋過去） */
 export async function openHerd(who) {
   me = who; if (st.online) { const j = await call('herd', 'open'); if (j.you) { base = j.you; rebuild(); meet(j); return true; } if (j.reason !== 'TOKEN_EXPIRED') return false; st.online = false; }
@@ -29,9 +29,9 @@ export function field(i) { const q = R.fieldAt(isle.field, i, now()); if (!q[2])
 export function tilled(i) { if (!st.online) return; const q = field(i), top = R.fieldNeed(i); if (q[2] || q[1] >= top) return; const s = R.fieldStep(i, q); pend.field[i] = (pend.field[i] || 0) + 1; q[1]++; const v = st.p.plot?.[i]; st.p.plot = { ...st.p.plot, [i]: v?.[0] === q[0] ? [q[0], v[1] + 1, v[2]] : [q[0], 1, 0] }; due = q[1] >= top || R.fieldStep(i, q) > s ? Math.min(due || Infinity, now() + 300) : due || now() + 12000; }
 let walked = 0; const resting = () => (window.emcPower?.idle || 0) > 120000 && Date.now() - walked > 120000;   // 放著沒玩：少問幾次雲端
 export const at = (x, y) => { me = { x, y }; };
-export function walk(d) { walked = Date.now(); pend.walk += d; R.stride(st.p, d, now()); due ||= now() + 12000; }
+export function walk(d) { R.today(st.p, now()); walked = Date.now(); pend.walk += d; R.stride(st.p, d, now()); due ||= now() + 12000; }
 /** 真的走了、但人物沒走到的路（被河擋住、開著選單、收起手機）：小羊照樣長大 */
-export function away(d) { pend.away += d; R.stride(st.p, d, now()); due ||= now() + 12000; }
+export function away(d) { R.today(st.p, now()); pend.away += d; R.stride(st.p, d, now()); due ||= now() + 12000; }
 /** 散步模式：真的走了幾公尺 */
 export function strolled(m) { if (!(m > 0)) return; pend.real += m; R.stroll(st.p, m, now()); due ||= now() + 12000; }
 export function act(a) { const r = R.act(st.p, a, now()); if (!r.error) { pend.acts.push(a); due = Math.min(due || Infinity, now() + 700); } return r; }
@@ -52,7 +52,7 @@ function renew(l, k, c, age, t) { const mineNow = i => t - (l.own?.[i] || 0) < 1
 const merge = (l, c) => { for (const i in c) { const a = l.c[i]; l.c[i] = a ? [...a].map((x, s) => c[i][s] !== '.' ? c[i][s] : x).join('') : c[i]; } };
 export async function sync(last) {
   if (!st.p || (busy && !last)) return; if (!fly) { if (pend.walk + pend.away + pend.real < 1 && !pend.acts.length && !pend.n && !Object.keys(pend.wet).length) { due = 0; return; } fly = { ...pend, acts: pend.acts.slice(0, 40) }; pend = { ...blank(), acts: pend.acts.slice(40) }; } due = 0;
-  if (!st.online) { const p = base; p.seq++; R.stride(p, fly.walk + fly.away); R.stroll(p, fly.real, now()); for (const a of fly.acts) R.act(p, a, now()); p.blooms += fly.n; soak(p, fly.wet); p.at = now(); p.x = Math.round(me.x); p.y = Math.round(me.y); for (const k in fly.sown) { const l = mine[k] ||= {}; for (const i in fly.sown[k]) { l[i] = lands.get(k)?.c[i] || fly.sown[k][i]; R.refresh(land(k), i, now(), true); } } for (const k in fly.wet) for (const i in fly.wet[k]) if (mine[k]?.[i]) R.refresh(land(k), i, now()); fly = null; try { localStorage.setItem(KEY, JSON.stringify({ p, land: mine, when })); } catch (e) {} return; }
+  if (!st.online) { const p = base; R.today(p, now()); p.seq++; R.stride(p, fly.walk + fly.away); R.stroll(p, fly.real, now()); for (const a of fly.acts) R.act(p, a, now()); p.blooms += fly.n; soak(p, fly.wet); p.at = now(); p.x = Math.round(me.x); p.y = Math.round(me.y); for (const k in fly.sown) { const l = mine[k] ||= {}; for (const i in fly.sown[k]) { l[i] = lands.get(k)?.c[i] || fly.sown[k][i]; R.refresh(land(k), i, now(), true); } } for (const k in fly.wet) for (const i in fly.wet[k]) if (mine[k]?.[i]) R.refresh(land(k), i, now()); fly = null; try { localStorage.setItem(KEY, JSON.stringify({ p, land: mine, when })); } catch (e) {} return; }
   // 切到背景時會不等上一次就再送一次：只認最後送的那次，而且那一包還沒算過才處理，不然會把後面新做的事一起清掉
   busy = true; const no = ++turn, f = fly, j = await call('herd', 'sync', { seq: base.seq + 1, walk: Math.round(f.walk), away: Math.round(f.away), real: Math.round(f.real * 10) / 10, x: Math.round(me.x), y: Math.round(me.y), acts: f.acts, sown: f.sown, wet: Object.fromEntries(Object.entries(f.wet).map(([k, w]) => [k, Object.keys(w).filter(i => w[i]).map(Number)]).filter(w => w[1].length)), grand: f.grand, field: f.field }, last); if (no === turn) busy = false; if (fly !== f) return; meet(j);
   if (j.you) { base = j.you; fly = null; wait = 0; if (!j.ok) { pend = blank(); st.moved = [base.x, base.y]; } st.msg = j.error || (j.gold && !j.gold.awarded ? '今天小遊戲的遊戲幣領滿了，這次沒有入帳' : ''); rebuild(); }

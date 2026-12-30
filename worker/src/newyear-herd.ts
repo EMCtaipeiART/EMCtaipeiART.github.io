@@ -1,6 +1,6 @@
 /** 走春牧羊：規則在 newyear/herd-rules.js，和前台共用；這裡把前台送來的「走了多遠、做了哪些事、種了哪些花」重做一次並擋住不合理的數字。
  *  每人一份進度、每 2048 見方的土地一份花（全公司共用），都存 Durable Object storage，不進 JSON 快照。 */
-import { act, areaOf, ball, bloomsIn, buy, CARDS, cardAt, cardCount, cardsOf, cargo, clear, dayOf, fade, fieldAt, fieldStep, flockOf, GOODS, goHome, grandAt, GREETS, growField, METRE, metOf, LETTERS, newHerd, owns, postedOf, POSTS, pour, refresh, regionOk, ride, soaked, SPEED, stride, stroll, sowInto, tend, TREATS, WATER, WISHES, World } from '../../newyear/herd-rules.js';
+import { act, areaOf, ball, bloomsIn, buy, CARDS, cardAt, cardCount, cardsOf, cargo, clear, dayOf, fade, fieldAt, fieldStep, flockOf, GOODS, goHome, grandAt, GREETS, growField, METRE, metOf, LETTERS, newHerd, owns, postedOf, POSTS, pour, refresh, regionOk, ride, soaked, SPEED, stride, stroll, sowInto, tend, today, TREATS, WATER, WISHES, World } from '../../newyear/herd-rules.js';
 import { BREEDS, packed, tally, unpack } from '../../newyear/herd-breeds.js';
 import CITY from '../../newyear/city/all.js';
 const { MAP, open, PARKS, place, START } = World;   // 要用規則裡的那一份地圖，外圍的街道才會在裡面
@@ -10,7 +10,7 @@ let whole = false; const city = () => { if (whole) return; whole = true; for (co
 
 type Pot = { b: string; w: number; at: number; need: number } | null;
 export type Herd = { v: number; map?: number; seq: number; at: number; x: number; y: number; walk: number; blooms: number; pulled: number; got: string[]; bag: Record<string, number>; pots: Pot[]; sheep: Record<string, number>; out: Record<string, number> | null; seen: string[];
-  trips?: Array<{ id: string; c: string; t: Record<string, number>; at: number; ms: number }>; took?: string[]; cake?: number; sent?: number; gday?: number; gold?: number;
+  trips?: Array<{ id: string; c: string; t: Record<string, number>; at: number; ms: number }>; took?: string[]; cake?: number; sent?: number; gday?: number; gold?: number; day?: { d: number; w: number; b: number; u: number; s: number; pick: number; got: number[] }; days?: number;
   met?: { d: number; l: string[] }; treat?: { d: number; n: number }; mail?: Array<{ n: string; cake: number; c?: string; w?: number }>; area?: number;
   own?: string[]; wear?: Record<string, string>; bell?: number; water?: { d: number; n: number; c: Record<string, string> }; shop?: { d: number; n: Record<string, number> }; bills?: string[]; mix?: number; plot?: Record<string, number[]>; reap?: { d: number; n: number }; aid?: Record<string, number[]>; big?: { d: number; n: number; l: string[] }; air?: number; foot?: { d: number; m: number; a: number; b: number; got: number[]; log: number[][] }; cards?: Record<string, number>; spots?: { d: number; l: string[] }; posted?: { d: number; l: string[] }; sets?: number; letters?: Array<{ n: string; c: string; w: number; d: number }> };
 /** 全公司種了幾朵花、各區什麼時候開放（用來決定霧散到哪） */
@@ -44,7 +44,7 @@ export function herdSync(p: Herd, me: string, payload: Record<string, unknown>, 
   // 沒用到的留著，因為收起手機再打開時，常常先存一次檔、定位才回來補算
   const air = Math.min(7200, (p.air || 0) + Math.max(0, now - p.at) / 1000), real = Math.max(0, Math.min(Number(payload.real) || 0, air * 2.3 + 10)), away = Math.max(0, Math.min(Number(payload.away) || 0, air * 2.3 * 3 * METRE + 400));
   p.air = Math.max(0, air - Math.max(real / 2.3, away / (2.3 * 3 * METRE))); stroll(p, real, now);
-  p.seq = seq; stride(p, walk + away, now, p.at); p.at = now;
+  today(p, now); p.seq = seq; stride(p, walk + away, now, p.at); p.at = now;
   if (!fog(x, y) && Number.isFinite(x) && Number.isFinite(y) && open(x, y) && Math.hypot(x - p.x, y - p.y) <= walk * 1.3 + 400) { p.x = x; p.y = y; }
   let error = '', grown = false, tilled = false, power = Math.min(900, 30 + Math.round(walk * .5)); const far = (q: { x: number; y: number }, r: number) => fog(q.x, q.y) || Math.hypot(q.x - p.x, q.y - p.y) > walk * 1.3 + r;
   // 景點大花：花力和種花一樣照走的路給上限，要在景點附近

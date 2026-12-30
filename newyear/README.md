@@ -125,6 +125,8 @@
 - 圖鑑分四頁（`GROUPS`）：到處都有 32、地方限定 40（出沒地點寫 `@景點種類`，加 `;night` 只有晚上）、節氣 24（`~第幾個節氣`，0 是春分）、生肖 12（`#月份`）。野外的毛球先用 `special()` 抽限定的，機率在 `RARITY`，沒抽到才用 `draw()` 抽到處都有的 32 種；其他獎勵的 `draw()` 只會給這 32 種。節氣用太陽黃經算（`termOf`），不用每年改日期。錯過的節氣羊、生肖羊由節氣禮盒補（`seasonBall`，沒養過的優先），也能跟同事打招呼拿到。模擬過：每天撿 10～70 顆、隨意走，一個月約 42～50 種，一年 84～91 種，剩下的要專程去景點找。同事名單裡每種羊幾隻存成字串（`tally`、`untally`），免得 108 種把名單撐太大。
 - 能力值：改數值後必跑 `node newyear/herd-breeds-test.mjs`（模擬對打，看同級公平、相剋有感、傳說不會必勝）。對戰還沒做，之後直接讀 `statsOf`、`edge`。
 - 真實走路：`herd-walk.js`（計步、定位、權限、不睡眠），`herd.js` 的 `afoot()` 讓人物跟著走；沒走到的距離走 `away()` 只算花盆長大，Worker 每次最多認 2 小時、每秒 2.3 公尺。改門檻後跑 `node newyear/herd-walk-test.mjs`。散步紀錄在進度的 `foot`、每日目標在 `herd-rules.js` 的 `GOALS`，介面在 `herd-ui.js` 的「散步模式」段。
+- 每日任務：`herd-rules.js` 的 `TASKS`（走路、養羊、外出三類各抽一項，`tasksOn(日)` 全公司一樣）、`TASK_GIFT`、`TASK_ALL`。`p.day` 記當天開始時的步數、花數、拔羊數、派羊數，進度用減的；加步數、花數之前要先叫 `today()` 換日。領獎是動作 `task`，遊戲幣由雲端發，算在每天 5,000 裡。`p.days` 是完成的天數，每 7 天送稀有毛球。畫面在 `herd-ui.js` 的 `taskSheet()`。
+- 收禮物的畫面共用 `gain()`，一次收好幾份會把同樣的東西加在一起；搬貨隊有兩隊以上回來就出現「全部收貨」。
 - 天氣：雲端 `worker/src/newyear-weather.ts`（action `newyearSky`，不用登入）查台北現在的天氣，10 分鐘共用一份；颱風看災防中心公開的氣象署警報，陸上警戒有臺北才算。前台 `herd-sky.js`：種類 `KINDS`、日夜 `dark()`（當天日出日落）、街上的雨／霧／雲影 `air()`、撐傘。查不到就當一般晴天。看各種天氣：`herd.html?sky=typhoon&night=0`（sun part gray fog rain heavy storm typhoon）。
 - 首頁：`herd-ui.js` 的 `home()`，封面六張（`cover2` 晴、`cover-night`、`cover-gray`、`cover-rain`、`cover-rnight`、`cover-wind`），由 `herd.html` 最前面的 `herdCover()` 照天氣和日夜挑，換圖要改那裡的 `?v=`；標題 `logo.webp`。第一次玩按開始會先看玩法。人物資訊卡是 `whoSheet()`，同事的數字由 Worker `herdMark` 在每次存檔時更新，舊資料沒有的欄位顯示「—」。
 - 素材在 `art/herd/`（使用者的 ChatGPT 生成）：`g-` 地面、`t-` 樹石、`f0～f11` 花、`l-` 景點、`w-` 毛球、`pot0～3` 花盆，綿羊檔名結尾 f 正面／s 側面／b 背面。遠景、小地圖和大地圖直接用地圖資料畫，沒有全圖圖檔。

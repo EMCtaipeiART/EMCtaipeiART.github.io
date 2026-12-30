@@ -109,4 +109,12 @@ describe('年貨大街：走春牧羊', () => {
     herdSync(p, '甲', { seq: 5, walk: 0, x: p.x, y: p.y, wet: { [k]: [i, j] } }, lands, T0 + 86400000, isle); expect(p.blooms).toBe(n + 4 + Math.min(10, n - 4));
     const all = Object.fromEntries(Array.from({ length: 256 }, (_, q) => [q, 'a'.repeat(25)])), q = herdNew(T0); herdSync(q, '乙', { seq: 1, walk: 0, x: q.x, y: q.y, wet: { [k]: Array.from({ length: 256 }, (_, z) => z) } }, { [k]: { c: all, who: {} } }, T0 + 1000, isle); expect(q.blooms).toBe(150);
   });
+
+  it('每日任務：這次走的路算進去，獎金只發一次，沒做完不發', () => {
+    const p = herdNew(T0); let seq = 0; const go = (walk: number, acts: unknown[], at: number) => herdSync(p, '甲', { seq: ++seq, walk, x: p.x, y: p.y, acts }, {}, at);
+    expect(go(0, [{ k: 'task', i: 0 }], T0 + 1000).gold).toEqual([]); for (let n = 1; n <= 4; n++) go(30000, [], T0 + n * 180000);
+    expect(p.day!.w).toBe(0); p.blooms = 5000; p.water = { d: p.day!.d, n: 500, c: {} } as never; const at = T0 + 800000, r = go(0, [{ k: 'task', i: 0 }, { k: 'task', i: 0 }], at);
+    expect(r.gold).toEqual([[`task-${p.day!.d}-0`, 100]]); expect(p.cake).toBe(1); expect(go(0, [{ k: 'task', i: 0 }], at + 1000).gold).toEqual([]);
+    go(0, [], at + 86400000); expect(p.day!.got).toEqual([]);
+  });
 });
