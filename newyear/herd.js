@@ -1,12 +1,12 @@
 // 走春牧羊：手指帶路、羊群跟隨、走過開花、撿毛球。地圖在 herd-map.js、玩法規則在 herd-rules.js、存檔在 herd-save.js、介面在 herd-ui.js；這裡負責畫和走路。
-import * as M from './herd-map.js?v=21';
-import * as R from './herd-rules.js?v=21';
-import { isle, st, openHerd, at as here, walk, act, sow as sowAt, grand, tended, field, tilled, tick, lands, away, strolled } from './herd-save.js?v=21';
-import * as FOOT from './herd-walk.js?v=21';
-import * as UI from './herd-ui.js?v=21';
-import * as F from './herd-folk.js?v=21';
-import { openAtlas } from './herd-atlas.js?v=21';
-import { bake, CH, TILE } from './herd-ground.js?v=21';
+import * as M from './herd-map.js?v=22';
+import * as R from './herd-rules.js?v=22';
+import { isle, st, openHerd, at as here, walk, act, sow as sowAt, grand, tended, field, tilled, tick, lands, away, strolled } from './herd-save.js?v=22';
+import * as FOOT from './herd-walk.js?v=22';
+import * as UI from './herd-ui.js?v=22';
+import * as F from './herd-folk.js?v=22';
+import { openAtlas } from './herd-atlas.js?v=22';
+import { bake, CH, TILE } from './herd-ground.js?v=22';
 import { now } from './cloud.js?v=20';
 import { play, unlock } from './sound.js?v=19';
 import { image, whoAmI, atlasOf, walkOf } from './who.js?v=20';
@@ -25,7 +25,7 @@ const canvas = (w, h) => { const e = document.createElement('canvas'); e.width =
 const tiles = new Map(), spare = []; let baker = null, texs = null, job = null, need = [];
 function readTex() { const o = {}; for (const g of M.GROUND) { const n = Math.round(TILE[g] * PX / CH), e = canvas(n, n), q = e.getContext('2d', { willReadFrequently: true }); q.imageSmoothingQuality = 'high'; q.drawImage(ART['g-' + g], 0, 0, n, n); o[g] = { n, d: q.getImageData(0, 0, n, n).data }; e.width = e.height = 0; } return o; }
 function openGround() {
-  texs = readTex(); try { baker = new Worker(new URL('./herd-ground.js?v=21', import.meta.url), { type: 'module' }); baker.onmessage = e => { const k = job?.k; job = null; if (e.data.k === k) keep(k, new Uint8ClampedArray(e.data.d)); next(); }; baker.onerror = () => { baker = null; job = null; }; baker.postMessage({ tex: texs }); } catch (e) { baker = null; }   // 開不了背景執行緒就在這裡算
+  texs = readTex(); try { baker = new Worker(new URL('./herd-ground.js?v=22', import.meta.url), { type: 'module' }); baker.onmessage = e => { const k = job?.k; job = null; if (e.data.k === k) keep(k, new Uint8ClampedArray(e.data.d)); next(); }; baker.onerror = () => { baker = null; job = null; }; baker.postMessage({ tex: texs }); } catch (e) { baker = null; }   // 開不了背景執行緒就在這裡算
 }
 function keep(k, d) { const e = spare.pop() || canvas(PX, PX); e.getContext('2d', { alpha: false }).putImageData(new ImageData(d, PX, PX), 0, 0); e.born = performance.now(); tiles.set(k, e); const most = Math.max(16, need.length + 3); for (const o of tiles.keys()) { if (tiles.size <= most) break; if (need.includes(o)) continue; spare.push(tiles.get(o)); tiles.delete(o); } while (spare.length > 3) { const o = spare.pop(); o.width = o.height = 0; } }
 function next() { if (job) return; const k = need.find(q => !tiles.has(q)); if (!k) return; const [i, j] = k.split(',').map(Number); if (!baker) { keep(k, bake(i, j, PX, texs)); return; } job = { k }; baker.postMessage({ i, j, k, px: PX }); }
@@ -206,7 +206,7 @@ function panel() {
   const z = ART.taipei.width / M.SIZE, r = 2200 * z; mini2.imageSmoothingQuality = 'high'; mini2.drawImage(ART.taipei, me.x * z - r, me.y * z - r, r * 2, r * 2, 0, 0, 168, 168); { const v = 240 / M.SIZE, s = r / z * v; mini2.drawImage(veil, me.x * v - s, me.y * v - s, s * 2, s * 2, 0, 0, 168, 168); } for (const f of F.dots()) { const x = 84 + (f.x - me.x) * z * 84 / r, y = 84 + (f.y - me.y) * z * 84 / r; if (Math.hypot(x - 84, y - 84) > 80) continue; mini2.fillStyle = '#fff'; mini2.beginPath(); mini2.arc(x, y, 9, 0, TAU); mini2.fill(); mini2.fillStyle = f.on ? '#1c9a3f' : '#e09a1f'; mini2.beginPath(); mini2.arc(x, y, 6, 0, TAU); mini2.fill(); } mini2.fillStyle = '#fff'; mini2.beginPath(); mini2.arc(84, 84, 13, 0, TAU); mini2.fill(); mini2.fillStyle = '#e8372c'; mini2.beginPath(); mini2.arc(84, 84, 9, 0, TAU); mini2.fill();
 }
 function frame(now) { requestAnimationFrame(frame); if (paused()) { last = now; return; } const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; update(dt); if (resized) size(); if (!UI.dim()) draw(); if ((hud -= dt) < 0) { hud = .3; panel(); } }
-$('map').onclick = () => { play('tap'); UI.shut(); openAtlas({ me, inFog, veil, dots: F.dots, grands, who: UI.who }); };
+const openMap = () => { UI.shut(); openAtlas({ me, inFog, veil, dots: F.dots, grands, who: n => UI.who(n, openMap) }); }; $('map').onclick = () => { play('tap'); openMap(); };
 document.addEventListener('gesturestart', e => e.preventDefault());
 UI.home(); addEventListener('herdhome', let_go);
 try {
