@@ -41,7 +41,7 @@
 座標是地圖百分比（`ROAD`、`STAND`），**換 `map.webp` 要一起改**。後端 `newyearStreet`（`newyear-street.ts`）：大廳每 12 秒、遊戲中每 20 秒回報，50 秒沒回報就消失；只放記憶體不寫檔；名字只給登入的人，沒登入只有人數。
 
 ## 配樂
-`music.js`＋`music/*.m4a`（Machi 用 Suno 做的）：大廳、紅包雨、羊羊、年獸、搶紅包、年夜飯搶菜、麻將各一首，走春牧羊兩首（`day`、`night`，台北時間 6 點、18 點換，`herd.js` 的 `tune()`）。戳戳樂、套圈圈等還沒有自己的曲子，借別款的（`BORROW`，新曲到了就刪掉那一筆、在 `TRACKS` 加一列）。
+`music.js`＋`music/*.m4a`（Machi 用 Suno 做的）：大廳、紅包雨、羊羊、年獸、搶紅包、年夜飯搶菜、麻將各一首，走春牧羊兩首（`day`、`night`，照台北日出日落換，`herd.js` 的 `tune()`）。戳戳樂、套圈圈等還沒有自己的曲子，借別款的（`BORROW`，新曲到了就刪掉那一筆、在 `TRACKS` 加一列）。
 換曲由 `main.js` 的 `tune()` 依畫面狀態決定：暫停就停、最後倒數加快 7%、結算小聲；跟右上角聲音開關連動，關聲音時不下載。
 新增曲子：Suno 錄下來的 .m4a 是 Opus，iPhone 不能播，先用 Chrome `decodeAudioData` 轉 WAV，再跑 `python3 tools/newyear-bgm.py 檔案.wav 名稱 .5 BPM`（給 BPM 循環才會是整數小節，不會跳拍），把印出的循環點填進 `TRACKS`。換掉同名檔案時記得把 `music.js` 裡的 `?v=` 加一。
 
@@ -125,7 +125,8 @@
 - 圖鑑分四頁（`GROUPS`）：到處都有 32、地方限定 40（出沒地點寫 `@景點種類`，加 `;night` 只有晚上）、節氣 24（`~第幾個節氣`，0 是春分）、生肖 12（`#月份`）。野外的毛球先用 `special()` 抽限定的，機率在 `RARITY`，沒抽到才用 `draw()` 抽到處都有的 32 種；其他獎勵的 `draw()` 只會給這 32 種。節氣用太陽黃經算（`termOf`），不用每年改日期。錯過的節氣羊、生肖羊由節氣禮盒補（`seasonBall`，沒養過的優先），也能跟同事打招呼拿到。模擬過：每天撿 10～70 顆、隨意走，一個月約 42～50 種，一年 84～91 種，剩下的要專程去景點找。同事名單裡每種羊幾隻存成字串（`tally`、`untally`），免得 108 種把名單撐太大。
 - 能力值：改數值後必跑 `node newyear/herd-breeds-test.mjs`（模擬對打，看同級公平、相剋有感、傳說不會必勝）。對戰還沒做，之後直接讀 `statsOf`、`edge`。
 - 真實走路：`herd-walk.js`（計步、定位、權限、不睡眠），`herd.js` 的 `afoot()` 讓人物跟著走；沒走到的距離走 `away()` 只算花盆長大，Worker 每次最多認 2 小時、每秒 2.3 公尺。改門檻後跑 `node newyear/herd-walk-test.mjs`。散步紀錄在進度的 `foot`、每日目標在 `herd-rules.js` 的 `GOALS`，介面在 `herd-ui.js` 的「散步模式」段。
-- 首頁：`herd-ui.js` 的 `home()`，背景 `art/herd/cover2.webp`、標題 `logo.webp`。第一次玩按開始會先看玩法。人物資訊卡是 `whoSheet()`，同事的數字由 Worker `herdMark` 在每次存檔時更新，舊資料沒有的欄位顯示「—」。
+- 天氣：雲端 `worker/src/newyear-weather.ts`（action `newyearSky`，不用登入）查台北現在的天氣，10 分鐘共用一份；颱風看災防中心公開的氣象署警報，陸上警戒有臺北才算。前台 `herd-sky.js`：種類 `KINDS`、日夜 `dark()`（當天日出日落）、街上的雨／霧／雲影 `air()`、撐傘。查不到就當一般晴天。看各種天氣：`herd.html?sky=typhoon&night=0`（sun part gray fog rain heavy storm typhoon）。
+- 首頁：`herd-ui.js` 的 `home()`，封面六張（`cover2` 晴、`cover-night`、`cover-gray`、`cover-rain`、`cover-rnight`、`cover-wind`），由 `herd.html` 最前面的 `herdCover()` 照天氣和日夜挑，換圖要改那裡的 `?v=`；標題 `logo.webp`。第一次玩按開始會先看玩法。人物資訊卡是 `whoSheet()`，同事的數字由 Worker `herdMark` 在每次存檔時更新，舊資料沒有的欄位顯示「—」。
 - 素材在 `art/herd/`（使用者的 ChatGPT 生成）：`g-` 地面、`t-` 樹石、`f0～f11` 花、`l-` 景點、`w-` 毛球、`pot0～3` 花盆，綿羊檔名結尾 f 正面／s 側面／b 背面。遠景、小地圖和大地圖直接用地圖資料畫，沒有全圖圖檔。
 - 派羊搬貨：貨物和毛球一樣每 6 小時換一批、各搬各的（`cargo`、`CARGO`、`tripMs` 都在 `herd-rules.js`）。派出去的羊記在 `trips`，不算在身邊的隊伍裡。遊戲幣每天上限 `GOLD_DAY`，收貨時由 Worker 和進度同一次寫進錢包（`herd:貨物編號`，重送不重複發），另外仍受全部小遊戲每日 5,000 的上限。
 - 同事羊群（`herd-folk.js`）：每次同步時 Worker 把這個人的位置和身邊的羊記進 `newyear-herd:folk`（全公司一份，兩週沒來就拿掉，設定表「隱藏人物」不會出現）。前台有人在玩時每 12 秒問一次、沒人時 45 秒，中間用走的補起來；一次最多畫附近 6 位、每位 8 隻羊。60 秒內有同步算「正在散步」。

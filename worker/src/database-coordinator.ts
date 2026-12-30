@@ -39,6 +39,7 @@ import { closeRain, isNoonRain, openRain, RAIN_BOARD_KEY, rainRows, rainRunsKey,
 import { type BeastBoard, beastDue } from './newyear-beast';
 import { NEWYEAR_GAMES, type NewyearBoard } from './newyear-games';
 import { streetBeat, type StreetSpot } from './newyear-street';
+import { taipeiSky } from './newyear-weather';
 import { importBoxKey, isSealed, openText, sealText } from './secure-box';
 import { assignCsvUrl, seedAssignments, type Assignment } from './assignments';
 import { NOTEBOOK_SEED_TABS, notebookCsvUrl, parseCsv, seedFromGrids, trimGrid, type NotebookField, type NotebookItem } from './notebook';
@@ -7213,6 +7214,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
         try { hidden = hiddenPeopleNames((await this.snapshot()).database); } catch { /* 讀不到就不隱藏 */ }
         return { ok: true, action, now: Date.now(), ...streetBeat(this.newyearStreetMap, me, payload as unknown as Record<string, unknown>, hidden, Date.now()) } as ApiResult;
       }
+      if (action === 'newyearSky') { const now = Date.now(); return { ok: true, action, now, sky: await taipeiSky(now) } as ApiResult; }
       if (action === 'newyearRich') return await this.newyearRich(payload);
       if (action === 'newyearHerd') return await this.newyearHerd(payload);
       if (Object.hasOwn(NEWYEAR_GAMES, action)) return await this.newyearGame(payload, action);
