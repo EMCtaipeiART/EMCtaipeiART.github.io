@@ -1,11 +1,11 @@
 // 走春牧羊的介面：花盆、籃子、羊圈、拔羊的演出。
-import * as R from './herd-rules.js?v=31';
-import { NEWS } from './herd-news.js?v=31';
+import * as R from './herd-rules.js?v=32';
+import { NEWS } from './herd-news.js?v=32';
 import { faceImg, GHOST, paint } from './who.js?v=20';
-import { act, greet, isle, post, purse, shop, st } from './herd-save.js?v=31';
-import { portrait, worn } from './herd-wear.js?v=31';
+import { act, greet, isle, post, purse, shop, st } from './herd-save.js?v=32';
+import { portrait, worn } from './herd-wear.js?v=32';
 import { now } from './cloud.js?v=20';
-import * as FOOT from './herd-walk.js?v=31';
+import * as FOOT from './herd-walk.js?v=32';
 import { play, unlock } from './sound.js?v=19';
 const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=12`, m = w => Math.ceil(w / R.METRE).toLocaleString();
 let view = null, wish = 0, whom = '', toss = '', inn = null, pal = null, asked = false, here = null, team = {}, open = '', slot = 0, was = '', hooks = {}, toastT = 0;
@@ -184,12 +184,12 @@ function clock() { const p = st.p, t = now(), fast = (p.bell || 0) - t, z = $('f
 const potPic = (n, k = st.p.wear?.pot) => pic((k || 'pot') + n);
 /** 花盆與按鈕：內容有變才重畫 */
 export function hud(force) {
-  clock(); footed(); const p = st.p, t = now(), more = R.morePot(p), pots = p.pots.map(q => q ? { b: q.b, r: R.ripe(q, t), g: R.grown(q, t) / q.need, left: m(q.need - R.grown(q, t)) } : null), key = JSON.stringify([pots.map(q => q && [q.b, q.r, q.left]), R.bagOf(p), R.sheepOf(p), p.blooms, more, R.bagMax(p), R.cardCount(p), p.wear?.pot]);
+  clock(); footed(); const p = st.p, t = now(), more = R.morePot(p), pots = p.pots.map(q => q ? { b: q.b, r: R.ripe(q, t), g: R.grown(q, t) / q.need, left: m(q.need - R.grown(q, t)) } : null), key = JSON.stringify([pots.map(q => q && [q.b, q.r, q.left]), R.bagOf(p), R.bagCells(p), R.sheepOf(p), p.blooms, more, R.bagMax(p), R.cardCount(p), p.wear?.pot]);
   { const q = nextArea(), a = R.AREAS[isle.area].at; $('isle').style.width = (q ? Math.max(4, Math.min(100, (isle.n - a) / (q.at - a) * 100)) : 100) + '%'; }
   if (key === was && !force) return; was = key;
   if ($('dock').children.length !== pots.length + (more ? 1 : 0)) $('dock').innerHTML = pots.map((_, i) => `<button class="pot" data-i="${i}"><span class="ball"></span><img alt=""><b></b><i><u></u></i></button>`).join('') + (more ? `<div class="pot lock"><img src="${pic('pot0')}" alt=""><b>${more[0]} 隻羊<br>多一盆</b></div>` : '');
   pots.forEach((q, i) => { const e = $('dock').children[i], im = e.querySelector('img'), src = potPic(!q ? 0 : q.r ? 3 : q.g > .5 ? 2 : 1); if (im.getAttribute('src') !== src) im.src = src; e.className = 'pot' + (q ? q.r ? ' ripe' : ' grow' : ' free'); e.querySelector('b').textContent = !q ? '種毛球' : q.r ? '拔羊！' : `${q.left} 公尺`; e.querySelector('u').style.width = (q ? q.g * 100 : 0) + '%'; e.querySelector('.ball').style.backgroundImage = q ? `url(${pic('w-' + q.b)})` : ''; e.setAttribute('aria-label', !q ? '空花盆，種毛球' : `${R.BREEDS[q.b].n}，${q.r ? '可以拔了' : `還要走 ${q.left} 公尺`}`); });
-  $('nbag').textContent = `${R.bagOf(p)}/${R.bagMax(p)}`; $('nsheep').textContent = R.sheepOf(p); $('ncard').textContent = `${R.cardCount(p)}/${R.DECK.length}`; $('nbloom').textContent = p.blooms.toLocaleString();
+  $('nbag').textContent = `${R.bagCells(p)}/${R.bagMax(p)}`; $('nsheep').textContent = R.sheepOf(p); $('ncard').textContent = `${R.cardCount(p)}/${R.DECK.length}`; $('nbloom').textContent = p.blooms.toLocaleString();
 }
 /** 新手一步一步的提示 */
 export function hint() { const p = st.p, t = now(); if (open || here || inn || prize) return ''; if (R.tripsOf(p).some(q => R.back(q, t)) && p.sent < 4) return '羊回來了，點右邊的推車收貨'; if (p.pots.some(q => R.ripe(q, t))) return p.pulled < 4 ? '長好了，點花盆把小羊拔出來！' : ''; if (p.pulled < 4 && R.bagOf(p) && p.pots.some(q => !q)) return '點下面的花盆，種下毛球'; if (p.pulled < 2 && p.pots.some(Boolean)) return '按住畫面散步，小羊會跟著長大'; if (p.pulled < 4 && !R.bagOf(p)) return '跟著箭頭去撿毛球'; if (!p.sent && p.pulled) return '跟著紅色箭頭，派羊去搬紅包'; return ''; }
@@ -198,7 +198,7 @@ const GIVE = { gold: 'c-coin', luck: 'c-bag', season: 'w-t0', local: 'w-picnic',
 const gives = g => `<div class="gives"><em>搬回來送</em>${R.givesOf(g).map(q => `<span><img src="${pic(GIVE[q[0]])}" alt="">${q[1]}</span>`).join('')}</div>`;
 /** 能力條：等級、升級進度、下一級多什麼 */
 const skill = (n, l, lv, have, unit, gain) => { const a = l[lv - 1][0], q = l[lv]; return `<div class="skill"><p><b>${n} Lv.${lv}</b><span>${q ? `再${unit[0]} ${q[0] - have} ${unit[1]}升級` : '滿級'}</span></p><i><u style="width:${q ? Math.max(3, (have - a) / (q[0] - a) * 100) : 100}%"></u></i>${q ? `<small>下一級：${gain(lv + 1)}</small>` : ''}</div>`; };
-const sackGain = v => `籃子放 ${R.SACK[v - 1][1]} 顆${v === R.MIX_LV ? `，${R.MIX} 顆可以換 1 顆高一級的` : ''}`, newLoad = v => Object.keys(R.CARGO).filter(k => R.CARGO[k].lv === v);
+const sackGain = v => `籃子有 ${R.SACK[v - 1][1]} 格${v === R.MIX_LV ? `，${R.MIX} 顆可以換 1 顆高一級的` : ''}`, newLoad = v => Object.keys(R.CARGO).filter(k => R.CARGO[k].lv === v);
 const haulGain = v => [newLoad(v).length ? `會搬${newLoad(v).map(k => R.CARGO[k].n).join('、')}` : '', R.HAUL[v - 1][1] > R.HAUL[v - 2][1] ? `同時派 ${R.HAUL[v - 1][1]} 隊` : ''].filter(Boolean).join('，');
 const card = (k, n, foot, off) => `<img src="${pic(k)}" alt="" class="${off ? 'off' : ''}"><b>${n}</b>${foot}`;
 /* ───── 面板的出口：叉叉固定在右上角，資訊頁下面固定一顆返回；從哪一頁點進來就回到哪一頁 ───── */
@@ -231,20 +231,21 @@ export function live() {
 }
 /** 籃子滿了還碰到毛球：這一種還差幾顆可以換，或怎麼空出位置。回傳 say() 要的 [標題, 多久, 說明] */
 /** 拔羊畫面下面那行：再養幾隻升星、再拔幾隻籃子變大 */
-function toNext(k) { const p = st.p, n = p.sheep[k] || 0, s = R.STARS[R.starOf(n)], lv = R.sackLv(p), q = R.SACK[lv]; return [s ? `${R.BREEDS[k].n}再養 ${s - n} 隻升 ${R.starOf(n) + 1} 星` : '', q ? `再拔 ${q[0] - p.pulled} 隻小羊，籃子變 ${q[1]} 顆` : ''].filter(Boolean); }
+function toNext(k) { const p = st.p, n = p.sheep[k] || 0, s = R.STARS[R.starOf(n)], lv = R.sackLv(p), q = R.SACK[lv]; return [s ? `${R.BREEDS[k].n}再養 ${s - n} 隻升 ${R.starOf(n) + 1} 星` : '', q ? `再拔 ${q[0] - p.pulled} 隻小羊，籃子變 ${q[1]} 格` : ''].filter(Boolean); }
 export function bagFull(k) {
   const p = st.p, n = p.bag[k] || 0, q = R.BREEDS[k], up = R.TIERS[q.tier + 1]?.n, able = R.KINDS.find(b => b !== k && R.canMix(p, b)), l = [];
   if (R.sackLv(p) < R.MIX_LV) l.push(`再拔 ${R.SACK[R.MIX_LV - 1][0] - p.pulled} 隻小羊，同一種 ${R.MIX} 顆就可以換 1 顆高一級的`);
-  else if (q.tier > 1) l.push(`${R.TIERS[q.tier].n}毛球很難得，空出一個位置再回來撿`);
-  else if (n >= R.MIX) l.push(`${q.n}有 ${n} 顆，現在就可以換 1 顆${up}的`); else l.push(`${q.n}有 ${n} 顆，還差 ${R.MIX - n} 顆可以換 1 顆${up}的`);
-  if (able && !(q.tier < 2 && n >= R.MIX)) l.push(`打開籃子，${R.BREEDS[able].n}可以先換，會空出位置`); return [`籃子滿了，撿不下${q.n}的毛球`, 5200, l.join('\n')];
+  else if (q.tier > 1) l.push(`${R.TIERS[q.tier].n}毛球很難得，空出一格再回來撿`);
+  else if (n >= R.MIX) l.push(`${q.n}有 ${n} 顆，現在就可以換 1 顆${up}的`); else l.push(`${q.n}湊滿 ${R.MIX} 顆可以換 1 顆${up}的`);
+  l.push(n ? `種掉一顆${q.n}，那一格就有空位了` : `種掉或丟掉幾顆，空出一格就能撿`);
+  if (able && !(q.tier < 2 && n >= R.MIX)) l.push(`打開籃子，${R.BREEDS[able].n}可以先換成高一級的`); return [`籃子 ${R.bagMax(p)} 格都滿了，撿不下${q.n}的毛球`, 5200, l.join('\n')];
 }
 /** 籃子裡這一種還差幾顆可以換 */
 const mixLeft = (p, k) => R.sackLv(p) >= R.MIX_LV && R.BREEDS[k].tier < 2 && !R.canMix(p, k) ? `<small class="lack">還差 ${R.MIX - (p.bag[k] || 0)} 顆可換</small>` : '';
 function draw(v, e = $('sheet'), paint = faces) {
   if (v !== 'shop' && v !== 'pick') sure = ''; if (v !== 'bag') toss = ''; if (v !== 'foot') trip = null; open = v; const p = st.p; e.classList.toggle('on', !!v); if (!v) return;
   if (v === 'plant' || v === 'bag') { const l = R.KINDS.filter(k => p.bag[k] > 0).sort((a, b) => R.BREEDS[b].tier - R.BREEDS[a].tier), show = l;
-    e.innerHTML = `<h2>${v === 'plant' ? '種哪一顆？' : `毛球籃子 ${R.bagOf(p)}/${R.bagMax(p)}`}</h2><button class="x" aria-label="關閉"></button>${v === 'bag' ? skill('採集能力', R.SACK, R.sackLv(p), p.pulled, ['拔', '隻小羊'], sackGain) : ''}<div class="grid">${show.map(k => { const q = R.BREEDS[k], n = p.bag[k] || 0, first = p.pulled + p.pots.filter(Boolean).length < 2; return v === 'plant' ? `<button data-b="${k}"${q.tier > 2 ? ' class="leg"' : ''}>${card('w-' + k, `${q.n} ×${n}`, `${rare(q)}<small>走 ${m(first ? R.FIRST : q.need)} 公尺</small>`)}</button>` : `<div${q.tier > 2 ? ' class="leg"' : ''}>${card('w-' + k, `${q.n} ×${n}`, `${rare(q)}${n ? `<div class="tools">${R.canMix(p, k) ? `<button class="mixb" data-mix="${k}">${R.MIX} 顆換${R.TIERS[q.tier + 1].n}</button>` : mixLeft(p, k)}<button class="toss${toss === k ? ' sure' : ''}" data-toss="${k}" aria-label="丟掉一顆${q.n}的毛球">${toss === k ? '確定丟' : '丟掉'}</button></div>` : ''}`, !n)}</div>`; }).join('')}</div><p>${v === 'plant' ? l.length ? '關掉遊戲也會慢慢長，走路長得快很多。' : '籃子空了，跟著箭頭去撿毛球。' : `${l.length ? `${R.sackLv(p) >= R.MIX_LV ? `同一種 ${R.MIX} 顆可以換 1 顆高一級的，最高換到稀有。` : ''}不要的可以丟掉，丟了拿不回來。` : '籃子空了，跟著箭頭去撿毛球。'}毛球每 6 小時換一批，哪裡撿得到哪一種，看羊圈的圖鑑。`}</p>`; }
+    e.innerHTML = `<h2>${v === 'plant' ? '種哪一顆？' : `毛球籃子 ${R.bagCells(p)}/${R.bagMax(p)} 格<span>共 ${R.bagOf(p)} 顆</span>`}</h2><button class="x" aria-label="關閉"></button>${v === 'bag' ? skill('採集能力', R.SACK, R.sackLv(p), p.pulled, ['拔', '隻小羊'], sackGain) : ''}<div class="grid">${show.map(k => { const q = R.BREEDS[k], n = p.bag[k] || 0, first = p.pulled + p.pots.filter(Boolean).length < 2; return v === 'plant' ? `<button data-b="${k}"${q.tier > 2 ? ' class="leg"' : ''}>${card('w-' + k, `${q.n} ×${n}`, `${rare(q)}<small>走 ${m(first ? R.FIRST : q.need)} 公尺</small>`)}</button>` : `<div${q.tier > 2 ? ' class="leg"' : ''}>${card('w-' + k, `${q.n} ×${n}`, `${rare(q)}${n ? `<div class="tools">${R.canMix(p, k) ? `<button class="mixb" data-mix="${k}">${R.MIX} 顆換${R.TIERS[q.tier + 1].n}</button>` : mixLeft(p, k)}<small>佔 ${R.cellsOf(n)} 格</small><button class="toss${toss === k ? ' sure' : ''}" data-toss="${k}" aria-label="丟掉一顆${q.n}的毛球">${toss === k ? '確定丟' : '丟掉'}</button></div>` : ''}`, !n)}</div>`; }).join('')}</div><p>${v === 'plant' ? l.length ? '關掉遊戲也會慢慢長，走路長得快很多。' : '籃子空了，跟著箭頭去撿毛球。' : `同一種 ${R.STACK} 顆疊一格。${l.length ? `${R.sackLv(p) >= R.MIX_LV ? `同一種 ${R.MIX} 顆可以換 1 顆高一級的，最高換到稀有。` : ''}不要的可以丟掉，丟了拿不回來。` : '籃子空了，跟著箭頭去撿毛球。'}毛球每 6 小時換一批，哪裡撿得到哪一種，看羊圈的圖鑑。`}</p>`; }
   else if (v === 'isle') { e.innerHTML = isleSheet(); paint(e); }
   else if (v === 'folk') { e.innerHTML = folkSheet(); paint(e); }
   else if (v === 'foot') e.innerHTML = footSheet();
@@ -361,7 +362,7 @@ export function rules(ready, then) {
     [ring(['b-plum', 'b-snow', 'b-orange']), '景點大花', `每個景點旁邊都有一株大花。大家帶羊在景點旁邊走，兩旁每開一格花就加 1 點花力，開滿的地方再走也算，一般景點 ${num(R.GRAND.need)} 點、小巨蛋這類大景點 ${num(R.GRAND.big)} 點就會開。大花開一天，走到的人都能收一顆毛球，出過 ${R.GRAND.help} 點花力的人多拿年糕 ${R.GRAND.cake} 份。每天最多收 ${R.GRAND.day} 朵，什麼顏色的大花送同一家的羊，大景點有機會開出稀有的毛球。`],
     [ring(['cloud0']), '開放新區', `外圈有霧。全公司種的花加起來夠多，霧就散開一圈，最先要 ${R.AREAS[1].at.toLocaleString()} 朵，一共 ${R.AREAS.length} 區。每開一區，大家都能領年糕 ${R.AREA_GIFT} 份。點左上角的花可以看進度和開著的大花。`],
     [`<img class="snap wide" src="${pic('train')}" alt="">`, '搭捷運', `走到捷運站旁邊，按「搭捷運」選一站，就會直接到那裡，免費，想搭幾次都可以。還有霧的站要等新區開放。搭車不算走路，小羊不會長大。點小地圖的「捷運」可以找最近的站。`],
-    [ring(['w-white', 'w-plum', 'w-gold']), '撿毛球', `跟著箭頭找毛球，走近就會撿起來。籃子一開始放 ${R.SACK[0][1]} 顆，拔出的小羊越多，採集能力越高，籃子最多放到 ${R.SACK.at(-1)[1]} 顆；Lv.${R.MIX_LV} 起同一種 ${R.MIX} 顆可以換 1 顆高一級的。不要的可以丟掉。毛球每 ${R.SLOT / R.HOUR} 小時換一批。`],
+    [ring(['w-white', 'w-plum', 'w-gold']), '撿毛球', `跟著箭頭找毛球，走近就會撿起來。籃子一開始有 ${R.SACK[0][1]} 格，同一種 ${R.STACK} 顆疊一格，拔出的小羊越多，採集能力越高，籃子最多變成 ${R.SACK.at(-1)[1]} 格，能放 ${R.SACK.at(-1)[1] * R.STACK} 顆；Lv.${R.MIX_LV} 起同一種 ${R.MIX} 顆可以換 1 顆高一級的。不要的可以丟掉。毛球每 ${R.SLOT / R.HOUR} 小時換一批。`],
     [ring(['pot0', 'pot1', 'pot2']), '種進花盆', `點花盆選一顆種下，走路就會長大。前兩盆只要 ${m(R.FIRST)} 公尺，之後依品種要 ${m(Math.min(...needs))}～${m(Math.max(...needs))} 公尺。關掉遊戲每小時也會長 ${m(R.IDLE * R.HOUR)} 公尺。`],
     [ring(['pot3']), '拔出小羊', `花盆搖起來就是長好了，點一下拔出來。養到 ${R.POTS[1][0]} 隻有第 3 個花盆，${R.POTS[2][0]} 隻有第 4 個。`],
     [ring(['c-red', 'c-koi', 'c-chest']), '派羊搬貨', `跟著紅色箭頭找貨物，走近就能派羊搬回辦公室，搬好點推車收貨。派的趟數越多，搬貨能力越高：貨物從 ${Object.values(R.CARGO).filter(g => !g.lv).length} 種解鎖到 ${Object.keys(R.CARGO).length} 種，同時派的隊伍從 ${R.HAUL[0][1]} 隊變成 ${R.HAUL.at(-1)[1]} 隊。有些貨物指定屬性，那種屬性的羊力氣加倍。至少留一隻陪你。羊派越多，回來越快；稀有羊一隻抵兩隻，傳說羊一隻抵三隻。`],
