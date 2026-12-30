@@ -28,7 +28,9 @@ export function herdSync(p: Herd, me: string, payload: Record<string, unknown>, 
   // 走路最快就是 SPEED；離線太久只認 3 分鐘份，免得一次灌一大段
   const walk = Math.max(0, Math.min(Number(payload.walk) || 0, Math.min(180000, now - p.at) / 1000 * SPEED * 1.15 + 400)), x = Math.round(Number(payload.x)), y = Math.round(Number(payload.y));
   const area = herdArea(isle), fog = (x: number, y: number) => !clear(x, y, area, 120); goHome(p, area);
-  p.seq = seq; stride(p, walk); p.at = now;
+  // 真實走路：人物沒走到、但人真的走了的路，只讓花盆長大。最多認 2 小時、每秒 2.3 公尺（遊戲放大 3 倍）
+  const away = Math.max(0, Math.min(Number(payload.away) || 0, Math.min(7200000, now - p.at) / 1000 * 2.3 * 3 * METRE + 400));
+  p.seq = seq; stride(p, walk + away); p.at = now;
   if (!fog(x, y) && Number.isFinite(x) && Number.isFinite(y) && open(x, y) && Math.hypot(x - p.x, y - p.y) <= walk * 1.3 + 400) { p.x = x; p.y = y; }
   let error = '';
   for (const a of (Array.isArray(payload.acts) ? payload.acts : []).slice(0, 40) as Array<Record<string, unknown>>) {

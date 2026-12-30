@@ -1,6 +1,6 @@
 // 走春牧羊的規則：撿毛球、種進花盆、走路讓牠長大、拔出小羊、羊走過開花。前台和 Worker（worker/src/newyear-herd.ts）共用。
 // 前台先照規則做給玩家看，每十幾秒把「做了哪些事」送到雲端再做一次，以雲端的結果為準。
-import { land, noise, open, place, places, rand, hash, zoneOf, MID, SHORE, START } from './herd-map.js?v=8';
+import { land, noise, open, place, places, rand, hash, zoneOf, MID, SHORE, START } from './herd-map.js?v=9';
 /** need：要走多遠才長大（40 ＝ 1 公尺）；bloom：走過開哪種花（art/herd/f?.webp） */
 export const BREEDS = {
   white: { n: '紅花白羊', need: 20000, bloom: -1, tip: '花色跟著地區變' }, plum: { n: '梅花羊', need: 30000, bloom: 7, tip: '走過開梅花' }, orange: { n: '金桔羊', need: 30000, bloom: 5, tip: '走過開萬壽菊' },

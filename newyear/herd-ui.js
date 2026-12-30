@@ -1,8 +1,9 @@
 // 走春牧羊的介面：花盆、籃子、羊圈、拔羊的演出。
-import * as R from './herd-rules.js?v=8';
+import * as R from './herd-rules.js?v=9';
 import { faceImg, GHOST, paint } from './who.js?v=20';
-import { act, greet, isle, post, st } from './herd-save.js?v=8';
+import { act, greet, isle, post, st } from './herd-save.js?v=9';
 import { now } from './cloud.js?v=20';
+import * as FOOT from './herd-walk.js?v=9';
 import { play, unlock } from './sound.js?v=19';
 const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=7`, m = w => Math.ceil(w / R.METRE).toLocaleString();
 let view = null, wish = 0, whom = '', inn = null, pal = null, asked = false, here = null, team = {}, open = '', slot = 0, was = '', hooks = {}, toastT = 0;
@@ -73,6 +74,24 @@ function whoSheet() {
 }
 function folkSheet() { const l = ranks(), on = l.filter(f => f.on && !f.me).length; return `<h2>島上的同事 ${l.filter(f => !f.me).length} 位<span>${on ? `${on} 位正在散步` : '現在沒有人在散步'}</span></h2><button class="x" aria-label="關閉"></button>${l.length ? l.map(rankRow).join('') : '<p>還沒有同事來過，第一個種花的就是你。</p>'}<p>依種的花排名，點一位看詳細資訊。</p>`; }
 
+/* ───── 真實走路 ───── */
+let touched = 0, dark = false, lamp = ''; addEventListener('pointerdown', () => { touched = performance.now(); }, true);
+const metres = () => FOOT.real.m < 1000 ? `${Math.floor(FOOT.real.m)} 公尺` : `${(FOOT.real.m / 1000).toFixed(2)} 公里`, SAY = { walk: '走路中', rest: '等你邁開腳步', ride: '搭車中，先休息' };
+export const dim = () => dark;
+function night(v) { dark = v; $('dim').classList.toggle('on', v); if (v) footed(true); }
+/** 每 0.3 秒更新走了多遠；走了一陣子沒碰畫面就變暗省電 */
+function footed(force) {
+  const on = FOOT.real.on, s = FOOT.state(), k = on ? `${s}${metres()}${FOOT.real.steps}` : ''; $('walk').classList.toggle('on', on); if (!on) { if (dark) night(false); lamp = ''; return; }
+  if (k !== lamp || force) { lamp = k; $('kfoot').textContent = metres(); $('dim').innerHTML = `<b>${metres()}</b><span>${FOOT.real.motion ? `${num(FOOT.real.steps)} 步・` : ''}${SAY[s]}</span><small>走路請看路，點一下回到畫面</small>`; const e = $('sheet').querySelector('.foot'); if (open === 'foot' && e) e.innerHTML = footNow(); }
+  if (!dark && !open && s === 'walk' && performance.now() - touched > 40000) night(true);
+}
+const footNow = () => `<b>${metres()}</b><span>${FOOT.real.motion ? `${num(FOOT.real.steps)} 步・` : ''}${SAY[FOOT.state()]}</span>`;
+function footSheet() {
+  if (FOOT.real.on) return `<h2>真實走路</h2><button class="x" aria-label="關閉"></button><div class="foot">${footNow()}</div>${FOOT.real.geo === 'no' ? '<p>沒有開啟定位，方向改看手機朝向。</p>' : ''}<div class="two"><button data-foot="dim">省電畫面</button><button data-foot="stop">結束走路</button></div><p>走路請看路，過馬路先收起手機。</p>`;
+  return `<h2>帶手機出門走走</h2><button class="x" aria-label="關閉"></button><ul class="tips"><li><b>你走，人物就跟著走</b>往你走的方向前進。真的走 1 公尺，遊戲裡走 ${FOOT.GAIN} 公尺，小羊長得更快。</li><li><b>遊戲要開著</b>沒碰畫面會自動變暗省電。收起手機再打開，會補算這段直線距離。</li><li><b>會問你兩個權限</b>「動作」用來計步，「位置」用來看方向。位置只在這支手機裡計算，不會存也不會傳出去。</li></ul><button class="act" data-foot="go">開始走路</button><p>走路請看路，過馬路先收起手機。搭車不會算。</p>`;
+}
+async function footGo(b) { b.disabled = true; b.textContent = '等你按同意…'; const ok = await FOOT.start({ away: m => say(`收起手機時走了 ${num(m)} 公尺，小羊也長大了`, 4500) }); if (!ok) { b.disabled = false; b.textContent = '再試一次'; return say('沒有拿到權限，請到瀏覽器設定允許動作或位置', 5000); } touched = performance.now(); sheet(''); footed(true); say(FOOT.real.geo === 'no' ? '開始走吧！方向看手機朝向' : '開始走吧！人物會跟著你', 3500); }
+
 /* ───── 首頁 ───── */
 let face = null;
 export function hero(im) { face = im; const e = $('hero'); if (!e) return; const h = im.height, q = e.getContext('2d'); q.clearRect(0, 0, e.width, e.height); q.imageSmoothingQuality = 'high'; q.drawImage(im, 0, 0, h, h, 0, 0, e.width, e.height); e.classList.add('on'); }
@@ -83,10 +102,11 @@ export function home() {
   <div class="scene">${pets.map((k, i) => `<img class="pet p${i}" src="${pic(k + (i === 1 ? 's' : 'f'))}" alt="">`).join('')}<canvas id="hero" width="480" height="480"></canvas></div>
   <div class="panel">${up ? `<div class="nums">${[[num(p.blooms), '種的花'], [num(R.sheepOf(p)) + ' 隻', '養的羊'], [`${R.cardCount(p)}/${R.DECK.length}`, '明信片'], [far(p.walk / R.METRE), '走過的路']].map(v => `<div><b>${v[0]}</b><small>${v[1]}</small></div>`).join('')}</div><button class="all" data-h="isle"><span>全公司種了 <b>${num(isle.n)}</b> 朵花</span><i><u style="width:${q ? Math.max(3, Math.min(100, (isle.n - a) / (q.at - a) * 100)) : 100}%"></u></i><small>${q ? `再 ${num(Math.max(1, q.at - isle.n))} 朵開放「${q.n}」` : '整座島都開放了'}</small></button>` : '<p class="wait">帶著羊群逛大島，走到哪、花開到哪</p>'}</div>
   <button class="go" ${up ? '' : 'disabled'}>${up ? p.walk > 0 ? '繼續走春' : '開始走春' : '載入中…'}</button>
+  ${FOOT.can() ? `<button class="make out" data-h="foot" ${up ? '' : 'disabled'}>帶手機出門走走</button>` : ''}
   <nav><button data-h="rules">玩法說明</button><button data-h="me" ${up ? '' : 'disabled'}>我的資訊</button><button data-h="folk" ${up ? '' : 'disabled'}>島上同事</button></nav>${up && hooks.name === GHOST && window.playerGate ? '<button class="make" data-h="make">創建自己的人物</button>' : ''}`;
   if (face) hero(face); const close = () => e.classList.remove('on');
-  e.querySelector('.go').onclick = () => { unlock(); play('go'); sheet(''); let seen = p.pulled > 0; try { seen ||= !!localStorage.getItem('herdRules'); localStorage.setItem('herdRules', '1'); } catch (x) {} if (seen) close(); else rules('開始走春', close); };
-  e.onclick = v => { const h = v.target.closest('[data-h]')?.dataset.h; if (!h) { if (v.target.id === 'hero' && up) { play('tap'); who(ME); } else if (open && !v.target.closest('.go')) sheet(''); return; } play('tap'); if (h === 'rules') rules('回首頁'); else if (h === 'me') who(ME); else if (h === 'make') window.playerGate.open(); else { sheet(h); $('sheet').scrollTop = 0; } };
+  const enter = then => { unlock(); play('go'); sheet(''); let seen = p.pulled > 0; try { seen ||= !!localStorage.getItem('herdRules'); localStorage.setItem('herdRules', '1'); } catch (x) {} const ok = () => { close(); then?.(); }; if (seen) ok(); else rules('開始走春', ok); }; e.querySelector('.go').onclick = () => enter();
+  e.onclick = v => { const h = v.target.closest('[data-h]')?.dataset.h; if (!h) { if (v.target.id === 'hero' && up) { play('tap'); who(ME); } else if (open && !v.target.closest('.go')) sheet(''); return; } play('tap'); if (h === 'rules') rules('回首頁'); else if (h === 'me') who(ME); else if (h === 'foot') enter(() => sheet('foot')); else if (h === 'make') window.playerGate.open(); else { sheet(h); $('sheet').scrollTop = 0; } };
   $('leave').onclick = v => { if (new URLSearchParams(location.search).has('embed') && parent !== window) { v.preventDefault(); parent.postMessage({ type: 'expeditionExit' }, location.origin); } };
 }
 const flockCount = () => { const n = {}; R.flockOf(st.p).forEach(k => { n[k] = (n[k] || 0) + 1; }); return n; };
@@ -95,7 +115,7 @@ function pickTeam(b) { const n = flockCount(), l = R.flockOf(st.p).length; team 
 function clock() { const p = st.p, t = now(), l = R.tripsOf(p), done = l.filter(q => R.back(q, t)).length, e = $('team'), key = `${l.length},${done}`; if (e.dataset.k !== key) { e.dataset.k = key; e.classList.toggle('done', !!done); $('nteam').textContent = done ? '收貨' : `${l.length}/${R.TEAMS}`; if (open === 'team') sheet('team'); } if (open === 'team') for (const q of l) { const s = $('sheet').querySelector(`[data-left="${q.id}"]`); if (s) { s.textContent = mmss(q.at + q.ms - t); s.nextSibling.firstChild.style.width = Math.min(100, (t - q.at) / q.ms * 100) + '%'; } } }
 /** 花盆與按鈕：內容有變才重畫 */
 export function hud(force) {
-  clock(); const p = st.p, t = now(), more = R.morePot(p), pots = p.pots.map(q => q ? { b: q.b, r: R.ripe(q, t), g: R.grown(q, t) / q.need, left: m(q.need - R.grown(q, t)) } : null), key = JSON.stringify([pots.map(q => q && [q.b, q.r, q.left]), R.bagOf(p), R.sheepOf(p), p.blooms, more]);
+  clock(); footed(); const p = st.p, t = now(), more = R.morePot(p), pots = p.pots.map(q => q ? { b: q.b, r: R.ripe(q, t), g: R.grown(q, t) / q.need, left: m(q.need - R.grown(q, t)) } : null), key = JSON.stringify([pots.map(q => q && [q.b, q.r, q.left]), R.bagOf(p), R.sheepOf(p), p.blooms, more]);
   { const q = nextArea(), a = R.AREAS[isle.area].at; $('isle').style.width = (q ? Math.max(4, Math.min(100, (isle.n - a) / (q.at - a) * 100)) : 100) + '%'; }
   if (key === was && !force) return; was = key;
   if ($('dock').children.length !== pots.length + (more ? 1 : 0)) $('dock').innerHTML = pots.map((_, i) => `<button class="pot" data-i="${i}"><span class="ball"></span><img alt=""><b></b><i><u></u></i></button>`).join('') + (more ? `<div class="pot lock"><img src="${pic('pot0')}" alt=""><b>${more[0]} 隻羊<br>多一盆</b></div>` : '');
@@ -111,6 +131,7 @@ function sheet(v) {
     e.innerHTML = `<h2>${v === 'plant' ? '種哪一顆？' : `毛球籃子 ${R.bagOf(p)}/${R.BAG}`}</h2><button class="x" aria-label="關閉"></button><div class="grid">${show.map(k => { const q = R.BREEDS[k], n = p.bag[k] || 0, first = p.pulled + p.pots.filter(Boolean).length < 2; return v === 'plant' ? `<button data-b="${k}">${card('w-' + k, `${q.n} ×${n}`, `<small>走 ${m(first ? R.FIRST : q.need)} 公尺</small>`)}</button>` : `<div>${card('w-' + k, `${q.n} ×${n}`, `<small>${R.FOUND[k]}</small>`, !n)}</div>`; }).join('')}</div><p>${v === 'plant' ? l.length ? '關掉遊戲也會慢慢長，走路長得快很多。' : '籃子空了，跟著箭頭去撿毛球。' : '毛球每 6 小時換一批，不同地方撿到的品種不一樣。'}</p>`; }
   else if (v === 'isle') { e.innerHTML = isleSheet(); paint(e); }
   else if (v === 'folk') { e.innerHTML = folkSheet(); paint(e); }
+  else if (v === 'foot') e.innerHTML = footSheet();
   else if (v === 'who') { const h = whoSheet(); if (!h) return sheet(''); e.innerHTML = h; paint(e); }
   else if (v === 'mail') { const l = p.mail || [], n = l.reduce((a, q) => a + q.cake, 0); e.innerHTML = `<h2>${l.some(q => q.c) ? '同事寄來的心意' : '同事來打過招呼'}${n ? `<span>收到年糕 ${n} 份</span>` : ''}</h2><button class="x" aria-label="關閉"></button>${l.map(q => q.c ? `<div class="trip">${faceImg(q.n)}<div><b>${safe(q.n)}寄明信片給你</b><small>${R.WISHES[q.w] || ''}</small></div><img class="mini" src="${art(q.c)}" alt=""></div>` : `<div class="trip">${faceImg(q.n)}<div><b>${safe(q.n)}</b><small>${q.cake ? '新年快樂！送你年糕 1 份' : '新年快樂！'}</small></div></div>`).join('')}${l.some(q => q.c) ? '<p>明信片都收進收藏冊了，點右邊的明信片可以回寄。</p>' : ''}${n ? '<p>年糕可以餵花盆，讓小羊快點長大。</p>' : ''}`; paint(e); }
   else if (v === 'cards') { e.innerHTML = album(); paint(e); }
@@ -136,9 +157,10 @@ export function start(h) {
   $('dock').onclick = e => { const b = e.target.closest('button.pot'); if (!b) return; const i = Number(b.dataset.i), q = st.p.pots[i]; play('tap'); if (!q) { slot = i; sheet('plant'); } else if (R.ripe(q, now())) pull(i); else if (st.p.cake > 0) { slot = i; sheet('pot'); } else say(`${R.BREEDS[q.b].n}還要走 ${m(q.need - R.grown(q, now()))} 公尺`); };
   $('bag').onclick = () => { play('tap'); sheet(open === 'bag' ? '' : 'bag'); }; $('farm').onclick = () => { play('tap'); sheet(open === 'farm' ? '' : 'farm'); };
   $('team').onclick = () => { play('tap'); sheet(open === 'team' ? '' : 'team'); }; $('send').onclick = () => { if (!here) return; play('tap'); if (R.tripsOf(st.p).length >= R.TEAMS) return say(`最多同時派 ${R.TEAMS} 隊，等羊回來再派`); pickTeam(here); sheet('send'); };
-  $('hail').onclick = () => hail(pal); $('tohome').onclick = () => { play('tap'); home(); }; $('take').onclick = take; $('cards').onclick = () => { play('tap'); sheet(open === 'cards' ? '' : 'cards'); $('sheet').scrollTop = 0; }; $('count').onclick = () => { play('tap'); sheet(open === 'isle' ? '' : 'isle'); };
+  $('hail').onclick = () => hail(pal); $('walk').hidden = !FOOT.can(); $('walk').onclick = () => { play('tap'); sheet(open === 'foot' ? '' : 'foot'); }; $('dim').onclick = () => night(false); $('tohome').onclick = () => { play('tap'); home(); }; $('take').onclick = take; $('cards').onclick = () => { play('tap'); sheet(open === 'cards' ? '' : 'cards'); $('sheet').scrollTop = 0; }; $('count').onclick = () => { play('tap'); sheet(open === 'isle' ? '' : 'isle'); };
   $('help').onclick = () => { play('tap'); sheet(''); rules('繼續走春'); };
   $('sheet').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.className === 'x') return sheet('');
+    if (b.dataset.foot) { play('tap'); if (b.dataset.foot === 'go') return footGo(b); if (b.dataset.foot === 'dim') { sheet(''); return night(true); } const w = metres(); FOOT.stop(); sheet(''); footed(true); return say(`這趟走了 ${w}，辛苦了`, 4000); }
     if (b.dataset.who) { play('tap'); return who(b.dataset.who); } if (b.dataset.hail) { b.disabled = true; return hail(whom); } if (b.dataset.to2) { play('tap'); const n = whom; sheet(b.dataset.to2); e.currentTarget.scrollTop = 0; if (n !== ME && b.dataset.to2 === 'cards') say(R.cardCount(st.p) ? `選一張明信片，再選${n}` : '走到景點先收集一張明信片'); return; }
     if (b.dataset.card) { view = b.dataset.card; play('tap'); sheet('card'); e.currentTarget.scrollTop = 0; return; } if (b.dataset.back) { play('tap'); return sheet('cards'); } if (b.dataset.w) { wish = Number(b.dataset.w); play('tap'); for (const q of $('sheet').querySelectorAll('[data-w]')) q.className = q === b ? 'on' : ''; return; } if (b.dataset.to) return mail(Number(b.dataset.to));
     if (b.dataset.let) { const q = [...st.p.letters].reverse()[Number(b.dataset.let)]; play('tap'); sheet(''); return show(`${safe(q.n)}寄來的明信片`, q, '', 20000); }
@@ -154,6 +176,7 @@ const ring = l => l.map(k => `<img src="${pic(k)}" alt="">`).join('');
 export function rules(ready, then) {
   const e = $('rules'), B = R.BREEDS, needs = R.KINDS.map(k => B[k].need), rows = [
     [ring(['whitef', 'plumf', 'orangef']), '帶羊散步', '手指按住畫面，往想去的方向拖，羊群就會跟著走。點一下是走到那裡，電腦可以按 WASD 或方向鍵，放開就停。'],
+    ...(FOOT.can() ? [[ring(['whites']), '帶手機出門走走', `按右邊的腳印，拿著手機在路上走，人物會往同一個方向跟著走。真的走 1 公尺，遊戲裡走 ${FOOT.GAIN} 公尺。遊戲要開著才會算，搭車不算。`]] : []),
     [ring(['f7', 'f5', 'f4']), '走過開花', '羊踩過的草地會開花，每種羊開的花不一樣。花會留在島上，全公司都看得到。'],
     [ring(['cloud0']), '開放新區', `島的外圈有霧。全公司種的花加起來夠多，霧就散開一圈，最先要 ${R.AREAS[1].at.toLocaleString()} 朵，一共 ${R.AREAS.length} 區。每開一區，大家都能領年糕 ${R.AREA_GIFT} 份。點左上角的花可以看進度。`],
     [ring(['w-white', 'w-plum', 'w-gold']), '撿毛球', `跟著箭頭找毛球，走近就會撿起來。籃子最多放 ${R.BAG} 顆，毛球每 ${R.SLOT / R.HOUR} 小時換一批。`],

@@ -1,8 +1,8 @@
 // 走春牧羊的進度與花。先在手機上照規則做給玩家看，再把這段時間走的路、做的事、種的花一起送到雲端；雲端回來的才算數。
 // 沒登入就只存在這台裝置，仍看得到大家種的花。
-import * as R from './herd-rules.js?v=8';
+import * as R from './herd-rules.js?v=9';
 import { call, token, now } from './cloud.js?v=20';
-const KEY = 'newyearHerd', copy = o => JSON.parse(JSON.stringify(o)), blank = () => ({ walk: 0, acts: [], sown: {}, n: 0 });
+const KEY = 'newyearHerd', copy = o => JSON.parse(JSON.stringify(o)), blank = () => ({ walk: 0, away: 0, acts: [], sown: {}, n: 0 });
 export const st = { p: null, online: !!token(), msg: '' };
 let base = null, pend = blank(), fly = null, busy = false, due = 0, me = null, wait = 0;
 export const folk = new Map();    // 同事 → { x, y, at, f }
@@ -11,7 +11,7 @@ const meet = j => { if (j.isle) { isle.n = j.isle.n; isle.area = R.areaOf(isle.n
 export const lands = new Map();   // 區碼 → { c: {格: 花}, at: 讀取時間, ok: 可以種了 }
 const local = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } };
 let mine = {};                   // 沒登入的人自己種的花
-function rebuild() { const p = copy(base); for (const b of [fly, pend]) if (b) { R.stride(p, b.walk); for (const a of b.acts) R.act(p, a, now()); p.blooms += b.n; } st.p = p; }
+function rebuild() { const p = copy(base); for (const b of [fly, pend]) if (b) { R.stride(p, b.walk + b.away); for (const a of b.acts) R.act(p, a, now()); p.blooms += b.n; } st.p = p; }
 /** 進場：登入的人讀雲端，連不上就先擋著（不然會拿舊進度蓋過去） */
 export async function openHerd(who) {
   me = who; if (st.online) { const j = await call('herd', 'open'); if (j.you) { base = j.you; rebuild(); meet(j); return true; } if (j.reason !== 'TOKEN_EXPIRED') return false; st.online = false; }
@@ -19,6 +19,8 @@ export async function openHerd(who) {
 }
 export const at = (x, y) => { me = { x, y }; };
 export function walk(d) { pend.walk += d; R.stride(st.p, d); due ||= now() + 12000; }
+/** 真的走了、但人物沒走到的路（被河擋住、開著選單、收起手機）：小羊照樣長大 */
+export function away(d) { pend.away += d; R.stride(st.p, d); due ||= now() + 12000; }
 export function act(a) { const r = R.act(st.p, a, now()); if (!r.error) { pend.acts.push(a); due = Math.min(due || Infinity, now() + 700); } return r; }
 /** 在格子的某個位置開一朵花；那一區還沒讀到或已經有花就不種 */
 export function sow(gi, gj, s, kind) {
@@ -27,9 +29,9 @@ export function sow(gi, gj, s, kind) {
 }
 const merge = (l, c) => { for (const i in c) { const a = l.c[i]; l.c[i] = a ? [...a].map((x, s) => c[i][s] !== '.' ? c[i][s] : x).join('') : c[i]; } };
 export async function sync(last) {
-  if (!st.p || (busy && !last)) return; if (!fly) { if (pend.walk < 1 && !pend.acts.length && !pend.n) { due = 0; return; } fly = { ...pend, acts: pend.acts.slice(0, 40) }; pend = { ...blank(), acts: pend.acts.slice(40) }; } due = 0;
-  if (!st.online) { const p = base; p.seq++; R.stride(p, fly.walk); for (const a of fly.acts) R.act(p, a, now()); p.blooms += fly.n; p.at = now(); p.x = Math.round(me.x); p.y = Math.round(me.y); for (const k in fly.sown) { const l = mine[k] ||= {}; for (const i in fly.sown[k]) l[i] = lands.get(k)?.c[i] || fly.sown[k][i]; } fly = null; try { localStorage.setItem(KEY, JSON.stringify({ p, land: mine })); } catch (e) {} return; }
-  busy = true; const f = fly, j = await call('herd', 'sync', { seq: base.seq + 1, walk: Math.round(f.walk), x: Math.round(me.x), y: Math.round(me.y), acts: f.acts, sown: f.sown }, last); busy = false; meet(j);
+  if (!st.p || (busy && !last)) return; if (!fly) { if (pend.walk + pend.away < 1 && !pend.acts.length && !pend.n) { due = 0; return; } fly = { ...pend, acts: pend.acts.slice(0, 40) }; pend = { ...blank(), acts: pend.acts.slice(40) }; } due = 0;
+  if (!st.online) { const p = base; p.seq++; R.stride(p, fly.walk + fly.away); for (const a of fly.acts) R.act(p, a, now()); p.blooms += fly.n; p.at = now(); p.x = Math.round(me.x); p.y = Math.round(me.y); for (const k in fly.sown) { const l = mine[k] ||= {}; for (const i in fly.sown[k]) l[i] = lands.get(k)?.c[i] || fly.sown[k][i]; } fly = null; try { localStorage.setItem(KEY, JSON.stringify({ p, land: mine })); } catch (e) {} return; }
+  busy = true; const f = fly, j = await call('herd', 'sync', { seq: base.seq + 1, walk: Math.round(f.walk), away: Math.round(f.away), x: Math.round(me.x), y: Math.round(me.y), acts: f.acts, sown: f.sown }, last); busy = false; meet(j);
   if (j.you) { base = j.you; fly = null; wait = 0; if (!j.ok) { pend = blank(); st.moved = [base.x, base.y]; } st.msg = j.error || (j.gold && !j.gold.awarded ? '今天小遊戲的遊戲幣領滿了，這次沒有入帳' : ''); rebuild(); }
   else { st.msg = j.reason === 'TOKEN_EXPIRED' ? '登入過期了，重新登入才會繼續存檔' : wait ? '' : '連不上雲端，等一下會再存'; wait = Math.min(60000, (wait || 4000) * 2); due = now() + wait; }
 }

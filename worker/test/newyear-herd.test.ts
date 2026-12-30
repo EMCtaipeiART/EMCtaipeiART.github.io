@@ -5,6 +5,11 @@ import { balls, cardAt, cargo, FIRST_TRIP, YARD, indexOf, regionOf, slotAt, CELL
 
 const T0 = Date.UTC(2027, 0, 20, 2);
 describe('年貨大街：走春牧羊', () => {
+  it('真實走路：沒走到的路也讓花盆長大，超過走路速度的部分不算', () => {
+    const p = herdNew(T0); herdSync(p, '甲', { seq: 1, walk: 0, away: 24000 }, {}, T0 + 300000); expect(p.walk).toBe(24000);
+    herdSync(p, '甲', { seq: 2, walk: 0, away: 1e9 }, {}, T0 + 310000); expect(p.walk).toBeLessThan(24000 + 3200);
+    herdSync(p, '甲', { seq: 3, walk: 0, away: -5 }, {}, T0 + 320000); expect(p.walk).toBeGreaterThanOrEqual(24000);
+  });
   it('走路讓花盆長大、重送不重算、別的裝置擋下', () => {
     const p = herdNew(T0), lands = {}; expect(herdSync(p, '甲', { seq: 1, walk: 0, x: p.x, y: p.y, acts: [{ k: 'plant', i: 0, b: 'plum' }] }, lands, T0 + 1000)).toMatchObject({ ok: true, dirty: true });
     herdSync(p, '甲', { seq: 2, walk: 99999, x: p.x, y: p.y }, lands, T0 + 11000); expect(p.walk).toBeLessThan(3200); const w = p.walk;
