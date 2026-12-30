@@ -1,9 +1,9 @@
 // 走春牧羊的規則：撿毛球、種進花盆、走路讓牠長大、拔出小羊、羊走過開花。前台和 Worker（worker/src/newyear-herd.ts）共用。
 // 前台先照規則做給玩家看，每十幾秒把「做了哪些事」送到雲端再做一次，以雲端的結果為準。
-import FIELDS from './herd-parks.js?v=22';
-import { edge, land, noise, lawn, paved, place, places, rand, hash, parkAt, zoneOf, MAP, MID, SHORE, START, street, toRoad } from './herd-map.js?v=22';
-export * from './herd-breeds.js?v=22';
-import { BREEDS, draw, KINDS } from './herd-breeds.js?v=22';
+import FIELDS from './herd-parks.js?v=23';
+import { edge, land, noise, lawn, paved, place, places, rand, hash, parkAt, zoneOf, MAP, MID, SHORE, START, street, toRoad } from './herd-map.js?v=23';
+export * from './herd-breeds.js?v=23';
+import { BREEDS, draw, KINDS } from './herd-breeds.js?v=23';
 export const HOUR = 3600000, SLOT = 6 * HOUR, GRID = 820, OUT = 16, IDLE = 3600 / HOUR, SPEED = 172, FIRST = 4000, METRE = 40, REACH = 260;
 /** 羊越多花盆越多：[需要幾隻, 花盆數] */
 export const POTS = [[0, 2], [12, 3], [30, 4]];

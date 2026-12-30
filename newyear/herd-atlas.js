@@ -1,8 +1,8 @@
 // 走春牧羊的大地圖：一次只看一種東西（景點、花田、大花、貨物、同事），可以拖、可以放大；擠在一起的先合成一個數字，點一下就放大散開。
 // 街道、公園、河直接照地圖資料畫，放大也清楚。只有要變的時候才重畫，不耗電。
-import * as M from './herd-map.js?v=22';
-import * as R from './herd-rules.js?v=22';
-import { field, st } from './herd-save.js?v=22';
+import * as M from './herd-map.js?v=23';
+import * as R from './herd-rules.js?v=23';
+import { field, st } from './herd-save.js?v=23';
 import { faceImg, paint } from './who.js?v=20';
 import { now } from './cloud.js?v=20';
 import { play } from './sound.js?v=19';
@@ -59,7 +59,10 @@ const redraw = () => { if (!queued) { queued = true; requestAnimationFrame(draw)
 /** 以畫面上 (x, y) 為中心放大或縮小 */
 function zoom(k, x = box / 2, y = tall / 2) { const s = clamp(view.s / k, NEAR, M.SIZE * .82); view.x += x / box * (view.s - s); view.y += y / box * (view.s - s); view.s = s; group = null; redraw(); }
 function center(x, y, s = view.s) { view = { x: x - s / 2, y: y - s * tall / box / 2, s }; }
-function choose(v) { tab = v; picked = group = null; items = LIST[v]().filter(q => q.who || !hooks.inFog(q.x, q.y)); if (v === 'field' && view.s < 15000) center(view.x + view.s / 2, view.y + high() / 2, 15000); for (const b of $('big').querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === v); info(); redraw(); }
+const list = () => LIST[tab]().filter(q => q.who || !hooks.inFog(q.x, q.y)); let fingers = 0;
+/** 開著的時候跟著雲端更新：同事走到哪、花田長到哪 */
+export function liveAtlas() { if (fingers || group || !$('big').classList.contains('on')) return; const l = list(); if (JSON.stringify(l) === JSON.stringify(items)) return; items = l; info(); redraw(); }
+function choose(v) { tab = v; picked = group = null; items = list(); if (v === 'field' && view.s < 15000) center(view.x + view.s / 2, view.y + high() / 2, 15000); for (const b of $('big').querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === v); info(); redraw(); }
 function press(i) {
   const q = pins[i]; if (!q) return; play('tap'); if (q.more.length) { const all = [q, ...q.more], w = Math.max(...all.map(v => v.x)) - Math.min(...all.map(v => v.x)), h = Math.max(...all.map(v => v.y)) - Math.min(...all.map(v => v.y)); if (view.s > NEAR * 1.05 && Math.max(w, h) > NEAR * .04) { center((Math.max(...all.map(v => v.x)) + Math.min(...all.map(v => v.x))) / 2, (Math.max(...all.map(v => v.y)) + Math.min(...all.map(v => v.y))) / 2, clamp(Math.max(w, h) * 1.9, Math.max(NEAR, view.s / 4), view.s / 1.7)); picked = group = null; info(); return redraw(); } group = all; picked = null; info(); return redraw(); }
   group = null; picked = q.id; info(); redraw();
@@ -71,9 +74,9 @@ export const shutAtlas = () => $('big').classList.remove('on');
 { // 拖著移動、兩指或滾輪放大縮小
   const e = $('plan'), at = new Map(); let gap = 0, slid = 0;
   const spot = v => { const r = e.getBoundingClientRect(); return [v.clientX - r.left, v.clientY - r.top]; };
-  e.addEventListener('pointerdown', v => { at.set(v.pointerId, spot(v)); if (at.size === 1) slid = 0; gap = 0; });
+  e.addEventListener('pointerdown', v => { at.set(v.pointerId, spot(v)); fingers = at.size; if (at.size === 1) slid = 0; gap = 0; });
   e.addEventListener('pointermove', v => { const a = at.get(v.pointerId); if (!a) return; const b = spot(v); at.set(v.pointerId, b); slid += Math.hypot(b[0] - a[0], b[1] - a[1]); if (at.size === 1) { if (slid < 6) return; e.setPointerCapture?.(v.pointerId); view.x -= (b[0] - a[0]) / box * view.s; view.y -= (b[1] - a[1]) / box * view.s; return redraw(); } const [p, q] = [...at.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (gap && d > 10) zoom(d / gap, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2); gap = d; });
-  const up = v => { at.delete(v.pointerId); gap = 0; }; for (const n of ['pointerup', 'pointercancel', 'pointerleave']) e.addEventListener(n, up);
+  const up = v => { at.delete(v.pointerId); setTimeout(() => { fingers = at.size; }, 60); gap = 0; }; for (const n of ['pointerup', 'pointercancel', 'pointerleave']) e.addEventListener(n, up);
   e.addEventListener('wheel', v => { v.preventDefault(); const [x, y] = spot(v); zoom(Math.exp(-v.deltaY * .0022), x, y); }, { passive: false });
   e.addEventListener('click', v => { if (slid >= 6) return; const b = v.target.closest('[data-pin]'); if (b) return press(Number(b.dataset.pin)); if (picked || group) { picked = group = null; info(); redraw(); } });
   $('big').addEventListener('click', v => { const b = v.target.closest('button'); if (!b || b.dataset.pin) return; play('tap'); if (b.dataset.tab) return choose(b.dataset.tab); if (b.dataset.zoom) return zoom(Number(b.dataset.zoom)); if (b.id === 'locate') { center(hooks.me.x, hooks.me.y, Math.min(view.s, 9000)); group = null; return redraw(); } if (b.dataset.item) { picked = b.dataset.item; group = null; info(); return redraw(); } if (b.dataset.person) { shutAtlas(); return hooks.who(b.dataset.person); } if (b.className === 'x') shutAtlas(); });

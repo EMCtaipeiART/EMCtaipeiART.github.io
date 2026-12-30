@@ -131,6 +131,7 @@
 - 走路與種花：人物能站在路面（`herd-map.js` 的 `paved`）和公園草地（`lawn`），兩個合起來是 `street`；所有道路同寬（`ROAD`），路的等級 `c` 只用來分顏色和撿得到什麼羊；離馬路遠的公園由 `build-herd-taipei.mjs` 開小路接過去，`stride()` 負責順著路走和轉進路口、`route()` 是點地走路的路線、`toRoad()` 把草地上的位置拉回路上。花由 `herd.js` 的 `verge()` 種在路兩旁草地，路面不開花。毛球在路上、貨物在路邊；每條路都連得到辦公室、每個景點門口都貼著路，由 `build-herd-taipei.mjs` 保證，`herd-test.mjs` 會查。畫面順序：花最底層，說明文字用 `tag()` 最後畫。
 - 景點大花：規則在 `herd-rules.js` 的 `GRAND`、`grandAt`、`tend`、`grandKind`；全公司共用一份 `newyear-herd:grand`（景點編號 → [第幾朵, 花力, 開花時間, 幫忙人數]），滿一天自動換下一朵。每個人出了多少記在自己的 `aid`，收過的記在 `big`。前台隨同步送 `grand`，Worker 照走的路給上限並檢查距離；動作 `grand` 是收禮。花的位置由 `herd.js` 的 `stalk()` 挑空地，圖是 `b-*.webp`。
 - 面板出口：`herd-ui.js` 的 `sheet()` 會呼叫 `exits()` 補上固定的叉叉和返回按鈕，`track()` 記上一頁；新增資訊頁要在 `PAGE` 加名字，沒加的只有叉叉（適合種花、派羊這種做完就關的小面板）。
+- 即時更新：`herd-ui.js` 的 `live()` 每 0.3 秒看一次進度有沒有變，有變就把開著的面板重畫在記憶體裡、再用 `morph()` 只改不同的地方；`SLOW` 裡一直在變的欄位每 2 秒跟一次。按鈕等待連線時加 `data-busy`，那段時間不更新。首頁和大地圖由 `herd.js` 的 `frame()` 每秒叫一次。
 - 首頁公告：內容在 `herd-news.js`（最新的放最前面，`id` 換新就會出現 NEW 並讓玩過的人自動看到一次；看過的 id 記在 localStorage `herdNews`），畫面是 `herd-ui.js` 的 `news()`。
 - 公園花田：規則在 `herd-rules.js` 的 `FIELD`、`fieldAt`、`growField`、`fieldGifts`；公園資料（名字、立牌位置、種得下幾朵）在 `herd-parks.js`，由 `node tools/build-herd-parks.mjs` 從地圖算出來，重做地圖後要再跑一次，**公園順序不能變**（紀錄靠編號）。全公司共用一份 `newyear-herd:field`（公園編號 → [第幾輪, 花力, 盛開時間, 幫忙人數]），每個人出了多少、收過哪幾份記在自己的 `plot`（[第幾輪, 花力, 收過的階段]）。動作 `field` 是收禮。圖是 `d-sign`、`d-lamb`。
 - 大地圖：`herd-atlas.js`，一次只列一種（景點、花田、大花、貨物、同事），直接用地圖資料畫街道；圖釘先放重要的，太近的併成一個數字，點了放大。
