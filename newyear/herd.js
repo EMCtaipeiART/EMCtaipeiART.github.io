@@ -1,54 +1,36 @@
 // 走春牧羊：手指帶路、羊群跟隨、走過開花、撿毛球。地圖在 herd-map.js、玩法規則在 herd-rules.js、存檔在 herd-save.js、介面在 herd-ui.js；這裡負責畫和走路。
-import * as M from './herd-map.js?v=6';
-import * as R from './herd-rules.js?v=6';
-import { isle, st, openHerd, at as here, walk, act, sow as sowAt, tick, lands } from './herd-save.js?v=6';
-import * as UI from './herd-ui.js?v=6';
-import * as F from './herd-folk.js?v=6';
+import * as M from './herd-map.js?v=7';
+import * as R from './herd-rules.js?v=7';
+import { isle, st, openHerd, at as here, walk, act, sow as sowAt, tick, lands } from './herd-save.js?v=7';
+import * as UI from './herd-ui.js?v=7';
+import * as F from './herd-folk.js?v=7';
+import { bake, CH, TILE } from './herd-ground.js?v=7';
 import { now } from './cloud.js?v=20';
 import { play, unlock } from './sound.js?v=19';
-import { image, whoAmI, atlasOf } from './who.js?v=19';
+import { image, whoAmI, atlasOf, walkOf } from './who.js?v=20';
 const $ = i => document.getElementById(i), cv = $('g'), c = cv.getContext('2d', { alpha: false }), ART = {}, TAU = Math.PI * 2, Q = new URLSearchParams(location.search);
 const TREES = ['cherry', 'camphor', 'plum', 'kumquat', 'bamboo', 'pine', 'palm', 'azalea', 'rock', 'shrub', 'tea', 'sign'], BREED = R.KINDS, VIEW = 410;
 const files = [...M.GROUND.map(g => 'g-' + g), ...TREES.map(t => 't-' + t), ...BREED.flatMap(b => ['f', 's', 'b'].map(v => b + v)), ...Array.from({ length: 12 }, (_, i) => 'f' + i), ...BREED.map(b => 'w-' + b), ...Object.keys(R.CARGO).map(c => 'c-' + c), ...Object.keys(M.PLACES), 'cloud0', 'cloud1', 'cloud2', 'cloud3', 'island'];
-const RES = Math.min(1.7, Math.max(1, (devicePixelRatio || 1) * .72)), CH = 512, PX = Math.round(CH * RES), MASK = 256, G = 8, N = CH / G + 3;
+const RES = Math.min(1.7, Math.max(1, (devicePixelRatio || 1) * .72)), PX = Math.round(CH * RES);
 const canvas = (w, h) => { const e = document.createElement('canvas'); e.width = w; e.height = h; return e; };
 
-/* ───── 地面：每 512 一塊，先算好存起來 ───── */
-const tiles = new Map(), TILE = { grass: 380, moss: 300, path: 158, water: 420, sand: 400, snow: 460 }, pat = {}, tmp = canvas(PX, PX), tq = tmp.getContext('2d'), mk = canvas(MASK, MASK), mq = mk.getContext('2d');
-function lay(q, tex, x0, y0, f, tint) {   // f(像素) 給 0～1 的濃度；把材質套上這個形狀疊到地面
-  const im = mq.createImageData(MASK, MASK), d = im.data, v = tint ? parseInt(tint.slice(1), 16) : 0, r = v >> 16, g = v >> 8 & 255, b = v & 255; let any = 0; for (let p = 0, o = 0; p < MASK * MASK; p++, o += 4) { const a = f(p); if (a > 0) any = 1; d[o] = r; d[o + 1] = g; d[o + 2] = b; d[o + 3] = a > 1 ? 255 : a > 0 ? a * 255 : 0; } if (!any) return; mq.putImageData(im, 0, 0);
-  if (tint) { q.imageSmoothingQuality = 'high'; q.drawImage(mk, 0, 0, PX, PX); return; }   // 純色直接疊，不必再套材質
-  tq.setTransform(1, 0, 0, 1, 0, 0); tq.globalCompositeOperation = 'copy'; tq.imageSmoothingQuality = 'high'; tq.drawImage(mk, 0, 0, PX, PX); tq.globalCompositeOperation = 'source-in'; tq.fillStyle = paint(tq, tex, x0, y0); tq.fillRect(0, 0, PX, PX); q.drawImage(tmp, 0, 0);
+/* ───── 地面：每 512 一塊，在背景執行緒算好（herd-ground.js），快走到之前就先備好 ───── */
+const tiles = new Map(), spare = []; let baker = null, texs = null, job = null, need = [];
+function readTex() { const o = {}; for (const g of M.GROUND) { const n = Math.round(TILE[g] * PX / CH), e = canvas(n, n), q = e.getContext('2d', { willReadFrequently: true }); q.imageSmoothingQuality = 'high'; q.drawImage(ART['g-' + g], 0, 0, n, n); o[g] = { n, d: q.getImageData(0, 0, n, n).data }; e.width = e.height = 0; } return o; }
+function openGround() {
+  texs = readTex(); try { baker = new Worker(new URL('./herd-ground.js?v=7', import.meta.url), { type: 'module' }); baker.onmessage = e => { const k = job?.k; job = null; if (e.data.k === k) keep(k, new Uint8ClampedArray(e.data.d)); next(); }; baker.onerror = () => { baker = null; job = null; }; baker.postMessage({ tex: texs }); } catch (e) { baker = null; }   // 開不了背景執行緒就在這裡算
 }
-/** 材質先縮放到要用的大小，鋪的時候就不必每次重算 */
-function paint(q, tex, x0, y0) { const w = TILE[tex], p = pat[tex] ||= (() => { const n = Math.round(w * RES), e = canvas(n, n), g = e.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(ART['g-' + tex], 0, 0, n, n); const o = q.createPattern(e, 'repeat'); o.z = w * RES / n; return o; })(); p.setTransform(new DOMMatrix([p.z, 0, 0, p.z, -(x0 % w) * RES, -(y0 % w) * RES])); return p; }
-/** 分段做：一塊地面拆成十幾小步，走路時每格畫面只做一點，才不會頓 */
-function* build(i, j) {
-  const e = canvas(PX, PX), q = e.getContext('2d', { alpha: false }), x0 = i * CH, y0 = j * CH, l = M.roads(x0 - 140, y0 - 140, x0 + CH + 140, y0 + CH + 140), F = { sea: [], river: [], beach: [], cold: [], wood: [], road: [] };
-  for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) { const x = x0 + (a - 1) * G, y = y0 + (b - 1) * G, t = M.land(x, y); F.sea.push(t.sea); F.river.push(t.river); F.beach.push(t.beach); F.cold.push(t.cold); F.wood.push(t.wood); F.road.push(Math.min(400, M.roadGap(x, y, l))); if (a === N - 1 && b % 9 === 8) yield; }
-  // 粗格子算地形，細格子補邊緣的毛邊
-  const s = CH / MASK, n = MASK * MASK, A = {}, W1 = new Float32Array(n), W2 = new Float32Array(n); for (const k in F) A[k] = new Float32Array(n);
-  for (let v = 0, p = 0; v < MASK; v++) for (let u = 0; u < MASK; u++, p++) { const gx = (u + .5) * s / G + 1, gy = (v + .5) * s / G + 1, a = gx | 0, b = gy | 0, fx = gx - a, fy = gy - b, o = b * N + a, w0 = (1 - fx) * (1 - fy), w1 = fx * (1 - fy), w2 = (1 - fx) * fy, w3 = fx * fy; for (const k in F) { const f = F[k]; A[k][p] = f[o] * w0 + f[o + 1] * w1 + f[o + N] * w2 + f[o + N + 1] * w3; } const x = x0 + (u + .5) * s, y = y0 + (v + .5) * s; W1[p] = M.noise(x, y, 34, 300) - .5; W2[p] = M.noise(x, y, 11, 301) - .5; if (u === MASK - 1 && v % 32 === 31) yield; }
-  const rag = p => W1[p] * 16 + W2[p] * 9, wet = p => Math.max(A.river[p], A.sea[p]) + rag(p) * .5;
-  q.fillStyle = paint(q, 'grass', x0, y0); q.fillRect(0, 0, PX, PX);
-  yield; lay(q, 'moss', x0, y0, p => (A.wood[p] + W1[p] * .05 + W2[p] * .03) * 26 + .5);
-  yield; lay(q, '', x0, y0, p => (A.cold[p] > -.03 && A.cold[p] < .06 ? .18 : 0) * (1 - Math.abs(A.cold[p] - .01) / .05), '#4a78b8');
-  yield; lay(q, 'snow', x0, y0, p => (A.cold[p] + W1[p] * .045 + W2[p] * .03) * 60 + .5);
-  yield; lay(q, 'sand', x0, y0, p => Math.max((A.beach[p] + rag(p) * 3) / 22 + .5, (A.river[p] + 30 + rag(p)) / 5));   // 沙灘和河岸
-  // 大片明暗，讓重複的材質看不出格子
-  yield; lay(q, '', x0, y0, p => { const x = x0 + (p % MASK) * s, y = y0 + (p / MASK | 0) * s; return A.cold[p] > -.01 || A.beach[p] > 0 ? 0 : (M.noise(x, y, 420, 310) - .5) * .42; }, '#2d6a1c'); yield; lay(q, '', x0, y0, p => { const x = x0 + (p % MASK) * s, y = y0 + (p / MASK | 0) * s; return A.cold[p] > -.01 ? 0 : (M.noise(x, y, 380, 311) - .52) * .42; }, '#fff6b0');
-  yield; lay(q, '', x0, y0, p => (wet(p) + 9) / 7 * .42, '#7c5a26');
-  yield; lay(q, 'water', x0, y0, p => wet(p) / 3);
-  yield; lay(q, '', x0, y0, p => { const w = wet(p); return w > 0 && w < 16 ? (1 - Math.abs(w - 6) / 10) * .85 : 0; }, '#f4fffd'); yield; lay(q, '', x0, y0, p => Math.min(.5, (Math.max(A.river[p] - 22, A.sea[p] - 40)) / 260), '#126a9c');
-  // 路：外圍一圈深色土邊、石板、內側亮面；過河的地方加橋影
-  const R = M.ROAD, gap = p => A.road[p] + rag(p) * .55; yield; lay(q, '', x0, y0, p => wet(p) > -6 ? (R + 24 - A.road[p]) / 12 * .5 : 0, '#0b4668');
-  yield; lay(q, '', x0, y0, p => (R + 9 - gap(p)) / 8 * .5, '#6b5423'); yield; lay(q, 'path', x0, y0, p => (R - gap(p)) / 3); yield; lay(q, '', x0, y0, p => { const g = gap(p); return g < R && g > R - 9 ? (g - R + 9) / 9 * .32 : 0; }, '#7d5a24');
-  return e;
+function keep(k, d) { const e = spare.pop() || canvas(PX, PX); e.getContext('2d', { alpha: false }).putImageData(new ImageData(d, PX, PX), 0, 0); e.born = performance.now(); tiles.set(k, e); const most = Math.max(16, need.length + 3); for (const o of tiles.keys()) { if (tiles.size <= most) break; if (need.includes(o)) continue; spare.push(tiles.get(o)); tiles.delete(o); } while (spare.length > 3) { const o = spare.pop(); o.width = o.height = 0; } }
+function next() { if (job) return; const k = need.find(q => !tiles.has(q)); if (!k) return; const [i, j] = k.split(',').map(Number); if (!baker) { keep(k, bake(i, j, PX, texs)); return; } job = { k }; baker.postMessage({ i, j, k, px: PX }); }
+/** 畫面上的先算，再來是四周一圈，走的方向多備一點 */
+function plan(X, Y) { const l = [], add = (a, b, c, d) => { for (let j = Math.floor(b / CH); j <= Math.floor(d / CH); j++) for (let i = Math.floor(a / CH); i <= Math.floor(c / CH); i++) { const k = i + ',' + j; if (!l.includes(k)) l.push(k); } }, vx = me.go ? me.vx * 2.4 : 0, vy = me.go ? me.vy * 2.4 : 0; add(X, Y, X + W, Y + H); add(X + Math.min(0, vx), Y + Math.min(0, vy), X + W + Math.max(0, vx), Y + H + Math.max(0, vy)); add(X - 130, Y - 130, X + W + 130, Y + H + 130); need = l; next(); }
+/** 還沒算好的那一塊先用全島圖放大頂著，好了再淡入，不會出現空洞 */
+function ground(X, Y) {
+  const now = performance.now(), z = ART.island.width / M.SIZE;
+  for (let j = Math.floor(Y / CH); j <= Math.floor((Y + H) / CH); j++) for (let i = Math.floor(X / CH); i <= Math.floor((X + W) / CH); i++) {
+    const k = i + ',' + j, e = tiles.get(k), x = i * CH - X, y = j * CH - Y, a = e ? Math.min(1, (now - e.born) / 260) : 0; if (e) { tiles.delete(k); tiles.set(k, e); } if (a < 1) c.drawImage(ART.island, i * CH * z, j * CH * z, CH * z, CH * z, x, y, CH + .4, CH + .4); if (e) { c.globalAlpha = a; c.drawImage(e, x, y, CH + .4, CH + .4); c.globalAlpha = 1; }
+  }
 }
-function makeTile(i, j, g = build(i, j)) { for (;;) { const r = g.next(); if (r.done) return r.value; } }
-const queue = []; function tile(i, j, now) { const k = i + ',' + j; let e = tiles.get(k); if (e) { tiles.delete(k); tiles.set(k, e); return e; } if (now) { e = job?.k === k ? makeTile(i, j, job.g) : makeTile(i, j); if (job?.k === k) job = null; keep(k, e); return e; } if (job?.k !== k && !queue.some(q => q[2] === k)) queue.push([i, j, k]); return null; }
-let job = null; function keep(k, e) { tiles.set(k, e); while (tiles.size > 14) { const o = tiles.keys().next().value, z = tiles.get(o); z.width = z.height = 0; tiles.delete(o); } }
-function work(ms) { const end = performance.now() + ms; do { if (!job) { const q = queue.shift(); if (!q) return; if (tiles.has(q[2])) continue; job = { k: q[2], g: build(q[0], q[1]) }; } const r = job.g.next(); if (r.done) { keep(job.k, r.value); job = null; } } while (performance.now() < end); }
 
 /* ───── 樹、景點：依格子快取 ───── */
 const groves = new Map(); function grove(i, j) { const k = i * 9999 + j; let l = groves.get(k); if (!l) { const S = M.CELL * 6, x = i * S, y = j * S, r = M.roads(x - 160, y - 160, x + S + 160, y + S + 160), pl = M.places(x - 260, y - 100, x + S + 260, y + S + 420); l = []; for (let b = 0; b < 6; b++) for (let a = 0; a < 6; a++) { const p = M.plant(i * 6 + a, j * 6 + b, r); if (p && !pl.some(o => Math.abs(p.x - o.x) < 215 && p.y > o.y - 300 && p.y < o.y + 40)) l.push(p); } groves.set(k, l); if (groves.size > 260) groves.delete(groves.keys().next().value); } return l; }
@@ -86,7 +68,7 @@ const me = { x: M.START.x, y: M.START.y + 60, vx: 0, vy: 0, f: 0, step: 0 }, flo
 if (Q.get('at')) { const [x, y] = Q.get('at').split(',').map(Number); cam.x = me.x = x; cam.y = me.y = y; }
 /** 羊群照羊圈的設定增減；新來的從牧羊人身邊跑出來 */
 function herdUp() { const want = R.flockOf(st.p), left = [...want]; for (const s of [...flock]) { const i = left.indexOf(s.b); if (i < 0) flock.splice(flock.indexOf(s), 1); else left.splice(i, 1); } for (const b of left) { const i = flock.length; flock.push({ b, x: me.x + Math.sin(i * 2.4) * (40 + i * 4), y: me.y + 60 + Math.cos(i * 2.4) * 20 + i * 4, vx: 0, vy: 0, v: 'f', dir: i % 2 ? 1 : -1, h: i * 1.7, z: .9 + (i * 7 % 5) * .05 }); const s = flock.at(-1); if (!M.open(s.x, s.y)) { s.x = me.x; s.y = me.y; } } }
-let W = 400, H = 800, k = 1, dpr = 1; function size() { const r = cv.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1); W = Math.max(VIEW, Math.min(620, r.width)); k = r.width / W; H = r.height / k; cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); } addEventListener('resize', size);
+let W = 400, H = 800, k = 1, dpr = 1; let resized = false; function size() { resized = false; const r = cv.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1); W = Math.max(VIEW, Math.min(620, r.width)); k = r.width / W; H = r.height / k; cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); } addEventListener('resize', () => { resized = true; });
 const spot = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / k, (e.clientY - r.top) / k]; }, eyeY = () => H * .54;
 cv.addEventListener('pointerdown', e => { unlock(); UI.shut(); cv.setPointerCapture?.(e.pointerId); hold = { p: spot(e), id: e.pointerId, t }; goal = null; });
 cv.addEventListener('pointermove', e => { if (hold?.id === e.pointerId) hold.p = spot(e); });
@@ -101,7 +83,7 @@ function update(dt) {
   const d = Math.hypot(dx, dy) || 1, V = R.SPEED * want, e = 1 - Math.exp(-dt * 9); me.vx += (dx / d * V - me.vx) * e; me.vy += (dy / d * V - me.vy) * e;
   const ox = me.x, oy = me.y, nx = me.x + me.vx * dt, ny = me.y + me.vy * dt; if (!blocked(nx, ny)) { me.x = nx; me.y = ny; } else if (want) { if (inFog(nx, ny) && t - warned > 7 && !melt) { warned = t; UI.foggy(); }   // 撞到河或建築：沿著邊滑過去，繞開後才換邊
     const a = Math.atan2(dy, dx), q = V * dt * .9; let ok = false; if (t - (me.slid || -9) > .8) me.side = 0; for (const w of [.45, .9, 1.35, 1.75]) { for (const g of me.side ? [me.side] : [1, -1]) { const X = me.x + Math.cos(a + w * g) * q, Y = me.y + Math.sin(a + w * g) * q; if (!blocked(X, Y)) { me.x = X; me.y = Y; me.side = g; me.slid = t; ok = true; break; } } if (ok) break; } if (!ok) { me.side = -(me.side || 1); if (goal) goal = null; } } const px = me.x, py = me.y; shove(me, 12); if (blocked(me.x, me.y)) { me.x = px; me.y = py; }
-  const sp = Math.hypot(me.x - ox, me.y - oy); me.go = sp > dt * 14; if (me.go) { me.step += sp; moved += sp; walk(Math.min(sp, dt * R.SPEED * 1.1)); const a = Math.atan2(me.vx, me.vy); me.f = (Math.round(a / (TAU / 12)) + 12) % 12; const h = trail[0]; if (!h || Math.hypot(h[0] - me.x, h[1] - me.y) > 12) { trail.unshift([me.x, me.y]); trail.length = Math.min(trail.length, 60); } }
+  const sp = Math.hypot(me.x - ox, me.y - oy); me.go = sp > dt * 14; if (!me.go) me.step = F.PACE; else { me.step += sp; moved += sp; walk(Math.min(sp, dt * R.SPEED * 1.1)); const a = Math.atan2(me.vx, me.vy); me.f = (Math.round(a / (TAU / 12)) + 12) % 12; const h = trail[0]; if (!h || Math.hypot(h[0] - me.x, h[1] - me.y) > 12) { trail.unshift([me.x, me.y]); trail.length = Math.min(trail.length, 60); } }
   // 羊：跟著走過的路，彼此不擠
   flock.forEach((s, i) => {
     const n = i + .8, back = 5 + n * .62 + (i * 7 % 3), at = trail[Math.min(trail.length - 1, back | 0)] || [me.x, me.y + 90], q = trail[Math.min(trail.length - 1, back + 4 | 0)] || at, ux = at[0] - q[0], uy = at[1] - q[1], ul = Math.hypot(ux, uy) || 1, side = Math.sin(i * 2.4) * (46 + n * 4.6) + Math.sin(i * 5.1 + t * .5) * 14; let gx = at[0] - uy / ul * side, gy = at[1] + ux / ul * side * .8;
@@ -120,12 +102,10 @@ function update(dt) {
 const shade = canvas(64, 32); { const q = shade.getContext('2d'); q.scale(1, .5); const g = q.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#16300a88'); g.addColorStop(.55, '#16300a55'); g.addColorStop(1, '#16300a00'); q.fillStyle = g; q.fillRect(0, 0, 64, 64); }
 const small = {}; function mini(key, im, w) { return small[key + w] ||= (() => { const s = Math.min(1, w * k * dpr * 1.05 / im.width), e = canvas(Math.max(1, im.width * s | 0), Math.max(1, im.height * s | 0)), q = e.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(im, 0, 0, e.width, e.height); return e; })(); }
 const label = (w, x, y) => { c.font = '800 12px "Noto Sans TC",sans-serif'; c.textAlign = 'center'; c.lineWidth = 4; c.lineJoin = 'round'; c.strokeStyle = '#fffaf0'; c.strokeText(w, x, y); c.fillStyle = '#7a2b12'; c.fillText(w, x, y); };
-const petals = []; let seen = '';
+const petals = []; let seen = '', planned = -9;
 function draw() {
   const X = Math.round((cam.x - W / 2) * k * dpr) / (k * dpr), Y = Math.round((cam.y - eyeY()) * k * dpr) / (k * dpr); c.setTransform(k * dpr, 0, 0, k * dpr, 0, 0); c.imageSmoothingQuality = 'high';
-  const i0 = Math.floor(X / CH), i1 = Math.floor((X + W) / CH), j0 = Math.floor(Y / CH), j1 = Math.floor((Y + H) / CH); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) c.drawImage(tile(i, j, true), i * CH - X, j * CH - Y, CH + .4, CH + .4);
-  // 走的方向前面先備好一塊，避免走到才算
-  if (me.go) { const a = me.vx > 40 ? i1 + 1 : me.vx < -40 ? i0 - 1 : null, b = me.vy > 40 ? j1 + 1 : me.vy < -40 ? j0 - 1 : null; queue.length = 0; if (a !== null) for (let j = j0; j <= j1; j++) tile(a, j); if (b !== null) for (let i = i0; i <= i1; i++) tile(i, b); }
+  ground(X, Y); if (t - planned > .12) { planned = t; plan(X, Y); }
   const list = [], put = (y, f) => list.push([y, f]), sh = (x, y, w, h = w * .42) => c.drawImage(shade, x - w / 2, y - h / 2, w, h);
   const mat = k * dpr; for (let j = Math.floor((Y - 20) / FL); j <= (Y + H + 50) / FL; j++) for (let i = Math.floor((X - 30) / FL); i <= (X + W + 30) / FL; i++) for (const f of bedsAt(i, j) || []) list.push([f.y, null, f]);
   const flower = f => { const a = t - f.t; if (a < 0) return; const full = a > 1.5, id = 'f' + (full ? f.k : a > .8 ? 11 : 10), im = ART[id], p = full ? 1 + (a < 1.85 ? (1.85 - a) * Math.sin((a - 1.5) * 16) : 0) : .5 + Math.min(1, a / .5) * .25, z = f.z * p * 1.12, h = z * im.height / im.width; c.setTransform(mat, 0, Math.sin(t * 1.6 + f.a) * .05 * mat, mat, (f.x - X) * mat, (f.y - Y) * mat); c.drawImage(mini(id, im, 38), -z / 2, -h, z, h); }, plain = () => c.setTransform(mat, 0, 0, mat, 0, 0);
@@ -138,7 +118,7 @@ function draw() {
   for (const p of M.places(X - 220, Y - 40, X + W + 220, Y + H + 420)) put(p.y - 8, () => { const im = ART[p.k], [n, w] = M.PLACES[p.k], h = w * im.height / im.width, x = p.x - X, y = p.y - Y; sh(x, y - 14, w * 1.02, w * .3); c.drawImage(mini(p.k, im, w), x - w / 2, y - h + 6, w, h); });
   const lamb = s => put(s.y, () => { const im = ART[s.b + s.v], w = 56 * s.z, h = w * im.height / im.width, x = s.x - X, y = s.y - Y, b = s.go ? Math.abs(Math.sin(s.h)) : 0, q = s.go ? Math.sin(s.h * 2) * .04 : Math.sin(t * 2 + s.h) * .018; sh(x, y - 2, w * (.92 - b * .16), w * .32); c.save(); c.translate(x, y - b * 8); c.rotate(s.go ? Math.sin(s.h) * .06 : 0); c.scale((s.v === 's' ? s.dir : 1) * (1 - q), 1 + q); c.drawImage(mini(s.b + s.v, im, 60), -w / 2, -h, w, h); c.restore(); });
   for (const s of flock) lamb(s); F.draw(c, { put, sh, sheep: lamb }, X, Y, W, H, t);
-  put(me.y, () => { const x = me.x - X, y = me.y - Y, b = me.go ? Math.abs(Math.sin(me.step * .052)) * 6 : 0, z = 104; sh(x, y - 2, 54, 20); if (!atlas) return; const n = atlas.n; c.save(); c.translate(x, y - b); c.rotate(me.go ? Math.sin(me.step * .052) * .035 : 0); c.drawImage(atlas.c, atlas.s * (me.f % n), 0, atlas.s, atlas.s, -z / 2, -z * atlas.foot, z, z); c.restore(); });
+  put(me.y, () => { const x = me.x - X, y = me.y - Y; sh(x, y - 2, 54, 20); if (atlas) F.body(c, atlas, x, y, me.f, me.go ? me.step : -1); });
   list.sort((a, b) => a[0] - b[0]); let bent = false; for (const l of list) { if (l[2]) { bent = true; flower(l[2]); } else { if (bent) { plain(); bent = false; } l[1](); } } plain();
   clouds(X, Y);
   flown = flown.filter(b => t - b.t < .7); for (const b of flown) { const q = (t - b.t) / .7, e = q * q, x = (b.x - X) * (1 - e) + (W - 40) * e, y = (b.y - Y - 30) * (1 - e) + 150 * e - Math.sin(q * 3.14) * 60, z = 50 * (1 - q * .4), im = ART['w-' + b.b]; c.drawImage(mini('w-' + b.b, im, 54), x - z / 2, y - z / 2, z, z * im.height / im.width); }
@@ -152,13 +132,13 @@ function panel() {
   let n = M.ZONES[M.zoneOf(me.x, me.y)]; const p = M.places(me.x - 260, me.y - 160, me.x + 260, me.y + 60)[0]; if (p) n = M.PLACES[p.k][0]; if (n !== seen) $('zone').textContent = seen = n; lookWool(); { let by = null, d = R.CARD_NEAR; const got = R.spotsOf(st.p, now()); if (got.length < R.CARD_DAY) for (const q of M.places(me.x - 300, me.y - 400, me.x + 300, me.y + 300)) { const e = Math.hypot(q.x - me.x, q.y + 50 - me.y), k = `${q.i},${q.j}`; if (e < d && !got.includes(k)) { d = e; by = k; } } UI.stop(by); } UI.meet(st.online ? F.scan(me, R.metOf(st.p, now())) : (F.scan(me, []), null)); UI.hud(); if (isle.known && !melt && (st.p.area || 0) < isle.area) UI.opened(isle.area); UI.sets(); const h = UI.hint(), tip = $('tip'); if (h) tip.textContent = h; tip.style.opacity = h ? 1 : 0;
   const z = 640 / M.SIZE, r = 26; mini2.imageSmoothingQuality = 'high'; mini2.drawImage(ART.island, me.x * z - r, me.y * z - r, r * 2, r * 2, 0, 0, 168, 168); { const v = 240 / M.SIZE, s = r / z * v; mini2.drawImage(veil, me.x * v - s, me.y * v - s, s * 2, s * 2, 0, 0, 168, 168); } for (const f of F.dots()) { const x = 84 + (f.x - me.x) * z * 84 / r, y = 84 + (f.y - me.y) * z * 84 / r; if (Math.hypot(x - 84, y - 84) > 80) continue; mini2.fillStyle = '#fff'; mini2.beginPath(); mini2.arc(x, y, 9, 0, TAU); mini2.fill(); mini2.fillStyle = f.on ? '#1c9a3f' : '#e09a1f'; mini2.beginPath(); mini2.arc(x, y, 6, 0, TAU); mini2.fill(); } mini2.fillStyle = '#fff'; mini2.beginPath(); mini2.arc(84, 84, 13, 0, TAU); mini2.fill(); mini2.fillStyle = '#e8372c'; mini2.beginPath(); mini2.arc(84, 84, 9, 0, TAU); mini2.fill();
 }
-function frame(now) { requestAnimationFrame(frame); if (($('big').classList.contains('on') || $('rules').classList.contains('on'))) { last = now; return; } const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; update(dt); work(3); draw(); if ((hud -= dt) < 0) { hud = .3; panel(); } }
+function frame(now) { requestAnimationFrame(frame); if (($('big').classList.contains('on') || $('rules').classList.contains('on'))) { last = now; return; } const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; update(dt); if (resized) size(); draw(); if ((hud -= dt) < 0) { hud = .3; panel(); } }
 $('map').onclick = () => { const i = $('big').querySelector('i'); i.style.left = me.x / M.SIZE * 100 + '%'; i.style.top = me.y / M.SIZE * 100 + '%'; UI.people(F.dots(), M.SIZE, me); { const q = $('veil').getContext('2d'); q.clearRect(0, 0, 240, 240); q.drawImage(veil, 0, 0); } $('big').classList.add('on'); }; $('big').onclick = () => $('big').classList.remove('on');
 document.addEventListener('gesturestart', e => e.preventDefault());
 UI.rules();
 try {
-  await Promise.all(files.map(async f => { ART[f] = await image(`./art/herd/${f}.webp?v=6`); })); size(); const ok = await openHerd(me); if (!ok) { $('zone').textContent = '連不上雲端'; UI.say('連不上雲端，請稍後重新整理', 1e7); throw new Error('offline'); }
-  if (!Q.get('at') && M.open(st.p.x, st.p.y)) { cam.x = me.x = st.p.x; cam.y = me.y = st.p.y; } { const now = isle.area, was = Math.min(now, st.p.area || 0); if (!R.clear(me.x, me.y, now, -150)) { cam.x = me.x = M.START.x; cam.y = me.y = M.START.y + 60; } setRim(R.AREAS[R.clear(me.x, me.y, was, -150) ? was : now].r); } here(me.x, me.y); herdUp(); if (!st.online) $('guest').hidden = false; UI.start({ flock: herdUp, send: dispatch, cheer: n => F.cheer(n, t), clear: clearFog, dots: F.dots }); document.body.classList.add('ready'); UI.ready();
-  atlasOf(whoAmI()).then(im => { atlas = F.prep(im); }).catch(() => {});
-  window.emcPower?.rate(() => ($('big').classList.contains('on') || $('rules').classList.contains('on')) ? 30 : 60); requestAnimationFrame(frame); window.herd = { me, flock, M, tiles, makeTile, st, lands, R, act, wool: () => wool, loot: () => loot, isle, rim: () => rim, crews: () => crews, set hold(p) { hold = p && { p, id: 0, t }; } };
+  await Promise.all(files.map(async f => { ART[f] = await image(`./art/herd/${f}.webp?v=7`); })); size(); const ok = await openHerd(me); if (!ok) { $('zone').textContent = '連不上雲端'; UI.say('連不上雲端，請稍後重新整理', 1e7); throw new Error('offline'); }
+  if (!Q.get('at') && M.open(st.p.x, st.p.y)) { cam.x = me.x = st.p.x; cam.y = me.y = st.p.y; } { const now = isle.area, was = Math.min(now, st.p.area || 0); if (!R.clear(me.x, me.y, now, -150)) { cam.x = me.x = M.START.x; cam.y = me.y = M.START.y + 60; } setRim(R.AREAS[R.clear(me.x, me.y, was, -150) ? was : now].r); } here(me.x, me.y); openGround(); plan(me.x - W / 2, me.y - eyeY()); for (let n = 0; n < 60 && need.some(k => !tiles.has(k)); n++) await new Promise(r => { next(); setTimeout(r, 60); }); herdUp(); if (!st.online) $('guest').hidden = false; UI.start({ flock: herdUp, send: dispatch, cheer: n => F.cheer(n, t), clear: clearFog, dots: F.dots }); document.body.classList.add('ready'); UI.ready();
+  { const n = whoAmI(); atlasOf(n).then(im => { atlas = F.prep(im); return walkOf(n); }).then(im => { if (im) F.legs(atlas, im); }).catch(() => {}); }
+  window.emcPower?.rate(() => ($('big').classList.contains('on') || $('rules').classList.contains('on')) || !me.go && !melt ? 30 : 60); requestAnimationFrame(frame); window.herd = { me, flock, M, tiles, st, need: () => need, legs: () => !!atlas?.walk, plan: () => need.filter(k => !tiles.has(k)).length, lands, R, act, wool: () => wool, loot: () => loot, isle, rim: () => rim, crews: () => crews, set hold(p) { hold = p && { p, id: 0, t }; } };
 } catch (e) { if (e.message !== 'offline') $('zone').textContent = '圖片沒載到，請重新整理'; throw e; }

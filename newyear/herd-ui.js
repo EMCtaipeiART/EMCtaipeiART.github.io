@@ -1,10 +1,10 @@
 // 走春牧羊的介面：花盆、籃子、羊圈、拔羊的演出。
-import * as R from './herd-rules.js?v=6';
-import { faceImg, paint } from './who.js?v=19';
-import { act, greet, isle, post, st } from './herd-save.js?v=6';
+import * as R from './herd-rules.js?v=7';
+import { faceImg, paint } from './who.js?v=20';
+import { act, greet, isle, post, st } from './herd-save.js?v=7';
 import { now } from './cloud.js?v=20';
 import { play, unlock } from './sound.js?v=19';
-const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=6`, m = w => Math.ceil(w / R.METRE).toLocaleString();
+const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=7`, m = w => Math.ceil(w / R.METRE).toLocaleString();
 let view = null, wish = 0, inn = null, pal = null, asked = false, here = null, team = {}, open = '', slot = 0, was = '', hooks = {}, toastT = 0;
 export function say(t, ms = 2200) { const e = $('say'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), ms); }
 const mmss = v => { const q = Math.max(0, Math.ceil(v / 1000)); return q >= 60 ? `${q / 60 | 0} 分 ${String(q % 60).padStart(2, '0')} 秒` : `${q} 秒`; };
@@ -12,7 +12,7 @@ const mmss = v => { const q = Math.max(0, Math.ceil(v / 1000)); return q >= 60 ?
 export function near(b) { if (b?.id === here?.id) return; here = b; $('send').hidden = !b; if (b) $('send').textContent = `派羊搬${R.CARGO[b.c].n}`; else if (open === 'send') sheet(''); }
 /** 走到景點旁邊：出現「拿明信片」按鈕（先拔過一隻羊再教這個） */
 export function stop(id) { if (!st.p.pulled) id = null; if (id === inn) return; inn = id; $('take').hidden = !id; }
-const md = d => { const q = new Date(d * 86400000); return `${q.getUTCMonth() + 1}.${q.getUTCDate()}`; }, art = c => `art/herd/p-${c}.webp?v=6`;
+const md = d => { const q = new Date(d * 86400000); return `${q.getUTCMonth() + 1}.${q.getUTCDate()}`; }, art = c => `art/herd/p-${c}.webp?v=7`;
 /** 一張明信片：q = { c 哪一張, d 哪天, n 誰寄的, w 哪句祝福 } */
 const postcard = q => `<div class="pc"><div><img src="${art(q.c)}" alt="${R.CARDS[q.c].join('，')}"><i class="mark">走春<b>${md(q.d)}</b></i></div><p><b>${R.CARDS[q.c][1]}</b><small>${R.CARDS[q.c][0]}</small></p>${q.n ? `<p class="wish">${R.WISHES[q.w] || ''}<small>${safe(q.n)} 寄來的</small></p>` : ''}</div>`;
 function show(top, q, foot, ms) { const e = $('pull'); e.innerHTML = `<h2 class="top">${top}</h2>${postcard(q)}${foot ? `<p>${foot}</p>` : ''}`; e.className = 'on card'; const end = () => { clearTimeout(t); e.className = ''; e.onclick = null; }, t = setTimeout(end, ms); setTimeout(() => { if (e.className) e.onclick = end; }, 900); }

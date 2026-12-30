@@ -1,5 +1,6 @@
 // 用法：node walk-make.mjs <人物名> <雲端版本>
 // 流程：下載雲端站姿圖集 → Codex 畫 7x2 走路表 → 瀏覽器去背/對位成 12 視角 → 寫入 sprites-walk*/ 並更新 walk-manifest.json
+// 只在專案裡、雲端沒有的人物（透明人）：版本寫 local:1，站姿讀 sprites-hd/<名字>.png；半透明的人物會照站姿的透明度調整
 // 失敗（Codex 沒出圖、格子空白、比例異常）會以非 0 結束，不改任何檔案。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,9 +21,9 @@ fs.mkdirSync(`${job}/out`, { recursive: true });
 const REF = `${job}/ref_stand_12angles.png`, SHEET = `${job}/out/walk_7x2.png`;
 
 // 1) 下載站姿圖集（自家角色工坊的公開圖）
-const res = await fetch(`${API}/${encodeURIComponent(name)}/atlas-hd.png?v=${version}`, { signal: AbortSignal.timeout(60000) });
-if (!res.ok) { console.error('download failed', res.status); process.exit(3); }
-fs.writeFileSync(REF, Buffer.from(await res.arrayBuffer()));
+const own = /^local:(\d+)$/.exec(version || ''), res = own ? null : await fetch(`${API}/${encodeURIComponent(name)}/atlas-hd.png?v=${version}`, { signal: AbortSignal.timeout(60000) });
+if (res && !res.ok) { console.error('download failed', res.status); process.exit(3); }
+fs.writeFileSync(REF, own ? fs.readFileSync(path.join(PLAZA, 'sprites-hd', name + '.png')) : Buffer.from(await res.arrayBuffer()));
 const hdr = fs.readFileSync(REF);
 const W0 = hdr.readUInt32BE(16), H0 = hdr.readUInt32BE(20);
 if (W0 !== 240 * 12 || H0 !== 240) { console.error(`unexpected stand atlas size ${W0}x${H0}`); process.exit(3); }
@@ -61,6 +62,7 @@ const out = await page.evaluate(async (w64, s64) => {
     d[i + 3] = Math.round(a * 255);
   }
   fx.putImageData(im, 0, 0);
+  { const c = document.createElement('canvas'); c.width = c.height = CW; const x = c.getContext('2d'); x.drawImage(S, 0, 0); const v = x.getImageData(0, 0, CW, CW).data, l = []; for (let i = 3; i < v.length; i += 4) if (v[i] > 40) l.push(v[i]); l.sort((a, b) => a - b); const mid = l[l.length >> 1]; if (mid < 245) { for (let i = 3; i < d.length; i += 4) d[i] = Math.round(d[i] * mid / 255); fx.putImageData(im, 0, 0); } }   // 站姿本來就半透明：走路圖跟著半透明
   const bboxOf = (ctx, x0, y0, w, h) => {
     const dd = ctx.getImageData(x0, y0, w, h).data; let a = w, c = 0, e = h, f = 0, n = 0;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (dd[(y * w + x) * 4 + 3] > 40) { n++; if (x < a) a = x; if (x > c) c = x; if (y < e) e = y; if (y > f) f = y; }
@@ -106,6 +108,6 @@ fs.writeFileSync(path.join(PLAZA, 'sprites-walk-hd', name + '.png'), Buffer.from
 fs.writeFileSync(path.join(PLAZA, 'sprites-walk-hd', name + '.webp'), Buffer.from(out.hdw, 'base64'));
 fs.writeFileSync(path.join(PLAZA, 'sprites-walk', name + '.png'), Buffer.from(out.lo, 'base64'));
 const m = readManifest();
-m[name] = Number(version) || version;
+m[name] = own ? Number(own[1]) : Number(version) || version;
 fs.writeFileSync(MANIFEST, JSON.stringify(m) + '\n');
 console.log(JSON.stringify({ ok: true, name, version, preview: `${job}/preview.png` }));

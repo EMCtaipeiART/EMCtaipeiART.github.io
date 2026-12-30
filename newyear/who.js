@@ -14,14 +14,20 @@ export function whoAmI() {
   return GHOST;
 }
 export const image = src => new Promise((ok, bad) => { const i = new Image(); if (/^https?:/.test(src)) i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = bad; i.src = src; });
-let known; const versions = () => (known ||= readVersions());
-async function readVersions() {
+let known; const cloud = () => (known ||= readCloud()), versions = async () => (await cloud()).characters || {};
+async function readCloud() {
   if (local) return {};
   try {
     const c = new AbortController(), t = setTimeout(() => c.abort(), 3500), r = await fetch(CHAR_API, { signal: c.signal }); clearTimeout(t);
-    if (r.ok) return (await r.json()).characters || {};
+    if (r.ok) return await r.json();
   } catch (e) {}
-  try { return JSON.parse(localStorage.getItem(CACHE) || 'null')?.characters || {}; } catch (e) { return {}; }
+  try { return JSON.parse(localStorage.getItem(CACHE) || 'null') || {}; } catch (e) { return {}; }
+}
+let made; const manifest = () => (made ||= fetch('../pixel-plaza/walk-manifest.json').then(r => r.ok ? r.json() : {}).catch(() => ({})));
+/** 走路圖（12 個角度 × 左右腳兩排）。挑圖規則和元宇宙相同：雲端的優先，比造型舊的不用；沒有就回 null */
+export async function walkOf(name) {
+  const j = await cloud(), m = (await manifest())[name], look = j.characters?.[name], w = j.walks?.[name], list = [w && !(m && w < (look || 0)) && `${CHAR_API}/${encodeURIComponent(name)}/walk-hd.png?v=${w}`, !(look && m && m < look) && `../pixel-plaza/sprites-walk-hd/${encodeURIComponent(name)}.webp${m ? `?v=${m}` : ''}`].filter(Boolean);
+  for (const src of list) { try { return await image(src); } catch (e) {} } return null;
 }
 export async function loadAtlas(name) {
   const v = name === GHOST ? {} : await versions(), dir = n => `../pixel-plaza/sprites-hd/${encodeURIComponent(n)}.webp`;
