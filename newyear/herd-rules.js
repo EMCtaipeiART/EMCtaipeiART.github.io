@@ -1,19 +1,22 @@
 // 走春牧羊的規則：撿毛球、種進花盆、走路讓牠長大、拔出小羊、羊走過開花。前台和 Worker（worker/src/newyear-herd.ts）共用。
 // 前台先照規則做給玩家看，每十幾秒把「做了哪些事」送到雲端再做一次，以雲端的結果為準。
-import FIELDS from './herd-parks.js?v=19';
-import { edge, land, noise, lawn, paved, place, places, rand, hash, parkAt, zoneOf, MAP, MID, SHORE, START, street, toRoad } from './herd-map.js?v=19';
-export * from './herd-breeds.js?v=19';
-import { BREEDS, draw, KINDS } from './herd-breeds.js?v=19';
+import FIELDS from './herd-parks.js?v=20';
+import { edge, land, noise, lawn, paved, place, places, rand, hash, parkAt, zoneOf, MAP, MID, SHORE, START, street, toRoad } from './herd-map.js?v=20';
+export * from './herd-breeds.js?v=20';
+import { BREEDS, draw, KINDS } from './herd-breeds.js?v=20';
 export const HOUR = 3600000, SLOT = 6 * HOUR, GRID = 820, OUT = 16, IDLE = 3600 / HOUR, SPEED = 172, FIRST = 4000, METRE = 40, REACH = 260;
 /** 羊越多花盆越多：[需要幾隻, 花盆數] */
 export const POTS = [[0, 2], [12, 3], [30, 4]];
 export const sheepOf = p => KINDS.reduce((a, k) => a + (p.sheep[k] || 0), 0), potsOf = p => POTS.filter(q => sheepOf(p) >= q[0]).at(-1)[1], morePot = p => POTS.find(q => sheepOf(p) < q[0]) || null;
 
-/** 羊越多，毛球籃子越大、能同時派的隊越多：[需要幾隻, 籃子幾顆, 幾隊] */
-export const ROOM = [[0, 20, 3], [20, 30, 4], [45, 40, 5]];
-export const roomOf = p => ROOM.filter(q => sheepOf(p) >= q[0]).at(-1), bagMax = p => roomOf(p)[1], teamsOf = p => roomOf(p)[2], moreRoom = p => ROOM.find(q => sheepOf(p) < q[0]) || null;
-/** 同一種毛球 3 顆換 1 顆高一級的（最高換到稀有） */
-export const MIX = 3, canMix = (p, b) => (p.bag[b] || 0) >= MIX && BREEDS[b].tier < 2;
+/** 採集能力：拔出的小羊越多等級越高，籃子越大 [累計拔幾隻, 籃子幾顆] */
+export const SACK = [[0, 10], [6, 15], [15, 20], [35, 25], [65, 30], [105, 35], [150, 40]];
+/** 搬貨能力：派羊搬貨的趟數越多等級越高，隊伍變多、會搬新的貨（CARGO 的 lv）[累計幾趟, 同時幾隊] */
+export const HAUL = [[0, 3], [5, 3], [15, 3], [30, 4], [55, 4], [90, 5]];
+const lvOf = (l, n) => l.filter(q => n >= q[0]).length;
+export const sackLv = p => lvOf(SACK, p.pulled || 0), haulLv = p => lvOf(HAUL, p.sent || 0), bagMax = p => SACK[sackLv(p) - 1][1], teamsOf = p => HAUL[haulLv(p) - 1][1];
+/** 採集能力到 MIX_LV 級，同一種毛球 3 顆可以換 1 顆高一級的（最高換到稀有） */
+export const MIX = 3, MIX_LV = 3, canMix = (p, b) => sackLv(p) >= MIX_LV && (p.bag[b] || 0) >= MIX && BREEDS[b].tier < 2;
 
 /* ───── 毛球：每 6 小時換一批，大家看到的位置一樣，各撿各的 ───── */
 export const slotAt = now => Math.floor(now / SLOT);
@@ -29,26 +32,28 @@ function findBall(i, j, slot) {
 export function balls(x0, y0, x1, y1, slot, got) { const out = []; for (let j = Math.floor(y0 / GRID); j <= y1 / GRID; j++) for (let i = Math.floor(x0 / GRID); i <= x1 / GRID; i++) { const b = ball(i, j, slot); if (b && !got.includes(b.id) && b.x > x0 && b.x < x1 && b.y > y0 && b.y < y1) out.push(b); } return out; }
 
 /* ───── 貨物：派羊搬回辦公室。和毛球一樣每 6 小時換一批，各搬各的 ───── */
-/** need：要幾份力氣；min：基本要幾分鐘；el：這種屬性的羊力氣加倍；rate：出現的機會 */
+/** need：要幾份力氣；min：基本要幾分鐘；el：這種屬性的羊力氣加倍；rate：出現的機會；lv：搬貨能力幾級才會遇到（沒寫就是一開始） */
 export const CARGO = {
   red: { n: '大紅包', need: 3, min: 2, gold: 30, rate: 24, get: '30 遊戲幣' }, cake: { n: '年糕', need: 4, min: 3, cake: 1, rate: 16, get: '年糕 1 份' },
-  plant: { n: '開運盆栽', need: 6, min: 4, cake: 1, balls: 1, el: 'wood', rate: 12, get: '年糕 1 份、毛球 1 顆' }, cracker: { n: '鞭炮串', need: 7, min: 5, gold: 70, el: 'fire', rate: 12, get: '70 遊戲幣' },
-  goods: { n: '年貨籃', need: 7, min: 5, balls: 2, rate: 11, get: '毛球 2 顆' }, jar: { n: '醃菜甕', need: 10, min: 7, cake: 3, el: 'earth', rate: 9, get: '年糕 3 份' },
-  koi: { n: '年年有魚', need: 12, min: 9, balls: 3, el: 'water', rate: 7, get: '毛球 3 顆' }, gong: { n: '開運銅鑼', need: 12, min: 9, gold: 80, balls: 1, el: 'metal', rate: 5, get: '80 遊戲幣、毛球 1 顆' },
-  tang: { n: '大桔子', need: 12, min: 10, gold: 120, rare: 1, rate: 5, get: '120 遊戲幣、稀有毛球 1 顆' }, chest: { n: '聚寶箱', need: 18, min: 15, gold: 200, rare: 1, cake: 2, rate: 3, get: '200 遊戲幣、稀有毛球 1 顆、年糕 2 份' }
+  plant: { n: '開運盆栽', need: 6, min: 4, cake: 1, balls: 1, el: 'wood', lv: 2, rate: 12, get: '年糕 1 份、毛球 1 顆' }, cracker: { n: '鞭炮串', need: 7, min: 5, gold: 70, el: 'fire', lv: 2, rate: 12, get: '70 遊戲幣' },
+  goods: { n: '年貨籃', need: 7, min: 5, balls: 2, rate: 11, get: '毛球 2 顆' }, jar: { n: '醃菜甕', need: 10, min: 7, cake: 3, el: 'earth', lv: 3, rate: 9, get: '年糕 3 份' },
+  koi: { n: '年年有魚', need: 12, min: 9, balls: 3, el: 'water', lv: 4, rate: 7, get: '毛球 3 顆' }, gong: { n: '開運銅鑼', need: 12, min: 9, gold: 80, balls: 1, el: 'metal', lv: 5, rate: 5, get: '80 遊戲幣、毛球 1 顆' },
+  tang: { n: '大桔子', need: 12, min: 10, gold: 120, rare: 1, rate: 5, get: '120 遊戲幣、稀有毛球 1 顆' }, chest: { n: '聚寶箱', need: 18, min: 15, gold: 200, rare: 1, cake: 2, lv: 6, rate: 3, get: '200 遊戲幣、稀有毛球 1 顆、年糕 2 份' }
 };
 export const YARD = 1700, FEED = 10000, GOLD_DAY = 400, NEAR = 230, FIRST_TRIP = 40000, HOMEX = Math.round(START.x), HOMEY = Math.round(START.y);
-const heaps = new Map(), LOAD = Object.values(CARGO).reduce((a, q) => a + q.rate, 0);
+const heaps = new Map(), pickLoad = (v, ok) => { const l = Object.keys(CARGO).filter(ok); let r = v * l.reduce((a, c) => a + CARGO[c].rate, 0); return l.find(c => (r -= CARGO[c].rate) < 0) || 'red'; };
+/** 同一個位置，能力還不到的人看到的是一開始那幾種貨 */
+export const forLv = (b, lv) => b && (CARGO[b.c].lv || 1) > lv ? { ...b, c: b.c0 } : b;
 export function cargo(i, j, slot) { const k = `${i},${j},${slot}`; if (!heaps.has(k)) { if (heaps.size > 2000) heaps.clear(); heaps.set(k, findCargo(i, j, slot)); } return heaps.get(k); }
 function findCargo(i, j, slot) {
   const k = 701 + slot % 9973 * 11, home = i === Math.floor(START.x / YARD) && j === Math.floor(START.y / YARD); if (!home && rand(i, j, k) > .74) return null;
   for (let q = 0; q < (home ? 40 : 9); q++) {
     let x = (i + .1 + rand(i, j, k + 1 + q * 3) * .8) * YARD, y = (j + .1 + rand(i, j, k + 2 + q * 3) * .8) * YARD; const o = toRoad(x, y, 900); if (!o) continue; const g = rand(i, j, k + 4) < .5 ? 1 : -1; x = o.X - o.ty * (o.h + 34) * g; y = o.Y + o.tx * (o.h + 34) * g; if (Math.floor(x / YARD) !== i || Math.floor(y / YARD) !== j || !soil(x, y) || toRoad(x, y).d < 34 || paved(x, y) || covered(x, y)) continue;   // 放在路邊的草地上
-    let r = rand(i, j, k + 3) * LOAD, c = 'red'; if (!home) for (const n in CARGO) if ((r -= CARGO[n].rate) < 0) { c = n; break; } return { id: `${i},${j},${slot}`, c, x, y };
+    const c = home ? 'red' : pickLoad(rand(i, j, k + 3), () => true), c0 = home ? 'red' : pickLoad(rand(i, j, k + 5), n => !CARGO[n].lv); return { id: `${i},${j},${slot}`, c, c0, x, y };
   }
   return null;
 }
-export function cargos(x0, y0, x1, y1, slot, took) { const out = []; for (let j = Math.floor(y0 / YARD); j <= y1 / YARD; j++) for (let i = Math.floor(x0 / YARD); i <= x1 / YARD; i++) { const b = cargo(i, j, slot); if (b && !took.includes(b.id) && b.x > x0 && b.x < x1 && b.y > y0 && b.y < y1) out.push(b); } return out; }
+export function cargos(x0, y0, x1, y1, slot, took, lv = HAUL.length) { const out = []; for (let j = Math.floor(y0 / YARD); j <= y1 / YARD; j++) for (let i = Math.floor(x0 / YARD); i <= x1 / YARD; i++) { const b = forLv(cargo(i, j, slot), lv); if (b && !took.includes(b.id) && b.x > x0 && b.x < x1 && b.y > y0 && b.y < y1) out.push(b); } return out; }
 export const power = b => BREEDS[b].power, countOf = t => KINDS.reduce((a, k) => a + (t[k] || 0), 0), powerOf = (t, c) => KINDS.reduce((a, k) => a + (t[k] || 0) * powerAt(k, c), 0);
 /** 一隻羊搬這種貨出幾份力：屬性對了加倍 */
 export const powerAt = (k, c) => power(k) * (c && CARGO[c].el === BREEDS[k].type ? 2 : 1);
@@ -166,7 +171,7 @@ export function act(p, a, now) {
   if (a.k === 'plant') { const i = Number(a.i), b = BREEDS[a.b] && a.b; if (!b || !(p.bag[b] > 0)) return { error: '籃子裡沒有這種毛球' }; if (!(i >= 0 && i < p.pots.length) || p.pots[i]) return { error: '這個花盆有東西了' }; p.bag[b]--; p.pots[i] = { b, w: 0, at: now, need: p.pulled + p.pots.filter(Boolean).length < 2 ? FIRST : BREEDS[b].need }; return { b }; }
   if (a.k === 'goal') { const i = Number(a.i), g = GOALS[i], f = footOf(p, now); if (!Number.isInteger(i) || !g || f.m < g.m) return { error: '還沒走到這個目標' }; if (f.got.includes(i)) return { error: '今天領過了' }; p.foot = { ...f, got: [...f.got, i] }; if (g.cake) p.cake = (p.cake || 0) + g.cake; const b = g.rare || g.ball ? draw(rand(f.d, p.pulled, 961 + i), rand(f.d, p.pulled, 971 + i), g.rare ? { min: 2 } : { max: 1 }) : ''; if (b) p.bag[b] = (p.bag[b] || 0) + 1; return { i, cake: g.cake || 0, b }; }
   if (a.k === 'drop') { const b = BREEDS[a.b] && a.b; if (!b || !(p.bag[b] > 0)) return { error: '籃子裡沒有這種毛球' }; p.bag[b]--; return { b }; }
-  if (a.k === 'mix') { const b = BREEDS[a.b] && a.b; if (!b || !canMix(p, b)) return { error: `同一種要 ${MIX} 顆才能換` }; const t = BREEDS[b].tier + 1, n = p.mix = (p.mix || 0) + 1, w = draw(rand(n, p.pulled, 991), rand(n, p.pulled, 992), { min: t, max: t }); p.bag[b] -= MIX; p.bag[w] = (p.bag[w] || 0) + 1; return { b: w, from: b }; }
+  if (a.k === 'mix') { const b = BREEDS[a.b] && a.b; if (sackLv(p) < MIX_LV) return { error: `採集能力 ${MIX_LV} 級才能換` }; if (!b || !canMix(p, b)) return { error: `同一種要 ${MIX} 顆才能換` }; const t = BREEDS[b].tier + 1, n = p.mix = (p.mix || 0) + 1, w = draw(rand(n, p.pulled, 991), rand(n, p.pulled, 992), { min: t, max: t }); p.bag[b] -= MIX; p.bag[w] = (p.bag[w] || 0) + 1; return { b: w, from: b }; }
   if (a.k === 'field') {   // 花田到了沒、第幾輪由呼叫的人先查
     const { i, r, s } = a, v = Number.isInteger(i) && p.plot?.[i], q = FIELD.steps[s]; if (!q || !fieldOk(i)) return { error: '這裡沒有花田' }; if (!(v && v[0] === r && v[1] >= FIELD.help)) return { error: `在花田裡出過 ${FIELD.help} 點花力才能收` }; if (v[2] & 1 << s) return { error: '這份收過了' }; const n = fieldDay(p, now); if (n >= FIELD.day) return { error: `花田的禮物每天最多收 ${FIELD.day} 份` };
     p.plot = { ...p.plot, [i]: [v[0], v[1], v[2] | 1 << s] }; p.reap = { d: dayOf(now), n: n + 1 }; const won = q.ball || q.rare ? draw(rand(i, r, 995 + s), rand(i, r, 998 + s), q.rare ? { min: 2, zone: 'park' } : { max: 1, zone: 'park' }) : '', c = q.card ? PARKCARDS.map((_, k) => PARKCARDS[(hash(i, r, 994) + k) % PARKCARDS.length]).find(k => !(k in cardsOf(p))) || '' : '', cake = q.cake || 0;
@@ -187,7 +192,7 @@ export function act(p, a, now) {
   if (a.k === 'read') { p.mail = (p.mail || []).slice(Math.max(0, Math.floor(Number(a.n)) || 0)); return {}; }
   if (a.k === 'send') {   // 派身邊的羊去搬，至少留一隻
     const [i, j, s] = String(a.id).split(',').map(Number), slot = slotAt(now); if (!(s === slot || (s === slot - 1 && now % SLOT < 300000))) return { error: '貨物換新一批了' };
-    const b = cargo(i, j, s), took = p.took || [], trips = tripsOf(p); if (!b || took.includes(b.id)) return { error: '這個已經搬過了' }; if (trips.length >= teamsOf(p)) return { error: `最多同時派 ${teamsOf(p)} 隊，先收貨` };
+    const b = forLv(cargo(i, j, s), haulLv(p)), took = p.took || [], trips = tripsOf(p); if (!b || took.includes(b.id)) return { error: '這個已經搬過了' }; if (trips.length >= teamsOf(p)) return { error: `最多同時派 ${teamsOf(p)} 隊，先收貨` };
     const f = flockOf(p), t = {}; for (const k of KINDS) { const n = Math.floor(Number(a.t?.[k]) || 0); if (n > 0) { if (n > f.filter(v => v === k).length) return { error: '身邊沒有這麼多羊' }; t[k] = n; } }
     if (powerOf(t, b.c) < CARGO[b.c].need) return { error: `要 ${CARGO[b.c].need} 份力氣才搬得動` }; if (countOf(t) >= f.length) return { error: '至少留一隻羊陪你' };
     p.took = took.filter(g => Number(g.split(',')[2]) >= slot - 1).concat(b.id); const q = { id: b.id, c: b.c, t, at: now, ms: tripMs(b, t, !p.sent) }; p.trips = trips.concat(q); p.sent = (p.sent || 0) + 1; if (p.out) for (const k in t) p.out[k] = Math.max(0, (p.out[k] || 0) - t[k]); return { trip: q };
