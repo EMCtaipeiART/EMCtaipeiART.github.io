@@ -1,10 +1,10 @@
 // 走春牧羊的進度與花。先在手機上照規則做給玩家看，再把這段時間走的路、做的事、種的花一起送到雲端；雲端回來的才算數。
 // 沒登入就只存在這台裝置，仍看得到大家種的花。
-import * as R from './herd-rules.js?v=26';
+import * as R from './herd-rules.js?v=27';
 import { call, token, now } from './cloud.js?v=20';
 const KEY = 'newyearHerd', copy = o => JSON.parse(JSON.stringify(o)), blank = () => ({ walk: 0, away: 0, real: 0, acts: [], sown: {}, wet: {}, grand: {}, field: {}, n: 0 });
 export const st = { p: null, online: !!token(), msg: '', gold: null };   // gold：手上的遊戲幣
-let base = null, pend = blank(), fly = null, busy = false, due = 0, me = null, wait = 0;
+let base = null, pend = blank(), fly = null, busy = false, turn = 0, due = 0, me = null, wait = 0;
 export const folk = new Map();    // 同事 → { x, y, at, f }
 let folkAt = 0; export const isle = { n: 0, area: 0, known: false, grand: {}, news: [], field: {}, ripe: [] };   // 全公司種了幾朵花、霧散到第幾區
 const meet = j => { if (j.balance !== undefined) st.gold = j.balance; if (j.grand) { if (isle.fresh) for (const i in j.grand) if (j.grand[i][2] && !(isle.grand[i]?.[0] === j.grand[i][0] && isle.grand[i][2]) && now() - j.grand[i][2] < 600000) isle.news.push(Number(i)); isle.grand = j.grand; } if (j.field) { if (isle.fresh) for (const i in j.field) if (j.field[i][2] && !(isle.field[i]?.[0] === j.field[i][0] && isle.field[i][2]) && now() - j.field[i][2] < 600000) isle.ripe.push(Number(i)); isle.field = j.field; } isle.fresh ||= !!j.grand; if (j.isle) { isle.n = j.isle.n; isle.area = R.areaOf(isle.n); isle.known = true; } if (!j.folk) return; folkAt = now(); folk.clear(); for (const n in j.folk) folk.set(n, j.folk[n]); };
@@ -26,8 +26,9 @@ export function tended(i) { if (!st.online) return; const q = grand(i); if (q[2]
 export function field(i) { const q = R.fieldAt(isle.field, i, now()); if (!q[2]) q[1] = Math.min(R.fieldNeed(i), q[1] + (fly?.field[i] || 0) + (pend.field[i] || 0)); return q; }
 /** 在公園裡種了一朵花、或走過一格花叢：加 1 點花力 */
 export function tilled(i) { if (!st.online) return; const q = field(i), top = R.fieldNeed(i); if (q[2] || q[1] >= top) return; const s = R.fieldStep(i, q); pend.field[i] = (pend.field[i] || 0) + 1; q[1]++; const v = st.p.plot?.[i]; st.p.plot = { ...st.p.plot, [i]: v?.[0] === q[0] ? [q[0], v[1] + 1, v[2]] : [q[0], 1, 0] }; due = q[1] >= top || R.fieldStep(i, q) > s ? Math.min(due || Infinity, now() + 300) : due || now() + 12000; }
+let walked = 0; const resting = () => (window.emcPower?.idle || 0) > 120000 && Date.now() - walked > 120000;   // 放著沒玩：少問幾次雲端
 export const at = (x, y) => { me = { x, y }; };
-export function walk(d) { pend.walk += d; R.stride(st.p, d, now()); due ||= now() + 12000; }
+export function walk(d) { walked = Date.now(); pend.walk += d; R.stride(st.p, d, now()); due ||= now() + 12000; }
 /** 真的走了、但人物沒走到的路（被河擋住、開著選單、收起手機）：小羊照樣長大 */
 export function away(d) { pend.away += d; R.stride(st.p, d, now()); due ||= now() + 12000; }
 /** 散步模式：真的走了幾公尺 */
@@ -49,7 +50,8 @@ const merge = (l, c) => { for (const i in c) { const a = l.c[i]; l.c[i] = a ? [.
 export async function sync(last) {
   if (!st.p || (busy && !last)) return; if (!fly) { if (pend.walk + pend.away + pend.real < 1 && !pend.acts.length && !pend.n && !Object.keys(pend.wet).length) { due = 0; return; } fly = { ...pend, acts: pend.acts.slice(0, 40) }; pend = { ...blank(), acts: pend.acts.slice(40) }; } due = 0;
   if (!st.online) { const p = base; p.seq++; R.stride(p, fly.walk + fly.away); R.stroll(p, fly.real, now()); for (const a of fly.acts) R.act(p, a, now()); p.blooms += fly.n; soak(p, fly.wet); p.at = now(); p.x = Math.round(me.x); p.y = Math.round(me.y); for (const k in fly.sown) { const l = mine[k] ||= {}; for (const i in fly.sown[k]) l[i] = lands.get(k)?.c[i] || fly.sown[k][i]; } fly = null; try { localStorage.setItem(KEY, JSON.stringify({ p, land: mine })); } catch (e) {} return; }
-  busy = true; const f = fly, j = await call('herd', 'sync', { seq: base.seq + 1, walk: Math.round(f.walk), away: Math.round(f.away), real: Math.round(f.real * 10) / 10, x: Math.round(me.x), y: Math.round(me.y), acts: f.acts, sown: f.sown, wet: Object.fromEntries(Object.entries(f.wet).map(([k, w]) => [k, Object.keys(w).filter(i => w[i]).map(Number)]).filter(w => w[1].length)), grand: f.grand, field: f.field }, last); busy = false; meet(j);
+  // 切到背景時會不等上一次就再送一次：只認最後送的那次，而且那一包還沒算過才處理，不然會把後面新做的事一起清掉
+  busy = true; const no = ++turn, f = fly, j = await call('herd', 'sync', { seq: base.seq + 1, walk: Math.round(f.walk), away: Math.round(f.away), real: Math.round(f.real * 10) / 10, x: Math.round(me.x), y: Math.round(me.y), acts: f.acts, sown: f.sown, wet: Object.fromEntries(Object.entries(f.wet).map(([k, w]) => [k, Object.keys(w).filter(i => w[i]).map(Number)]).filter(w => w[1].length)), grand: f.grand, field: f.field }, last); if (no === turn) busy = false; if (fly !== f) return; meet(j);
   if (j.you) { base = j.you; fly = null; wait = 0; if (!j.ok) { pend = blank(); st.moved = [base.x, base.y]; } st.msg = j.error || (j.gold && !j.gold.awarded ? '今天小遊戲的遊戲幣領滿了，這次沒有入帳' : ''); rebuild(); }
   else { st.msg = j.reason === 'TOKEN_EXPIRED' ? '登入過期了，重新登入才會繼續存檔' : wait ? '' : '連不上雲端，等一下會再存'; wait = Math.min(60000, (wait || 4000) * 2); due = now() + wait; }
 }
@@ -60,14 +62,14 @@ const bills = {}; export async function shop(item, b = '') { const k = item + b,
 export const purse = () => st.online && call('herd', 'shop').then(j => { if (j.balance !== undefined) st.gold = j.balance; }).catch(() => {});
 async function ask(op, body) {
   for (let n = 0; busy && n < 30; n++) await new Promise(r => setTimeout(r, 200)); if (busy) return { error: '連不上雲端，等一下再試' };
-  await sync(); if (fly) return { error: '連不上雲端，等一下再試' }; busy = true; const j = await call('herd', op, body); busy = false; if (j.balance !== undefined) st.gold = j.balance; if (j.you) { base = j.you; rebuild(); } return j;
+  await sync(); if (fly) return { error: '連不上雲端，等一下再試' }; busy = true; const no = ++turn, j = await call('herd', op, body); if (no === turn) busy = false; if (j.balance !== undefined) st.gold = j.balance; if (j.you && j.you.seq >= base.seq) { base = j.you; rebuild(); } return j;
 }
 let asking = false;
 /** 每格畫面叫一次：該存就存、附近的花還沒讀就去讀 */
 export function tick() {
   if (due && now() > due && !busy) sync(); if (asking) return;
-  const need = []; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const k = `${Math.floor((me.x + a * 1100) / 2048)},${Math.floor((me.y + b * 1100) / 2048)}`, l = lands.get(k); if (!need.includes(k) && R.regionOk(k) && !(l && now() - l.at < 90000)) need.push(k); }
-  let fresh = 45000; for (const f of folk.values()) if (now() - f.at < 60000) fresh = 12000;   // 有人正在玩就問勤一點
+  const rest = resting(), need = []; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const k = `${Math.floor((me.x + a * 1100) / 2048)},${Math.floor((me.y + b * 1100) / 2048)}`, l = lands.get(k); if (!need.includes(k) && R.regionOk(k) && !(l && now() - l.at < (rest ? 300000 : 90000))) need.push(k); }
+  let fresh = 45000; for (const f of folk.values()) if (now() - f.at < 60000) fresh = 12000; if (rest) fresh = 90000;   // 有人正在玩就問勤一點
   if (!need.length && now() - folkAt < fresh) return; folkAt = now(); asking = true;
   call('herd', 'land', { regions: need }).then(j => { meet(j); const t = now(); for (const k of need) { let l = lands.get(k); if (!l) lands.set(k, l = { c: {}, at: 0, ok: false }); if (j.land) { merge(l, j.land[k] || {}); l.at = t; l.ok = true; } else l.at = t - 80000; if (!st.online) { if (mine[k]) merge(l, mine[k]); l.ok = true; } } if (lands.size > 60) for (const k of lands.keys()) { if (lands.size <= 40) break; if (!need.includes(k) && !pend.sown[k] && !fly?.sown[k]) lands.delete(k); } }).finally(() => { asking = false; });
 }
