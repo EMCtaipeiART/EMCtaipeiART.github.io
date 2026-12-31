@@ -1,7 +1,7 @@
 // 大頭圖：優先用 heads/plush/<id>.webp（Higgsfield 依每人最新造型做的絨毛玩偶大頭，透明底、已裁到外框）。
 // 沒有玩偶圖的（新同事）退回舊做法：雲端圖集或 pixel-plaza/sprites-hd 裁頭、烘成圓形大頭。遊戲每幀只貼圖。
 import './people.js';
-import { CHARS, GHOST, byId } from './logic.js';
+import { CHARS, GHOST, byId, addPeople } from './logic.js';
 
 const CHAR_API = 'https://emc-ai-stage-classifier.machi-chen.workers.dev/api/public/characters';
 const CACHE = 'plazaCloudChars';   // 和元宇宙、翻身記共用的人物清單快取
@@ -57,12 +57,12 @@ function bakePlush(img, filter = '') {
 async function loadPlush(id) {
   try { plush[id] = await image(PLUSH(id)); faces[id] = bakePlush(plush[id]); urls[id] = PLUSH(id); return true; } catch (e) { return false; }
 }
-async function loadFallback(id, cloud) {
+async function loadFallback(id, cloud, color = '#dfe6e2') {
   const c = byId[id];
   const sources = c?.img ? [c.img] : [];
   if (!c?.img) { if (cloud[id]) sources.push(`${CHAR_API}/${encodeURIComponent(id)}/atlas-hd.png?v=${cloud[id]}`); sources.push(`../pixel-plaza/sprites-hd/${encodeURIComponent(id)}.webp`, `../pixel-plaza/sprites-hd/${encodeURIComponent(GHOST)}.webp`); }
   for (const src of sources) { try { raw[id] = await image(src); break; } catch (e) {} }
-  faces[id] = bake(raw[id], c?.color || '#dfe6e2', Boolean(c?.img));
+  faces[id] = bake(raw[id], c?.color || color, Boolean(c?.img));
 }
 
 /** 遊戲盤面用：玩偶外圍加一圈該格的顏色描邊（Machi：有些頭太像，用不同顏色外框區分） */
@@ -81,6 +81,13 @@ function outlined(src, color) {
 // 先直接載玩偶圖（同站、小檔、平行）；只有缺玩偶圖的新同事才去問角色雲端（那邊冷啟動可能要好幾秒，不能擋住首頁）
 export const ready = Promise.all([...CHARS.map(c => c.id), GHOST].map(async id => (await loadPlush(id)) ? null : id))
   .then(async miss => { miss = miss.filter(Boolean); if (!miss.length) return; const cloud = await cloudList(); await Promise.all(miss.map(id => loadFallback(id, cloud))); });
+/** 首頁先出來，再去問最新的人物清單：別人新做好角色、這台裝置還不認得的，補進名單並載入大頭。有新人才回傳名字 */
+export const newcomers = ready.then(async () => {
+  const cloud = await cloudList(), fresh = Object.keys(cloud).filter(n => n !== '設計測試組' && n !== GHOST && n.length <= 12 && !byId[n]);
+  await Promise.all(fresh.map(async id => { if (!(await loadPlush(id))) await loadFallback(id, cloud, '#bfe3ff'); }));
+  addPeople(fresh);   // 大頭準備好才加進名單，轉蛋和盤面不會拿到沒有圖的人
+  return fresh;
+}).catch(() => []);
 /** 這局要用的圖：透明人可能有好幾種（透明人、透明人2…），都用同一張圖但外框顏色不同 */
 export function facesFor(types) {
   const out = {}, ghostColors = ['#d7e3dc', '#e3dccf', '#d7dbe8', '#e8d7df'];

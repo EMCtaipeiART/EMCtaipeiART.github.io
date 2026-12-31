@@ -1,4 +1,4 @@
-import { visitOffice, me, canUseEnergy } from './cloud.js?v=12';
+import { visitOffice, me, canUseEnergy } from './cloud.js?v=13';
 import { face } from './chars.js';
 import { nameOf } from './logic.js?v=12';
 

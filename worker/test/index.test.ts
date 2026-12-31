@@ -5651,6 +5651,18 @@ describe('平台幣', () => {
     expect(await api({ action: 'officeMergeRank', op: 'save', name: '路人乙', done: 2, xp: 5 }, who)).toMatchObject({ ok: false });
   });
 
+  it('翻身記：剛進來、還沒完成訂單的新同事也列在排行，並且可以參觀', async () => {
+    const fresh = await seedDesigner('fresh1@emctaipei.test', '新人甲'), saved = await seedDesigner('fresh2@emctaipei.test', '新人乙'), viewer = await seedDesigner('fresh3@emctaipei.test', 'Leona');
+    // 甲：一進遊戲就送 0 張訂單的進度；乙：排行沒送成功，只有雲端存檔
+    expect(await api({ action: 'officeMergeRank', op: 'save', name: '新人甲', done: 0, xp: 0, level: 1, progress: 0 }, fresh)).toMatchObject({ ok: true, ranks: { 新人甲: { done: 0, level: 1 } } });
+    const state = { v: 1, cells: Array(63).fill(null), slots: [], orders: [], done: 3, xp: 9, chapter: 1, energy: 50, savedAt: 7 };
+    expect(await api({ action: 'officeMergeSave', op: 'save', baseRev: 0, state }, saved)).toMatchObject({ ok: true });
+    const list = await api({ action: 'officeMergeRank', op: 'list' }) as { ranks: Record<string, unknown> };
+    expect(list.ranks).toMatchObject({ 新人甲: { done: 0, level: 1 }, 新人乙: { done: 3, xp: 9, level: 2 } });
+    expect(list.ranks).not.toHaveProperty('Leona');
+    for (const to of ['新人甲', '新人乙']) expect(await api({ action: 'officeMergeVisit', op: 'visit', to, viewer: 'Leona', gallery: 12 }, viewer)).toMatchObject({ ok: true, room: { owner: to } });
+  });
+
   it('翻身記雲端存檔：要登入、版本對不上不覆蓋、擋掉壞資料', async () => {
     const who = await seedDesigner('mergesave@emctaipei.test', 'Noise');
     const other = await seedDesigner('mergesave2@emctaipei.test', 'Anna');

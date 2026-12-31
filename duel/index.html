@@ -1558,12 +1558,14 @@ async function netJoin() {
 }
 
 // ───────── 開始畫面 ─────────
+/** 登入的人是誰；還沒有角色的新同事在選單裡用透明人，不會變成別人 */
+const loginName = () => { try { const h = JSON.parse(localStorage.getItem('pixelViewerHandoff') || 'null'); return (h && Date.now() - Number(h.at) < 86400000 && h.name) || localStorage.getItem('designRequestEditorUser') || sessionStorage.getItem('designRequestEditorUser') || ''; } catch (e) { return ''; } };
 async function setup() {
   await cloudReady;
   window.__duelLogged = (() => { try { if (localStorage.getItem('designRequestEditorLoggedOut') === '1') return false; const h = JSON.parse(localStorage.getItem('pixelViewerHandoff') || 'null'); if (h && (h.token || h.name) && Date.now() - Number(h.at) < 86400000) return true; return !!(localStorage.getItem('designRequestEditorToken') || sessionStorage.getItem('designRequestEditorToken')); } catch (e) { return false; } })();   // 沒登入的預設角色是「透明人」
-  const me0 = Q.get('me') || Q.get('as') || store.get('duel:me') || (window.__duelLogged ? 'Machi' : '透明人'), opts = n => NAMES.map(x => '<option value="' + x + '"' + (x === n ? ' selected' : '') + '>' + x + '</option>').join('');
+  const me0 = Q.get('me') || Q.get('as') || store.get('duel:me') || (window.__duelLogged && loginName()) || '透明人', opts = n => NAMES.map(x => '<option value="' + x + '"' + (x === n ? ' selected' : '') + '>' + x + '</option>').join('');
   const op0 = store.get('duel:op'); const rest = NAMES.filter(n => n !== me0);
-  $('selMe').innerHTML = opts(NAMES.includes(me0) ? me0 : NAMES[0]); $('selOp').innerHTML = opts(op0 && NAMES.includes(op0) && op0 !== me0 ? op0 : rest[Math.floor(Math.random() * rest.length)]); $('selLv').value = store.get('duel:lv') || '1';
+  $('selMe').innerHTML = opts(NAMES.includes(me0) ? me0 : '透明人'); $('selOp').innerHTML = opts(op0 && NAMES.includes(op0) && op0 !== me0 ? op0 : rest[Math.floor(Math.random() * rest.length)]); $('selLv').value = store.get('duel:lv') || '1';
   const fillSel = (id, o, cur) => { $(id).innerHTML = Object.keys(o).map(k => '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + o[k].n + '</option>').join(''); };
   fillSel('selW', WEAPONS, store.get('duel:w') || 'tablet'); fillSel('selP', PASSIVES, store.get('duel:p') || 'coffee'); fillSel('selU', ULTS, store.get('duel:u') || 'quake');
   const IC_P = { coffee: '☕', thick: '🛡️', dodge: '💨', sip: '🍵', overtime: '🌙', slack: '🐟' }, IC_U = { quake: '💥', rush: '⚡', heal: '💚', shield: '🫧', rage: '🔥' };

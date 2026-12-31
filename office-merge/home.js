@@ -1,7 +1,7 @@
 // 首頁：蜿蜒闖關地圖。一關一站，沿著彎曲的小路由下往上走，越後面站與站隔得越遠；同仁站在自己目前那一關。
 import * as G from './logic.js';
-import { me, getRanks, onRanks, sync } from './cloud.js?v=12';
-import * as cloud from './cloud.js?v=12';
+import { me, getRanks, onRanks, sync } from './cloud.js?v=13';
+import * as cloud from './cloud.js?v=13';
 import * as looks from './chars.js';
 const { face, onFaces, GHOST } = looks;
 
@@ -131,6 +131,7 @@ function note(mine) {
   if (cloud.status === 'off') return '本機預覽：未連接雲端排行榜';
   if (!me) return '從元宇宙或網站登入後進入，成績才會上榜';
   if (cloud.status === 'loading') return '排行榜讀取中…';
+  if (cloud.status === 'refused') return '你的成績還沒上榜，請回網站重新登入再進來';
   return mine ? `目前第 ${mine.rank} 名・第 ${mine.stage.no} 關` : '';
 }
 function draw(scroll) {

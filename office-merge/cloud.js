@@ -19,7 +19,7 @@ function identify() {
     // 直接開網址（手機、書籤）：沿用網站目前的登入
     const get = k => localStorage.getItem(k) || sessionStorage.getItem(k) || '';
     if (localStorage.getItem('designRequestEditorLoggedOut') !== '1' && get('designRequestEditorToken'))
-      return match(get('designRequestEditorDisplayName')) || match(get('designRequestEditorUser')) || get('designRequestEditorUser').slice(0, 20);   // 名單以外的新同事：用登入的名字
+      return match(get('designRequestEditorDisplayName')) || match(get('designRequestEditorUser')) || get('designRequestEditorUser').slice(0, 40);   // 名單以外的新同事：用登入的名字
   } catch (e) {}
   return '';
 }
@@ -102,26 +102,29 @@ export async function tickets(op, extra = {}) {
 }
 
 let ranks = {};
-export let status = API ? 'loading' : 'off';   // loading | ok | error | off
+export let status = API ? 'loading' : 'off';   // loading | ok | refused | error | off
 const listeners = new Set();
 export const onRanks = fn => listeners.add(fn);
 export const getRanks = () => ranks;
 
 async function call(payload) {
+  const list = async body => { ranks = (await post({ action: 'officeMergeRank', ...body })).ranks || {}; };
   try {
-    ranks = (await post({ action: 'officeMergeRank', ...payload })).ranks || {};
+    await list(payload);
     status = 'ok';
   } catch (e) {
     status = 'error';
+    // 成績被退（登入過期、名字對不上）：排行照樣讀得到，畫面另外提醒沒有上榜
+    if (e.refused && payload.op === 'save') try { await list({ op: 'list' }); status = 'refused'; } catch (e2) {}
   }
   listeners.forEach(fn => fn());
 }
 
-// 有身分就上傳自己的進度（後端只往上記），順便拿回全部排名
+// 有身分就上傳自己的進度（後端只往上記），順便拿回全部排名。剛進來、還沒完成訂單的新人也要送，不然別人的大廳看不到他
 export function sync(state) {
   if (!API) return;
   const at = stageInfo(state);
-  return call(me && activeToken() && state.done > 0 ? { op: 'save', name: me, done: state.done, xp: state.xp, level: at.no, progress: at.have } : { op: 'list' });
+  return call(me && activeToken() ? { op: 'save', name: me, done: state.done, xp: state.xp, level: at.no, progress: at.have } : { op: 'list' });
 }
 
 export async function visitOffice(op, to) {
