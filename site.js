@@ -1564,7 +1564,7 @@
       hero.appendChild(cv);
       const g=cv.getContext('2d'),colors=['#ffd36b','#ff5fa8','#4fe3ff','#b98cff','#63f59a','#ff7a4d','#ff4d5e','#6f9bff','#fff1c9'];
       const rnd=(a,b)=>a+Math.random()*(b-a),pick=()=>colors[Math.random()*colors.length|0];
-      let w=0,h=0,raf=0,last=0,next=0,rockets=[],sparks=[],word=null,wordWait=.8,wordAt=0;
+      let w=0,h=0,raf=0,last=0,next=0,rockets=[],sparks=[],words=[],wordWait=.6,wordAt=0;
       function size(){const d=Math.min(devicePixelRatio||1,2);w=hero.clientWidth;h=hero.clientHeight;cv.width=w*d;cv.height=h*d;g.setTransform(d,0,0,d,0,0)}
       function launch(){const ty=rnd(h*.08,h*.62);rockets.push({x:rnd(w*.05,w*.95),y:h,vx:rnd(-40,40),vy:-Math.sqrt(2*520*(h-ty)),c:pick()})}
       function burst(r){
@@ -1573,29 +1573,33 @@
         sparks.push({x:r.x,y:r.y,vx:0,vy:0,c:'#fff',t:0,life:.16,s:narrow?11:16});
         if(sparks.length>2600)sparks.splice(0,sparks.length-2600);
       }
-      /* 煙火字：把文字畫在看不見的畫布上取點，火花從中心炸開排成字，停一下再散落 */
-      const WORDS=[['2027'],['HAPPY','NEW YEAR'],['新年快樂']];
+      /* 煙火字：把文字畫在看不見的畫布上取點，火花從中心炸開排成字，停一下再散落。
+         左右兩側輪流出現，大小、高低、傾斜都隨機，不排整齊。 */
+      const WORDS=[['2027'],['HAPPY','NEW YEAR'],['新年快樂'],['2027'],['HAPPY','2027']];
       function spell(){
-        const i=wordAt++%WORDS.length,lines=i===1&&w>=720?['HAPPY NEW YEAR']:WORDS[i];
+        const i=wordAt++,lines=WORDS[Math.random()*WORDS.length|0],narrow=w<720,side=i%2?1:0;
         const off=document.createElement('canvas'),o=off.getContext('2d',{willReadFrequently:true}),font=px=>'900 '+px+'px "Arial Black","PingFang TC","Noto Sans TC",sans-serif';
         o.font=font(100);const widest=Math.max(...lines.map(t=>o.measureText(t).width));
-        const px=Math.floor(Math.min(100*w*.86/widest,i===0?190:130,h*.3)),lh=px*1.08;
-        off.width=Math.ceil(w);off.height=Math.ceil(lh*lines.length+px*.3);
+        const wide=w*(narrow?rnd(.38,.66):rnd(.17,.36)),px=Math.max(22,Math.floor(Math.min(100*wide/widest,170,h*.24))),lh=px*1.08;
+        off.width=Math.ceil(widest*px/100+px);off.height=Math.ceil(lh*lines.length+px*.3);
         o.font=font(px);o.textAlign='center';o.textBaseline='middle';o.fillStyle='#fff';
         lines.forEach((t,n)=>o.fillText(t,off.width/2,px*.65+n*lh));
-        const data=o.getImageData(0,0,off.width,off.height).data,step=Math.max(4,Math.round(px/20)),top=rnd(h*.16,Math.max(h*.16,h*.62-off.height)),color=['#ffd36b','#ff5fa8','#4fe3ff','#63f59a'][wordAt%4],pts=[];
-        for(let y=0;y<off.height;y+=step)for(let x=0;x<off.width;x+=step)if(data[(y*off.width+x)*4+3]>128)pts.push({tx:x,ty:top+y,dx:rnd(-30,30),dy:rnd(-10,60),c:Math.random()<.18?'#fff':color});
-        word={pts,t:0,cx:w/2,cy:top+off.height/2,r:Math.max(1.6,step*.36)};
+        const data=o.getImageData(0,0,off.width,off.height).data,step=Math.max(3,Math.round(px/19)),color=colors[Math.random()*(colors.length-1)|0],pts=[];
+        for(let y=0;y<off.height;y+=step)for(let x=0;x<off.width;x+=step)if(data[(y*off.width+x)*4+3]>128)pts.push({tx:x-off.width/2,ty:y-off.height/2,dx:rnd(-30,30),dy:rnd(-10,60),c:Math.random()<.18?'#fff':color});
+        const half=off.width/2,cx=Math.min(w-half,Math.max(half,w*(side?rnd(.68,.88):rnd(.12,.32)))),cy=rnd(Math.max(h*.1,off.height/2),Math.max(h*.14,h*.66));
+        words.push({pts,t:0,cx,cy,a:rnd(-.24,.24),r:Math.max(1.4,step*.36),hold:rnd(1.6,2.6)});
       }
-      function drawWord(dt){
-        if(!word){wordWait-=dt;if(wordWait<=0)spell();return}
-        word.t+=dt;const t=word.t,grow=1-Math.pow(1-Math.min(1,t/.55),3),fall=Math.max(0,t-2.4);
-        if(fall>=.9){word=null;wordWait=rnd(.5,1.2);return}
-        g.globalAlpha=1-fall/.9;
-        const at=q=>[word.cx+(q.tx-word.cx)*grow+q.dx*fall,word.cy+(q.ty-word.cy)*grow+q.dy*fall+80*fall*fall];
-        g.fillStyle="rgba(14,8,48,.6)";g.beginPath();for(const q of word.pts){const [x,y]=at(q);g.moveTo(x+word.r*2.3,y);g.arc(x,y,word.r*2.3,0,7)}g.fill();
-        for(const q of word.pts){g.fillStyle=q.c;g.beginPath();const [x,y]=at(q);g.arc(x,y,word.r*(Math.random()<.04?1.8:1),0,7);g.fill()}
-        g.globalAlpha=1;
+      function drawWords(dt){
+        wordWait-=dt;if(wordWait<=0&&words.length<(w<720?2:3)){spell();wordWait=rnd(.5,1.3)}
+        words=words.filter(word=>{
+          word.t+=dt;const grow=1-Math.pow(1-Math.min(1,word.t/.55),3),fall=Math.max(0,word.t-word.hold);
+          if(fall>=.9)return false;
+          const cos=Math.cos(word.a),sin=Math.sin(word.a),at=q=>[word.cx+(q.tx*cos-q.ty*sin)*grow+q.dx*fall,word.cy+(q.tx*sin+q.ty*cos)*grow+q.dy*fall+80*fall*fall];
+          g.globalAlpha=1-fall/.9;
+          g.fillStyle='rgba(14,8,48,.6)';g.beginPath();for(const q of word.pts){const [x,y]=at(q);g.moveTo(x+word.r*2.3,y);g.arc(x,y,word.r*2.3,0,7)}g.fill();
+          for(const q of word.pts){const [x,y]=at(q);g.fillStyle=q.c;g.beginPath();g.arc(x,y,word.r*(Math.random()<.04?1.8:1),0,7);g.fill()}
+          g.globalAlpha=1;return true;
+        });
       }
       function frame(now){
         raf=requestAnimationFrame(frame);
@@ -1604,11 +1608,11 @@
         if(!w||!h)return;
         g.globalCompositeOperation='destination-out';g.fillStyle='rgba(0,0,0,'+Math.min(1,dt*11)+')';g.fillRect(0,0,w,h);
         g.globalCompositeOperation='lighter';
-        next-=dt;if(next<=0){const volley=Math.random()<.18?4:1;for(let i=0;i<volley;i++)launch();next=word?rnd(.35,.7):rnd(.12,.34)}
+        next-=dt;if(next<=0){const volley=Math.random()<.18?4:1;for(let i=0;i<volley;i++)launch();next=rnd(.18,.45)}
         rockets=rockets.filter(r=>{r.x+=r.vx*dt;r.y+=r.vy*dt;r.vy+=520*dt;g.fillStyle=r.c;g.beginPath();g.arc(r.x,r.y,2.6,0,7);g.fill();if(r.vy<-20)return true;burst(r);return false});
         sparks=sparks.filter(p=>{p.t+=dt;if(p.t>=p.life)return false;const k=Math.pow(.18,dt);p.vx*=k;p.vy=p.vy*k+90*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;g.globalAlpha=Math.min(p.s>8?.22:1,(1-p.t/p.life)*1.6);g.fillStyle=p.c;g.beginPath();g.arc(p.x,p.y,p.s,0,7);g.fill();return true});
         g.globalAlpha=1;
-        g.globalCompositeOperation='source-over';drawWord(dt);
+        g.globalCompositeOperation='source-over';drawWords(dt);
       }
       const play=()=>{cancelAnimationFrame(raf);last=0;if(!document.hidden)raf=requestAnimationFrame(frame)};
       document.addEventListener('visibilitychange',play);
