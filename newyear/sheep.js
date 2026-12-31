@@ -1,8 +1,8 @@
 // 羊羊疊疊樂的畫面：祥雲上的人物、羊塔、背景隨高度變化、落地彈性、結束拉遠看整座塔。規則在 sheep-logic.js。
-import { createSheep, KINDS } from './sheep-logic.js?v=20';
-import { image } from './who.js?v=20';
-import { play } from './sound.js?v=20';
-import { makeFx, GOLD, WHITE, rnd, TAU } from './fx.js?v=20';
+import { createSheep, KINDS } from './sheep-logic.js?v=22';
+import { image } from './who.js?v=22';
+import { play } from './sound.js?v=21';
+import { makeFx, GOLD, WHITE, rnd, TAU } from './fx.js?v=22';
 const W = 390, ART = {}, FILES = ['farm', 'clouds', 'moon', 'cloud', 'drum', 'white', 'lamb', 'gold', 'sleep', 'boss', 'tired', 'joy', 'worry', 'shock', 'lantern'];
 let loading = null;
 export const loadSheep = () => (loading ||= Promise.all(FILES.map(async f => { ART[f] = await image(f === 'lantern' ? './art/lantern.webp?v=1' : `./art/sheep/${f}.webp?v=1`); })).then(() => { ART.farmFade = fade(ART.farm); }).catch(e => { loading = null; throw e; }));

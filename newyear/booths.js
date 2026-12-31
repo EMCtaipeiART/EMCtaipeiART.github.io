@@ -1,12 +1,12 @@
 // 山頂老夜市四個攤位給 main.js 用的對照表：名稱、說明、上方資訊列、結算。遊戲畫面在 pin/poke/ring/scoop.js。
-import { startPin, loadPin } from './pin.js?v=20';
-import { startPoke, loadPoke } from './poke.js?v=20';
-import { startRing, loadRing } from './ring.js?v=20';
-import { startScoop, loadScoop } from './scoop.js?v=20';
-import { pinWord } from './pin-logic.js?v=20';
-import { pokeWord } from './poke-logic.js?v=20';
-import { ringWord } from './ring-logic.js?v=20';
-import { scoopWord } from './scoop-logic.js?v=20';
+import { startPin, loadPin } from './pin.js?v=22';
+import { startPoke, loadPoke } from './poke.js?v=22';
+import { startRing, loadRing } from './ring.js?v=22';
+import { startScoop, loadScoop } from './scoop.js?v=22';
+import { pinWord } from './pin-logic.js?v=22';
+import { pokeWord } from './poke-logic.js?v=22';
+import { ringWord } from './ring-logic.js?v=22';
+import { scoopWord } from './scoop-logic.js?v=22';
 const im = (k, n) => `<img src="art/${k}/${n}.webp?v=1" alt="">`, li = (pics, text) => `<li><span>${pics}</span><div>${text}</div></li>`, arrow = d => `<svg viewBox="0 0 48 34"><path d="${d}"/></svg>`, sec = g => String(Math.ceil(g.t));
 /* how 說明、clock 上方數字、hearts 要不要顯示剩幾個、stats 結算三格、send 交雲端的附加數字、rest 暫停時的一句話 */
 export const BOOTH = {

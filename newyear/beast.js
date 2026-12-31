@@ -1,8 +1,8 @@
 // 年獸來襲的畫面：城門屋脊上的年獸、接鞭炮往上丟、噴火與改稿單、舞獅大招、結束年獸逃跑。規則在 beast-logic.js。
-import { createBeast, W, DIZZY } from './beast-logic.js?v=20';
-import { image } from './who.js?v=20';
-import { play } from './sound.js?v=20';
-import { makeFx, GOLD, WARM, WHITE, rnd, TAU } from './fx.js?v=20';
+import { createBeast, W, DIZZY } from './beast-logic.js?v=22';
+import { image } from './who.js?v=22';
+import { play } from './sound.js?v=21';
+import { makeFx, GOLD, WARM, WHITE, rnd, TAU } from './fx.js?v=22';
 const ART = {}, FILES = ['square', 'idle', 'open', 'hurt', 'dizzy', 'lion', 'cracker', 'big', 'rocket', 'bless', 'fire'];
 const SIZE = { cracker: 50, big: 70, rocket: 31, bless: 56, fire: 54, paper: 60 };
 let loading = null;

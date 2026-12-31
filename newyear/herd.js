@@ -1,24 +1,24 @@
 // 走春牧羊：手指帶路、羊群跟隨、走過開花、撿毛球。地圖在 herd-map.js、玩法規則在 herd-rules.js、存檔在 herd-save.js、介面在 herd-ui.js；這裡負責畫和走路。
-import * as M from './herd-map.js?v=66';
-import * as R from './herd-rules.js?v=66';
-import { dress, parts, TOP } from './herd-wear.js?v=66';
-import { isle, st, openHerd, at as here, walk, act, sow as sowAt, water, grand, tended, field, tilled, tick, lands, away, strolled, ride, lag } from './herd-save.js?v=66';
-import * as FOOT from './herd-walk.js?v=66';
-import * as SFX from './herd-sfx.js?v=66';
-import * as FX from './herd-fx.js?v=66';
-import * as UI from './herd-ui.js?v=66';
-import * as CHAT from './herd-chat.js?v=66';
-import * as F from './herd-folk.js?v=66';
-import * as SKY from './herd-sky.js?v=66';
-import { lampsIn, night } from './herd-night.js?v=66';
-import { liveAtlas, openAtlas } from './herd-atlas.js?v=66';
-import { verge as sides } from './herd-trek.js?v=66';
-import * as GUIDE from './herd-guide.js?v=66';
-import { bake, CH, TILE } from './herd-ground.js?v=66';
-import { now } from './cloud.js?v=20';
-import { play, unlock, isOn, toggle } from './sound.js?v=20';
-import { scene, refresh, state as bgm } from './music.js?v=23';
-import { image, whoAmI, atlasOf, walkOf } from './who.js?v=20';
+import * as M from './herd-map.js?v=67';
+import * as R from './herd-rules.js?v=67';
+import { dress, parts, TOP } from './herd-wear.js?v=67';
+import { isle, st, openHerd, at as here, walk, act, sow as sowAt, water, grand, tended, field, tilled, tick, lands, away, strolled, ride, lag } from './herd-save.js?v=67';
+import * as FOOT from './herd-walk.js?v=67';
+import * as SFX from './herd-sfx.js?v=67';
+import * as FX from './herd-fx.js?v=67';
+import * as UI from './herd-ui.js?v=67';
+import * as CHAT from './herd-chat.js?v=67';
+import * as F from './herd-folk.js?v=67';
+import * as SKY from './herd-sky.js?v=67';
+import { lampsIn, night } from './herd-night.js?v=67';
+import { liveAtlas, openAtlas } from './herd-atlas.js?v=67';
+import { verge as sides } from './herd-trek.js?v=67';
+import * as GUIDE from './herd-guide.js?v=67';
+import { bake, CH, TILE } from './herd-ground.js?v=67';
+import { now } from './cloud.js?v=22';
+import { play, unlock, isOn, toggle } from './sound.js?v=21';
+import { scene, refresh, state as bgm } from './music.js?v=24';
+import { image, whoAmI, atlasOf, walkOf } from './who.js?v=22';
 const $ = i => document.getElementById(i), cv = $('g'), c = cv.getContext('2d', { alpha: false }), ART = {}, TAU = Math.PI * 2, Q = new URLSearchParams(location.search);
 const TREES = Object.keys(M.RADIUS), VIEW = 410;
 const files = [...M.GROUND.map(g => 'g-' + g), ...TREES.map(t => 't-' + t), ...Array.from({ length: 12 }, (_, i) => 'f' + i), 'c-red', ...Object.keys(M.PLACES).slice(0, 6), 'cloud0', 'cloud1', 'cloud2', 'cloud3', 'b-sprout', 'b-bud'];
@@ -34,7 +34,7 @@ const canvas = (w, h) => { const e = document.createElement('canvas'); e.width =
 const tiles = new Map(), spare = []; let baker = null, texs = null, job = null, need = [];
 function readTex() { const o = {}; for (const g of M.GROUND) { const n = Math.round(TILE[g] * PX / CH), e = canvas(n, n), q = e.getContext('2d', { willReadFrequently: true }); q.imageSmoothingQuality = 'high'; q.drawImage(ART['g-' + g], 0, 0, n, n); o[g] = { n, d: q.getImageData(0, 0, n, n).data }; e.width = e.height = 0; } return o; }
 function openGround() {
-  texs = readTex(); try { baker = new Worker(new URL('./herd-ground.js?v=66', import.meta.url), { type: 'module' }); baker.onmessage = e => { const k = job?.k; job = null; if (!e.data.d) { setTimeout(next, 3000); return; } if (e.data.k === k) keep(k, new Uint8ClampedArray(e.data.d)); next(); }; baker.onerror = () => { baker = null; job = null; }; baker.postMessage({ tex: texs }); } catch (e) { baker = null; }   // 開不了背景執行緒就在這裡算
+  texs = readTex(); try { baker = new Worker(new URL('./herd-ground.js?v=67', import.meta.url), { type: 'module' }); baker.onmessage = e => { const k = job?.k; job = null; if (!e.data.d) { setTimeout(next, 3000); return; } if (e.data.k === k) keep(k, new Uint8ClampedArray(e.data.d)); next(); }; baker.onerror = () => { baker = null; job = null; }; baker.postMessage({ tex: texs }); } catch (e) { baker = null; }   // 開不了背景執行緒就在這裡算
 }
 function keep(k, d) { const e = spare.pop() || canvas(PX, PX); e.getContext('2d', { alpha: false }).putImageData(new ImageData(d, PX, PX), 0, 0); e.born = performance.now(); tiles.set(k, e); const most = Math.max(16, need.length + 3); for (const o of tiles.keys()) { if (tiles.size <= most) break; if (need.includes(o)) continue; spare.push(tiles.get(o)); tiles.delete(o); } while (spare.length > 3) { const o = spare.pop(); o.width = o.height = 0; } }
 function next() { if (job) return; const k = need.find(q => !tiles.has(q)); if (!k) return; const [i, j] = k.split(',').map(Number); if (!baker) { keep(k, bake(i, j, PX, texs)); return; } job = { k }; baker.postMessage({ i, j, k, px: PX }); }

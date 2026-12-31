@@ -1,6 +1,6 @@
 // 走春牧羊的天氣：台北現在的天氣（雲端 newyear-weather.ts 每 10 分鐘更新）、是不是晚上、封面換哪一張、街上的雨和雲影。
 // 看各種天氣長什麼樣：網址加 ?sky=rain（sun part gray fog rain heavy storm typhoon）、?night=1 或 0。
-import { call, now } from './cloud.js?v=20';
+import { call, now } from './cloud.js?v=22';
 const TAU = Math.PI * 2, Q = new URLSearchParams(location.search), calmly = matchMedia('(prefers-reduced-motion:reduce)').matches;
 /** [名稱, 圖示, 晚上的圖示, 說明] */
 export const KINDS = {

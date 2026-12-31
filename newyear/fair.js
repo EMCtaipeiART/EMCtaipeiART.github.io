@@ -1,7 +1,7 @@
 // 山頂老夜市四款遊戲共用的畫布底座：載圖、畫面大小、迴圈、暫停、倒數開場。遊戲本身只要給 update／draw／指標事件。
-import { image } from './who.js?v=20';
-import { play } from './sound.js?v=20';
-import { makeFx, rnd } from './fx.js?v=20';
+import { image } from './who.js?v=22';
+import { play } from './sound.js?v=21';
+import { makeFx, rnd } from './fx.js?v=22';
 export const W = 390;
 /** 進遊戲前才載圖；失敗可以重按 */
 export function loader(dir, files, art) { let p = null; return () => (p ||= Promise.all(files.map(async f => { art[f.split('/').pop()] = await image(`./art${f[0] === '/' ? f : `/${dir}/${f}`}.webp?v=1`); })).catch(e => { p = null; throw e; })); }

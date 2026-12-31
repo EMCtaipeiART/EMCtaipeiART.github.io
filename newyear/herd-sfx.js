@@ -1,7 +1,7 @@
 // 走春牧羊的音效：配合特效的錄音檔（sfx/*.m4a），爆開的時間對準畫面爆開的那一格。
 // 還沒下載好或播不出來時，退回 sound.js 即時合成的聲音。按鈕、羊叫聲仍用 sound.js。
-import { audio, isOn, play } from './sound.js?v=20';
-import { duck } from './music.js?v=23';
+import { audio, isOn, play } from './sound.js?v=21';
+import { duck } from './music.js?v=24';
 const V = new URL(import.meta.url).searchParams.get('v') || '';
 /** at 檔案裡第幾秒爆開（tools/herd-sfx-cut.py 會印出來）、vol 音量、or 沒載到時的替代聲音 */
 const CUE = {
@@ -11,6 +11,7 @@ const CUE = {
   fuse: { at: .83, or: 'charm' }, rise: { at: .71, or: 'saved' }, bloom: { at: .38, or: 'saved' },
   grab: { at: .01, or: 'charm' }, loot: { at: .13, or: 'fever' }, sow: { at: .01, or: 'land' }, feed: { at: .01, or: 'land' }, greet: { at: .02, or: 'saved' },
 };
+const VOL = .5;   // 總音量。不接壓縮器（原因見 sound.js 的 unlock），所以直接用比較小的固定音量，疊在一起也不破音
 const SMALL = ['sow', 'feed', 'grab', 'greet', 'pot', 'leap', 'hit', 'item', 'star', 'loot'], got = {}, live = new Set(); let bus = null;
 /** 下載並解開；聲音關著就不抓 */
 function load(n) {
@@ -20,7 +21,7 @@ function load(n) {
 export const warm = (...l) => { for (const n of l) if (CUE[n]) load(n); };
 /** 進遊戲後先抓常用的短音，再慢慢抓其他的 */
 export async function ready() { for (const n of [...SMALL, ...Object.keys(CUE)]) await load(n); }
-function out() { const a = audio(); if (!bus) { bus = a.createGain(); const c = a.createDynamicsCompressor(); c.threshold.value = -10; c.ratio.value = 4; const o = a.createGain(); o.gain.value = .66; bus.connect(c); c.connect(o); o.connect(a.destination); } bus.gain.value = isOn() ? .85 : 0; return bus; }
+function out() { const a = audio(); if (!bus) { bus = a.createGain(); bus.connect(a.destination); } bus.gain.value = isOn() ? VOL : 0; return bus; }
 /** wait 秒後爆開；scene 表示屬於登場畫面，關掉畫面時跟著收掉 */
 export function cue(n, wait = 0, { vol = 1, rate = 1, scene = false } = {}) {
   const a = audio(), m = CUE[n], b = got[n]?.buf; if (!a || !isOn() || document.hidden || window.emcPower?.quiet) return;
@@ -35,6 +36,6 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) for (
 export function hush(sec = .3) { const a = audio(); for (const o of live) if (o.scene) { const t = a.currentTime; o.g.gain.cancelScheduledValues(t); o.g.gain.setValueAtTime(o.g.gain.value, t); o.g.gain.linearRampToValueAtTime(0, t + sec); try { o.s.stop(t + sec + .02); } catch (e) {} live.delete(o); } if (a) duck(1, 0); }
 /** 重要的時刻：配樂先讓開 */
 export const hold = (to, sec) => { if (isOn()) duck(to, sec); };
-addEventListener('herdsound', () => setTimeout(() => { if (bus) bus.gain.value = isOn() ? .85 : 0; if (isOn()) ready(); }));
+addEventListener('herdsound', () => setTimeout(() => { if (bus) bus.gain.value = isOn() ? VOL : 0; if (isOn()) ready(); }));
 export const state = () => ({ loaded: Object.keys(got).filter(n => got[n].buf), live: [...live].map(o => [o.n, o.hit]) });
 export const buffer = n => got[n]?.buf;

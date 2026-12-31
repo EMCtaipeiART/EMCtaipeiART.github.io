@@ -1,4 +1,4 @@
-// 音效：WebAudio 即時合成，經過一點殘響讓聲音不乾。配樂在 music.js。
+// 音效：WebAudio 即時合成。配樂在 music.js。
 let ac, out, on = true, woke = false; try { on = localStorage.getItem('newyearSound') !== '0'; } catch (e) {}
 export const isOn = () => on, audio = () => ac;
 export function toggle() { on = !on; try { localStorage.setItem('newyearSound', on ? '1' : '0'); } catch (e) {} if (out) out.gain.value = on ? .8 : 0; return on; }
@@ -6,10 +6,7 @@ export function unlock() {
   if (!ac) {
     try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
     out = ac.createGain(); out.gain.value = on ? .8 : 0;
-    const comp = ac.createDynamicsCompressor(); out.connect(comp); comp.connect(ac.destination);
-    const len = ac.sampleRate * 1.1, b = ac.createBuffer(2, len, ac.sampleRate);
-    for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3.2; }
-    const rv = ac.createConvolver(), rg = ac.createGain(); rv.buffer = b; rg.gain.value = .22; out.connect(rv); rv.connect(rg); rg.connect(comp);
+    out.connect(ac.destination);   // 直接送出，不要接殘響（Convolver）或壓縮器（DynamicsCompressor）：手機滑開網頁時系統會降速，算不完就重複最後一小段，變成一聲「嗯」
   }
   if (ac.state !== 'running') ac.resume().catch(() => {});
 }

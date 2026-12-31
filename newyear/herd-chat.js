@@ -1,10 +1,10 @@
 // 走春牧羊的訊息：最上面的走馬燈、公共頻道、私人訊息。內容由 herd-save.js 跟雲端同步時順便帶回來，開著視窗時才問得比較勤。
-import { chat, st, wire } from './herd-save.js?v=66';
-import * as R from './herd-rules.js?v=66';
-import { place } from './herd-map.js?v=66';
-import { faceImg, paint } from './who.js?v=20';
-import { now } from './cloud.js?v=20';
-import { play } from './sound.js?v=20';
+import { chat, st, wire } from './herd-save.js?v=67';
+import * as R from './herd-rules.js?v=67';
+import { place } from './herd-map.js?v=67';
+import { faceImg, paint } from './who.js?v=22';
+import { now } from './cloud.js?v=22';
+import { play } from './sound.js?v=21';
 const $ = i => document.getElementById(i), STILL = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const safe = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 let hooks = {}, tab = 'all', to = '', box = null, thread = [], shown = new Set(), poll = 0, touched = 0, asking = false, draft = null;
