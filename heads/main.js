@@ -645,7 +645,7 @@ const FRONT = { Machi: .72, Amber: .9, Anna: .64, Leona: .72, Noise: 1, 廖秦�
 let cutArt = null;
 /** 結算與 FEVER 的零件圖：開局時先載好，出現時才不會閃一下 */
 let uiArt = null;
-function warmUi() { uiArt ||= ['card', 't-win', 't-off', 't-time', 'p-score', 'p-gold', 'coin', 'new', 'b-green', 'b-yellow', 'b-long', 'fv-banner', 'fv-frame'].map(n => { const im = new Image(); im.src = `ui/${n}.webp?v=2`; return im; }); }
+function warmUi() { uiArt ||= ['card', 't-win', 't-off', 't-time', 'p-score', 'p-gold', 'coin', 'new', 'b-green', 'b-yellow', 'b-long', 'fv-banner', 'fv-frame'].map(n => { const im = new Image(); im.src = `ui/${n}.webp?v=3`; return im; }); }
 function warmCut(id) { if (cutArt?.id === id) return; const im = new Image(), q = cutArt = { id, im, ok: false }; im.src = `fx/cut/${encodeURIComponent(id)}.webp?v=1`; im.decode().then(() => { q.ok = true; }, () => {}); }
 function playCut(id) {
   const q = cutArt?.id === id && cutArt.ok ? cutArt.im : null; $('cutin').classList.toggle('vfx', Boolean(q)); if (!q) return;
@@ -729,7 +729,7 @@ function end(r) {
   const sheet = $('resultM').firstElementChild; sheet.classList.remove('best', 'show'); void sheet.offsetWidth;
   $('rBest').hidden = true; $('resultM').hidden = false; sheet.classList.add('show');
   $('resultM').querySelector('.res-content').scrollTop = 0;
-  { const t = $('rTitle'), txt = t.textContent, n = { '打倒了！': 'win', '下班囉！': 'off', '時間到！': 'time' }[txt]; if (n) t.innerHTML = `<img src="ui/t-${n}.webp?v=2" alt="${txt}">`; }   // 標題是生好的圖
+  { const t = $('rTitle'), txt = t.textContent, n = { '打倒了！': 'win', '下班囉！': 'off', '時間到！': 'time' }[txt]; if (n) t.innerHTML = `<img src="ui/t-${n}.webp?v=3" alt="${txt}">`; }   // 標題是生好的圖
   // 結算演出：分數跑表（滴滴聲）→ 新紀錄印章 → 遊戲幣跑表
   $('rLvMul').hidden = true;
   countUp($('rScore'), rawScore, 1300, true, () => {
