@@ -1,10 +1,10 @@
 // 走春牧羊的規則：撿毛球、種進花盆、走路讓牠長大、拔出小羊、羊走過開花。前台和 Worker（worker/src/newyear-herd.ts）共用。
 // 前台先照規則做給玩家看，每十幾秒把「做了哪些事」送到雲端再做一次，以雲端的結果為準。
-import OLDPARKS from './herd-parks.js?v=38';
-import { FIELDS as NEWPARKS, land, noise, lawn, onTile, paved, place, places, rand, hash, parkAt, shore, zoneOf, MAP, START, street, toRoad } from './herd-map.js?v=38';
-export * from './herd-breeds.js?v=38';
-import * as World from './herd-map.js?v=38'; export { World };   // 規則實際用的那一份地圖：雲端、測試、工具要從這裡拿，網址不同會變成兩份
-import { BREEDS, draw, KINDS, localBall, seasonBall, special } from './herd-breeds.js?v=38';
+import OLDPARKS from './herd-parks.js?v=39';
+import { FIELDS as NEWPARKS, land, noise, lawn, onTile, paved, place, places, rand, hash, parkAt, shore, zoneOf, MAP, START, street, toRoad } from './herd-map.js?v=39';
+export * from './herd-breeds.js?v=39';
+import * as World from './herd-map.js?v=39'; export { World };   // 規則實際用的那一份地圖：雲端、測試、工具要從這裡拿，網址不同會變成兩份
+import { BREEDS, draw, KINDS, localBall, seasonBall, special } from './herd-breeds.js?v=39';
 const FIELDS = [...OLDPARKS, ...NEWPARKS];   // 公園花田：舊地圖的在前面，編號不變
 export const HOUR = 3600000, SLOT = 6 * HOUR, GRID = 820, OUT = 16, IDLE = 3600 / HOUR, SPEED = 172, FIRST = 4000, METRE = 40, REACH = 260;
 /** 羊越多花盆越多：[需要幾隻, 花盆數] */

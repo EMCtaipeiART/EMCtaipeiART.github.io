@@ -1,12 +1,12 @@
 // 走春牧羊的介面：花盆、籃子、羊圈、拔羊的演出。
-import * as R from './herd-rules.js?v=38';
-import { NEWS } from './herd-news.js?v=38';
+import * as R from './herd-rules.js?v=39';
+import { NEWS } from './herd-news.js?v=39';
 import { faceImg, GHOST, paint } from './who.js?v=20';
-import { act, greet, isle, post, purse, shop, st } from './herd-save.js?v=38';
-import { portrait, worn } from './herd-wear.js?v=38';
+import { act, greet, isle, post, purse, shop, st } from './herd-save.js?v=39';
+import { portrait, worn } from './herd-wear.js?v=39';
 import { now } from './cloud.js?v=20';
-import * as FOOT from './herd-walk.js?v=38';
-import * as SKY from './herd-sky.js?v=38';
+import * as FOOT from './herd-walk.js?v=39';
+import * as SKY from './herd-sky.js?v=39';
 import { play, unlock } from './sound.js?v=19';
 const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=12`, m = w => Math.ceil(w / R.METRE).toLocaleString();
 let view = null, wish = 0, whom = '', toss = '', inn = null, pal = null, asked = false, here = null, team = {}, open = '', slot = 0, was = '', hooks = {}, toastT = 0;
@@ -251,8 +251,9 @@ export function bagFull(k) {
 const mixLeft = (p, k) => R.sackLv(p) >= R.MIX_LV && R.BREEDS[k].tier < 2 && !R.canMix(p, k) ? `<small class="lack">還差 ${R.MIX - (p.bag[k] || 0)} 顆可換</small>` : '';
 function draw(v, e = $('sheet'), paint = faces) {
   if (v !== 'shop' && v !== 'pick') sure = ''; if (v !== 'bag') toss = ''; if (v !== 'foot') trip = null; open = v; const p = st.p; e.classList.toggle('on', !!v); if (!v) return;
-  if (v === 'plant' || v === 'bag') { const l = R.KINDS.filter(k => p.bag[k] > 0).sort((a, b) => R.BREEDS[b].tier - R.BREEDS[a].tier), show = l;
-    e.innerHTML = `<h2>${v === 'plant' ? '種哪一顆？' : `毛球籃子 ${R.bagCells(p)}/${R.bagMax(p)} 格<span>共 ${R.bagOf(p)} 顆</span>`}</h2><button class="x" aria-label="關閉"></button>${v === 'bag' ? skill('採集能力', R.SACK, R.sackLv(p), p.pulled, ['拔', '隻小羊'], sackGain) : ''}<div class="grid">${show.map(k => { const q = R.BREEDS[k], n = p.bag[k] || 0, first = p.pulled + p.pots.filter(Boolean).length < 2; return v === 'plant' ? `<button data-b="${k}"${q.tier > 2 ? ' class="leg"' : ''}>${card('w-' + k, `${q.n} ×${n}`, `${rare(q)}<small>走 ${m(first ? R.FIRST : q.need)} 公尺</small>`)}</button>` : `<div${q.tier > 2 ? ' class="leg"' : ''}>${card('w-' + k, `${q.n} ×${n}`, `${rare(q)}${n ? `<div class="tools">${R.canMix(p, k) ? `<button class="mixb" data-mix="${k}">${R.MIX} 顆換${R.TIERS[q.tier + 1].n}</button>` : mixLeft(p, k)}<small>佔 ${R.cellsOf(n)} 格</small><button class="toss${toss === k ? ' sure' : ''}" data-toss="${k}" aria-label="丟掉一顆${q.n}的毛球">${toss === k ? '確定丟' : '丟掉'}</button></div>` : ''}`, !n)}</div>`; }).join('')}</div><p>${v === 'plant' ? l.length ? '關掉遊戲也會慢慢長，走路長得快很多。' : '籃子空了，跟著箭頭去撿毛球。' : `同一種 ${R.STACK} 顆疊一格。${l.length ? `${R.sackLv(p) >= R.MIX_LV ? `同一種 ${R.MIX} 顆可以換 1 顆高一級的，最高換到稀有。` : ''}不要的可以丟掉，丟了拿不回來。` : '籃子空了，跟著箭頭去撿毛球。'}毛球每 6 小時換一批，哪裡撿得到哪一種，看羊圈的圖鑑。`}</p>`; }
+  if (v === 'plant') e.innerHTML = plantSheet();
+  else if (v === 'bag') { const l = R.KINDS.filter(k => p.bag[k] > 0).sort((a, b) => R.BREEDS[b].tier - R.BREEDS[a].tier);
+    e.innerHTML = `<h2>毛球籃子 ${R.bagCells(p)}/${R.bagMax(p)} 格<span>共 ${R.bagOf(p)} 顆</span></h2><button class="x" aria-label="關閉"></button>${skill('採集能力', R.SACK, R.sackLv(p), p.pulled, ['拔', '隻小羊'], sackGain)}<div class="grid big">${l.map(k => { const q = R.BREEDS[k], n = p.bag[k] || 0; return `<div ${frame(k)}>${band(k)}${card('w-' + k, `${q.n} ×${n}`, `${why(k).tag}${n ? `<div class="tools">${R.canMix(p, k) ? `<button class="mixb" data-mix="${k}">${R.MIX} 顆換${R.TIERS[q.tier + 1].n}</button>` : mixLeft(p, k)}<small>佔 ${R.cellsOf(n)} 格</small><button class="toss${toss === k ? ' sure' : ''}" data-toss="${k}" aria-label="丟掉一顆${q.n}的毛球">${toss === k ? '確定丟' : '丟掉'}</button></div>` : ''}`, !n)}</div>`; }).join('')}</div><p>${`同一種 ${R.STACK} 顆疊一格。${l.length ? `${R.sackLv(p) >= R.MIX_LV ? `同一種 ${R.MIX} 顆可以換 1 顆高一級的，最高換到稀有。` : ''}不要的可以丟掉，丟了拿不回來。` : '籃子空了，跟著箭頭去撿毛球。'}毛球每 6 小時換一批，哪裡撿得到哪一種，看羊圈的圖鑑。`}</p>`; }
   else if (v === 'isle') { e.innerHTML = isleSheet(); paint(e); }
   else if (v === 'folk') { e.innerHTML = folkSheet(); paint(e); }
   else if (v === 'foot') e.innerHTML = footSheet();
@@ -304,12 +305,23 @@ let group = 'all'; const span = q => q.a === q.b ? R.dateOf(q.a) : `${R.dateOf(q
 let breed = 'white'; const rare = q => `<i class="t${q.tier}">${R.TIERS[q.tier].n}</i>`, type = t => `<i class="el ${t}">${R.TYPES[t]}</i>`;
 const penTabs = v => { const n = st.p.seen.filter(k => R.BREEDS[k]).length; return `<div class="tabs"><button data-to2="farm" class="${v === 'farm' ? 'on' : ''}">帶出門</button><button data-to2="dex" class="${v === 'dex' ? 'on' : ''}">圖鑑 ${n}/${R.KINDS.length}</button></div>`; };
 /** 羊的卡片，圖鑑、帶出門、派羊共用：外框和上面的色帶是稀有度，圓圈是屬性，下面是星級 */
-const ewe = (k, foot, off) => { const q = R.BREEDS[k]; return `<i class="band">${type(q.type)}${R.TIERS[q.tier].n}</i>${card(k + 'f', q.n, foot, off)}`; };
+const band = k => `<i class="band">${type(R.BREEDS[k].type)}${R.TIERS[R.BREEDS[k].tier].n}</i>`, ewe = (k, foot, off) => band(k) + card(k + 'f', R.BREEDS[k].n, foot, off);
 const stars = n => `<i class="lv${n >= R.STARS.length ? ' max' : ''}">${n} 星</i>`;
 const own = k => { const n = st.p.sheep[k] || 0; return n ? `<span class="has">${stars(R.starOf(n))}<em>×${n}</em></span>` : `<span class="has none">${st.p.seen.includes(k) ? '現在沒養' : '還沒養過'}</span>`; };
 /** 離下一顆星還差幾隻 */
 const climb = k => { const n = st.p.sheep[k] || 0, s = R.starOf(n), a = R.STARS[s - 1] || 0, b = R.STARS[s]; return `<i class="climb"><u style="width:${b ? (n - a) / (b - a) * 100 : 100}%"></u></i><small>${b ? `再 ${b - n} 隻升 ${s + 1} 星` : '已經滿星'}</small>`; };
 let only = -1; const HIGH = [3, 2, 1, 0], frame = (k, more = '') => `class="ewe f${R.BREEDS[k].tier}${more}"`;
+/** 這顆毛球種了有什麼好處：g 0 圖鑑還缺、1 手上的種完就升星、2 其他；花盆裡正在長的先算進去 */
+function why(k) {
+  const p = st.p, grow = p.pots.filter(q => q?.b === k).length, n = (p.sheep[k] || 0) + grow, s = R.starOf(n), next = R.STARS[s], left = next - n;
+  if (!p.seen.includes(k) && !grow) return { g: 0, left: 0, tag: '<i class="why new">圖鑑還缺</i>' }; if (!next) return { g: 2, left: 999, tag: '<i class="why">已經滿星</i>' };
+  return left <= (p.bag[k] || 0) ? { g: 1, left, tag: `<i class="why up">種 ${left} 顆升 ${s + 1} 星</i>` } : { g: 2, left, tag: `<i class="why">差 ${left} 隻升 ${s + 1} 星</i>` };
+}
+function plantSheet() {
+  const p = st.p, first = p.pulled + p.pots.filter(Boolean).length < 2, l = R.KINDS.filter(k => p.bag[k] > 0).map(k => [k, why(k)]).sort((a, b) => R.BREEDS[b[0]].tier - R.BREEDS[a[0]].tier || a[1].left - b[1].left), best = l.find(q => q[1].g === 0) || l.find(q => q[1].g === 1);
+  const one = ([k, w]) => { const q = R.BREEDS[k], grow = p.pots.filter(o => o?.b === k).length; return `<button data-b="${k}" ${frame(k)} aria-label="種${q.n}">${best?.[0] === k ? '<i class="pickme">推薦</i>' : ''}${band(k)}<span class="turn"><img src="${pic('w-' + k)}" alt=""><img src="${pic(k + 'f')}" alt=""></span><b>${q.n}</b>${w.tag}<small>有 ${p.bag[k]} 顆${grow ? `・種著 ${grow} 顆` : ''}<br>${p.sheep[k] ? `養了 ${p.sheep[k]} 隻・${R.starOf(p.sheep[k])} 星` : '還沒有這隻羊'}<br>走 ${m(first ? R.FIRST : q.need)} 公尺</small></button>`; };
+  return `<h2>種哪一顆？</h2><button class="x" aria-label="關閉"></button>${[['圖鑑還缺的', '種了就多一種羊'], ['種了就升星', '籃子裡的毛球夠升一顆星'], ['其他毛球', '慢慢累積隻數']].map(([t, d], g) => { const q = l.filter(v => v[1].g === g); return q.length ? `<h3 class="tier">${t}<small>${d}</small></h3><div class="grid big seeds">${q.map(one).join('')}</div>` : ''; }).join('')}<p>${l.length ? '點一顆就種下去。關掉遊戲也會慢慢長，走路長得快很多。' : '籃子空了，跟著箭頭去撿毛球。'}</p>`;
+}
 function farmSheet() {
   const p = st.p, f = R.flockOf(p), away = R.awayOf(p), n = {}, all = R.KINDS.filter(k => p.sheep[k] > 0), by = i => all.filter(k => R.BREEDS[k].tier === i).sort((a, b) => p.sheep[b] - p.sheep[a]); f.forEach(k => { n[k] = (n[k] || 0) + 1; }); if (only >= 0 && !by(only).length) only = -1;
   const one = k => { const q = R.BREEDS[k], c = p.sheep[k] - (away[k] || 0); return `<div ${frame(k, n[k] ? ' out' : '')}><button class="look" data-dex="${k}" aria-label="看${q.n}的能力">${ewe(k, own(k))}</button>${climb(k)}<small class="str">力氣 ${q.power}${away[k] ? `・${away[k]} 隻搬貨中` : ''}</small><span class="step"><button data-o="${k}" data-d="-1" aria-label="少帶一隻${q.n}" ${n[k] ? '' : 'disabled'}>−</button><em>${n[k] || 0}</em><button data-o="${k}" data-d="1" aria-label="多帶一隻${q.n}" ${(n[k] || 0) < c && f.length < R.OUT ? '' : 'disabled'}>＋</button></span></div>`; };
