@@ -154,3 +154,5 @@ https://emc-art.com/heads/ ・元宇宙右上「小遊戲」面板也有入口�
 - 加時間的招（Noise、王穗紜）一局合計最多 18 秒，免得一局不會結束。
 - 延遲動作用 `later(秒, fn)`（遊戲時間，暫停會停），不要用 setTimeout。
 - 小圖都在 `pic()` 預先畫好再貼，不要在每格用 shadowBlur。
+
+- `fx.js`／`fx/hit.webp`：盤面光影（2027-01-01）。逐格衝擊光開局先依角色顏色染好；`Game.spark／lamp／streaks` 負責爆光、打光、拖尾碎片。

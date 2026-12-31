@@ -2,6 +2,7 @@
 import { GAME_SECONDS, MIN_LINK, FEVER_NEED, FEVER_SECONDS, COMBO_GAP, BUBBLE_R, byId, baseScore, clearScore, bubbleFor,
   skillVal, gaugeOf, isGhost, rng, linkDamage, SKILL_DAMAGE, ATTACKS, traitMult, nearBonus } from './logic.js?v=3';
 import { ACTS, bit, glow, drawMark, drawBloom, frost } from './acts.js?v=1';
+import { warm, drawHit, HIT_FRAMES } from './fx.js?v=1';
 
 export const W = 400;
 export let H = 600;                       // 世界座標：寬固定 400，高依開局時外框比例 560～720（瘦長手機瓶子也跟著變高，不留空白）
@@ -107,6 +108,7 @@ export class Game {
     const glow = c => { const G = document.createElement('canvas'); G.width = G.height = 64; const x = G.getContext('2d'), q = x.createRadialGradient(32, 32, 8, 32, 32, 32);
       q.addColorStop(0, c + 'ff'); q.addColorStop(.45, c + 'aa'); q.addColorStop(1, c + '00'); x.fillStyle = q; x.fillRect(0, 0, 64, 64); return G; };
     this.glowW = glow('#ffffff'); this.glowG = glow('#ffd250');
+    warm(['#ffffff', '#ffd23f', ...this.types.map(t => this.colOf(t))]);
     const L = this.light = document.createElement('canvas'); L.width = W; L.height = H; const g = L.getContext('2d');
     let gr = g.createRadialGradient(W * .5, -H * .1, 20, W * .5, H * .1, H * .75);
     gr.addColorStop(0, 'rgba(255,255,240,.32)'); gr.addColorStop(1, 'rgba(255,255,240,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
@@ -169,6 +171,7 @@ export class Game {
     }
     if (!best) return;
     if (atHead) this.chain.unshift(best); else this.chain.push(best);
+    { const col = this.colOf(best.t); this.spark(best.x, best.y, best.r * 2.9, col, { fps: 84 }); this.lamp(best.x, best.y, best.r * 2, col, .2); }
     this.tip = best; best.pop = .6; this.sound?.('pick', this.chain.length); navigator.vibrate?.(6);
   }
   up() {
@@ -191,6 +194,12 @@ export class Game {
     near.forEach(o => this.fx.push({ type: 'zap', x: o.c.x, y: o.c.y, x2: o.h.x, y2: o.h.y, t: this.clock, life: .35 }));
     if (near.length) { this.sound?.('zap'); this.clearSet(near.map(o => o.h), '通電！', 1, 'skill', { kind: 'bolt' }); }
   }
+  // ---------- 光影（2027-01-01 Machi：光影特效要更有遊戲感） ----------
+  colOf(t) { const c = this.faces?.[t]?.ring || byId[t]?.color; return /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#ffffff'; }
+  /** 逐格衝擊光：size 寬度、wait 幾秒後爆、mon 跟著怪物走 */
+  spark(x, y, size, col, { wait = 0, fps = 42, rot = Math.random() * 6.28, mon = false } = {}) { this.fx.push({ type: 'hit', x, y, r: size, color: col, rot, fps, mon, t: this.clock + wait, life: HIT_FRAMES / fps }); }
+  /** 打在盤面上的光：照亮旁邊的頭，很快暗掉 */
+  lamp(x, y, r, col, life = .4, wait = 0) { this.fx.push({ type: 'lamp', x, y, r, color: col, t: this.clock + wait, life }); }
   puffAt(x, y, kind, n = 4) { for (let i = 0; i < n; i++) { const a = this.rand() * 6.28, v = 60 + this.rand() * 200; this.fx.push({ type: 'bit', k: kind, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, r: 8 + this.rand() * 8, rot: this.rand() * 6, w: (this.rand() - .5) * 14, t: this.clock, life: .45 + this.rand() * .3 }); } }
 
   // ---------- 消除與分數 ----------
@@ -207,7 +216,7 @@ export class Game {
     this.score += pts; this.longest = Math.max(this.longest, n); this.cleared += n; this.links++; if (n >= 7) this.bigLinks++;
     const tail = chain[chain.length - 1];
     const near = this.nearMon(chain);
-    this.hurt(linkDamage(n) * sticker * (near ? nearBonus(this.mon?.trait) : 1), tail.x, tail.y, false, { src: 'link', n }); this.cleanse(chain);
+    this.hurt(linkDamage(n) * sticker * (near ? nearBonus(this.mon?.trait) : 1), tail.x, tail.y, false, { src: 'link', n, col: this.colOf(chain[0].t) }); this.cleanse(chain);
     if (near) this.text(this.mon.x, this.mon.y - this.mon.r - 10, '近身攻擊！', 1.1, '#ffd166');
     const own = chain.filter(h => h.t === this.main).reduce((a, h) => a + (h.big ? 5 : 1), 0);
     this.gauge = Math.min(this.need, this.gauge + own);
@@ -226,9 +235,12 @@ export class Game {
     if (wantTime && this.phase === 'play' && this.extra + this.timeBubbles * TIME_BUBBLE_SEC < TIME_BONUS_MAX && this.heads.filter(o => o.size === 'time' && !o.die).length < 2)
       this.later(chain.length * .035 + .22, () => { const h = this.add('', end.x + 20, end.y - 30); this.toBubble(h, 'time'); h.pop = 1; this.sound?.('bubble'); });
     this.sound?.('clear', n);
-    this.fx.push({ type: 'ring', x: end.x, y: end.y, r: 70 + n * 6, color: 'rgba(255,255,255,.95)', t: this.clock, life: .45 });
-    if (n >= 7) { this.hitstop = .09; this.flash = 1; this.fx.push({ type: 'ring', x: end.x, y: end.y, r: 160 + n * 8, color: byId[chain[0].t]?.color || '#ffd166', t: this.clock, life: .6 }); }
-    if (n >= 10) this.shake = 9;
+    // 依序爆到最後一顆才是最大的一下：小連線一道光；7 顆以上盤面先暗再被打亮；10 顆以上再疊一層金光
+    const col = this.colOf(chain[0].t), last = (chain.length - 1) * Math.min(.05, .6 / chain.length);
+    this.spark(end.x, end.y, 130 + Math.min(n, 20) * 13, col, { wait: last }); this.lamp(end.x, end.y, 90 + Math.min(n, 20) * 10, col, .5, last);
+    if (n >= 7) { this.hitstop = .09; this.dusk = 1;
+      this.later(last, () => { this.dusk = 1; this.flash = Math.max(this.flash, .35); this.shake = Math.max(this.shake, n >= 10 ? 12 : 6); this.fx.push({ type: 'ring', x: end.x, y: end.y, r: 160 + n * 8, color: col, t: this.clock, life: .55 }); });
+      if (n >= 10) { this.spark(end.x, end.y, 330 + Math.min(n, 20) * 10, '#ffd23f', { wait: last + .07, fps: 34 }); this.lamp(end.x, end.y, 330, '#ffd23f', .7, last + .05); } }
   }
   /** 技能、泡泡消掉一批（不看連線長度，固定 1.2 倍） */
   clearSet(list, label = '', dmgMult = 1, src = 'skill', o = {}) {   // o：kind 碎片造型、step 依序爆開的間隔、taken 招式途中已經收走的
@@ -255,9 +267,11 @@ export class Game {
     if (tm > 1.05 && c > (this.weakTextT || 0)) { this.weakTextT = c + .8; this.text(m.x, m.y + m.r + 18, '弱點！', 1.15, '#7bf0ff'); }
     const k = raw ? 1 : tm * (this.weak ? 1.3 : 1) * (this.fever > 0 ? 1.5 : 1) * (c < this.until.boost ? this.boostMult : 1) * (c < this.until.coin ? 1.3 : 1) * (c < m.shield ? .3 : 1);
     const dmg = Math.max(1, Math.round(d * k));
-    m.hp = Math.max(0, m.hp - dmg); m.dealt += dmg; m.hitT = c;
+    m.hp = Math.max(0, m.hp - dmg); m.dealt += dmg;
+    // 光彈飛到了才打亮怪物
+    this.later(raw ? 0 : .42, () => { m.hitT = this.clock; }); if (!raw && !m.dead) this.spark(m.x, m.y, m.r * (dmg >= 25 ? 4.4 : 3), ctx.col || '#ffd23f', { wait: .42, mon: true });
     this.checkRage();
-    for (let i = 0; i < Math.min(6, 1 + Math.floor(dmg / 8)); i++) this.fx.push({ type: 'shot', x: x + (this.rand() - .5) * 30, y: y + (this.rand() - .5) * 30, t: c + i * .03, life: .5 });
+    for (let i = 0; i < Math.min(6, 1 + Math.floor(dmg / 8)); i++) this.fx.push({ type: 'shot', color: ctx.col, x: x + (this.rand() - .5) * 30, y: y + (this.rand() - .5) * 30, t: c + i * .03, life: .5 });
     this.onHit?.(dmg, m.hp, m.maxHp, dmg >= 25 || k >= 1.5);
     if (m.hp <= 0) this.monsterDown();
     return dmg;
@@ -325,7 +339,7 @@ export class Game {
     const m = this.mon; if (m.dead) return;
     m.dead = true; m.deadT = this.clock;
     this.fx.push({ type: 'ring', x: m.x, y: m.y, r: 220, color: '#ffd23f', t: this.clock, life: .7 }, { type: 'ring', x: m.x, y: m.y, r: 140, color: '#ffffff', t: this.clock, life: .5 }, { type: 'monDie', x: m.x, y: m.y, r: m.r, t: this.clock, life: 1 });
-    for (let i = 0; i < 24; i++) { const a = this.rand() * 6.28, s = 120 + this.rand() * 380; this.fx.push({ type: 'star', x: m.x, y: m.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 100, r: 8 + this.rand() * 7, rot: this.rand() * 6, t: this.clock, life: .9 }); }
+    this.dusk = 1; [[620, '#ffd23f', 0], [420, '#ffffff', .1], [520, '#ffd23f', .32]].forEach(([r, q, w]) => this.spark(m.x, m.y, r, q, { wait: w, fps: 30 })); this.lamp(m.x, m.y, 420, '#ffd23f', 1); this.streaks(m.x, m.y, 18, '#ffd23f', 520);
     if (this.phase === 'play') {   // 時間內打倒：剩下的秒數換成分數，直接進結算演出（戳剩下的泡泡、放最後一次技能）
       const left = Math.ceil(this.time), bonus = Math.round((5000 + left * 600) * (m.scoreMult || 1));   // 不要太大，免得快速打倒簡單關比認真打高難度還高分
       this.leftSec = left; this.winBonus = bonus; this.score += bonus;
@@ -387,6 +401,7 @@ export class Game {
     if (h.die) return;
     const r = BUBBLE_R[h.size] || 70;
     this.kill(h);
+    this.spark(h.x, h.y, r * 2.5, h.size === 'star' ? '#ffd23f' : '#ffffff', { fps: 36 }); this.lamp(h.x, h.y, r * 1.5, h.size === 'star' ? '#ffd23f' : '#8fd8ff', .5);
     this.ring(h.x, h.y, r, h.size === 'time' ? '#8ff0b0' : h.size === 'star' ? '#ffd166' : '#bfe9ff');
     this.fx.push({ type: 'ring', x: h.x, y: h.y, r: r * .6, color: 'rgba(255,255,255,.95)', t: this.clock, life: .35 });
     for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28, v = 220 + this.rand() * 160; this.fx.push({ type: 'drop', x: h.x, y: h.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 4 + this.rand() * 4, color: h.size === 'time' ? '#b8ffd0' : h.size === 'star' ? '#ffe9a0' : '#d8f3ff', t: this.clock, life: .5 }); }
@@ -584,6 +599,7 @@ export class Game {
     }
     if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 30);
     if (this.flash > 0) this.flash = Math.max(0, this.flash - dt * 5);
+    if (this.dusk > 0) this.dusk = Math.max(0, this.dusk - dt * 2.6);
     if (this.danger > 0) this.danger = Math.max(0, this.danger - dt * 1.6);
     this.lightA = (this.lightA || 0) + dt;
     this.fx = this.fx.filter(f => c - f.t < (f.life || .6));
@@ -620,13 +636,14 @@ export class Game {
       }
     }
   }
+  /** 能量碎片：拖著尾巴往外射，尖端白、尾巴是角色顏色 */
+  streaks(x, y, n, color, v) { for (let i = 0; i < n; i++) { const a = (i + Math.random() * .8) / n * 6.28, s = v * (.5 + Math.random() * .7); this.fx.push({ type: 'streak', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 3 + Math.random() * 3, color, t: this.clock, life: .34 + Math.random() * .14 }); } }
   burst(h) {
-    const color = h.kind === 'bubble' ? '#bfe9ff' : (byId[h.t]?.color || '#ffffff');
+    const color = h.kind === 'bubble' ? '#bfe9ff' : this.colOf(h.t);
     if (h.bk) this.puffAt(h.x, h.y, h.bk, 5);   // 招式消掉的：噴該角色專屬的碎片
-    else for (let i = 0; i < 6; i++) { const a = this.rand() * 6.28, s = 120 + this.rand() * 220; this.fx.push({ type: 'dot', x: h.x, y: h.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 4 + this.rand() * 5, color, t: this.clock, life: .5 }); }
-    this.fx.push({ type: 'pop', x: h.x, y: h.y, r: h.r, color, t: this.clock, life: .28 });
-    if (h.big) { this.fx.push({ type: 'ring', x: h.x, y: h.y, r: 150, color: '#ffd23f', t: this.clock, life: .6 }); this.flash = Math.max(this.flash || 0, .7); this.shake = Math.max(this.shake, 7); }
-    for (let i = 0; i < (h.big ? 12 : 0); i++) { const a = this.rand() * 6.28, s = 60 + this.rand() * (h.big ? 320 : 140); this.fx.push({ type: 'star', x: h.x, y: h.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 80, r: 7 + this.rand() * 6, rot: this.rand() * 6, t: this.clock, life: .7 }); }
+    else this.streaks(h.x, h.y, 5, color, 300);
+    this.spark(h.x, h.y, h.r * 4.2, color, { fps: 58 }); this.lamp(h.x, h.y, h.r * 2, color, .2);
+    if (h.big) { this.spark(h.x, h.y, 330, '#ffd23f', { wait: .04, fps: 34 }); this.lamp(h.x, h.y, 260, '#ffd23f', .6); this.streaks(h.x, h.y, 10, '#ffd23f', 460); this.dusk = Math.max(this.dusk || 0, .8); this.shake = Math.max(this.shake, 7); }
     this.fx.push({ type: 'ghost', h: { ...h }, t: this.clock, life: .25 });
   }
   hud() {
@@ -653,7 +670,7 @@ export class Game {
     const sx = this.shake ? (Math.random() - .5) * this.shake : 0, sy = this.shake ? (Math.random() - .5) * this.shake : 0;
     g.setTransform(k, 0, 0, k, sx * k, sy * k);
     // 連線中：同種的頭以外變暗
-    const linking = this.chain.length ? this.chain[0].t : '', wild = c < this.until.wild;
+    const linking = this.chain.length ? this.chain[0].t : '', wild = c < this.until.wild, tone = wild ? '#ff4a5a' : linking ? this.colOf(linking) : '';
     // 頭
     const sorted = [...this.heads].sort((a, b) => (a.big - b.big));
     // 接觸陰影（不跟著頭轉，固定在下方，讓頭有份量）
@@ -667,6 +684,10 @@ export class Game {
     }
     const act = this.act, lit = act?.lit;
     if (act) { const a = act.dim * Math.min(1, act.t * 6); g.fillStyle = `rgba(3,16,12,${a})`; g.fillRect(-20, -20, W + 40, H + 40); act.under(g); g.globalAlpha = 1; }
+    if (tone) {   // 連線中的頭把自己的顏色照到背後（畫在大頭下面，不蓋臉）
+      const im = glow(tone); g.globalAlpha = Math.min(.95, .5 + this.chain.length * .04) * (.88 + .12 * Math.sin(c * 12));
+      for (const h of this.chain) { const r = h.r * 2.3; g.drawImage(im, h.x - r, h.y - r, r * 2, r * 2); } g.globalAlpha = 1;
+    }
     for (const h of sorted) {
       if (h.gone) continue;
       let s = 1;
@@ -678,21 +699,25 @@ export class Game {
       const sq = Math.max(-.12, Math.min(.12, h.vy / 3500));
       const rx = h.r * s * breathe * (1 + sq * .6), ry = h.r * s * breathe * (1 - sq);
       const same = linking && (h.t === linking || wild);
-      g.globalAlpha = lit ? (lit(h) ? 1 : .38) : linking && !inChain && !same ? .55 : 1;
+      g.globalAlpha = lit ? (lit(h) ? 1 : .38) : linking && !inChain && !same ? Math.max(.34, .58 - this.chain.length * .022) : 1;
       // 發光改用預先畫好的光暈圖（shadowBlur 每格每顆都要模糊運算，手機很耗電）
-      if (inChain || h.big || same) { const gl = inChain || same ? this.glowW : this.glowG, R1 = h.r * s * (inChain ? 1.6 : same ? 1.35 : 1.5), a0 = g.globalAlpha;
+      if (inChain || h.big || same) { const gl = inChain ? glow(tone) : same ? this.glowW : this.glowG, R1 = h.r * s * (inChain ? 1.6 : same ? 1.35 : 1.5), a0 = g.globalAlpha;
         g.globalAlpha = inChain ? 1 : same ? .55 : .9; g.drawImage(gl, h.x - R1, h.y - R1, R1 * 2, R1 * 2); g.globalAlpha = a0; }
-      if (h.big && !h.die) {   // 大頭：背後金色光暈＋旋轉光芒
-        g.save(); g.translate(h.x, h.y); g.globalCompositeOperation = 'lighter'; const R0 = h.r * 1.55;
-        const ag = g.createRadialGradient(0, 0, h.r * .5, 0, 0, R0); ag.addColorStop(0, 'rgba(255,210,80,.55)'); ag.addColorStop(1, 'rgba(255,210,80,0)');
-        g.fillStyle = ag; g.beginPath(); g.arc(0, 0, R0, 0, 6.29); g.fill(); g.rotate(c * .8);
-        g.fillStyle = 'rgba(255,240,170,.35)'; for (let i = 0; i < 8; i++) { g.rotate(Math.PI / 4); g.beginPath(); g.moveTo(-6, h.r * .8); g.lineTo(6, h.r * .8); g.lineTo(0, R0 * 1.05); g.fill(); }
-        g.restore();
+      if (h.big && !h.die) {   // 大頭：會呼吸的金光＋兩道繞著跑的能量弧
+        const a0 = g.globalAlpha, R0 = h.r * (1.62 + Math.sin(c * 4) * .1), q = h.r * 1.2; g.globalAlpha = a0 * .75; g.drawImage(this.glowG, h.x - R0, h.y - R0, R0 * 2, R0 * 2); g.globalAlpha = a0; g.lineCap = 'round';
+        for (let i = 0; i < 2; i++) { const a = c * 3.4 + i * 3.14; g.strokeStyle = '#ffb21f'; g.lineWidth = 6; g.beginPath(); g.arc(h.x, h.y, q, a, a + 1.25); g.stroke(); g.strokeStyle = '#fffbe0'; g.lineWidth = 2.5; g.beginPath(); g.arc(h.x, h.y, q, a + .35, a + 1.25); g.stroke(); }
       }
       if (h.kind === 'bubble') this.drawBubble(g, h, rx, c);
       else if (h.kind === 'junk') this.drawJunk(g, h, rx);
       else this.drawHead(g, h, rx, ry);
       g.globalAlpha = 1;
+    }
+    // 盤面打光：大爆發的瞬間先壓暗，再由燈光照亮附近
+    if (this.dusk > 0) { g.fillStyle = `rgba(3,12,22,${this.dusk * .5})`; g.fillRect(-20, -20, W + 40, H + 40); }
+    if (this.fx.some(f => f.type === 'lamp')) {
+      g.globalCompositeOperation = 'lighter';
+      for (const f of this.fx) if (f.type === 'lamp' && c >= f.t) { const p = (c - f.t) / f.life, r = f.r * (.75 + p * .35); g.globalAlpha = (1 - p) ** 2 * .8; g.drawImage(glow(f.color), f.x - r, f.y - r, r * 2, r * 2); }
+      g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     }
     this.drawMon(g, c);
     if (c < this.until.ice || this.iceQ.length) { const k = Math.min(1, (c - (this.iceT0 ||= c)) * 2.5); g.globalAlpha = k * .95; g.drawImage(frost(H), 0, 0, W, H); g.globalAlpha = 1; const left = this.until.ice - c; if (left > 0) this.num(g, left.toFixed(1), W / 2, 46, 40, '#eafaff', '#1f6fb0'); } else this.iceT0 = 0;
@@ -706,15 +731,13 @@ export class Game {
     if (this.chain.length > 1) {
       g.lineCap = g.lineJoin = 'round';
       g.beginPath(); this.chain.forEach((h, i) => i ? g.lineTo(h.x, h.y) : g.moveTo(h.x, h.y));
-      g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 34; g.stroke(); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 26; g.stroke();
-      g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 18; g.stroke();
-      g.strokeStyle = wild ? '#e0203a' : this.faces[this.chain[0].t]?.ring || byId[this.chain[0].t]?.color || '#5fe08a'; g.lineWidth = 9; g.stroke();
-      g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 3; g.stroke();
-      // 沿線流動的光點
-      for (let i = 1; i < this.chain.length; i++) {
-        const a = this.chain[i - 1], b = this.chain[i], f = (c * 2.2 + i * .37) % 1;
-        g.fillStyle = '#fff'; g.beginPath(); g.arc(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, 4.5, 0, 6.29); g.fill();
+      const len = this.chain.length, fat = 1 + Math.min(.45, len * .03) + Math.sin(c * 18) * .05;   // 越連越粗、會脈動
+      g.globalAlpha = .22; g.strokeStyle = tone; g.lineWidth = 27 * fat; g.stroke(); g.globalAlpha = .5; g.lineWidth = 19 * fat; g.stroke(); g.globalAlpha = 1; g.lineWidth = 12 * fat; g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 5.5 * fat; g.stroke();
+      if (len >= 7) {   // 7 顆以上開始放電，每秒換 24 次形狀
+        const z = c * 24 | 0; g.beginPath(); for (let i = 1; i < len; i++) { const a = this.chain[i - 1], b = this.chain[i], dx = b.x - a.x, dy = b.y - a.y; g.moveTo(a.x, a.y); for (let k = 1; k < 4; k++) { const o = Math.sin(z * 7.3 + i * 5 + k * 11) * .17; g.lineTo(a.x + dx * k / 4 - dy * o, a.y + dy * k / 4 + dx * o); } g.lineTo(b.x, b.y); }
+        g.strokeStyle = tone; g.lineWidth = 4; g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 1.6; g.stroke();
       }
+      for (let i = 1; i < len; i++) { const a = this.chain[i - 1], b = this.chain[i], f = (c * 3 + i * .37) % 1, r = 10; g.drawImage(this.glowW, a.x + (b.x - a.x) * f - r, a.y + (b.y - a.y) * f - r, r * 2, r * 2); }   // 沿線流動的光
       const last = this.tip && this.chain.includes(this.tip) ? this.tip : this.chain[this.chain.length - 1], n = this.chain.reduce((a, h) => a + (h.big ? 5 : 1), 0);
       this.badge(g, last.x + last.r * .7, last.y - last.r * .8, String(n));
     }
@@ -739,7 +762,7 @@ export class Game {
       const a = (.28 + (10 - this.time) * .04) * (.5 + .5 * (this.danger || 0)), vg = g.createRadialGradient(W / 2, H / 2, H * .3, W / 2, H / 2, H * .72);
       vg.addColorStop(0, 'rgba(255,0,40,0)'); vg.addColorStop(1, `rgba(255,20,50,${Math.min(.75, a)})`); g.fillStyle = vg; g.fillRect(-20, -20, W + 40, H + 40);
     }
-    if (this.flash > 0) { g.fillStyle = `rgba(255,255,255,${this.flash * .5})`; g.fillRect(-20, -20, W + 40, H + 40); }
+    if (this.flash > 0) { g.fillStyle = `rgba(255,255,255,${this.flash * .38})`; g.fillRect(-20, -20, W + 40, H + 40); }
   }
   num(g, t, x, y, size, fill, stroke) { g.font = `700 ${size}px "Fredoka","Huninn",system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = size * .24; g.strokeStyle = stroke; g.strokeText(t, x, y); g.fillStyle = fill; g.fillText(t, x, y); }
   /** 吳冠賢：相鄰、可以連的頭之間拉著細紅線 */
@@ -864,9 +887,12 @@ export class Game {
   drawFx(g, f, c) {
     const p = (c - f.t) / (f.life || .6);
     g.save();
-    if (f.type === 'dot') { const tt = c - f.t; g.globalAlpha = 1 - p; g.fillStyle = f.color; g.beginPath(); g.arc(f.x + f.vx * tt, f.y + f.vy * tt + 300 * tt * tt, f.r * (1 - p * .5), 0, 6.29); g.fill(); }
+    if (f.type === 'lamp' || c < f.t) { g.restore(); return; }
+    if (f.type === 'hit') { const m = f.mon && this.mon && !this.mon.dead ? this.mon : f; g.globalAlpha = p < .4 ? 1 : (1 - p) / .6; drawHit(g, f.color, (c - f.t) * f.fps | 0, m.x, m.y, f.r, f.rot); }
+    else if (f.type === 'streak') { const e = 1 - (1 - p) ** 2.4, d = f.life * .55, x = f.x + f.vx * d * e, y = f.y + f.vy * d * e, l = (1 - p) * .16; g.lineCap = 'round'; g.globalAlpha = Math.min(1, (1 - p) * 2); g.strokeStyle = f.color; g.lineWidth = f.r * (1 - p * .6); g.beginPath(); g.moveTo(x - f.vx * l, y - f.vy * l); g.lineTo(x, y); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth *= .5; g.beginPath(); g.moveTo(x - f.vx * l * .4, y - f.vy * l * .4); g.lineTo(x, y); g.stroke(); }
+    else if (f.type === 'dot') { const tt = c - f.t; g.globalAlpha = 1 - p; g.fillStyle = f.color; g.beginPath(); g.arc(f.x + f.vx * tt, f.y + f.vy * tt + 300 * tt * tt, f.r * (1 - p * .5), 0, 6.29); g.fill(); }
     else if (f.type === 'ghost') { const h = f.h, s = 1 + p * .5; g.globalAlpha = 1 - p; if (h.kind === 'bubble') this.drawBubble(g, h, h.r * s, c); else if (h.kind === 'junk') this.drawJunk(g, h, h.r * s); else this.drawHead(g, h, h.r * s, h.r * s); }
-    else if (f.type === 'ring') { g.globalAlpha = 1 - p; g.strokeStyle = f.color; g.lineWidth = 10 * (1 - p) + 2; g.beginPath(); g.arc(f.x, f.y, f.r * (.4 + p * .7), 0, 6.29); g.stroke(); }
+    else if (f.type === 'ring') { g.globalAlpha = 1 - p; g.strokeStyle = f.color; g.lineWidth = 10 * (1 - p) + 2; g.beginPath(); g.arc(f.x, f.y, f.r * (.4 + (1 - (1 - p) ** 2.5) * .7), 0, 6.29); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth *= .35; g.stroke(); }
     else if (f.type === 'pop') { const im = this.popRing ||= glow('#ffffff'), r = f.r * (.8 + p * 1.1); g.globalAlpha = (1 - p) * .85; g.drawImage(im, f.x - r, f.y - r, r * 2, r * 2); g.strokeStyle = f.color; g.lineWidth = 7 * (1 - p); g.beginPath(); g.arc(f.x, f.y, r, 0, 6.29); g.stroke(); }
     else if (f.type === 'bit') { const im = bit(f.k), tt = c - f.t; if (im) { g.globalAlpha = Math.min(1, (1 - p) * 2); g.translate(f.x + f.vx * tt, f.y + f.vy * tt + (f.k === 'steam' || f.k === 'fire' ? -200 : 420) * tt * tt); g.rotate(f.rot + f.w * tt); const r = f.r * (f.k === 'steam' ? 1 + p : 1 - p * .3); g.drawImage(im, -r, -r, r * 2, r * 2); } }
     else if (f.type === 'zap') { g.globalAlpha = 1 - p; g.lineCap = 'round'; for (const [col, w] of [['#ff5a5a', 9], ['#ffe066', 5], ['#fff', 2]]) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(f.x, f.y); for (let i = 1; i < 4; i++) { const q = i / 4, o = Math.sin(i * 9 + (c * 40 | 0) * 2.3) * 13; g.lineTo(f.x + (f.x2 - f.x) * q + o, f.y + (f.y2 - f.y) * q - o); } g.lineTo(f.x2, f.y2); g.stroke(); } }
@@ -880,8 +906,8 @@ export class Game {
       if (c < f.t) { g.restore(); return; }
       const mx = this.mon && !this.mon.dead ? this.mon.x : W / 2, my = this.mon && !this.mon.dead ? this.mon.y : -30;
       const e = Math.min(1, p), q = e * e, x = f.x + (mx - f.x) * q + Math.sin(e * 3.14) * (f.x < mx ? -40 : 40), y = f.y + (my - f.y) * q;
-      g.globalCompositeOperation = 'lighter'; g.globalAlpha = 1 - e * .3; g.drawImage(this.glowG, x - 16, y - 16, 32, 32);
-      g.fillStyle = '#fffbe0'; g.beginPath(); g.arc(x, y, 5, 0, 6.29); g.fill();
+      const im = f.color ? glow(f.color) : this.glowG;   // 彗星：後面拖五段越來越小的光
+      for (let i = 5; i >= 0; i--) { const b = Math.max(0, e - i * .045), u = b * b, r = i ? 19 - i * 2.4 : 10; g.globalAlpha = 1 - i * .15; g.drawImage(i ? im : this.glowW, f.x + (mx - f.x) * u + Math.sin(b * 3.14) * (f.x < mx ? -40 : 40) - r, f.y + (my - f.y) * u - r, r * 2, r * 2); }
     }
     else if (f.type === 'monDie') {   // 怪物被打倒：轉圈縮小消失
       const img = this.monImg, S = f.r * 2.3 * (1 + p * .4) * (1 - p * p); g.globalAlpha = 1 - p; g.translate(f.x, f.y - p * 60); g.rotate(p * 7);
