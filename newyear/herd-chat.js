@@ -1,7 +1,7 @@
 // 走春牧羊的訊息：最上面的走馬燈、公共頻道、私人訊息。內容由 herd-save.js 跟雲端同步時順便帶回來，開著視窗時才問得比較勤。
-import { chat, st, wire } from './herd-save.js?v=57';
-import * as R from './herd-rules.js?v=57';
-import { place } from './herd-map.js?v=57';
+import { chat, st, wire } from './herd-save.js?v=58';
+import * as R from './herd-rules.js?v=58';
+import { place } from './herd-map.js?v=58';
 import { faceImg, paint } from './who.js?v=20';
 import { now } from './cloud.js?v=20';
 import { play } from './sound.js?v=19';
@@ -25,22 +25,22 @@ export function tell(q) {
 }
 const hot = q => !!q.k && !['on', 'dm'].includes(q.k), words = q => q.k ? tell(q) : `${q.n}：${q.s}`;
 
-/* ───── 走馬燈：新消息一則一則從右邊跑過去，沒有新的就停在最近一則 ───── */
+/* ───── 走馬燈：新消息一則一則從右邊跑過去，跑完就收起來；還有沒看的私人訊息會留著提醒 ───── */
 const queue = []; let running = false;
 const covered = () => document.hidden || !document.body.classList.contains('ready') || $('home').classList.contains('on') || $('rules').classList.contains('on') || $('wire').offsetWidth === 0;
 function rest() {
-  const l = [...wire.talk, ...wire.feed].filter(q => now() - q.t < 86400000 && words(q)).sort((a, b) => a.t - b.t).at(-1), e = $('wire');
-  e.classList.remove('hot'); e.querySelector('.lane').innerHTML = `<b class="rest">${l ? safe(words(l)) : '公共頻道：點這裡跟大家聊天'}</b>`;
+  const n = total(), e = $('wire'); e.classList.remove('hot'); e.classList.toggle('on', !!n);
+  if (n) e.querySelector('.lane').innerHTML = `<b class="rest">有 ${n > 99 ? '99+' : n} 則私人訊息還沒看</b>`;
 }
 function run() {
   if (running || !queue.length || covered()) return;
-  const q = queue.shift(), e = $('wire'), lane = e.querySelector('.lane'), b = document.createElement('b'); running = true; b.textContent = words(q); e.classList.toggle('hot', hot(q)); lane.replaceChildren(b);
+  const q = queue.shift(), e = $('wire'), lane = e.querySelector('.lane'), b = document.createElement('b'); running = true; b.textContent = words(q); e.classList.add('on'); e.classList.toggle('hot', hot(q)); lane.replaceChildren(b);
   const w = lane.clientWidth, z = b.offsetWidth, end = () => { running = false; if (queue.length && !covered()) run(); else rest(); }; if (STILL) { setTimeout(end, 4500); return; }
   b.animate([{ transform: `translateX(${w}px)` }, { transform: `translateX(${-z}px)` }], { duration: (w + z) / 110 * 1000 }).finished.then(end, end);
 }
 function news() {
   const l = wire.fresh.splice(0).filter(q => !mine(q.n) || hot(q)).sort((a, b) => a.t - b.t); for (const q of l) if (words(q)) queue.push(q); if (queue.length > 8) queue.splice(0, queue.length - 8);
-  const n = total(), i = $('wire').querySelector('i'); i.hidden = !n; i.textContent = n > 99 ? '99+' : n; if (!running && !queue.length) rest(); run(); if (box) render();
+  const n = total(), i = $('wire').querySelector('i'); i.hidden = !n; i.textContent = $('ntalk').textContent = n > 99 ? '99+' : n || ''; $('talk').classList.toggle('new', !!n); if (!running && !queue.length) rest(); run(); if (box) render();
 }
 
 /* ───── 視窗 ───── */
@@ -95,8 +95,8 @@ export function show(who = '') {
 }
 export function shut() { if (!box) return; document.activeElement?.blur?.(); box = null; clearTimeout(poll); const e = $('chat'); e.className = e.innerHTML = e.style.height = e.style.top = ''; }
 export function start(h) {
-  hooks = h; if (!st.online) return; $('wire').hidden = false; $('app').classList.add('wired'); addEventListener('herdwire', news); setInterval(run, 1500); news();
-  $('wire').onclick = () => { play('tap'); hooks.shut(); show(); }; const e = $('chat'); for (const n of ['resize', 'scroll']) window.visualViewport?.addEventListener(n, fit);
+  hooks = h; if (!st.online) return; $('wire').hidden = $('talk').hidden = false; $('app').classList.add('wired'); addEventListener('herdwire', news); setInterval(run, 1500); news();
+  $('wire').onclick = $('talk').onclick = () => { play('tap'); hooks.shut(); show(); }; const e = $('chat'); for (const n of ['resize', 'scroll']) window.visualViewport?.addEventListener(n, fit);
   e.addEventListener('pointerdown', q => { touched = performance.now(); if (q.target.closest('form button')) q.preventDefault(); });   // 按送出時鍵盤不要收起來
   e.addEventListener('click', q => { if (q.target === e) return shut(); const b = q.target.closest('header button, .to'); if (!b) return; play('tap'); if (b.className === 'x') return shut(); if (b.dataset.to) return go('me', b.dataset.to); go(b.dataset.ch === 'all' ? 'all' : 'me'); });
   e.addEventListener('submit', q => { q.preventDefault(); touched = performance.now(); send(); });
