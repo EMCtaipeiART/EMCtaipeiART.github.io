@@ -290,3 +290,7 @@
 #app #stageM .si-tags .trait { background:#fff6e6; color:#1b4a35; box-shadow:inset 0 0 0 1.5px #2fa866; } #app #stageM .si-atks li b:first-child { color:#1f8a4c!important; } #app #stageM .si-atks li.rage b:first-child { color:#c4473a!important; }
 @media (prefers-reduced-motion:reduce) { #play .fv-top,#play .fv-top *,#play .fi-band *,#play #board .bulbs { animation:none!important; } }
 #app #stageM .si-trait b { color:#a8690a; }
+
+/* 深色模式：使用者嫌原本太黑，底色調亮成中間綠（按鈕陰影一起放輕） */
+:root:not([data-theme="light"]) { --bg:#1f6146; --bg2:#2a7857; --panel:#2a7353; --panel2:#338562; --line:#4b9d78; --line2:#6bb994; --dim:#cbe8d8; --jar:#2c7354; --dot:#286b4d; --ui-top:#43906c; --ui-bottom:#337a59; --ui-lip:#22583f; --ui-edge:#6bb994; --ui-track:#1a523b; --ui-muted:#cbe8d8; }
+#app .modal { background:#0c3322a6; } :root[data-theme="light"] #app .modal { background:#1b4a3566; }
