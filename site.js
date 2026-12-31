@@ -70,24 +70,26 @@
     function heroNYECountdown(sc){
       const clock=sc.querySelector('.nye-countdown'),year=sc.querySelector('.nye-year');
       const reduced=matchMedia('(prefers-reduced-motion:reduce)');
-      const units=['天','時','分','秒'];
+      const units=['時','分','秒','毫秒']; // 天數併入時數（1 天 2 小時＝26 時）
       clock.innerHTML=units.map(unit=>'<div class="nye-unit"><span class="nye-flap">'+['top','bottom','fold-top','fold-bottom'].map(part=>'<span class="nye-half nye-'+part+'"><span></span></span>').join('')+'</span><span class="nye-unit-label">'+unit+'</span></div>').join('');
       const cards=Array.from(clock.querySelectorAll('.nye-flap'));
       const labels=clock.querySelectorAll('.nye-unit-label');
-      let timer=0;
+      cards[3].classList.add('nye-flap-ms');
+      let timer=0,done=false,visible=true;
       const finish=e=>{if(e.animationName==='nyeFlipBottom'){const card=e.target.parentElement;card.querySelector('.nye-bottom > span').textContent=card.dataset.value;card.classList.remove('is-flipping')}};
       clock.addEventListener('animationend',finish);
       function render(animate){
         const now=Date.now(),d=new Date(now+8*3600000),celebrating=d.getUTCMonth()===0;
         const targetYear=heroNYEYear(now);
-        year.textContent=targetYear;
+        if(year.textContent!==String(targetYear))year.textContent=targetYear;
         // 絕對時間重算，避免背景分頁節流與跨年時負數／跳到下一年。
-        const seconds=Math.max(0,Math.ceil((Date.UTC(targetYear,0,1)-8*3600000-now)/1000));
-        const values=celebrating?['新','年','快','樂']:[Math.floor(seconds/86400),Math.floor(seconds/3600)%24,Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,'0'));
+        const left=Math.max(0,Date.UTC(targetYear,0,1)-8*3600000-now),seconds=Math.floor(left/1000);
+        const values=celebrating?['新','年','快','樂']:[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60,left%1000].map((n,i)=>String(n).padStart(i===3?3:2,'0'));
+        done=celebrating;
         clock.classList.toggle('is-celebrating',celebrating);
         cards.forEach((card,i)=>{
           const value=values[i],old=card.dataset.value;
-          labels[i].textContent=celebrating?'':units[i];
+          const label=celebrating?'':units[i];if(labels[i].textContent!==label)labels[i].textContent=label;
           if(value===old&&animate)return;
           card.classList.remove('is-flipping');
           const faces=card.querySelectorAll('.nye-half > span');
@@ -101,18 +103,22 @@
           }
         });
       }
+      // 毫秒牌約每 0.13 秒翻一張；跨年後或倒數不在畫面上時降為每秒一次，省電。
+      const wait=()=>done||!visible?1000-Date.now()%1000:130;
       function tick(){
         clearTimeout(timer);render(true);
-        timer=setTimeout(tick,1000-Date.now()%1000);
+        timer=setTimeout(tick,wait());
       }
       function sync(){
         clearTimeout(timer);render(false);
-        if(!document.hidden)timer=setTimeout(tick,1000-Date.now()%1000);
+        if(!document.hidden)timer=setTimeout(tick,wait());
       }
+      const seen=new IntersectionObserver(es=>{const v=es[es.length-1].isIntersecting;if(v!==visible){visible=v;sync()}});
+      seen.observe(clock);
       document.addEventListener('visibilitychange',sync);
       reduced.addEventListener('change',sync);
       sync();
-      return ()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',sync);reduced.removeEventListener('change',sync);clock.removeEventListener('animationend',finish)};
+      return ()=>{clearTimeout(timer);seen.disconnect();document.removeEventListener('visibilitychange',sync);reduced.removeEventListener('change',sync);clock.removeEventListener('animationend',finish)};
     }
     let heroSceneCleanup=()=>{};
     function heroScene(on,fest){

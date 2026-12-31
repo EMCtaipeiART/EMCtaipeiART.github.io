@@ -1484,6 +1484,9 @@ html[data-hero-fest="nye"] .hero::after{display:block;inset:auto 0 0;height:2px;
 .nye-fold-top,.nye-fold-bottom{display:none;z-index:3}
 .nye-flap.is-flipping .nye-fold-top{display:block;animation:nyeFlipTop .3s ease-in both}
 .nye-flap.is-flipping .nye-fold-bottom{display:block;animation:nyeFlipBottom .3s ease-out .3s both}
+/* 毫秒牌一直翻：一張只翻 0.12 秒，要短於 site.js 的 0.13 秒間隔 */
+.nye-countdown:not(.is-celebrating) .nye-flap-ms.is-flipping .nye-fold-top{animation-duration:.06s}
+.nye-countdown:not(.is-celebrating) .nye-flap-ms.is-flipping .nye-fold-bottom{animation-duration:.06s;animation-delay:.06s}
 .nye-countdown.is-celebrating .nye-flap{font-family:inherit;font-size:30px}
 @keyframes nyeFlipTop{from{transform:rotateX(0)}to{transform:rotateX(-90deg)}}
 @keyframes nyeFlipBottom{from{transform:rotateX(90deg)}to{transform:rotateX(0)}}
