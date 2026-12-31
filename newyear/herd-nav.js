@@ -1,5 +1,5 @@
 // 走春牧羊的導航：把街道接成一張路網，算出從現在位置依序走過每個景點的路線。只算路，不碰畫面和瀏覽器，herd-nav-test.mjs 直接測。
-import { edge, onTile, place, street, toRoad, WAYS } from './herd-map.js?v=60';
+import { edge, onTile, place, street, toRoad, WAYS } from './herd-map.js?v=61';
 const CELL = 500, JOIN = 80;   // JOIN：路口的兩條路差這麼近就算接得起來（路面半寬 46）
 let net = null; onTile(() => { net = null; });
 const key = (x, y) => Math.round(x) + ',' + Math.round(y), onSeg = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); return { t, x: a[0] + dx * t, y: a[1] + dy * t, d: Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y) }; };
@@ -18,15 +18,17 @@ function build() {
   return { near, at, on: s => at(...s.a).k === main };
 }
 const close = (g, x, y, r, ban) => { let best = null; for (const s of g.near(x - r, y - r, x + r, y + r)) { if (!g.on(s)) continue; const q = onSeg(x, y, s.a, s.b); if (q.d <= r && (!best || q.d < best.d) && !ban(q.x, q.y)) best = { ...q, s }; } return best; };
+/** 兩點之間每一小步都能走才算通：公園、建築旁邊有很窄的縫，只查頭尾會直接跨過去，人卻走不過 */
+const walkable = (a, b) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let s = 4; s < d; s += 4) if (!street(a[0] + (b[0] - a[0]) * s / d, a[1] + (b[1] - a[1]) * s / d)) return false; return true; };
 /** 接上路網：人就在路上直接接；在公園草地或沒接到馬路的小徑上，就一步步找最近的出口。out 是走過去的轉折點 */
 function snap(g, x, y, ban) {
   const q = close(g, x, y, 46, ban); if (q) return { ...q, out: [] }; const Z = 24, o = street(x, y) ? { x, y } : toRoad(x, y); if (!o) return null;
   const cx = Math.round(o.x / Z), cy = Math.round(o.y / Z), id = (i, j) => (i + 9000) * 20000 + j + 9000, from = new Map([[id(cx, cy), null]]), todo = [[cx, cy]];
-  for (let h = 0; h < todo.length && h < 60000; h++) { const c = todo[h], [i, j] = c, e = h && close(g, i * Z, j * Z, 20, ban); if (e) { const l = [[e.x, e.y]]; for (let n = c; n; n = from.get(id(...n))) l.push([n[0] * Z, n[1] * Z]); return { ...e, out: ease([o.x, o.y], l.reverse().slice(1)) }; } for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = i + a, v = j + b, k = id(u, v); if (from.has(k) || !street(u * Z, v * Z) || ban(u * Z, v * Z)) continue; from.set(k, c); todo.push([u, v]); } }
-  return null;
+  for (let h = 0; h < todo.length && h < 60000; h++) { const c = todo[h], [i, j] = c, e = h && close(g, i * Z, j * Z, 20, ban); if (e) { const l = [[e.x, e.y]]; for (let n = c; n; n = from.get(id(...n))) l.push([n[0] * Z, n[1] * Z]); return { ...e, out: ease([o.x, o.y], l.reverse().slice(1)) }; } for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = i + a, v = j + b, k = id(u, v); if (from.has(k) || !street(u * Z, v * Z) || ban(u * Z, v * Z) || !walkable(h ? [i * Z, j * Z] : [o.x, o.y], [u * Z, v * Z])) continue; from.set(k, c); todo.push([u, v]); } }
+  { const e = close(g, x, y, 700, ban); return e && { ...e, out: [] }; }   // 被圍住、接不到馬路的地方：改到最近的馬路上
 }
 /** 拉直：看得到的下一點直接走過去 */
-function ease(at, l) { const see = (a, b) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let s = 14; s < d; s += 14) if (!street(a[0] + (b[0] - a[0]) * s / d, a[1] + (b[1] - a[1]) * s / d)) return false; return true; }, out = [at]; for (let i = 0; i < l.length;) { let k = i; for (let q = Math.min(l.length - 1, i + 80); q > i; q--) if (see(at, l[q])) { k = q; break; } out.push(at = l[k]); i = k + 1; } return out; }
+function ease(at, l) { const see = walkable, out = [at]; for (let i = 0; i < l.length;) { let k = i; for (let q = Math.min(l.length - 1, i + 80); q > i; q--) if (see(at, l[q])) { k = q; break; } out.push(at = l[k]); i = k + 1; } return out; }
 /** 這一點左右在路網上的鄰居：同一段路上前後兩個交會點 */
 const doors = (g, q) => { const l = [[0, ...q.s.a], ...q.s.cut, [1, ...q.s.b]].sort((a, b) => a[0] - b[0]); let i = l.findIndex(v => v[0] >= q.t); if (i < 1) i = 1; return [l[i - 1], l[i]].map(v => ({ n: g.at(v[1], v[2]), d: Math.hypot(v[1] - q.x, v[2] - q.y) })); };
 class Heap { constructor() { this.l = []; } push(v) { const l = this.l; let i = l.push(v) - 1; while (i) { const p = i - 1 >> 1; if (l[p][0] <= l[i][0]) break; [l[p], l[i]] = [l[i], l[p]]; i = p; } } pop() { const l = this.l, top = l[0], e = l.pop(); if (l.length) { l[0] = e; for (let i = 0; ;) { let c = i * 2 + 1; if (c >= l.length) break; if (c + 1 < l.length && l[c + 1][0] < l[c][0]) c++; if (l[i][0] <= l[c][0]) break; [l[c], l[i]] = [l[i], l[c]]; i = c; } } return top; } }

@@ -1,8 +1,8 @@
 // 走春牧羊的導航：照著排好的路線自動走，地上畫指引線；離線或收起畫面時人物也照路線走。找路在 herd-nav.js，路線和包月存在 st.p.nav、st.p.pass。
-import * as M from './herd-map.js?v=60';
-import * as R from './herd-rules.js?v=60';
-import * as N from './herd-nav.js?v=60';
-import { act, st, trek } from './herd-save.js?v=60';
+import * as M from './herd-map.js?v=61';
+import * as R from './herd-rules.js?v=61';
+import * as N from './herd-nav.js?v=61';
+import { act, st, trek } from './herd-save.js?v=61';
 import { now } from './cloud.js?v=20';
 const REST = 4, AWAY = 20000, TAU = Math.PI * 2;   // REST：到站停幾秒，來得及拿明信片；AWAY：離開多久才算離線
 let h = null, legs = [], sig = '', job = 0, busy = false, again = 0, rest = 0, hand = -9, stuck = null, t = 0;
@@ -31,7 +31,8 @@ export function step(dt, free) {
   if (hand > 0) { hand = -9; if (strayed()) { plot(); return null; } }   // 玩家自己走開過：從現在的位置重新接回路線
   if (!legs[0].l) { const n = nameOf(p.nav.l[0]); set(p.nav.l.slice(1), true); h.say(`${n}現在走不到，先跳過`, 3000); return null; }
   const l = legs[0].l, me = h.me; while (l.length > 1 && Math.hypot(l[1][0] - me.x, l[1][1] - me.y) < (l.length > 2 ? 16 : 10)) l.shift(); if (l.length < 2) { arrived(); return null; }
-  if (!stuck || Math.hypot(me.x - stuck.x, me.y - stuck.y) > 60) stuck = { x: me.x, y: me.y, t, n: stuck?.n || 0 }; else if (t - stuck.t > 2.5) { const n = stuck.n + 1; if (n > 3) { set(p.nav.l, false); h.say('前面走不過去，導航先暫停', 3600); return null; } plot().then(() => { stuck = { x: me.x, y: me.y, t, n }; }); return null; }
+  if (!stuck || Math.hypot(me.x - stuck.x, me.y - stuck.y) > 60) stuck = { x: me.x, y: me.y, t, n: stuck?.n || 0 }; else if (t - stuck.t > 2.5) { const n = stuck.n + 1; if (n > 1) { const q = l.slice(1).find(v => Math.hypot(v[0] - me.x, v[1] - me.y) > 12 && M.street(...v) && !h.fog(...v)); if (n < 4 && q && Math.hypot(q[0] - me.x, q[1] - me.y) < 500) { [me.x, me.y] = q; me.vx = me.vy = 0; while (l[1] !== q) l.shift(); stuck = { x: me.x, y: me.y, t, n }; return null; } }   // 重算過還是走不動：直接跨到路線的下一個轉折點
+    if (n > 3) { set(p.nav.l, false); h.say('前面走不過去，導航先暫停', 3600); return null; } plot().then(() => { stuck = { x: me.x, y: me.y, t, n }; }); return null; }
   return [l[1][0] - me.x, l[1][1] - me.y];
 }
 /** 路程加時間 */

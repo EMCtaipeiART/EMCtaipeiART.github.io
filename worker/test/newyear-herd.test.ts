@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { herdBuy, herdCount, herdFade, herdFolkFor, herdPost, herdGreet, herdMark, herdNew, herdPass, herdRegions, herdRenew, herdRide, herdSync, herdTrail, type HerdFolk, type HerdLand } from '../src/newyear-herd';
 import { World } from '../../newyear/herd-rules.js';
 const { START } = World;
-import { KINDS, unpack, untally } from '../../newyear/herd-breeds.js';
-import { balls, cardAt, cargo, FIRST_TRIP, FIELD, fieldInfo, FIELDLIST, YARD, indexOf, regionOf, slotAt, CELL, STOPS, exitOf, bloomsIn, hourOf, BLOOM_FROM } from '../../newyear/herd-rules.js';
+import CITY from '../../newyear/city/all.js';
+import { plan } from '../../newyear/herd-nav.js';
+import { BREEDS, KINDS, unpack, untally } from '../../newyear/herd-breeds.js';
+import { balls, CARDS, CARGO, cardAt, cargo, FIRST_TRIP, FIELD, fieldInfo, FIELDLIST, YARD, indexOf, regionOf, slotAt, CELL, STOPS, exitOf, bloomsIn, hourOf, BLOOM_FROM } from '../../newyear/herd-rules.js';
 
 const T0 = Date.UTC(2027, 0, 20, 2);
 describe('年貨大街：走春牧羊', () => {
@@ -147,4 +149,24 @@ describe('走春牧羊離線導航的收穫', () => {
     const off = structuredClone(twin); off.nav!.on = false; herdSync(off, '甲', body, {}, T1 + H, isle); expect(off.went).toBeUndefined(); const gap = structuredClone(twin); herdSync(gap, '甲', { ...body, path: back.map(q => [q[0] + 5000, q[1]]) }, {}, T1 + H, isle); expect(gap.went).toBeUndefined();
     const soon = structuredClone(twin); herdSync(soon, '甲', body, {}, T1 + 1200, isle); expect(soon.went?.n || 0).toBeLessThan(10); for (const bad of [[['a', 1], [2, 3]], 'x', [[1, NaN]], [[p.x, p.y]]]) expect(herdTrail(twin, bad, T1 + H)).toEqual([]);
   });
+});
+
+describe('走春牧羊離線導航要拿什麼', () => {
+  const T1 = Date.UTC(2026, 11, 31, 4), H = 3600000, at = (World.SPOTS as Array<{ i: number; n: string; x: number; y: number }>).slice(0, 200).map(q => q.i);
+  const walk = (roam: object | null, fix: (p: any) => void = () => {}) => {
+    const p = herdNew(T1) as any; for (const [k, d] of Object.entries(CITY)) World.addTile(k, d); Object.assign(p, { sheep: { gold: 6, plum: 10, white: 10 }, sent: 150, pulled: 500, pass: { until: T1 + 99 * H, auto: true }, nav: { l: [1], on: true }, seen: ['white'] }); fix(p);
+    if (roam) expect(herdSync(p, '甲', { seq: 1, walk: 0, x: p.x, y: p.y, acts: [{ k: 'roam', o: roam }] }, {}, T1, { n: 1e9, t: [] }).error).toBeUndefined(); else p.seq = 1;
+    const path = plan({ x: p.x, y: p.y }, at.slice(0, 10), () => false).flatMap((q: any) => q.l || []).map((q: number[]) => q.map(Math.round)), r = herdSync(p, '甲', { seq: 2, walk: 0, trek: 1e9, path, x: p.x, y: p.y }, {}, T1 + 6 * H, { n: 1e9, t: [] }); return { p, r, w: p.went };
+  };
+  it('預設都拿：明信片有每天上限，貨物有隊伍上限，滿了先收回來的，遊戲幣交給錢包', () => {
+    const { p, r, w } = walk(null); expect(r.error).toBeUndefined(); expect(w.c.length).toBeGreaterThan(0); expect(p.spots.l.length).toBeLessThanOrEqual(8); const sent = Object.values(w.s as Record<string, number>).reduce((a, b) => a + b, 0), took = Object.values(w.k as Record<string, number>).reduce((a, b) => a + b, 0);
+    expect(sent).toBeGreaterThan(5); expect(p.trips.length).toBe(sent - took); expect(p.trips.length).toBeLessThanOrEqual(5); expect(p.sent).toBe(150 + sent); expect(r.gold.reduce((a, q) => a + q[1], 0)).toBe(w.gold);
+  });
+  it('只撿傳說、只拿沒拿過的明信片、只搬指定類型；不拿就完全不拿', () => {
+    const all = walk(null, p => { p.cards = Object.fromEntries(Object.keys(CARDS).map(k => [k, 1])); }); expect(all.w.c.length).toBeGreaterThan(0); const none = walk({ ball: 3, card: 'new', load: ['gold'] }, p => { p.cards = Object.fromEntries(Object.keys(CARDS).map(k => [k, 1])); });
+    expect(none.w.c).toEqual([]); expect(Object.keys(none.w.s).length).toBeGreaterThan(0); for (const c of Object.keys(none.w.s)) expect((CARGO as any)[c].gold).toBeGreaterThan(0);
+    const off = walk({ ball: 3, card: 'off', load: [] }); expect(off.w.c).toEqual([]); expect(off.w.s).toEqual({}); expect(off.p.trips || []).toEqual([]); for (const b of Object.keys(off.w.b)) expect((BREEDS as any)[b].tier).toBe(3);
+    const top = walk({ ball: 0, card: 'off', load: ['top'] }, p => { p.sent = 300; }); for (const c of Object.keys(top.w.s)) expect((CARGO as any)[c].rare).toBeGreaterThan(0);
+  });
+  it('亂填的設定不收', () => { const p = herdNew(T1) as any; let n = 0; for (const o of [null, { ball: 9, card: 'all', load: null }, { ball: 0, card: 'x', load: null }, { ball: 0, card: 'all', load: ['constructor'] }, { ball: 0, card: 'all', load: 'gold' }]) expect(herdSync(p, '甲', { seq: ++n, walk: 0, x: p.x, y: p.y, acts: [{ k: 'roam', o }] }, {}, T1 + n * 1000).error).toBe('設定不正確'); expect(p.roam).toBeUndefined(); });
 });

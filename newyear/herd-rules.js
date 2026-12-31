@@ -1,10 +1,10 @@
 // 走春牧羊的規則：撿毛球、種進花盆、走路讓牠長大、拔出小羊、羊走過開花。前台和 Worker（worker/src/newyear-herd.ts）共用。
 // 前台先照規則做給玩家看，每十幾秒把「做了哪些事」送到雲端再做一次，以雲端的結果為準。
-import OLDPARKS from './herd-parks.js?v=60';
-import { FIELDS as NEWPARKS, land, noise, lawn, onTile, paved, place, places, rand, hash, parkAt, shore, zoneOf, MAP, START, street, toRoad } from './herd-map.js?v=60';
-export * from './herd-breeds.js?v=60';
-import * as World from './herd-map.js?v=60'; export { World };   // 規則實際用的那一份地圖：雲端、測試、工具要從這裡拿，網址不同會變成兩份
-import { BREEDS, draw, KINDS, localBall, seasonBall, special } from './herd-breeds.js?v=60';
+import OLDPARKS from './herd-parks.js?v=61';
+import { FIELDS as NEWPARKS, land, noise, lawn, onTile, paved, place, places, rand, hash, parkAt, shore, zoneOf, MAP, START, street, toRoad } from './herd-map.js?v=61';
+export * from './herd-breeds.js?v=61';
+import * as World from './herd-map.js?v=61'; export { World };   // 規則實際用的那一份地圖：雲端、測試、工具要從這裡拿，網址不同會變成兩份
+import { BREEDS, draw, KINDS, localBall, seasonBall, special } from './herd-breeds.js?v=61';
 const FIELDS = [...OLDPARKS, ...NEWPARKS];   // 公園花田：舊地圖的在前面，編號不變
 export const HOUR = 3600000, SLOT = 6 * HOUR, GRID = 820, OUT = 16, IDLE = 3600 / HOUR, SPEED = 172, FIRST = 4000, METRE = 40, REACH = 260;
 /** 羊越多花盆越多：[需要幾隻, 花盆數] */
@@ -53,6 +53,10 @@ export const LUCK = [{ gold: 100 }, { cake: 3 }, { balls: 2 }, { mid: 1 }, { loc
 /** 這種貨送什麼：[種類, 完整說法, 地圖上的短說法]；畫面上所有獎勵文字都從這裡來 */
 export const givesOf = g => [g.gold && ['gold', `${g.gold} 遊戲幣`, `${g.gold} 幣`], g.luck && ['luck', '打開才知道的驚喜', '驚喜'], g.season && ['season', '節氣羊毛球 1 顆', '節氣毛球'], g.local && ['local', '地方羊毛球 1 顆', '地方毛球'], g.rare && ['rare', `稀有毛球 ${g.rare} 顆`, `稀有毛球${g.rare > 1 ? '×' + g.rare : ''}`], g.mid && ['mid', `少見以上的毛球 ${g.mid} 顆`, `少見毛球×${g.mid}`], g.balls && ['balls', `毛球 ${g.balls} 顆`, `毛球×${g.balls}`], g.lamb && ['lamb', '小羊 1 隻', '小羊 1 隻'], g.card && ['card', '明信片 1 張', '明信片'], g.bell && ['bell', '加速鈴 30 分鐘', '加速鈴'], g.grow && ['grow', `每盆小羊少走 ${g.grow / METRE} 公尺`, '花盆長大'], g.cake && ['cake', `年糕 ${g.cake} 份`, `年糕×${g.cake}`]].filter(Boolean);
 for (const k in CARGO) CARGO[k].get = givesOf(CARGO[k]).map(q => q[1]).join('、');
+/** 離線導航可以指定搬哪些類型的貨：送的東西裡有這一項就算。傳說級是送稀有以上毛球的貨 */
+export const LOADS = { top: { n: '傳說級', ok: g => g.rare }, gold: { n: '遊戲幣', ok: g => g.gold }, ball: { n: '毛球', ok: g => g.balls || g.mid || g.local || g.season || g.luck }, cake: { n: '年糕', ok: g => g.cake }, card: { n: '明信片', ok: g => g.card }, lamb: { n: '小羊', ok: g => g.lamb }, grow: { n: '加速長大', ok: g => g.grow || g.bell } };
+/** 離線導航的設定：ball 最低撿到哪一級的毛球（0 常見～3 傳說）；card 明信片 all 都拿、new 只拿沒拿過的、off 不拿；load 要搬的類型，null 全部、空的就不搬 */
+export const roamOf = p => p.roam || { ball: 0, card: 'all', load: null }, wants = (o, c) => !o.load || o.load.some(k => LOADS[k].ok(CARGO[c]));
 export const YARD = 1700, FEED = 10000, GOLD_DAY = 5000, NEAR = 230, FIRST_TRIP = 40000, HOMEX = Math.round(START.x), HOMEY = Math.round(START.y);
 const heaps = new Map(); onTile(() => { known.clear(); heaps.clear(); });   // 新的街道讀進來，附近的毛球和貨物重算
 const pickLoad = (v, ok) => { const l = Object.keys(CARGO).filter(ok); let r = v * l.reduce((a, c) => a + CARGO[c].rate, 0); return l.find(c => (r -= CARGO[c].rate) < 0) || 'red'; };
@@ -301,6 +305,10 @@ export function act(p, a, now) {
   if (a.k === 'set') { const i = p.sets || 0, g = SETS[i], won = []; if (!g || cardCount(p) < g.n) return { error: '明信片還不夠' }; p.sets = i + 1; p.cake = (p.cake || 0) + (g.cake || 0); for (let n = 0; n < (g.rare || 0); n++) { const b = draw(rand(i * 8 + n, p.pulled, 981), rand(i * 8 + n, p.pulled, 982), { min: 2 }); p.bag[b] = (p.bag[b] || 0) + 1; won.push(b); } return { n: g.n, cake: g.cake || 0, balls: won }; }
   if (a.k === 'nav') {   // 設定整條路線；景點開放了沒由呼叫的人先查
     const l = (Array.isArray(a.l) ? a.l : []).map(Number).filter((i, n, q) => i !== q[n - 1]); if (!l.length) { p.nav = null; return {}; } if (a.on && !passOn(p, now)) return { error: '啟用導航包月才能用' }; if (l.length > NAVS) return { error: `一條路線最多 ${NAVS} 站` }; if (!l.every(i => Number.isInteger(i) && i >= 0 && World.place(i, 0))) return { error: '找不到這個景點' }; p.nav = { l, on: !!a.on }; return {};
+  }
+  if (a.k === 'roam') {   // 離線導航要拿什麼
+    const { ball, card, load } = a.o || {}; if (!(Number.isInteger(ball) && ball >= 0 && ball < 4) || !['all', 'new', 'off'].includes(card) || !(load === null || Array.isArray(load) && load.every(k => Object.hasOwn(LOADS, k)))) return { error: '設定不正確' };
+    p.roam = { ball, card, load: load && Object.keys(LOADS).filter(k => load.includes(k)) }; return {};
   }
   if (a.k === 'read') { p.mail = (p.mail || []).slice(Math.max(0, Math.floor(Number(a.n)) || 0)); return {}; }
   if (a.k === 'send') {   // 派身邊的羊去搬，至少留一隻
