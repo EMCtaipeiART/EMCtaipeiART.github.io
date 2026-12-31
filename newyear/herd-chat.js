@@ -1,7 +1,7 @@
 // 走春牧羊的訊息：最上面的走馬燈、公共頻道、私人訊息。內容由 herd-save.js 跟雲端同步時順便帶回來，開著視窗時才問得比較勤。
-import { chat, st, wire } from './herd-save.js?v=54';
-import * as R from './herd-rules.js?v=54';
-import { place } from './herd-map.js?v=54';
+import { chat, st, wire } from './herd-save.js?v=55';
+import * as R from './herd-rules.js?v=55';
+import { place } from './herd-map.js?v=55';
 import { faceImg, paint } from './who.js?v=20';
 import { now } from './cloud.js?v=20';
 import { play } from './sound.js?v=19';

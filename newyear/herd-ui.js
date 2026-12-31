@@ -1,14 +1,14 @@
 // 走春牧羊的介面：花盆、籃子、羊圈、拔羊的演出。
-import * as R from './herd-rules.js?v=54';
-import { NEWS } from './herd-news.js?v=54';
+import * as R from './herd-rules.js?v=55';
+import { NEWS } from './herd-news.js?v=55';
 import { faceImg, GHOST, paint } from './who.js?v=20';
-import { act, greet, isle, post, purse, shop, st } from './herd-save.js?v=54';
-import { portrait, worn } from './herd-wear.js?v=54';
+import { act, greet, isle, post, purse, shop, st } from './herd-save.js?v=55';
+import { portrait, worn } from './herd-wear.js?v=55';
 import { now } from './cloud.js?v=20';
-import * as SFX from './herd-sfx.js?v=54';
-import * as FX from './herd-fx.js?v=54';
-import * as FOOT from './herd-walk.js?v=54';
-import * as SKY from './herd-sky.js?v=54';
+import * as SFX from './herd-sfx.js?v=55';
+import * as FX from './herd-fx.js?v=55';
+import * as FOOT from './herd-walk.js?v=55';
+import * as SKY from './herd-sky.js?v=55';
 import { play, unlock } from './sound.js?v=19';
 const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=12`, m = w => Math.ceil(w / R.METRE).toLocaleString();
 let view = null, wish = 0, whom = '', toss = '', inn = null, pal = null, asked = false, here = null, team = {}, open = '', slot = 0, was = '', hooks = {}, toastT = 0;
@@ -386,8 +386,8 @@ const TASKART = { walk: 'whites', bloom: 'f0', water: 'f6', pick: 'w-white', pul
 let did = null;
 /** 右上角的數字；剛做完一項就說一聲 */
 function tasked() {
-  const l = R.tasksOf(st.p, now()), e = $('task'), can = l.filter(q => q.done && !q.got).length, all = l[3].got, key = `${st.p.day.d}|${l.map(q => q.v + (q.got ? 'g' : '')).join()}`; if (e.dataset.k === key) return; e.dataset.k = key; e.classList.toggle('done', !!can); $('ntask').textContent = can ? '領獎' : all ? '完成' : `${l[3].v}/3`;
-  const id = st.p.day.d + ':', now3 = l.slice(0, 3).filter(q => q.done).map(q => id + q.i); if (did && did.d === id) for (const q of l.slice(0, 3)) if (q.done && !q.got && !did.l.includes(id + q.i) && !open) { SFX.cue('star', 0, { vol: .75 }); FX.pop('#gear', 'gold'); say(l[3].done ? '今天的任務都完成了，點設定裡的每日任務領獎' : `任務完成：${q.n}`, 3200); } did = { d: id, l: now3 }; if (open === 'task') { const y = $('sheet').scrollTop; sheet('task'); $('sheet').scrollTop = y; }
+  const l = R.tasksOf(st.p, now()), e = $('task'), can = l.filter(q => q.done && !q.got).length, all = l[3].got, key = `${st.p.day.d}|${l.map(q => q.v + (q.got ? 'g' : '')).join()}`; if (e.dataset.k === key) return; e.dataset.k = key; e.classList.toggle('done', !!can); $('todo').hidden = !!all; $('todo').classList.toggle('done', !!can); $('ntodo').textContent = can ? '領獎' : `${l[3].v}/3`; $('ntask').textContent = can ? '領獎' : all ? '完成' : `${l[3].v}/3`;
+  const id = st.p.day.d + ':', now3 = l.slice(0, 3).filter(q => q.done).map(q => id + q.i); if (did && did.d === id) for (const q of l.slice(0, 3)) if (q.done && !q.got && !did.l.includes(id + q.i) && !open) { SFX.cue('star', 0, { vol: .75 }); FX.pop('#todo', 'gold'); say(l[3].done ? '今天的任務都完成了，點左邊的卷軸領獎' : `任務完成：${q.n}`, 3200); } did = { d: id, l: now3 }; if (open === 'task') { const y = $('sheet').scrollTop; sheet('task'); $('sheet').scrollTop = y; }
 }
 function taskSheet() {
   const l = R.tasksOf(st.p, now()), can = l.filter(q => q.done && !q.got).length, days = st.p.days || 0, W = R.TASK_ALL.week, row = q => `<div class="trip job${q.got ? ' ok' : ''}${q.i > 2 ? ' top' : ''}"><img src="${pic(TASKART[q.k])}" alt=""><div><b>${q.n}</b><small>送 ${giftOf(q.i)}</small><i><u style="width:${q.v / q.to * 100}%"></u></i></div>${q.got ? '<em>領過了</em>' : q.done ? `<button data-task="${q.i}">領取</button>` : `<em>${num(q.v)}/${num(q.to)}</em>`}</div>`;
@@ -399,7 +399,7 @@ document.addEventListener('error', e => { const i = e.target; if (i?.tagName !==
 export function start(h) {
   hooks = h; hud(true);
   $('dock').onclick = e => { const b = e.target.closest('button.pot'); if (!b) return; const i = Number(b.dataset.i), q = st.p.pots[i]; play('tap'); if (!q) { slot = i; sheet('plant'); } else if (R.ripe(q, now())) pull(i); else if (st.p.cake > 0) { slot = i; sheet('pot'); } else say(`${R.BREEDS[q.b].n}還要走 ${m(q.need - R.grown(q, now()))} 公尺`); };
-  $('task').onclick = () => { play('tap'); sheet(open === 'task' ? '' : 'task'); $('sheet').scrollTop = 0; };
+  $('todo').onclick = $('task').onclick = () => { play('tap'); sheet(open === 'task' ? '' : 'task'); $('sheet').scrollTop = 0; };
   $('shop').onclick = () => { play('tap'); if (open === 'shop' || open === 'pick') return sheet(''); purse(); sheet('shop'); $('sheet').scrollTop = 0; };
   $('bag').onclick = () => { play('tap'); sheet(open === 'bag' ? '' : 'bag'); }; $('farm').onclick = () => { play('tap'); sheet(['farm', 'dex', 'breed'].includes(open) ? '' : 'farm'); };
   $('team').onclick = () => { play('tap'); sheet(open === 'team' ? '' : 'team'); }; $('ride').onclick = () => { if (!halt) return; play('tap'); if (!halt.lines.includes(line)) line = halt.lines[0]; for (const f of ['view', 'train']) new Image().src = pic(f); sheet('metro'); $('sheet').scrollTop = 0; $('sheet').querySelector('.me')?.scrollIntoView({ block: 'center' }); }; $('send').onclick = () => { if (!here) return; play('tap'); if (R.tripsOf(st.p).length >= R.teamsOf(st.p)) return say(`最多同時派 ${R.teamsOf(st.p)} 隊，等羊回來再派`); pickTeam(here); swap = false; sheet('send'); $('sheet').scrollTop = 0; };
@@ -442,7 +442,7 @@ export function rules(ready, then) {
     [ring(['b-plum', 'b-snow', 'b-orange']), '景點大花', `每個景點旁邊都有一株大花。大家帶羊在景點旁邊走，兩旁每開一格花就加 1 點花力，開滿的地方再走也算，一般景點 ${num(R.GRAND.need)} 點、小巨蛋這類大景點 ${num(R.GRAND.big)} 點就會開。大花開一天，走到的人都能收一顆毛球，出過 ${R.GRAND.help} 點花力的人多拿年糕 ${R.GRAND.cake} 份。每天最多收 ${R.GRAND.day} 朵，什麼顏色的大花送同一家的羊，大景點有機會開出稀有的毛球。`],
     [ring(['cloud0']), '開放新區', `外圈有霧。全公司種的花加起來夠多，霧就散開一圈，最先要 ${R.AREAS[1].at.toLocaleString()} 朵，一共 ${R.AREAS.length} 區。每開一區，大家都能領年糕 ${R.AREA_GIFT} 份。點左上角的花可以看進度和開著的大花。`],
     [`<img class="snap wide" src="${pic('train')}" alt="">`, '搭捷運', `走到捷運站旁邊，按「搭捷運」選一站，就會直接到那裡，免費，想搭幾次都可以。還有霧的站要等新區開放。搭車不算走路，小羊不會長大。點小地圖的「捷運」可以找最近的站。`],
-    [ring(['c-task']), '每日任務', `點設定裡的每日任務看今天的三項任務，大家都一樣，半夜 12 點換新。每項送 ${R.TASK_GIFT.gold} 遊戲幣和年糕 ${R.TASK_GIFT.cake} 份，三項都完成再送 ${R.TASK_ALL.gold} 遊戲幣和一顆少見毛球；每完成 ${R.TASK_ALL.week} 天，那天換成稀有毛球，不用連續。`],
+    [ring(['c-task']), '每日任務', `點左邊的卷軸看今天的三項任務，全部領完就會收起來，設定裡也找得到，大家都一樣，半夜 12 點換新。每項送 ${R.TASK_GIFT.gold} 遊戲幣和年糕 ${R.TASK_GIFT.cake} 份，三項都完成再送 ${R.TASK_ALL.gold} 遊戲幣和一顆少見毛球；每完成 ${R.TASK_ALL.week} 天，那天換成稀有毛球，不用連續。`],
     [ring(['w-white', 'w-plum', 'w-gold']), '撿毛球', `跟著箭頭找毛球，走近就會撿起來。籃子一開始有 ${R.SACK[0][1]} 格，同一種 ${R.STACK} 顆疊一格，拔出的小羊越多，採集能力越高，籃子最多變成 ${R.SACK.at(-1)[1]} 格，能放 ${R.SACK.at(-1)[1] * R.STACK} 顆；Lv.${R.MIX_LV} 起同一種 ${R.MIX} 顆可以換 1 顆高一級的。不要的可以丟掉。毛球每 ${R.SLOT / R.HOUR} 小時換一批。`],
     [ring(['pot0', 'pot1', 'pot2']), '種進花盆', `點花盆選一顆種下，走路就會長大。前兩盆只要 ${m(R.FIRST)} 公尺，之後依品種要 ${m(Math.min(...needs))}～${m(Math.max(...needs))} 公尺。關掉遊戲每小時也會長 ${m(R.IDLE * R.HOUR)} 公尺。`],
     [ring(['pot3']), '拔出小羊', `花盆搖起來就是長好了，點一下拔出來。養到 ${R.POTS[1][0]} 隻有第 3 個花盆，${R.POTS[2][0]} 隻有第 4 個。`],

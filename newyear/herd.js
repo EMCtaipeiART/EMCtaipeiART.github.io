@@ -1,18 +1,18 @@
 // 走春牧羊：手指帶路、羊群跟隨、走過開花、撿毛球。地圖在 herd-map.js、玩法規則在 herd-rules.js、存檔在 herd-save.js、介面在 herd-ui.js；這裡負責畫和走路。
-import * as M from './herd-map.js?v=54';
-import * as R from './herd-rules.js?v=54';
-import { dress, parts, TOP } from './herd-wear.js?v=54';
-import { isle, st, openHerd, at as here, walk, act, sow as sowAt, water, grand, tended, field, tilled, tick, lands, away, strolled, ride } from './herd-save.js?v=54';
-import * as FOOT from './herd-walk.js?v=54';
-import * as SFX from './herd-sfx.js?v=54';
-import * as FX from './herd-fx.js?v=54';
-import * as UI from './herd-ui.js?v=54';
-import * as CHAT from './herd-chat.js?v=54';
-import * as F from './herd-folk.js?v=54';
-import * as SKY from './herd-sky.js?v=54';
-import { lampsIn, night } from './herd-night.js?v=54';
-import { liveAtlas, openAtlas } from './herd-atlas.js?v=54';
-import { bake, CH, TILE } from './herd-ground.js?v=54';
+import * as M from './herd-map.js?v=55';
+import * as R from './herd-rules.js?v=55';
+import { dress, parts, TOP } from './herd-wear.js?v=55';
+import { isle, st, openHerd, at as here, walk, act, sow as sowAt, water, grand, tended, field, tilled, tick, lands, away, strolled, ride } from './herd-save.js?v=55';
+import * as FOOT from './herd-walk.js?v=55';
+import * as SFX from './herd-sfx.js?v=55';
+import * as FX from './herd-fx.js?v=55';
+import * as UI from './herd-ui.js?v=55';
+import * as CHAT from './herd-chat.js?v=55';
+import * as F from './herd-folk.js?v=55';
+import * as SKY from './herd-sky.js?v=55';
+import { lampsIn, night } from './herd-night.js?v=55';
+import { liveAtlas, openAtlas } from './herd-atlas.js?v=55';
+import { bake, CH, TILE } from './herd-ground.js?v=55';
 import { now } from './cloud.js?v=20';
 import { play, unlock, isOn, toggle } from './sound.js?v=19';
 import { scene, refresh, state as bgm } from './music.js?v=21';
@@ -32,7 +32,7 @@ const canvas = (w, h) => { const e = document.createElement('canvas'); e.width =
 const tiles = new Map(), spare = []; let baker = null, texs = null, job = null, need = [];
 function readTex() { const o = {}; for (const g of M.GROUND) { const n = Math.round(TILE[g] * PX / CH), e = canvas(n, n), q = e.getContext('2d', { willReadFrequently: true }); q.imageSmoothingQuality = 'high'; q.drawImage(ART['g-' + g], 0, 0, n, n); o[g] = { n, d: q.getImageData(0, 0, n, n).data }; e.width = e.height = 0; } return o; }
 function openGround() {
-  texs = readTex(); try { baker = new Worker(new URL('./herd-ground.js?v=54', import.meta.url), { type: 'module' }); baker.onmessage = e => { const k = job?.k; job = null; if (!e.data.d) { setTimeout(next, 3000); return; } if (e.data.k === k) keep(k, new Uint8ClampedArray(e.data.d)); next(); }; baker.onerror = () => { baker = null; job = null; }; baker.postMessage({ tex: texs }); } catch (e) { baker = null; }   // 開不了背景執行緒就在這裡算
+  texs = readTex(); try { baker = new Worker(new URL('./herd-ground.js?v=55', import.meta.url), { type: 'module' }); baker.onmessage = e => { const k = job?.k; job = null; if (!e.data.d) { setTimeout(next, 3000); return; } if (e.data.k === k) keep(k, new Uint8ClampedArray(e.data.d)); next(); }; baker.onerror = () => { baker = null; job = null; }; baker.postMessage({ tex: texs }); } catch (e) { baker = null; }   // 開不了背景執行緒就在這裡算
 }
 function keep(k, d) { const e = spare.pop() || canvas(PX, PX); e.getContext('2d', { alpha: false }).putImageData(new ImageData(d, PX, PX), 0, 0); e.born = performance.now(); tiles.set(k, e); const most = Math.max(16, need.length + 3); for (const o of tiles.keys()) { if (tiles.size <= most) break; if (need.includes(o)) continue; spare.push(tiles.get(o)); tiles.delete(o); } while (spare.length > 3) { const o = spare.pop(); o.width = o.height = 0; } }
 function next() { if (job) return; const k = need.find(q => !tiles.has(q)); if (!k) return; const [i, j] = k.split(',').map(Number); if (!baker) { keep(k, bake(i, j, PX, texs)); return; } job = { k }; baker.postMessage({ i, j, k, px: PX }); }
@@ -250,7 +250,7 @@ let last = 0, hud = 0; const mini2 = $('map').firstChild.getContext('2d');
 function panel() {
   hour = R.hourOf(now());
   M.load(me.x - 9000, me.y - 9000, me.x + 9000, me.y + 9000)?.catch(() => {});   // 快走到之前先把前面的街道讀進來
-  lookWool(); lookGrand(); lookField(); { let n = M.where(me.x, me.y); if (plot >= 0) { const q = field(plot); n += q[2] ? '・花田盛開' : `・花田 ${Math.floor(q[1] / R.fieldNeed(plot) * 100)}%`; } if (n !== seen) $('zone').textContent = seen = n; } { let by = null, why = '', d = R.CARD_NEAR, halt = null, hd = R.CARD_NEAR; const got = R.spotsOf(st.p, now()), full = got.length >= R.CARD_DAY; for (const q of M.places(me.x - 300, me.y - 400, me.x + 300, me.y + 300)) { const e = Math.hypot(q.x - me.x, q.y + 50 - me.y), k = `${q.i},${q.j}`; if (e >= R.CARD_NEAR) continue; if (e < hd && R.stopAt(q.i)) { hd = e; halt = R.stopAt(q.i); } if (full) why = 'full'; else if (got.includes(k)) why ||= 'got'; else if (e < d) { d = e; by = k; } } UI.stop(by, why); UI.stand(halt); } UI.meet(st.online ? F.scan(me, R.metOf(st.p, now())) : (F.scan(me, []), null)); UI.hud(); UI.live(); if (isle.known && !melt && (st.p.area || 0) < isle.area) UI.opened(isle.area); UI.sets(); const h = UI.hint(), tip = $('tip'); if (h) tip.textContent = h; tip.style.opacity = h ? 1 : 0;
+  lookWool(); lookGrand(); lookField(); { let n = M.where(me.x, me.y); if (plot >= 0) { const q = field(plot); n += q[2] ? '・花田盛開' : `・花田 ${Math.floor(q[1] / R.fieldNeed(plot) * 100)}%`; } if (n !== seen) $('zone').textContent = seen = n; } { let by = null, why = '', d = R.CARD_NEAR, halt = null, hd = R.CARD_NEAR; const got = R.spotsOf(st.p, now()), full = got.length >= R.CARD_DAY; for (const q of M.places(me.x - 300, me.y - 400, me.x + 300, me.y + 300)) { const e = Math.hypot(q.x - me.x, q.y + 50 - me.y), k = `${q.i},${q.j}`; if (e >= R.CARD_NEAR) continue; if (e < hd && R.stopAt(q.i)) { hd = e; halt = R.stopAt(q.i); } if (full) why = 'full'; else if (got.includes(k)) why ||= 'got'; else if (e < d) { d = e; by = k; } } UI.stop(by, why); UI.stand(halt); } UI.meet(st.online ? F.scan(me, R.metOf(st.p, now())) : (F.scan(me, []), null)); UI.hud(); UI.live(); if (isle.known && !melt && (st.p.area || 0) < isle.area) UI.opened(isle.area); UI.sets(); const h = UI.hint(), tip = $('tip'); if (h) tip.textContent = h; tip.style.opacity = h ? 1 : 0; tip.classList.toggle('on', !!h);
   const z = SZ, r = 2200 * z, U = me.x - 2200, V = me.y - 2200; mini2.imageSmoothingQuality = 'high'; for (let j = Math.floor(V / M.TILE); j <= (V + 4400) / M.TILE; j++) for (let i = Math.floor(U / M.TILE); i <= (U + 4400) / M.TILE; i++) mini2.drawImage(sketch(i, j), (i * M.TILE - U) * 168 / 4400, (j * M.TILE - V) * 168 / 4400, M.TILE * 168 / 4400, M.TILE * 168 / 4400); mini2.drawImage(veil, (U - M.WORLD[0]) / FOG, (V - M.WORLD[1]) / FOG, 4400 / FOG, 4400 / FOG, 0, 0, 168, 168); for (const f of F.dots()) { const x = 84 + (f.x - me.x) * z * 84 / r, y = 84 + (f.y - me.y) * z * 84 / r; if (Math.hypot(x - 84, y - 84) > 80) continue; mini2.fillStyle = '#fff'; mini2.beginPath(); mini2.arc(x, y, 9, 0, TAU); mini2.fill(); mini2.fillStyle = f.on ? '#1c9a3f' : '#e09a1f'; mini2.beginPath(); mini2.arc(x, y, 6, 0, TAU); mini2.fill(); } mini2.fillStyle = '#fff'; mini2.beginPath(); mini2.arc(84, 84, 13, 0, TAU); mini2.fill(); mini2.fillStyle = '#e8372c'; mini2.beginPath(); mini2.arc(84, 84, 9, 0, TAU); mini2.fill();
 }
 let idle = 0; function frame(now) { requestAnimationFrame(frame); if (paused()) { last = now; if (now - idle > 1000 && document.body.classList.contains('ready')) { idle = now; tick(); UI.live(); liveAtlas(); } return; } const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; update(dt); if (resized) size(); if (!UI.dim()) draw(); if ((hud -= dt) < 0) { hud = .3; panel(); } }
