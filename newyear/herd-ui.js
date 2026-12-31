@@ -1,14 +1,14 @@
 // 走春牧羊的介面：花盆、籃子、羊圈、拔羊的演出。
-import * as R from './herd-rules.js?v=46';
-import { NEWS } from './herd-news.js?v=46';
+import * as R from './herd-rules.js?v=47';
+import { NEWS } from './herd-news.js?v=47';
 import { faceImg, GHOST, paint } from './who.js?v=20';
-import { act, greet, isle, post, purse, shop, st } from './herd-save.js?v=46';
-import { portrait, worn } from './herd-wear.js?v=46';
+import { act, greet, isle, post, purse, shop, st } from './herd-save.js?v=47';
+import { portrait, worn } from './herd-wear.js?v=47';
 import { now } from './cloud.js?v=20';
-import * as SFX from './herd-sfx.js?v=46';
-import * as FX from './herd-fx.js?v=46';
-import * as FOOT from './herd-walk.js?v=46';
-import * as SKY from './herd-sky.js?v=46';
+import * as SFX from './herd-sfx.js?v=47';
+import * as FX from './herd-fx.js?v=47';
+import * as FOOT from './herd-walk.js?v=47';
+import * as SKY from './herd-sky.js?v=47';
 import { play, unlock } from './sound.js?v=19';
 const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=12`, m = w => Math.ceil(w / R.METRE).toLocaleString();
 let view = null, wish = 0, whom = '', toss = '', inn = null, pal = null, asked = false, here = null, team = {}, open = '', slot = 0, was = '', hooks = {}, toastT = 0;
@@ -240,8 +240,11 @@ export function live() {
   if (!open || e.querySelector('[data-busy]')) return; const v = open, q = document.createElement('div'); draw(v, q, () => {}); if (open !== v) return; exits(v, q); kids(e, q); faces(e);
 }
 /** 籃子滿了還碰到毛球：這一種還差幾顆可以換，或怎麼空出位置。回傳 say() 要的 [標題, 多久, 說明] */
+/** 離下一顆星還差幾隻：養著的加上花盆裡正在長的（grow）一起算，每個畫面都用這個，數字才會一樣 */
+const nextStar = k => { const grow = st.p.pots.filter(q => q?.b === k).length, n = (st.p.sheep[k] || 0) + grow, s = R.starOf(n), next = R.STARS[s]; return { grow, star: s + 1, left: next ? next - n : 0, soon: grow && s > R.starOf(n - grow) ? s : 0 }; };   // soon：花盆長好就會先升到幾星
+const more = (k, w = '再養') => { const q = nextStar(k); const t = q.left ? `${w} ${q.left} 隻升 ${q.star} 星` : ''; return q.soon ? `花盆長好就 ${q.soon} 星${t && '，' + t}` : `${t || '已經滿星'}${q.grow ? `（花盆裡 ${q.grow} 隻已算）` : ''}`; };
 /** 拔羊畫面下面那行：再養幾隻升星、再拔幾隻籃子變大 */
-function toNext(k) { const p = st.p, n = p.sheep[k] || 0, s = R.STARS[R.starOf(n)], lv = R.sackLv(p), q = R.SACK[lv]; return [s ? `${R.BREEDS[k].n}再養 ${s - n} 隻升 ${R.starOf(n) + 1} 星` : '', q ? `再拔 ${q[0] - p.pulled} 隻小羊，籃子變 ${q[1]} 格` : ''].filter(Boolean); }
+function toNext(k) { const p = st.p, lv = R.sackLv(p), q = R.SACK[lv]; return [nextStar(k).left ? `${R.BREEDS[k].n}：${more(k)}` : '', q ? `再拔 ${q[0] - p.pulled} 隻小羊，籃子變 ${q[1]} 格` : ''].filter(Boolean); }
 export function bagFull(k) {
   const p = st.p, n = p.bag[k] || 0, q = R.BREEDS[k], up = R.TIERS[q.tier + 1]?.n, able = R.KINDS.find(b => b !== k && R.canMix(p, b)), l = [];
   if (R.sackLv(p) < R.MIX_LV) l.push(`再拔 ${R.SACK[R.MIX_LV - 1][0] - p.pulled} 隻小羊，同一種 ${R.MIX} 顆就可以換 1 顆高一級的`);
@@ -296,7 +299,7 @@ function shopSheet() {
   <h3>祝福明信片<small>買一次，之後每天都能寄給同事</small></h3><div class="deck two2">${of(q => q.card).map(g => `<div><img src="${art(g)}" alt="" loading="lazy"><b>${R.GOODS[g].n}</b>${R.owns(p, g) ? `<button data-card="${g}" class="own">寄給同事</button>` : buyBtn(g)}</div>`).join('')}</div></div>
   <p>玩小遊戲、派羊搬貨都能拿到遊戲幣，所有小遊戲共用。</p>`;
 }
-function pickSheet() { const l = R.forSale(st.p); return `<h2>挑一種毛球<span class="purse">${st.gold === null ? '' : coin(st.gold)}</span></h2><button class="x" aria-label="關閉"></button><div class="shop"><div class="grid three">${l.map(k => { const n = st.p.sheep[k] || 0, s = R.STARS[R.starOf(n)]; return `<div>${card('w-' + k, R.BREEDS[k].n, `${rare(R.BREEDS[k])}<small>${s ? `再養 ${s - n} 隻升 ${R.starOf(n) + 1} 星` : '已經滿星'}</small>`)}${buyBtn('ball', k)}</div>`; }).join('')}</div></div><p>養過的常見、少見羊都買得到，每天 1 顆。稀有和傳說的要自己找。</p>`; }
+function pickSheet() { const l = R.forSale(st.p); return `<h2>挑一種毛球<span class="purse">${st.gold === null ? '' : coin(st.gold)}</span></h2><button class="x" aria-label="關閉"></button><div class="shop"><div class="grid three">${l.map(k => { return `<div>${card('w-' + k, R.BREEDS[k].n, `${rare(R.BREEDS[k])}<small>${more(k)}</small>`)}${buyBtn('ball', k)}</div>`; }).join('')}</div></div><p>養過的常見、少見羊都買得到，每天 1 顆。稀有和傳說的要自己找。</p>`; }
 async function pay(b) {
   const k = b.dataset.buy, [g, c] = k.split('|'), y = $('sheet').scrollTop, again = () => { if (open === 'shop' || open === 'pick') { const v = open; sheet(v); $('sheet').scrollTop = y; } }; if (paying) return; play('tap'); if (sure !== k) { sure = k; return again(); }
   paying = true; sure = ''; b.disabled = true; b.dataset.busy = 1; b.textContent = '購買中…'; const r = await shop(g, c).catch(() => ({})); paying = false; delete b.dataset.busy; hud(true); if (!r.ok) { again(); return say(r.error || '連不上雲端，等一下再試', 3200); }
@@ -318,9 +321,9 @@ const climb = k => { const n = st.p.sheep[k] || 0, s = R.starOf(n), a = R.STARS[
 let only = -1; const HIGH = [3, 2, 1, 0], frame = (k, more = '') => `class="ewe f${R.BREEDS[k].tier}${more}"`;
 /** 這顆毛球種了有什麼好處：g 0 圖鑑還缺、1 手上的種完就升星、2 其他；花盆裡正在長的先算進去 */
 function why(k) {
-  const p = st.p, grow = p.pots.filter(q => q?.b === k).length, n = (p.sheep[k] || 0) + grow, s = R.starOf(n), next = R.STARS[s], left = next - n;
-  if (!p.seen.includes(k) && !grow) return { g: 0, left: 0, tag: '<i class="why new">圖鑑還缺</i>' }; if (!next) return { g: 2, left: 999, tag: '<i class="why">已經滿星</i>' };
-  return left <= (p.bag[k] || 0) ? { g: 1, left, tag: `<i class="why up">種 ${left} 顆升 ${s + 1} 星</i>` } : { g: 2, left, tag: `<i class="why">差 ${left} 隻升 ${s + 1} 星</i>` };
+  const p = st.p, { grow, star, left, soon } = nextStar(k), pot = grow ? `<i class="inpot">${soon ? `花盆長好就 ${soon} 星` : `花盆裡有 ${grow} 顆`}</i>` : '';
+  if (!p.seen.includes(k) && !grow) return { g: 0, left: 0, tag: '<i class="why new">圖鑑還缺</i>' }; if (!left) return { g: 2, left: 999, tag: `<i class="why">已經滿星</i>${pot}` };
+  return left <= (p.bag[k] || 0) ? { g: 1, left, tag: `<i class="why up">種 ${left} 顆升 ${star} 星</i>${pot}` } : { g: 2, left, tag: `<i class="why">差 ${left} 隻升 ${star} 星</i>${pot}` };
 }
 function plantSheet() {
   const p = st.p, first = p.pulled + p.pots.filter(Boolean).length < 2, l = R.KINDS.filter(k => p.bag[k] > 0).map(k => [k, why(k)]).sort((a, b) => R.BREEDS[b[0]].tier - R.BREEDS[a[0]].tier || a[1].left - b[1].left), best = l.find(q => q[1].g === 0) || l.find(q => q[1].g === 1);
@@ -346,7 +349,7 @@ function dexList(met) {
 }
 function breedSheet() {
   const k = breed, q = R.BREEDS[k], n = st.p.sheep[k] || 0, met = st.p.seen.includes(k), star = R.starOf(n), v = R.statsOf(k, Math.max(1, n)), next = R.STARS[star];
-  return `<button class="x" aria-label="關閉"></button><div class="one"><div class="ewe f${q.tier}${met ? '' : ' unmet'}">${band(k)}<img src="${pic(k + 'f')}" alt="" class="${met ? '' : 'off'}"></div><div><h2>${q.n}</h2><p>${R.TYPES[q.type]}屬性・${q.form}型・${R.GROUPS.find(g => g[2].includes(k))[1]}</p><p>${n ? `${stars(star)}${star > 1 ? `<b>能力 +${Math.round(R.plus(star) * 1000) / 10}%</b>` : ''}` : ''}</p><p class="star" aria-label="${star} 星">${R.STARS.map((_, i) => `<i class="${i < star ? 'on' : ''}"></i>`).join('')}</p><p>${n ? `養了 ${n} 隻${next ? `，再 ${next - n} 隻升 ${star + 1} 星` : '，已經滿星'}` : met ? '現在沒有養' : '還沒養過，養到 1 隻就有 1 顆星'}</p></div></div>
+  return `<button class="x" aria-label="關閉"></button><div class="one"><div class="ewe f${q.tier}${met ? '' : ' unmet'}">${band(k)}<img src="${pic(k + 'f')}" alt="" class="${met ? '' : 'off'}"></div><div><h2>${q.n}</h2><p>${R.TYPES[q.type]}屬性・${q.form}型・${R.GROUPS.find(g => g[2].includes(k))[1]}</p><p>${n ? `${stars(star)}${star > 1 ? `<b>能力 +${Math.round(R.plus(star) * 1000) / 10}%</b>` : ''}` : ''}</p><p class="star" aria-label="${star} 星">${R.STARS.map((_, i) => `<i class="${i < star ? 'on' : ''}"></i>`).join('')}</p><p>${n ? `養了 ${n} 隻，${next ? more(k, '再') : '已經滿星'}` : met ? '現在沒有養' : '還沒養過，養到 1 隻就有 1 顆星'}</p></div></div>
   <div class="stats">${R.STATS.map((t, i) => `<p><span>${t}</span><i><u style="width:${Math.min(100, v[i] / 78 * 100)}%"></u></i><b>${v[i]}</b></p>`).join('')}</div>
   <div class="facts"><p><b>哪裡撿</b>${R.FOUND[k]}</p>${R.isTimed(k) ? (q => `<p><b>什麼時候</b>${q.on ? `現在就有，到 ${R.dateOf(q.b)}` : span(q)}</p>`)(R.season(k, now())) : ''}<p><b>長大</b>走 ${m(q.need)} 公尺</p><p><b>種的花</b>${q.bloom[0] < 0 ? '跟著地區變' : q.bloom.map(i => R.FLOWERS[i]).join('、')}</p><p><b>搬貨力氣</b>${q.power}</p><p><b>剋</b>${type(R.BEATS[q.type])}</p><p><b>怕</b>${type(R.WEAK[q.type])}</p></div>`;
 }
