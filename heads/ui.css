@@ -322,3 +322,7 @@
 #resultM .lost #rScore { text-shadow:0 3px 0 #43574c; } #resultM .lost :is(.sc-tag,.lv-mul) { color:#f0f6f2; }
 #resultM .mon-left { display:block; width:170px; height:11px; border-radius:99px; background:#f3dcd7; overflow:hidden; } #resultM .mon-left i { display:block; height:100%; border-radius:99px; background:linear-gradient(#ff8a78,#ef4f3e); }
 #resultM .lost .res-stage small { color:#b04a3b; font-weight:700; }
+
+/* ---------- 省電：開著視窗時後面的畫面停住；太久沒碰（.nap）裝飾動畫也停 ---------- */
+#app:has(.modal:not([hidden])) :is(#home,#play) :is(*,*::before,*::after) { animation-play-state:paused!important; }
+#app.nap :is(.logo-img img,#heroFace,#cFace,.fat,.daily-strip,.daily-bonus,.db-chest,.dot,.newbest,.res-rain,.res-rain i,.res-stage img,.si-face) { animation-play-state:paused!important; }

@@ -490,7 +490,7 @@ export class Game {
     // 省電：最多 60 格／秒（iPhone 120Hz 螢幕不必畫兩倍）；暫停時不重畫
     // 盤面靜下來（沒在連線、沒有特效、頭都停了）時改成 30 格／秒，動起來馬上回 60
     if (t - this.last < this.gap()) { this.raf = requestAnimationFrame(tt => this.frame(tt)); return; }
-    if (this.paused) { this.last = t; this.raf = requestAnimationFrame(tt => this.frame(tt)); return; }
+    if (this.paused) { this.last = t; this.napT = setTimeout(() => { this.raf = requestAnimationFrame(tt => this.frame(tt)); }, 100); return; }   // 暫停時每秒只看 10 次，不空轉
     let dt = Math.min(.05, (t - this.last) / 1000); this.last = t;
     if (this.hitstop > 0) { this.hitstop -= dt; dt *= .25; }   // 長連線消除時頓一下，打擊感
     if (!this.paused) { this.acc += dt; while (this.acc >= STEP) { this.step(STEP); this.acc -= STEP; } }

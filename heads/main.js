@@ -3,7 +3,7 @@ import { CHARS, setGone, isGone, roster, liveOwned, settleMain, compensateGone, 
   goldForScore, expForScore, levelMult, pull, applyPull, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_BONUS, ticketsLeft, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng,
   STAGES, DIFFS, ATTACKS, monsterFor, stageOpen, stageCleared, stageReward, winStage, nextStage, diffOf, CLASSIC,
   CHAPTERS, CHAPTERS_OPEN, STAGE_OPEN, STAGE_TOTAL, chapterOf, TRAITS } from './logic.js?v=3';
-import { Game } from './game.js?v=25';
+import { Game } from './game.js?v=26';
 import { bit } from './acts.js?v=2';
 import { monsterUrl, monstersReady, tinted } from './monsters.js?v=5';
 import { ready, newcomers, facesFor, faceUrl, heroImage } from './chars.js?v=6';
@@ -577,6 +577,10 @@ function rollStep() {
   for (const k in roll) { const r = roll[k]; if (r.shown === r.to) continue; const gap = r.to - r.shown; r.shown = Math.abs(gap) < 2 ? r.to : r.shown + Math.ceil(gap * .18); $(r.el).textContent = fmt(r.shown); busy = true; }
   if (busy) requestAnimationFrame(rollStep); else rollTo.on = false;
 }
+// 省電：20 秒沒碰畫面，裝飾動畫（按鈕呼吸、標題飄動、雨滴…）先停在原地，一碰就繼續（樣式在 ui.css 的 .nap）
+let wake;
+{ let napT = 0; wake = () => { $('app').classList.remove('nap'); clearTimeout(napT); napT = setTimeout(() => $('app').classList.add('nap'), 20_000); };
+  for (const k of ['pointerdown', 'keydown', 'wheel']) addEventListener(k, wake, { capture: true, passive: true }); wake(); }
 // 省電：HUD 每秒更新 20 次，值沒變就不碰 DOM（每次寫入都會讓瀏覽器重排重畫）
 const hudCache = {};
 function setText(id, v) { v = String(v); if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; } }
@@ -686,7 +690,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && gam
 const stageAfter = (id, diff) => stageOpen(save, id + 1, diff) ? { stage: id + 1, diff } : nextStage(save);
 function end(r) {
   const lost = Boolean(r.stage && !r.stage.win);
-  music(lost ? null : 'result'); if (lost) play('lose');
+  wake(); music(lost ? null : 'result'); if (lost) play('lose');
   const dg = duoGame;
   // 局末總分 × 主角等級倍數（經驗值照原始分數算，免得等級越高升級越快）
   const lvNow = save.owned[save.main]?.lv || 1, lvMul = levelMult(lvNow), rawScore = r.score;
