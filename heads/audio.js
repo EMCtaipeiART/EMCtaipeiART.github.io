@@ -28,10 +28,10 @@ export function play(name, n = 0) {
   switch (name) {
     case 'pick': tone(note(n), .09, 'triangle', .14); break;
     case 'clear': tone(note(Math.min(13, n)), .16, 'sine', .16); tone(note(Math.min(13, n)) * 1.5, .18, 'sine', .1, .05); break;
-    case 'popn': tone(330 * 2 ** (Math.min(26, n) / 12), .07, 'sine', .15, 0, 1.7); break;   // 一顆顆爆開，音一路往上
-    case 'combo': { const f = 440 * 2 ** (SCALE[Math.min(SCALE.length - 1, n - 1)] / 12); tone(f, .1, 'triangle', .1); tone(f * 2, .12, 'sine', .06, .04); break; }
-    case 'comboUp': [0, 4, 7, 12, 16].forEach((s, i) => tone(587 * 2 ** (s / 12), .18, 'triangle', .12, i * .05)); break;
-    case 'coin': tone(1568 + n * 60, .05, 'triangle', .06); tone(2093 + n * 60, .12, 'triangle', .06, .045); break;
+    case 'popn': tone(note(Math.min(13, n - 1)) / 2, .09, 'sine', .13); break;   // 一顆顆爆開，音一路往上。所有會同時響的音效都用同一個音階（note），不然會互相走音
+    case 'combo': { const f = note(Math.min(13, n - 1)); tone(f, .1, 'triangle', .08); tone(f * 2, .12, 'sine', .04, .04); break; }
+    case 'comboUp': [0, 4, 7, 12, 16].forEach((s, i) => tone(523.25 * 2 ** (s / 12), .18, 'triangle', .1, i * .05)); break;
+    case 'coin': tone(note(5 + n % 3), .05, 'sine', .05); tone(note(7 + n % 3), .12, 'sine', .05, .045); break;
     case 'pop': tone(320, .18, 'sine', .22, 0, 2.4); break;
     case 'bubble': tone(880, .12, 'sine', .12, 0, 1.6); break;
     case 'skill': [0, 4, 7, 12].forEach((s, i) => tone(523 * 2 ** (s / 12), .2, 'triangle', .14, i * .06)); break;
@@ -41,11 +41,11 @@ export function play(name, n = 0) {
     case 'tap': tone(700, .06, 'triangle', .1); break;
     case 'gacha': [0, 7, 12, 19, 24].forEach((s, i) => tone(440 * 2 ** (s / 12), .22, 'triangle', .13, i * .09)); break;
     case 'tick': tone(1200, .04, 'square', .05); break;
-    case 'beat': tone(110, .16, 'sine', .4, 0, .55); tone(95, .2, 'sine', .3, .17, .55); break;
-    case 'warn': tone(880, .14, 'square', .09); tone(110, .2, 'sine', .4, 0, .5); break;
+    case 'beat': tone(1046.5, .05, 'triangle', .1); tone(784, .07, 'triangle', .08, .18); break;   // 最後 10 秒：清脆的滴答（原本是 110Hz 低音，手機喇叭聽起來像怪聲）
+    case 'warn': tone(784, .13, 'triangle', .15); tone(523.25, .22, 'triangle', .15, .12); break;
     case 'go': [0, 7, 12].forEach((s, i) => tone(523 * 2 ** (s / 12), .16, 'square', .08, i * .05)); break;
     // 招式（每位的聲音不同）
-    case 'stamp': tone(150, .22, 'sine', .5, 0, .4); tone(70, .3, 'triangle', .4, .01, .6); break;
+    case 'stamp': tone(165, .2, 'sine', .3, 0, .5); tone(82, .24, 'triangle', .2, .01, .6); break;
     case 'boom': tone(180, .35, 'sine', .45, 0, .3); tone(420, .16, 'triangle', .14, 0, .4); break;
     case 'stop': tone(392 * 2 ** (n * 4 / 12), .14, 'square', .08); tone(180, .1, 'sine', .25, 0, .6); break;
     case 'laser': tone(1800, .3, 'sawtooth', .05, 0, .25); tone(900, .35, 'sine', .12, 0, 2); break;

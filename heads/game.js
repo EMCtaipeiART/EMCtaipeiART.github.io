@@ -471,13 +471,6 @@ export class Game {
 
   // ---------- 洗牌（右下黃色鈕）：盤面上的頭互換種類、全部彈一下；不限次數，冷卻 1.5 秒 ----------
   canShuffle() { return this.phase === 'play' && !this.paused && !this.act && this.clock >= this.until.cutin && this.clock >= (this.shuffleT || 0); }
-  /** 搖一搖：頭不換種類，只往上輕彈、轉一下，卡住時把頭鬆開；冷卻 0.6 秒 */
-  nudge() {
-    if (this.phase !== 'play' || this.paused || this.act || this.clock < this.until.cutin || this.clock < (this.nudgeT || 0)) return false;
-    this.nudgeT = this.clock + .6; this.chain = [];
-    for (const h of this.liveHeads()) { h.vy -= 160 + this.rand() * 260; h.vx += (this.rand() - .5) * 340; h.w += (this.rand() - .5) * 10; }
-    this.shake = 5; return true;
-  }
   shuffle() {
     if (!this.canShuffle()) return false;
     this.shuffleT = this.clock + 1.5; this.scramble(); return true;

@@ -17,7 +17,8 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Huninn&display=swap" media="print" onload="this.media='all'">
 <link rel="preload" as="image" href="logo.webp?v=1">
-<link rel="stylesheet" href="style.css?v=26">
+<link rel="stylesheet" href="style.css?v=27">
+<link rel="stylesheet" href="ui.css?v=1">
 </head>
 <body>
 <div id="app">
@@ -90,8 +91,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
         <div class="fever" id="feverBar"><i id="feverFill"></i><span id="feverTxt">FEVER</span></div>
         <div class="status" id="statusTip"></div>
       </div>
-      <div class="tools"><button class="yb round" id="nudgeB" type="button" aria-label="搖一搖"><svg viewBox="0 0 24 24"><path d="M7 4.5c-2 1.8-3 4.3-3 7.5s1 5.7 3 7.5M17 4.5c2 1.8 3 4.3 3 7.5s-1 5.7-3 7.5"/><circle cx="12" cy="12" r="3.2"/></svg><small>搖一搖</small></button>
-      <button class="yb round big" id="shuffleB" type="button" aria-label="洗牌"><svg viewBox="0 0 24 24"><path d="M4 7h3c4 0 6 10 10 10h3M4 17h3c1.6 0 2.8-1.6 3.8-3.4M13.2 10.4C14.2 8.6 15.4 7 17 7h3M17 4l3 3-3 3M17 14l3 3-3 3"/></svg><small>洗牌</small></button></div>
+      <div class="tools"><button class="yb round big" id="shuffleB" type="button" aria-label="洗牌"><svg viewBox="0 0 24 24"><path d="M4 7h3c4 0 6 10 10 10h3M4 17h3c1.6 0 2.8-1.6 3.8-3.4M13.2 10.4C14.2 8.6 15.4 7 17 7h3M17 4l3 3-3 3M17 14l3 3-3 3"/></svg><small>洗牌</small></button></div>
     </div>
     <div class="cutin" id="cutin" hidden><i class="cb-pat"></i><i class="cb-band"></i><i class="cb-line"></i><div class="cb-bits" id="cutBits"></div><canvas id="cutBack" width="320" height="320"></canvas><img id="cutFace" alt=""><canvas id="cutFront" width="320" height="320"></canvas><b id="cutName"></b></div>
   </section>
@@ -185,16 +185,26 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
     <p class="dim set-note">設定只存在這台裝置。首頁不放音樂，進遊戲才會聽到。</p>
   </div></div>
 
-  <div class="modal" id="resultM" hidden><div class="sheet pop">
-    <h2 class="res-title" id="rTitle">下班囉！</h2>
-    <div class="res-stage" id="rStage"></div>
-    <div class="res-duo" id="rDuo" hidden></div>
-    <div class="res-score"><span class="sc-tag">SCORE</span><b id="rScore" class="num3d">0</b><span class="newbest" id="rBest" hidden>NEW RECORD!</span><span class="lv-mul" id="rLvMul" hidden></span></div>
-    <div class="res-face"><img id="rMain" alt=""><div><b id="rMainName"></b><div class="lv"><span id="rLv"></span><div class="meter"><i id="rExp"></i></div></div><small id="rUp"></small></div></div>
-    <ul class="res-list" id="rList"></ul>
-    <div class="res-coin" id="rCoinBox"><i class="coin-ico big"></i><span>+</span><b id="rCoin" class="num3d gold">0</b></div>
-    <button class="fat side wide chal-b" id="rChal" type="button" hidden>用這個分數發起挑戰</button>
-    <div class="row2"><button class="fat side" id="homeB" type="button">回首頁</button><button class="fat go" id="againB" type="button">再玩一次</button></div>
+  <div class="modal" id="resultM" role="dialog" aria-modal="true" aria-labelledby="rTitle" hidden><div class="sheet pop">
+    <div class="res-content">
+      <div class="res-hero">
+        <span class="res-eyebrow">頭頭是道 · 本局成果</span>
+        <div class="res-spotlight" aria-hidden="true"></div>
+        <div class="res-podium" aria-hidden="true"></div>
+        <img id="rMain" alt="本局主角">
+        <h2 class="res-title" id="rTitle">下班囉！</h2>
+      </div>
+      <div class="res-score"><div class="res-score-top"><span class="sc-tag">SCORE</span><span class="newbest" id="rBest" hidden>NEW RECORD!</span></div><b id="rScore" class="num3d">0</b><div class="res-multiplier"><span class="lv-mul" id="rLvMul" hidden></span></div></div>
+      <div class="res-stage" id="rStage"></div>
+      <div class="res-duo" id="rDuo" hidden></div>
+      <ul class="res-list" id="rList"></ul>
+      <div class="res-coin" id="rCoinBox"><i class="coin-ico big" aria-hidden="true"></i><span class="res-coin-label">本局遊戲幣</span><span>+</span><b id="rCoin" class="num3d gold">0</b></div>
+      <div class="res-face"><div class="res-progress-head"><b id="rMainName"></b><span id="rLv"></span><small id="rUp"></small></div><div class="meter" aria-label="角色經驗進度"><i id="rExp"></i></div></div>
+    </div>
+    <footer class="res-actions">
+      <button class="fat side wide chal-b" id="rChal" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4m0 1c5-5 9 5 14 0v10c-5 5-9-5-14 0"/></svg>用這個分數發起挑戰</button>
+      <div class="row2"><button class="fat side" id="homeB" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10"/></svg>回首頁</button><button class="fat go" id="againB" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M20 12a8 8 0 1 0-2 6"/></svg>再玩一次</button></div>
+    </footer>
   </div></div>
 
   <div class="modal" id="duoM" hidden><div class="sheet pop tall duo-sheet">
@@ -243,7 +253,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
 <script src="../assets/game-gold.js?v=1"></script>
 <script src="net.js?v=1"></script>
 <script src="../assets/player-gate.js?v=2"></script>
-<script type="module" src="main.js?v=43"></script>
+<script type="module" src="main.js?v=44"></script>
 <script src="../assets/play-log.js?v=1" data-game="heads"></script>
 </body>
 </html>

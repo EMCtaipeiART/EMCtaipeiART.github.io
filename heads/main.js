@@ -3,11 +3,11 @@ import { CHARS, setGone, isGone, roster, liveOwned, settleMain, compensateGone, 
   goldForScore, expForScore, levelMult, pull, applyPull, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_BONUS, ticketsLeft, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng,
   STAGES, DIFFS, ATTACKS, monsterFor, stageOpen, stageCleared, stageReward, winStage, nextStage, diffOf, CLASSIC,
   CHAPTERS, CHAPTERS_OPEN, STAGE_OPEN, STAGE_TOTAL, chapterOf, TRAITS } from './logic.js?v=3';
-import { Game } from './game.js?v=24';
+import { Game } from './game.js?v=25';
 import { bit } from './acts.js?v=2';
 import { monsterUrl, monstersReady, tinted } from './monsters.js?v=5';
 import { ready, newcomers, facesFor, faceUrl, heroImage } from './chars.js?v=6';
-import { play, setAudio, unlock, music, pauseMusic } from './audio.js?v=5';
+import { play, setAudio, unlock, music, pauseMusic } from './audio.js?v=6';
 
 const $ = id => document.getElementById(id);
 const fmt = n => Math.round(n).toLocaleString('en-US');
@@ -662,7 +662,6 @@ function cutin(id, name) {
 }
 $('skillB').addEventListener('click', () => { if (game?.useSkill()) { play('skill'); $('skillCall').classList.remove('on'); } });
 $('shuffleB').addEventListener('click', () => { if (game?.shuffle()) play('magic'); });
-$('nudgeB').addEventListener('click', () => { if (game?.nudge()) play('bubble'); });
 addEventListener('keydown', e => {
   if ($('play').hidden || !game) return;
   if (e.code === 'Space') { e.preventDefault(); game.useSkill(); }
@@ -709,13 +708,22 @@ function end(r) {
   if (chalAim && lastSolo && online() && Date.now() - chalAim.at < 5 * 60_000) { const to = chalAim.to; setTimeout(() => sendChallenge(to), 1200); }
   chalAim = null;
   duoEnd(dg, r, rawScore, st, gold);
-  $('rBest').hidden = !best; $('rMain').src = faceUrl(save.main); $('rMainName').textContent = save.main;
+  $('rBest').hidden = !best; $('rMain').src = heroImage(save.main)?.src || faceUrl(save.main); $('rMainName').textContent = save.main;
+  $('rMain').alt = save.main;
   $('rLv').textContent = `Lv.${o.lv}`; $('rExp').style.width = '0';
   $('rUp').textContent = next.up ? `升級！Lv.${before} → Lv.${o.lv}` : `經驗 +${gain}`;
-  $('rList').innerHTML = [['最長連線', r.longest], ['技能', r.skills + ' 次'], ['Fever', r.fevers + ' 次'], ['最高連擊', r.maxCombo]].map(([a, b]) => `<li><span>${a}</span><b>${b}</b></li>`).join('');
+  $('rUp').classList.toggle('up', Boolean(next.up));
+  const statIcons = [
+    '<path d="m9 15 6-6M8 16l-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m2 10a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-1 1"/>',
+    '<path d="m13 2-9 12h7l-1 8 10-13h-7z"/>',
+    '<path d="M12 2 9 9l-7 3 7 3 3 7 3-7 7-3-7-3z"/>',
+    '<path d="M13 2c1 6-5 7-3 11 2 0 4-2 5-4 5 5 5 12-3 13C3 21 2 14 6 10c0 4 2 4 2 4-1-5 4-7 5-12z"/>'
+  ];
+  $('rList').innerHTML = [['最長連線', r.longest], ['最高連擊', r.maxCombo], ['技能', r.skills], ['Fever', r.fevers]].map(([a, b], i) => `<li><svg viewBox="0 0 24 24" aria-hidden="true">${statIcons[i]}</svg><b>${b}</b><span>${a}</span></li>`).join('');
   $('rCoin').textContent = '0';
   const sheet = $('resultM').firstElementChild; sheet.classList.remove('best', 'show'); void sheet.offsetWidth;
   $('rBest').hidden = true; $('resultM').hidden = false; sheet.classList.add('show');
+  $('resultM').querySelector('.res-content').scrollTop = 0;
   // 結算演出：分數跑表（滴滴聲）→ 新紀錄印章 → 遊戲幣跑表
   $('rLvMul').hidden = true;
   countUp($('rScore'), rawScore, 1300, true, () => {
@@ -736,7 +744,7 @@ function paintStageResult(st, won) {
   if (!st) { box.hidden = true; $('rTitle').textContent = '下班囉！'; return; }
   const m = monsterFor(st.id, st.diff); box.hidden = false;
   box.className = `res-stage ${st.win ? 'win' : 'lose'}`;
-  $('rTitle').textContent = st.win ? '打倒了！' : '差一點！';
+  $('rTitle').textContent = st.win ? '打倒了！' : '時間到';
   box.innerHTML = `<img src="${monsterUrl(m)}" alt=""${hueStyle(m)}><div><b>第 ${m.id} 關 ${m.name}<span class="mon-diff ${m.diff}">${m.diffName}</span></b>
     <small>${st.win ? (st.left ? `剩 ${st.left} 秒擊倒・時間獎勵 +${fmt(st.bonus)}` : '最後關頭逆轉擊倒！') : `怪物還剩 ${Math.max(1, Math.round(st.hpLeft * 100))}% 血量，再試一次！`}</small>
     ${won?.first ? `<span class="first">首次通過 <i class="coin-ico"></i>+${fmt(won.coin)}</span>` : ''}</div>`;
