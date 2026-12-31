@@ -1,6 +1,7 @@
 // 特效：每一段都是逐格動畫（fx/*.webp，一張圖排好所有格），用 Higgsfield 做好黑底影片後去背。
 // 上半是畫面特效：每段自己一張小畫布疊在羊的後面或前面，放完就拿掉，不玩的時候不耗電。
 // 下半是地圖上的光（under、over、pillar、hint、rush），由 herd.js 每格呼叫，只貼一小塊圖。
+import * as SFX from './herd-sfx.js?v=43';
 const safe = f => (...a) => { try { return f(...a); } catch (e) { console.warn('特效', e); } }, STILL = matchMedia('(prefers-reduced-motion:reduce)').matches, V = new URL(import.meta.url).searchParams.get('v') || '';
 /** n 格數、cols 一排幾格、hit 爆開的那一格（登場的瞬間對準它）、fps 播放速度 */
 const CLIP = {
@@ -42,26 +43,29 @@ function tick(now) {
 }
 const mid = e => { const o = document.getElementById('app').getBoundingClientRect(), r = (typeof e === 'string' ? document.querySelector(e) : e)?.getBoundingClientRect(); return r?.width ? [r.x + r.width / 2 - o.x, r.y + r.height / 2 - o.y] : [o.width / 2, o.height * .42]; };
 const tall = () => Math.max(560, document.getElementById('app').clientHeight) * 9 / 16 * 1.12;
-export const clear = () => { for (const o of live) { o.e.remove(); o.twin?.remove(); } live = []; };
+export const clear = () => { SFX.hush(); for (const o of live) { o.e.remove(); o.twin?.remove(); } live = []; };
 /** 羊、毛球登場。常見只有一下俐落的光，少見放小的屬性，稀有先開魔法陣，傳說是整個畫面；wait 是圖跳出來的時間 */
 export const reveal = safe((tier, type, wait = .6) => {
+  { const on = { scene: true }; if (tier < 2) { SFX.cue('hit', wait, on); SFX.cue(type, wait + .04, { ...on, vol: tier ? .85 : .55 }); } SFX.cue('leap', wait, on);
+    if (tier === 2) { SFX.hold(.35, wait + 2.2); SFX.cue('rare', wait, on); SFX.cue('fanr', wait + .06, on); SFX.cue(type, wait + .42, { ...on, vol: .7 }); }
+    if (tier === 3) { SFX.hold(.12, wait + 3.2); SFX.cue('legend', wait, on); SFX.cue('fanl', wait + .08, on); SFX.cue(type, wait + .5, { ...on, vol: .6 }); } }
   if (tier === 0) { play('hit', { wait, size: 330, tint: TINT[0] }); play(type, { wait: wait + .04, size: 300, rate: 1.5, alpha: .85 }); }
   if (tier === 1) { play('hit', { wait, size: 380, tint: TINT[1] }); play(type, { wait: wait + .04, size: 390, rate: 1.25 }); }
   if (tier === 2) { play('rare', { wait, size: 540, both: 0 }); play(type, { wait: wait + .42, size: 430 }); }
   if (tier === 3) { const o = document.getElementById('app').getBoundingClientRect(), b = document.querySelector('#pull .stage').getBoundingClientRect(), low = 80, h = 2 * (o.bottom - b.top - 134 - low) * 1.12; play('legend', { wait, size: Math.max(tall(), h * 9 / 16, o.width * 1.3), y: 134 + low, both: .12 }); play(type, { wait: wait + .5, size: 540 }); }
 });
 /** 道具、禮物登場 */
-export const present = safe((wait = .3, size = 440) => play('item', { wait, size }));
+export const present = safe((wait = .3, size = 440) => { SFX.cue('item', wait, { scene: true }); play('item', { wait, size }); });
 /** 能力升級、開新區、集滿：能量從腳下往上衝 */
-export const rise = safe((wait = .3) => { const size = tall() * .82, o = { wait, size, y: 236 - size * 16 / 9 * .22 }; play('rise', { ...o, both: .15 }); });
+export const rise = safe((wait = .3) => { SFX.hold(.4, 1.8); SFX.cue('rise', wait, { scene: true }); const size = tall() * .82, o = { wait, size, y: 236 - size * 16 / 9 * .22 }; play('rise', { ...o, both: .15 }); });
 /** 花開、收花的禮物 */
-export const bloom = safe((wait = .4, size = 500) => play('bloom', { wait, size }));
+export const bloom = safe((wait = .4, size = 500) => { SFX.cue('bloom', wait, { scene: true }); play('bloom', { wait, size }); });
 /** 三顆毛球轉在一起 */
-export const fuse = safe((type, wait = .95) => { play(type, { wait: wait + .3, size: 400, alpha: .9 }); play('fuse', { wait, size: 460, both: 0 }); });
+export const fuse = safe((type, wait = .95) => { SFX.hold(.4, 2); SFX.cue('fuse', wait, { scene: true }); SFX.cue(type, wait + .3, { scene: true, vol: .5 }); play(type, { wait: wait + .3, size: 400, alpha: .9 }); play('fuse', { wait, size: 460, both: 0 }); });
 /** 升星：星星在星級那一排打亮 */
-export const star = safe((e, wait = 0) => { const [x, y] = mid(e); play('star', { host: '#app', x, y, size: 104, wait, front: true, rate: 1.8 }); });
+export const star = safe((e, wait = 0) => { SFX.cue('star', wait, { scene: true }); const [x, y] = mid(e); play('star', { host: '#app', x, y, size: 104, wait, front: true, rate: 1.8 }); });
 /** 按鈕、花盆上的一下：kind 是 leaf 種下、gold 得到、heart 打招呼、spark 一般 */
-export const pop = safe((e, kind = 'spark', wait = 0) => { const [x, y] = Array.isArray(e) ? e : mid(e); play('hit', { host: '#app', x, y, size: 170, wait, front: true, rate: 1.5, tint: { leaf: '#8fe04c', gold: '#ffc83a', heart: '#ff86ae', spark: '#ffd873' }[kind] }); if (kind === 'leaf') play('wood', { host: '#app', x, y, size: 170, wait, front: true, rate: 1.7 }); if (kind === 'heart') play('bloom', { host: '#app', x, y, size: 260, wait, front: true, rate: 1.4 }); });
+export const pop = safe((e, kind = 'spark', wait = 0) => { if (kind === 'leaf') SFX.cue('sow', wait); if (kind === 'heart') SFX.cue('greet', wait); const [x, y] = Array.isArray(e) ? e : mid(e); play('hit', { host: '#app', x, y, size: 170, wait, front: true, rate: 1.5, tint: { leaf: '#8fe04c', gold: '#ffc83a', heart: '#ff86ae', spark: '#ffd873' }[kind] }); if (kind === 'leaf') play('wood', { host: '#app', x, y, size: 170, wait, front: true, rate: 1.7 }); if (kind === 'heart') play('bloom', { host: '#app', x, y, size: 260, wait, front: true, rate: 1.4 }); });
 /** 地圖上撿到毛球：x、y 是畫面位置，great 是傳說或新的限定羊 */
 export const grab = safe((x, y, tier, type, great) => { const o = { host: '#app', x, y, front: true }; play('hit', { ...o, size: [110, 140, 190, 250][tier], rate: 1.6, tint: TINT[tier] }); if (tier > 1 || great) play(type, { ...o, size: great ? 250 : 170, rate: great ? 1.35 : 1.6, wait: .06 }); });
 /* ───── 地圖上的光：c 是遊戲的畫布，每格呼叫 ───── */

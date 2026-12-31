@@ -31,6 +31,8 @@ async function sync(restart) {
 export function scene(k, { stop = false, soft = false, hurry = false, fresh = false } = {}) {
   const w = { name: nameOf(k), stop, soft, hurry }; if (!fresh && JSON.stringify(w) === JSON.stringify(want)) return; want = w; sync(fresh && w.name !== 'hall');
 }
+/** 重要音效響起時先讓開：音量降到 to 倍，sec 秒後慢慢回來 */
+export function duck(to, sec) { if (!cur?.src) return; const g = cur.gain.gain, t = audio().currentTime, v = VOL * (want.soft ? .5 : 1); g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(v * to, t + .2); g.setValueAtTime(v * to, t + .2 + sec); g.linearRampToValueAtTime(v, t + 1.2 + sec); }
 /** 聲音開關、第一次碰畫面、切回分頁時重新對齊 */
 export const refresh = () => sync();
 document.addEventListener('visibilitychange', () => sync());

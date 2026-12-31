@@ -1,19 +1,20 @@
 // 走春牧羊：手指帶路、羊群跟隨、走過開花、撿毛球。地圖在 herd-map.js、玩法規則在 herd-rules.js、存檔在 herd-save.js、介面在 herd-ui.js；這裡負責畫和走路。
-import * as M from './herd-map.js?v=42';
-import * as R from './herd-rules.js?v=42';
-import { dress, parts, TOP } from './herd-wear.js?v=42';
-import { isle, st, openHerd, at as here, walk, act, sow as sowAt, water, grand, tended, field, tilled, tick, lands, away, strolled, ride } from './herd-save.js?v=42';
-import * as FOOT from './herd-walk.js?v=42';
-import * as FX from './herd-fx.js?v=42';
-import * as UI from './herd-ui.js?v=42';
-import * as F from './herd-folk.js?v=42';
-import * as SKY from './herd-sky.js?v=42';
-import { lampsIn, night } from './herd-night.js?v=42';
-import { liveAtlas, openAtlas } from './herd-atlas.js?v=42';
-import { bake, CH, TILE } from './herd-ground.js?v=42';
+import * as M from './herd-map.js?v=43';
+import * as R from './herd-rules.js?v=43';
+import { dress, parts, TOP } from './herd-wear.js?v=43';
+import { isle, st, openHerd, at as here, walk, act, sow as sowAt, water, grand, tended, field, tilled, tick, lands, away, strolled, ride } from './herd-save.js?v=43';
+import * as FOOT from './herd-walk.js?v=43';
+import * as SFX from './herd-sfx.js?v=43';
+import * as FX from './herd-fx.js?v=43';
+import * as UI from './herd-ui.js?v=43';
+import * as F from './herd-folk.js?v=43';
+import * as SKY from './herd-sky.js?v=43';
+import { lampsIn, night } from './herd-night.js?v=43';
+import { liveAtlas, openAtlas } from './herd-atlas.js?v=43';
+import { bake, CH, TILE } from './herd-ground.js?v=43';
 import { now } from './cloud.js?v=20';
 import { play, unlock, isOn, toggle } from './sound.js?v=19';
-import { scene, refresh, state as bgm } from './music.js?v=20';
+import { scene, refresh, state as bgm } from './music.js?v=21';
 import { image, whoAmI, atlasOf, walkOf } from './who.js?v=20';
 const $ = i => document.getElementById(i), cv = $('g'), c = cv.getContext('2d', { alpha: false }), ART = {}, TAU = Math.PI * 2, Q = new URLSearchParams(location.search);
 const TREES = Object.keys(M.RADIUS), VIEW = 410;
@@ -30,7 +31,7 @@ const canvas = (w, h) => { const e = document.createElement('canvas'); e.width =
 const tiles = new Map(), spare = []; let baker = null, texs = null, job = null, need = [];
 function readTex() { const o = {}; for (const g of M.GROUND) { const n = Math.round(TILE[g] * PX / CH), e = canvas(n, n), q = e.getContext('2d', { willReadFrequently: true }); q.imageSmoothingQuality = 'high'; q.drawImage(ART['g-' + g], 0, 0, n, n); o[g] = { n, d: q.getImageData(0, 0, n, n).data }; e.width = e.height = 0; } return o; }
 function openGround() {
-  texs = readTex(); try { baker = new Worker(new URL('./herd-ground.js?v=42', import.meta.url), { type: 'module' }); baker.onmessage = e => { const k = job?.k; job = null; if (!e.data.d) { setTimeout(next, 3000); return; } if (e.data.k === k) keep(k, new Uint8ClampedArray(e.data.d)); next(); }; baker.onerror = () => { baker = null; job = null; }; baker.postMessage({ tex: texs }); } catch (e) { baker = null; }   // 開不了背景執行緒就在這裡算
+  texs = readTex(); try { baker = new Worker(new URL('./herd-ground.js?v=43', import.meta.url), { type: 'module' }); baker.onmessage = e => { const k = job?.k; job = null; if (!e.data.d) { setTimeout(next, 3000); return; } if (e.data.k === k) keep(k, new Uint8ClampedArray(e.data.d)); next(); }; baker.onerror = () => { baker = null; job = null; }; baker.postMessage({ tex: texs }); } catch (e) { baker = null; }   // 開不了背景執行緒就在這裡算
 }
 function keep(k, d) { const e = spare.pop() || canvas(PX, PX); e.getContext('2d', { alpha: false }).putImageData(new ImageData(d, PX, PX), 0, 0); e.born = performance.now(); tiles.set(k, e); const most = Math.max(16, need.length + 3); for (const o of tiles.keys()) { if (tiles.size <= most) break; if (need.includes(o)) continue; spare.push(tiles.get(o)); tiles.delete(o); } while (spare.length > 3) { const o = spare.pop(); o.width = o.height = 0; } }
 function next() { if (job) return; const k = need.find(q => !tiles.has(q)); if (!k) return; const [i, j] = k.split(',').map(Number); if (!baker) { keep(k, bake(i, j, PX, texs)); return; } job = { k }; baker.postMessage({ i, j, k, px: PX }); }
@@ -128,7 +129,7 @@ function dispatch(b, team) { const n = { ...team }, l = []; for (const s of [...
 /** 這一隊現在在哪：先集合，再扛著走；走到河邊、建築前或走遠了就淡出 */
 function crewStep(q, dt) { const a = t - q.t; if (a < 1.3) return; const dx = R.HOMEX - q.x, dy = R.HOMEY + 40 - q.y, d = Math.hypot(dx, dy) || 1, v = 92 * Math.min(1, (a - 1.3) * 2), X = q.x + dx / d * v * dt, Y = q.y + dy / d * v * dt; q.dir = dx > 0 ? 1 : -1; if (q.gone || a > 14 || d < 60 || blocked(X, Y)) q.gone += dt; if (!blocked(X, Y)) { q.x = X; q.y = Y; } }
 let fullBy = '';
-function gather() { for (const b of wool) { if (Math.hypot(b.x - me.x, b.y - me.y) > 74 && !flock.some(s => Math.hypot(b.x - s.x, b.y - s.y) < 34)) continue; if (Math.hypot(b.x - me.x, b.y - me.y) > R.REACH) continue; if (!R.roomFor(st.p, b.b)) { if (b.id !== fullBy || t - full > 25) { full = t; fullBy = b.id; UI.say(...UI.bagFull(b.b)); } continue; } const r = act({ k: 'pick', id: b.id }); if (r.error) { if (t - full > 5) { full = t; UI.say(r.error); } continue; } wool = wool.filter(o => o !== b); if (aim === b) aim = null; flown.push({ ...b, t }); { const q = R.BREEDS[b.b], big = legend(b); if (!UI.dim()) { FX.grab((b.x - cam.x + W / 2) * k, (b.y - 26 - cam.y + eyeY()) * k, q.tier, q.type, big); setTimeout(() => FX.pop('#bag', 'gold'), 680); } play(big ? 'fever' : 'charm'); if (big) try { navigator.vibrate?.([50, 40, 120]); } catch (e) {} } UI.say(`${cheer(b)}撿到${R.BREEDS[b.b].n}的毛球`, legend(b) ? 3800 : 2200); UI.hud(true); lookWool(); return; } }
+function gather() { for (const b of wool) { if (Math.hypot(b.x - me.x, b.y - me.y) > 74 && !flock.some(s => Math.hypot(b.x - s.x, b.y - s.y) < 34)) continue; if (Math.hypot(b.x - me.x, b.y - me.y) > R.REACH) continue; if (!R.roomFor(st.p, b.b)) { if (b.id !== fullBy || t - full > 25) { full = t; fullBy = b.id; UI.say(...UI.bagFull(b.b)); } continue; } const r = act({ k: 'pick', id: b.id }); if (r.error) { if (t - full > 5) { full = t; UI.say(r.error); } continue; } wool = wool.filter(o => o !== b); if (aim === b) aim = null; flown.push({ ...b, t }); { const q = R.BREEDS[b.b], big = legend(b); if (!UI.dim()) { FX.grab((b.x - cam.x + W / 2) * k, (b.y - 26 - cam.y + eyeY()) * k, q.tier, q.type, big); setTimeout(() => FX.pop('#bag', 'gold'), 680); } SFX.cue(big ? 'loot' : 'grab', 0, { rate: big ? 1 : .94 + Math.random() * .14 }); if (big) try { navigator.vibrate?.([50, 40, 120]); } catch (e) {} } UI.say(`${cheer(b)}撿到${R.BREEDS[b.b].n}的毛球`, legend(b) ? 3800 : 2200); UI.hud(true); lookWool(); return; } }
 
 /* ───── 牧羊人與羊群 ───── */
 const me = { x: M.START.x, y: M.START.y + 60, vx: 0, vy: 0, f: 0, step: 0 }, flock = []; let atlas = null, trail = [], lane = 0, t = 0, cam = { x: me.x, y: me.y }, hold = null, goal = null, moved = 0; const keys = new Set();
