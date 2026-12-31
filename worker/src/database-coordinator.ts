@@ -31,7 +31,7 @@ import { auditActor, diffAudit, maskRecipients, type AuditEntry } from './audit'
 import { POINT_PRICE, openNextRound, assertNotBlocked, getAuctionUser, grantItem, setAuctionUser, taipeiMonthKey, userLimit, saveAuctionImage, AUCTION_DEFAULTS, auctionGetItem, monthlyUsed, redeemNow, ensureAuctionV2, cancelAuction, cancelOrder, cleanAuctionInput, endAuctionNow, ensureAuctionTables, extendOrder, placeBid, publicItem, publicOrder, redeemOrder, resendOrderMail, sweepAuctions, type AuctionCtx, type AuctionItem, type AuctionOrder } from './auction';
 import { DUTY_ATTENDEES, DUTY_ERIC_EMAIL, DUTY_ROOM_EMAIL, dutyEventBody, dutyMeetings, dutyMonthKey, dutyOf, isDutyName, type DutyMeeting, type DutyOverrides } from './duty';
 import { RICH_OPS, richAct, richKey, richNew, richView, type RichDone, type RichState } from './newyear-rich';
-import { FIELD_KEY, FOLK_KEY, herdArea, herdBuy, herdCount, herdFade, herdFolkFor, herdGreet, herdPost, herdKey, herdMark, herdNew, herdRegions, herdRide, herdSettle, herdSync, GRAND_KEY, ISLE_KEY, LAND_PREFIX, landKey, type Herd, type HerdFolk, type HerdGrand, type HerdIsle, type HerdLand } from './newyear-herd';
+import { FIELD_KEY, FOLK_KEY, herdArea, herdBuy, herdCount, herdFade, herdFolkFor, herdGreet, herdPost, herdKey, herdMark, herdNew, herdPass, herdRegions, herdRenew, herdRide, herdSettle, herdSync, GRAND_KEY, ISLE_KEY, LAND_PREFIX, landKey, type Herd, type HerdFolk, type HerdGrand, type HerdIsle, type HerdLand } from './newyear-herd';
 import { arrive, type Box, boxKey, happen, say as herdSay, seen as herdSeen, type Thread, threadKey, whisper, WIRE_KEY, wireFor, wireOf } from './newyear-herd-talk';
 import { goHome } from '../../newyear/herd-rules.js';
 import { syncGold, goldFor, goldResult, goldWalletKey, grantGold, readWallet, type GameGoldResult, type GameGoldWallet } from './game-gold';
@@ -4201,7 +4201,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     return { ok: done.ok, action, me: holder, now, ...view, ...(done.ok ? {} : { error: done.error }), ...(done.ev ? { ev: done.ev } : {}), ...(done.deal ? { deal: done.deal } : {}), ...(gold ? { gold } : {}) } as ApiResult;
   }
 
-  /** 走春牧羊：op open 進場、sync 送出走路與動作（要登入）；land 讀附近的花（不必登入）、shop 查遊戲幣、buy 商城買東西。規則在 newyear/herd-rules.js。 */
+  /** 走春牧羊：op open 進場、sync 送出走路與動作（要登入）；land 讀附近的花（不必登入）、shop 查遊戲幣、buy 商城買東西、pass 導航包月。規則在 newyear/herd-rules.js。 */
   private async newyearHerd(payload: ApiPayload): Promise<ApiResult> {
     const action = 'newyearHerd', op = text(payload.op), body = payload as unknown as Record<string, unknown>, holder = await this.minigameViewer(sessionToken(payload));
     if (op !== 'land' && !holder) return { ok: false, action, error: '登入後才會存到雲端', reason: 'TOKEN_EXPIRED' };
@@ -4230,6 +4230,11 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       if (r.price) { purse.balance -= r.price; purse.log = [...purse.log, { at: now, game: `herd:買${g}`, amount: -r.price }].slice(-50); herdMark(folk, holder, herd, now); await this.ctx.storage.put<unknown>({ [herdKey(holder)]: herd, [goldWalletKey(holder)]: purse, [FOLK_KEY]: folk }); }
       return { ok: !r.error, action, me: holder, now, you: herd, balance: purse.balance, ...(r.error ? { error: r.error } : {}) } as ApiResult;
     }
+    if (op === 'pass') {   // 導航包月：啟用或取消續訂，扣遊戲幣和到期日同一次寫入
+      const r = herdPass(herd, purse.balance, body.on === true, now); if (r.price) { purse.balance -= r.price; purse.log = [...purse.log, { at: now, game: 'herd:導航包月', amount: -r.price }].slice(-50); }
+      if (!r.error) await this.ctx.storage.put<unknown>({ [herdKey(holder)]: herd, ...(r.price ? { [goldWalletKey(holder)]: purse } : {}) });
+      return { ok: !r.error, action, me: holder, now, you: herd, balance: purse.balance, ...(r.error ? { error: r.error } : {}) } as ApiResult;
+    }
     if (op === 'ride') {
       const r = herdRide(herd, body.to, isle); if (!r.error) { herdMark(folk, holder, herd, now); await this.ctx.storage.put<unknown>({ [herdKey(holder)]: herd, [FOLK_KEY]: folk }); }
       return { ok: !r.error, action, me: holder, now, you: herd, ...r } as ApiResult;
@@ -4242,12 +4247,15 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     const done = op === 'sync' ? herdSync(herd, holder, body, lands, now, isle, grand, field) : { ok: true, dirty: goHome(herd, herdArea(isle)) || !saved, grown: false, tilled: false, changed: [] as string[], error: '', gold: [] as Array<[string, number]> };
     // 派羊搬回來的遊戲幣和進度同一次寫入，不會只存一半
     let gold: GameGoldResult | undefined; const more: Record<string, unknown> = {};
+    // 導航包月到期：先算完這次離線走的路再看要不要續訂；續訂也記一筆，錢包一起存
+    const renew = done.ok ? herdRenew(herd, purse.balance, now) : { price: 0, changed: false };
+    if (renew.price) { purse.balance -= renew.price; purse.log = [...purse.log, { at: now, game: 'herd:導航包月', amount: -renew.price }].slice(-50); more[goldWalletKey(holder)] = purse; }
     if (done.gold.length) { const wallet = purse; let sum = 0; for (const [ref, n] of done.gold) sum += grantGold(wallet, 'herd', n, `herd:${ref}`, now); more[goldWalletKey(holder)] = wallet; gold = goldResult(wallet, sum); }
     if (done.changed.length) more[ISLE_KEY] = isle; if (done.grown) more[GRAND_KEY] = grand; if (done.tilled) more[FIELD_KEY] = field;
     if (op === 'sync' && done.dirty) { herdMark(folk, holder, herd, now); more[FOLK_KEY] = folk; }
     if ('news' in done && done.news?.length ? happen(wire, done.news.map(q => ({ n: holder, ...q })), now) : op === 'open' && arrive(wire, holder, folk[holder]?.at || 0, now)) more[WIRE_KEY] = wire;
-    if (done.dirty || more[WIRE_KEY]) await this.ctx.storage.put<unknown>({ [herdKey(holder)]: herd, ...more, ...Object.fromEntries(done.changed.map(r => [landKey(r), lands[r]])) });
-    return { ok: done.ok, action, me: holder, now, you: herd, ...news(), isle, grand, field, folk: herdFolkFor(folk, holder, hidden), balance: purse.balance, ...(gold ? { gold } : {}), ...(done.error ? { error: done.error } : {}) } as ApiResult;
+    if (done.dirty || renew.changed || more[WIRE_KEY]) await this.ctx.storage.put<unknown>({ [herdKey(holder)]: herd, ...more, ...Object.fromEntries(done.changed.map(r => [landKey(r), lands[r]])) });
+    return { ok: done.ok, action, me: holder, now, you: herd, ...news(), isle, grand, field, folk: herdFolkFor(folk, holder, hidden), balance: purse.balance, ...(gold ? { gold } : {}), ...(renew.price ? { renewed: renew.price } : {}), ...(done.error ? { error: done.error } : {}) } as ApiResult;
   }
 
   /** 年貨大街（各款對照表在 newyear-games.ts）：op start 領場次編號、op save 交成績並發遊戲幣（兩者都要登入，名字取自登入身分）；其他 op 只讀排行。 */

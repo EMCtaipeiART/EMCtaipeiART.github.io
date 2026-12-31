@@ -1,23 +1,24 @@
 // 走春牧羊的大地圖：一次只看一種東西（景點、花田、大花、貨物、同事），可以拖、可以放大；擠在一起的先合成一個數字，點一下就放大散開。
 // 街道、公園、河直接照地圖資料畫，放大也清楚。只有要變的時候才重畫，不耗電。
-import * as M from './herd-map.js?v=58';
-import * as R from './herd-rules.js?v=58';
-import { field, st } from './herd-save.js?v=58';
+import * as M from './herd-map.js?v=59';
+import * as R from './herd-rules.js?v=59';
+import { field, st } from './herd-save.js?v=59';
 import { faceImg, paint } from './who.js?v=20';
 import { now } from './cloud.js?v=20';
 import { play } from './sound.js?v=19';
+import * as GUIDE from './herd-guide.js?v=59';
 const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=12`, num = v => Math.round(v).toLocaleString(), safe = v => String(v).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const TABS = [['spot', '景點'], ['field', '花田'], ['grand', '大花'], ['cargo', '貨物'], ['metro', '捷運'], ['folk', '同事']], PIN = 38, NEAR = 1900, DAY = 24 * R.HOUR;
-let hooks = null, tab = 'spot', view = { x: 0, y: 0, s: 9000 }, items = [], pins = [], picked = null, group = null, box = 366, tall = 366, queued = false;
+let drawn = '', hooks = null, tab = 'spot', view = { x: 0, y: 0, s: 9000 }, items = [], pins = [], picked = null, group = null, box = 366, tall = 366, queued = false;
 const far = q => Math.hypot(q.x - hooks.me.x, q.y - hooks.me.y), dist = q => { const v = far(q) / R.METRE; return v < 1000 ? `${Math.max(1, Math.round(v))} 公尺` : `${(v / 1000).toFixed(1)} 公里`; };
 const WAY = ['東', '東南', '南', '西南', '西', '西北', '北', '東北'], way = q => `往${WAY[(Math.round(Math.atan2(q.y - hooks.me.y, q.x - hooks.me.x) / Math.PI * 4) + 8) % 8]} ${dist(q)}`, days = v => v >= DAY ? `${Math.ceil(v / DAY)} 天` : `${Math.max(1, Math.ceil(v / R.HOUR))} 小時`;
 
 /* ───── 每一頁有哪些東西：top 越大越優先顯示 ───── */
 const LIST = {
-  spot() { const got = R.spotsOf(st.p, now()); return M.SPOTS.map(q => { const ok = got.includes(`${q.i},0`), c = R.cardAt(q.i, 0, now())?.c, fresh = c && !(c in R.cardsOf(st.p)); return { id: 's' + q.i, x: q.x, y: q.y, n: q.n, im: pic(q.k), ok, top: (fresh && !ok ? 3 : 0) + (R.grandNeed(q.i) > R.GRAND.need ? 2 : 0), d: ok ? '今天拿過明信片了' : fresh ? '有還沒收集到的明信片' : '可以拿明信片' }; }); },
+  spot() { const got = R.spotsOf(st.p, now()); return M.SPOTS.map(q => { const ok = got.includes(`${q.i},0`), c = R.cardAt(q.i, 0, now())?.c, fresh = c && !(c in R.cardsOf(st.p)); return { id: 's' + q.i, x: q.x, y: q.y, n: q.n, im: pic(q.k), ok, go: q.i, top: (fresh && !ok ? 3 : 0) + (R.grandNeed(q.i) > R.GRAND.need ? 2 : 0), d: ok ? '今天拿過明信片了' : fresh ? '有還沒收集到的明信片' : '可以拿明信片' }; }); },
   field() { return R.FIELDLIST.map(i => { const f = R.fieldInfo(i), q = field(i), need = R.fieldNeed(i), p = q[1] / need, gifts = R.fieldGifts(st.p, i, q).length, mine = st.p.plot?.[i]; return { id: 'f' + i, x: f.x, y: f.y, n: f.n, im: pic(q[2] ? 'd-lamb' : 'd-sign'), ring: q[2] ? 1 : p, hot: gifts > 0, top: gifts * 9 + (q[2] ? 3 : p * 4) + need / 8000, d: `${q[2] ? `盛開中，還剩 ${days(q[2] + R.FIELD.ms - now())}` : `花力 ${num(q[1])}/${num(need)}`}${gifts ? `・有 ${gifts} 份禮物可以收` : mine?.[0] === q[0] && mine[1] >= R.FIELD.help ? '・有幫忙' : ''}` }; }); },
-  grand() { return hooks.grands().map(q => ({ id: 'g' + q.i, x: q.x, y: q.y, n: q.n, im: pic(q.on ? 'b-' + q.b : q.p / q.need >= .5 ? 'b-bud' : 'b-sprout'), ring: q.on ? 1 : q.p / q.need, hot: q.on && !q.got, ok: q.on && !!q.got, top: q.on ? q.got ? 2 : 9 : q.p / q.need, d: q.on ? `開著，${q.left}・${q.got ? '收過了' : '可以收禮物'}` : `花力 ${num(q.p)}/${num(q.need)}` })); },
-  metro() { return [...R.STOPS.values()].map(q => ({ id: 'm' + q.i, x: q.x, y: q.y, n: q.n, im: pic(q.n === '台北車站' ? 'l-station' : 'l-mrt'), top: q.lines.length, d: q.lines.map(k => R.RAIL[k].n).join('、') + (q.by ? '・旁邊是' + q.by : '') })); },
+  grand() { return hooks.grands().map(q => ({ id: 'g' + q.i, go: q.i, x: q.x, y: q.y, n: q.n, im: pic(q.on ? 'b-' + q.b : q.p / q.need >= .5 ? 'b-bud' : 'b-sprout'), ring: q.on ? 1 : q.p / q.need, hot: q.on && !q.got, ok: q.on && !!q.got, top: q.on ? q.got ? 2 : 9 : q.p / q.need, d: q.on ? `開著，${q.left}・${q.got ? '收過了' : '可以收禮物'}` : `花力 ${num(q.p)}/${num(q.need)}` })); },
+  metro() { return [...R.STOPS.values()].map(q => ({ id: 'm' + q.i, go: q.i, x: q.x, y: q.y, n: q.n, im: pic(q.n === '台北車站' ? 'l-station' : 'l-mrt'), top: q.lines.length, d: q.lines.map(k => R.RAIL[k].n).join('、') + (q.by ? '・旁邊是' + q.by : '') })); },
   cargo() { const m = hooks.me, r = 7000, f = R.flockOf(st.p); return R.cargos(m.x - r, m.y - r, m.x + r, m.y + r, R.slotAt(now()), st.p.took || [], R.haulLv(st.p)).map(b => { const g = R.CARGO[b.c], can = R.canCarry(f, b.c); return { id: 'c' + b.id, x: b.x, y: b.y, n: g.n, im: pic('c-' + b.c), dim: !can, top: (can ? 9 : 0) + g.need / 5, d: `送 ${g.get}・要 ${g.need} 份力氣${g.el ? `，${R.TYPES[g.el]}羊加倍` : ''}` }; }); },
   folk() { return hooks.dots().map(f => ({ id: 'p' + f.n, x: f.x, y: f.y, n: f.n, who: f.n, on: f.on, top: f.on ? 9 : 0, d: f.on ? '正在散步' : f.ago })); }
 };
@@ -40,23 +41,27 @@ function base() {
 
 /* ───── 圖釘：先放重要的，太近的併進旁邊那一個 ───── */
 function layout() {
-  const l = items.map(q => ({ ...q, px: X(q.x), py: Y(q.y), more: [] })).filter(q => q.px > -20 && q.py > -20 && q.px < box + 20 && q.py < tall + 20).sort((a, b) => (b.id === picked) - (a.id === picked) || b.top - a.top || far(a) - far(b)); pins = [];
+  const l = items.map(q => ({ ...q, no: nth(q), px: X(q.x), py: Y(q.y), more: [] })).filter(q => q.px > -20 && q.py > -20 && q.px < box + 20 && q.py < tall + 20).sort((a, b) => (b.id === picked) - (a.id === picked) || !!b.no - !!a.no || b.top - a.top || far(a) - far(b)); pins = [];
   for (const q of l) { let by = null, d = PIN; for (const o of pins) { const e = Math.hypot(o.px - q.px, o.py - q.py); if (e < d) { d = e; by = o; } } if (by) by.more.push(q); else pins.push(q); }
   const me = { x: X(hooks.me.x), y: Y(hooks.me.y) }, rect = (x, y, w, h) => [x - w / 2, y - h / 2, x + w / 2, y + h / 2], hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3], used = pins.map(q => rect(q.px, q.py, PIN, PIN)); used.push(rect(me.x, me.y, 22, 22));
   for (const q of pins) { if (q.more.length && q.id !== picked) continue; const w = q.n.length * 11.5 + 6, r = rect(q.px, q.py + 27, w, 15); if (r[0] < 0 || r[2] > box || r[3] > tall || used.some(o => hit(o, r))) continue; used.push(r); q.label = true; }
 }
 const ringOf = q => q.ring === undefined ? '' : `background:conic-gradient(${q.ring >= 1 ? '#ff8a2b' : '#2fae4f'} ${Math.max(2, q.ring * 100)}%,#e9d9b4 0)`;
-const pin = (q, i) => `<button data-pin="${i}" class="${q.who ? 'man' : ''}${q.on ? ' on' : ''}${q.hot ? ' hot' : ''}${q.dim ? ' dim' : ''}${q.id === picked ? ' sel' : ''}" style="left:${q.px.toFixed(1)}px;top:${q.py.toFixed(1)}px;${ringOf(q)}" aria-label="${safe(q.n)}${q.more.length ? `和附近 ${q.more.length} 個` : ''}">${q.who ? faceImg(q.n) : `<i style="background-image:url(${q.im})"></i>`}${q.more.length ? `<em>${q.more.length + 1}</em>` : q.ok ? '<u></u>' : ''}${q.label ? `<b>${safe(q.n)}</b>` : ''}</button>`;
+const pin = (q, i) => `<button data-pin="${i}" class="${q.who ? 'man' : ''}${q.on ? ' on' : ''}${q.hot ? ' hot' : ''}${q.dim ? ' dim' : ''}${q.id === picked ? ' sel' : ''}" style="left:${q.px.toFixed(1)}px;top:${q.py.toFixed(1)}px;${ringOf(q)}" aria-label="${safe(q.n)}${q.more.length ? `和附近 ${q.more.length} 個` : ''}">${q.who ? faceImg(q.n) : `<i style="background-image:url(${q.im})"></i>`}${q.more.length ? `<em>${q.more.length + 1}</em>` : q.ok ? '<u></u>' : ''}${q.no ? `<s>${q.no}</s>` : ''}${q.label ? `<b>${safe(q.n)}</b>` : ''}</button>`;
+/** 這個景點是路線的第幾站（沒有是 0） */
+const nth = q => q.go === undefined ? 0 : (st.p.nav?.l || []).indexOf(q.go) + 1;
+/** 下面那一列：排好的路線有幾站、多遠，按了就開始 */
+function course() { const e = $('course'), q = GUIDE.info(), on = GUIDE.active(); e.hidden = !q.l.length; if (!q.l.length) return; const html = `<button data-route="1"><b>路線 ${q.l.length} 站</b><small>${q.d ? GUIDE.far(q.d) : '計算中…'}</small></button><button data-go="${on ? '' : 1}" class="${on ? 'less' : ''}">${on ? '暫停' : '開始導航'}</button>`; if (e.dataset.h !== html) { e.dataset.h = html; e.innerHTML = html; } }
 function info() {
   const e = $('about'), q = items.find(v => v.id === picked); if (group) { e.innerHTML = `<p>這裡有 ${group.length} 個，點一個看</p><div class="pick">${group.map(v => `<button data-item="${safe(v.id)}">${safe(v.n)}</button>`).join('')}</div>`; return; }
-  e.innerHTML = q ? `<div><b>${safe(q.n)}</b><small>${q.d}</small></div><em>${way(q)}</em>${q.who ? `<button data-person="${safe(q.who)}">看資訊</button>` : ''}` : `<p>${items.length ? TIP[tab] : EMPTY[tab] || TIP[tab]}</p>`;
+  e.innerHTML = q ? `<div><b>${safe(q.n)}</b><small>${q.d}</small></div><em>${way(q)}</em>${q.go === undefined ? '' : `<button data-add="${q.go}" class="${nth(q) ? 'less' : ''}">${nth(q) ? '移出路線' : '加入路線'}</button>`}${q.who ? `<button data-person="${safe(q.who)}">看資訊</button>` : ''}` : `<p>${items.length ? TIP[tab] : EMPTY[tab] || TIP[tab]}</p>`;
 }
 /** 縮到最小剛好看到整個市區 */
 const most = () => Math.max(M.WORLD[2] - M.WORLD[0], (M.WORLD[3] - M.WORLD[1]) * box / tall) * 1.06;
 function draw() {
   queued = false; if (!$('big').classList.contains('on')) return; view.s = clamp(view.s, NEAR, most()); const [x0, y0, x1, y1] = M.WORLD, m = view.s * .2; view.x = clamp(view.x, x0 - m, Math.max(x0 - m, x1 + m - view.s)); view.y = clamp(view.y, y0 - m, Math.max(y0 - m, y1 + m - high()));
   { const h = R.HOMEX, v = R.HOMEY, r = hooks.rim + 3000, a = Math.max(view.x, h - r), b = Math.max(view.y, v - r), d = Math.min(view.x + view.s, h + r), f = Math.min(view.y + high(), v + r); if (a < d && b < f) M.load(a, b, d, f)?.then(redraw, () => {}); }   // 看到哪裡讀到哪裡，還有霧的地方先不讀
-  base(); layout(); const e = $('pins'); e.innerHTML = pins.map(pin).join('') + `<span class="here" style="left:${X(hooks.me.x)}px;top:${Y(hooks.me.y)}px"></span>`; if (tab === 'folk') paint(e);
+  base(); GUIDE.chart(cv().getContext('2d'), X, Y, view.x, view.y, view.x + view.s, view.y + high(), 4); course(); layout(); const e = $('pins'); e.innerHTML = pins.map(pin).join('') + `<span class="here" style="left:${X(hooks.me.x)}px;top:${Y(hooks.me.y)}px"></span>`; if (tab === 'folk') paint(e);
 }
 const fit = () => { const e = $('plan'); box = e.clientWidth; tall = e.clientHeight; };
 const redraw = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };
@@ -65,14 +70,14 @@ function zoom(k, x = box / 2, y = tall / 2) { const s = clamp(view.s / k, NEAR, 
 function center(x, y, s = view.s) { view = { x: x - s / 2, y: y - s * tall / box / 2, s }; }
 const list = () => LIST[tab]().filter(q => q.who || !hooks.inFog(q.x, q.y)); let fingers = 0;
 /** 開著的時候跟著雲端更新：同事走到哪、花田長到哪 */
-export function liveAtlas() { if (fingers || group || !$('big').classList.contains('on')) return; const l = list(); if (JSON.stringify(l) === JSON.stringify(items)) return; items = l; info(); redraw(); }
+export function liveAtlas() { if (!$('big').classList.contains('on')) return; { const q = GUIDE.info(), k = q.l.map(v => v.i) + '|' + Math.round(q.d); if (k !== drawn) { drawn = k; course(); redraw(); } } if (fingers || group) return; const l = list(); if (JSON.stringify(l) === JSON.stringify(items)) return; items = l; info(); redraw(); }
 function choose(v) { tab = v; picked = group = null; items = list(); if (v === 'field' && view.s < 15000) center(view.x + view.s / 2, view.y + high() / 2, 15000); for (const b of $('big').querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === v); info(); redraw(); }
 function press(i) {
   const q = pins[i]; if (!q) return; play('tap'); if (q.more.length) { const all = [q, ...q.more], w = Math.max(...all.map(v => v.x)) - Math.min(...all.map(v => v.x)), h = Math.max(...all.map(v => v.y)) - Math.min(...all.map(v => v.y)); if (view.s > NEAR * 1.05 && Math.max(w, h) > NEAR * .04) { center((Math.max(...all.map(v => v.x)) + Math.min(...all.map(v => v.x))) / 2, (Math.max(...all.map(v => v.y)) + Math.min(...all.map(v => v.y))) / 2, clamp(Math.max(w, h) * 1.9, Math.max(NEAR, view.s / 4), view.s / 1.7)); picked = group = null; info(); return redraw(); } group = all; picked = null; info(); return redraw(); }
   group = null; picked = q.id; info(); redraw();
 }
 export function openAtlas(h) {
-  hooks = h; const e = $('big'); e.classList.add('on'); fit(); center(h.me.x, h.me.y, 9000); choose(tab);
+  hooks = h; const e = $('big'); e.classList.add('on'); course(); fit(); center(h.me.x, h.me.y, 9000); choose(tab);
 }
 export const shutAtlas = () => $('big').classList.remove('on');
 { // 拖著移動、兩指或滾輪放大縮小
@@ -83,6 +88,6 @@ export const shutAtlas = () => $('big').classList.remove('on');
   const up = v => { at.delete(v.pointerId); setTimeout(() => { fingers = at.size; }, 60); gap = 0; }; for (const n of ['pointerup', 'pointercancel', 'pointerleave']) e.addEventListener(n, up);
   e.addEventListener('wheel', v => { v.preventDefault(); const [x, y] = spot(v); zoom(Math.exp(-v.deltaY * .0022), x, y); }, { passive: false });
   e.addEventListener('click', v => { if (slid >= 6) return; const b = v.target.closest('[data-pin]'); if (b) return press(Number(b.dataset.pin)); if (picked || group) { picked = group = null; info(); redraw(); } });
-  $('big').addEventListener('click', v => { const b = v.target.closest('button'); if (!b || b.dataset.pin) return; play('tap'); if (b.dataset.tab) return choose(b.dataset.tab); if (b.dataset.zoom) return zoom(Number(b.dataset.zoom)); if (b.id === 'locate') { center(hooks.me.x, hooks.me.y, Math.min(view.s, 9000)); group = null; return redraw(); } if (b.dataset.item) { picked = b.dataset.item; group = null; info(); return redraw(); } if (b.dataset.person) { shutAtlas(); return hooks.who(b.dataset.person); } if (b.className === 'x') shutAtlas(); });
+  $('big').addEventListener('click', v => { const b = v.target.closest('button'); if (!b || b.dataset.pin) return; play('tap'); if (b.dataset.tab) return choose(b.dataset.tab); if (b.dataset.zoom) return zoom(Number(b.dataset.zoom)); if (b.id === 'locate') { center(hooks.me.x, hooks.me.y, Math.min(view.s, 9000)); group = null; return redraw(); } if (b.dataset.item) { picked = b.dataset.item; group = null; info(); return redraw(); } if (b.dataset.add) { const i = Number(b.dataset.add), l = st.p.nav?.l || [], had = l.includes(i); if (!had && l.length >= R.NAVS) return hooks.say(`一條路線最多 ${R.NAVS} 站`); const r = GUIDE.set(had ? l.filter(v => v !== i) : [...l, i]); if (r.error) return hooks.say(r.error); info(); course(); return redraw(); } if (b.dataset.route) { shutAtlas(); return hooks.route(); } if (b.dataset.go !== undefined) { if (hooks.go(!!b.dataset.go)) shutAtlas(); return course(); } if (b.dataset.person) { shutAtlas(); return hooks.who(b.dataset.person); } if (b.className === 'x') shutAtlas(); });
   addEventListener('resize', () => { if ($('big').classList.contains('on')) { fit(); redraw(); } });
 }

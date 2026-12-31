@@ -1,18 +1,19 @@
 // 走春牧羊：手指帶路、羊群跟隨、走過開花、撿毛球。地圖在 herd-map.js、玩法規則在 herd-rules.js、存檔在 herd-save.js、介面在 herd-ui.js；這裡負責畫和走路。
-import * as M from './herd-map.js?v=58';
-import * as R from './herd-rules.js?v=58';
-import { dress, parts, TOP } from './herd-wear.js?v=58';
-import { isle, st, openHerd, at as here, walk, act, sow as sowAt, water, grand, tended, field, tilled, tick, lands, away, strolled, ride } from './herd-save.js?v=58';
-import * as FOOT from './herd-walk.js?v=58';
-import * as SFX from './herd-sfx.js?v=58';
-import * as FX from './herd-fx.js?v=58';
-import * as UI from './herd-ui.js?v=58';
-import * as CHAT from './herd-chat.js?v=58';
-import * as F from './herd-folk.js?v=58';
-import * as SKY from './herd-sky.js?v=58';
-import { lampsIn, night } from './herd-night.js?v=58';
-import { liveAtlas, openAtlas } from './herd-atlas.js?v=58';
-import { bake, CH, TILE } from './herd-ground.js?v=58';
+import * as M from './herd-map.js?v=59';
+import * as R from './herd-rules.js?v=59';
+import { dress, parts, TOP } from './herd-wear.js?v=59';
+import { isle, st, openHerd, at as here, walk, act, sow as sowAt, water, grand, tended, field, tilled, tick, lands, away, strolled, ride, lag } from './herd-save.js?v=59';
+import * as FOOT from './herd-walk.js?v=59';
+import * as SFX from './herd-sfx.js?v=59';
+import * as FX from './herd-fx.js?v=59';
+import * as UI from './herd-ui.js?v=59';
+import * as CHAT from './herd-chat.js?v=59';
+import * as F from './herd-folk.js?v=59';
+import * as SKY from './herd-sky.js?v=59';
+import { lampsIn, night } from './herd-night.js?v=59';
+import { liveAtlas, openAtlas } from './herd-atlas.js?v=59';
+import * as GUIDE from './herd-guide.js?v=59';
+import { bake, CH, TILE } from './herd-ground.js?v=59';
 import { now } from './cloud.js?v=20';
 import { play, unlock, isOn, toggle } from './sound.js?v=19';
 import { scene, refresh, state as bgm } from './music.js?v=21';
@@ -32,7 +33,7 @@ const canvas = (w, h) => { const e = document.createElement('canvas'); e.width =
 const tiles = new Map(), spare = []; let baker = null, texs = null, job = null, need = [];
 function readTex() { const o = {}; for (const g of M.GROUND) { const n = Math.round(TILE[g] * PX / CH), e = canvas(n, n), q = e.getContext('2d', { willReadFrequently: true }); q.imageSmoothingQuality = 'high'; q.drawImage(ART['g-' + g], 0, 0, n, n); o[g] = { n, d: q.getImageData(0, 0, n, n).data }; e.width = e.height = 0; } return o; }
 function openGround() {
-  texs = readTex(); try { baker = new Worker(new URL('./herd-ground.js?v=58', import.meta.url), { type: 'module' }); baker.onmessage = e => { const k = job?.k; job = null; if (!e.data.d) { setTimeout(next, 3000); return; } if (e.data.k === k) keep(k, new Uint8ClampedArray(e.data.d)); next(); }; baker.onerror = () => { baker = null; job = null; }; baker.postMessage({ tex: texs }); } catch (e) { baker = null; }   // 開不了背景執行緒就在這裡算
+  texs = readTex(); try { baker = new Worker(new URL('./herd-ground.js?v=59', import.meta.url), { type: 'module' }); baker.onmessage = e => { const k = job?.k; job = null; if (!e.data.d) { setTimeout(next, 3000); return; } if (e.data.k === k) keep(k, new Uint8ClampedArray(e.data.d)); next(); }; baker.onerror = () => { baker = null; job = null; }; baker.postMessage({ tex: texs }); } catch (e) { baker = null; }   // 開不了背景執行緒就在這裡算
 }
 function keep(k, d) { const e = spare.pop() || canvas(PX, PX); e.getContext('2d', { alpha: false }).putImageData(new ImageData(d, PX, PX), 0, 0); e.born = performance.now(); tiles.set(k, e); const most = Math.max(16, need.length + 3); for (const o of tiles.keys()) { if (tiles.size <= most) break; if (need.includes(o)) continue; spare.push(tiles.get(o)); tiles.delete(o); } while (spare.length > 3) { const o = spare.pop(); o.width = o.height = 0; } }
 function next() { if (job) return; const k = need.find(q => !tiles.has(q)); if (!k) return; const [i, j] = k.split(',').map(Number); if (!baker) { keep(k, bake(i, j, PX, texs)); return; } job = { k }; baker.postMessage({ i, j, k, px: PX }); }
@@ -133,7 +134,7 @@ let fullBy = '';
 function gather() { for (const b of wool) { if (Math.hypot(b.x - me.x, b.y - me.y) > 74 && !flock.some(s => Math.hypot(b.x - s.x, b.y - s.y) < 34)) continue; if (Math.hypot(b.x - me.x, b.y - me.y) > R.REACH) continue; if (!R.roomFor(st.p, b.b)) { if (b.id !== fullBy || t - full > 25) { full = t; fullBy = b.id; UI.say(...UI.bagFull(b.b)); } continue; } const r = act({ k: 'pick', id: b.id }); if (r.error) { if (t - full > 5) { full = t; UI.say(r.error); } continue; } wool = wool.filter(o => o !== b); if (aim === b) aim = null; flown.push({ ...b, t }); { const q = R.BREEDS[b.b], big = legend(b); if (!UI.dim()) { FX.grab((b.x - cam.x + W / 2) * k, (b.y - 26 - cam.y + eyeY()) * k, q.tier, q.type, big); setTimeout(() => FX.pop('#bag', 'gold'), 680); } SFX.cue(big ? 'loot' : 'grab', 0, { rate: big ? 1 : .94 + Math.random() * .14 }); if (big) try { navigator.vibrate?.([50, 40, 120]); } catch (e) {} } UI.say(`${cheer(b)}撿到${R.BREEDS[b.b].n}的毛球`, legend(b) ? 3800 : 2200); UI.hud(true); lookWool(); return; } }
 
 /* ───── 牧羊人與羊群 ───── */
-const me = { x: M.START.x, y: M.START.y + 60, vx: 0, vy: 0, f: 0, step: 0 }, flock = []; let atlas = null, trail = [], lane = 0, t = 0, cam = { x: me.x, y: me.y }, hold = null, goal = null, moved = 0; const keys = new Set();
+const me = { x: M.START.x, y: M.START.y + 60, vx: 0, vy: 0, f: 0, step: 0 }, flock = []; let atlas = null, trail = [], lane = 0, t = 0, cam = { x: me.x, y: me.y }, hold = null, goal = null, moved = 0, auto = false; const keys = new Set();
 if (Q.get('at')) { const [x, y] = Q.get('at').split(',').map(Number); cam.x = me.x = x; cam.y = me.y = y; }
 /** 羊群照羊圈的設定增減；新來的從牧羊人身邊跑出來 */
 function herdUp() { const want = R.flockOf(st.p), left = [...want]; for (const s of [...flock]) { const i = left.indexOf(s.b); if (i < 0) flock.splice(flock.indexOf(s), 1); else left.splice(i, 1); } for (const b of left) { const i = flock.length; flock.push({ b, x: me.x + Math.sin(i * 2.4) * (40 + i * 4), y: me.y + 60 + Math.cos(i * 2.4) * 20 + i * 4, vx: 0, vy: 0, v: 'f', dir: i % 2 ? 1 : -1, h: i * 1.7, z: .9 + (i * 7 % 5) * .05 }); const s = flock.at(-1); if (verging(s.x, s.y)) { s.x = me.x; s.y = me.y; } } }
@@ -166,6 +167,7 @@ function afoot() {
 function update(dt) {
   t += dt; if (UI.riding()) { keys.clear(); hold = goal = null; me.vx = me.vy = 0; } let dx = 0, dy = 0; for (const q of keys) { dx += DIR[q][0]; dy += DIR[q][1]; } let want = dx || dy ? 1 : 0;
   const foot = afoot(); if (hold?.who && t - hold.t > .6) hold.who = null; if (hold?.who) { dx = dy = want = 0; } else if (hold) { dx = hold.p[0] - (me.x - cam.x + W / 2); dy = hold.p[1] - (me.y - 24 - cam.y + eyeY()); const d = Math.hypot(dx, dy); want = d < 22 ? 0 : Math.min(1, .45 + d / 190); } else if (foot && !want) { [dx, dy, want] = foot; goal = null; } else if (goal && !want) { dx = goal[0][0] - me.x; dy = goal[0][1] - me.y; const d = Math.hypot(dx, dy); if (d < (goal.length > 1 ? 22 : 8)) { goal.shift(); if (!goal.length) goal = null; } want = goal ? goal.length > 1 ? 1 : Math.min(1, .3 + d / 80) : 0; }
+  { const q = GUIDE.step(dt, !want && !hold && !goal && !keys.size && !FOOT.real.on && !UI.riding()); if (q) { [dx, dy] = q; want = 1; auto = true; } else auto = false; }   // 沒有自己在走的時候，照導航的路線走
   const d = Math.hypot(dx, dy) || 1, V = R.SPEED * want, e = 1 - Math.exp(-dt * (want ? 11 : 30)); me.vx += (dx / d * V - me.vx) * e; me.vy += (dy / d * V - me.vy) * e;
   const ox = me.x, oy = me.y, nx = me.x + me.vx * dt, ny = me.y + me.vy * dt; if (d && want) { const m = Math.hypot(nx - me.x, ny - me.y), a = [dx / d, dy / d], q = M.stride(me.x, me.y, (nx - me.x) / (m || 1), (ny - me.y) / (m || 1), m) || M.stride(me.x, me.y, a[0], a[1], m); if (q && !inFog(q[0], q[1])) { me.x = q[0]; me.y = q[1]; } else if (q && t - warned > 7 && !melt) { warned = t; UI.foggy(); } if (goal && !q) goal = null; } else if (!off(nx, ny)) { me.x = nx; me.y = ny; }
   const sp = Math.hypot(me.x - ox, me.y - oy); me.go = sp > dt * 14; if (!me.go) me.step = F.PACE; else { me.step += sp; moved += sp; owed -= sp; walk(Math.min(sp, dt * R.SPEED * 1.1)); const a = Math.atan2(me.x - ox, me.y - oy); me.f = (Math.round(a / (TAU / 12)) + 12) % 12; const h = trail[0]; if (!h || Math.hypot(h[0] - me.x, h[1] - me.y) > 12) { trail.unshift([me.x, me.y]); trail.length = Math.min(trail.length, 60); } }
@@ -183,7 +185,7 @@ function update(dt) {
   });
   meltFog(); F.step(dt, t, me); for (const q of crews) crewStep(q, dt); crews = crews.filter(q => q.gone < 1);
   if (!UI.riding()) gather(); here(me.x, me.y); tick(); if (st.moved) { const o = home0(...st.moved); [me.x, me.y] = o ? [o.x, o.y] : st.moved; cam.x = me.x; cam.y = me.y; trail = []; st.moved = null; flock.length = 0; herdUp(); } if (st.msg) { UI.say(st.msg, 3200); st.msg = ''; UI.redraw(); }
-  const lead = me.go && (hold || goal) ? .2 : 0; cam.x += (me.x + me.vx * lead - cam.x) * (1 - Math.exp(-dt * 4)); cam.y += (me.y + me.vy * lead - cam.y) * (1 - Math.exp(-dt * 4));
+  const lead = me.go && (hold || goal || auto) ? .2 : 0; cam.x += (me.x + me.vx * lead - cam.x) * (1 - Math.exp(-dt * 4)); cam.y += (me.y + me.vy * lead - cam.y) * (1 - Math.exp(-dt * 4));
 }
 
 /* ───── 畫 ───── */
@@ -209,7 +211,7 @@ const tags = [], tag = (w, x, y, bar, gift) => tags.push(() => { c.font = '800 1
 const petals = []; let drawn = 0; let seen = '', planned = -9;
 function draw() {
   const X = Math.round((cam.x - W / 2) * k * dpr) / (k * dpr), Y = Math.round((cam.y - eyeY()) * k * dpr) / (k * dpr); c.setTransform(k * dpr, 0, 0, k * dpr, 0, 0); c.imageSmoothingQuality = 'high';
-  ground(X, Y); if (t - planned > .12) { planned = t; plan(X, Y); } paint(X, Y);
+  ground(X, Y); if (t - planned > .12) { planned = t; plan(X, Y); } paint(X, Y); GUIDE.draw(c, X, Y, W, H);
   const list = [], put = (y, f) => list.push([y, f]), sh = (x, y, w, h = w * .42) => c.drawImage(shade, x - w / 2, y - h / 2, w, h);
   { const v = SKY.deep(); if (v > .5 !== dusk > .5) document.documentElement.style.background = document.body.style.background = v > .5 ? '#2d4f56' : ''; dusk = v; } lights.length = 0;   // 電腦版兩旁的底色也跟著變暗
   if (dusk && has('n-lamp', 'n-post')) for (const o of lampsIn(X - 200, Y - 60, X + W + 200, Y + H + 330, crowded)) { if (inFog(o.x, o.y)) continue; const x = o.x - X, y = o.y - Y, im = ART[o.k ? 'n-post' : 'n-lamp'], h = o.k ? 84 : 158, w = h * im.width / im.height; put(o.y, () => { sh(x, y - 2, 40, 14); c.drawImage(mini(o.k ? 'n-post' : 'n-lamp', im, w), x - w / 2, y - h + 4, w, h); }); if (o.k) { shine(x, y - 20, 125, .75); shine(x, y - 64, 60, .6, 58); } else { shine(x, y - 14, 185, .8); for (const s of [-1, 1]) shine(x + s * w * .31, y - h * .7, 56, .45, 56); } }
@@ -251,10 +253,10 @@ function panel() {
   hour = R.hourOf(now());
   M.load(me.x - 9000, me.y - 9000, me.x + 9000, me.y + 9000)?.catch(() => {});   // 快走到之前先把前面的街道讀進來
   lookWool(); lookGrand(); lookField(); { let n = M.where(me.x, me.y); if (plot >= 0) { const q = field(plot); n += q[2] ? '・花田盛開' : `・花田 ${Math.floor(q[1] / R.fieldNeed(plot) * 100)}%`; } if (n !== seen) $('zone').textContent = seen = n; } { let by = null, why = '', d = R.CARD_NEAR, halt = null, hd = R.CARD_NEAR; const got = R.spotsOf(st.p, now()), full = got.length >= R.CARD_DAY; for (const q of M.places(me.x - 300, me.y - 400, me.x + 300, me.y + 300)) { const e = Math.hypot(q.x - me.x, q.y + 50 - me.y), k = `${q.i},${q.j}`; if (e >= R.CARD_NEAR) continue; if (e < hd && R.stopAt(q.i)) { hd = e; halt = R.stopAt(q.i); } if (full) why = 'full'; else if (got.includes(k)) why ||= 'got'; else if (e < d) { d = e; by = k; } } UI.stop(by, why); UI.stand(halt); } UI.meet(st.online ? F.scan(me, R.metOf(st.p, now())) : (F.scan(me, []), null)); UI.hud(); UI.live(); if (isle.known && !melt && (st.p.area || 0) < isle.area) UI.opened(isle.area); UI.sets(); const h = UI.hint(), tip = $('tip'); if (h) tip.textContent = h; tip.style.opacity = h ? 1 : 0; tip.classList.toggle('on', !!h);
-  const z = SZ, r = 2200 * z, U = me.x - 2200, V = me.y - 2200; mini2.imageSmoothingQuality = 'high'; for (let j = Math.floor(V / M.TILE); j <= (V + 4400) / M.TILE; j++) for (let i = Math.floor(U / M.TILE); i <= (U + 4400) / M.TILE; i++) mini2.drawImage(sketch(i, j), (i * M.TILE - U) * 168 / 4400, (j * M.TILE - V) * 168 / 4400, M.TILE * 168 / 4400, M.TILE * 168 / 4400); mini2.drawImage(veil, (U - M.WORLD[0]) / FOG, (V - M.WORLD[1]) / FOG, 4400 / FOG, 4400 / FOG, 0, 0, 168, 168); for (const f of F.dots()) { const x = 84 + (f.x - me.x) * z * 84 / r, y = 84 + (f.y - me.y) * z * 84 / r; if (Math.hypot(x - 84, y - 84) > 80) continue; mini2.fillStyle = '#fff'; mini2.beginPath(); mini2.arc(x, y, 9, 0, TAU); mini2.fill(); mini2.fillStyle = f.on ? '#1c9a3f' : '#e09a1f'; mini2.beginPath(); mini2.arc(x, y, 6, 0, TAU); mini2.fill(); } mini2.fillStyle = '#fff'; mini2.beginPath(); mini2.arc(84, 84, 13, 0, TAU); mini2.fill(); mini2.fillStyle = '#e8372c'; mini2.beginPath(); mini2.arc(84, 84, 9, 0, TAU); mini2.fill();
+  const z = SZ, r = 2200 * z, U = me.x - 2200, V = me.y - 2200; mini2.imageSmoothingQuality = 'high'; for (let j = Math.floor(V / M.TILE); j <= (V + 4400) / M.TILE; j++) for (let i = Math.floor(U / M.TILE); i <= (U + 4400) / M.TILE; i++) mini2.drawImage(sketch(i, j), (i * M.TILE - U) * 168 / 4400, (j * M.TILE - V) * 168 / 4400, M.TILE * 168 / 4400, M.TILE * 168 / 4400); mini2.drawImage(veil, (U - M.WORLD[0]) / FOG, (V - M.WORLD[1]) / FOG, 4400 / FOG, 4400 / FOG, 0, 0, 168, 168); GUIDE.chart(mini2, x => (x - U) * 168 / 4400, y => (y - V) * 168 / 4400, U, V, U + 4400, V + 4400, 6); UI.guide(); for (const f of F.dots()) { const x = 84 + (f.x - me.x) * z * 84 / r, y = 84 + (f.y - me.y) * z * 84 / r; if (Math.hypot(x - 84, y - 84) > 80) continue; mini2.fillStyle = '#fff'; mini2.beginPath(); mini2.arc(x, y, 9, 0, TAU); mini2.fill(); mini2.fillStyle = f.on ? '#1c9a3f' : '#e09a1f'; mini2.beginPath(); mini2.arc(x, y, 6, 0, TAU); mini2.fill(); } mini2.fillStyle = '#fff'; mini2.beginPath(); mini2.arc(84, 84, 13, 0, TAU); mini2.fill(); mini2.fillStyle = '#e8372c'; mini2.beginPath(); mini2.arc(84, 84, 9, 0, TAU); mini2.fill();
 }
 let idle = 0; function frame(now) { requestAnimationFrame(frame); if (paused()) { last = now; if (now - idle > 1000 && document.body.classList.contains('ready')) { idle = now; tick(); UI.live(); liveAtlas(); } return; } const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; update(dt); if (resized) size(); if (!UI.dim()) draw(); if ((hud -= dt) < 0) { hud = .3; panel(); } }
-const openMap = () => { UI.shut(); openAtlas({ me, inFog, veil, FOG, rim, dots: F.dots, grands, who: n => UI.who(n, openMap) }); }; $('map').onclick = () => { play('tap'); openMap(); };
+const openMap = () => { UI.shut(); openAtlas({ me, inFog, veil, FOG, rim, dots: F.dots, grands, who: n => UI.who(n, openMap), say: UI.say, route: () => UI.route(openMap), go: go => UI.steer(go, openMap) }); }; $('map').onclick = () => { play('tap'); openMap(); };
 document.addEventListener('gesturestart', e => e.preventDefault());
 /* 配樂：白天和晚上各一首，照台北當天的日出日落換。要碰過畫面才能出聲；iPhone 只認放開手指那一下，被電話打斷後也靠這裡恢復 */
 let heard = false; const tune = () => { if (!heard) return; scene(SKY.dark() ? 'night' : 'day'); if (isOn() && !document.hidden && !bgm().on) refresh(); };
@@ -263,8 +265,11 @@ addEventListener('herdsound', () => { unlock(); document.body.classList.toggle('
 UI.home(); addEventListener('herdhome', let_go); addEventListener('herdsky', tune); SKY.look();
 try {
   await Promise.all(files.map(async f => { ART[f] = await image(`./art/herd/${f}.webp?v=12`); })); size(); const ok = await openHerd(me); if (!ok) { $('zone').textContent = '連不上雲端'; UI.say('連不上雲端，請稍後重新整理', 1e7); throw new Error('offline'); }
-  await M.load(st.p.x - 3000, st.p.y - 3000, st.p.x + 3000, st.p.y + 3000)?.catch(() => {}); if (!Q.get('at')) { const o = home0(st.p.x, st.p.y); if (o) { cam.x = me.x = o.x; cam.y = me.y = o.y; } } { const now = isle.area, was = Math.min(now, st.p.area || 0); if (!R.clear(me.x, me.y, now, -150)) { cam.x = me.x = M.START.x; cam.y = me.y = M.START.y + 60; } setRim(R.AREAS[R.clear(me.x, me.y, was, -150) ? was : now].r); } here(me.x, me.y); openGround(); await need1(R.KINDS.filter(b => R.flockOf(st.p).includes(b)).flatMap(b => ['f', 's', 'b'].map(v => b + v))); plan(me.x - W / 2, me.y - eyeY()); for (let n = 0; n < 60 && need.some(k => !tiles.has(k)); n++) await new Promise(r => { next(); setTimeout(r, 60); }); herdUp(); if (!st.online) $('guest').hidden = false; UI.start({ flock: herdUp, send: dispatch, ride: travel, cheer: n => F.cheer(n, t), clear: clearFog, footSave: () => { footSave(); if (owed > 0) away(owed); owed = 0; }, dots: F.dots, grands, fields, me, name: whoAmI(), where: (x, y) => { return M.where(x, y) + '附近'; }, chat: n => CHAT.show(n) }); CHAT.start({ dots: F.dots, name: whoAmI(), shut: UI.shut }); document.body.classList.add('ready'); UI.ready();
+  await M.load(st.p.x - 3000, st.p.y - 3000, st.p.x + 3000, st.p.y + 3000)?.catch(() => {}); if (!Q.get('at')) { const o = home0(st.p.x, st.p.y); if (o) { cam.x = me.x = o.x; cam.y = me.y = o.y; } } { const now = isle.area, was = Math.min(now, st.p.area || 0); if (!R.clear(me.x, me.y, now, -150)) { cam.x = me.x = M.START.x; cam.y = me.y = M.START.y + 60; } setRim(R.AREAS[R.clear(me.x, me.y, was, -150) ? was : now].r); }
+  GUIDE.setup({ me, fog: inFog, say: UI.say, arrive: UI.arrive }); const gone = await GUIDE.drift(lag()).catch(() => null); if (gone) { cam.x = me.x; cam.y = me.y; await M.load(me.x - 3000, me.y - 3000, me.x + 3000, me.y + 3000)?.catch(() => {}); } here(me.x, me.y); openGround(); await need1(R.KINDS.filter(b => R.flockOf(st.p).includes(b)).flatMap(b => ['f', 's', 'b'].map(v => b + v))); plan(me.x - W / 2, me.y - eyeY()); for (let n = 0; n < 60 && need.some(k => !tiles.has(k)); n++) await new Promise(r => { next(); setTimeout(r, 60); }); herdUp(); if (!st.online) $('guest').hidden = false; UI.start({ map: openMap, flock: herdUp, send: dispatch, ride: travel, cheer: n => F.cheer(n, t), clear: clearFog, footSave: () => { footSave(); if (owed > 0) away(owed); owed = 0; }, dots: F.dots, grands, fields, me, name: whoAmI(), where: (x, y) => { return M.where(x, y) + '附近'; }, chat: n => CHAT.show(n) }); CHAT.start({ dots: F.dots, name: whoAmI(), shut: UI.shut }); document.body.classList.add('ready'); UI.ready(); if (gone) UI.drifted(gone);
+  // 收起畫面再回來：這段時間人物也照著路線走
+  let hid = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { hid = FOOT.real.on || $('home').classList.contains('on') ? 0 : now(); return; } const ms = hid ? now() - hid : 0; hid = 0; if (ms) GUIDE.drift(ms).then(q => { if (!q) return; st.moved = [q.x, q.y]; UI.drifted(q); }).catch(() => {}); });
   { const n = whoAmI(); atlasOf(n).then(im => { UI.hero(im); atlas = F.prep(im); return walkOf(n); }).then(im => { if (im) F.legs(atlas, im); }).catch(() => {}); }
   // 走路 60 格；站著 30；開著面板 20（後面的畫面不用那麼順）；放著一分鐘沒碰 15
-  const calm = () => !me.go && !melt && !crews.length && !FOOT.real.on; window.emcPower?.rate(() => paused() || FOOT.real.on ? 30 : !calm() ? 60 : window.emcPower.idle > 60000 ? 15 : $('sheet').classList.contains('on') ? 19 : 30); requestAnimationFrame(frame); window.herd = { SKY, bgm, me, flock, M, tiles, st, need: () => need, legs: () => !!atlas?.walk, plan: () => need.filter(k => !tiles.has(k)).length, lands, R, act, wool: () => wool, loot: () => loot, isle, grand, field, boards, stalk, rim: () => rim, crews: () => crews, set hold(p) { hold = p && { p, id: 0, t }; } };
+  const calm = () => !me.go && !melt && !crews.length && !FOOT.real.on; window.emcPower?.rate(() => paused() || FOOT.real.on || auto && window.emcPower.idle > 60000 ? 30 : !calm() ? 60 : window.emcPower.idle > 60000 ? 15 : $('sheet').classList.contains('on') ? 19 : 30); requestAnimationFrame(frame); window.herd = { GUIDE, SKY, bgm, me, flock, M, tiles, st, need: () => need, legs: () => !!atlas?.walk, plan: () => need.filter(k => !tiles.has(k)).length, lands, R, act, wool: () => wool, loot: () => loot, isle, grand, field, boards, stalk, rim: () => rim, crews: () => crews, set hold(p) { hold = p && { p, id: 0, t }; } };
 } catch (e) { if (e.message !== 'offline') { $('zone').textContent = '圖片沒載到，請重新整理'; UI.say('圖片沒載到，請重新整理', 1e7); } throw e; }

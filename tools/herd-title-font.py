@@ -6,7 +6,7 @@ import glob, os, re, struct, sys, zlib
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'newyear')
 SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser('~/Library/Fonts/NotoSansTC-Black.ttf')
 text = ''
-for f in ['herd.html', 'herd-ui.js', 'herd-rules.js', 'herd-breeds.js', 'herd-chat.js', 'herd-sky.js', 'herd-walk.js', 'who.js']:
+for f in ['herd.html', 'herd-ui.js', 'herd-rules.js', 'herd-breeds.js', 'herd-chat.js', 'herd-sky.js', 'herd-walk.js', 'herd-atlas.js', 'herd-news.js', 'who.js']:
     t = open(os.path.join(ROOT, f), encoding='utf8').read(); t = re.sub(r'/\*.*?\*/', '', t, flags=re.S); text += re.sub(r'(^|\s)//.*', '', t)
 want = {ord(c) for c in text if ord(c) > 0x2000} | set(range(0x20, 0x7f)) | {0xb7, 0xd7, 0xb0}
 d = open(SRC, 'rb').read(); n = struct.unpack('>H', d[4:6])[0]; T = {}
