@@ -1,6 +1,6 @@
 // 走春牧羊的進度與花。先在手機上照規則做給玩家看，再把這段時間走的路、做的事、種的花一起送到雲端；雲端回來的才算數。
 // 沒登入就只存在這台裝置，仍看得到大家種的花。
-import * as R from './herd-rules.js?v=62';
+import * as R from './herd-rules.js?v=63';
 import { call, token, now } from './cloud.js?v=20';
 const KEY = 'newyearHerd', copy = o => JSON.parse(JSON.stringify(o)), blank = () => ({ walk: 0, away: 0, real: 0, trek: 0, path: [], acts: [], sown: {}, wet: {}, grand: {}, field: {}, n: 0 });
 export const st = { p: null, online: !!token(), msg: '', gold: null, went: null };   // gold：手上的遊戲幣
@@ -44,8 +44,8 @@ export function away(d) { R.today(st.p, now()); pend.away += d; R.stride(st.p, d
 /** 導航：離線時人物照路線走了多遠；path 是走過的轉折點，花和毛球由雲端照這條路算，結果放在 st.went；lag 是上次存檔到現在多久 */
 export function trek(d, path) { R.today(st.p, now()); st.went = null; pend.trek += d; pend.path = pend.path.concat(path); R.stride(st.p, d, now()); due = Math.min(due || Infinity, now() + 300); }
 export const lag = () => base ? now() - base.at : 0;
-/** 買導航一日券。帶著現在的到期時間和看到的價錢，斷線重按不會多扣 */
-export const pass = () => ask('pass', { from: st.p.pass?.until || 0, price: R.PASS.price });
+/** 買導航一日券。帶著現在的到期時間、看到的新到期時間和價錢，斷線重按不會多扣 */
+export const pass = to => ask('pass', { from: st.p.pass?.until || 0, to, price: R.PASS.price });
 /** 散步模式：真的走了幾公尺 */
 export function strolled(m) { if (!(m > 0)) return; pend.real += m; R.stroll(st.p, m, now()); due ||= now() + 12000; }
 export function act(a) { const r = R.act(st.p, a, now()); if (!r.error) { pend.acts.push(a); due = Math.min(due || Infinity, now() + 700); } return r; }

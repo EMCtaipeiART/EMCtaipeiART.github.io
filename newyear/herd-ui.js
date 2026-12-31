@@ -1,15 +1,15 @@
 // 走春牧羊的介面：花盆、籃子、羊圈、拔羊的演出。
-import * as R from './herd-rules.js?v=62';
-import { NEWS } from './herd-news.js?v=62';
+import * as R from './herd-rules.js?v=63';
+import { NEWS } from './herd-news.js?v=63';
 import { faceImg, GHOST, paint } from './who.js?v=20';
-import { act, greet, isle, pass, post, purse, shop, st } from './herd-save.js?v=62';
-import { portrait, worn } from './herd-wear.js?v=62';
+import { act, greet, isle, pass, post, purse, shop, st } from './herd-save.js?v=63';
+import { portrait, worn } from './herd-wear.js?v=63';
 import { now } from './cloud.js?v=20';
-import * as SFX from './herd-sfx.js?v=62';
-import * as FX from './herd-fx.js?v=62';
-import * as FOOT from './herd-walk.js?v=62';
-import * as SKY from './herd-sky.js?v=62';
-import * as GUIDE from './herd-guide.js?v=62';
+import * as SFX from './herd-sfx.js?v=63';
+import * as FX from './herd-fx.js?v=63';
+import * as FOOT from './herd-walk.js?v=63';
+import * as SKY from './herd-sky.js?v=63';
+import * as GUIDE from './herd-guide.js?v=63';
 import { play, unlock } from './sound.js?v=19';
 const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=12`, m = w => Math.ceil(w / R.METRE).toLocaleString();
 let view = null, wish = 0, whom = '', toss = '', inn = null, pal = null, asked = false, here = null, team = {}, open = '', slot = 0, was = '', hooks = {}, toastT = 0;
@@ -310,14 +310,15 @@ function shopSheet() {
 }
 function pickSheet() { const l = R.forSale(st.p); return `<h2>挑一種毛球<span class="purse">${st.gold === null ? '' : coin(st.gold)}</span></h2><button class="x" aria-label="關閉"></button><div class="shop"><div class="grid three">${l.map(k => { return `<div ${frame(k)}>${card('w-' + k, R.BREEDS[k].n, `${rare(R.BREEDS[k])}<small>${more(k)}</small>`)}${buyBtn('ball', k)}</div>`; }).join('')}</div></div><p>養過的常見、少見羊都買得到，每天 1 顆。稀有和傳說的要自己找。</p>`; }
 /* ───── 導航：一日券和路線都在這一頁 ───── */
-const day = v => { const s = new Date(v + 288e5).toISOString(); return `${s.slice(5, 10).split('-').map(Number).join(' 月 ')} 日 ${s.slice(11, 16)}`; };
+const day = v => { const s = new Date(v + 288e5 - 1).toISOString(), at = new Date(v + 288e5).toISOString().slice(11, 16); return `${s.slice(5, 10).split('-').map(Number).join(' 月 ')} 日${at === '00:00' ? '晚上 12:00' : ' ' + at}`; }, lasts = ms => { const v = Math.max(1, Math.ceil(ms / 60000)), h = Math.floor(v / 60); return h ? `${h} 小時${v % 60 ? ` ${v % 60} 分` : ''}` : `${v} 分鐘`; };
+let ends = 0;   // 畫面上寫的新到期時間：按下去照這個買，剛好跨過 12 點雲端會請人再看一次
 function navSheet() {
-  const p = st.p, t = now(), on = R.passOn(p, t), q = GUIDE.info(), go = R.navOn(p, t), P = R.PASS, poor = st.gold !== null && st.gold < P.price, head = `<h2>導航${on ? `<span>用到 ${day(p.pass.until)}</span>` : st.online && st.gold !== null ? `<span class="purse">${coin(st.gold)}</span>` : ''}</h2><button class="x" aria-label="關閉"></button>`;
-  const list = q.l.length ? `<div class="legs">${q.l.map((v, n) => `<div class="leg2"><u>${n + 1}</u><div><b>${safe(v.n)}</b><small>${!v.ok ? '現在走不到，會先跳過' : v.d ? GUIDE.far(v.d) : '計算中…'}</small></div><button data-nav="up" data-n="${n}" aria-label="${v.n}往前移" ${n ? '' : 'disabled'}><svg viewBox="0 0 24 24"><path d="m6 14.500 6-6 6 6"/></svg></button><button data-nav="cut" data-n="${n}" aria-label="移除${v.n}"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>`).join('')}</div>` : on ? '<p class="none">還沒有路線。打開地圖點景點，按「加入路線」，會照加入的順序走。</p>' : '';
+  const p = st.p, t = now(), on = R.passOn(p, t), q = GUIDE.info(), go = R.navOn(p, t), P = R.PASS, poor = st.gold !== null && st.gold < P.price, left = R.passLeft(p, t), none = `這個禮拜的 ${P.week} 張買完了，下週一再買`, head = `<h2>導航${on ? `<span>用到 ${day(p.pass.until)}</span>` : st.online && st.gold !== null ? `<span class="purse">${coin(st.gold)}</span>` : ''}</h2><button class="x" aria-label="關閉"></button>`;
+  ends = R.passEnd(p, t); const list = q.l.length ? `<div class="legs">${q.l.map((v, n) => `<div class="leg2"><u>${n + 1}</u><div><b>${safe(v.n)}</b><small>${!v.ok ? '現在走不到，會先跳過' : v.d ? GUIDE.far(v.d) : '計算中…'}</small></div><button data-nav="up" data-n="${n}" aria-label="${v.n}往前移" ${n ? '' : 'disabled'}><svg viewBox="0 0 24 24"><path d="m6 14.500 6-6 6 6"/></svg></button><button data-nav="cut" data-n="${n}" aria-label="移除${v.n}"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>`).join('')}</div>` : on ? '<p class="none">還沒有路線。打開地圖點景點，按「加入路線」，會照加入的順序走。</p>' : '';
   const map = `<button class="more" data-nav="map">${q.l.length ? '再加景點' : '打開地圖選景點'}（${q.l.length}/${R.NAVS}）</button>`;
-  if (!on) return `${head}<div class="pass"><img src="art/herd/i-nav.webp?v=1" alt=""><div><b>導航一日券</b><strong>${coin(P.price)}<small>／24 小時</small></strong></div></div><ul class="perks"><li>選好景點，人物沿著地上的指引線自己走</li><li>一次排 ${R.NAVS} 站，到了自動往下一站</li><li>關掉遊戲也會繼續走，照樣種花、撿毛球、拿明信片、搬貨</li><li>隨時可以暫停、停止，也能自己帶路</li></ul>${list}
-  ${!st.online ? '<p class="need">登入後才能買。</p>' : `<button class="act" data-nav="buy" ${poor ? 'disabled' : ''}>${poor ? `還差 ${num(P.price - st.gold)} 遊戲幣` : sure === 'pass' ? `確定，扣 ${num(P.price)} 遊戲幣` : p.pass ? '再買一天' : '買一天'}</button><p>買了馬上開始算，可以用 24 小時。只扣這一次，到期就停，不會自動再扣。</p>`}`;
-  return `${head}${list}${q.l.length ? `<p class="sum">全程 ${q.wait ? '計算中…' : GUIDE.far(q.d)}</p><div class="two">${go ? '<button data-nav="pause">暫停</button>' : '<button data-nav="go">開始導航</button>'}<button data-nav="stop" class="own">${sure === 'stop' ? '確定清掉' : '停止並清掉'}</button></div>` : ''}${map}${roamBox(p)}<div class="renew"><p>${poor ? `再加一天還差 ${num(P.price - st.gold)} 遊戲幣` : '到期就停，不會自動再扣'}</p><button data-nav="buy" ${poor ? 'disabled' : ''}>${sure === 'pass' ? `確定，扣 ${num(P.price)}` : '再加一天'}</button></div><p>關掉遊戲後人物會繼續走，最多 ${R.DRIFT / R.HOUR} 小時，路上照樣種花、撿毛球、拿明信片、派羊搬貨。籃子滿了就不撿；隊伍滿了，先回來的會自動收貨再出發。想自己走就直接拖畫面，放開後會接回路線。</p>`;
+  if (!on) return `${head}<div class="pass"><img src="art/herd/i-nav.webp?v=1" alt=""><div><b>導航一日券</b><strong>${coin(P.price)}<small>／到今晚 12:00</small></strong></div></div><ul class="perks"><li>選好景點，人物沿著地上的指引線自己走</li><li>一次排 ${R.NAVS} 站，到了自動往下一站</li><li>關掉遊戲也會繼續走，照樣種花、撿毛球、拿明信片、搬貨</li><li>隨時可以暫停、停止，也能自己帶路</li></ul>${list}
+  ${!st.online ? '<p class="need">登入後才能買。</p>' : `<button class="act" data-nav="buy" ${poor || left < 1 ? 'disabled' : ''}>${left < 1 ? '這個禮拜買完了' : poor ? `還差 ${num(P.price - st.gold)} 遊戲幣` : sure === 'pass' ? `確定，扣 ${num(P.price)} 遊戲幣` : p.pass ? '再買一天' : '買一天'}</button><p>${left < 1 ? none : `現在買可以用到 ${day(ends)}，還有 ${lasts(ends - t)}。這個禮拜還能買 ${left} 張（每週最多 ${P.week} 張，週一重新計算）。`}只扣這一次，到期就停，不會自動再扣。</p>`}`;
+  return `${head}${list}${q.l.length ? `<p class="sum">全程 ${q.wait ? '計算中…' : GUIDE.far(q.d)}</p><div class="two">${go ? '<button data-nav="pause">暫停</button>' : '<button data-nav="go">開始導航</button>'}<button data-nav="stop" class="own">${sure === 'stop' ? '確定清掉' : '停止並清掉'}</button></div>` : ''}${map}${roamBox(p)}<div class="renew"><p>${left < 1 ? none : poor ? `再加一天還差 ${num(P.price - st.gold)} 遊戲幣` : `再加一天可以用到 ${day(ends)}，這個禮拜還能買 ${left} 張`}</p><button data-nav="buy" ${poor || left < 1 ? 'disabled' : ''}>${sure === 'pass' ? `確定，扣 ${num(P.price)}` : '再加一天'}</button></div><p>關掉遊戲後人物會繼續走，最多 ${R.DRIFT / R.HOUR} 小時，路上照樣種花、撿毛球、拿明信片、派羊搬貨。籃子滿了就不撿；隊伍滿了，先回來的會自動收貨再出發。想自己走就直接拖畫面，放開後會接回路線。</p>`;
 }
 /** 離線時要拿什麼：毛球和明信片選一種，貨物可以選好幾類 */
 function roamBox(p) {
@@ -334,9 +335,9 @@ async function navDo(b) {
   if (k === 'up') { [l[n - 1], l[n]] = [l[n], l[n - 1]]; GUIDE.set(l); return again(); } if (k === 'cut') { l.splice(n, 1); GUIDE.set(l); guide(); return again(); }
   if (k === 'go') { if (steer(true)) sheet(''); return; } if (k === 'pause') { steer(false); return again(); }
   const ask = { buy: 'pass', stop: 'stop' }[k]; if (ask && sure !== ask) { sure = ask; return again(); } sure = ''; if (k === 'stop') { GUIDE.set([]); guide(); say('導航停止了'); return again(); }
-  paying = true; b.disabled = true; b.dataset.busy = 1; b.textContent = '處理中…'; const had = R.passOn(st.p, now()), r = await pass().catch(() => ({})); paying = false; delete b.dataset.busy; again(); if (!r.ok) return nay(r.error || '連不上雲端，等一下再試', 3200);
+  paying = true; b.disabled = true; b.dataset.busy = 1; b.textContent = '處理中…'; const had = R.passOn(st.p, now()), r = await pass(ends).catch(() => ({})); paying = false; delete b.dataset.busy; again(); if (!r.ok) return nay(r.error || '連不上雲端，等一下再試', 3200);
   if (had) return say(`加了一天，可以用到 ${day(st.p.pass.until)}`, 3000);
-  guide(); party(`<div class="stage item"><i class="rays"></i><img class="s" src="art/herd/i-nav.webp?v=1" alt=""></div><h2><em>買到了</em>導航一日券</h2><p>可以用到 ${day(st.p.pass.until)}，${st.p.nav ? '路線排好了，按開始就走' : '打開地圖選第一個景點吧'}</p>`, 4200, 'l2'); FX.present(.28);
+  guide(); party(`<div class="stage item"><i class="rays"></i><img class="s" src="art/herd/i-nav.webp?v=1" alt=""></div><h2><em>買到了</em>導航一日券</h2><p>可以用到 ${day(st.p.pass.until)}，${st.p.nav ? '路線排好了，按開始就走' : '打開地圖選景點吧'}</p>`, 4200, 'l2'); FX.present(.28);
 }
 /** 開始或暫停；沒有一日券就帶去買。真的開始走回 true */
 export function steer(go, back) { const l = st.p.nav?.l || []; if (go && !R.passOn(st.p, now())) { route(back); return !!back; } const r = GUIDE.set(l, go); if (r.error) { nay(r.error); return false; } guide(); say(go ? `出發，先到${GUIDE.nameOf(l[0])}` : '導航暫停了'); return go; }
@@ -513,7 +514,7 @@ export function rules(ready, then) {
     [ring(['b-plum', 'b-snow', 'b-orange']), '景點大花', `每個景點旁邊都有一株大花。大家帶羊在景點旁邊走，兩旁每開一格花就加 1 點花力，開滿的地方再走也算，一般景點 ${num(R.GRAND.need)} 點、小巨蛋這類大景點 ${num(R.GRAND.big)} 點就會開。大花開一天，走到的人都能收一顆毛球，出過 ${R.GRAND.help} 點花力的人多拿年糕 ${R.GRAND.cake} 份。每天最多收 ${R.GRAND.day} 朵，什麼顏色的大花送同一家的羊，大景點有機會開出稀有的毛球。`],
     [ring(['cloud0']), '開放新區', `外圈有霧。全公司種的花加起來夠多，霧就散開一圈，最先要 ${R.AREAS[1].at.toLocaleString()} 朵，一共 ${R.AREAS.length} 區。每開一區，大家都能領年糕 ${R.AREA_GIFT} 份。點左上角的花可以看進度和開著的大花。`],
     [`<img class="snap wide" src="${pic('train')}" alt="">`, '搭捷運', `走到捷運站旁邊，按「搭捷運」選一站，就會直接到那裡，免費，想搭幾次都可以。還有霧的站要等新區開放。搭車不算走路，小羊不會長大。點小地圖的「捷運」可以找最近的站。`],
-    [`<img class="snap wide" src="art/herd/i-nav.webp?v=1" alt="">`, '導航一日券', `一天 ${num(R.PASS.price)} 遊戲幣，在設定裡的導航購買，可以用 24 小時，到期就停，不會自動再扣；還沒到期也能再加一天。點小地圖選景點加入路線，一次最多 ${R.NAVS} 站，按開始後人物沿著地上的指引線自己走，到了停一下再往下一站。左下角可以暫停、繼續、停止；想自己走就直接拖畫面，放開後會接回路線。關掉遊戲人物也會繼續走，最多 ${R.DRIFT / R.HOUR} 小時，照樣種花、撿毛球、拿明信片、派羊搬貨，籃子滿了就不撿。在導航頁可以選只撿傳說毛球、只拿沒拿過的明信片、只搬哪幾類貨物。`],
+    [`<img class="snap wide" src="art/herd/i-nav.webp?v=1" alt="">`, '導航一日券', `一張 ${num(R.PASS.price)} 遊戲幣，在設定裡的導航購買，用到當天晚上 12:00，到期就停，不會自動再扣；還沒到期可以再加一天，每個禮拜最多買 ${R.PASS.week} 張，週一重新計算。點小地圖選景點加入路線，一次最多 ${R.NAVS} 站，按開始後人物沿著地上的指引線自己走，到了停一下再往下一站。左下角可以暫停、繼續、停止；想自己走就直接拖畫面，放開後會接回路線。關掉遊戲人物也會繼續走，最多 ${R.DRIFT / R.HOUR} 小時，照樣種花、撿毛球、拿明信片、派羊搬貨，籃子滿了就不撿。在導航頁可以選只撿傳說毛球、只拿沒拿過的明信片、只搬哪幾類貨物。`],
     [ring(['c-task']), '每日任務', `點左邊的卷軸看今天的三項任務，全部領完就會收起來，設定裡也找得到，大家都一樣，半夜 12 點換新。每項送 ${R.TASK_GIFT.gold} 遊戲幣和年糕 ${R.TASK_GIFT.cake} 份，三項都完成再送 ${R.TASK_ALL.gold} 遊戲幣和一顆少見毛球；每完成 ${R.TASK_ALL.week} 天，那天換成稀有毛球，不用連續。`],
     [ring(['w-white', 'w-plum', 'w-gold']), '撿毛球', `跟著箭頭找毛球，走近就會撿起來。籃子一開始有 ${R.SACK[0][1]} 格，同一種 ${R.STACK} 顆疊一格，拔出的小羊越多，採集能力越高，籃子最多變成 ${R.SACK.at(-1)[1]} 格，能放 ${R.SACK.at(-1)[1] * R.STACK} 顆；Lv.${R.MIX_LV} 起同一種 ${R.MIX} 顆可以換 1 顆高一級的。不要的可以丟掉。毛球每 ${R.SLOT / R.HOUR} 小時換一批。`],
     [ring(['pot0', 'pot1', 'pot2']), '種進花盆', `點花盆選一顆種下，走路就會長大。前兩盆只要 ${m(R.FIRST)} 公尺，之後依品種要 ${m(Math.min(...needs))}～${m(Math.max(...needs))} 公尺。關掉遊戲每小時也會長 ${m(R.IDLE * R.HOUR)} 公尺。`],

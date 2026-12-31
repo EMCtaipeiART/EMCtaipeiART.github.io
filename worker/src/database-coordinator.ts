@@ -4233,7 +4233,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       return { ok: !r.error, action, me: holder, now, you: herd, balance: purse.balance, ...(r.error ? { error: r.error } : {}) } as ApiResult;
     }
     if (op === 'pass') {   // 導航一日券：扣遊戲幣和到期時間同一次寫入
-      const r = herdPass(herd, purse.balance, body.from, body.price, now); if (r.price) { purse.balance -= r.price; purse.log = [...purse.log, { at: now, game: 'herd:導航一日券', amount: -r.price }].slice(-50); }
+      const r = herdPass(herd, purse.balance, body.from, body.to, body.price, now); if (r.price) { purse.balance -= r.price; purse.log = [...purse.log, { at: now, game: 'herd:導航一日券', amount: -r.price }].slice(-50); }
       if (!r.error) await this.ctx.storage.put<unknown>({ [herdKey(holder)]: herd, ...(r.price ? { [goldWalletKey(holder)]: purse } : {}) });
       return { ok: !r.error, action, me: holder, now, you: herd, balance: purse.balance, ...(r.error ? { error: r.error } : {}) } as ApiResult;
     }

@@ -5,7 +5,7 @@ const { START } = World;
 import CITY from '../../newyear/city/all.js';
 import { plan } from '../../newyear/herd-nav.js';
 import { BREEDS, KINDS, unpack, untally } from '../../newyear/herd-breeds.js';
-import { balls, CARDS, CARGO, cardAt, cargo, FIRST_TRIP, FIELD, fieldInfo, FIELDLIST, YARD, indexOf, regionOf, slotAt, CELL, STOPS, exitOf, bloomsIn, hourOf, BLOOM_FROM } from '../../newyear/herd-rules.js';
+import { balls, passEnd, CARDS, CARGO, cardAt, cargo, FIRST_TRIP, FIELD, fieldInfo, FIELDLIST, YARD, indexOf, regionOf, slotAt, CELL, STOPS, exitOf, bloomsIn, hourOf, BLOOM_FROM } from '../../newyear/herd-rules.js';
 
 const T0 = Date.UTC(2027, 0, 20, 2);
 describe('年貨大街：走春牧羊', () => {
@@ -120,12 +120,13 @@ describe('年貨大街：走春牧羊', () => {
     go(0, [], at + 86400000); expect(p.day!.got).toEqual([]);
   });
 
-  it('導航一日券：買一次用 24 小時，不自動再扣，重按不多扣，沒到期可以再加一天', () => {
-    const p = herdNew(T0), D = 86400000, buy = (gold: number, from: number, at: number, price = 10000) => herdPass(p, gold, from, price, at); expect(buy(9999, 0, T0)).toMatchObject({ price: 0, error: '遊戲幣不夠，還差 1' }); expect(p.pass).toBeUndefined();
-    expect(buy(99999, 0, T0, 5000)).toMatchObject({ price: 0, error: '導航改成包一天了，重新整理後再買' }); expect(herdPass(p, 99999, undefined, undefined, T0).price).toBe(0); expect(p.pass).toBeUndefined();
-    expect(buy(10000, 0, T0)).toEqual({ price: 10000 }); expect(p.pass).toEqual({ until: T0 + D }); expect(buy(99999, 0, T0 + 1000)).toEqual({ price: 0 }); expect(p.pass).toEqual({ until: T0 + D });
-    expect(buy(99999, T0 + D, T0 + 5000)).toEqual({ price: 10000 }); expect(p.pass).toEqual({ until: T0 + 2 * D }); expect(buy(99999, T0 + 2 * D, T0 + 9 * D)).toEqual({ price: 10000 }); expect(p.pass).toEqual({ until: T0 + 10 * D });
-    p.pass = { until: T0 + 20 * D, auto: true } as never; expect(herdSync(p, '甲', { seq: 1, walk: 0, x: p.x, y: p.y }, {}, T0 + 40 * D).ok).toBe(true); expect((p as unknown as { pass: { until: number } }).pass.until).toBe(T0 + 20 * D);
+  it('導航一日券：用到當天晚上 12:00，每週最多 3 張，不自動再扣，重按不多扣', () => {
+    const D = 86400000, H = 3600000, MON = Date.UTC(2027, 0, 3, 16), p = herdNew(MON) as any, buy = (at: number, gold = 99999, from = p.pass?.until || 0, to: unknown = passEnd(p, at), price = 10000) => herdPass(p, gold, from, to, price, at);   // MON：台北 2027-01-04 週一 00:00
+    expect(buy(MON, 9999)).toMatchObject({ price: 0, error: '遊戲幣不夠，還差 1' }); expect(buy(MON, 99999, 0, null).price).toBe(0); expect(buy(MON, 99999, 0, MON + D, 5000).price).toBe(0); expect(buy(MON + D, 99999, 0, MON + D).price).toBe(0); expect(p.pass).toBeUndefined();
+    expect(buy(MON + 23 * H)).toEqual({ price: 10000 }); expect(p.pass).toMatchObject({ until: MON + D, n: 1 }); expect(buy(MON + 23 * H, 99999, 0, MON + D)).toEqual({ price: 0 }); expect(p.pass.n).toBe(1);
+    expect(buy(MON + 23 * H).price).toBe(10000); expect(p.pass.until).toBe(MON + 2 * D); expect(buy(MON + 5 * D).price).toBe(10000); expect(p.pass).toMatchObject({ until: MON + 6 * D, n: 3 });
+    expect(buy(MON + 7 * D - 1)).toEqual({ price: 0, error: '這個禮拜的 3 張買完了，下週一再買' }); expect(p.pass.until).toBe(MON + 6 * D); expect(buy(MON + 7 * D).price).toBe(10000); expect(p.pass).toMatchObject({ until: MON + 8 * D, n: 1 });
+    p.pass = { until: MON + 20 * D + 5 * H, auto: true }; expect(herdSync(p, '甲', { seq: 1, walk: 0, x: p.x, y: p.y }, {}, MON + 9 * D).ok).toBe(true); expect(p.pass.until).toBe(MON + 20 * D + 5 * H); expect(buy(MON + 9 * D).price).toBe(10000); expect(p.pass.until).toBe(MON + 22 * D);
   });
   it('導航：有一日券才能開始，離線走的路照時間給上限，沒在導航或過期就不算', () => {
     const p = herdNew(T0), go = (seq: number, body: object, at: number, isle?: { n: number; t: number[] }) => herdSync(p, '甲', { seq, walk: 0, x: p.x, y: p.y, ...body }, {}, at, isle), H = 3600000, nav = (l: unknown[], on = true) => ({ acts: [{ k: 'nav', l, on }] });

@@ -1,10 +1,10 @@
 // 走春牧羊的規則：撿毛球、種進花盆、走路讓牠長大、拔出小羊、羊走過開花。前台和 Worker（worker/src/newyear-herd.ts）共用。
 // 前台先照規則做給玩家看，每十幾秒把「做了哪些事」送到雲端再做一次，以雲端的結果為準。
-import OLDPARKS from './herd-parks.js?v=62';
-import { FIELDS as NEWPARKS, land, noise, lawn, onTile, paved, place, places, rand, hash, parkAt, shore, zoneOf, MAP, START, street, toRoad } from './herd-map.js?v=62';
-export * from './herd-breeds.js?v=62';
-import * as World from './herd-map.js?v=62'; export { World };   // 規則實際用的那一份地圖：雲端、測試、工具要從這裡拿，網址不同會變成兩份
-import { BREEDS, draw, KINDS, localBall, seasonBall, special } from './herd-breeds.js?v=62';
+import OLDPARKS from './herd-parks.js?v=63';
+import { FIELDS as NEWPARKS, land, noise, lawn, onTile, paved, place, places, rand, hash, parkAt, shore, zoneOf, MAP, START, street, toRoad } from './herd-map.js?v=63';
+export * from './herd-breeds.js?v=63';
+import * as World from './herd-map.js?v=63'; export { World };   // 規則實際用的那一份地圖：雲端、測試、工具要從這裡拿，網址不同會變成兩份
+import { BREEDS, draw, KINDS, localBall, seasonBall, special } from './herd-breeds.js?v=63';
 const FIELDS = [...OLDPARKS, ...NEWPARKS];   // 公園花田：舊地圖的在前面，編號不變
 export const HOUR = 3600000, SLOT = 6 * HOUR, GRID = 820, OUT = 16, IDLE = 3600 / HOUR, SPEED = 172, FIRST = 4000, METRE = 40, REACH = 260;
 /** 羊越多花盆越多：[需要幾隻, 花盆數] */
@@ -255,13 +255,19 @@ export function buy(p, gold, g, b, now) {
   if (g === 'cake') p.cake = (p.cake || 0) + 1; else if (g === 'ball') p.bag[b] = (p.bag[b] || 0) + 1; else if (g === 'bell') p.bell = Math.max(now, p.bell || 0) + SPEEDY.ms; else if (q.slot) p.wear = { ...p.wear, [q.slot]: g };
   return { price };
 }
-/* ───── 導航一日券：買一次用 24 小時，不會自動再扣。p.pass = { until 用到什麼時候 }，p.nav = { l 還沒走到的景點, on 是不是正在走 } ───── */
-export const PASS = { price: 10000, ms: 24 * HOUR }, NAVS = 10, DRIFT = 12 * HOUR;   // NAVS：一條路線最多幾站；DRIFT：離線最多幫忙走多久
+/* ───── 導航一日券：用到當天晚上 12:00，不會自動再扣，一個禮拜（週一到週日）最多買 3 張。p.pass = { until 用到什麼時候, w 哪一週買的, n 那週買了幾張 }，p.nav = { l 還沒走到的景點, on 是不是正在走 } ───── */
+export const PASS = { price: 10000, week: 3 }, NAVS = 10, DRIFT = 12 * HOUR;   // NAVS：一條路線最多幾站；DRIFT：離線最多幫忙走多久
 export const passOn = (p, now) => (p.pass?.until || 0) > now, navOn = (p, now) => !!p.nav?.on && passOn(p, now);
-/** 買一天；還沒到期就往後加一天。from 是按下去時看到的到期時間，對不上代表那次已經扣過（斷線重按），不再扣。price 是畫面上看到的價錢，舊畫面的價錢不同就不扣 */
-export function setPass(p, gold, from, price, now) {
-  if (price !== PASS.price) return { error: '導航改成包一天了，重新整理後再買', price: 0 }; const until = p.pass?.until || 0; if (from !== until) return { price: 0 };
-  if (!(gold >= PASS.price)) return { error: `遊戲幣不夠，還差 ${(PASS.price - gold).toLocaleString('en-US')}`, price: 0 }; p.pass = { until: Math.max(now, until) + PASS.ms }; return { price: PASS.price };
+const DAYMS = 24 * HOUR, midnight = t => Math.ceil((t + 8 * HOUR) / DAYMS) * DAYMS - 8 * HOUR, weekOf = now => Math.floor((dayOf(now) + 3) / 7);   // midnight：台北時間接下來的晚上 12:00；weekOf：週一換新的一週
+/** 現在買會用到什麼時候：沒有券就是今天晚上 12:00，還沒到期就再往後一天 */
+export const passEnd = (p, now) => passOn(p, now) ? midnight(p.pass.until) + DAYMS : midnight(now + 1);
+/** 這個禮拜還能買幾張 */
+export const passLeft = (p, now) => PASS.week - (p.pass?.w === weekOf(now) ? p.pass.n || 0 : 0);
+/** 買一張。from 是按下去時看到的到期時間，對不上代表那次已經扣過（斷線重按），不再扣。to、price 是畫面上看到的新到期時間和價錢，不一樣就不扣 */
+export function setPass(p, gold, from, to, price, now) {
+  if (price !== PASS.price || !Number.isFinite(to)) return { error: '導航的規則更新了，重新整理後再買', price: 0 }; if (from !== (p.pass?.until || 0)) return { price: 0 };
+  const left = passLeft(p, now), end = passEnd(p, now); if (left < 1) return { error: `這個禮拜的 ${PASS.week} 張買完了，下週一再買`, price: 0 }; if (to !== end) return { error: '剛好換日了，看一下新的到期時間再按一次', price: 0 };
+  if (!(gold >= PASS.price)) return { error: `遊戲幣不夠，還差 ${(PASS.price - gold).toLocaleString('en-US')}`, price: 0 }; p.pass = { until: end, w: weekOf(now), n: PASS.week - left + 1 }; return { price: PASS.price };
 }
 /** 離線時人物照著路線走，最多可以走多遠；since 是上次存檔的時間 */
 export const driftMax = (p, since, now) => p.nav?.on && p.nav.l.length ? Math.max(0, Math.min(DRIFT, Math.min(now, p.pass?.until || 0) - since)) / 1000 * SPEED : 0;
