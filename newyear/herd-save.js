@@ -1,9 +1,9 @@
 // 走春牧羊的進度與花。先在手機上照規則做給玩家看，再把這段時間走的路、做的事、種的花一起送到雲端；雲端回來的才算數。
 // 沒登入就只存在這台裝置，仍看得到大家種的花。
-import * as R from './herd-rules.js?v=59';
+import * as R from './herd-rules.js?v=60';
 import { call, token, now } from './cloud.js?v=20';
-const KEY = 'newyearHerd', copy = o => JSON.parse(JSON.stringify(o)), blank = () => ({ walk: 0, away: 0, real: 0, trek: 0, acts: [], sown: {}, wet: {}, grand: {}, field: {}, n: 0 });
-export const st = { p: null, online: !!token(), msg: '', gold: null };   // gold：手上的遊戲幣
+const KEY = 'newyearHerd', copy = o => JSON.parse(JSON.stringify(o)), blank = () => ({ walk: 0, away: 0, real: 0, trek: 0, path: [], acts: [], sown: {}, wet: {}, grand: {}, field: {}, n: 0 });
+export const st = { p: null, online: !!token(), msg: '', gold: null, went: null };   // gold：手上的遊戲幣
 let base = null, pend = blank(), fly = null, busy = false, turn = 0, due = 0, me = null, wait = 0;
 export const folk = new Map();    // 同事 → { x, y, at, f }
 let folkAt = 0; export const isle = { n: 0, area: 0, known: false, grand: {}, news: [], field: {}, ripe: [] };   // 全公司種了幾朵花、霧散到第幾區
@@ -41,8 +41,8 @@ export const at = (x, y) => { me = { x, y }; };
 export function walk(d) { R.today(st.p, now()); walked = Date.now(); pend.walk += d; R.stride(st.p, d, now()); due ||= now() + 12000; }
 /** 真的走了、但人物沒走到的路（被河擋住、開著選單、收起手機）：小羊照樣長大 */
 export function away(d) { R.today(st.p, now()); pend.away += d; R.stride(st.p, d, now()); due ||= now() + 12000; }
-/** 導航：離線時人物照路線走了多遠；lag 是上次存檔到現在多久 */
-export function trek(d) { R.today(st.p, now()); pend.trek += d; R.stride(st.p, d, now()); due = Math.min(due || Infinity, now() + 300); }
+/** 導航：離線時人物照路線走了多遠；path 是走過的轉折點，花和毛球由雲端照這條路算，結果放在 st.went；lag 是上次存檔到現在多久 */
+export function trek(d, path) { R.today(st.p, now()); st.went = null; pend.trek += d; pend.path = pend.path.concat(path); R.stride(st.p, d, now()); due = Math.min(due || Infinity, now() + 300); }
 export const lag = () => base ? now() - base.at : 0;
 /** 導航包月：啟用或取消續訂。重按不會多扣，有效期間只會改續訂 */
 export const pass = on => ask('pass', { on });
@@ -68,8 +68,8 @@ export async function sync(last) {
   if (!st.p || (busy && !last)) return; if (!fly) { if (pend.walk + pend.away + pend.real + pend.trek < 1 && !pend.acts.length && !pend.n && !Object.keys(pend.wet).length) { due = 0; return; } fly = { ...pend, acts: pend.acts.slice(0, 40) }; pend = { ...blank(), acts: pend.acts.slice(40) }; } due = 0;
   if (!st.online) { const p = base; R.today(p, now()); p.seq++; R.stride(p, fly.walk + fly.away); R.stroll(p, fly.real, now()); for (const a of fly.acts) R.act(p, a, now()); p.blooms += fly.n; soak(p, fly.wet); p.at = now(); p.x = Math.round(me.x); p.y = Math.round(me.y); for (const k in fly.sown) { const l = mine[k] ||= {}; for (const i in fly.sown[k]) { l[i] = lands.get(k)?.c[i] || fly.sown[k][i]; R.refresh(land(k), i, now(), true); } } for (const k in fly.wet) for (const i in fly.wet[k]) if (mine[k]?.[i]) R.refresh(land(k), i, now()); fly = null; try { localStorage.setItem(KEY, JSON.stringify({ p, land: mine, when })); } catch (e) {} return; }
   // 切到背景時會不等上一次就再送一次：只認最後送的那次，而且那一包還沒算過才處理，不然會把後面新做的事一起清掉
-  busy = true; const no = ++turn, f = fly, j = await call('herd', 'sync', { ...since(), seq: base.seq + 1, walk: Math.round(f.walk), away: Math.round(f.away), ...(f.trek ? { trek: Math.round(f.trek) } : {}), real: Math.round(f.real * 10) / 10, x: Math.round(me.x), y: Math.round(me.y), acts: f.acts, sown: f.sown, wet: Object.fromEntries(Object.entries(f.wet).map(([k, w]) => [k, Object.keys(w).filter(i => w[i]).map(Number)]).filter(w => w[1].length)), grand: f.grand, field: f.field }, last); if (no === turn) busy = false; if (fly !== f) return; meet(j);
-  if (j.you) { base = j.you; fly = null; wait = 0; if (!j.ok) { pend = blank(); st.moved = [base.x, base.y]; } st.msg = j.error || (j.gold && !j.gold.awarded ? '今天小遊戲的遊戲幣領滿了，這次沒有入帳' : j.renewed ? st.msg : ''); rebuild(); }
+  busy = true; const no = ++turn, f = fly, j = await call('herd', 'sync', { ...since(), seq: base.seq + 1, walk: Math.round(f.walk), away: Math.round(f.away), ...(f.trek ? { trek: Math.round(f.trek), path: f.path } : {}), real: Math.round(f.real * 10) / 10, x: Math.round(me.x), y: Math.round(me.y), acts: f.acts, sown: f.sown, wet: Object.fromEntries(Object.entries(f.wet).map(([k, w]) => [k, Object.keys(w).filter(i => w[i]).map(Number)]).filter(w => w[1].length)), grand: f.grand, field: f.field }, last); if (no === turn) busy = false; if (fly !== f) return; meet(j);
+  if (j.you) { base = j.you; fly = null; if (f.path.length && base.went?.q === base.seq) { st.went = base.went; for (const l of lands.values()) l.at = 0; } wait = 0; if (!j.ok) { pend = blank(); st.moved = [base.x, base.y]; } st.msg = j.error || (j.gold && !j.gold.awarded ? '今天小遊戲的遊戲幣領滿了，這次沒有入帳' : j.renewed ? st.msg : ''); rebuild(); }
   else { st.msg = j.reason === 'TOKEN_EXPIRED' ? '登入過期了，重新登入才會繼續存檔' : wait ? '' : '連不上雲端，等一下會再存'; wait = Math.min(60000, (wait || 4000) * 2); due = now() + wait; }
 }
 /** 打招呼、寄明信片：先把自己的進度送上去，再請雲端處理兩邊 */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { herdBuy, herdCount, herdFade, herdFolkFor, herdPost, herdGreet, herdMark, herdNew, herdPass, herdRegions, herdRenew, herdRide, herdSync, type HerdFolk, type HerdLand } from '../src/newyear-herd';
+import { herdBuy, herdCount, herdFade, herdFolkFor, herdPost, herdGreet, herdMark, herdNew, herdPass, herdRegions, herdRenew, herdRide, herdSync, herdTrail, type HerdFolk, type HerdLand } from '../src/newyear-herd';
 import { World } from '../../newyear/herd-rules.js';
 const { START } = World;
 import { KINDS, unpack, untally } from '../../newyear/herd-breeds.js';
@@ -132,5 +132,19 @@ describe('年貨大街：走春牧羊', () => {
     go(6, { trek: 1e9 }, T0 + 5000 + 60000); expect(p.walk).toBeGreaterThan(9000); expect(p.walk).toBeLessThan(11500); let w = p.walk; go(7, { trek: 1e12 }, T0 + 99 * H); expect(p.walk - w).toBeLessThan(12 * 3600 * 172 * 1.06); w = p.walk;
     go(8, { ...nav([1], false) }, T0 + 99 * H + 1000); go(9, { trek: 5000 }, T0 + 100 * H); expect(p.walk).toBeLessThan(w + 400); w = p.walk;
     go(10, nav([1]), T0 + 101 * H); p.pass!.until = T0 + 101 * H; go(11, { trek: 50000 }, T0 + 105 * H); expect(p.walk).toBe(w); go(12, nav([]), T0 + 106 * H); expect(p.nav).toBeNull();
+  });
+});
+
+describe('走春牧羊離線導航的收穫', () => {
+  it('照走過的路種花、撿毛球，籃子滿了不撿，重送不會多算；沒在導航或路線不是從原地開始就沒有', () => {
+    const T1 = Date.UTC(2026, 11, 31, 4), H = 3600000, isle = { n: 1e9, t: [] as number[] }, p = herdNew(T1); herdPass(p, 5000, true, T1); herdSync(p, '甲', { seq: 1, walk: 0, x: p.x, y: p.y, acts: [{ k: 'nav', l: [1, 2], on: true }] }, {}, T1 + 1000, isle);
+    const far = World.toRoad(p.x + 9000, p.y, 6000) as { x: number; y: number }, path = [[p.x, p.y]]; let at = { x: p.x, y: p.y }; for (let i = 0; i < 400; i++) { const q = World.stride(at.x, at.y, Math.sign(far.x - at.x) * .9, Math.sin(i / 20) * .4, 30) as [number, number] | null; if (!q) break; at = { x: q[0], y: q[1] }; path.push([...q]); }
+    const len = path.reduce((a, q, i) => a + (i ? Math.hypot(q[0] - path[i - 1][0], q[1] - path[i - 1][1]) : 0), 0); expect(len).toBeGreaterThan(300);
+    const back = path.concat([...path].reverse()), body = { seq: 2, walk: 0, trek: len * 2, path: back, x: p.x, y: p.y }, twin = structuredClone(p), regions = herdTrail(p, back, T1 + H); expect(regions.length).toBeGreaterThan(0);
+    const lands: Record<string, any> = {}, was = isle.n, r = herdSync(p, '甲', body, lands, T1 + H, isle); expect(r.error).toBeUndefined(); expect(p.went!.n).toBeGreaterThan(5); expect(p.blooms).toBe(p.went!.n + p.went!.w); expect(isle.n - was).toBe(p.went!.n);
+    const all = Object.values(lands).reduce((a, l) => a + Object.values(l.c as Record<string, string>).join('').replace(/\./g, '').length, 0); expect(all).toBe(p.went!.n); expect(r.changed.every(k => regions.includes(k))).toBe(true); expect(Object.values(lands).reduce((a, l) => a + (l.who['甲'] || 0), 0)).toBe(all);
+    const n = p.blooms; expect(herdSync(p, '甲', body, lands, T1 + H + 1, isle).dirty).toBe(false); expect(p.blooms).toBe(n);
+    const off = structuredClone(twin); off.nav!.on = false; herdSync(off, '甲', body, {}, T1 + H, isle); expect(off.went).toBeUndefined(); const gap = structuredClone(twin); herdSync(gap, '甲', { ...body, path: back.map(q => [q[0] + 5000, q[1]]) }, {}, T1 + H, isle); expect(gap.went).toBeUndefined();
+    const soon = structuredClone(twin); herdSync(soon, '甲', body, {}, T1 + 1200, isle); expect(soon.went?.n || 0).toBeLessThan(10); for (const bad of [[['a', 1], [2, 3]], 'x', [[1, NaN]], [[p.x, p.y]]]) expect(herdTrail(twin, bad, T1 + H)).toEqual([]);
   });
 });

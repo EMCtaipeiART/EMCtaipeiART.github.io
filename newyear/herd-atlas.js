@@ -1,12 +1,12 @@
 // 走春牧羊的大地圖：一次只看一種東西（景點、花田、大花、貨物、同事），可以拖、可以放大；擠在一起的先合成一個數字，點一下就放大散開。
 // 街道、公園、河直接照地圖資料畫，放大也清楚。只有要變的時候才重畫，不耗電。
-import * as M from './herd-map.js?v=59';
-import * as R from './herd-rules.js?v=59';
-import { field, st } from './herd-save.js?v=59';
+import * as M from './herd-map.js?v=60';
+import * as R from './herd-rules.js?v=60';
+import { field, st } from './herd-save.js?v=60';
 import { faceImg, paint } from './who.js?v=20';
 import { now } from './cloud.js?v=20';
 import { play } from './sound.js?v=19';
-import * as GUIDE from './herd-guide.js?v=59';
+import * as GUIDE from './herd-guide.js?v=60';
 const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=12`, num = v => Math.round(v).toLocaleString(), safe = v => String(v).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const TABS = [['spot', '景點'], ['field', '花田'], ['grand', '大花'], ['cargo', '貨物'], ['metro', '捷運'], ['folk', '同事']], PIN = 38, NEAR = 1900, DAY = 24 * R.HOUR;
 let drawn = '', hooks = null, tab = 'spot', view = { x: 0, y: 0, s: 9000 }, items = [], pins = [], picked = null, group = null, box = 366, tall = 366, queued = false;

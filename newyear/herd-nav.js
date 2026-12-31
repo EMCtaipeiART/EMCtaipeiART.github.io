@@ -1,5 +1,5 @@
 // 走春牧羊的導航：把街道接成一張路網，算出從現在位置依序走過每個景點的路線。只算路，不碰畫面和瀏覽器，herd-nav-test.mjs 直接測。
-import { edge, onTile, place, street, toRoad, WAYS } from './herd-map.js?v=59';
+import { edge, onTile, place, street, toRoad, WAYS } from './herd-map.js?v=60';
 const CELL = 500, JOIN = 80;   // JOIN：路口的兩條路差這麼近就算接得起來（路面半寬 46）
 let net = null; onTile(() => { net = null; });
 const key = (x, y) => Math.round(x) + ',' + Math.round(y), onSeg = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); return { t, x: a[0] + dx * t, y: a[1] + dy * t, d: Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y) }; };
@@ -45,8 +45,8 @@ export function door(i) { const q = place(i, 0); if (!q) return null; const x = 
 export const long = l => { let d = 0; for (let i = 1; i < l.length; i++) d += Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]); return d; };
 /** 整條路線：stops 是景點編號，回傳每一站的 { i, l 轉折點, d 距離 }；走不到的站 l 是 null，從前一站接著算 */
 export function plan(from, stops, fog) { const out = []; let at = from; for (const i of stops) { const b = door(i), l = b && find(at, b, fog); out.push({ i, l: l && [[at.x, at.y], ...l], d: l ? long([[at.x, at.y], ...l]) : 0 }); if (l) at = { x: l.at(-1)[0], y: l.at(-1)[1] }; } return out; }
-/** 沿著路線往前走 s：回傳停在哪裡 x, y、走完幾站 done、實際走了多遠 d */
+/** 沿著路線往前走 s：回傳停在哪裡 x, y、走完幾站 done、實際走了多遠 d、經過的轉折點 l */
 export function along(legs, s) {
-  let d = 0, x = legs[0]?.l?.[0][0], y = legs[0]?.l?.[0][1], done = 0;
-  for (const g of legs) { if (!g.l) { done++; continue; } for (let i = 1; i < g.l.length; i++) { const [u, v] = g.l[i], n = Math.hypot(u - x, v - y); if (d + n > s) { const k = (s - d) / n; return { x: x + (u - x) * k, y: y + (v - y) * k, done, d: s }; } d += n; x = u; y = v; } done++; } return { x, y, done, d };
+  let d = 0, x = legs[0]?.l?.[0][0], y = legs[0]?.l?.[0][1], done = 0; const l = x === undefined ? [] : [[Math.round(x), Math.round(y)]], add = () => l.push([Math.round(x), Math.round(y)]);
+  for (const g of legs) { if (!g.l) { done++; continue; } for (let i = 1; i < g.l.length; i++) { const [u, v] = g.l[i], n = Math.hypot(u - x, v - y); if (d + n > s) { const k = (s - d) / n; x += (u - x) * k; y += (v - y) * k; add(); return { x, y, done, d: s, l }; } d += n; x = u; y = v; add(); } done++; } return { x, y, done, d, l };
 }

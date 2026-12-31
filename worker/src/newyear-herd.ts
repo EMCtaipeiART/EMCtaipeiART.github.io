@@ -1,6 +1,7 @@
 /** 走春牧羊：規則在 newyear/herd-rules.js，和前台共用；這裡把前台送來的「走了多遠、做了哪些事、種了哪些花」重做一次並擋住不合理的數字。
  *  每人一份進度、每 2048 見方的土地一份花（全公司共用），都存 Durable Object storage，不進 JSON 快照。 */
 import { act, areaOf, ball, bloomsIn, buy, CARDS, cardAt, cardCount, cardsOf, cargo, clear, dayOf, driftMax, fade, fieldAt, fieldStep, flockOf, GOODS, goHome, grandAt, GREETS, growField, METRE, metOf, LETTERS, newHerd, owns, postedOf, POSTS, pour, refresh, regionOk, renewPass, ride, setPass, soaked, SPEED, stride, stroll, sowInto, tend, today, TREATS, WATER, WISHES, World } from '../../newyear/herd-rules.js';
+import { trail, trailRegions, trekOver } from '../../newyear/herd-trek.js';
 import { BREEDS, packed, tally, unpack } from '../../newyear/herd-breeds.js';
 import CITY from '../../newyear/city/all.js';
 const { MAP, open, PARKS, place, START } = World;   // 要用規則裡的那一份地圖，外圍的街道才會在裡面
@@ -11,6 +12,7 @@ let whole = false; const city = () => { if (whole) return; whole = true; for (co
 type Pot = { b: string; w: number; at: number; need: number } | null;
 export type Herd = { v: number; map?: number; seq: number; at: number; x: number; y: number; walk: number; blooms: number; pulled: number; got: string[]; bag: Record<string, number>; pots: Pot[]; sheep: Record<string, number>; out: Record<string, number> | null; seen: string[];
   trips?: Array<{ id: string; c: string; t: Record<string, number>; at: number; ms: number }>; took?: string[]; cake?: number; sent?: number; gday?: number; gold?: number; day?: { d: number; w: number; b: number; u: number; s: number; pick: number; got: number[] }; days?: number;
+  went?: { q: number; n: number; w: number; b: Record<string, number>; full: number };
   met?: { d: number; l: string[] }; treat?: { d: number; n: number }; mail?: Array<{ n: string; cake: number; c?: string; w?: number }>; area?: number;
   own?: string[]; wear?: Record<string, string>; bell?: number; water?: { d: number; n: number; c: Record<string, string> }; shop?: { d: number; n: Record<string, number> }; bills?: string[]; mix?: number; plot?: Record<string, number[]>; reap?: { d: number; n: number }; aid?: Record<string, number[]>; big?: { d: number; n: number; l: string[] }; air?: number; foot?: { d: number; m: number; a: number; b: number; got: number[]; log: number[][] }; cards?: Record<string, number>; spots?: { d: number; l: string[] }; posted?: { d: number; l: string[] }; sets?: number; letters?: Array<{ n: string; c: string; w: number; d: number }>; pass?: { until: number; auto: boolean; poor?: number }; nav?: { l: number[]; on: boolean } | null };
 /** 全公司種了幾朵花、各區什麼時候開放（用來決定霧散到哪） */
@@ -31,6 +33,10 @@ export const herdKey = (name: string) => `newyear-herd:p:${name}`, landKey = (re
 export const herdNew = (now: number) => newHerd(now) as unknown as Herd;
 /** 前台要看或要種的區；格式不對、在海上的丟掉，一次最多 12 區 */
 export const herdRegions = (v: unknown): string[] => (city(), [...new Set((Array.isArray(v) ? v : Object.keys((v as object) || {})).map(String))].filter(regionOk).slice(0, 12));
+
+/** 離線導航走過的路，照時間給上限；回傳路線和會種到花的區（要先讀出來再同步） */
+const roam = (p: Herd | undefined, path: unknown, now: number): number[][] => p ? trail(path, driftMax(p, p.at, now) * 1.05) as number[][] : [];
+export const herdTrail = (p: Herd | undefined, path: unknown, now: number): string[] => (city(), trailRegions(roam(p, path, now)) as string[]);
 
 /** 同步一次。回傳哪些區的花有變、結果是不是這次才算的 */
 export type News = Array<{ k: string; v: string | number }>;   // 值得讓全公司知道的事：由 newyear-herd-talk.ts 放上走馬燈
@@ -54,10 +60,17 @@ export function herdSync(p: Herd, me: string, payload: Record<string, unknown>, 
   p.air = Math.max(0, air - Math.max(real / 2.3, away / (2.3 * 3 * METRE))); stroll(p, real, now);
   // 導航：離線（或畫面收起來）時人物照著路線走的距離，照上次存檔到現在的時間給上限
   const trek = Math.max(0, Math.min(Number(payload.trek) || 0, driftMax(p, p.at, now) * 1.05));
+  const path = trek ? roam(p, payload.path, now) : [], from = p.at, near = path.length > 0 && Math.hypot(path[0][0] - p.x, path[0][1] - p.y) <= walk * 1.3 + 400;
   today(p, now); p.seq = seq; stride(p, walk + away + trek, now, p.at); p.at = now;
   if (!fog(x, y) && Number.isFinite(x) && Number.isFinite(y) && open(x, y) && Math.hypot(x - p.x, y - p.y) <= walk * 1.3 + trek + 400) { p.x = x; p.y = y; }
   const news: News = []; let error = '', grown = false, tilled = false, power = Math.min(900, 30 + Math.round(walk * .5)); const far = (q: { x: number; y: number }, r: number) => fog(q.x, q.y) || Math.hypot(q.x - p.x, q.y - p.y) > walk * 1.3 + r;
   // 景點大花：花力和種花一樣照走的路給上限，要在景點附近
+  if (near) {   // 離線走的路照平常走路的規則種花、澆花、撿毛球；went 給前台看這次收穫
+    for (const r of trailRegions(path) as string[]) lands[r] ||= { c: {}, who: {} };
+    const o = trekOver(p, path, lands, from, now, fog) as { n: number; w: number; b: Record<string, number>; full: number; sown: Record<string, number>; touched: Set<string> };
+    isle.n += o.n; for (const [r, n] of Object.entries(o.sown)) lands[r].who[me] = (lands[r].who[me] || 0) + n; changed.push(...o.touched); for (const b of Object.keys(o.b)) if (rare3(b)) news.push({ k: 'ball', v: b });
+    p.went = { q: seq, n: o.n, w: o.w, b: o.b, full: o.full };
+  }
   for (const [k, v] of Object.entries((payload.grand || {}) as Record<string, unknown>).slice(0, 12)) { const i = /^\d{1,3}$/.test(k) ? Number(k) : -1, q = place(i, 0) as { x: number; y: number } | null, n = Math.min(power, Math.floor(Number(v) || 0)); if (!q || !(n > 0) || far(q, 1200)) continue; const old = grand[k]?.[2]; if (tend(grand, p, i, n, now)) { power -= n; grown = true; if (grand[k]?.[2] && grand[k][2] !== old) news.push({ k: 'grand', v: i }); } }
   // 公園花田：一樣照走的路給上限，要在那座公園裡或旁邊
   let till = Math.min(900, 30 + Math.round(walk * .5)); for (const [k, v] of Object.entries((payload.field || {}) as Record<string, unknown>).slice(0, 12)) { const i = /^\d{1,3}$/.test(k) ? Number(k) : -1, n = Math.min(till, Math.floor(Number(v) || 0)); if (!(n > 0) || parkGap(i, p.x, p.y) > walk * 1.3 + 500) continue; const old = field[k]?.[2]; if (growField(field, p, i, n, now)) { till -= n; tilled = true; if (field[k]?.[2] && field[k][2] !== old) news.push({ k: 'field', v: i }); } }

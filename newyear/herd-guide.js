@@ -1,8 +1,8 @@
 // 走春牧羊的導航：照著排好的路線自動走，地上畫指引線；離線或收起畫面時人物也照路線走。找路在 herd-nav.js，路線和包月存在 st.p.nav、st.p.pass。
-import * as M from './herd-map.js?v=59';
-import * as R from './herd-rules.js?v=59';
-import * as N from './herd-nav.js?v=59';
-import { act, st, trek } from './herd-save.js?v=59';
+import * as M from './herd-map.js?v=60';
+import * as R from './herd-rules.js?v=60';
+import * as N from './herd-nav.js?v=60';
+import { act, st, trek } from './herd-save.js?v=60';
 import { now } from './cloud.js?v=20';
 const REST = 4, AWAY = 20000, TAU = Math.PI * 2;   // REST：到站停幾秒，來得及拿明信片；AWAY：離開多久才算離線
 let h = null, legs = [], sig = '', job = 0, busy = false, again = 0, rest = 0, hand = -9, stuck = null, t = 0;
@@ -41,7 +41,7 @@ export function left() { let a = 0, b = 0; legs.forEach((q, n) => { if (!q.l) re
 /** 離線 ms 這麼久：人物照著路線走到哪裡。回傳 { x, y, d 走了多遠, n 到了哪幾站, end 走完了沒 }，沒在導航就是 null */
 export async function drift(ms) {
   const p = st.p, was = p?.nav; if (!was?.on || !was.l.length || ms < AWAY) return null; const max = R.driftMax(p, now() - ms, now()); if (max < 200 || !await plot() || !legs.some(q => q.l)) return null;
-  const q = N.along(legs, max), l = was.l.slice(q.done), n = was.l.slice(0, q.done).filter((_, k) => legs[k].l).map(nameOf); if (q.d < 80) return null; trek(q.d); act({ k: 'nav', l, on: l.length > 0 && R.passOn(p, now()) }); h.me.x = q.x; h.me.y = q.y; await plot(); return { x: q.x, y: q.y, d: q.d, n, end: !l.length };
+  const q = N.along(legs, max), l = was.l.slice(q.done), n = was.l.slice(0, q.done).filter((_, k) => legs[k].l).map(nameOf); if (q.d < 80) return null; trek(q.d, q.l); act({ k: 'nav', l, on: l.length > 0 && R.passOn(p, now()) }); h.me.x = q.x; h.me.y = q.y; await plot(); return { x: q.x, y: q.y, d: q.d, n, end: !l.length };
 }
 /* ───── 畫：發亮的指引線，箭頭順著路往前跑；每一站一個號碼 ───── */
 const lines = () => legs.filter(q => q.l && q.l.length > 1);
