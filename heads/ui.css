@@ -286,12 +286,12 @@
 #app #dailyM .daily-list { margin:16px 0 14px; gap:12px; }
 #app #dailyM li { display:grid; grid-template-columns:62px 1fr auto; align-items:center; gap:10px; min-height:88px; padding:8px 10px; border:2px solid #dcece2; border-radius:30px; background:#fff; box-shadow:0 4px 0 #e3ede7; opacity:1; }
 #app #dailyM li.done { border-color:#ffc21f; background:#fffaea; box-shadow:0 4px 0 #ffd766; }
-.dm-ico { width:62px; height:58px; object-fit:contain; } .dm-ico.fv { height:auto; }
+.dm-ico { width:62px; height:58px; object-fit:contain; }
 #app #dailyM .dm-txt { gap:6px; } #app #dailyM .dm-txt b { font-size:15.5px; } #app #dailyM .meter { height:13px; border-radius:99px; overflow:hidden; } #app #dailyM .meter i { background:linear-gradient(#2bdc74,#0cab49); border-radius:99px; box-shadow:none; }
 #app :is(.dm-claim,.daily-bonus .fat) { --h:48px; min-width:92px; padding:0 10px 3px; font-size:17px; }
 #app #dailyM li.got .dm-ico,#app #dailyM li.got .dm-txt { opacity:.55; } #app #dailyM li.got .dm-claim { color:#0c9a45; }
 #app #dailyM .daily-bonus { min-height:86px; padding:10px 12px; border:0; border-radius:30px; background:linear-gradient(180deg,#22c766,#0ca04a 88%,#07803a 88.5%); box-shadow:inset 0 3px 0 #ffffff59,0 4px 9px #0b3a2333; color:#fff; opacity:1; animation:none; }
-#app #dailyM .daily-bonus b { color:#fff2a8; font-size:18px; } #app #dailyM .db-chest { width:66px; height:66px; border:0; border-radius:0; box-shadow:none; background:url(ui/i-chest.webp?v=5) center/contain no-repeat; } #app #dailyM .db-chest::after { content:none; }
+#app #dailyM .daily-bonus b { color:#fff2a8; font-size:18px; } #app #dailyM .db-chest { width:66px; height:66px; border:0; border-radius:0; box-shadow:none; background:url(ui/i-chest.webp?v=6) center/contain no-repeat; } #app #dailyM .db-chest::after { content:none; }
 #app #dailyM .daily-bonus .fat { min-width:74px; }
 
 #app .g-btns .fat { --h:64px; flex-direction:column; gap:1px; }
@@ -302,6 +302,7 @@
 }
 @media (prefers-reduced-motion:reduce) { #app .fat { animation:none!important; } }
 #app #pauseM h2 { margin:2px 0 18px; }
-#app #dailyM>.sheet { padding:24px 14px 20px; } #app #dailyM li { grid-template-columns:54px 1fr auto; gap:8px; } #app #dailyM .dm-ico { width:54px; height:52px; } #app #dailyM .dm-ico.fv { height:auto; } #app #dailyM .dm-txt b { font-size:14.5px; letter-spacing:-.01em; } #app #dailyM .dm-claim { --h:46px; min-width:84px; font-size:16px; }
+#app #dailyM>.sheet { padding:24px 14px 20px; } #app #dailyM li { grid-template-columns:54px 1fr auto; gap:8px; } #app #dailyM .dm-ico { width:54px; height:52px; } #app #dailyM #app #dailyM .dm-txt b { font-size:14.5px; letter-spacing:-.01em; } #app #dailyM .dm-claim { --h:46px; min-width:84px; font-size:16px; }
 #app #boxM .px-x { top:32px; right:28px; }
 #app :is(#pauseB,#shuffleB) { border:0; color:var(--jw); background:url(ui/k-round.webp?v=5) center/100% 100% no-repeat; box-shadow:0 3px 8px #0b3a2340; }
+@media (max-width:389px) { #app #dailyM .dm-txt b { font-size:13px; letter-spacing:-.03em; white-space:nowrap; } #app #dailyM .dm-claim { min-width:76px; } #app #dailyM .daily-bonus { gap:8px; } #app #dailyM .daily-bonus b { font-size:16px; white-space:nowrap; } #app #dailyM .daily-bonus small { font-size:11.5px; white-space:nowrap; } #app #dailyM .db-chest { width:56px; height:56px; } }

@@ -274,7 +274,8 @@ const missions = () => dailyFor(dayKey(), me || 'guest');
 const doneOf = m => (daily().prog[m.id] || 0) >= m.need;
 function dailyDone() { return missions().filter(doneOf).length; }
 function dailyClaimable() { const d = daily(), ms = missions(); return ms.some(m => doneOf(m) && !d.claimed.includes(m.id)) || (!d.bonus && ms.every(m => d.claimed.includes(m.id))); }
-const taskIco = id => ({ games: 'ui/i-games.webp?v=5', scoreSum: 'ui/coin.webp?v=4', fever: 'ui/t-fever.webp?v=4', skill: $('heroFace').src, bubble: 'ui/i-clear.webp?v=5', clear: 'ui/i-clear.webp?v=5' })[id] || 'ui/i-links.webp?v=5';
+const TASK_ICO = { games: 'games', scoreSum: 'score', clear: 'clear', bigLink: 'big', fever: 'fever', skill: 'skill', bubble: 'bubble', links: 'links' };
+const taskIco = id => `ui/i-${TASK_ICO[id] || 'games'}.webp?v=6`;
 function paintDaily() {
   const d = daily(), ms = missions();
   $('dailyPips').innerHTML = ms.map(m => `<i class="${d.claimed.includes(m.id) ? 'got' : doneOf(m) ? 'done' : ''}"></i>`).join('') + `<i class="chest${d.bonus ? ' got' : ''}"></i>`;
@@ -286,7 +287,7 @@ function paintDaily() {
   $('dailyReset').textContent = `每天 00:00 換新任務・還剩 ${h} 小時 ${mi} 分`;
   $('dailyList').innerHTML = ms.map(m => {
     const v = Math.min(m.need, d.prog[m.id] || 0), got = d.claimed.includes(m.id), ok = v >= m.need;
-    return `<li class="${got ? 'got' : ok ? 'done' : ''}"><img class="dm-ico${m.id === 'fever' ? ' fv' : ''}" src="${taskIco(m.id)}" alt=""><div class="dm-txt"><b>${m.text}</b><span class="meter"><i style="width:${v / m.need * 100}%"></i></span><small>${fmt(v)} / ${fmt(m.need)}</small></div>
+    return `<li class="${got ? 'got' : ok ? 'done' : ''}"><img class="dm-ico" src="${taskIco(m.id)}" alt=""><div class="dm-txt"><b>${m.text}</b><span class="meter"><i style="width:${v / m.need * 100}%"></i></span><small>${fmt(v)} / ${fmt(m.need)}</small></div>
       <button class="fat ${ok && !got ? 'yb' : 'side'} dm-claim" data-claim="${m.id}" type="button"${ok && !got ? '' : ' disabled'}>${got ? '已領取' : ok ? '領取' : `<i class="coin-ico"></i>${fmt(m.coin)}`}</button></li>`;
   }).join('');
   const all = ms.every(m => d.claimed.includes(m.id));
