@@ -38,6 +38,7 @@ export function play(name, n = 0) {
     case 'magic': [12, 16, 19, 24].forEach((s, i) => tone(523 * 2 ** (s / 12), .14, 'sine', .1, i * .04)); break;
     case 'fever': [0, 4, 7, 12, 16, 19, 24].forEach((s, i) => tone(392 * 2 ** (s / 12), .16, 'square', .06, i * .05)); break;
     case 'end': tone(660, .3, 'triangle', .16); tone(440, .45, 'triangle', .16, .25); break;
+    case 'lose': [7, 5, 3].forEach((s, i) => tone(392 * 2 ** (s / 12), .24, 'triangle', .15, i * .22)); tone(392, .7, 'triangle', .16, .66, .82); break;   // 闖關失敗：往下掉的四個音
     case 'tap': tone(700, .06, 'triangle', .1); break;
     case 'gacha': [0, 7, 12, 19, 24].forEach((s, i) => tone(440 * 2 ** (s / 12), .22, 'triangle', .13, i * .09)); break;
     case 'tick': tone(1200, .04, 'square', .05); break;

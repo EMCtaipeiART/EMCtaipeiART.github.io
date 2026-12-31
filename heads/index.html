@@ -18,7 +18,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Huninn&display=swap" media="print" onload="this.media='all'">
 <link rel="preload" as="image" href="logo.webp?v=1">
 <link rel="stylesheet" href="style.css?v=28">
-<link rel="stylesheet" href="ui.css?v=9">
+<link rel="stylesheet" href="ui.css?v=10">
 </head>
 <body>
 <div id="app">
@@ -125,7 +125,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
 
   <div class="modal" id="itemsM" hidden><div class="sheet pop">
     <button class="px-x" data-close type="button" aria-label="關閉"></button>
-    <h2>開局道具</h2><p class="dim">每局最多 3 個，用遊戲幣購買，這局用完就沒了。</p>
+    <h2>開局道具</h2><p class="items-stage" id="itemsStage" hidden></p><p class="dim">每局最多 3 個，用遊戲幣購買，這局用完就沒了。</p>
     <div class="items" id="itemsList"></div>
     <button class="fat go wide" id="goB" type="button">出發！</button>
   </div></div>
@@ -186,7 +186,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
   </div></div>
 
   <div class="modal" id="resultM" role="dialog" aria-modal="true" aria-labelledby="rTitle" hidden><div class="sheet res-sheet pop">
-    <div class="res-hero"><img id="rMain" alt="本局主角"><h2 class="res-title" id="rTitle">下班囉！</h2></div>
+    <div class="res-hero"><img id="rMain" alt="本局主角"><span class="res-rain" aria-hidden="true"><i></i><i></i><i></i></span><h2 class="res-title" id="rTitle">下班囉！</h2></div>
     <div class="res-content">
       <div class="res-score"><div class="res-score-top"><span class="sc-tag">SCORE</span><span class="newbest" id="rBest" hidden>NEW RECORD!</span></div><b id="rScore" class="num3d">0</b><div class="res-multiplier"><span class="lv-mul" id="rLvMul" hidden></span></div></div>
       <div class="res-stage" id="rStage"></div>
@@ -197,7 +197,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
     </div>
     <footer class="res-actions">
       <button class="fat side wide chal-b" id="rChal" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4m0 1c5-5 9 5 14 0v10c-5 5-9-5-14 0"/></svg>用這個分數發起挑戰</button>
-      <div class="row2"><button class="fat side" id="homeB" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10"/></svg>回首頁</button><button class="fat go" id="againB" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M20 12a8 8 0 1 0-2 6"/></svg>再玩一次</button></div>
+      <div class="row2"><button class="fat side" id="homeB" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10"/></svg>回首頁</button><button class="fat go" id="againB" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M20 12a8 8 0 1 0-2 6"/></svg><span id="againT">再玩一次</span></button></div>
     </footer>
   </div></div>
 
@@ -247,7 +247,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
 <script src="../assets/game-gold.js?v=1"></script>
 <script src="net.js?v=1"></script>
 <script src="../assets/player-gate.js?v=2"></script>
-<script type="module" src="main.js?v=49"></script>
+<script type="module" src="main.js?v=50"></script>
 <script src="../assets/play-log.js?v=1" data-game="heads"></script>
 </body>
 </html>

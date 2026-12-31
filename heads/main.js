@@ -7,7 +7,7 @@ import { Game } from './game.js?v=25';
 import { bit } from './acts.js?v=2';
 import { monsterUrl, monstersReady, tinted } from './monsters.js?v=5';
 import { ready, newcomers, facesFor, faceUrl, heroImage } from './chars.js?v=6';
-import { play, setAudio, unlock, music, pauseMusic } from './audio.js?v=6';
+import { play, setAudio, unlock, music, pauseMusic } from './audio.js?v=7';
 
 const $ = id => document.getElementById(id);
 const fmt = n => Math.round(n).toLocaleString('en-US');
@@ -460,6 +460,8 @@ $('stageGo').addEventListener('click', () => {
 
 // ---- 開局道具 ----
 function paintItems() {
+  const st = mode === 'stage' ? monsterFor(pick.stage, pick.diff) : null;
+  $('itemsStage').hidden = !st; if (st) $('itemsStage').textContent = `第 ${st.id} 關 ${st.name}・${st.diffName}`;
   $('itemsList').innerHTML = ITEMS.map(it => {
     const on = save.items.includes(it.id), cant = !on && (save.items.length >= 3 || save.coins < it.price + cost());
     return `<button class="item${on ? ' on' : ''}" data-id="${it.id}" type="button"${cant ? ' disabled' : ''}><span class="ico">${{ time: '+5', score: '%', bubble: '泡', four: '4' }[it.id]}</span><span><b>${it.name}</b><small>${it.desc}</small></span><span class="price"><i class="coin-ico"></i>${fmt(it.price)}</span></button>`;
@@ -647,7 +649,7 @@ const FRONT = { Machi: .72, Amber: .9, Anna: .64, Leona: .72, Noise: 1, 廖秦�
 let cutArt = null;
 /** 結算與 FEVER 的零件圖：開局時先載好，出現時才不會閃一下 */
 let uiArt = null;
-function warmUi() { uiArt ||= ['t-win', 't-off', 't-time', 'coin', 'new', 'fv-banner', 'fv-frame'].map(n => { const im = new Image(); im.src = `ui/${n}.webp?v=4`; return im; }); }
+function warmUi() { uiArt ||= ['t-win', 't-off', 't-lose', 'cloud', 'drop', 'coin', 'new', 'fv-banner', 'fv-frame'].map(n => { const im = new Image(); im.src = `ui/${n}.webp?v=4`; return im; }); }
 function warmCut(id) { if (cutArt?.id === id) return; const im = new Image(), q = cutArt = { id, im, ok: false }; im.src = `fx/cut/${encodeURIComponent(id)}.webp?v=1`; im.decode().then(() => { q.ok = true; }, () => {}); }
 function playCut(id) {
   const q = cutArt?.id === id && cutArt.ok ? cutArt.im : null; $('cutin').classList.toggle('vfx', Boolean(q)); if (!q) return;
@@ -680,8 +682,11 @@ $('resumeB').addEventListener('click', () => togglePause(false));
 $('quitB').addEventListener('click', () => { game?.destroy(); game = null; $('pauseM').hidden = true; backHome(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && game && game.phase === 'play') togglePause(true); else if (document.hidden) pauseMusic(true); else if (!game?.paused) pauseMusic(false); });
 
+/** 打贏這關之後的下一關：同難度往後一關；還沒解鎖或打到底，就用第一個還沒過的關卡 */
+const stageAfter = (id, diff) => stageOpen(save, id + 1, diff) ? { stage: id + 1, diff } : nextStage(save);
 function end(r) {
-  music('result');
+  const lost = Boolean(r.stage && !r.stage.win);
+  music(lost ? null : 'result'); if (lost) play('lose');
   const dg = duoGame;
   // 局末總分 × 主角等級倍數（經驗值照原始分數算，免得等級越高升級越快）
   const lvNow = save.owned[save.main]?.lv || 1, lvMul = levelMult(lvNow), rawScore = r.score;
@@ -699,7 +704,11 @@ function end(r) {
   const st = r.stage, coop = dg?.kind === 'coop';
   // 雙打：這關自己有解鎖才記進度與首次獎勵（被隊友帶著打沒開的關卡不算）
   const won = st?.win && (!coop || stageOpen(save, st.id, st.diff)) ? winStage(save, st.id, st.diff) : null;
-  if (won?.first) { const nx = nextStage(save); pick = nx; savePick(); }
+  if (won) { pick = stageAfter(st.id, st.diff); savePick(); }
+  // 主按鈕：贏了往下一關、輸了再挑戰；雙打的關卡由房主選，隊友照舊顯示「再玩一次」
+  const onward = won && (!dg || duo?.role === 'host') && !(pick.stage === st.id && pick.diff === st.diff);
+  $('againT').textContent = onward ? '下一關' : lost && !dg ? '再挑戰一次' : '再玩一次';
+  $('againB').querySelector('path').setAttribute('d', onward ? 'M5 12h13M12 5l7 7-7 7' : 'M20 7v5h-5M20 12a8 8 0 1 0-2 6');
   // 經典與闖關各記各的最高分與本週最高分
   if (save.week !== weekKey()) { save.week = weekKey(); save.weekBest = 0; save.sweekBest = 0; }
   const bk = st ? 'sbest' : 'best', wkk = st ? 'sweekBest' : 'weekBest';
@@ -728,10 +737,10 @@ function end(r) {
   ];
   $('rList').innerHTML = [['最長連線', r.longest], ['最高連擊', r.maxCombo], ['技能', r.skills], ['Fever', r.fevers]].map(([a, b], i) => `<li><svg viewBox="0 0 24 24" aria-hidden="true">${statIcons[i]}</svg><b>${b}</b><span>${a}</span></li>`).join('');
   $('rCoin').textContent = '0';
-  const sheet = $('resultM').firstElementChild; sheet.classList.remove('best', 'show'); void sheet.offsetWidth;
+  const sheet = $('resultM').firstElementChild; sheet.classList.remove('best', 'show'); sheet.classList.toggle('lost', lost); void sheet.offsetWidth;
   $('rBest').hidden = true; $('resultM').hidden = false; sheet.classList.add('show');
   $('resultM').querySelector('.res-content').scrollTop = 0;
-  { const t = $('rTitle'), txt = t.textContent, n = { '打倒了！': 'win', '下班囉！': 'off', '時間到！': 'time' }[txt]; if (n) t.innerHTML = `<img src="ui/t-${n}.webp?v=4" alt="${txt}">`; }   // 標題是生好的圖
+  { const t = $('rTitle'), txt = t.textContent, n = { '打倒了！': 'win', '下班囉！': 'off', '闖關失敗': 'lose' }[txt]; if (n) t.innerHTML = `<img src="ui/t-${n}.webp?v=4" alt="${txt}">`; }   // 標題是生好的圖
   // 結算演出：分數跑表（滴滴聲）→ 新紀錄印章 → 遊戲幣跑表
   $('rLvMul').hidden = true;
   countUp($('rScore'), rawScore, 1300, true, () => {
@@ -740,21 +749,22 @@ function end(r) {
     $('rLvMul').hidden = false; $('rLvMul').classList.remove('land'); void $('rLvMul').offsetWidth; $('rLvMul').classList.add('land'); play(lvMul > 1 ? 'magic' : 'tap');
     countUp($('rScore'), r.score, lvMul > 1 ? 900 : 1, lvMul > 1, () => {
     const sc = $('rScore'); sc.classList.remove('land'); void sc.offsetWidth; sc.classList.add('land');
-    if (best) { $('rBest').hidden = false; sheet.classList.add('best'); }
+    if (best) { $('rBest').hidden = false; sheet.classList.toggle('best', !lost); }
     countUp($('rCoin'), gold, 700, true, () => { const c = $('rCoinBox'); c.classList.remove('land'); void c.offsetWidth; c.classList.add('land'); play('go'); });
     }, rawScore);
   });
   setTimeout(() => { $('rExp').style.width = o.lv >= LEVEL_MAX ? '100%' : `${o.exp / expNeed(o.lv) * 100}%`; }, 300);
-  if (best) play('gacha');
+  if (best && !lost) play('gacha');
 }
 function paintStageResult(st, won) {
   const box = $('rStage');
   if (!st) { box.hidden = true; $('rTitle').textContent = '下班囉！'; return; }
   const m = monsterFor(st.id, st.diff); box.hidden = false;
   box.className = `res-stage ${st.win ? 'win' : 'lose'}`;
-  $('rTitle').textContent = st.win ? '打倒了！' : '時間到！';
+  $('rTitle').textContent = st.win ? '打倒了！' : '闖關失敗';
   box.innerHTML = `<img src="${monsterUrl(m)}" alt=""${hueStyle(m)}><div><b>第 ${m.id} 關 ${m.name}<span class="mon-diff ${m.diff}">${m.diffName}</span></b>
-    <small>${st.win ? (st.left ? `剩 ${st.left} 秒擊倒・時間獎勵 +${fmt(st.bonus)}` : '最後關頭逆轉擊倒！') : `怪物還剩 ${Math.max(1, Math.round(st.hpLeft * 100))}% 血量，再試一次！`}</small>
+    ${st.win ? '' : `<span class="mon-left"><i style="width:${Math.max(3, Math.min(100, st.hpLeft * 100))}%"></i></span>`}
+    <small>${st.win ? (st.left ? `剩 ${st.left} 秒擊倒・時間獎勵 +${fmt(st.bonus)}` : '最後關頭逆轉擊倒！') : `時間到，怪物還剩 ${Math.max(1, Math.round(st.hpLeft * 100))}% 血量`}</small>
     ${won?.first ? `<span class="first">首次通過 <i class="coin-ico"></i>+${fmt(won.coin)}</span>` : ''}</div>`;
 }
 function countUp(el, to, dur = 900, ticks = false, done, from = 0) {
@@ -770,7 +780,8 @@ $('againB').addEventListener('click', () => {
   if (duoGame) { $('resultM').hidden = true; game?.destroy(); game = null; music(null); duoGame = null; backHome(); openDuo(); return; }
   $('resultM').hidden = true; game?.destroy(); game = null; music(null);
   save.items = lastItems.filter(id => true); while (cost() > save.coins) save.items.pop(); persist(); paintItems();
-  $('play').hidden = true; $('home').hidden = false; paintHome(); openPlay();
+  $('play').hidden = true; $('home').hidden = false; paintHome();
+  if (mode === 'stage' && stageOpen(save, pick.stage, pick.diff)) { chap = chapterOf(pick.stage); open('itemsM'); } else openPlay();   // 關卡已經決定好，不用再繞回選關清單
 });
 const embedded = query.has('embed') && parent !== window;
 $('exitB').addEventListener('click', e => { if (embedded) { e.preventDefault(); parent.postMessage({ type: 'expeditionExit' }, location.origin); return; } if (history.length > 1 && document.referrer && new URL(document.referrer).origin === location.origin) { e.preventDefault(); history.back(); } });

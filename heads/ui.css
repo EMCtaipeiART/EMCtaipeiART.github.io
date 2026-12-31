@@ -306,3 +306,19 @@
 #app #boxM .px-x { top:32px; right:28px; }
 #app :is(#pauseB,#shuffleB) { border:0; color:var(--jw); background:url(ui/k-round.webp?v=5) center/100% 100% no-repeat; box-shadow:0 3px 8px #0b3a2340; }
 @media (max-width:389px) { #app #dailyM .dm-txt b { font-size:13px; letter-spacing:-.03em; white-space:nowrap; } #app #dailyM .dm-claim { min-width:76px; } #app #dailyM .daily-bonus { gap:8px; } #app #dailyM .daily-bonus b { font-size:16px; white-space:nowrap; } #app #dailyM .daily-bonus small { font-size:11.5px; white-space:nowrap; } #app #dailyM .db-chest { width:56px; height:56px; } }
+
+/* ---------- 闖關失敗：珊瑚色邊、主角淋雨、分數轉灰、怪物剩餘血量（贏的畫面不變） ---------- */
+.items-stage { margin:4px 0 2px; text-align:center; font:700 16px/1.3 var(--fun); color:#0c9a45; }
+#resultM .res-rain { display:none; }
+#app #resultM .lost { border-color:#ff7a66; }
+#app #resultM .lost #rMain { filter:grayscale(.45) brightness(.86); animation:ui-hero-sad .7s ease-out both; transform-origin:50% 90%; }
+@keyframes ui-hero-sad { from { transform:translateY(-26px); } 60% { transform:translateY(5px) rotate(-9deg); } to { transform:rotate(-7deg); } }
+#resultM .lost .res-rain { display:block; position:absolute; z-index:1; left:50%; bottom:calc(var(--rh) + var(--rm) * .66); width:calc(var(--rm) * .78); aspect-ratio:300/141; margin-left:calc(var(--rm) * -.28); background:url(ui/cloud.webp?v=6) center/contain no-repeat; animation:ui-cloud 2.6s ease-in-out infinite alternate; }
+@keyframes ui-cloud { from { transform:translateX(-5px); } to { transform:translateX(5px); } }
+#resultM .res-rain i { position:absolute; top:94%; left:22%; width:9%; aspect-ratio:40/56; background:url(ui/drop.webp?v=6) center/contain no-repeat; animation:ui-drop 1.1s ease-in infinite; }
+#resultM .res-rain i:nth-child(2) { left:47%; animation-delay:.4s; } #resultM .res-rain i:nth-child(3) { left:72%; animation-delay:.75s; }
+@keyframes ui-drop { from { transform:none; opacity:0; } 20% { opacity:1; } 75% { opacity:1; } to { transform:translateY(330%); opacity:0; } }
+#app #resultM .lost .res-score { background:linear-gradient(180deg,#93aa9e,#758d81 82%,#5f766a 82.5%); }
+#resultM .lost #rScore { text-shadow:0 3px 0 #43574c; } #resultM .lost :is(.sc-tag,.lv-mul) { color:#f0f6f2; }
+#resultM .mon-left { display:block; width:170px; height:11px; border-radius:99px; background:#f3dcd7; overflow:hidden; } #resultM .mon-left i { display:block; height:100%; border-radius:99px; background:linear-gradient(#ff8a78,#ef4f3e); }
+#resultM .lost .res-stage small { color:#b04a3b; font-weight:700; }
