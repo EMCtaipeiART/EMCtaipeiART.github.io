@@ -84,7 +84,7 @@
         if(year.textContent!==String(targetYear))year.textContent=targetYear;
         // 絕對時間重算，避免背景分頁節流與跨年時負數／跳到下一年。
         const left=Math.max(0,Date.UTC(targetYear,0,1)-8*3600000-now),seconds=Math.floor(left/1000);
-        const values=celebrating?['新','年','快','樂']:[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60,left%1000].map((n,i)=>String(n).padStart(i===3?3:2,'0'));
+        const values=celebrating?['新','年','快','樂']:[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60,Math.floor(left%1000/10)].map(n=>String(n).padStart(2,'0')); // 毫秒只取前兩位
         done=celebrating;
         clock.classList.toggle('is-celebrating',celebrating);
         cards.forEach((card,i)=>{
@@ -103,8 +103,8 @@
           }
         });
       }
-      // 毫秒牌約每 0.13 秒翻一張；跨年後或倒數不在畫面上時降為每秒一次，省電。
-      const wait=()=>done||!visible?1000-Date.now()%1000:130;
+      // 毫秒牌約每 0.07 秒翻一張；跨年後或倒數不在畫面上時降為每秒一次，省電。
+      const wait=()=>done||!visible?1000-Date.now()%1000:70;
       function tick(){
         clearTimeout(timer);render(true);
         timer=setTimeout(tick,wait());
