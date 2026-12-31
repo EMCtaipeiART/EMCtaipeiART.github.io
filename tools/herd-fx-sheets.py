@@ -45,5 +45,4 @@ if __name__=='__main__':
     import os; os.makedirs(OUT,exist_ok=True); w=sys.argv[1:]; R=json.load(open('clips.json')) if os.path.exists('clips.json') else {}
     with ProcessPoolExecutor(5) as p: R.update(dict(p.map(one,[x for x in w if x in C])))
     if 'aura' in w: k,v=loop('aura',(.02,.16,.98,.86),160,16,[('#0f6b12','#4fd01e','#e6ff9a'),('#b01204','#ff5a0a','#ffe27a'),('#0538b0','#1592ff','#c4f0ff'),('#b85400','#ffae00','#fff3a0'),('#8a2f04','#ff7f1c','#ffdf9a'),('#4a10b8','#a43dff','#efd0ff')],14); v['foot']=.56; R[k]=v
-    if 'beam' in w: k,v=loop('beam',(.15,0,.85,1),128,16,[('#d06a00','#ffb300','#fffbd8')],16); v['foot']=.885; R[k]=v
     json.dump(R,open('clips.json','w')); print(R)

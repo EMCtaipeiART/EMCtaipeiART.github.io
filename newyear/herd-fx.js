@@ -1,7 +1,7 @@
 // 特效：每一段都是逐格動畫（fx/*.webp，一張圖排好所有格），用 Higgsfield 做好黑底影片後去背。
 // 上半是畫面特效：每段自己一張小畫布疊在羊的後面或前面，放完就拿掉，不玩的時候不耗電。
 // 下半是地圖上的光（under、over、pillar、hint、rush），由 herd.js 每格呼叫，只貼一小塊圖。
-import * as SFX from './herd-sfx.js?v=44';
+import * as SFX from './herd-sfx.js?v=45';
 const safe = f => (...a) => { try { return f(...a); } catch (e) { console.warn('特效', e); } }, STILL = matchMedia('(prefers-reduced-motion:reduce)').matches, V = new URL(import.meta.url).searchParams.get('v') || '';
 /** n 格數、cols 一排幾格、hit 爆開的那一格（登場的瞬間對準它）、fps 播放速度 */
 const CLIP = {
@@ -18,7 +18,6 @@ const CLIP = {
   rise: { n: 30, cols: 6, w: 270, h: 480, hit: 7, fps: 20 },
   bloom: { n: 36, cols: 6, w: 320, h: 320, hit: 7, fps: 20 },
   aura: { n: 16, cols: 16, w: 160, h: 117, fps: 14, small: 1, foot: 0.56 },
-  beam: { n: 16, cols: 16, w: 128, h: 325, fps: 16, small: 1, foot: 0.885 },
   legend: { n: 42, cols: 6, w: 324, h: 576, hit: 14, fps: 21 },
 };
 export const TINT = ['#a8e86a', '#6cc6ff', '#c98cff', '#ffd05a'];
@@ -74,9 +73,5 @@ const beat = (n, t, seed = 0) => STILL ? 0 : Math.floor(t * CLIP[n].fps + seed *
 /** 腳下的光環：後半圈先畫（under），前半圈蓋在羊的腳前面（over），看起來才是繞著羊 */
 export const under = (c, x, y, tier, type, t, seed) => { if (tier > 1) cell(c, 'aura', tier > 2 ? HUE[type] : RARE, beat('aura', t, seed), x, y, tier > 2 ? 92 : 74, tier > 2 ? 1 : .5, 0, CLIP.aura.foot); };
 export const over = (c, x, y, tier, type, t, seed) => { if (tier > 1) cell(c, 'aura', tier > 2 ? HUE[type] : RARE, beat('aura', t, seed), x, y, tier > 2 ? 92 : 74, tier > 2 ? 1 : .5, CLIP.aura.foot, 1); };
-/** 傳說毛球的光柱，遠遠就看得到 */
-export const pillar = (c, x, y, t) => { cell(c, 'aura', 3, beat('aura', t), x, y, 100, 1); cell(c, 'beam', 0, beat('beam', t), x, y, 120, .95); };
-/** 稀有毛球底下的紫色光環 */
-export const hint = (c, x, y, tier, t) => { if (tier === 2) cell(c, 'aura', RARE, beat('aura', t), x, y, 86, .9); };
 /** 加速鈴響著時腳下的金色光環 */
 export const rush = (c, x, y, t, front) => cell(c, 'aura', 3, beat('aura', t * 1.6), x, y, 96, .9, front ? CLIP.aura.foot : 0, front ? 1 : CLIP.aura.foot);

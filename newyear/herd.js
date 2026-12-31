@@ -1,17 +1,17 @@
 // 走春牧羊：手指帶路、羊群跟隨、走過開花、撿毛球。地圖在 herd-map.js、玩法規則在 herd-rules.js、存檔在 herd-save.js、介面在 herd-ui.js；這裡負責畫和走路。
-import * as M from './herd-map.js?v=44';
-import * as R from './herd-rules.js?v=44';
-import { dress, parts, TOP } from './herd-wear.js?v=44';
-import { isle, st, openHerd, at as here, walk, act, sow as sowAt, water, grand, tended, field, tilled, tick, lands, away, strolled, ride } from './herd-save.js?v=44';
-import * as FOOT from './herd-walk.js?v=44';
-import * as SFX from './herd-sfx.js?v=44';
-import * as FX from './herd-fx.js?v=44';
-import * as UI from './herd-ui.js?v=44';
-import * as F from './herd-folk.js?v=44';
-import * as SKY from './herd-sky.js?v=44';
-import { lampsIn, night } from './herd-night.js?v=44';
-import { liveAtlas, openAtlas } from './herd-atlas.js?v=44';
-import { bake, CH, TILE } from './herd-ground.js?v=44';
+import * as M from './herd-map.js?v=45';
+import * as R from './herd-rules.js?v=45';
+import { dress, parts, TOP } from './herd-wear.js?v=45';
+import { isle, st, openHerd, at as here, walk, act, sow as sowAt, water, grand, tended, field, tilled, tick, lands, away, strolled, ride } from './herd-save.js?v=45';
+import * as FOOT from './herd-walk.js?v=45';
+import * as SFX from './herd-sfx.js?v=45';
+import * as FX from './herd-fx.js?v=45';
+import * as UI from './herd-ui.js?v=45';
+import * as F from './herd-folk.js?v=45';
+import * as SKY from './herd-sky.js?v=45';
+import { lampsIn, night } from './herd-night.js?v=45';
+import { liveAtlas, openAtlas } from './herd-atlas.js?v=45';
+import { bake, CH, TILE } from './herd-ground.js?v=45';
 import { now } from './cloud.js?v=20';
 import { play, unlock, isOn, toggle } from './sound.js?v=19';
 import { scene, refresh, state as bgm } from './music.js?v=21';
@@ -31,7 +31,7 @@ const canvas = (w, h) => { const e = document.createElement('canvas'); e.width =
 const tiles = new Map(), spare = []; let baker = null, texs = null, job = null, need = [];
 function readTex() { const o = {}; for (const g of M.GROUND) { const n = Math.round(TILE[g] * PX / CH), e = canvas(n, n), q = e.getContext('2d', { willReadFrequently: true }); q.imageSmoothingQuality = 'high'; q.drawImage(ART['g-' + g], 0, 0, n, n); o[g] = { n, d: q.getImageData(0, 0, n, n).data }; e.width = e.height = 0; } return o; }
 function openGround() {
-  texs = readTex(); try { baker = new Worker(new URL('./herd-ground.js?v=44', import.meta.url), { type: 'module' }); baker.onmessage = e => { const k = job?.k; job = null; if (!e.data.d) { setTimeout(next, 3000); return; } if (e.data.k === k) keep(k, new Uint8ClampedArray(e.data.d)); next(); }; baker.onerror = () => { baker = null; job = null; }; baker.postMessage({ tex: texs }); } catch (e) { baker = null; }   // 開不了背景執行緒就在這裡算
+  texs = readTex(); try { baker = new Worker(new URL('./herd-ground.js?v=45', import.meta.url), { type: 'module' }); baker.onmessage = e => { const k = job?.k; job = null; if (!e.data.d) { setTimeout(next, 3000); return; } if (e.data.k === k) keep(k, new Uint8ClampedArray(e.data.d)); next(); }; baker.onerror = () => { baker = null; job = null; }; baker.postMessage({ tex: texs }); } catch (e) { baker = null; }   // 開不了背景執行緒就在這裡算
 }
 function keep(k, d) { const e = spare.pop() || canvas(PX, PX); e.getContext('2d', { alpha: false }).putImageData(new ImageData(d, PX, PX), 0, 0); e.born = performance.now(); tiles.set(k, e); const most = Math.max(16, need.length + 3); for (const o of tiles.keys()) { if (tiles.size <= most) break; if (need.includes(o)) continue; spare.push(tiles.get(o)); tiles.delete(o); } while (spare.length > 3) { const o = spare.pop(); o.width = o.height = 0; } }
 function next() { if (job) return; const k = need.find(q => !tiles.has(q)); if (!k) return; const [i, j] = k.split(',').map(Number); if (!baker) { keep(k, bake(i, j, PX, texs)); return; } job = { k }; baker.postMessage({ i, j, k, px: PX }); }
@@ -121,7 +121,7 @@ let reach = null, reachAt = 0; const SQ = 24, tile = (x, y) => Math.round(y / SQ
 function survey() { reachAt = rim; reach = null; if (rim > 9000) return; const s = new Set(), todo = [[Math.round(M.START.x / SQ), Math.round((M.START.y + 60) / SQ)]]; while (todo.length) { const [i, j] = todo.pop(), k = j * 4096 + i; if (s.has(k) || off(i * SQ, j * SQ)) continue; s.add(k); todo.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]); } reach = s; }
 function handy(b) { if (melt) return true; if (reachAt !== rim) survey(); if (!reach) return true; const o = M.street(b.x, b.y) ? b : M.toRoad(b.x, b.y, 170); if (!o) return false; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) if (reach.has(tile(o.x + i * SQ, o.y + j * SQ))) return true; return false; }
 let loot = [], goal2 = null, crews = [], wool = [], aim = null, flown = [], full = -9;
-const legend = b => R.BREEDS[b.b].tier > 2 || (R.isTimed(b.b) || !!R.BREEDS[b.b].at) && !st.p.seen.includes(b.b), cheer = b => R.BREEDS[b.b].tier > 2 ? '傳說！' : legend(b) ? '新的限定羊！' : '';   // 傳說的、還沒養過的限定羊都有光暈
+const legend = b => R.BREEDS[b.b].tier > 2 || (R.isTimed(b.b) || !!R.BREEDS[b.b].at) && !st.p.seen.includes(b.b), cheer = b => R.BREEDS[b.b].tier > 2 ? '傳說！' : legend(b) ? '新的限定羊！' : '';   // 傳說的、還沒養過的限定羊會優先帶路；地上的毛球不加特效，才看得清楚是哪一種
 function lookWool() { wool = R.balls(me.x - 1500, me.y - 1500, me.x + 1500, me.y + 1500, R.slotAt(now()), st.p.got).filter(b => !inFog(b.x, b.y) && handy(b)); aim = null; let d = 1500; for (const b of wool) { const q = Math.hypot(b.x - me.x, b.y - me.y); if (!legend(b) && !R.roomFor(st.p, b.b)) continue; if (legend(b) ? q < 1500 && !(aim && legend(aim) && q > d) : !(aim && legend(aim)) && q < d) { d = q; aim = b; } }   // 附近有傳說的先帶路
   loot = R.cargos(me.x - 2600, me.y - 2600, me.x + 2600, me.y + 2600, R.slotAt(now()), st.p.took || [], R.haulLv(st.p)).filter(b => !inFog(b.x, b.y) && handy(b) && has('c-' + b.c)); goal2 = null; d = 2600; const f = R.flockOf(st.p), idle = R.tripsOf(st.p).length < R.teamsOf(st.p); let by = null, e = R.NEAR; for (const b of loot) { const q = Math.hypot(b.x - me.x, b.y - me.y); if (q < e) { e = q; by = b; } if (q < d && idle && R.canCarry(f, b.c)) { d = q; goal2 = b; } } UI.near(by); }
 /** 派羊：選中的羊從羊群跑去貨物旁邊，扛起來往辦公室走 */
@@ -214,7 +214,7 @@ function draw() {
   if (dusk && has('n-lamp', 'n-post')) for (const o of lampsIn(X - 200, Y - 60, X + W + 200, Y + H + 330, crowded)) { if (inFog(o.x, o.y)) continue; const x = o.x - X, y = o.y - Y, im = ART[o.k ? 'n-post' : 'n-lamp'], h = o.k ? 84 : 158, w = h * im.width / im.height; put(o.y, () => { sh(x, y - 2, 40, 14); c.drawImage(mini(o.k ? 'n-post' : 'n-lamp', im, w), x - w / 2, y - h + 4, w, h); }); if (o.k) { shine(x, y - 20, 125, .75); shine(x, y - 64, 60, .6, 58); } else { shine(x, y - 14, 185, .8); for (const s of [-1, 1]) shine(x + s * w * .31, y - h * .7, 56, .45, 56); } }
   const mat = k * dpr, gale = SKY.wind(), rainy = SKY.wet() && has('umbrella'); quota = 3; for (let j = Math.floor((Y - 20) / FL); j <= (Y + H + 50) / FL; j++) for (let i = Math.floor((X - 30) / FL); i <= (X + W + 30) / FL; i++) { const b = bedsAt(i, j); if (!b?.l.length) continue; const o = sheaf(b, i * 9999 + j); if (o) for (const r of o.rows) list.push([o.y + (r + .5) * ROW, null, o, r]); else for (const f of b.l) list.push([f.y, null, f]); }
   const strip = (o, r) => { c.setTransform(mat, 0, Math.sin(t * 1.6 * Math.sqrt(gale) + o.a + r * 1.3) * .05 * gale * mat, mat, (o.x - X) * mat, (o.y + (r + 1) * ROW - Y) * mat); c.drawImage(o.e, 0, r * SH * o.z, SW * o.z, SH * o.z, -22, 2 - SH, SW, SH); }, flower = f => { const a = t - f.t; if (a < 0) return; const full = a > 1.5, id = 'f' + (full ? f.k : a > .8 ? 11 : 10), im = ART[id], p = full ? 1 + (a < 1.85 ? (1.85 - a) * Math.sin((a - 1.5) * 16) : 0) : .5 + Math.min(1, a / .5) * .25, z = f.z * p * 1.12, h = z * im.height / im.width; c.setTransform(mat, 0, Math.sin(t * 1.6 + f.a) * .05 * mat, mat, (f.x - X) * mat, (f.y - Y) * mat); c.drawImage(mini(id, im, 38), -z / 2, -h, z, h); }, plain = () => c.setTransform(mat, 0, 0, mat, 0, 0);
-  for (const b of wool) if (woolArt(b.b) && b.x > X - 40 && b.x < X + W + 40 && b.y > Y - 20 && b.y < Y + H + 70) put(b.y, () => { const x = b.x - X, y = b.y - Y, u = Math.sin(t * 2.6 + b.x) * 4, im = ART['w-' + b.b], z = 50, q = (t * .7 + Math.abs(b.x)) % 1; shine(x, y - 26, legend(b) ? 130 : 74, .8, legend(b) ? 90 : 0); if (legend(b)) { FX.pillar(c, x, y, t); } else FX.hint(c, x, y - 26, R.BREEDS[b.b].tier, t); c.save(); c.globalAlpha = (1 - q) * .8; c.strokeStyle = '#fff6c4'; c.lineWidth = 3; c.beginPath(); c.ellipse(x, y - 4, 20 + q * 26, 9 + q * 12, 0, 0, TAU); c.stroke(); c.restore(); sh(x, y - 2, 44, 17); c.drawImage(mini('w-' + b.b, im, 54), x - z / 2, y - z * im.height / im.width - 6 + u, z, z * im.height / im.width); });
+  for (const b of wool) if (woolArt(b.b) && b.x > X - 40 && b.x < X + W + 40 && b.y > Y - 20 && b.y < Y + H + 70) put(b.y + 70, () => { const x = b.x - X, y = b.y - Y, u = Math.sin(t * 2.6 + b.x) * 4, im = ART['w-' + b.b], z = 50; shine(x, y - 26, 74, .8); sh(x, y - 2, 44, 17); c.drawImage(mini('w-' + b.b, im, 54), x - z / 2, y - z * im.height / im.width - 6 + u, z, z * im.height / im.width); });
   for (const b of loot) if (b.x > X - 70 && b.x < X + W + 70 && b.y > Y - 20 && b.y < Y + H + 110) put(b.y, () => { const x = b.x - X, y = b.y - Y, im = ART['c-' + b.c], z = b.c === 'red' ? 66 : 88, h = z * im.height / im.width, q = (t * .5 + Math.abs(b.x)) % 1, u = (shine(x, y - 36, 100, .8), 1) + Math.sin(t * 2.2 + b.x) * .018; c.save(); c.strokeStyle = '#ffd34d'; c.lineWidth = 4; c.globalAlpha = (1 - q) * .9; c.beginPath(); c.ellipse(x, y - 6, 40 + q * 34, 17 + q * 15, 0, 0, TAU); c.stroke(); c.restore(); sh(x, y - 4, z * 1.15, z * .4); c.drawImage(mini('c-' + b.c, im, 92), x - z / 2 / u, y - h * u, z / u, h * u); tag(`送 ${R.givesOf(R.CARGO[b.c]).map(q => q[2]).slice(0, 3).join('＋')}`, x, y - h - 39, undefined, true); tag(`要 ${R.CARGO[b.c].need} 份力氣`, x, y - h - 12); });
   for (const q of crews) { const a = t - q.t, up = Math.min(1, Math.max(0, (a - .9) / .4)), im = ART['c-' + q.c], z = q.c === 'red' ? 66 : 88, h = z * im.height / im.width, n = q.l.length, cols = Math.min(4, Math.ceil(Math.sqrt(n * 1.6))), rows = Math.ceil(n / cols), fade = 1 - q.gone; if (q.x < X - 200 || q.x > X + W + 200 || q.y < Y - 200 || q.y > Y + H + 200) continue;
     q.l.forEach((s, i) => { const r = i / cols | 0, m = Math.min(cols, n - r * cols), tx = q.x + (i % cols - (m - 1) / 2) * 34 + (r % 2) * 9, ty = q.y + (r - (rows - 1) / 2) * 20 + 8, e = Math.min(1, a / .9), g = e * e * (3 - 2 * e); s.px = s.x + (tx - s.x) * g; s.py = s.y + (ty - s.y) * g; const run = a < .9 || a > 1.3, dir = a < .9 ? (tx > s.x ? 1 : -1) : q.dir || 1; if (sheepArt(s.b)) put(s.py, () => { const v = coat(s.b, 's', st.p.wear), w = 54 * s.z, sx = s.px - X, sy = s.py - Y, k = run ? Math.abs(Math.sin(t * 13 + i * 1.7)) : 0; c.save(); c.globalAlpha = fade; sh(sx, sy - 2, w * .9, w * .3); c.translate(sx, sy - k * 7); c.scale(dir, 1); c.drawImage(v.e, -w / 2, -w * (v.r + v.up), w, w * (v.r + v.up)); c.restore(); }); });

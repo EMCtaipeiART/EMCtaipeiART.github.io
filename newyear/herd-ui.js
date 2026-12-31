@@ -1,14 +1,14 @@
 // 走春牧羊的介面：花盆、籃子、羊圈、拔羊的演出。
-import * as R from './herd-rules.js?v=44';
-import { NEWS } from './herd-news.js?v=44';
+import * as R from './herd-rules.js?v=45';
+import { NEWS } from './herd-news.js?v=45';
 import { faceImg, GHOST, paint } from './who.js?v=20';
-import { act, greet, isle, post, purse, shop, st } from './herd-save.js?v=44';
-import { portrait, worn } from './herd-wear.js?v=44';
+import { act, greet, isle, post, purse, shop, st } from './herd-save.js?v=45';
+import { portrait, worn } from './herd-wear.js?v=45';
 import { now } from './cloud.js?v=20';
-import * as SFX from './herd-sfx.js?v=44';
-import * as FX from './herd-fx.js?v=44';
-import * as FOOT from './herd-walk.js?v=44';
-import * as SKY from './herd-sky.js?v=44';
+import * as SFX from './herd-sfx.js?v=45';
+import * as FX from './herd-fx.js?v=45';
+import * as FOOT from './herd-walk.js?v=45';
+import * as SKY from './herd-sky.js?v=45';
 import { play, unlock } from './sound.js?v=19';
 const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=12`, m = w => Math.ceil(w / R.METRE).toLocaleString();
 let view = null, wish = 0, whom = '', toss = '', inn = null, pal = null, asked = false, here = null, team = {}, open = '', slot = 0, was = '', hooks = {}, toastT = 0;
@@ -432,7 +432,7 @@ export function rules(ready, then) {
     [ring(['shop', 'c-coin', 'c-bell']), '商城', '點左上角的商城，用遊戲幣買年糕、毛球、加速鈴，還有羊的配件、花盆和祝福明信片。配件整群羊都會戴，同事也看得到。'],
     [ring(['bamboof', 'goldf', 'c-slice']), '遇到同事', `街上看得到同事和他們的羊群，名牌亮綠點的正在散步。走近可以打招呼，每人每天一次：你拿到一顆對方羊群的毛球（每天前 ${R.GREETS} 位），對方收到年糕（每天前 ${R.TREATS} 次）。點人物可以看對方的資訊，點自己也可以；點小地圖的「同事」看大家在哪裡。`],
     [`<img class="snap" src="${art('mrt-d')}" alt="">`, '收集明信片', `走到小巨蛋、捷運站、廟、咖啡店這些景點就能拿明信片，每個景點每天一次（點小地圖的「景點」可以找，打勾的今天拿過了），每天最多 ${R.CARD_DAY} 張，重複的換年糕。一共 ${R.DECK.length} 張，集到 ${R.SETS.map(q => q.n).join('、')} 張都有禮物。點右邊的明信片可以寄給同事，每天 ${R.POSTS} 張，寄出後自己也留著。`],
-    [ring(['lionf', 'snowf', 'seaf']), `收集 ${R.KINDS.length} 種羊`, `羊分${R.TIERS.map(q => q.n).join('、')}四級，外框依序是綠、藍、紫、金紅色，越稀有越難撿、長得越慢，搬貨力氣也越大。圖鑑分四頁：${R.GROUPS.map(g => `${g[1]} ${g[2].length} 種`).join('、')}。地方限定要到那種景點附近找，節氣羊一種只出現大約 15 天，生肖羊每個月一種，錯過的可以從節氣禮盒或同事的羊群拿到。還沒養過的限定羊，毛球會發光。同一種養越多星級越高，能力會變強。一次最多帶 ${R.OUT} 隻出門，點羊圈可以挑要帶誰、看圖鑑。`]];
+    [ring(['lionf', 'snowf', 'seaf']), `收集 ${R.KINDS.length} 種羊`, `羊分${R.TIERS.map(q => q.n).join('、')}四級，外框依序是綠、藍、紫、金紅色，越稀有越難撿、長得越慢，搬貨力氣也越大。圖鑑分四頁：${R.GROUPS.map(g => `${g[1]} ${g[2].length} 種`).join('、')}。地方限定要到那種景點附近找，節氣羊一種只出現大約 15 天，生肖羊每個月一種，錯過的可以從節氣禮盒或同事的羊群拿到。傳說羊和還沒養過的限定羊，毛球在附近時箭頭會先帶你去找。同一種養越多星級越高，能力會變強。一次最多帶 ${R.OUT} 隻出門，點羊圈可以挑要帶誰、看圖鑑。`]];
   e.innerHTML = `<div class="book"><h1>走春牧羊</h1><p class="lead">帶著羊群逛台北，走到哪、花開到哪。</p>${rows.map(r => `<section><span>${r[0]}</span><div><h3>${r[1]}</h3><p>${r[2]}</p></div></section>`).join('')}<h3 class="sub">現在天氣</h3><p class="note">街上和首頁跟著台北現在的天氣變：晴天、多雲、陰天、起霧、下雨、雷雨，發布陸上颱風警報而且台北在警戒範圍時是颱風天。天黑後首頁和音樂換成夜晚，街上點起燈籠路燈。點左上角的天氣可以看說明。資料來源：Open-Meteo、中央氣象署。</p><h3 class="sub">五行屬性</h3><p class="note">每種羊有一個屬性：${Object.entries(R.BEATS).map(([a, b]) => R.TYPES[a] + '剋' + R.TYPES[b]).join('、')}。能力和屬性在羊圈的圖鑑裡看得到。</p><h3 class="sub">搬什麼、送什麼</h3><div class="grid">${Object.entries(R.CARGO).map(([k, g]) => `<div>${card('c-' + k, g.n, `<small>${g.need} 份力氣${g.el ? type(g.el) : ''}<br>送 ${g.get}${g.lv ? `<br>搬貨 Lv.${g.lv}` : ''}</small>`)}</div>`).join('')}</div><p class="note">年糕可以餵花盆，讓小羊少走 ${m(R.FEED)} 公尺。遊戲幣每天最多領 ${R.GOLD_DAY}，要登入才會入帳。</p><p class="note">登入後進度自動存到雲端；沒登入只存在這台裝置。</p></div><button class="go" ${ready ? '' : 'disabled'}>${ready || '載入中…'}</button>`;
   e.classList.add('on'); e.querySelector('.go').onclick = () => { unlock(); play('go'); e.classList.remove('on'); then?.(); };
 }
