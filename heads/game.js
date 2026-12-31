@@ -210,7 +210,8 @@ export class Game {
   }
   mult() { return this.scoreMult * (this.clock < this.until.boost ? this.boostMult : 1); }
   clearLink(chain, n) {
-    this.bumpCombo();
+    this.bumpCombo(); this.popAt = chain.map(h => ({ x: h.x, y: h.y })); if (this.combo) this.sound?.('combo', this.combo);
+    const step = Math.min(.05, .6 / chain.length), mile = this.combo >= 10 && this.combo % 10 === 0;
     const sticker = Math.max(1, ...chain.map(h => h.sticker || 1));
     const pts = clearScore(this.bases(chain), n, this.combo, this.fever > 0, this.mult() * sticker, this.clock < this.until.combo ? this.comboPer : 1);
     this.score += pts; this.longest = Math.max(this.longest, n); this.cleared += n; this.links++; if (n >= 7) this.bigLinks++;
@@ -223,11 +224,12 @@ export class Game {
     this.addFever(n);
     if (this.clock < this.until.coin) this.bonusCoins += n * this.coinMult;
     const end = chain[chain.length - 1];
-    chain.forEach((h, i) => { h.pop = 0; this.kill(h, i * Math.min(.05, .6 / chain.length)); });
+    let cnt = 0; chain.forEach((h, i) => { h.pop = 0; h.seq = cnt += h.big ? 5 : 1; this.kill(h, i * step); });   // seq：爆到這顆時報第幾顆
     // 遊戲字卡：連越長字越誇張
     const card = n >= 20 ? ['無敵啦！', 'max'] : n >= 14 ? ['太神啦！', 'big'] : n >= 10 ? ['超讚！', 'mid'] : n >= 7 ? ['讚！', 'small'] : null;
-    if (card) this.onCard?.(card[0], card[1]);
-    this.text(end.x, end.y - 20, (sticker > 1 ? `×${sticker} ` : '') + pts.toLocaleString('en-US'), n >= 7 ? 1.4 : 1);
+    if (mile) { this.onCard?.(`${this.combo} COMBO!`, 'combo-up'); this.sound?.('comboUp', this.combo); navigator.vibrate?.([20, 30, 40]); this.spark(W - 62, 62, 330, '#ffd23f', { fps: 32 }); this.lamp(W - 62, 62, 300, '#ffd23f', .6); this.streaks(W - 62, 62, 12, '#ffd23f', 420); }
+    else if (card) this.onCard?.(card[0], card[1]);
+    this.later((chain.length - 1) * step + .16, () => { this.cnt = null; this.text(end.x, end.y - 20, (sticker > 1 ? `×${sticker} ` : '') + pts.toLocaleString('en-US'), n >= 7 ? 1.4 : 1); });   // 先一顆顆報數，最後才跳出分數
     const b = bubbleFor(n);
     if (b) this.later(chain.length * .035 + .08, () => { const h = this.add('', end.x, end.y); this.toBubble(h, b); h.pop = 1; this.sound?.('bubble'); });
     // 時鐘泡泡：連 9 顆以上一半機率、每 10 連擊必出（場上最多 2 顆、還能加時間才出）
@@ -236,7 +238,7 @@ export class Game {
       this.later(chain.length * .035 + .22, () => { const h = this.add('', end.x + 20, end.y - 30); this.toBubble(h, 'time'); h.pop = 1; this.sound?.('bubble'); });
     this.sound?.('clear', n);
     // 依序爆到最後一顆才是最大的一下：小連線一道光；7 顆以上盤面先暗再被打亮；10 顆以上再疊一層金光
-    const col = this.colOf(chain[0].t), last = (chain.length - 1) * Math.min(.05, .6 / chain.length);
+    const col = this.colOf(chain[0].t), last = (chain.length - 1) * step + .13;
     this.spark(end.x, end.y, 130 + Math.min(n, 20) * 13, col, { wait: last }); this.lamp(end.x, end.y, 90 + Math.min(n, 20) * 10, col, .5, last);
     if (n >= 7) { this.hitstop = .09; this.dusk = 1;
       this.later(last, () => { this.dusk = 1; this.flash = Math.max(this.flash, .35); this.shake = Math.max(this.shake, n >= 10 ? 12 : 6); this.fx.push({ type: 'ring', x: end.x, y: end.y, r: 160 + n * 8, color: col, t: this.clock, life: .55 }); });
@@ -246,7 +248,7 @@ export class Game {
   clearSet(list, label = '', dmgMult = 1, src = 'skill', o = {}) {   // o：kind 碎片造型、step 依序爆開的間隔、taken 招式途中已經收走的
     list = [...new Set(list)].filter(h => (o.taken || !h.die) && h.kind === 'head');
     if (!list.length) return 0;
-    this.cleanse(list);
+    this.cleanse(list); this.popAt = list.map(h => ({ x: h.x, y: h.y }));
     const pts = Math.round(clearScore(this.bases(list), 3, this.combo, this.fever > 0, this.mult()) * 1.2);
     this.score += pts; this.addFever(list.length); this.cleared += list.length;
     if (this.clock < this.until.coin) this.bonusCoins += list.length * this.coinMult;
@@ -637,18 +639,22 @@ export class Game {
     }
   }
   /** 能量碎片：拖著尾巴往外射，尖端白、尾巴是角色顏色 */
-  streaks(x, y, n, color, v) { for (let i = 0; i < n; i++) { const a = (i + Math.random() * .8) / n * 6.28, s = v * (.5 + Math.random() * .7); this.fx.push({ type: 'streak', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 3 + Math.random() * 3, color, t: this.clock, life: .34 + Math.random() * .14 }); } }
+  streaks(x, y, n, color, v, wait = 0) { for (let i = 0; i < n; i++) { const a = (i + Math.random() * .8) / n * 6.28, s = v * (.5 + Math.random() * .7); this.fx.push({ type: 'streak', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 3 + Math.random() * 3, color, t: this.clock + wait, life: .34 + Math.random() * .14 }); } }
   burst(h) {
     const color = h.kind === 'bubble' ? '#bfe9ff' : this.colOf(h.t);
+    // 大頭：先被壓扁、彈起來、鼓成一顆再爆開（ghost 的動作），光在爆開那一刻才亮；招式消掉的直接爆
+    const quick = Boolean(h.bk) || h.kind !== 'head', w = quick ? 0 : .15;
+    if (h.seq) { this.cnt = { n: h.seq, x: h.x, y: h.y, t: this.clock }; this.sound?.('popn', h.seq); }
+    for (const o of this.heads) if (!o.die && Math.abs(o.x - h.x) < 90 && Math.hypot(o.x - h.x, o.y - h.y) < (o.r + h.r) * 1.35) o.jig = this.clock + w;   // 旁邊的頭被震得抖一下
     if (h.bk) this.puffAt(h.x, h.y, h.bk, 5);   // 招式消掉的：噴該角色專屬的碎片
-    else this.streaks(h.x, h.y, 5, color, 300);
-    this.spark(h.x, h.y, h.r * 4.2, color, { fps: 58 }); this.lamp(h.x, h.y, h.r * 2, color, .2);
-    if (h.big) { this.spark(h.x, h.y, 330, '#ffd23f', { wait: .04, fps: 34 }); this.lamp(h.x, h.y, 260, '#ffd23f', .6); this.streaks(h.x, h.y, 10, '#ffd23f', 460); this.dusk = Math.max(this.dusk || 0, .8); this.shake = Math.max(this.shake, 7); }
-    this.fx.push({ type: 'ghost', h: { ...h }, t: this.clock, life: .25 });
+    else this.streaks(h.x, h.y, 5, color, 300, w);
+    this.spark(h.x, h.y, h.r * 4.2, color, { fps: 58, wait: w }); this.lamp(h.x, h.y, h.r * 2, color, .2, w);
+    if (h.big) { this.spark(h.x, h.y, 330, '#ffd23f', { wait: w + .04, fps: 34 }); this.lamp(h.x, h.y, 260, '#ffd23f', .6, w); this.streaks(h.x, h.y, 10, '#ffd23f', 460); this.dusk = Math.max(this.dusk || 0, .8); this.shake = Math.max(this.shake, 7); }
+    this.fx.push({ type: 'ghost', h: { ...h }, quick, t: this.clock, life: quick ? .25 : .3 });
   }
   hud() {
     return { score: this.score, time: this.time, total: GAME_SECONDS + (this.items.includes('time') ? 5 : 0) + this.extra, gauge: this.gauge, need: this.need,
-      fever: this.fever, feverMax: this.feverMax || FEVER_SECONDS, feverGauge: this.feverGauge, combo: this.combo, ready: this.skillReady(), act: this.act ? this.act.tip : null, ice: this.clock < this.until.ice,
+      fever: this.fever, feverMax: this.feverMax || FEVER_SECONDS, feverGauge: this.feverGauge, combo: this.combo, comboLeft: this.clock < this.until.combo ? 1 : Math.max(0, Math.min(1, 1 - (this.clock - this.lastClear) / COMBO_GAP)), ready: this.skillReady(), act: this.act ? this.act.tip : null, ice: this.clock < this.until.ice,
       frozen: this.clock < this.until.freeze && this.phase === 'play', coins: this.bonusCoins, canShuffle: this.canShuffle(), danger: this.phase === 'play' && this.time <= 10, phase: this.phase, boost: this.clock < this.until.boost, wild: this.clock < this.until.wild,
       mon: this.mon ? { hp: this.mon.hp, max: this.mon.maxHp, charge: this.mon.t / this.mon.gap, shield: this.clock < this.mon.shield, inv: this.clock < this.mon.inv, rage: this.mon.rage, gray: this.clock < this.until.gray, stun: !this.mon.dead && this.phase === 'play' && (this.clock < this.mon.stun || this.clock < this.until.freeze), dead: this.mon.dead } : null };
   }
@@ -691,12 +697,12 @@ export class Game {
     for (const h of sorted) {
       if (h.gone) continue;
       let s = 1;
-      if (h.die) { const p = Math.max(0, c - h.die + .001); if (c < h.die) s = 1.15; else continue; void p; }
+      if (h.die) { const p = Math.max(0, c - h.die + .001); if (c < h.die) s = 1.1 + Math.sin(c * 46 + h.id) * .05; else continue; void p; }
       const inChain = this.chain.includes(h);
       if (inChain) s *= 1.12 + Math.sin(c * 16 + h.id) * .03;
       if (h.pop) s *= 1 + Math.sin(h.pop * Math.PI) * .25;
       const breathe = 1 + Math.sin(c * 2.2 + h.wob) * .015;
-      const sq = Math.max(-.12, Math.min(.12, h.vy / 3500));
+      const jt = c - (h.jig ?? -9), sq = Math.max(-.12, Math.min(.12, h.vy / 3500)) + (jt > 0 && jt < .5 ? Math.sin(jt * 34) * .13 * Math.exp(-jt * 8) : 0);
       const rx = h.r * s * breathe * (1 + sq * .6), ry = h.r * s * breathe * (1 - sq);
       const same = linking && (h.t === linking || wild);
       g.globalAlpha = lit ? (lit(h) ? 1 : .38) : linking && !inChain && !same ? Math.max(.34, .58 - this.chain.length * .022) : 1;
@@ -743,6 +749,7 @@ export class Game {
     }
     // 特效
     for (const f of this.fx) this.drawFx(g, f, c);
+    if (this.cnt && c - this.cnt.t < .4) { const q = this.cnt, t = c - q.t, z = Math.min(64, 34 + q.n * 1.6) * (1 + .5 * Math.max(0, 1 - t / .09)); g.globalAlpha = Math.min(1, (.4 - t) * 8); this.num(g, String(q.n), Math.max(40, Math.min(W - 40, q.x)), Math.max(40, q.y - 34), z, q.n >= 10 ? '#ffd23f' : '#fff', q.n >= 10 ? '#a02c00' : '#1c5a3a'); g.globalAlpha = 1; }
     for (const s of this.texts) {
       const p = (c - s.t) / 1.1, pop = p < .15 ? .6 + p / .15 * .5 : 1.1 - Math.min(.1, (p - .15));
       g.save(); g.translate(s.x, s.y - p * 40); g.scale(pop * s.size, pop * s.size);
@@ -891,6 +898,12 @@ export class Game {
     if (f.type === 'hit') { const m = f.mon && this.mon && !this.mon.dead ? this.mon : f; g.globalAlpha = p < .4 ? 1 : (1 - p) / .6; drawHit(g, f.color, (c - f.t) * f.fps | 0, m.x, m.y, f.r, f.rot); }
     else if (f.type === 'streak') { const e = 1 - (1 - p) ** 2.4, d = f.life * .55, x = f.x + f.vx * d * e, y = f.y + f.vy * d * e, l = (1 - p) * .16; g.lineCap = 'round'; g.globalAlpha = Math.min(1, (1 - p) * 2); g.strokeStyle = f.color; g.lineWidth = f.r * (1 - p * .6); g.beginPath(); g.moveTo(x - f.vx * l, y - f.vy * l); g.lineTo(x, y); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth *= .5; g.beginPath(); g.moveTo(x - f.vx * l * .4, y - f.vy * l * .4); g.lineTo(x, y); g.stroke(); }
     else if (f.type === 'dot') { const tt = c - f.t; g.globalAlpha = 1 - p; g.fillStyle = f.color; g.beginPath(); g.arc(f.x + f.vx * tt, f.y + f.vy * tt + 300 * tt * tt, f.r * (1 - p * .5), 0, 6.29); g.fill(); }
+    else if (f.type === 'ghost' && !f.quick) {
+      const h = f.h, a = Math.min(1, p / .28), b = Math.max(0, Math.min(1, (p - .28) / .3)), e = Math.max(0, (p - .58) / .42), k = 1 - Math.pow(1 - e, 2);
+      const sx = e ? 1 + k * .55 : b ? 1.3 - b * .45 : 1 + a * .3, sy = e ? 1 + k * .55 : b ? .66 + b * .56 : 1 - a * .34, y = h.y + h.r * .3 * a * (1 - b) - h.r * .55 * Math.sin(b * 1.57);
+      g.globalAlpha = 1 - e * e; this.drawHead(g, { ...h, y, a: (h.a || 0) * (1 - b) }, h.r * sx, h.r * sy);
+      if (e) { const im = this.popRing ||= glow('#ffffff'), r = h.r * (1.1 + k); g.globalAlpha = Math.sin(e * 3.14) * .6; g.drawImage(im, h.x - r, y - r, r * 2, r * 2); }
+    }
     else if (f.type === 'ghost') { const h = f.h, s = 1 + p * .5; g.globalAlpha = 1 - p; if (h.kind === 'bubble') this.drawBubble(g, h, h.r * s, c); else if (h.kind === 'junk') this.drawJunk(g, h, h.r * s); else this.drawHead(g, h, h.r * s, h.r * s); }
     else if (f.type === 'ring') { g.globalAlpha = 1 - p; g.strokeStyle = f.color; g.lineWidth = 10 * (1 - p) + 2; g.beginPath(); g.arc(f.x, f.y, f.r * (.4 + (1 - (1 - p) ** 2.5) * .7), 0, 6.29); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth *= .35; g.stroke(); }
     else if (f.type === 'pop') { const im = this.popRing ||= glow('#ffffff'), r = f.r * (.8 + p * 1.1); g.globalAlpha = (1 - p) * .85; g.drawImage(im, f.x - r, f.y - r, r * 2, r * 2); g.strokeStyle = f.color; g.lineWidth = 7 * (1 - p); g.beginPath(); g.arc(f.x, f.y, r, 0, 6.29); g.stroke(); }

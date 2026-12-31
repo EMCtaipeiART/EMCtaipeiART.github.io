@@ -17,7 +17,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Huninn&display=swap" media="print" onload="this.media='all'">
 <link rel="preload" as="image" href="logo.webp?v=1">
-<link rel="stylesheet" href="style.css?v=25">
+<link rel="stylesheet" href="style.css?v=26">
 </head>
 <body>
 <div id="app">
@@ -66,7 +66,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
     <div class="fever-in" id="feverIn" hidden><div class="fi-rays"></div><div class="fi-band"><b>FEVER<br>TIME!</b><small>分數 ×3・時間暫停 3 秒</small></div></div>
     <div class="hud">
       <div class="dial" id="timer"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" class="track"/><circle cx="50" cy="50" r="42" class="fill" id="timerFill"/></svg><b id="timerN">60</b></div>
-      <div class="score-cap"><span class="sc-tag">SCORE</span><b id="scoreN" class="num3d">0</b><span class="coin-mini" id="coinPill"><i class="coin-ico"></i><b id="coinRun">0</b></span><span class="sc-pops" id="scorePops"></span></div>
+      <div class="score-cap"><span class="sc-tag">SCORE</span><b id="scoreN" class="num3d">0</b><span class="coin-mini" id="runPill"><i class="coin-ico"></i><b id="coinRun">0</b></span><span class="sc-pops" id="scorePops"></span></div>
       <button class="yb round" id="pauseB" type="button" aria-label="暫停"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
     </div>
     <div class="duo-bar" id="duoBar" hidden><img id="duoFace" alt=""><b id="duoName"></b><span id="duoInfo"></span></div>
@@ -79,7 +79,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
       </div>
       <div class="mon-dmg" id="monDmg"></div>
     </div>
-    <div class="board felt" id="board"><i class="bulbs a"></i><i class="bulbs b"></i><canvas id="cv"></canvas><div class="aim-tip" id="aimTip" hidden></div><div class="combo" id="comboN"><b></b><span>COMBO</span></div><div class="card" id="card"><b></b></div></div>
+    <div class="board felt" id="board"><i class="bulbs a"></i><i class="bulbs b"></i><canvas id="cv"></canvas><div class="aim-tip" id="aimTip" hidden></div><div class="combo" id="comboN"><b></b><span>COMBO</span><i><u id="comboBar"></u></i></div><div class="card" id="card"><b></b></div></div>
     <div class="play-foot">
       <button class="skill-btn" id="skillB" type="button" aria-label="放技能">
         <svg viewBox="0 0 100 100" class="ring"><circle cx="50" cy="50" r="44" class="track"/><circle cx="50" cy="50" r="44" class="fill" id="skillRing"/></svg>
@@ -243,7 +243,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
 <script src="../assets/game-gold.js?v=1"></script>
 <script src="net.js?v=1"></script>
 <script src="../assets/player-gate.js?v=2"></script>
-<script type="module" src="main.js?v=40"></script>
+<script type="module" src="main.js?v=41"></script>
 <script src="../assets/play-log.js?v=1" data-game="heads"></script>
 </body>
 </html>

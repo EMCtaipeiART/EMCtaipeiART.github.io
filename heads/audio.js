@@ -28,6 +28,10 @@ export function play(name, n = 0) {
   switch (name) {
     case 'pick': tone(note(n), .09, 'triangle', .14); break;
     case 'clear': tone(note(Math.min(13, n)), .16, 'sine', .16); tone(note(Math.min(13, n)) * 1.5, .18, 'sine', .1, .05); break;
+    case 'popn': tone(330 * 2 ** (Math.min(26, n) / 12), .07, 'sine', .15, 0, 1.7); break;   // 一顆顆爆開，音一路往上
+    case 'combo': { const f = 440 * 2 ** (SCALE[Math.min(SCALE.length - 1, n - 1)] / 12); tone(f, .1, 'triangle', .1); tone(f * 2, .12, 'sine', .06, .04); break; }
+    case 'comboUp': [0, 4, 7, 12, 16].forEach((s, i) => tone(587 * 2 ** (s / 12), .18, 'triangle', .12, i * .05)); break;
+    case 'coin': tone(1568 + n * 60, .05, 'triangle', .06); tone(2093 + n * 60, .12, 'triangle', .06, .045); break;
     case 'pop': tone(320, .18, 'sine', .22, 0, 2.4); break;
     case 'bubble': tone(880, .12, 'sine', .12, 0, 1.6); break;
     case 'skill': [0, 4, 7, 12].forEach((s, i) => tone(523 * 2 ** (s / 12), .2, 'triangle', .14, i * .06)); break;

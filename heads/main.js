@@ -3,11 +3,11 @@ import { CHARS, setGone, isGone, roster, liveOwned, settleMain, compensateGone, 
   goldForScore, expForScore, levelMult, pull, applyPull, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_BONUS, ticketsLeft, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng,
   STAGES, DIFFS, ATTACKS, monsterFor, stageOpen, stageCleared, stageReward, winStage, nextStage, diffOf, CLASSIC,
   CHAPTERS, CHAPTERS_OPEN, STAGE_OPEN, STAGE_TOTAL, chapterOf, TRAITS } from './logic.js?v=3';
-import { Game } from './game.js?v=22';
+import { Game } from './game.js?v=23';
 import { bit } from './acts.js?v=1';
 import { monsterUrl, monstersReady, tinted } from './monsters.js?v=5';
 import { ready, newcomers, facesFor, faceUrl, heroImage } from './chars.js?v=6';
-import { play, setAudio, unlock, music, pauseMusic } from './audio.js?v=4';
+import { play, setAudio, unlock, music, pauseMusic } from './audio.js?v=5';
 
 const $ = id => document.getElementById(id);
 const fmt = n => Math.round(n).toLocaleString('en-US');
@@ -543,12 +543,27 @@ function monEvent(ev) {
 }
 let lastCombo = 0;
 /** 分數與遊戲幣跑表：數字一路滾上去，跳分時跳出「+N」、分數框彈一下、金幣轉一圈 */
-const roll = { score: { el: 'scoreN', box: 'score-cap', shown: 0, to: 0 }, coin: { el: 'coinRun', box: 'coinPill', shown: 0, to: 0 } };
-function rollReset() { for (const k in roll) { roll[k].shown = roll[k].to = 0; $(roll[k].el).textContent = '0'; } $('scorePops').textContent = ''; }
+const roll = { score: { el: 'scoreN', box: 'score-cap', shown: 0, to: 0 }, coin: { el: 'coinRun', box: 'runPill', shown: 0, to: 0 } };
+function rollReset() { for (const k in roll) { roll[k].shown = roll[k].to = 0; $(roll[k].el).textContent = '0'; } $('scorePops').textContent = ''; goldTo = 0; goldGen++; }
+/** 金幣回饋：有賺到就從剛剛消掉的地方飛出金幣（3～8 枚，數字以實際賺到的為準）進錢包，飛到了數字才跳。只動 transform／opacity */
+let goldTo = 0, goldGen = 0, flyI = 0; const flyPool = [], calm = matchMedia('(prefers-reduced-motion:reduce)');
+function goldRun(v) {
+  const d = v - goldTo; if (!d) return; goldTo = v; if (d < 0 || !game) { rollTo('coin', v); return; }
+  const cv = $('cv').getBoundingClientRect(), to = $('runPill').getBoundingClientRect(), k = cv.width / 400, P = game.popAt?.length ? game.popAt : [{ x: 200, y: 300 }], n = Math.min(8, Math.max(3, d)), gen = goldGen;
+  if (!cv.width || calm.matches || !Element.prototype.animate) { rollTo('coin', v); return; }
+  const tx = to.left + 12, ty = to.top + to.height / 2;
+  for (let i = 0; i < n; i++) {
+    const el = flyPool[flyI % 16] ||= Object.assign(document.createElement('i'), { className: 'coin-ico fly-coin' }); flyI++; if (!el.isConnected) $('play').append(el);
+    const p = P[Math.floor(i * P.length / n)], x = cv.left + p.x * k, y = cv.top + p.y * k, a = Math.random() * 6.28, ox = x + Math.cos(a) * 34, oy = y - 26 + Math.sin(a) * 22, at = (X, Y, s) => `translate(${X.toFixed(1)}px,${Y.toFixed(1)}px) scale(${s})`;
+    el.getAnimations().forEach(q => q.cancel());
+    const q = el.animate([{ transform: at(x, y, .2), opacity: 0 }, { transform: at(ox, oy, 1.25), opacity: 1, offset: .28, easing: 'cubic-bezier(.6,0,.9,.6)' }, { transform: at((ox + tx) / 2 + (ox < tx ? -30 : 30), (oy + ty) / 2, 1), opacity: 1, offset: .68 }, { transform: at(tx, ty, .75), opacity: 1 }], { duration: 640, delay: 120 + i * 45, fill: 'none' });
+    q.onfinish = () => { if (gen !== goldGen) return; play('coin', i); rollTo('coin', Math.max(roll.coin.to, i === n - 1 ? v : v - d + Math.round(d * (i + 1) / n))); };
+  }
+}
 function rollTo(k, v) {
   const r = roll[k]; if (v === r.to) return;
   const d = v - r.to; r.to = v;
-  const box = k === 'score' ? $('scoreN').parentNode : $('coinPill'); box.classList.remove('bump'); void box.offsetWidth; box.classList.add('bump');
+  const box = k === 'score' ? $('scoreN').parentNode : $('runPill'); box.classList.remove('bump'); void box.offsetWidth; box.classList.add('bump');
   if (k === 'score' && d > 0) { const p = document.createElement('i'); p.textContent = '+' + fmt(d); if (d >= 3000) p.className = 'big'; $('scorePops').append(p); setTimeout(() => p.remove(), 900); }
   if (!rollTo.on) { rollTo.on = true; requestAnimationFrame(rollStep); }
 }
@@ -563,7 +578,7 @@ function setText(id, v) { v = String(v); if (hudCache[id] !== v) { hudCache[id] 
 function setStyle(id, k, v) { const key = id + '.' + k; if (hudCache[key] !== v) { hudCache[key] = v; $(id).style[k] = v; } }
 function hud(s) {
   if (duoGame && duo && performance.now() - duoGame.sentAt > 500) { duoGame.sentAt = performance.now(); duoFlush(); duo.link.send({ t: 'sc', s: s.score }); }
-  rollTo('score', s.score); rollTo('coin', goldForScore(s.score) + Math.min(300, Math.round(s.coins || 0)));
+  rollTo('score', s.score); goldRun(Math.min(400, Math.round(s.score / 1000)) + Math.min(300, Math.round(s.coins || 0)));   // 局中從 0 累積（算法和結算相同，結算另有保底 50）
   const t = $('timer'); setText('timerN', Math.ceil(s.time)); setStyle('timerFill', 'strokeDashoffset', (263.9 * (1 - Math.min(1, s.time / s.total))).toFixed(1));
   t.classList.toggle('low', s.time <= 10); t.classList.toggle('frozen', s.frozen);
   // Fever 中：條變成倒數（從滿慢慢減少）並顯示剩幾秒；平常是集氣
@@ -577,7 +592,8 @@ function hud(s) {
   const tip = $('aimTip');
   if (s.act) { tip.hidden = false; setText('aimTip', s.act); } else tip.hidden = true;
   const cb = $('comboN');
-  if (s.combo !== lastCombo) { cb.firstChild.textContent = s.combo >= 2 ? s.combo : ''; cb.classList.toggle('on', s.combo >= 2); cb.classList.remove('bump'); void cb.offsetWidth; cb.classList.add('bump'); lastCombo = s.combo; }
+  const live = s.combo >= 1 && s.comboLeft > 0; cb.classList.toggle('on', live); if (live) setStyle('comboBar', 'transform', `scaleX(${s.comboLeft.toFixed(2)})`);
+  if (s.combo !== lastCombo) { if (s.combo) cb.firstChild.textContent = s.combo; cb.dataset.tier = s.combo >= 30 ? 4 : s.combo >= 20 ? 3 : s.combo >= 10 ? 2 : s.combo >= 5 ? 1 : 0; cb.classList.remove('bump'); void cb.offsetWidth; if (s.combo) cb.classList.add('bump'); lastCombo = s.combo; }
   $('shuffleB').disabled = !s.canShuffle;
   if (s.phase === 'play') setText('statusTip', s.boost ? '分數加倍中！' : s.ice ? '凍結中，快連！' : s.wild ? '不同人的頭也能連！' : s.act !== null ? byId[save.main].skill.name : s.frozen ? '時間停止中' : s.ready ? '技能好了，按左下大頭！' : `再消 ${Math.max(0, s.need - s.gauge)} 顆 ${save.main} 就能放技能`);
   else setText('statusTip', s.phase === 'ready' ? '準備開工…' : '下班結算中…');

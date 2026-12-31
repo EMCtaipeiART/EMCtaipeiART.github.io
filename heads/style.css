@@ -874,3 +874,23 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
   .duo-strip{margin-top:8px;padding:5px 12px 5px 6px}.duo-strip .ds-ico{width:34px;height:34px}
   .duo-p{min-height:100px}.duo-p img{width:50px;height:50px}
 }
+/* COMBO：越疊越大、換色，底下一條是剩多少時間會斷（2027-01-01） */
+.combo{right:14px;top:14px;transition:opacity .18s;transform-origin:70% 40%}
+.combo b,.combo[data-tier] b{font-size:calc(46px*var(--cz,1));-webkit-text-stroke:calc(9px*var(--cz,1)) var(--cs,#d63384);paint-order:stroke fill;color:var(--cc,#fff);text-shadow:0 4px 0 #0004;line-height:1}
+.combo span{font-size:calc(15px*var(--cz,1));-webkit-text-stroke:5px #5a2a00;paint-order:stroke fill;text-shadow:none;margin-top:-2px}
+.combo i{display:block;width:74px;height:8px;margin-top:5px;border-radius:9px;background:#0b2a1ccc;border:2px solid #fff;overflow:hidden}
+.combo u{display:block;height:100%;background:var(--cb,#ff7ab6);transform-origin:0 50%}
+.combo[data-tier="1"]{--cz:1.15;--cs:#e0600a;--cb:#ffa63d}
+.combo[data-tier="2"]{--cz:1.32;--cc:#fff3b0;--cs:#d93a00;--cb:#ffd23f}
+.combo[data-tier="3"]{--cz:1.48;--cc:#ffe14d;--cs:#c01030;--cb:#ff5a5a}
+.combo[data-tier="4"]{--cz:1.62;--cc:#fff;--cs:#7a1fd0;--cb:#c78bff}
+.combo.bump{animation:comboHit .42s cubic-bezier(.2,1.5,.4,1)}
+@keyframes comboHit{0%{transform:rotate(8deg) scale(1.75)}45%{transform:rotate(3deg) scale(.88)}100%{transform:rotate(8deg) scale(1)}}
+/* 飛進錢包的金幣 */
+.fly-coin{position:fixed;left:-13px;top:-13px;z-index:14;width:26px;height:26px;opacity:0;pointer-events:none}
+.fly-coin::after{font-size:15px}
+.card.combo-up{left:0;right:0;text-align:center}
+.card.combo-up b{display:block;font-size:min(12.5vw,52px);white-space:nowrap;color:#ffe14d;-webkit-text-stroke:10px #c23a00;paint-order:stroke fill;text-shadow:0 5px 0 #0005}
+.card.combo-up.on{animation:comboUp 1s ease-out both}
+@keyframes comboUp{0%{transform:scale(2);opacity:0}16%{transform:scale(.9);opacity:1}28%,75%{transform:none;opacity:1}100%{transform:translateY(-34px);opacity:0}}
+.card.mid{flex-direction:row;gap:0}   /* .mid 和底部資訊欄撞名，會被排成靠左 */
