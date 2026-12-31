@@ -1,6 +1,6 @@
 // 走春牧羊的進度與花。先在手機上照規則做給玩家看，再把這段時間走的路、做的事、種的花一起送到雲端；雲端回來的才算數。
 // 沒登入就只存在這台裝置，仍看得到大家種的花。
-import * as R from './herd-rules.js?v=64';
+import * as R from './herd-rules.js?v=65';
 import { call, token, now } from './cloud.js?v=20';
 const KEY = 'newyearHerd', copy = o => JSON.parse(JSON.stringify(o)), blank = () => ({ walk: 0, away: 0, real: 0, trek: 0, path: [], acts: [], sown: {}, wet: {}, grand: {}, field: {}, n: 0 });
 export const st = { p: null, online: !!token(), msg: '', gold: null, went: null };   // gold：手上的遊戲幣

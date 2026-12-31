@@ -1,6 +1,6 @@
 // 走春牧羊：離線導航走過的路，照平常走路的規則補種花、澆花、撿毛球。由雲端算（worker/src/newyear-herd.ts），種花的位置和前台共用 verge()。
-import * as M from './herd-map.js?v=64';
-import * as R from './herd-rules.js?v=64';
+import * as M from './herd-map.js?v=65';
+import * as R from './herd-rules.js?v=65';
 /** 走幾單位種一次；離毛球多近算撿到（人物旁邊加上跟著的羊） */
 export const SOW = 13; const GRAB = 110, LOOK = 55, WIDE = 330, TAU = Math.PI * 2;
 /** 走過的路兩旁開花：從路邊往草地裡長，近的先開滿；公園裡種在身邊。put 種成了回 true 就停 */

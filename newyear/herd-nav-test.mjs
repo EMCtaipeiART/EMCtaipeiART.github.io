@@ -1,6 +1,6 @@
 // 走春牧羊導航的檢查：node newyear/herd-nav-test.mjs
 import assert from 'node:assert/strict';
-import * as R from './herd-rules.js'; import * as M from './herd-map.js?v=64'; import * as N from './herd-nav.js'; import CITY from './city/all.js';
+import * as R from './herd-rules.js'; import * as M from './herd-map.js?v=65'; import * as N from './herd-nav.js'; import CITY from './city/all.js';
 const S = { x: M.START.x, y: M.START.y + 60 }, near = N.find(S, N.door(M.SPOTS.find(q => q.n === '小巨蛋').i)); assert(near?.length > 2, '只有起點那塊地圖也找得到路');
 for (const [k, d] of Object.entries(CITY)) M.addTile(k, d);
 let miss = 0, off = 0, all = 0; for (const q of M.SPOTS) { const l = N.find(S, N.door(q.i)); if (!l) { miss++; continue; } let p = [S.x, S.y]; for (const v of l) { const d = Math.hypot(v[0] - p[0], v[1] - p[1]); for (let s = 0; s < d; s += 60) { all++; if (!M.street(p[0] + (v[0] - p[0]) * s / d, p[1] + (v[1] - p[1]) * s / d)) off++; } p = v; } assert(Math.hypot(p[0] - q.x, p[1] - q.y - 50) < R.CARD_NEAR, `${q.n}：到了要拿得到明信片`); }
