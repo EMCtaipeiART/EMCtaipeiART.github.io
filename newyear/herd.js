@@ -1,17 +1,18 @@
 // 走春牧羊：手指帶路、羊群跟隨、走過開花、撿毛球。地圖在 herd-map.js、玩法規則在 herd-rules.js、存檔在 herd-save.js、介面在 herd-ui.js；這裡負責畫和走路。
-import * as M from './herd-map.js?v=45';
-import * as R from './herd-rules.js?v=45';
-import { dress, parts, TOP } from './herd-wear.js?v=45';
-import { isle, st, openHerd, at as here, walk, act, sow as sowAt, water, grand, tended, field, tilled, tick, lands, away, strolled, ride } from './herd-save.js?v=45';
-import * as FOOT from './herd-walk.js?v=45';
-import * as SFX from './herd-sfx.js?v=45';
-import * as FX from './herd-fx.js?v=45';
-import * as UI from './herd-ui.js?v=45';
-import * as F from './herd-folk.js?v=45';
-import * as SKY from './herd-sky.js?v=45';
-import { lampsIn, night } from './herd-night.js?v=45';
-import { liveAtlas, openAtlas } from './herd-atlas.js?v=45';
-import { bake, CH, TILE } from './herd-ground.js?v=45';
+import * as M from './herd-map.js?v=46';
+import * as R from './herd-rules.js?v=46';
+import { dress, parts, TOP } from './herd-wear.js?v=46';
+import { isle, st, openHerd, at as here, walk, act, sow as sowAt, water, grand, tended, field, tilled, tick, lands, away, strolled, ride } from './herd-save.js?v=46';
+import * as FOOT from './herd-walk.js?v=46';
+import * as SFX from './herd-sfx.js?v=46';
+import * as FX from './herd-fx.js?v=46';
+import * as UI from './herd-ui.js?v=46';
+import * as CHAT from './herd-chat.js?v=46';
+import * as F from './herd-folk.js?v=46';
+import * as SKY from './herd-sky.js?v=46';
+import { lampsIn, night } from './herd-night.js?v=46';
+import { liveAtlas, openAtlas } from './herd-atlas.js?v=46';
+import { bake, CH, TILE } from './herd-ground.js?v=46';
 import { now } from './cloud.js?v=20';
 import { play, unlock, isOn, toggle } from './sound.js?v=19';
 import { scene, refresh, state as bgm } from './music.js?v=21';
@@ -31,7 +32,7 @@ const canvas = (w, h) => { const e = document.createElement('canvas'); e.width =
 const tiles = new Map(), spare = []; let baker = null, texs = null, job = null, need = [];
 function readTex() { const o = {}; for (const g of M.GROUND) { const n = Math.round(TILE[g] * PX / CH), e = canvas(n, n), q = e.getContext('2d', { willReadFrequently: true }); q.imageSmoothingQuality = 'high'; q.drawImage(ART['g-' + g], 0, 0, n, n); o[g] = { n, d: q.getImageData(0, 0, n, n).data }; e.width = e.height = 0; } return o; }
 function openGround() {
-  texs = readTex(); try { baker = new Worker(new URL('./herd-ground.js?v=45', import.meta.url), { type: 'module' }); baker.onmessage = e => { const k = job?.k; job = null; if (!e.data.d) { setTimeout(next, 3000); return; } if (e.data.k === k) keep(k, new Uint8ClampedArray(e.data.d)); next(); }; baker.onerror = () => { baker = null; job = null; }; baker.postMessage({ tex: texs }); } catch (e) { baker = null; }   // 開不了背景執行緒就在這裡算
+  texs = readTex(); try { baker = new Worker(new URL('./herd-ground.js?v=46', import.meta.url), { type: 'module' }); baker.onmessage = e => { const k = job?.k; job = null; if (!e.data.d) { setTimeout(next, 3000); return; } if (e.data.k === k) keep(k, new Uint8ClampedArray(e.data.d)); next(); }; baker.onerror = () => { baker = null; job = null; }; baker.postMessage({ tex: texs }); } catch (e) { baker = null; }   // 開不了背景執行緒就在這裡算
 }
 function keep(k, d) { const e = spare.pop() || canvas(PX, PX); e.getContext('2d', { alpha: false }).putImageData(new ImageData(d, PX, PX), 0, 0); e.born = performance.now(); tiles.set(k, e); const most = Math.max(16, need.length + 3); for (const o of tiles.keys()) { if (tiles.size <= most) break; if (need.includes(o)) continue; spare.push(tiles.get(o)); tiles.delete(o); } while (spare.length > 3) { const o = spare.pop(); o.width = o.height = 0; } }
 function next() { if (job) return; const k = need.find(q => !tiles.has(q)); if (!k) return; const [i, j] = k.split(',').map(Number); if (!baker) { keep(k, bake(i, j, PX, texs)); return; } job = { k }; baker.postMessage({ i, j, k, px: PX }); }
@@ -144,7 +145,7 @@ cv.addEventListener('pointerdown', e => { unlock(); UI.shut(); cv.setPointerCapt
 cv.addEventListener('pointermove', e => { if (hold?.id === e.pointerId) { hold.p = spot(e); if (hold.who && Math.hypot(hold.p[0] - hold.p0[0], hold.p[1] - hold.p0[1]) > 14) hold.who = null; } else if (!hold && e.pointerType === 'mouse') cv.style.cursor = whoAt(spot(e)) ? 'pointer' : ''; });
 const up = e => { if (hold?.id !== e.pointerId) return; if (e.type === 'pointerup' && hold.who && t - hold.t < .6) { play('tap'); UI.who(hold.who); } else if (e.type === 'pointerup' && t - hold.t < .3) { const o = home0(cam.x + hold.p[0] - W / 2, cam.y + hold.p[1] - eyeY(), 900); goal = o ? M.route(me.x, me.y, o.x, o.y) : null; if (!goal?.length) goal = null; } hold = null; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 // 看按鍵的位置（code）而不是打出來的字：注音輸入法、大寫鎖定、按著 Shift 時 WASD 一樣能走，放開也一定對得上
-const DIR = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] }, paused = () => ['big', 'rules', 'home'].some(i => $(i).classList.contains('on')), let_go = () => { keys.clear(); hold = null; goal = null; };
+const DIR = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] }, paused = () => ['big', 'rules', 'home', 'chat'].some(i => $(i).classList.contains('on')), let_go = () => { keys.clear(); hold = null; goal = null; };
 addEventListener('keydown', e => { if (!DIR[e.code] || e.metaKey || e.ctrlKey || e.altKey || paused() || UI.riding() || document.querySelector('dialog[open]')) return; e.preventDefault(); if (!keys.size) UI.shut(); goal = null; keys.add(e.code); });
 addEventListener('keyup', e => { if (e.key === 'Meta') keys.clear(); else keys.delete(e.code); }); for (const n of ['blur', 'contextmenu']) addEventListener(n, let_go); document.addEventListener('visibilitychange', let_go);
 const near = (x, y) => { const S = M.CELL * 6, i = Math.floor(x / S), j = Math.floor(y / S), out = []; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) for (const p of grove(i + a, j + b)) if (Math.abs(p.x - x) < 90 && Math.abs(p.y - y) < 90) out.push(p); return out; };
@@ -262,7 +263,7 @@ addEventListener('herdsound', () => { unlock(); document.body.classList.toggle('
 UI.home(); addEventListener('herdhome', let_go); addEventListener('herdsky', tune); SKY.look();
 try {
   await Promise.all(files.map(async f => { ART[f] = await image(`./art/herd/${f}.webp?v=12`); })); size(); const ok = await openHerd(me); if (!ok) { $('zone').textContent = '連不上雲端'; UI.say('連不上雲端，請稍後重新整理', 1e7); throw new Error('offline'); }
-  await M.load(st.p.x - 3000, st.p.y - 3000, st.p.x + 3000, st.p.y + 3000)?.catch(() => {}); if (!Q.get('at')) { const o = home0(st.p.x, st.p.y); if (o) { cam.x = me.x = o.x; cam.y = me.y = o.y; } } { const now = isle.area, was = Math.min(now, st.p.area || 0); if (!R.clear(me.x, me.y, now, -150)) { cam.x = me.x = M.START.x; cam.y = me.y = M.START.y + 60; } setRim(R.AREAS[R.clear(me.x, me.y, was, -150) ? was : now].r); } here(me.x, me.y); openGround(); await need1(R.KINDS.filter(b => R.flockOf(st.p).includes(b)).flatMap(b => ['f', 's', 'b'].map(v => b + v))); plan(me.x - W / 2, me.y - eyeY()); for (let n = 0; n < 60 && need.some(k => !tiles.has(k)); n++) await new Promise(r => { next(); setTimeout(r, 60); }); herdUp(); if (!st.online) $('guest').hidden = false; UI.start({ flock: herdUp, send: dispatch, ride: travel, cheer: n => F.cheer(n, t), clear: clearFog, footSave: () => { footSave(); if (owed > 0) away(owed); owed = 0; }, dots: F.dots, grands, fields, me, name: whoAmI(), where: (x, y) => { return M.where(x, y) + '附近'; } }); document.body.classList.add('ready'); UI.ready();
+  await M.load(st.p.x - 3000, st.p.y - 3000, st.p.x + 3000, st.p.y + 3000)?.catch(() => {}); if (!Q.get('at')) { const o = home0(st.p.x, st.p.y); if (o) { cam.x = me.x = o.x; cam.y = me.y = o.y; } } { const now = isle.area, was = Math.min(now, st.p.area || 0); if (!R.clear(me.x, me.y, now, -150)) { cam.x = me.x = M.START.x; cam.y = me.y = M.START.y + 60; } setRim(R.AREAS[R.clear(me.x, me.y, was, -150) ? was : now].r); } here(me.x, me.y); openGround(); await need1(R.KINDS.filter(b => R.flockOf(st.p).includes(b)).flatMap(b => ['f', 's', 'b'].map(v => b + v))); plan(me.x - W / 2, me.y - eyeY()); for (let n = 0; n < 60 && need.some(k => !tiles.has(k)); n++) await new Promise(r => { next(); setTimeout(r, 60); }); herdUp(); if (!st.online) $('guest').hidden = false; UI.start({ flock: herdUp, send: dispatch, ride: travel, cheer: n => F.cheer(n, t), clear: clearFog, footSave: () => { footSave(); if (owed > 0) away(owed); owed = 0; }, dots: F.dots, grands, fields, me, name: whoAmI(), where: (x, y) => { return M.where(x, y) + '附近'; }, chat: n => CHAT.show(n) }); CHAT.start({ dots: F.dots, name: whoAmI(), shut: UI.shut }); document.body.classList.add('ready'); UI.ready();
   { const n = whoAmI(); atlasOf(n).then(im => { UI.hero(im); atlas = F.prep(im); return walkOf(n); }).then(im => { if (im) F.legs(atlas, im); }).catch(() => {}); }
   // 走路 60 格；站著 30；開著面板 20（後面的畫面不用那麼順）；放著一分鐘沒碰 15
   const calm = () => !me.go && !melt && !crews.length && !FOOT.real.on; window.emcPower?.rate(() => paused() || FOOT.real.on ? 30 : !calm() ? 60 : window.emcPower.idle > 60000 ? 15 : $('sheet').classList.contains('on') ? 19 : 30); requestAnimationFrame(frame); window.herd = { SKY, bgm, me, flock, M, tiles, st, need: () => need, legs: () => !!atlas?.walk, plan: () => need.filter(k => !tiles.has(k)).length, lands, R, act, wool: () => wool, loot: () => loot, isle, grand, field, boards, stalk, rim: () => rim, crews: () => crews, set hold(p) { hold = p && { p, id: 0, t }; } };

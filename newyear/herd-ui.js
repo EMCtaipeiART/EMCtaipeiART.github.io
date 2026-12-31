@@ -1,14 +1,14 @@
 // 走春牧羊的介面：花盆、籃子、羊圈、拔羊的演出。
-import * as R from './herd-rules.js?v=45';
-import { NEWS } from './herd-news.js?v=45';
+import * as R from './herd-rules.js?v=46';
+import { NEWS } from './herd-news.js?v=46';
 import { faceImg, GHOST, paint } from './who.js?v=20';
-import { act, greet, isle, post, purse, shop, st } from './herd-save.js?v=45';
-import { portrait, worn } from './herd-wear.js?v=45';
+import { act, greet, isle, post, purse, shop, st } from './herd-save.js?v=46';
+import { portrait, worn } from './herd-wear.js?v=46';
 import { now } from './cloud.js?v=20';
-import * as SFX from './herd-sfx.js?v=45';
-import * as FX from './herd-fx.js?v=45';
-import * as FOOT from './herd-walk.js?v=45';
-import * as SKY from './herd-sky.js?v=45';
+import * as SFX from './herd-sfx.js?v=46';
+import * as FX from './herd-fx.js?v=46';
+import * as FOOT from './herd-walk.js?v=46';
+import * as SKY from './herd-sky.js?v=46';
 import { play, unlock } from './sound.js?v=19';
 const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=12`, m = w => Math.ceil(w / R.METRE).toLocaleString();
 let view = null, wish = 0, whom = '', toss = '', inn = null, pal = null, asked = false, here = null, team = {}, open = '', slot = 0, was = '', hooks = {}, toastT = 0;
@@ -111,7 +111,7 @@ function whoSheet() {
   return `<div class="card">${faceImg(f.n)}<div><h2>${called(f)}</h2><p><i class="${f.on ? 'on' : ''}"></i>${f.me ? '' : f.on ? '散步中・' : `${f.ago}・`}${hooks.where(f.x, f.y)}${f.me ? '' : `<br>離你 ${far(gap / R.METRE)}`}</p></div></div><button class="x" aria-label="關閉"></button>
   <div class="nums">${tile(num(f.b), '種的花')}${tile(at && f.b ? `第 ${at} 名` : '還沒上榜', '種花排名')}${tile('w' in f ? far(f.w) : '—', '走過的路')}${tile(f.s ? num(kinds.reduce((a, k) => a + own[k], 0)) + ' 隻' : '—', '養的羊')}${tile('c' in f ? `${f.c}/${R.DECK.length}` : '—', '明信片')}${tile('r' in f ? `${num(f.r)} 次` : '—', '派羊搬貨')}</div>${f.k ? `<h3>散步紀錄</h3>${footNums({ m: f.k[0] === R.dayOf(now()) ? f.k[1] : 0, a: f.k[2], b: f.k[3] })}` : ''}
   <h3>${f.s ? `養過的羊 ${kinds.length}/${R.KINDS.length} 種` : '帶在身邊的羊'}</h3><div class="herd">${kinds.map(k => `<div><img src="${pic(k + 'f')}" alt="" loading="lazy"><small>${R.BREEDS[k].n} ×${own[k]}</small></div>`).join('')}</div>
-  ${f.me ? '<div class="two"><button data-to2="farm">打開羊圈</button><button data-to2="cards">明信片收藏冊</button></div>' : `<div class="two"><button data-hail="1" ${st.online && !met && gap < R.HAIL * 1.3 ? '' : 'disabled'}>${!st.online ? '登入後能打招呼' : met ? '今天打過招呼了' : gap < R.HAIL * 1.3 ? '打招呼' : '走近能打招呼'}</button><button data-to2="cards">寄明信片</button></div>`}
+  ${f.me ? '<div class="two"><button data-to2="farm">打開羊圈</button><button data-to2="cards">明信片收藏冊</button></div>' : `<div class="two"><button data-hail="1" ${st.online && !met && gap < R.HAIL * 1.3 ? '' : 'disabled'}>${!st.online ? '登入後能打招呼' : met ? '今天打過招呼了' : gap < R.HAIL * 1.3 ? '打招呼' : '走近能打招呼'}</button><button data-to2="cards">寄明信片</button>${st.online ? `<button data-chat="${safe(f.n)}">傳訊息</button>` : ''}</div>`}
   ${others.length > (f.me ? 0 : 1) || !f.me ? `<h3>看其他人</h3><div class="crew">${others.map(q => `<button data-who="${q.me ? ME : safe(q.n)}" class="${q.on ? 'on' : ''}">${faceImg(q.n)}<b>${q.me ? '我' : safe(q.n)}</b></button>`).join('')}</div>` : ''}`;
 }
 function folkSheet() { const l = ranks(), on = l.filter(f => f.on && !f.me).length; return `<h2>地圖上的同事 ${l.filter(f => !f.me).length} 位<span>${on ? `${on} 位正在散步` : '現在沒有人在散步'}</span></h2><button class="x" aria-label="關閉"></button>${l.length ? l.map(rankRow).join('') : '<p>還沒有同事來過，第一個種花的就是你。</p>'}<p>依種的花排名，點一位看詳細資訊。</p>`; }
@@ -399,7 +399,7 @@ export function start(h) {
     if (b.dataset.foot) return footDo(b);
     if (b.dataset.mix) { const y = $('sheet').scrollTop, r = act({ k: 'mix', b: b.dataset.mix }); if (r.error) return say(r.error); toss = ''; hud(true); sheet('bag'); $('sheet').scrollTop = y; const o = R.BREEDS[r.b]; party(`<div class="stage fuse"><i class="rays"></i>${[0, 1, 2].map(i => `<img class="m m${i}" src="${pic('w-' + r.from)}" alt="">`).join('')}<img class="s" src="${pic('w-' + r.b)}" alt=""></div><h2>${st.p.seen.includes(r.b) ? '' : '<em>還沒養過</em>'}${o.n}的毛球</h2><p class="kind">${rare(o)}${type(o.type)}</p><p>${R.MIX} 顆${R.BREEDS[r.from].n}換來的</p>`, 4200, 'l' + o.tier); FX.fuse(o.type); return; }
     if (b.dataset.toss) { const k = b.dataset.toss, y = $('sheet').scrollTop; play('tap'); if (toss !== k) toss = k; else { const r = act({ k: 'drop', b: k }); if (r.error) say(r.error); else say(`丟掉 1 顆${R.BREEDS[k].n}的毛球`); if (!(st.p.bag[k] > 0)) toss = ''; hud(true); } sheet('bag'); $('sheet').scrollTop = y; return; }
-    if (b.dataset.only) { only = Number(b.dataset.only); play('tap'); sheet('farm'); return; } if (b.dataset.group) { group = b.dataset.group; play('tap'); sheet('dex'); e.currentTarget.scrollTop = 0; return; } if (b.dataset.dex) { breed = b.dataset.dex; play('tap'); sheet('breed'); e.currentTarget.scrollTop = 0; return; } if (b.dataset.who) { play('tap'); return who(b.dataset.who); } if (b.dataset.hail) { b.disabled = true; b.dataset.busy = 1; return hail(whom); } if (b.dataset.to2) { play('tap'); const n = whom; sheet(b.dataset.to2); e.currentTarget.scrollTop = 0; if (n !== ME && b.dataset.to2 === 'cards') say(R.cardCount(st.p) ? `選一張明信片，再選${n}` : '走到景點先收集一張明信片'); return; }
+    if (b.dataset.only) { only = Number(b.dataset.only); play('tap'); sheet('farm'); return; } if (b.dataset.group) { group = b.dataset.group; play('tap'); sheet('dex'); e.currentTarget.scrollTop = 0; return; } if (b.dataset.dex) { breed = b.dataset.dex; play('tap'); sheet('breed'); e.currentTarget.scrollTop = 0; return; } if (b.dataset.chat) { play('tap'); const n = b.dataset.chat; sheet(''); return hooks.chat(n); } if (b.dataset.who) { play('tap'); return who(b.dataset.who); } if (b.dataset.hail) { b.disabled = true; b.dataset.busy = 1; return hail(whom); } if (b.dataset.to2) { play('tap'); const n = whom; sheet(b.dataset.to2); e.currentTarget.scrollTop = 0; if (n !== ME && b.dataset.to2 === 'cards') say(R.cardCount(st.p) ? `選一張明信片，再選${n}` : '走到景點先收集一張明信片'); return; }
     if (b.dataset.card) { view = b.dataset.card; play('tap'); sheet('card'); e.currentTarget.scrollTop = 0; return; } if (b.dataset.w) { wish = Number(b.dataset.w); play('tap'); for (const q of $('sheet').querySelectorAll('[data-w]')) q.className = q === b ? 'on' : ''; return; } if (b.dataset.to) return mail(Number(b.dataset.to));
     if (b.dataset.let) { const q = [...st.p.letters].reverse()[Number(b.dataset.let)]; play('tap'); sheet(''); return show(`${safe(q.n)}寄來的明信片`, q, '', 20000); }
     if (b.dataset.b) { const r = act({ k: 'plant', i: slot, b: b.dataset.b }); if (r.error) say(r.error); else { say(`種下${R.BREEDS[r.b].n}了，走路讓牠長大`); FX.pop(`#dock .pot[data-i="${slot}"]`, 'leaf'); } sheet(''); hud(true); return; }
