@@ -1,6 +1,6 @@
 /** 走春牧羊：規則在 newyear/herd-rules.js，和前台共用；這裡把前台送來的「走了多遠、做了哪些事、種了哪些花」重做一次並擋住不合理的數字。
  *  每人一份進度、每 2048 見方的土地一份花（全公司共用），都存 Durable Object storage，不進 JSON 快照。 */
-import { act, areaOf, ball, bloomsIn, buy, CARDS, cardAt, cardCount, cardsOf, cargo, clear, dayOf, driftMax, fade, fieldAt, fieldStep, flockOf, GOODS, goHome, grandAt, GREETS, growField, METRE, metOf, LETTERS, newHerd, owns, postedOf, POSTS, pour, refresh, regionOk, renewPass, ride, setPass, soaked, SPEED, stride, stroll, sowInto, tend, today, TREATS, WATER, WISHES, World } from '../../newyear/herd-rules.js';
+import { act, areaOf, ball, bloomsIn, buy, CARDS, cardAt, cardCount, cardsOf, cargo, clear, dayOf, driftMax, fade, fieldAt, fieldStep, flockOf, GOODS, goHome, grandAt, GREETS, growField, METRE, metOf, LETTERS, newHerd, owns, postedOf, POSTS, pour, refresh, regionOk, ride, setPass, soaked, SPEED, stride, stroll, sowInto, tend, today, TREATS, WATER, WISHES, World } from '../../newyear/herd-rules.js';
 import { trail, trailRegions, trekOver } from '../../newyear/herd-trek.js';
 import { BREEDS, packed, tally, unpack } from '../../newyear/herd-breeds.js';
 import CITY from '../../newyear/city/all.js';
@@ -15,7 +15,7 @@ export type Herd = { v: number; map?: number; seq: number; at: number; x: number
   went?: { q: number; n: number; w: number; b: Record<string, number>; full: number; c: unknown[]; s: Record<string, number>; k: Record<string, number>; gold: number; cake: number };
   roam?: { ball: number; card: string; load: string[] | null };
   met?: { d: number; l: string[] }; treat?: { d: number; n: number }; mail?: Array<{ n: string; cake: number; c?: string; w?: number }>; area?: number;
-  own?: string[]; wear?: Record<string, string>; bell?: number; water?: { d: number; n: number; c: Record<string, string> }; shop?: { d: number; n: Record<string, number> }; bills?: string[]; mix?: number; plot?: Record<string, number[]>; reap?: { d: number; n: number }; aid?: Record<string, number[]>; big?: { d: number; n: number; l: string[] }; air?: number; foot?: { d: number; m: number; a: number; b: number; got: number[]; log: number[][] }; cards?: Record<string, number>; spots?: { d: number; l: string[] }; posted?: { d: number; l: string[] }; sets?: number; letters?: Array<{ n: string; c: string; w: number; d: number }>; pass?: { until: number; auto: boolean; poor?: number }; nav?: { l: number[]; on: boolean } | null };
+  own?: string[]; wear?: Record<string, string>; bell?: number; water?: { d: number; n: number; c: Record<string, string> }; shop?: { d: number; n: Record<string, number> }; bills?: string[]; mix?: number; plot?: Record<string, number[]>; reap?: { d: number; n: number }; aid?: Record<string, number[]>; big?: { d: number; n: number; l: string[] }; air?: number; foot?: { d: number; m: number; a: number; b: number; got: number[]; log: number[][] }; cards?: Record<string, number>; spots?: { d: number; l: string[] }; posted?: { d: number; l: string[] }; sets?: number; letters?: Array<{ n: string; c: string; w: number; d: number }>; pass?: { until: number }; nav?: { l: number[]; on: boolean } | null };
 /** 全公司種了幾朵花、各區什麼時候開放（用來決定霧散到哪） */
 export type HerdIsle = { n: number; t: number[] };
 export const ISLE_KEY = 'newyear-herd:isle', LAND_PREFIX = 'newyear-herd:land:', herdArea = (isle: HerdIsle) => areaOf(isle.n) as number;
@@ -143,10 +143,8 @@ export function herdBuy(p: Herd, balance: number, g: string, b: string, id: stri
   const r = buy(p, balance, g, b, now) as { error?: string; price?: number }; if (r.error) return { error: r.error, price: 0 }; p.bills = [...(p.bills || []), id].slice(-12); return { price: r.price || 0 };
 }
 
-/** 導航包月：啟用、取消續訂。回傳要從錢包扣多少；重送不會多扣（有效期間再按啟用只是恢復續訂） */
-export const herdPass = (p: Herd, balance: number, on: boolean, now: number) => setPass(p, balance, on, now) as { error?: string; price: number };
-/** 進場和存檔時順便看包月到期了沒 */
-export const herdRenew = (p: Herd, balance: number, now: number) => renewPass(p, balance, now) as { price: number; changed: boolean };
+/** 買導航一日券。回傳要從錢包扣多少；重送不會多扣（from 是按下去時的到期時間） */
+export const herdPass = (p: Herd, balance: number, from: unknown, price: unknown, now: number) => setPass(p, balance, from, price, now) as { error?: string; price: number };
 
 /** 還沒有總數時，把已經種下的花加起來；之後每次同步累加 */
 export const herdCount = (lands: Iterable<HerdLand>): HerdIsle => { let n = 0; for (const l of lands) for (const v of Object.values(l.who || {})) n += v; const t: number[] = []; for (let s = 1; s <= (areaOf(n) as number); s++) t[s] = 0; return { n, t }; };

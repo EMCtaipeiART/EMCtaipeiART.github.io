@@ -1,6 +1,6 @@
 // 走春牧羊的進度與花。先在手機上照規則做給玩家看，再把這段時間走的路、做的事、種的花一起送到雲端；雲端回來的才算數。
 // 沒登入就只存在這台裝置，仍看得到大家種的花。
-import * as R from './herd-rules.js?v=61';
+import * as R from './herd-rules.js?v=62';
 import { call, token, now } from './cloud.js?v=20';
 const KEY = 'newyearHerd', copy = o => JSON.parse(JSON.stringify(o)), blank = () => ({ walk: 0, away: 0, real: 0, trek: 0, path: [], acts: [], sown: {}, wet: {}, grand: {}, field: {}, n: 0 });
 export const st = { p: null, online: !!token(), msg: '', gold: null, went: null };   // gold：手上的遊戲幣
@@ -16,7 +16,7 @@ function wired(w) {
 }
 /** talk 讀新訊息（to 是私人訊息的對象，會記成看過了）、say 說一句話 */
 export async function chat(op, body) { const j = await call('herd', op, { ...since(), ...body }); if (j.wire) wired(j.wire); return j; }
-const meet = j => { if (j.wire) wired(j.wire); if (j.balance !== undefined) st.gold = j.balance; if (j.renewed) st.msg = `導航包月續訂了，扣 ${j.renewed.toLocaleString()} 遊戲幣`; if (j.grand) { if (isle.fresh) for (const i in j.grand) if (j.grand[i][2] && !(isle.grand[i]?.[0] === j.grand[i][0] && isle.grand[i][2]) && now() - j.grand[i][2] < 600000) isle.news.push(Number(i)); isle.grand = j.grand; } if (j.field) { if (isle.fresh) for (const i in j.field) if (j.field[i][2] && !(isle.field[i]?.[0] === j.field[i][0] && isle.field[i][2]) && now() - j.field[i][2] < 600000) isle.ripe.push(Number(i)); isle.field = j.field; } isle.fresh ||= !!j.grand; if (j.isle) { isle.n = j.isle.n; isle.area = R.areaOf(isle.n); isle.known = true; } if (!j.folk) return; folkAt = now(); folk.clear(); for (const n in j.folk) folk.set(n, j.folk[n]); };
+const meet = j => { if (j.wire) wired(j.wire); if (j.balance !== undefined) st.gold = j.balance; if (j.grand) { if (isle.fresh) for (const i in j.grand) if (j.grand[i][2] && !(isle.grand[i]?.[0] === j.grand[i][0] && isle.grand[i][2]) && now() - j.grand[i][2] < 600000) isle.news.push(Number(i)); isle.grand = j.grand; } if (j.field) { if (isle.fresh) for (const i in j.field) if (j.field[i][2] && !(isle.field[i]?.[0] === j.field[i][0] && isle.field[i][2]) && now() - j.field[i][2] < 600000) isle.ripe.push(Number(i)); isle.field = j.field; } isle.fresh ||= !!j.grand; if (j.isle) { isle.n = j.isle.n; isle.area = R.areaOf(isle.n); isle.known = true; } if (!j.folk) return; folkAt = now(); folk.clear(); for (const n in j.folk) folk.set(n, j.folk[n]); };
 export const lands = new Map();   // 區碼 → { c: {格: 花}, at: 讀取時間, ok: 可以種了 }
 const local = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } };
 let mine = {}, when = {};        // 沒登入的人自己種的花、每塊地最後照顧的時間
@@ -44,8 +44,8 @@ export function away(d) { R.today(st.p, now()); pend.away += d; R.stride(st.p, d
 /** 導航：離線時人物照路線走了多遠；path 是走過的轉折點，花和毛球由雲端照這條路算，結果放在 st.went；lag 是上次存檔到現在多久 */
 export function trek(d, path) { R.today(st.p, now()); st.went = null; pend.trek += d; pend.path = pend.path.concat(path); R.stride(st.p, d, now()); due = Math.min(due || Infinity, now() + 300); }
 export const lag = () => base ? now() - base.at : 0;
-/** 導航包月：啟用或取消續訂。重按不會多扣，有效期間只會改續訂 */
-export const pass = on => ask('pass', { on });
+/** 買導航一日券。帶著現在的到期時間和看到的價錢，斷線重按不會多扣 */
+export const pass = () => ask('pass', { from: st.p.pass?.until || 0, price: R.PASS.price });
 /** 散步模式：真的走了幾公尺 */
 export function strolled(m) { if (!(m > 0)) return; pend.real += m; R.stroll(st.p, m, now()); due ||= now() + 12000; }
 export function act(a) { const r = R.act(st.p, a, now()); if (!r.error) { pend.acts.push(a); due = Math.min(due || Infinity, now() + 700); } return r; }
@@ -69,7 +69,7 @@ export async function sync(last) {
   if (!st.online) { const p = base; R.today(p, now()); p.seq++; R.stride(p, fly.walk + fly.away); R.stroll(p, fly.real, now()); for (const a of fly.acts) R.act(p, a, now()); p.blooms += fly.n; soak(p, fly.wet); p.at = now(); p.x = Math.round(me.x); p.y = Math.round(me.y); for (const k in fly.sown) { const l = mine[k] ||= {}; for (const i in fly.sown[k]) { l[i] = lands.get(k)?.c[i] || fly.sown[k][i]; R.refresh(land(k), i, now(), true); } } for (const k in fly.wet) for (const i in fly.wet[k]) if (mine[k]?.[i]) R.refresh(land(k), i, now()); fly = null; try { localStorage.setItem(KEY, JSON.stringify({ p, land: mine, when })); } catch (e) {} return; }
   // 切到背景時會不等上一次就再送一次：只認最後送的那次，而且那一包還沒算過才處理，不然會把後面新做的事一起清掉
   busy = true; const no = ++turn, f = fly, j = await call('herd', 'sync', { ...since(), seq: base.seq + 1, walk: Math.round(f.walk), away: Math.round(f.away), ...(f.trek ? { trek: Math.round(f.trek), path: f.path } : {}), real: Math.round(f.real * 10) / 10, x: Math.round(me.x), y: Math.round(me.y), acts: f.acts, sown: f.sown, wet: Object.fromEntries(Object.entries(f.wet).map(([k, w]) => [k, Object.keys(w).filter(i => w[i]).map(Number)]).filter(w => w[1].length)), grand: f.grand, field: f.field }, last); if (no === turn) busy = false; if (fly !== f) return; meet(j);
-  if (j.you) { base = j.you; fly = null; if (f.path.length && base.went?.q === base.seq) { st.went = base.went; for (const l of lands.values()) l.at = 0; } wait = 0; if (!j.ok) { pend = blank(); st.moved = [base.x, base.y]; } st.msg = j.error || (j.gold && !j.gold.awarded ? '今天小遊戲的遊戲幣領滿了，這次沒有入帳' : j.renewed ? st.msg : ''); rebuild(); }
+  if (j.you) { base = j.you; fly = null; if (f.path.length && base.went?.q === base.seq) { st.went = base.went; for (const l of lands.values()) l.at = 0; } wait = 0; if (!j.ok) { pend = blank(); st.moved = [base.x, base.y]; } st.msg = j.error || (j.gold && !j.gold.awarded ? '今天小遊戲的遊戲幣領滿了，這次沒有入帳' : ''); rebuild(); }
   else { st.msg = j.reason === 'TOKEN_EXPIRED' ? '登入過期了，重新登入才會繼續存檔' : wait ? '' : '連不上雲端，等一下會再存'; wait = Math.min(60000, (wait || 4000) * 2); due = now() + wait; }
 }
 /** 打招呼、寄明信片：先把自己的進度送上去，再請雲端處理兩邊 */
