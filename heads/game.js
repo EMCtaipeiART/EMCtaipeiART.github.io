@@ -1,7 +1,7 @@
 // 頭頭是道：一局的盤面、物理、連線、技能與畫面。規則數值在 logic.js。
 import { GAME_SECONDS, MIN_LINK, FEVER_NEED, FEVER_SECONDS, COMBO_GAP, BUBBLE_R, byId, baseScore, clearScore, bubbleFor,
   skillVal, gaugeOf, isGhost, rng, linkDamage, SKILL_DAMAGE, ATTACKS, traitMult, nearBonus } from './logic.js?v=3';
-import { ACTS, bit, glow, drawMark, drawBloom, frost } from './acts.js?v=1';
+import { ACTS, bit, glow, drawMark, drawBloom, frost } from './acts.js?v=2';
 import { warm, drawHit, HIT_FRAMES } from './fx.js?v=1';
 
 export const W = 400;
@@ -136,9 +136,9 @@ export class Game {
     if (!h) return;
     if (h.kind === 'bubble') { this.popBubble(h); return; }
     if (h.kind !== 'head' || h.seal || h.ice) { h.pop = .5; this.sound?.('tap'); return; }   // 廢紙、被封印的頭不能連
-    this.chain = [h]; this.tip = h; this.lastP = p; this.pointer = p; h.pop = .6; this.sound?.('pick', 0); navigator.vibrate?.(6);
+    h.par = null; this.chain = [h]; this.tip = h; this.lastP = p; this.pointer = p; h.pop = .6; this.sound?.('pick', 0); navigator.vibrate?.(6);
   }
-  /** end：要接在哪一端（預設尾端）；連線兩端都可以繼續加長 */
+  /** end：要從連線上的哪一顆接出去（預設最後一顆） */
   canJoin(h, end = this.chain[this.chain.length - 1]) {
     if (h.kind !== 'head' || h.seal || h.ice || this.chain.includes(h)) return false;
     if (Math.hypot(h.x - end.x, h.y - end.y) > (h.r + end.r) * LINK_REACH) return false;
@@ -158,19 +158,19 @@ export class Game {
     this.lastP = p; this.pointer = p;
   }
   moveTo(p) {
-    // 找手指附近能接上的同種頭（判定圈放大）；尾端接不上就看頭端，所以往反方向拖也能繼續加長（Machi 要的）。
-    // 手指滑回連線上不會取消，放開時不滿 3 顆才不算。
-    const last = this.chain[this.chain.length - 1], first = this.chain[0];
-    let best = null, bd = 1e9, atHead = false;
+    // 找手指附近能接上的同種頭（判定圈放大）。連線上任何一顆都能接出去（2027-01-01 Machi：拖回來要能反向再選），
+    // 接在離它最近的那顆，h.par 記住接在誰身上（畫線用）。手指滑回連線上不會取消，放開時不滿 3 顆才不算。
+    let best = null, bd = 1e9, par = null;
     for (const h of this.heads) {
       if (h.die || h.kind !== 'head' || h.seal || h.ice || this.chain.includes(h)) continue;
       const d = Math.hypot(h.x - p.x, h.y - p.y);
       if (d >= h.r * 1.3 || d >= bd) continue;
-      if (this.canJoin(h, last)) { bd = d; best = h; atHead = false; }
-      else if (this.chain.length > 1 && this.canJoin(h, first)) { bd = d; best = h; atHead = true; }
+      let at = null, ad = 1e9;
+      for (const o of this.chain) { const q = Math.hypot(h.x - o.x, h.y - o.y) - (o === this.tip ? h.r * .5 : 0); if (q < ad && this.canJoin(h, o)) { ad = q; at = o; } }
+      if (at) { bd = d; best = h; par = at; }
     }
     if (!best) return;
-    if (atHead) this.chain.unshift(best); else this.chain.push(best);
+    best.par = par; this.chain.push(best);
     { const col = this.colOf(best.t); this.spark(best.x, best.y, best.r * 2.9, col, { fps: 84 }); this.lamp(best.x, best.y, best.r * 2, col, .2); }
     this.tip = best; best.pop = .6; this.sound?.('pick', this.chain.length); navigator.vibrate?.(6);
   }
@@ -736,14 +736,15 @@ export class Game {
     }
     if (this.chain.length > 1) {
       g.lineCap = g.lineJoin = 'round';
-      g.beginPath(); this.chain.forEach((h, i) => i ? g.lineTo(h.x, h.y) : g.moveTo(h.x, h.y));
+      g.beginPath(); const from = i => this.chain.includes(this.chain[i].par) ? this.chain[i].par : this.chain[i - 1];   // 每一段從它接上的那顆畫過來，反向接出去會分岔
+      for (let i = 1; i < this.chain.length; i++) { const a = from(i), b = this.chain[i]; g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); }
       const len = this.chain.length, fat = 1 + Math.min(.45, len * .03) + Math.sin(c * 18) * .05;   // 越連越粗、會脈動
       g.globalAlpha = .22; g.strokeStyle = tone; g.lineWidth = 27 * fat; g.stroke(); g.globalAlpha = .5; g.lineWidth = 19 * fat; g.stroke(); g.globalAlpha = 1; g.lineWidth = 12 * fat; g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 5.5 * fat; g.stroke();
       if (len >= 7) {   // 7 顆以上開始放電，每秒換 24 次形狀
-        const z = c * 24 | 0; g.beginPath(); for (let i = 1; i < len; i++) { const a = this.chain[i - 1], b = this.chain[i], dx = b.x - a.x, dy = b.y - a.y; g.moveTo(a.x, a.y); for (let k = 1; k < 4; k++) { const o = Math.sin(z * 7.3 + i * 5 + k * 11) * .17; g.lineTo(a.x + dx * k / 4 - dy * o, a.y + dy * k / 4 + dx * o); } g.lineTo(b.x, b.y); }
+        const z = c * 24 | 0; g.beginPath(); for (let i = 1; i < len; i++) { const a = from(i), b = this.chain[i], dx = b.x - a.x, dy = b.y - a.y; g.moveTo(a.x, a.y); for (let k = 1; k < 4; k++) { const o = Math.sin(z * 7.3 + i * 5 + k * 11) * .17; g.lineTo(a.x + dx * k / 4 - dy * o, a.y + dy * k / 4 + dx * o); } g.lineTo(b.x, b.y); }
         g.strokeStyle = tone; g.lineWidth = 4; g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 1.6; g.stroke();
       }
-      for (let i = 1; i < len; i++) { const a = this.chain[i - 1], b = this.chain[i], f = (c * 3 + i * .37) % 1, r = 10; g.drawImage(this.glowW, a.x + (b.x - a.x) * f - r, a.y + (b.y - a.y) * f - r, r * 2, r * 2); }   // 沿線流動的光
+      for (let i = 1; i < len; i++) { const a = from(i), b = this.chain[i], f = (c * 3 + i * .37) % 1, r = 10; g.drawImage(this.glowW, a.x + (b.x - a.x) * f - r, a.y + (b.y - a.y) * f - r, r * 2, r * 2); }   // 沿線流動的光
       const last = this.tip && this.chain.includes(this.tip) ? this.tip : this.chain[this.chain.length - 1], n = this.chain.reduce((a, h) => a + (h.big ? 5 : 1), 0);
       this.badge(g, last.x + last.r * .7, last.y - last.r * .8, String(n));
     }

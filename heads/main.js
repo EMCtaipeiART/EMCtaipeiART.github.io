@@ -3,8 +3,8 @@ import { CHARS, setGone, isGone, roster, liveOwned, settleMain, compensateGone, 
   goldForScore, expForScore, levelMult, pull, applyPull, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_BONUS, ticketsLeft, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng,
   STAGES, DIFFS, ATTACKS, monsterFor, stageOpen, stageCleared, stageReward, winStage, nextStage, diffOf, CLASSIC,
   CHAPTERS, CHAPTERS_OPEN, STAGE_OPEN, STAGE_TOTAL, chapterOf, TRAITS } from './logic.js?v=3';
-import { Game } from './game.js?v=23';
-import { bit } from './acts.js?v=1';
+import { Game } from './game.js?v=24';
+import { bit } from './acts.js?v=2';
 import { monsterUrl, monstersReady, tinted } from './monsters.js?v=5';
 import { ready, newcomers, facesFor, faceUrl, heroImage } from './chars.js?v=6';
 import { play, setAudio, unlock, music, pauseMusic } from './audio.js?v=5';
@@ -509,6 +509,7 @@ function startGame(items, opt = {}) {
   game = new Game({ canvas: $('cv'), types, main: save.main, skillLv: o.skill, levels, faces: facesFor(extraType ? [...types, extraType] : types), items, sound: play, extraType, heroImg: heroImage(save.main),
     classic, monster, monImg: monster ? tinted(monsterUrl(monster), monster.hue) : null, runRange: classic ? CLASSIC_RUN : diffOf(diff).run, onHit: monHit, onMonster: monEvent,
     onHud: hud, onEnd: end, onCutin: cutin, onCard: card, onFever: feverFx });
+  game.castArt = () => cutArt?.id === save.main && cutArt.ok ? cutArt.im : null;   // Machi 的招式在盤面上也用開場那張逐格圖
   lastReady = false; $('play').classList.remove('fever-on'); $('feverIn').hidden = true;
   const guests = types.filter(t => !save.owned[t] && byId[t]);
   $('statusTip').textContent = guests.length ? `客串：${guests.join('、')}（收集到就能當主角）` : `盤面：${types.join('、')}`;

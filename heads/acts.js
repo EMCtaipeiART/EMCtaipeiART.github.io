@@ -35,7 +35,7 @@ const BITS = {
   crumb: x => { x.fillStyle = '#f0c27a'; x.beginPath(); x.ellipse(16, 16, 11, 8, .4, 0, TAU); x.fill(); x.fillStyle = '#d98f3a'; x.beginPath(); x.ellipse(14, 19, 7, 3, .4, 0, TAU); x.fill(); },
   bead: x => { ['#ffa8c0', '#a88be0', '#5cc8b0', '#ffd23f'].forEach((c, i) => { x.fillStyle = c; x.beginPath(); x.arc(9 + (i % 2) * 14, 9 + (i >> 1) * 14, 6, 0, TAU); x.fill(); }); },
   slash: x => { x.fillStyle = '#fff'; x.beginPath(); x.moveTo(1, 30); x.quadraticCurveTo(14, 12, 31, 2); x.quadraticCurveTo(18, 18, 1, 30); x.fill(); },
-  chip: x => { x.fillStyle = '#e0303a'; x.beginPath(); x.moveTo(4, 8); x.lineTo(27, 4); x.lineTo(24, 26); x.lineTo(9, 28); x.fill(); x.fillStyle = '#ff8f8f'; x.fillRect(9, 10, 12, 4); },
+  chip: x => { const q = x.createRadialGradient(13, 13, 1, 16, 17, 13); q.addColorStop(0, '#ff7a6a'); q.addColorStop(.35, '#e0203a'); q.addColorStop(1, '#8a0c20'); x.fillStyle = q; x.beginPath(); x.moveTo(16, 1); x.bezierCurveTo(20, 10, 28, 13, 27, 21); x.bezierCurveTo(26, 32, 6, 32, 5, 21); x.bezierCurveTo(4, 13, 12, 10, 16, 1); x.fill(); x.fillStyle = '#ffffffcc'; x.beginPath(); x.ellipse(11, 19, 2, 4.5, .3, 0, TAU); x.fill(); },
 };
 export const bit = k => BITS[k] ? pic('b' + k, 32, 32, x => BITS[k](x)) : null;
 
@@ -71,32 +71,46 @@ class Act {
   done() { if (this.over) return; this.over = true; if (this.got.length) this.cash(); this.G.endAct(this); }
 }
 
-// ---------- 1 Machi：拍板定案 ----------
+// ---------- 1 Machi：拍板定案（大頭自己砸下去，印泥甩到同一種頭身上再引爆） ----------
+/** 開場那張逐格圖（28 格、320px、一排 6 格）拿來盤面上用；y 是火圈的位置，from～to 只畫哪一段高度 */
+function castFrame(g, im, n, x, y, s, from = 0, to = 1) { n = C(n | 0, 0, 27); const S = 320, t = y - s * .8; g.drawImage(im, n % 6 * S, (n / 6 | 0) * S + S * from, S, S * (to - from), x - s / 2, t + s * from, s, s * (to - from)); }
 class Stamp extends Act {
-  init() { this.tip = '點一種頭，拍板！'; this.type = ''; this.lit = h => !this.type || h.t === this.type; }
-  choose(t) { this.type = t; this.tip = ''; this.go(1); this.at = { x: W / 2, y: this.G.H * .55 }; }
+  init() { this.tip = '點一種頭，拍板！'; this.type = ''; this.set = []; this.art = this.G.castArt?.() || null; this.lit = h => !this.type || h.t === this.type || this.set.includes(h); }
+  choose(t) { this.type = t; this.tip = ''; this.go(1); this.at = { x: W / 2, y: this.G.H * .52 }; this.G.sound?.('whoosh'); }
   down(p) { if (this.ph) return; const h = this.G.liveHeads().filter(h => !h.big).sort((a, b) => dist(a, p) - dist(b, p))[0]; if (h && dist(h, p) < 80) this.choose(h.t); }
   tick() {
     const G = this.G;
     if (this.ph === 0 && ((this.auto && this.pt > .3) || this.pt > 3.5)) { const f = G.counts()[0]; if (!f) return this.done(); this.choose(f[0]); }
-    else if (this.ph === 1 && this.pt > .36) {
-      G.shake = 18; G.flash = .7; G.sound?.('stamp'); navigator.vibrate?.(60); this.go(2);
-      this.set = G.liveHeads().filter(h => h.t === this.type && !h.big); this.set.forEach(h => { h.mk = 'ok'; h.pop = 1; }); G.liveHeads().forEach(h => { h.vy -= 260; });
-      const sec = G.counts().find(c => c[0] !== this.type); if (sec && this.v > 0) { const l = G.liveHeads().filter(h => h.t === sec[0] && !h.big).slice(0, Math.ceil(sec[1] * this.v)); l.forEach(h => { h.mk = 'ok'; h.pop = 1; }); this.set.push(...l); }
+    else if (this.ph === 1 && this.pt > .42) {
+      const { x, y } = this.at; G.shake = 20; G.flash = .3; G.dusk = 1; G.sound?.('stamp'); navigator.vibrate?.(60); this.go(2);
+      G.lamp(x, y + 40, 360, '#ff8a3c', .8);
+      this.set = G.liveHeads().filter(h => h.t === this.type && !h.big); G.liveHeads().forEach(h => { h.vy -= 260; h.jig = G.clock; });
+      const sec = G.counts().find(c => c[0] !== this.type); if (sec && this.v > 0) this.set.push(...G.liveHeads().filter(h => h.t === sec[0] && !h.big).slice(0, Math.ceil(sec[1] * this.v)));
+      this.set.sort((a, b) => dist(a, this.at) - dist(b, this.at)).forEach((h, i) => { h.inkT = .12 + dist(h, this.at) / 1500 + i * .004; });
       if (G.mon) G.mon.stun = Math.max(G.mon.stun, G.clock + 2 + this.v * 4);
-    } else if (this.ph === 2 && this.pt > .6) { G.clearSet(this.set.sort((a, b) => dist(a, this.at) - dist(b, this.at)), '拍板！', 1, 'skill', { kind: 'chip', step: .03 }); this.go(3); }
-    else if (this.ph === 3 && this.pt > .5) this.done();
+    } else if (this.ph === 2) {
+      for (const h of this.set) if (h.inkT && !h.inked && this.pt >= h.inkT) { h.inked = true; h.pop = 1; G.lamp(h.x, h.y, h.r * 2, '#ff6a3c', .25); }
+      if (this.pt > .85) { G.clearSet(this.set, '拍板！', 1, 'skill', { kind: 'chip', step: .03 }); this.go(3); }
+    } else if (this.ph === 3 && this.pt > .5 && (this.pt > 1 || this.set.every(h => h.gone))) this.done();
   }
   draw(g) {
-    const { x, y } = this.at || {}; if (!this.ph) return hero(g, this.G, W / 2, 70, 120, Math.sin(this.t * 4) * .06);
-    const fall = this.ph === 1 ? eIn(this.pt / .36) : 1, lift = this.ph === 2 ? eIn((this.pt - .22) / .35) : this.ph === 3 ? 1 : 0;
-    if (this.ph >= 2) { g.globalAlpha = this.ph === 3 ? 1 - C(this.pt * 3) : 1; g.save(); g.translate(x, y + 60); g.rotate(-.12); g.strokeStyle = '#e0303a'; g.lineWidth = 12; g.beginPath(); g.arc(0, 0, 112, 0, TAU); g.stroke(); g.lineWidth = 4; g.beginPath(); g.arc(0, 0, 98, 0, TAU); g.stroke(); word(g, '准', 0, 6, 118, '#e0303a', '#fff'); g.restore(); g.globalAlpha = 1; }
-    const yy = y + 60 - (1 - fall) * 560 - lift * 620, k = mix(1.35, 1, fall); if (yy < -260) return;
-    g.save(); g.translate(x, yy); g.scale(k, k * (this.ph === 2 && this.pt < .12 ? .86 : 1));
-    g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(0, 8, 130, 26, 0, 0, TAU); g.fill();
-    let q = g.createLinearGradient(-120, 0, 120, 0); q.addColorStop(0, '#7a4218'); q.addColorStop(.35, '#d98f4a'); q.addColorStop(1, '#6b3510'); g.fillStyle = q; g.strokeStyle = '#2a1608'; g.lineWidth = 5;
-    g.beginPath(); g.roundRect(-46, -128, 92, 92, 20); g.fill(); g.stroke(); g.beginPath(); g.roundRect(-116, -52, 232, 46, 18); g.fill(); g.stroke();
-    g.fillStyle = '#e0303a'; g.beginPath(); g.roundRect(-112, -10, 224, 20, 8); g.fill(); g.stroke(); hero(g, this.G, 0, -192, 190); g.restore();
+    const G = this.G, bob = Math.sin(this.t * 5);
+    if (!this.ph) { light(g, '#ffb03c', W / 2, 78, 120, .8); return hero(g, G, W / 2, 78 + bob * 5, 136, bob * .05, 1 + bob * .02, 1 - bob * .02); }
+    const { x, y } = this.at, q = this.ph === 2 ? this.pt : this.ph === 3 ? .85 + this.pt : -1, n = q * 30;
+    if (q >= 0) for (const h of [...this.set].sort((a, b) => a.y - b.y)) {   // 印泥甩出去，在每一顆頭背後炸開（臉重畫在上面，不會被蓋住）
+      if (h.gone) continue; const p = q / h.inkT;
+      if (p < 1) { const pos = k => ({ x: mix(x, h.x, k), y: mix(y + 30, h.y, k) - Math.sin(k * 3.14) * 90 }), im = bit('chip'); for (let i = 2; i >= 0; i--) { const u = p - i * .13; if (u < 0) continue; const a = pos(u), b = pos(u + .03), r = 17 - i * 4; g.save(); g.translate(a.x, a.y); g.rotate(Math.atan2(b.y - a.y, b.x - a.x) + 1.57); g.drawImage(im, -r * .8, -r * 1.25, r * 1.6, r * 2.5); g.restore(); } }
+      else if (this.art) { const m = (q - h.inkT) * 34, z = 1 + .22 * Math.exp(-(q - h.inkT) * 9); light(g, '#ff4a2c', h.x, h.y, h.r * 1.75, .8); castFrame(g, this.art, m < 11 ? m : 11 + Math.sin(m * .5) * 1.4, h.x, h.y + h.r * .95, h.r * 3); G.drawHead(g, h, h.r * z, h.r * z); }
+      else light(g, '#ff3b30', h.x, h.y, h.r * 1.8, 1);
+    }
+    // 大頭：先往上縮一下，再砸下來壓扁、彈起，最後跳出畫面
+    const base = y + 122, size = 224; let hy, sx = 1, sy = 1, k = 1;
+    if (this.ph === 1) { const t = this.pt / .42, up = C(t / .4), dn = eIn((t - .4) / .6); hy = mix(78 - eOut(up) * 40, y, dn); k = mix(136 / size, 1, C(t * 1.6)); sx = up < 1 ? 1 + up * .1 : 1 - dn * .14; sy = up < 1 ? 1 - up * .1 : 1 + dn * .18; }
+    else { const e = Math.exp(-6.5 * q) * Math.cos(q * 22), out = this.ph === 3 ? eOut(this.pt / .4) : 0; sx = 1 + .34 * e - out * .12; sy = 1 - .34 * e + out * .16; hy = y + size * .34 * e - out * (y + 220); }
+    const splash = this.art && q >= 0 && n < 28;
+    if (splash) castFrame(g, this.art, n, x, base, 470);
+    if (hy > -180) hero(g, G, x, hy, size * k, 0, sx, sy);
+    if (splash) castFrame(g, this.art, n, x, base, 470, .785, 1);
   }
 }
 
@@ -393,8 +407,7 @@ export const ACTS = { clearMost: Stamp, coinRain: Slot, convert: Ink, rows: Scan
 /** 大頭身上的記號：蓋章、墨水、條碼、結冰、切口、種子（座標已移到頭的中心並跟著轉） */
 export function drawMark(g, G, h, rx, ry) {
   if (h.ice) { g.fillStyle = 'rgba(150,215,255,.5)'; g.strokeStyle = '#eafaff'; g.lineWidth = 4; g.beginPath(); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU, r = i % 2 ? .98 : 1.16; g.lineTo(Math.cos(a) * rx * r, Math.sin(a) * ry * r); } g.closePath(); g.fill(); g.stroke(); g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.moveTo(-rx * .7, -ry * .1); g.lineTo(-rx * .2, -ry * .75); g.lineTo(rx * .02, -ry * .7); g.lineTo(-rx * .55, ry * .1); g.fill(); }
-  if (h.mk === 'ok') { g.save(); g.rotate(-.2 - (h.a || 0)); g.strokeStyle = '#e0303a'; g.lineWidth = 4.5; g.fillStyle = 'rgba(255,240,240,.55)'; g.beginPath(); g.arc(0, 0, rx * .66, 0, TAU); g.fill(); g.stroke(); word(g, '准', 0, 2, rx * .86, '#e0303a', '#fff'); g.restore(); }
-  else if (h.mk === 'ink') { g.globalAlpha *= .5; g.fillStyle = '#a35cff'; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, TAU); g.fill(); g.globalAlpha = 1; }
+  if (h.mk === 'ink') { g.globalAlpha *= .5; g.fillStyle = '#a35cff'; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, TAU); g.fill(); g.globalAlpha = 1; }
   else if (h.mk === 'bar') { g.save(); g.rotate(-(h.a || 0)); g.fillStyle = '#eafffb'; g.fillRect(-rx * .7, ry * .1, rx * 1.4, ry * .56); g.fillStyle = '#06302c'; for (let i = 0; i < 9; i++) g.fillRect(-rx * .6 + i * rx * .135, ry * .17, 1.5 + (h.id + i * 3) % 3, ry * .42); g.restore(); }
   else if (h.mk === 'cut') { g.save(); g.rotate(h.cut || 0); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-rx * 1.25, 0); g.quadraticCurveTo(0, -4, rx * 1.25, 0); g.quadraticCurveTo(0, 4, -rx * 1.25, 0); g.fill(); g.restore(); }
   if (h.seed) { g.save(); g.rotate(-(h.a || 0)); const s = h.seed.s, sw = Math.sin(G.clock * 3 + h.id) * .12; g.translate(0, -ry * .5); g.rotate(sw); g.strokeStyle = '#1f7a2e'; g.lineCap = 'round'; g.lineWidth = 5; g.beginPath(); g.moveTo(0, 6); g.lineTo(0, -10 - s * 6); g.stroke(); g.fillStyle = '#5fd84a'; g.strokeStyle = '#1f7a2e'; g.lineWidth = 2.5; for (const d of [-1, 1]) { g.beginPath(); g.ellipse(d * 9, -10 - s * 3, 10, 5.5, d * -.5, 0, TAU); g.fill(); g.stroke(); } if (s) { g.translate(0, -20); g.fillStyle = '#ff7ab6'; g.strokeStyle = '#8a1f50'; g.beginPath(); g.ellipse(0, 0, 9, 12, 0, 0, TAU); g.fill(); g.stroke(); g.fillStyle = '#ffd0e4'; g.beginPath(); g.ellipse(-3, -2, 2.5, 6, .2, 0, TAU); g.fill(); } g.restore(); }
