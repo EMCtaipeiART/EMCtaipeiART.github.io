@@ -5,7 +5,7 @@ import { CHARS, setGone, isGone, roster, liveOwned, settleMain, compensateGone, 
   CHAPTERS, CHAPTERS_OPEN, STAGE_OPEN, STAGE_TOTAL, chapterOf, TRAITS } from './logic.js?v=2';
 import { Game } from './game.js?v=19';
 import { monsterUrl, monstersReady, tinted } from './monsters.js?v=4';
-import { ready, newcomers, facesFor, faceUrl } from './chars.js?v=4';
+import { ready, newcomers, facesFor, faceUrl } from './chars.js?v=5';
 import { play, setAudio, unlock, music, pauseMusic } from './audio.js?v=3';
 
 const $ = id => document.getElementById(id);
