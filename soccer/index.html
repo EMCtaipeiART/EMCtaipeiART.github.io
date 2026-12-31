@@ -217,11 +217,14 @@ let tf30 = false, tf10 = false;   // 剩餘時間播報旗標（每場開賽重�
 const CFG = { mode: 2, diff: 1, time: 180, who: 'Machi' };
 try { Object.assign(CFG, JSON.parse(localStorage.getItem('soccerCfgV1') || '{}')); } catch (e) {}
 const LOGGED_IN = (() => { try { if (localStorage.getItem('designRequestEditorLoggedOut') === '1') return false; const h = JSON.parse(localStorage.getItem('pixelViewerHandoff') || 'null'); if (h && (h.token || h.name) && Date.now() - Number(h.at) < 86400000) return true; return !!(localStorage.getItem('designRequestEditorToken') || sessionStorage.getItem('designRequestEditorToken')); } catch (e) { return false; } })();   // 沒登入的預設角色是「透明人」
-{ let saved = null; try { saved = (JSON.parse(localStorage.getItem('soccerCfgV1') || '{}') || {}).who; } catch (e) {} if (!LOCAL_NAMES.includes(CFG.who)) CFG.who = 'Machi'; if (!LOGGED_IN && !saved) CFG.who = '透明人'; }
+/* 人物：?me=、上次選的、登入的人。新同事的角色只在雲端清單裡，清單到了再認一次；沒有角色的用透明人，不會變成別人 */
+const loginName = () => { try { const h = JSON.parse(localStorage.getItem('pixelViewerHandoff') || 'null'); return (h && Date.now() - Number(h.at) < 86400000 && h.name) || localStorage.getItem('designRequestEditorUser') || sessionStorage.getItem('designRequestEditorUser') || ''; } catch (e) { return ''; } };
+const wantWho = (() => { let saved = ''; try { saved = (JSON.parse(localStorage.getItem('soccerCfgV1') || '{}') || {}).who; } catch (e) {} return [Q.get('me'), saved, LOGGED_IN && loginName()].filter(Boolean); })();
+const pickWho = () => { CFG.who = wantWho.find(n => LOCAL_NAMES.includes(n)) || '透明人'; };
+pickWho();
 const saveCfg = () => { try { localStorage.setItem('soccerCfgV1', JSON.stringify(CFG)); } catch (e) {} };
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const touch = matchMedia('(pointer:coarse)').matches, embed = /[?&]embed=1/.test(location.search);
-try { const mm = Q.get('me'); if (mm && LOCAL_NAMES.includes(mm)) CFG.who = mm; } catch (e) {}
 /* 離開：元宇宙裡開的就回辦公室，直接開網址就回網站首頁 */
 const leave = () => { if (/[?&]embed=1/.test(location.search) && parent !== window) { try { parent.postMessage({ type: 'expeditionExit' }, location.origin); } catch (e) {} } else location.href = '../'; };
 
@@ -583,8 +586,8 @@ function drawHead() {
   const c = $('pv'), g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); $('pvN').textContent = CFG.who;
   loadImg(CFG.who, false, im => { const cw = im.naturalWidth / ANGLES, ch = im.naturalHeight, size = ch * .6, sx = (cw - size) / 2, sy = ch * .05; g.clearRect(0, 0, c.width, c.height); g.drawImage(im, sx, sy, size, size, 0, 0, c.width, c.height); });
 }
-const stepWho = d => { const i = LOCAL_NAMES.indexOf(CFG.who); CFG.who = LOCAL_NAMES[(i + d + LOCAL_NAMES.length) % LOCAL_NAMES.length]; saveCfg(); drawHead(); };
-$('prev').onclick = () => stepWho(-1); $('next').onclick = () => stepWho(1); $('startB').onclick = startMatch; drawHead(); cloudReady.then(drawHead);
+const stepWho = d => { whoTouched = true; const i = LOCAL_NAMES.indexOf(CFG.who); CFG.who = LOCAL_NAMES[(i + d + LOCAL_NAMES.length) % LOCAL_NAMES.length]; saveCfg(); drawHead(); };
+$('prev').onclick = () => stepWho(-1); $('next').onclick = () => stepWho(1); $('startB').onclick = startMatch; drawHead(); let whoTouched = false; cloudReady.then(() => { if (!whoTouched && state === 'menu') pickWho(); drawHead(); });
 
 $('exitB').hidden = false; $('exitB2').hidden = false; $('exitB').onclick = $('exitB2').onclick = leave;
 window.emcPower?.rate(() => paused || state === 'menu' || state === 'over' ? 30 : 60);   // 省電：沒在玩的畫面半速

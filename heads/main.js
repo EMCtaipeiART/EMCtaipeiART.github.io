@@ -5,7 +5,7 @@ import { CHARS, GROUPS, ITEMS, byId, GACHA_PRICE, STARTER_PULLS, DUP_REFUND, SKI
   CHAPTERS, CHAPTERS_OPEN, STAGE_OPEN, STAGE_TOTAL, chapterOf, TRAITS } from './logic.js';
 import { Game } from './game.js?v=18';
 import { monsterUrl, monstersReady, tinted } from './monsters.js?v=3';
-import { ready, facesFor, faceUrl } from './chars.js?v=2';
+import { ready, newcomers, facesFor, faceUrl } from './chars.js?v=3';
 import { play, setAudio, unlock, music, pauseMusic } from './audio.js?v=3';
 
 const $ = id => document.getElementById(id);
@@ -984,6 +984,8 @@ ready.then(() => {
   // 更新公告：每台裝置看一次（新玩家正在轉新手蛋時先不打擾）；換新公告時改 NEWS_ID 與 index.html 的 #newsM 內容
   else if (localStorage.getItem('headsNews') !== NEWS_ID) open('newsM');
 });
+// 新同事剛做好的角色：清單到了再補進名單，排名、雙人名單就會換成他的頭
+newcomers.then(list => { if (!list.length) return; PEOPLE.push(...list); if (!game) paintHome(); });
 const NEWS_ID = '2026-12-24-duo';
 const seenNews = () => { localStorage.setItem('headsNews', NEWS_ID); $('newsDot').hidden = true; };
 $('newsDot').hidden = localStorage.getItem('headsNews') === NEWS_ID;
