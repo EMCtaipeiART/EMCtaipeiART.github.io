@@ -330,3 +330,19 @@
 #resultM .sheet.show .res-title i { animation:ui-title-pop .5s var(--spring) calc(.18s + var(--i)*.07s) both; }
 @keyframes ui-title-pop { from { opacity:0; transform:translateY(26px) scale(.3); } to { opacity:1; transform:none; } }
 @media (max-height:740px) { #resultM h2.res-title { font-size:38px!important; } #resultM .res-title i { -webkit-text-stroke-width:9px; text-shadow:0 4px 0 var(--t-line); } }
+
+/* 暫停選單「休息一下」：使用者要原本的立體呈現（亮面反光＋淺色厚邊＋深唇），只保留新配色 */
+#app #pauseM .fat {
+  min-height:54px; border-radius:28px; font-size:17px; color:var(--btn-ink);
+  border:3px solid var(--btn-edge);
+  background:linear-gradient(180deg,var(--btn-top),var(--btn-bottom) 70%);
+  box-shadow:inset 0 -5px 0 var(--pz-in),0 6px 0 var(--btn-lip),0 10px 16px #0005;
+}
+#app #pauseM .fat::before { content:""; }
+#app #pauseM .fat+.fat { margin-top:16px; }
+#app #pauseM .fat:active { transform:translateY(4px) scale(.97); box-shadow:inset 0 -3px 0 var(--pz-in),0 2px 0 var(--btn-lip),0 4px 8px #0005; }
+#app #pauseM #resumeB { --btn-top:#8ff0b0; --btn-bottom:#35bd6c; --btn-lip:#0f5a35; --btn-edge:#d6ffe6; --btn-ink:#06331a; --pz-in:#137a4088; }
+#app #pauseM #pauseSetB { --btn-top:#4b9472; --btn-bottom:#2b6348; --btn-lip:#0c2f1f; --btn-edge:#a5dcc0; --btn-ink:#fff; --pz-in:#0f3d2899; }
+#app #pauseM #quitB { --btn-top:#d9796a; --btn-bottom:#a94c42; --btn-lip:#5a1f1c; --btn-edge:#ffcfc2; --btn-ink:#fff; --pz-in:#6d2a2599; }
+:root[data-theme="light"] #app #pauseM #pauseSetB { --btn-top:#fff; --btn-bottom:#dcebe1; --btn-lip:#8fb8a0; --btn-edge:#fff; --btn-ink:#0d2a1c; --pz-in:#a9c9b699; }
+:root[data-theme="light"] #app #pauseM #quitB { --btn-top:#ffc9b9; --btn-bottom:#f28f7c; --btn-lip:#b5564a; --btn-edge:#fff0ea; --btn-ink:#5e1a14; --pz-in:#d36f5e99; }
