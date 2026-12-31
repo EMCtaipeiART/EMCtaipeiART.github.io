@@ -1554,6 +1554,49 @@
       return true;
     }
     setTimeout(syncFormClosed,0);setInterval(syncFormClosed,30000);
+    /* 跨年煙火大秀：台北 2027/1/1 00:00～24:00，首頁上方整片狂放煙火（蓋過文字，不擋點擊）。網址加 ?fireworks=1 可提前試看。 */
+    const FINALE_FROM=Date.parse('2027-01-01T00:00:00+08:00'),FINALE_TO=FINALE_FROM+86400000;
+    const finalePreview=new URLSearchParams(location.search).get('fireworks')==='1';
+    let finaleStop=null;
+    function fireworkShow(hero){
+      const cv=document.createElement('canvas');cv.className='nye-finale';cv.setAttribute('aria-hidden','true');
+      cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:60';
+      hero.appendChild(cv);
+      const g=cv.getContext('2d'),colors=['#ffd36b','#ff5fa8','#4fe3ff','#b98cff','#63f59a','#ff7a4d','#ff4d5e','#6f9bff','#fff1c9'];
+      const rnd=(a,b)=>a+Math.random()*(b-a),pick=()=>colors[Math.random()*colors.length|0];
+      let w=0,h=0,raf=0,last=0,next=0,rockets=[],sparks=[];
+      function size(){const d=Math.min(devicePixelRatio||1,2);w=hero.clientWidth;h=hero.clientHeight;cv.width=w*d;cv.height=h*d;g.setTransform(d,0,0,d,0,0)}
+      function launch(){const ty=rnd(h*.08,h*.62);rockets.push({x:rnd(w*.05,w*.95),y:h,vx:rnd(-40,40),vy:-Math.sqrt(2*520*(h-ty)),c:pick()})}
+      function burst(r){
+        const narrow=w<720,n=narrow?60:110,power=rnd(narrow?120:180,narrow?250:380),c2=Math.random()<.5?pick():r.c,ring=Math.random()<.25;
+        for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=ring?power*rnd(.92,1):power*Math.sqrt(Math.random());sparks.push({x:r.x,y:r.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,c:i%3?r.c:c2,t:0,life:rnd(.9,1.8),s:rnd(1.6,3.2)})}
+        sparks.push({x:r.x,y:r.y,vx:0,vy:0,c:'#fff',t:0,life:.16,s:narrow?11:16});
+        if(sparks.length>2600)sparks.splice(0,sparks.length-2600);
+      }
+      function frame(now){
+        raf=requestAnimationFrame(frame);
+        const dt=Math.min(.05,(now-(last||now))/1000);last=now;
+        if(w!==hero.clientWidth||h!==hero.clientHeight)size();
+        if(!w||!h)return;
+        g.globalCompositeOperation='destination-out';g.fillStyle='rgba(0,0,0,'+Math.min(1,dt*11)+')';g.fillRect(0,0,w,h);
+        g.globalCompositeOperation='lighter';
+        next-=dt;if(next<=0){const volley=Math.random()<.18?4:1;for(let i=0;i<volley;i++)launch();next=rnd(.12,.34)}
+        rockets=rockets.filter(r=>{r.x+=r.vx*dt;r.y+=r.vy*dt;r.vy+=520*dt;g.fillStyle=r.c;g.beginPath();g.arc(r.x,r.y,2.6,0,7);g.fill();if(r.vy<-20)return true;burst(r);return false});
+        sparks=sparks.filter(p=>{p.t+=dt;if(p.t>=p.life)return false;const k=Math.pow(.18,dt);p.vx*=k;p.vy=p.vy*k+90*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;g.globalAlpha=Math.min(p.s>8?.22:1,(1-p.t/p.life)*1.6);g.fillStyle=p.c;g.beginPath();g.arc(p.x,p.y,p.s,0,7);g.fill();return true});
+        g.globalAlpha=1;
+      }
+      const play=()=>{cancelAnimationFrame(raf);last=0;if(!document.hidden)raf=requestAnimationFrame(frame)};
+      document.addEventListener('visibilitychange',play);
+      size();for(let i=0;i<6;i++)launch();play();
+      return ()=>{cancelAnimationFrame(raf);document.removeEventListener('visibilitychange',play);cv.remove()};
+    }
+    function syncFinale(){
+      const hero=document.querySelector('.hero'),now=Date.now();
+      const on=Boolean(hero)&&(finalePreview||(now>=FINALE_FROM&&now<FINALE_TO))&&!matchMedia('(prefers-reduced-motion:reduce)').matches;
+      if(on&&!finaleStop)finaleStop=fireworkShow(hero);
+      else if(!on&&finaleStop){finaleStop();finaleStop=null}
+    }
+    setTimeout(syncFinale,0);setInterval(syncFinale,1000);
     function show(view){if(view==='form'&&syncFormClosed()){toast(FORM_CLOSED_TEXT,true);state.form=null;if(state.view!=='login')return;view='board'}if(view!=='login'&&!session().token){state.back=view;view='login'}const pv=state.view;try{if(state.restored)sessionStorage.setItem('v5LastView',KEEP_VIEWS.includes(view)?view:'')}catch(err){}if(view==='universe')setTimeout(openPendingStory,0);state.tlLeft=null;if(view==='universe'||pv==='universe'||view==='form'||view==='mail'||view==='arena'||pv==='arena'){window.scrollTo(0,0)}if(view==='board'&&pv!=='board'){window.scrollTo(0,0);/* 回首頁：綠底收成只剩下拉列，畫面停在「最新案件列表」標題 */setTimeout(()=>{$('team')?.classList.add('is-collapsed');setTimeout(()=>{const h=document.querySelector('.section-head');if(h&&state.view==='board')window.scrollTo(0,Math.max(0,h.getBoundingClientRect().top+window.scrollY-86))},560)},0)}else if(view==='board'){$('team')?.classList.remove('is-collapsed')}
       if((view==='projects'||view==='board')&&pv!==view)state.cardEnter=true;
       state.view=view;syncCaseUrl(view);
