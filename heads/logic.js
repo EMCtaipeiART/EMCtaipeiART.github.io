@@ -25,6 +25,9 @@ const Li = (a, b) => lv => Math.round(L(a, b)(lv));
 // 集氣量：Lv6 以後每級只少原本的四分之一（免得 Lv10 幾乎一直能放技能）
 const G = (a, b) => Array.from({ length: SKILL_MAX }, (_, i) => Math.round(i < 6 ? a + (b - a) * i / 5 : b + (b - a) * (i - 5) * .25 / 5));
 
+/** 還沒有專屬技能的新同事共用的一招 */
+const newSkill = () => ({ name: '新人報到', kind: 'random', type: '消除', gauge: G(15, 11), val: Li(13, 24), text: v => `隨機消掉 ${v} 顆` });
+
 export const CHARS = [
   { id: 'Machi', group: '設計部', color: '#ff8fb1', skill: { name: '拍板定案', kind: 'clearMost', type: '消除', gauge: G(24, 20), val: L(0, .5),
     text: v => (v ? `消掉盤面上最多的那一種頭，再把第二多的消掉 ${Math.round(v * 100)}%` : '消掉盤面上最多的那一種頭') + `，怪物嚇呆 ${(2 + v * 4).toFixed(0)} 秒不能出招` } },
@@ -66,6 +69,7 @@ export const CHARS = [
     text: v => `X 形斜線消除${v.sec ? '，再 +1 秒' : ''}` } },
   { id: '邱品豪', group: '同仁', color: '#ffc6a0', skill: { name: '經驗分享', kind: 'exp', type: '資源', gauge: G(14, 10), val: lv => ({ mult: L(1.5, 2)(lv), n: Li(6, 12)(lv), hit: L(.06, .12)(lv) }),
     text: v => `一針見血：直接打掉怪物 ${Math.round(v.hit * 100)}% 血量，這局經驗 ×${v.mult.toFixed(1)}，並隨機消掉 ${v.n} 顆` } },
+  { id: '蔡宜君', group: '同仁', color: '#bfe3ff', skill: newSkill() },
   { id: '坂本龍喵', group: '寵物', color: '#ffcf8a', img: '../assets/xiaohua.webp', skill: { name: '午睡貓掌', kind: 'paw', type: '消除', gauge: G(20, 16), val: L(110, 160),
     text: v => `一掌拍下，消掉中央一大圈（半徑 ${Math.round(v)}），怪物被拍暈 1.5 秒` } },
   { id: '咪咪喵', group: '寵物', color: '#f2d3a6', img: '../assets/xiaomai.webp', skill: { name: '伸懶腰', kind: 'bottom', type: '消除', gauge: G(17, 13), val: L(1.7, 2.7),
@@ -78,8 +82,31 @@ export const CHARS = [
 export const byId = Object.fromEntries(CHARS.map(c => [c.id, c]));
 /** 名單以外、自己做好角色的新同事：也變成可以玩的頭，技能先用共用的一招 */
 export function addPeople(names) {
-  for (const id of names) if (id && !byId[id] && id !== GHOST) { const c = { id, group: '同仁', color: '#bfe3ff', skill: { name: '新人報到', kind: 'random', type: '消除', gauge: G(15, 11), val: Li(13, 24), text: v => `隨機消掉 ${v} 顆` } }; CHARS.push(c); byId[id] = c; }
+  for (const id of names) if (id && !byId[id] && id !== GHOST) { const c = { id, group: '同仁', color: '#bfe3ff', skill: newSkill() }, i = CHARS.findIndex(x => x.group === '寵物'); CHARS.splice(i < 0 ? CHARS.length : i, 0, c); byId[id] = c; }   // 排在寵物前面
 }
+// ---- 離職同仁（2026-12-31 Machi：下架並補轉蛋券）----
+// 名單來自元宇宙管理者工具的「離職人員」（Worker 的 headsRank／headsSave 會帶 left）。下架＝轉蛋、盤面、收藏、主角都不再出現；
+// 存檔裡的 owned 不刪，取消離職就整個復原。
+let gone = new Set(['邱品豪']);   // 還沒連上時的預設
+export const setGone = names => { gone = new Set(names); };
+export const isGone = id => gone.has(id);
+export const roster = () => CHARS.filter(c => !gone.has(c.id));
+export const liveOwned = save => Object.keys(save.owned).filter(id => !gone.has(id));
+/** 主角沒有或已離職：換回自己，沒有自己就換第一位還在的 */
+export function settleMain(save, me) {
+  if (save.owned[save.main] && !gone.has(save.main)) return;
+  save.main = me && save.owned[me] && !gone.has(me) ? me : liveOwned(save)[0] || '';
+}
+/** 每 1 級技能補 1 張轉蛋券。comp 記住每位補過幾級，換裝置或重複呼叫都不會多補。回傳這次補的 [{ id, n }] */
+export function compensateGone(save) {
+  const out = [];
+  for (const id of gone) {
+    const o = save.owned[id], n = o ? Math.max(1, o.skill || 1) - (save.comp[id] || 0) : 0;
+    if (n > 0) { save.comp[id] = (save.comp[id] || 0) + n; save.tix.got += n; out.push({ id, n }); }
+  }
+  return out;
+}
+const cleanComp = (raw, owned) => Object.fromEntries(Object.entries(raw && typeof raw === 'object' ? raw : {}).filter(([id]) => owned[id]).map(([id, v]) => [id, clampInt(v, 0, SKILL_MAX)]));
 export const GROUPS = ['設計部', '企劃部／專案部', '同仁', '寵物'];
 export const skillVal = (id, lv) => byId[id].skill.val(Math.max(1, Math.min(SKILL_MAX, lv || 1)));
 export const skillText = (id, lv) => byId[id].skill.text(skillVal(id, lv));
@@ -123,7 +150,7 @@ export function addExp(lv, exp, gain) {
 // ---- 轉蛋 ----
 /** rand：0～1 的亂數函式。starter＝新手免費轉蛋，前 5 次保證抽到還沒有的 */
 export function pull(owned, rand, starter = false) {
-  const all = CHARS.map(c => c.id), fresh = all.filter(id => !owned[id]);
+  const all = roster().map(c => c.id), fresh = all.filter(id => !owned[id]);
   const pool = starter && fresh.length ? fresh : all;
   const id = pool[Math.floor(rand() * pool.length) % pool.length];
   const had = owned[id];
@@ -145,7 +172,7 @@ export function applyPull(save, res) {
 export function freshSave(me) {
   const save = { v: SAVE_VERSION, coins: 0, owned: {}, main: '', starter: STARTER_PULLS, best: 0, sbest: 0, week: '', weekBest: 0, sweekBest: 0,
     stats: { games: 0, total: 0, longest: 0, skills: 0, fevers: 0 }, items: [], sound: true, at: 0,
-    daily: freshDaily(''), tix: { got: 0, used: 0 }, stages: {} };
+    daily: freshDaily(''), tix: { got: 0, used: 0 }, comp: {}, stages: {} };
   if (me && byId[me]) { save.owned[me] = { lv: 1, exp: 0, skill: 1 }; save.main = me; }
   return save;
 }
@@ -157,13 +184,14 @@ export function readSave(raw, me) {
   for (const [id, o] of Object.entries(raw.owned || {})) if (byId[id]) save.owned[id] = {
     lv: clampInt(o.lv, 1, LEVEL_MAX), exp: clampInt(o.exp, 0, 1e7), skill: clampInt(o.skill, 1, SKILL_MAX) };
   if (me && byId[me] && !save.owned[me]) save.owned[me] = { lv: 1, exp: 0, skill: 1 };
-  if (!save.owned[save.main]) save.main = Object.keys(save.owned)[0] || '';
+  settleMain(save, me);
   save.coins = clampInt(save.coins, 0, 1e9);
   save.items = (Array.isArray(raw.items) ? raw.items : []).filter(id => ITEMS.some(i => i.id === id));
   const d = raw.daily && typeof raw.daily === 'object' ? raw.daily : {};
   save.daily = { day: /^\d{4}-\d{2}-\d{2}$/.test(String(d.day || '')) ? d.day : '', prog: {}, claimed: (Array.isArray(d.claimed) ? d.claimed : []).filter(k => DAILY_POOL.some(m => m.id === k)), bonus: Boolean(d.bonus) };
   for (const m of DAILY_POOL) if (d.prog?.[m.id]) save.daily.prog[m.id] = clampInt(d.prog[m.id], 0, 1e9);
   save.tix = { got: clampInt(raw.tix?.got, 0, 1e6), used: clampInt(raw.tix?.used, 0, 1e6) };
+  save.comp = cleanComp(raw.comp, save.owned);
   save.stages = cleanStages(raw.stages);
   return save;
 }
@@ -190,11 +218,12 @@ export function mergeSave(a, b, me) {
   out.daily = mergeDaily(a.daily, B.daily);
   out.tix = { got: Math.max(a.tix?.got || 0, B.tix.got), used: Math.max(a.tix?.used || 0, B.tix.used) };
   out.stages = { ...(a.stages || {}) }; for (const [k, v] of Object.entries(B.stages)) out.stages[k] = Math.max(out.stages[k] || 0, v);
-  if (!out.owned[out.main]) out.main = Object.keys(out.owned)[0] || '';
+  out.comp = { ...(a.comp || {}) }; for (const [k, v] of Object.entries(B.comp)) out.comp[k] = Math.max(out.comp[k] || 0, v);
+  settleMain(out, me);
   return out;
 }
 /** 上傳雲端的部分（不含遊戲幣與道具） */
-export const cloudPart = s => ({ owned: s.owned, main: s.main, starter: s.starter, best: s.best, sbest: s.sbest, week: s.week, weekBest: s.weekBest, sweekBest: s.sweekBest, stats: s.stats, sound: s.sound, at: s.at, daily: s.daily, tix: s.tix, stages: s.stages });
+export const cloudPart = s => ({ owned: s.owned, main: s.main, starter: s.starter, best: s.best, sbest: s.sbest, week: s.week, weekBest: s.weekBest, sweekBest: s.sweekBest, stats: s.stats, sound: s.sound, at: s.at, daily: s.daily, tix: s.tix, comp: s.comp, stages: s.stages });
 const clampInt = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(Number(v)) || lo));
 
 // ---- 每日任務（台北時間每天 00:00 換）----
@@ -247,8 +276,8 @@ export function weekKey(t = Date.now()) {
 export function boardTypes(save, rand, four = false) {
   const n = four ? 4 : 5, main = save.main;
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const others = shuffle(Object.keys(save.owned).filter(id => id !== main));
-  const guests = shuffle(CHARS.map(c => c.id).filter(id => !save.owned[id]));
+  const others = shuffle(liveOwned(save).filter(id => id !== main));
+  const guests = shuffle(roster().map(c => c.id).filter(id => !save.owned[id]));
   const list = [main, ...others, ...guests].slice(0, n);
   let g = 0; while (list.length < n) list.push(GHOST + (g++ ? g : ''));
   return list;

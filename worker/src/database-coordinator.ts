@@ -4312,9 +4312,9 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       const classic = part(stageMode ? (await this.ctx.storage.get<RankRow[]>('heads-rank:' + week)) || [] : list, 'best');
       const stage = part(stageMode ? list : (await this.ctx.storage.get<RankRow[]>('heads-rank-stage:' + week)) || [], 'sbest');
       const st = s?.stages || {}, cleared = [1, 2, 3].map(lv => Object.values(st).filter(v => v >= lv).length);
-      const main = s?.main || classic.weekMain || stage.weekMain;
+      const left = this.pixelOfficeLeft(), main = [s?.main, classic.weekMain, stage.weekMain].find(m => m && !left.includes(m)) || '';   // 離職同仁不顯示、不算收集數
       return { ok: true, action, week, profile: {
-        name: who, cloud: Boolean(s), main, mainLv: s?.owned?.[main]?.lv || 0, owned: s ? Object.keys(s.owned).length : 0,
+        name: who, cloud: Boolean(s), main, mainLv: s?.owned?.[main]?.lv || 0, owned: s ? Object.keys(s.owned).filter(id => !left.includes(id)).length : 0,
         ...classic, stage: { ...stage, cleared }, stats: s?.stats || {}
       } } as ApiResult;
     }
@@ -4333,7 +4333,8 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       const old = new Date(Date.parse(week) - 14 * 86400_000).toISOString().slice(0, 10);
       await this.ctx.storage.delete(prefix + old);
     }
-    return { ok: true, action, week, ranks: list.slice(0, 30).map((e, i) => ({ rank: i + 1, name: e.name, score: e.score, main: e.main })) } as ApiResult;
+    const left = this.pixelOfficeLeft();
+    return { ok: true, action, week, left, ranks: list.filter(e => !left.includes(e.name)).slice(0, 30).map((e, i) => ({ rank: i + 1, name: e.name, score: e.score, main: left.includes(e.main) ? '' : e.main })) } as ApiResult;
   }
 
   /** 頭頭是道雲端存檔：登入的人送上本機進度，和雲端的只增不減地合併後回傳 */
@@ -4346,7 +4347,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     if (text(payload.op) !== 'sync') return { ok: true, action, save: old || null } as ApiResult;
     const merged = mergeHeadsSave(old, cleanHeadsSave(payload.save));
     await this.ctx.storage.put(key, merged);
-    return { ok: true, action, save: merged } as ApiResult;
+    return { ok: true, action, save: merged, left: this.pixelOfficeLeft() } as ApiResult;
   }
 
   /** 頭頭是道「發起挑戰」（事後比分）：op create／list／reply，要登入；資料只在 DO storage，7 天過期 */
