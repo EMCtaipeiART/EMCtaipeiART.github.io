@@ -1568,26 +1568,28 @@
       function size(){const d=Math.min(devicePixelRatio||1,2);w=hero.clientWidth;h=hero.clientHeight;cv.width=w*d;cv.height=h*d;g.setTransform(d,0,0,d,0,0)}
       function launch(){const ty=rnd(h*.08,h*.62);rockets.push({x:rnd(w*.05,w*.95),y:h,vx:rnd(-40,40),vy:-Math.sqrt(2*520*(h-ty)),c:pick()})}
       function burst(r){
-        const narrow=w<720,n=narrow?60:110,power=rnd(narrow?120:180,narrow?250:380),c2=Math.random()<.5?pick():r.c,ring=Math.random()<.25;
-        for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=ring?power*rnd(.92,1):power*Math.sqrt(Math.random());sparks.push({x:r.x,y:r.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,c:i%3?r.c:c2,t:0,life:rnd(.9,1.8),s:rnd(1.6,3.2)})}
-        sparks.push({x:r.x,y:r.y,vx:0,vy:0,c:'#fff',t:0,life:.16,s:narrow?11:16});
-        if(sparks.length>2600)sparks.splice(0,sparks.length-2600);
+        const narrow=w<720,n=narrow?85:150,power=rnd(narrow?120:180,narrow?250:380),c2=Math.random()<.5?pick():r.c,ring=Math.random()<.25;
+        for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=ring?power*rnd(.92,1):power*Math.sqrt(Math.random());sparks.push({x:r.x,y:r.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,c:i%3?r.c:c2,t:0,life:rnd(.9,1.8),s:rnd(.6,1.5)})}
+        sparks.push({x:r.x,y:r.y,vx:0,vy:0,c:'#fff',t:0,life:.16,s:narrow?6:9});
+        if(sparks.length>3600)sparks.splice(0,sparks.length-3600);
       }
       /* 煙火字：把文字畫在看不見的畫布上取點，火花從中心炸開排成字，停一下再散落。
          左右兩側輪流出現，大小、高低、傾斜都隨機，不排整齊。 */
       const WORDS=[['2027'],['HAPPY','NEW YEAR'],['新年快樂'],['2027'],['HAPPY','2027']];
       function spell(){
-        const i=wordAt++,lines=WORDS[Math.random()*WORDS.length|0],narrow=w<720,side=i%2?1:0;
+        /* 中央內容約佔左右各 330px：字只能待在兩側剩下的空間；窄螢幕沒有側欄，改縮在左右上角 */
+        const side=wordAt++%2,zone=w/2-330,corner=zone<110,box=corner?Math.min(104,w*.27):Math.min(zone-24,rnd(120,220));
+        let lines=WORDS[Math.random()*WORDS.length|0];if(corner)lines=lines.flatMap(t=>t==='新年快樂'?['新年','快樂']:t.split(' '));
         const off=document.createElement('canvas'),o=off.getContext('2d',{willReadFrequently:true}),font=px=>'900 '+px+'px "Arial Black","PingFang TC","Noto Sans TC",sans-serif';
         o.font=font(100);const widest=Math.max(...lines.map(t=>o.measureText(t).width));
-        const wide=w*(narrow?rnd(.38,.66):rnd(.17,.36)),px=Math.max(22,Math.floor(Math.min(100*wide/widest,170,h*.24))),lh=px*1.08;
-        off.width=Math.ceil(widest*px/100+px);off.height=Math.ceil(lh*lines.length+px*.3);
+        const px=Math.floor(Math.min(100*box*.9/widest,74)),lh=px*1.1;
+        off.width=Math.ceil(widest*px/100+8);off.height=Math.ceil(lh*lines.length+8);
         o.font=font(px);o.textAlign='center';o.textBaseline='middle';o.fillStyle='#fff';
-        lines.forEach((t,n)=>o.fillText(t,off.width/2,px*.65+n*lh));
-        const data=o.getImageData(0,0,off.width,off.height).data,step=Math.max(3,Math.round(px/19)),color=colors[Math.random()*(colors.length-1)|0],pts=[];
-        for(let y=0;y<off.height;y+=step)for(let x=0;x<off.width;x+=step)if(data[(y*off.width+x)*4+3]>128)pts.push({tx:x-off.width/2,ty:y-off.height/2,dx:rnd(-30,30),dy:rnd(-10,60),c:Math.random()<.18?'#fff':color});
-        const half=off.width/2,cx=Math.min(w-half,Math.max(half,w*(side?rnd(.68,.88):rnd(.12,.32)))),cy=rnd(Math.max(h*.1,off.height/2),Math.max(h*.14,h*.66));
-        words.push({pts,t:0,cx,cy,a:rnd(-.24,.24),r:Math.max(1.4,step*.36),hold:rnd(1.6,2.6)});
+        lines.forEach((t,n)=>o.fillText(t,off.width/2,4+lh*(n+.5)));
+        const data=o.getImageData(0,0,off.width,off.height).data,step=Math.max(2,Math.round(px/24)),color=colors[Math.random()*(colors.length-1)|0],pts=[];
+        for(let y=0;y<off.height;y+=step)for(let x=0;x<off.width;x+=step)if(data[(y*off.width+x)*4+3]>128)pts.push({tx:x-off.width/2,ty:y-off.height/2,dx:rnd(-16,16),dy:rnd(-6,34),c:Math.random()<.18?'#fff':color});
+        const half=off.width/2+8,far=Math.max(half,(corner?box:zone)-half),x=rnd(half,far),cy=corner?rnd(off.height/2+4,Math.max(off.height/2+4,h*.17)):rnd(off.height/2+24,Math.max(off.height/2+24,h*.7));
+        words.push({pts,t:0,cx:side?w-x:x,cy,a:rnd(-.2,.2),r:Math.max(.8,step*.38),hold:rnd(1.6,2.6)});
       }
       function drawWords(dt){
         wordWait-=dt;if(wordWait<=0&&words.length<(w<720?2:3)){spell();wordWait=rnd(.5,1.3)}
@@ -1596,7 +1598,7 @@
           if(fall>=.9)return false;
           const cos=Math.cos(word.a),sin=Math.sin(word.a),at=q=>[word.cx+(q.tx*cos-q.ty*sin)*grow+q.dx*fall,word.cy+(q.tx*sin+q.ty*cos)*grow+q.dy*fall+80*fall*fall];
           g.globalAlpha=1-fall/.9;
-          g.fillStyle='rgba(14,8,48,.6)';g.beginPath();for(const q of word.pts){const [x,y]=at(q);g.moveTo(x+word.r*2.3,y);g.arc(x,y,word.r*2.3,0,7)}g.fill();
+          g.fillStyle='rgba(14,8,48,.6)';g.beginPath();for(const q of word.pts){const [x,y]=at(q);g.moveTo(x+word.r*2,y);g.arc(x,y,word.r*2,0,7)}g.fill();
           for(const q of word.pts){const [x,y]=at(q);g.fillStyle=q.c;g.beginPath();g.arc(x,y,word.r*(Math.random()<.04?1.8:1),0,7);g.fill()}
           g.globalAlpha=1;return true;
         });
@@ -1609,8 +1611,8 @@
         g.globalCompositeOperation='destination-out';g.fillStyle='rgba(0,0,0,'+Math.min(1,dt*11)+')';g.fillRect(0,0,w,h);
         g.globalCompositeOperation='lighter';
         next-=dt;if(next<=0){const volley=Math.random()<.18?4:1;for(let i=0;i<volley;i++)launch();next=rnd(.18,.45)}
-        rockets=rockets.filter(r=>{r.x+=r.vx*dt;r.y+=r.vy*dt;r.vy+=520*dt;g.fillStyle=r.c;g.beginPath();g.arc(r.x,r.y,2.6,0,7);g.fill();if(r.vy<-20)return true;burst(r);return false});
-        sparks=sparks.filter(p=>{p.t+=dt;if(p.t>=p.life)return false;const k=Math.pow(.18,dt);p.vx*=k;p.vy=p.vy*k+90*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;g.globalAlpha=Math.min(p.s>8?.22:1,(1-p.t/p.life)*1.6);g.fillStyle=p.c;g.beginPath();g.arc(p.x,p.y,p.s,0,7);g.fill();return true});
+        rockets=rockets.filter(r=>{r.x+=r.vx*dt;r.y+=r.vy*dt;r.vy+=520*dt;g.fillStyle=r.c;g.beginPath();g.arc(r.x,r.y,1.4,0,7);g.fill();if(r.vy<-20)return true;burst(r);return false});
+        sparks=sparks.filter(p=>{p.t+=dt;if(p.t>=p.life)return false;const k=Math.pow(.18,dt);p.vx*=k;p.vy=p.vy*k+90*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;g.globalAlpha=Math.min(p.s>4?.22:1,(1-p.t/p.life)*1.6);g.fillStyle=p.c;g.beginPath();g.arc(p.x,p.y,p.s,0,7);g.fill();return true});
         g.globalAlpha=1;
         g.globalCompositeOperation='source-over';drawWords(dt);
       }
