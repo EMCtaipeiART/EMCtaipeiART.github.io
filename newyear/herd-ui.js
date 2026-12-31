@@ -1,14 +1,14 @@
 // 走春牧羊的介面：花盆、籃子、羊圈、拔羊的演出。
-import * as R from './herd-rules.js?v=51';
-import { NEWS } from './herd-news.js?v=51';
+import * as R from './herd-rules.js?v=52';
+import { NEWS } from './herd-news.js?v=52';
 import { faceImg, GHOST, paint } from './who.js?v=20';
-import { act, greet, isle, post, purse, shop, st } from './herd-save.js?v=51';
-import { portrait, worn } from './herd-wear.js?v=51';
+import { act, greet, isle, post, purse, shop, st } from './herd-save.js?v=52';
+import { portrait, worn } from './herd-wear.js?v=52';
 import { now } from './cloud.js?v=20';
-import * as SFX from './herd-sfx.js?v=51';
-import * as FX from './herd-fx.js?v=51';
-import * as FOOT from './herd-walk.js?v=51';
-import * as SKY from './herd-sky.js?v=51';
+import * as SFX from './herd-sfx.js?v=52';
+import * as FX from './herd-fx.js?v=52';
+import * as FOOT from './herd-walk.js?v=52';
+import * as SKY from './herd-sky.js?v=52';
 import { play, unlock } from './sound.js?v=19';
 const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=12`, m = w => Math.ceil(w / R.METRE).toLocaleString();
 let view = null, wish = 0, whom = '', toss = '', inn = null, pal = null, asked = false, here = null, team = {}, open = '', slot = 0, was = '', hooks = {}, toastT = 0;

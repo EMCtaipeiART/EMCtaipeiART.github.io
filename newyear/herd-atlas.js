@@ -1,8 +1,8 @@
 // 走春牧羊的大地圖：一次只看一種東西（景點、花田、大花、貨物、同事），可以拖、可以放大；擠在一起的先合成一個數字，點一下就放大散開。
 // 街道、公園、河直接照地圖資料畫，放大也清楚。只有要變的時候才重畫，不耗電。
-import * as M from './herd-map.js?v=51';
-import * as R from './herd-rules.js?v=51';
-import { field, st } from './herd-save.js?v=51';
+import * as M from './herd-map.js?v=52';
+import * as R from './herd-rules.js?v=52';
+import { field, st } from './herd-save.js?v=52';
 import { faceImg, paint } from './who.js?v=20';
 import { now } from './cloud.js?v=20';
 import { play } from './sound.js?v=19';
@@ -34,7 +34,7 @@ function base() {
   c.fillStyle = '#7cc466'; c.beginPath(); for (const g of M.PARKS) if (g && seen(g, 0)) trace(c, g.p, true); c.fill();
   for (const w of M.WATERS) if (seen(w, w.h)) { c.beginPath(); trace(c, w.p, !w.h); if (w.h) { c.strokeStyle = '#74c6e6'; c.lineWidth = Math.max(1, px(w.h * 2)); c.stroke(); } else { c.fillStyle = '#74c6e6'; c.fill(); } }
   const least = view.s > 80000 ? 100 : view.s > 26000 ? 60 : 0, l = M.WAYS.filter(r => r.c >= least && seen(r, 60)), w = r => r.c > 200 ? px(420) : Math.max(r.c > 100 ? 2.6 : r.c > 60 ? 1.8 : 1.1, px(r.c > 100 ? 120 : 84)); for (const top of [0, 1]) for (const r of l) { c.beginPath(); trace(c, r.p); c.lineWidth = w(r) + (top ? 0 : 1.8); c.strokeStyle = r.c > 200 ? '#c9ccd2' : top ? r.c > 100 ? '#fff0bf' : '#fffdf4' : '#d8b97e'; c.stroke(); }
-  if (view.s < 11000) { c.font = '700 11px "Noto Sans TC",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 3; c.strokeStyle = '#fffdf4'; c.fillStyle = '#8a6a3c'; const used = new Set(), at = []; for (const q of M.signs(view.x, view.y, view.x + view.s, view.y + high())) { const x = X(q.x), y = Y(q.y); if (used.has(q.n) || x < 30 || y < 12 || x > box - 30 || y > tall - 12 || /巷/.test(q.n) && view.s > 5000 || at.some(o => Math.hypot(o[0] - x, o[1] - y) < 58)) continue; used.add(q.n); at.push([x, y]); c.save(); c.translate(x, y); c.rotate(q.a); c.strokeText(q.n, 0, 0); c.fillText(q.n, 0, 0); c.restore(); } }
+  if (view.s < 11000) { c.font = '700 11px "PingFang TC","Heiti TC","Noto Sans TC","Microsoft JhengHei",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 3; c.strokeStyle = '#fffdf4'; c.fillStyle = '#8a6a3c'; const used = new Set(), at = []; for (const q of M.signs(view.x, view.y, view.x + view.s, view.y + high())) { const x = X(q.x), y = Y(q.y); if (used.has(q.n) || x < 30 || y < 12 || x > box - 30 || y > tall - 12 || /巷/.test(q.n) && view.s > 5000 || at.some(o => Math.hypot(o[0] - x, o[1] - y) < 58)) continue; used.add(q.n); at.push([x, y]); c.save(); c.translate(x, y); c.rotate(q.a); c.strokeText(q.n, 0, 0); c.fillText(q.n, 0, 0); c.restore(); } }
   c.imageSmoothingQuality = 'high'; { const [a, b, d, f] = M.WORLD; c.drawImage(hooks.veil, X(a), Y(b), px(hooks.veil.width * hooks.FOG), px(hooks.veil.height * hooks.FOG)); c.fillStyle = '#fff6e8'; c.beginPath(); c.rect(0, 0, box, tall); c.rect(X(a) + 2, Y(b) + 2, px(hooks.veil.width * hooks.FOG) - 4, px(hooks.veil.height * hooks.FOG) - 4); c.fill('evenodd'); }
 }
 

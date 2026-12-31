@@ -1,7 +1,7 @@
 // 走春牧羊的同事：附近的同事和他們的羊群。正在玩的會走動，離線的留在最後的位置休息。位置每十幾秒更新一次，中間用走的補起來。
-import { street, toRoad } from './herd-map.js?v=51';
-import * as R from './herd-rules.js?v=51';
-import { folk } from './herd-save.js?v=51';
+import { street, toRoad } from './herd-map.js?v=52';
+import * as R from './herd-rules.js?v=52';
+import { folk } from './herd-save.js?v=52';
 import { now } from './cloud.js?v=20';
 import { atlasOf, walkOf } from './who.js?v=20';
 const LIVE = 60000, SEE = 1500, MOST = 6, LAMBS = 8, TAU = Math.PI * 2, crew = new Map(), looks = new Map();
@@ -43,9 +43,9 @@ export function draw(c, k, X, Y, W, H, t) {   // k：herd.js 給的工具 { put,
     if (a.x < X - 80 || a.x > X + W + 80 || a.y < Y - 20 || a.y > Y + H + 150) continue;
     k.put(a.y, () => {
       const x = a.x - X, y = a.y - Y, cheer = t - a.hi < 3.5, hop = cheer ? Math.abs(Math.sin(t * 7)) * 9 : 0, im = looks.get(a.n); k.sh(x, y - 2, 54, 20); if (k.shield && im) k.shield(x, y); if (im) body(c, im, x, y, a.face, a.go ? a.step : -1, hop);
-      const f = folk.get(a.n), sub = a.on || !f ? '' : `${ago(now() - f.at)}來過`; c.save(); c.textAlign = 'center'; c.font = '800 13px "Noto Sans TC",sans-serif'; const w = c.measureText(a.n).width + 28, top = y - 116; c.fillStyle = '#fffaf0f2'; c.strokeStyle = a.on ? '#1c9a3f' : '#d79b36'; c.lineWidth = 2; c.beginPath(); c.roundRect(x - w / 2, top, w, 21, 11); c.fill(); c.stroke(); c.fillStyle = a.on ? '#25b84d' : '#c9ae83'; c.beginPath(); c.arc(x - w / 2 + 10, top + 10.5, 4, 0, TAU); c.fill(); c.fillStyle = '#7a2b12'; c.fillText(a.n, x + 5, top + 15.5);
-      if (sub) { c.font = '700 11px "Noto Sans TC",sans-serif'; c.lineWidth = 3.5; c.lineJoin = 'round'; c.strokeStyle = '#fffaf0'; c.strokeText(sub, x, top - 6); c.fillText(sub, x, top - 6); }
-      if (cheer) { const q = Math.min(1, (t - a.hi) * 5), txt = '新年快樂！'; c.translate(x, top - 6); c.scale(q, q); c.font = '900 15px "Noto Sans TC",sans-serif'; const u = c.measureText(txt).width + 26; c.fillStyle = '#e8372c'; c.beginPath(); c.roundRect(-u / 2, -32, u, 28, 14); c.fill(); c.beginPath(); c.moveTo(-7, -5); c.lineTo(7, -5); c.lineTo(0, 4); c.fill(); c.fillStyle = '#fff4d6'; c.fillText(txt, 0, -12.5); } c.restore();
+      const f = folk.get(a.n), sub = a.on || !f ? '' : `${ago(now() - f.at)}來過`; c.save(); c.textAlign = 'center'; c.font = '800 13px "PingFang TC","Heiti TC","Noto Sans TC","Microsoft JhengHei",sans-serif'; const w = c.measureText(a.n).width + 28, top = y - 116; c.fillStyle = '#fffaf0f2'; c.strokeStyle = a.on ? '#1c9a3f' : '#d79b36'; c.lineWidth = 2; c.beginPath(); c.roundRect(x - w / 2, top, w, 21, 11); c.fill(); c.stroke(); c.fillStyle = a.on ? '#25b84d' : '#c9ae83'; c.beginPath(); c.arc(x - w / 2 + 10, top + 10.5, 4, 0, TAU); c.fill(); c.fillStyle = '#7a2b12'; c.fillText(a.n, x + 5, top + 15.5);
+      if (sub) { c.font = '700 11px "PingFang TC","Heiti TC","Noto Sans TC","Microsoft JhengHei",sans-serif'; c.lineWidth = 3.5; c.lineJoin = 'round'; c.strokeStyle = '#fffaf0'; c.strokeText(sub, x, top - 6); c.fillText(sub, x, top - 6); }
+      if (cheer) { const q = Math.min(1, (t - a.hi) * 5), txt = '新年快樂！'; c.translate(x, top - 6); c.scale(q, q); c.font = '900 15px "PingFang TC","Heiti TC","Noto Sans TC","Microsoft JhengHei",sans-serif'; const u = c.measureText(txt).width + 26; c.fillStyle = '#e8372c'; c.beginPath(); c.roundRect(-u / 2, -32, u, 28, 14); c.fill(); c.beginPath(); c.moveTo(-7, -5); c.lineTo(7, -5); c.lineTo(0, 4); c.fill(); c.fillStyle = '#fff4d6'; c.fillText(txt, 0, -12.5); } c.restore();
     });
   }
 }
