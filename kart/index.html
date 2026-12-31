@@ -1491,11 +1491,24 @@ async function cloudSync() {
     else { const j = await (await fetch(KAPI, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: KME.token, save: SAVE }), signal: AbortSignal.timeout(9000) })).json();
       if (!j.ok) throw new Error('x'); if (!j.login) cloudMsg = '登入已過期：回網站重新登入，紀錄才會存到帳號'; else { TOP = j.top; if (j.save && j.save.v > SAVE.v) { SAVE = Object.assign(SAVE, j.save); SAVE.gold = j.save.gold; fixSave(); writeLocal(); } if (refundItems()) persist(); cloudMsg = '紀錄已存到帳號「' + j.nick + '」（跨裝置共用）'; goldWallet.sync(); } }
   } catch (e) { cloudMsg = '雲端暫時連不上：紀錄先存在這台裝置'; }
-  refreshMenu(); if (typeof showMine === 'function' && menuReady) showMine(); if (!$('garO').hidden) renderGarage();
+  refreshMenu(); if (typeof showMine === 'function' && menuReady) showMine(); redrawGarage();
 }
+/** 雲端更新後重畫車庫，留在原本捲到的位置 */
+function redrawGarage() { if ($('garO').hidden) return; const y = $('gbody') ? $('gbody').scrollTop : 0; renderGarage(); if ($('gbody')) $('gbody').scrollTop = y; }
+/** 只讀排行，不動自己的存檔；名單有變而且正看著排行才重畫 */
+async function loadTop() {
+  try {
+    const j = await (await fetch(KAPI, { cache: 'no-store', signal: AbortSignal.timeout(9000) })).json(); if (!j.ok) return;
+    const changed = JSON.stringify(j.top) !== JSON.stringify(TOP); TOP = j.top; if (changed && GT === 'top') redrawGarage();
+  } catch (e) {}
+}
+// 停在首頁或結算畫面時：切回分頁就同步存檔、遊戲幣與排行，平常每 60 秒更新排行。比賽中、分頁在背景時不讀
+const resting = () => !document.hidden && (state === 'menu' || state === 'over');
+document.addEventListener('visibilitychange', () => { if (resting()) cloudSync(); });
+setInterval(() => { if (resting()) loadTop(); }, 60000);
 /* 遊戲幣和其他小遊戲共用一個雲端餘額：雲端存檔同步成功後對帳 */
 const goldWallet = GameGold.wallet({ game: 'kart', getSave: () => SAVE, send: GameGold.post,
-  persist: changed => { if (!changed) { writeLocal(); return; } persist(); refreshMenu(); if (!$('garO').hidden) renderGarage(); },
+  persist: changed => { if (!changed) { writeLocal(); return; } persist(); refreshMenu(); redrawGarage(); },
   onReply: r => { if (r.capped) GameGold.show({ awarded: 0, balance: r.balance, today: r.cap, cap: r.cap }); } });
 const todayKey = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
 function dailyMissions() { const key = todayKey(); if (SAVE.m.d !== key) SAVE.m = { d: key, p: {}, done: {} }; let h = 7; for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0; const pool = [...MPOOL], out = []; for (let i = 0; i < 3; i++) { h = (h * 1103515245 + 12345) >>> 0; out.push(pool.splice(h % pool.length, 1)[0]); } return out; }
