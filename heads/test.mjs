@@ -149,7 +149,7 @@ t('主角等級倍數：Lv1 ×1、每級 +3%、Lv30 ×1.87；每顆頭基礎分�
 });
 t('技能 Lv10：Lv1～6 數值不變、Lv7～10 只增不減且成長變慢、集氣量至少 4', () => {
   assert.equal(SKILL_MAX, 10);
-  assert.equal(skillVal('Machi', 6), .5); assert.equal(skillVal('Anna', 6), 13); assert.equal(gaugeOf('Machi', 6), 20);
+  assert.equal(skillVal('Machi', 6), .5); assert.equal(skillVal('Anna', 6), 18); assert.equal(gaugeOf('Machi', 6), 20);
   for (const c of CHARS) {
     const n = lv => { const v = skillVal(c.id, lv); return typeof v === 'object' ? Object.values(v).reduce((a, b) => a + b, 0) : v; };
     for (let lv = 7; lv <= 10; lv++) { assert.ok(n(lv) >= n(lv - 1), c.id + lv); assert.ok(gaugeOf(c.id, lv) <= gaugeOf(c.id, lv - 1) && gaugeOf(c.id, lv) >= 4, c.id); }

@@ -17,7 +17,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Huninn&display=swap" media="print" onload="this.media='all'">
 <link rel="preload" as="image" href="logo.webp?v=1">
-<link rel="stylesheet" href="style.css?v=23">
+<link rel="stylesheet" href="style.css?v=24">
 </head>
 <body>
 <div id="app">
@@ -79,7 +79,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
       </div>
       <div class="mon-dmg" id="monDmg"></div>
     </div>
-    <div class="board felt" id="board"><canvas id="cv"></canvas><div class="aim-tip" id="aimTip" hidden></div><div class="combo" id="comboN"><b></b><span>COMBO</span></div><div class="card" id="card"><b></b></div></div>
+    <div class="board felt" id="board"><i class="bulbs a"></i><i class="bulbs b"></i><canvas id="cv"></canvas><div class="aim-tip" id="aimTip" hidden></div><div class="combo" id="comboN"><b></b><span>COMBO</span></div><div class="card" id="card"><b></b></div></div>
     <div class="play-foot">
       <button class="skill-btn" id="skillB" type="button" aria-label="放技能">
         <svg viewBox="0 0 100 100" class="ring"><circle cx="50" cy="50" r="44" class="track"/><circle cx="50" cy="50" r="44" class="fill" id="skillRing"/></svg>
@@ -93,7 +93,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
       <div class="tools"><button class="yb round" id="nudgeB" type="button" aria-label="搖一搖"><svg viewBox="0 0 24 24"><path d="M7 4.5c-2 1.8-3 4.3-3 7.5s1 5.7 3 7.5M17 4.5c2 1.8 3 4.3 3 7.5s-1 5.7-3 7.5"/><circle cx="12" cy="12" r="3.2"/></svg><small>搖一搖</small></button>
       <button class="yb round big" id="shuffleB" type="button" aria-label="洗牌"><svg viewBox="0 0 24 24"><path d="M4 7h3c4 0 6 10 10 10h3M4 17h3c1.6 0 2.8-1.6 3.8-3.4M13.2 10.4C14.2 8.6 15.4 7 17 7h3M17 4l3 3-3 3M17 14l3 3-3 3"/></svg><small>洗牌</small></button></div>
     </div>
-    <div class="cutin" id="cutin" hidden><i class="rays"></i><div class="cut-in"><img id="cutFace" alt=""><b id="cutName"></b></div></div>
+    <div class="cutin" id="cutin" hidden><i class="cb-pat"></i><i class="cb-band"></i><i class="cb-line"></i><div class="cb-bits" id="cutBits"></div><img id="cutFace" alt=""><b id="cutName"></b></div>
   </section>
 
   <!-- 彈出視窗 -->
@@ -243,7 +243,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
 <script src="../assets/game-gold.js?v=1"></script>
 <script src="net.js?v=1"></script>
 <script src="../assets/player-gate.js?v=2"></script>
-<script type="module" src="main.js?v=36"></script>
+<script type="module" src="main.js?v=38"></script>
 <script src="../assets/play-log.js?v=1" data-game="heads"></script>
 </body>
 </html>

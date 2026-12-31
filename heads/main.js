@@ -2,11 +2,12 @@
 import { CHARS, setGone, isGone, roster, liveOwned, settleMain, compensateGone, GROUPS, ITEMS, byId, GACHA_PRICE, STARTER_PULLS, DUP_REFUND, SKILL_MAX, LEVEL_MAX, skillText, gaugeOf, expNeed, addExp,
   goldForScore, expForScore, levelMult, pull, applyPull, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_BONUS, ticketsLeft, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng,
   STAGES, DIFFS, ATTACKS, monsterFor, stageOpen, stageCleared, stageReward, winStage, nextStage, diffOf, CLASSIC,
-  CHAPTERS, CHAPTERS_OPEN, STAGE_OPEN, STAGE_TOTAL, chapterOf, TRAITS } from './logic.js?v=2';
-import { Game } from './game.js?v=19';
-import { monsterUrl, monstersReady, tinted } from './monsters.js?v=4';
-import { ready, newcomers, facesFor, faceUrl } from './chars.js?v=5';
-import { play, setAudio, unlock, music, pauseMusic } from './audio.js?v=3';
+  CHAPTERS, CHAPTERS_OPEN, STAGE_OPEN, STAGE_TOTAL, chapterOf, TRAITS } from './logic.js?v=3';
+import { Game } from './game.js?v=20';
+import { bit } from './acts.js?v=1';
+import { monsterUrl, monstersReady, tinted } from './monsters.js?v=5';
+import { ready, newcomers, facesFor, faceUrl, heroImage } from './chars.js?v=6';
+import { play, setAudio, unlock, music, pauseMusic } from './audio.js?v=4';
 
 const $ = id => document.getElementById(id);
 const fmt = n => Math.round(n).toLocaleString('en-US');
@@ -504,7 +505,7 @@ function startGame(items, opt = {}) {
   // 怪物會「亂入新人」的關卡：先挑一位這局盤面上沒有的同事，當作亂入的頭
   const wantsExtra = monster && [...monster.acts, ...monster.rageActs].some(a => a.kind === 'extra');
   const extraType = wantsExtra ? (roster().map(c => c.id).filter(id => !types.includes(id)).sort(() => Math.random() - .5)[0] || '') : '';
-  game = new Game({ canvas: $('cv'), types, main: save.main, skillLv: o.skill, levels, faces: facesFor(extraType ? [...types, extraType] : types), items, sound: play, extraType,
+  game = new Game({ canvas: $('cv'), types, main: save.main, skillLv: o.skill, levels, faces: facesFor(extraType ? [...types, extraType] : types), items, sound: play, extraType, heroImg: heroImage(save.main),
     classic, monster, monImg: monster ? tinted(monsterUrl(monster), monster.hue) : null, runRange: classic ? CLASSIC_RUN : diffOf(diff).run, onHit: monHit, onMonster: monEvent,
     onHud: hud, onEnd: end, onCutin: cutin, onCard: card, onFever: feverFx });
   lastReady = false; $('play').classList.remove('fever-on'); $('feverIn').hidden = true;
@@ -573,11 +574,11 @@ function hud(s) {
   setStyle('skillRing', 'strokeDashoffset', (276.5 * (1 - Math.min(1, s.gauge / s.need))).toFixed(1));
   $('skillB').classList.toggle('ready', s.ready);
   const tip = $('aimTip');
-  if (s.aim) { tip.hidden = false; setText('aimTip', s.aim.kind === 'taps' ? `點盤面！還有 ${s.aim.taps} 次` : '點一下要消除的位置'); } else tip.hidden = true;
+  if (s.act) { tip.hidden = false; setText('aimTip', s.act); } else tip.hidden = true;
   const cb = $('comboN');
   if (s.combo !== lastCombo) { cb.firstChild.textContent = s.combo >= 2 ? s.combo : ''; cb.classList.toggle('on', s.combo >= 2); cb.classList.remove('bump'); void cb.offsetWidth; cb.classList.add('bump'); lastCombo = s.combo; }
   $('shuffleB').disabled = !s.canShuffle;
-  if (s.phase === 'play') setText('statusTip', s.boost ? '分數加倍中！' : s.wild ? '任兩種頭都能連！' : s.frozen ? '時間停止中' : s.ready ? '技能好了，按左下大頭！' : `再消 ${Math.max(0, s.need - s.gauge)} 顆 ${save.main} 就能放技能`);
+  if (s.phase === 'play') setText('statusTip', s.boost ? '分數加倍中！' : s.ice ? '凍結中，快連！' : s.wild ? '不同人的頭也能連！' : s.act !== null ? byId[save.main].skill.name : s.frozen ? '時間停止中' : s.ready ? '技能好了，按左下大頭！' : `再消 ${Math.max(0, s.need - s.gauge)} 顆 ${save.main} 就能放技能`);
   else setText('statusTip', s.phase === 'ready' ? '準備開工…' : '下班結算中…');
   $('play').classList.toggle('danger', Boolean(s.danger));
   if (s.mon && !s.mon.dead) {
@@ -609,10 +610,22 @@ function card(text, kind) {
   if (kind !== 'count' && kind !== 'ready') play('card');
   clearTimeout(card.t); card.t = setTimeout(() => { el.className = 'card'; }, kind === 'ready' ? 1100 : kind === 'count' ? 800 : 1000);
 }
+// 每位角色自己的開場：[主色, 副色, 登場動作, 底紋, 飛散的東西]
+const CUT = {
+  Machi: ['#ff9d1f', '#c81e2e', 'drop', 'rays', 'chip'], Amber: ['#ffc21f', '#8a1030', 'spin', 'dots', 'coin'], Anna: ['#b06bff', '#3a1a78', 'swing', 'waves', 'ink'], Leona: ['#1fd8c4', '#063a4a', 'scan', 'grid', 'beam'],
+  Noise: ['#2f6bff', '#062a18', 'glitch', 'grid', 'pixel'], 廖秦葦: ['#8fdcff', '#1f5fae', 'freeze', 'shard', 'ice'], 李明庭: ['#ffb8cf', '#e0709f', 'puff', 'dots', 'bubble'], 鄭筱舢: ['#ffcf2f', '#e05a10', 'shout', 'rings', 'bolt'],
+  吳冠賢: ['#ff5a5a', '#1f2a5a', 'swing', 'cross', 'bolt'], 余采馨: ['#ff5ab5', '#3a1080', 'beat', 'rings', 'note'], 黎子瑄: ['#8fd84a', '#a87a00', 'puff', 'rays', 'coin'], 王藍庭: ['#3f8cff', '#0f2a78', 'rush', 'track', 'steam'],
+  陳雅筠: ['#a35cff', '#ff9a3c', 'rush', 'speed', 'slash'], 謝榕: ['#e8c48a', '#7a9a6a', 'pour', 'waves', 'tea'], 傅思凱: ['#ff6a1f', '#8a0a10', 'shout', 'speed', 'fire'], 古晟如: ['#b48aff', '#2a1060', 'beat', 'bars', 'note'],
+  周鈴真: ['#ffe066', '#ff7ab6', 'swing', 'dots', 'petal'], 朱祖翎: ['#c4b8ff', '#4a3aa0', 'copy', 'bars', 'paper'], 王穗紜: ['#e0303a', '#14141c', 'slash', 'cross', 'slash'], 蔡宜君: ['#9be07a', '#2f8a4a', 'grow', 'rings', 'petal'],
+  坂本龍喵: ['#3a4a9a', '#ff9f4a', 'drop', 'dots', 'steam'], 咪咪喵: ['#ffb86a', '#d9702a', 'stretch', 'stripe', 'bead'], 腸汪: ['#d98f4a', '#7a3a14', 'hop', 'stripe', 'crumb'], 北泡泡: ['#cfeaff', '#6aa8e0', 'puff', 'shard', 'snow'],
+};
 function cutin(id, name) {
-  const c = $('cutin'); $('cutFace').src = faceUrl(id); $('cutName').textContent = name;
+  const c = $('cutin'), [c1, c2, enter, pat, kind] = CUT[id] || ['#5fe08a', '#1c6a42', 'spin', 'rays', 'coin'];
+  c.className = `cutin in-${enter} pt-${pat}`; c.style.setProperty('--c1', c1); c.style.setProperty('--c2', c2);
+  $('cutFace').src = faceUrl(id); $('cutName').textContent = name;
+  const im = bit(kind)?.toDataURL(); $('cutBits').innerHTML = Array.from({ length: 10 }, (_, i) => `<i style="background-image:url(${im});--a:${i * 36 + (i % 3) * 9}deg;--d:${34 + i * 7 % 22}vmin;--s:${(.7 + i * .37 % .8).toFixed(2)}"></i>`).join('');
   c.hidden = true; void c.offsetWidth; c.hidden = false;
-  clearTimeout(cutin.t); cutin.t = setTimeout(() => { c.hidden = true; }, 1100);
+  clearTimeout(cutin.t); cutin.t = setTimeout(() => { c.hidden = true; }, 1000);
 }
 $('skillB').addEventListener('click', () => { if (game?.useSkill()) { play('skill'); $('skillCall').classList.remove('on'); } });
 $('shuffleB').addEventListener('click', () => { if (game?.shuffle()) play('magic'); });
