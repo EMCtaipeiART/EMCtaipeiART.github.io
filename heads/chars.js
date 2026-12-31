@@ -1,7 +1,7 @@
 // 大頭圖：優先用 heads/plush/<id>.webp（Higgsfield 依每人最新造型做的絨毛玩偶大頭，透明底、已裁到外框）。
 // 沒有玩偶圖的（新同事）退回舊做法：雲端圖集或 pixel-plaza/sprites-hd 裁頭、烘成圓形大頭。遊戲每幀只貼圖。
-import './people.js';
-import { CHARS, GHOST, byId, addPeople } from './logic.js';
+import './people.js?v=2';
+import { CHARS, GHOST, byId, addPeople } from './logic.js?v=2';
 
 const CHAR_API = 'https://emc-ai-stage-classifier.machi-chen.workers.dev/api/public/characters';
 const CACHE = 'plazaCloudChars';   // 和元宇宙、翻身記共用的人物清單快取
@@ -41,6 +41,19 @@ function bake(src, color, pet) {
   g.fillStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.ellipse(R * .55, R * .38, R * .22, R * .1, -.6, 0, 6.29); g.fill();
   return c;
 }
+/** 新同事還沒有玩偶圖時：從造型圖自動剪下大頭（去背、裁到外框），跟玩偶一樣是透明底的頭，不必等人工製作 */
+function cutHead(src) {
+  const k = src.height / 240, h = document.createElement('canvas'); h.width = h.height = 240;
+  const g = h.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high';
+  // 上半整塊留著，下巴以下用橢圓收邊，去掉身體
+  g.beginPath(); g.rect(0, 0, 240, 84); g.ellipse(120, 74, 90, 52, 0, 0, 6.29); g.clip();
+  g.drawImage(src, 0, 0, 240 * k, 240 * k, 0, 0, 240, 240);
+  const d = g.getImageData(0, 0, 240, 240).data; let x0 = 240, y0 = 240, x1 = -1, y1 = -1;
+  for (let y = 0; y < 240; y++) for (let x = 0; x < 240; x++) if (d[(y * 240 + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const w = x1 - x0 + 1, t = y1 - y0 + 1; if (w < 60 || t < 60) return null;
+  const c = document.createElement('canvas'); c.width = w; c.height = t; c.getContext('2d').drawImage(h, x0, y0, w, t, 0, 0, w, t);
+  return bakePlush(c);
+}
 export function shade(hex, f) {
   const n = parseInt(hex.slice(1), 16), ch = s => Math.max(0, Math.min(255, Math.round(((n >> s) & 255) * (1 + f))));
   return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
@@ -61,7 +74,9 @@ async function loadFallback(id, cloud, color = '#dfe6e2') {
   const c = byId[id];
   const sources = c?.img ? [c.img] : [];
   if (!c?.img) { if (cloud[id]) sources.push(`${CHAR_API}/${encodeURIComponent(id)}/atlas-hd.png?v=${cloud[id]}`); sources.push(`../pixel-plaza/sprites-hd/${encodeURIComponent(id)}.webp`, `../pixel-plaza/sprites-hd/${encodeURIComponent(GHOST)}.webp`); }
-  for (const src of sources) { try { raw[id] = await image(src); break; } catch (e) {} }
+  let own = false;   // 有沒有拿到本人的造型（最後一個來源是透明人）
+  for (const src of sources) { try { raw[id] = await image(src); own = src !== sources[sources.length - 1]; break; } catch (e) {} }
+  if (own && !c?.img && id !== GHOST) { try { faces[id] = cutHead(raw[id]); } catch (e) {} if (faces[id]) return; }
   faces[id] = bake(raw[id], c?.color || color, Boolean(c?.img));
 }
 

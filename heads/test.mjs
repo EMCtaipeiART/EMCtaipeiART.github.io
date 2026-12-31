@@ -1,13 +1,14 @@
 // 規則測試：node heads/test.mjs（不需要瀏覽器）。技能平衡模擬要開瀏覽器跑，做法寫在 README.md。
 import assert from 'node:assert/strict';
 import { skillVal, levelMult, baseScore, STAGE_OPEN, ATTACKS, TRAITS, traitMult, nearBonus, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_POOL, ticketsLeft, mergeSave, CHARS, byId, GROUPS, SKILL_MAX, STARTER_PULLS, GACHA_PRICE, DUP_REFUND, skillText, gaugeOf, clearScore, linkMult, bubbleFor,
-  STAGES, DIFFS, monsterFor, stageOpen, winStage, nextStage, linkDamage, pull, applyPull, freshSave, readSave, boardTypes, addExp, expNeed, LEVEL_MAX, goldForScore, weekKey, rng, isGhost, SAVE_VERSION } from './logic.js';
+  STAGES, DIFFS, monsterFor, stageOpen, winStage, nextStage, linkDamage, pull, applyPull, freshSave, readSave, boardTypes, addExp, expNeed, LEVEL_MAX, goldForScore, weekKey, rng, isGhost, SAVE_VERSION,
+  setGone, roster, liveOwned, compensateGone, addPeople } from './logic.js';
 
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('✓', name); };
 
-t('24 位角色、名字不重複、每位都有技能文字', () => {
-  assert.equal(CHARS.length, 24);
-  assert.equal(new Set(CHARS.map(c => c.id)).size, 24);
+t('25 位角色、名字不重複、每位都有技能文字', () => {
+  assert.equal(CHARS.length, 25);
+  assert.equal(new Set(CHARS.map(c => c.id)).size, 25);
   assert.equal(CHARS.filter(c => c.group === '寵物').length, 4);
   for (const c of CHARS) {
     assert.ok(GROUPS.includes(c.group), c.id);
@@ -49,6 +50,22 @@ t('存檔：版本不符或壞掉就重來，數值會被夾住', () => {
   assert.equal(readSave({ v: 0, coins: 999 }, 'Machi').coins, 0);
   const s = readSave({ v: SAVE_VERSION, coins: -5, owned: { Machi: { lv: 999, exp: -1, skill: 99 }, 假人: { lv: 1 } }, main: '假人' }, 'Machi');
   assert.equal(s.coins, 0); assert.equal(s.owned.Machi.lv, LEVEL_MAX); assert.equal(s.owned.Machi.skill, SKILL_MAX); assert.ok(!s.owned['假人']); assert.equal(s.main, 'Machi');
+});
+t('離職同仁下架：轉不到、不上盤面、主角換回自己，存檔保留，轉蛋券只補一次', () => {
+  const raw = { ...freshSave('Machi'), owned: { Machi: { lv: 1, exp: 0, skill: 1 }, 邱品豪: { lv: 5, exp: 3, skill: 3 } }, main: '邱品豪' };
+  const s = readSave(raw, 'Machi');
+  assert.equal(s.main, 'Machi'); assert.equal(s.owned.邱品豪.lv, 5); assert.deepEqual(liveOwned(s), ['Machi']);
+  assert.ok(!roster().some(c => c.id === '邱品豪'));
+  for (let i = 0; i < 40; i++) { assert.ok(!boardTypes(s, rng(i)).includes('邱品豪')); assert.notEqual(pull(s.owned, rng(i)).id, '邱品豪'); }
+  assert.deepEqual(compensateGone(s), [{ id: '邱品豪', n: 3 }]); assert.equal(s.tix.got, 3);
+  assert.deepEqual(compensateGone(s), []);
+  const other = mergeSave(readSave(raw, 'Machi'), s, 'Machi');   // 另一台裝置先合併雲端，再補就不會多補
+  assert.deepEqual(compensateGone(other), []); assert.equal(other.tix.got, 3);
+  setGone([]); assert.equal(readSave(raw, 'Machi').main, '邱品豪', '取消離職就復原'); setGone(['邱品豪']);
+});
+t('新同事排在寵物前面', () => {
+  addPeople(['測試新人']); assert.equal(CHARS.findIndex(c => c.id === '測試新人') + 1, CHARS.findIndex(c => c.group === '寵物'));
+  CHARS.splice(CHARS.findIndex(c => c.id === '測試新人'), 1); delete byId.測試新人;
 });
 t('經驗與等級', () => {
   assert.deepEqual(addExp(1, 0, expNeed(1)), { lv: 2, exp: 0, up: 1 });

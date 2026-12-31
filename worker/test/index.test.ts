@@ -6423,6 +6423,13 @@ describe('頭頭是道雲端存檔', () => {
     expect(p.profile).toMatchObject({ name: who, cloud: true, owned: 3, best: 900, bestRank: 1, weekScore: 700, weekRank: 1, main: '北泡泡' });
     expect(p.profile.stats.games).toBe(4);
     expect(p.profile).not.toHaveProperty('tix');
+    // 離職同仁（預設邱品豪）：雲端存檔留著、補券紀錄只增不減，但個人數據的主角與收集數不算他
+    const gone = await api({ action: 'headsSave', op: 'sync', token: admin, save: { owned: { 邱品豪: { lv: 2, exp: 0, skill: 3 } }, main: '邱品豪', at: 300, comp: { 邱品豪: 3 }, tix: { got: 4, used: 1 } } }) as { left: string[]; save: { owned: Record<string, unknown>; comp: Record<string, number> } };
+    expect(gone.left).toEqual(['邱品豪']);
+    expect(gone.save.owned).toHaveProperty('邱品豪');
+    const again = await api({ action: 'headsSave', op: 'sync', token: admin, save: {} }) as { save: { comp: Record<string, number> } };
+    expect(again.save.comp).toEqual({ 邱品豪: 3 });
+    expect(((await api({ action: 'headsRank', op: 'profile', name: who })) as { profile: { owned: number; main: string } }).profile).toMatchObject({ owned: 3, main: 'Machi' });
     expect(await api({ action: 'headsRank', op: 'profile', name: '沒這個人' })).toMatchObject({ ok: true, profile: { cloud: false, weekRank: 0, best: 0 } });
     // 闖關模式另外一個榜，不會混進經典榜
     const sr = await api({ action: 'headsRank', op: 'save', mode: 'stage', score: 4200, main: 'Machi', token: admin }) as { ranks: Array<{ score: number }> };

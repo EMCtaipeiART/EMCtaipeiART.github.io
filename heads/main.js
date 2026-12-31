@@ -1,11 +1,11 @@
 // 頭頭是道：畫面切換、存檔、轉蛋、商店、遊戲幣同步。
-import { CHARS, GROUPS, ITEMS, byId, GACHA_PRICE, STARTER_PULLS, DUP_REFUND, SKILL_MAX, LEVEL_MAX, skillText, gaugeOf, expNeed, addExp,
+import { CHARS, setGone, isGone, roster, liveOwned, settleMain, compensateGone, GROUPS, ITEMS, byId, GACHA_PRICE, STARTER_PULLS, DUP_REFUND, SKILL_MAX, LEVEL_MAX, skillText, gaugeOf, expNeed, addExp,
   goldForScore, expForScore, levelMult, pull, applyPull, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_BONUS, ticketsLeft, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng,
   STAGES, DIFFS, ATTACKS, monsterFor, stageOpen, stageCleared, stageReward, winStage, nextStage, diffOf, CLASSIC,
-  CHAPTERS, CHAPTERS_OPEN, STAGE_OPEN, STAGE_TOTAL, chapterOf, TRAITS } from './logic.js';
-import { Game } from './game.js?v=18';
-import { monsterUrl, monstersReady, tinted } from './monsters.js?v=3';
-import { ready, newcomers, facesFor, faceUrl } from './chars.js?v=3';
+  CHAPTERS, CHAPTERS_OPEN, STAGE_OPEN, STAGE_TOTAL, chapterOf, TRAITS } from './logic.js?v=2';
+import { Game } from './game.js?v=19';
+import { monsterUrl, monstersReady, tinted } from './monsters.js?v=4';
+import { ready, newcomers, facesFor, faceUrl } from './chars.js?v=4';
 import { play, setAudio, unlock, music, pauseMusic } from './audio.js?v=3';
 
 const $ = id => document.getElementById(id);
@@ -56,6 +56,15 @@ let cloudT = 0;
 let prefWas = save.main + '|' + save.sound;
 function persist() { const pref = save.main + '|' + save.sound; if (pref !== prefWas) { prefWas = pref; save.at = Date.now(); } try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} clearTimeout(cloudT); cloudT = setTimeout(cloudSync, 1500); }
 // ---- 雲端存檔（登入的人）：角色收藏、等級、技能、免費轉蛋次數、最高分；伺服器只增不減，換裝置或清掉瀏覽器資料也找得回來 ----
+/** 套用離職名單：從收藏、轉蛋、盤面下架，收集過的人補轉蛋券。正在玩時先不動，局末存檔同步時再套 */
+function applyLeft(left) {
+  if (!Array.isArray(left) || game) return;
+  try { localStorage.setItem('headsLeft', JSON.stringify(left)); } catch (e) {}
+  setGone(left); settleMain(save, me);
+  const got = compensateGone(save); prefWas = save.main + '|' + save.sound;
+  if (got.length) { persist(); toast(`${got.map(g => g.id).join('、')}已下架，補你 ${got.reduce((a, g) => a + g.n, 0)} 張轉蛋券`); }
+  paintHome();
+}
 let cloudBusy = false, cloudAgain = false;
 async function cloudSync() {
   if (!online()) return;
@@ -69,6 +78,7 @@ async function cloudSync() {
       const before = JSON.stringify(cloudPart(save)), coins = save.coins, gold = save.gold;
       save = mergeSave(save, j.save, me); save.coins = coins; if (gold) save.gold = gold; prefWas = save.main + '|' + save.sound;
       if (JSON.stringify(cloudPart(save)) !== before) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} if (!game) paintHome?.(); }
+      applyLeft(j.left);
     }
     if (cloudFail !== !j.ok) { cloudFail = !j.ok; if (!game) paintHome?.(); }
   } catch (e) {} finally { cloudBusy = false; if (cloudAgain) setTimeout(cloudSync, 300); }
@@ -131,7 +141,8 @@ async function loadRank(body = {}, m = mode) {
   if (local) return;
   try {
     const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ action: 'headsRank', ...body, mode: m }), cache: 'no-store' });
-    const j = await r.json(); if (j?.ok) { rankBox[m] = j.ranks || []; if (m === mode) { ranks = rankBox[m]; paintRank(); } }
+    const j = await r.json(); if (j?.ok && !online()) applyLeft(j.left);   // 有登入的人等雲端存檔合併完再補（cloudSync）
+    if (j?.ok) { rankBox[m] = j.ranks || []; if (m === mode) { ranks = rankBox[m]; paintRank(); } }
   } catch (e) {}
 }
 function setMode(m) {
@@ -177,9 +188,9 @@ for (const k of ['sfx', 'mus']) {
 // ---- 收藏：上方是選到的角色（大圖、等級、技能），下方是全部角色格子 ----
 let sel = '';
 function paintBox(pick) {
-  sel = pick || sel || save.main || CHARS[0].id;
-  const owned = Object.keys(save.owned).length, c = byId[sel], o = save.owned[sel];
-  $('boxCount').textContent = `已收集 ${owned} / ${CHARS.length} 位・轉到重複的會升技能等級`;
+  sel = pick || sel || save.main; if (!sel || isGone(sel)) sel = roster()[0].id;
+  const owned = liveOwned(save).length, c = byId[sel], o = save.owned[sel];
+  $('boxCount').textContent = `已收集 ${owned} / ${roster().length} 位・轉到重複的會升技能等級`;
   $('cFace').src = faceUrl(sel); $('cFace').style.filter = o ? '' : 'brightness(0) opacity(.3)';
   $('cName').textContent = o ? sel : '？？？';
   $('cLv').textContent = o ? `Lv.${o.lv}` : 'Lv.-'; $('cExp').style.width = !o ? '0' : o.lv >= LEVEL_MAX ? '100%' : `${o.exp / expNeed(o.lv) * 100}%`;
@@ -190,7 +201,7 @@ function paintBox(pick) {
   $('cGauge').textContent = `${c.skill.type}型・消 ${gaugeOf(sel, sk)} 顆可放一次`;
   $('cHint').textContent = !o ? '還沒轉到這位，去轉蛋看看' : o.skill < SKILL_MAX ? `再轉到 ${SKILL_MAX - o.skill} 次可練滿技能` : '技能已練滿！';
   $('cMain').disabled = !o || sel === save.main; $('cMain').textContent = sel === save.main ? '目前的主角' : o ? '設為主角' : '還沒收集到';
-  $('boxGrid').innerHTML = `<div class="box-row">${CHARS.map(c => {
+  $('boxGrid').innerHTML = `<div class="box-row">${roster().map(c => {
     const o = save.owned[c.id];
     return `<button class="cell${o ? '' : ' locked'}${c.id === save.main ? ' main' : ''}${c.id === sel ? ' sel' : ''}" data-id="${c.id}" type="button"><img src="${faceUrl(c.id)}" alt="">${o ? `<i class="sl">Lv${o.lv}</i>` : ''}<span>${o ? c.id : '？？？'}</span></button>`;
   }).join('')}</div>`;
@@ -224,7 +235,7 @@ function paintProfile(who, p, loading) {
     C.best = Math.max(C.best || 0, save.best); C.weekScore = Math.max(C.weekScore || 0, save.weekBest || 0);
     S.best = Math.max(S.best || 0, save.sbest || 0); S.weekScore = Math.max(S.weekScore || 0, save.sweekBest || 0);
     S.cleared = [1, 2, 3].map((lv, i) => Math.max(S.cleared[i] || 0, Object.values(save.stages || {}).filter(v => v >= lv).length));
-    p.owned = Math.max(p.owned || 0, Object.keys(save.owned).length);
+    p.owned = liveOwned(save).length;
     for (const k of ['games', 'total', 'longest', 'skills', 'fevers']) p.stats[k] = Math.max(p.stats[k] || 0, save.stats?.[k] || 0);
     p.main = save.main || p.main; p.mainLv = save.owned[save.main]?.lv || p.mainLv;
   }
@@ -233,7 +244,7 @@ function paintProfile(who, p, loading) {
   const sorted = [...$('rankList').querySelectorAll('li[data-who]')].map(li => li.dataset.who);
   if (!cur.weekRank && sorted.includes(who)) { cur.weekRank = sorted.indexOf(who) + 1; cur.weekPlayers = cur.weekPlayers || sorted.length; }
   cur.weekScore = Math.max(cur.weekScore || 0, rk?.score || 0); p.main = p.main || rk?.main || '';
-  const main = byId[p.main] ? p.main : '';
+  const main = byId[p.main] && !isGone(p.main) ? p.main : '';
   $('pfFace').src = faceUrl(byId[who] ? who : '透明人');
   $('pfName').textContent = who;
   $('pfMain').innerHTML = main ? `<img src="${faceUrl(main)}" alt="">主角 ${esc(main)}${p.mainLv ? ` Lv.${p.mainLv}` : ''}` : '';
@@ -487,7 +498,7 @@ function startGame(items, opt = {}) {
   $('monBar').hidden = classic; if (monster) paintMonster(monster);
   // 怪物會「亂入新人」的關卡：先挑一位這局盤面上沒有的同事，當作亂入的頭
   const wantsExtra = monster && [...monster.acts, ...monster.rageActs].some(a => a.kind === 'extra');
-  const extraType = wantsExtra ? (CHARS.map(c => c.id).filter(id => !types.includes(id)).sort(() => Math.random() - .5)[0] || '') : '';
+  const extraType = wantsExtra ? (roster().map(c => c.id).filter(id => !types.includes(id)).sort(() => Math.random() - .5)[0] || '') : '';
   game = new Game({ canvas: $('cv'), types, main: save.main, skillLv: o.skill, levels, faces: facesFor(extraType ? [...types, extraType] : types), items, sound: play, extraType,
     classic, monster, monImg: monster ? tinted(monsterUrl(monster), monster.hue) : null, runRange: classic ? CLASSIC_RUN : diffOf(diff).run, onHit: monHit, onMonster: monEvent,
     onHud: hud, onEnd: end, onCutin: cutin, onCard: card, onFever: feverFx });
@@ -946,8 +957,8 @@ async function duoChalReply(g, raw, gold) {
   paintDuoStrip();
 }
 function peopleOptions(sel, pickName) {
-  sel.innerHTML = `<option value="">任何同事都可以應戰</option>` + PEOPLE.filter(n => n !== me).map(n => `<option value="${esc(n)}">指定：${esc(n)}</option>`).join('');
-  sel.value = pickName && PEOPLE.includes(pickName) ? pickName : '';
+  sel.innerHTML = `<option value="">任何同事都可以應戰</option>` + PEOPLE.filter(n => n !== me && !isGone(n)).map(n => `<option value="${esc(n)}">指定：${esc(n)}</option>`).join('');
+  sel.value = pickName && PEOPLE.includes(pickName) && !isGone(pickName) ? pickName : '';
 }
 function openChal(to = '') {
   peopleOptions($('chalTo'), to);
@@ -985,7 +996,7 @@ ready.then(() => {
   else if (localStorage.getItem('headsNews') !== NEWS_ID) open('newsM');
 });
 // 新同事剛做好的角色：清單到了再補進名單，排名、雙人名單就會換成他的頭
-newcomers.then(list => { if (!list.length) return; PEOPLE.push(...list); if (!game) paintHome(); });
+newcomers.then(list => { if (!list.length) return; PEOPLE.push(...list); if (!game) paintHome(); cloudSync(); });   // 再同步一次，之前不認得的新同事角色才會從雲端補回來
 const NEWS_ID = '2026-12-24-duo';
 const seenNews = () => { localStorage.setItem('headsNews', NEWS_ID); $('newsDot').hidden = true; };
 $('newsDot').hidden = localStorage.getItem('headsNews') === NEWS_ID;
