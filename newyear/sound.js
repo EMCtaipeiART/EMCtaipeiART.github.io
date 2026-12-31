@@ -1,5 +1,5 @@
 // 音效：WebAudio 即時合成，經過一點殘響讓聲音不乾。配樂在 music.js。
-let ac, out, on = true; try { on = localStorage.getItem('newyearSound') !== '0'; } catch (e) {}
+let ac, out, on = true, woke = false; try { on = localStorage.getItem('newyearSound') !== '0'; } catch (e) {}
 export const isOn = () => on, audio = () => ac;
 export function toggle() { on = !on; try { localStorage.setItem('newyearSound', on ? '1' : '0'); } catch (e) {} if (out) out.gain.value = on ? .8 : 0; return on; }
 export function unlock() {
@@ -44,7 +44,7 @@ function roar(d = .9, v = .3) {
   noise(d * .8, v * .5, 420, .03, .6);
 }
 export function play(k, n = 0) {
-  if (!on) return; unlock(); if (!ac || ac.state === 'closed') return;
+  if (!on || window.emcPower?.quiet) return; unlock(); if (!ac || ac.state === 'closed') return; if (ac.state === 'running') woke = true; else if (woke) return;   // 引擎停著時不排音效，不然會積到恢復的瞬間一起響；第一次碰畫面還在啟動的那次例外
   ({
     // 麻將：牌敲牌的脆響、碰牌、洗牌
     tile: () => { noise(.035, .3, 3300, 0, 1.6); noise(.05, .2, 1500, .012, 1.2); pluck(hz(Math.min(10, n)) * 2, .05, .01, .16); }, thud: () => { noise(.05, .16, 480, 0, .9); },

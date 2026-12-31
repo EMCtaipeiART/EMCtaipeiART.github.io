@@ -1,6 +1,6 @@
 // 配樂（Machi 用 Suno 做的，music/*.m4a，AAC）。TRACKS＝[循環起點秒, 循環終點秒]，由 tools/newyear-bgm.py 產生；前奏只播一次，之後在這兩點之間無縫循環。
 // 用 AudioBufferSource 而不是 <audio>：循環點要準到取樣，手機上 <audio> 接不起來。解碼後很佔記憶體，所以只留正在播的那一首。
-import { audio, isOn } from './sound.js?v=19';
+import { audio, isOn } from './sound.js?v=20';
 const TRACKS = { hall: [43.5833, 130.6386], rain: [2.5774, 28.1711], sheep: [9.4273, 43.7202], beast: [20.5331, 47.1914], grab: [21.3404, 142.7888], dish: [35.8951, 130.5381], tile: [21.0685, 155.7974], day: [4.4889, 151.5313], night: [4.6382, 164.6355] };
 const BORROW = { pin: 'sheep', poke: 'rain', ring: 'grab', scoop: 'sheep', rich: 'hall' };                                    // 還沒有自己的曲子：先借用
 const VOL = .34, HURRY = 1.07, files = {};

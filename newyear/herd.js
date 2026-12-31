@@ -1,23 +1,23 @@
 // 走春牧羊：手指帶路、羊群跟隨、走過開花、撿毛球。地圖在 herd-map.js、玩法規則在 herd-rules.js、存檔在 herd-save.js、介面在 herd-ui.js；這裡負責畫和走路。
-import * as M from './herd-map.js?v=63';
-import * as R from './herd-rules.js?v=63';
-import { dress, parts, TOP } from './herd-wear.js?v=63';
-import { isle, st, openHerd, at as here, walk, act, sow as sowAt, water, grand, tended, field, tilled, tick, lands, away, strolled, ride, lag } from './herd-save.js?v=63';
-import * as FOOT from './herd-walk.js?v=63';
-import * as SFX from './herd-sfx.js?v=63';
-import * as FX from './herd-fx.js?v=63';
-import * as UI from './herd-ui.js?v=63';
-import * as CHAT from './herd-chat.js?v=63';
-import * as F from './herd-folk.js?v=63';
-import * as SKY from './herd-sky.js?v=63';
-import { lampsIn, night } from './herd-night.js?v=63';
-import { liveAtlas, openAtlas } from './herd-atlas.js?v=63';
-import { verge as sides } from './herd-trek.js?v=63';
-import * as GUIDE from './herd-guide.js?v=63';
-import { bake, CH, TILE } from './herd-ground.js?v=63';
+import * as M from './herd-map.js?v=64';
+import * as R from './herd-rules.js?v=64';
+import { dress, parts, TOP } from './herd-wear.js?v=64';
+import { isle, st, openHerd, at as here, walk, act, sow as sowAt, water, grand, tended, field, tilled, tick, lands, away, strolled, ride, lag } from './herd-save.js?v=64';
+import * as FOOT from './herd-walk.js?v=64';
+import * as SFX from './herd-sfx.js?v=64';
+import * as FX from './herd-fx.js?v=64';
+import * as UI from './herd-ui.js?v=64';
+import * as CHAT from './herd-chat.js?v=64';
+import * as F from './herd-folk.js?v=64';
+import * as SKY from './herd-sky.js?v=64';
+import { lampsIn, night } from './herd-night.js?v=64';
+import { liveAtlas, openAtlas } from './herd-atlas.js?v=64';
+import { verge as sides } from './herd-trek.js?v=64';
+import * as GUIDE from './herd-guide.js?v=64';
+import { bake, CH, TILE } from './herd-ground.js?v=64';
 import { now } from './cloud.js?v=20';
-import { play, unlock, isOn, toggle } from './sound.js?v=19';
-import { scene, refresh, state as bgm } from './music.js?v=21';
+import { play, unlock, isOn, toggle } from './sound.js?v=20';
+import { scene, refresh, state as bgm } from './music.js?v=22';
 import { image, whoAmI, atlasOf, walkOf } from './who.js?v=20';
 const $ = i => document.getElementById(i), cv = $('g'), c = cv.getContext('2d', { alpha: false }), ART = {}, TAU = Math.PI * 2, Q = new URLSearchParams(location.search);
 const TREES = Object.keys(M.RADIUS), VIEW = 410;
@@ -34,7 +34,7 @@ const canvas = (w, h) => { const e = document.createElement('canvas'); e.width =
 const tiles = new Map(), spare = []; let baker = null, texs = null, job = null, need = [];
 function readTex() { const o = {}; for (const g of M.GROUND) { const n = Math.round(TILE[g] * PX / CH), e = canvas(n, n), q = e.getContext('2d', { willReadFrequently: true }); q.imageSmoothingQuality = 'high'; q.drawImage(ART['g-' + g], 0, 0, n, n); o[g] = { n, d: q.getImageData(0, 0, n, n).data }; e.width = e.height = 0; } return o; }
 function openGround() {
-  texs = readTex(); try { baker = new Worker(new URL('./herd-ground.js?v=63', import.meta.url), { type: 'module' }); baker.onmessage = e => { const k = job?.k; job = null; if (!e.data.d) { setTimeout(next, 3000); return; } if (e.data.k === k) keep(k, new Uint8ClampedArray(e.data.d)); next(); }; baker.onerror = () => { baker = null; job = null; }; baker.postMessage({ tex: texs }); } catch (e) { baker = null; }   // 開不了背景執行緒就在這裡算
+  texs = readTex(); try { baker = new Worker(new URL('./herd-ground.js?v=64', import.meta.url), { type: 'module' }); baker.onmessage = e => { const k = job?.k; job = null; if (!e.data.d) { setTimeout(next, 3000); return; } if (e.data.k === k) keep(k, new Uint8ClampedArray(e.data.d)); next(); }; baker.onerror = () => { baker = null; job = null; }; baker.postMessage({ tex: texs }); } catch (e) { baker = null; }   // 開不了背景執行緒就在這裡算
 }
 function keep(k, d) { const e = spare.pop() || canvas(PX, PX); e.getContext('2d', { alpha: false }).putImageData(new ImageData(d, PX, PX), 0, 0); e.born = performance.now(); tiles.set(k, e); const most = Math.max(16, need.length + 3); for (const o of tiles.keys()) { if (tiles.size <= most) break; if (need.includes(o)) continue; spare.push(tiles.get(o)); tiles.delete(o); } while (spare.length > 3) { const o = spare.pop(); o.width = o.height = 0; } }
 function next() { if (job) return; const k = need.find(q => !tiles.has(q)); if (!k) return; const [i, j] = k.split(',').map(Number); if (!baker) { keep(k, bake(i, j, PX, texs)); return; } job = { k }; baker.postMessage({ i, j, k, px: PX }); }
@@ -131,8 +131,10 @@ function lookWool() { wool = R.balls(me.x - 1500, me.y - 1500, me.x + 1500, me.y
 function dispatch(b, team) { const n = { ...team }, l = []; for (const s of [...flock].reverse()) if (n[s.b] > 0) { n[s.b]--; l.push({ b: s.b, x: s.x, y: s.y, z: s.z }); } const r = act({ k: 'send', id: b.id, t: team }); if (r.error) return r; crews.push({ c: b.c, x: b.x, y: b.y, l, t, gone: 0 }); loot = loot.filter(o => o !== b); goal2 = null; herdUp(); play('baa'); setTimeout(() => play('land'), 900); return r; }
 /** 這一隊現在在哪：先集合，再扛著走；走到河邊、建築前或走遠了就淡出 */
 function crewStep(q, dt) { const a = t - q.t; if (a < 1.3) return; const dx = R.HOMEX - q.x, dy = R.HOMEY + 40 - q.y, d = Math.hypot(dx, dy) || 1, v = 92 * Math.min(1, (a - 1.3) * 2), X = q.x + dx / d * v * dt, Y = q.y + dy / d * v * dt; q.dir = dx > 0 ? 1 : -1; if (q.gone || a > 14 || d < 60 || blocked(X, Y)) q.gone += dt; if (!blocked(X, Y)) { q.x = X; q.y = Y; } }
-let fullBy = '';
-function gather() { for (const b of wool) { if (Math.hypot(b.x - me.x, b.y - me.y) > 74 && !flock.some(s => Math.hypot(b.x - s.x, b.y - s.y) < 34)) continue; if (Math.hypot(b.x - me.x, b.y - me.y) > R.REACH) continue; if (!R.roomFor(st.p, b.b)) { if (b.id !== fullBy || t - full > 25) { full = t; fullBy = b.id; UI.say(...UI.bagFull(b.b)); } continue; } const r = act({ k: 'pick', id: b.id }); if (r.error) { if (t - full > 5) { full = t; UI.say(r.error); } continue; } wool = wool.filter(o => o !== b); if (aim === b) aim = null; flown.push({ ...b, t }); { const q = R.BREEDS[b.b], big = legend(b); if (!UI.dim() && !UI.cheering()) { FX.grab((b.x - cam.x + W / 2) * k, (b.y - 26 - cam.y + eyeY()) * k, q.tier, q.type, big); setTimeout(() => FX.pop('#bag', 'gold'), 680); } SFX.cue(big ? 'loot' : 'grab', 0, { rate: big ? 1 : .94 + Math.random() * .14 }); if (big) try { navigator.vibrate?.([50, 40, 120]); } catch (e) {} } UI.say(`${cheer(b)}撿到${R.BREEDS[b.b].n}的毛球`, legend(b) ? 3800 : 2200); UI.hud(true); lookWool(); return; } }
+let fullBy = '', own = -9;   // own：玩家最後一次自己帶路的時間
+/** 導航帶路的時候照「導航時幫我拿」的設定撿毛球；自己走、點地上的毛球走過去就都撿 */
+const skips = b => t - own > 1.2 && GUIDE.active() && R.BREEDS[b.b].tier < R.roamOf(st.p).ball;
+function gather() { for (const b of wool) { if (skips(b)) continue; if (Math.hypot(b.x - me.x, b.y - me.y) > 74 && !flock.some(s => Math.hypot(b.x - s.x, b.y - s.y) < 34)) continue; if (Math.hypot(b.x - me.x, b.y - me.y) > R.REACH) continue; if (!R.roomFor(st.p, b.b)) { if (b.id !== fullBy || t - full > 25) { full = t; fullBy = b.id; UI.say(...UI.bagFull(b.b)); } continue; } const r = act({ k: 'pick', id: b.id }); if (r.error) { if (t - full > 5) { full = t; UI.say(r.error); } continue; } wool = wool.filter(o => o !== b); if (aim === b) aim = null; flown.push({ ...b, t }); { const q = R.BREEDS[b.b], big = legend(b); if (!UI.dim() && !UI.cheering()) { FX.grab((b.x - cam.x + W / 2) * k, (b.y - 26 - cam.y + eyeY()) * k, q.tier, q.type, big); setTimeout(() => FX.pop('#bag', 'gold'), 680); } SFX.cue(big ? 'loot' : 'grab', 0, { rate: big ? 1 : .94 + Math.random() * .14 }); if (big) try { navigator.vibrate?.([50, 40, 120]); } catch (e) {} } UI.say(`${cheer(b)}撿到${R.BREEDS[b.b].n}的毛球`, legend(b) ? 3800 : 2200); UI.hud(true); lookWool(); return; } }
 
 /* ───── 牧羊人與羊群 ───── */
 const me = { x: M.START.x, y: M.START.y + 60, vx: 0, vy: 0, f: 0, step: 0 }, flock = []; let atlas = null, trail = [], lane = 0, t = 0, cam = { x: me.x, y: me.y }, hold = null, goal = null, moved = 0, auto = false; const keys = new Set();
@@ -168,7 +170,7 @@ function afoot() {
 function update(dt) {
   t += dt; if (UI.riding()) { keys.clear(); hold = goal = null; me.vx = me.vy = 0; } let dx = 0, dy = 0; for (const q of keys) { dx += DIR[q][0]; dy += DIR[q][1]; } let want = dx || dy ? 1 : 0;
   const foot = afoot(); if (hold?.who && t - hold.t > .6) hold.who = null; if (hold?.who) { dx = dy = want = 0; } else if (hold) { dx = hold.p[0] - (me.x - cam.x + W / 2); dy = hold.p[1] - (me.y - 24 - cam.y + eyeY()); const d = Math.hypot(dx, dy); want = d < 22 ? 0 : Math.min(1, .45 + d / 190); } else if (foot && !want) { [dx, dy, want] = foot; goal = null; } else if (goal && !want) { dx = goal[0][0] - me.x; dy = goal[0][1] - me.y; const d = Math.hypot(dx, dy); if (d < (goal.length > 1 ? 22 : 8)) { goal.shift(); if (!goal.length) goal = null; } want = goal ? goal.length > 1 ? 1 : Math.min(1, .3 + d / 80) : 0; }
-  { const q = GUIDE.step(dt, !want && !hold && !goal && !keys.size && !FOOT.real.on && !UI.riding() && !UI.cheering()); if (q) { [dx, dy] = q; want = 1; auto = true; } else auto = false; }   // 沒有自己在走的時候，照導航的路線走
+  if (want || hold || goal || keys.size) own = t; { const q = GUIDE.step(dt, !want && !hold && !goal && !keys.size && !FOOT.real.on && !UI.riding() && !UI.cheering()); if (q) { [dx, dy] = q; want = 1; auto = true; } else auto = false; }   // 沒有自己在走的時候，照導航的路線走
   const d = Math.hypot(dx, dy) || 1, V = R.SPEED * want, e = 1 - Math.exp(-dt * (want ? 11 : 30)); me.vx += (dx / d * V - me.vx) * e; me.vy += (dy / d * V - me.vy) * e;
   const ox = me.x, oy = me.y, nx = me.x + me.vx * dt, ny = me.y + me.vy * dt; if (d && want) { const m = Math.hypot(nx - me.x, ny - me.y), a = [dx / d, dy / d], q = M.stride(me.x, me.y, (nx - me.x) / (m || 1), (ny - me.y) / (m || 1), m) || M.stride(me.x, me.y, a[0], a[1], m); if (q && !inFog(q[0], q[1])) { me.x = q[0]; me.y = q[1]; } else if (q && t - warned > 7 && !melt) { warned = t; UI.foggy(); } if (goal && !q) goal = null; } else if (!off(nx, ny)) { me.x = nx; me.y = ny; }
   const sp = Math.hypot(me.x - ox, me.y - oy); me.go = sp > dt * 14; if (!me.go) me.step = F.PACE; else { me.step += sp; moved += sp; owed -= sp; walk(Math.min(sp, dt * R.SPEED * 1.1)); const a = Math.atan2(me.x - ox, me.y - oy); me.f = (Math.round(a / (TAU / 12)) + 12) % 12; const h = trail[0]; if (!h || Math.hypot(h[0] - me.x, h[1] - me.y) > 12) { trail.unshift([me.x, me.y]); trail.length = Math.min(trail.length, 60); } }

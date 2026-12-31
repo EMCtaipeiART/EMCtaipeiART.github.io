@@ -1,16 +1,16 @@
 // 走春牧羊的介面：花盆、籃子、羊圈、拔羊的演出。
-import * as R from './herd-rules.js?v=63';
-import { NEWS } from './herd-news.js?v=63';
+import * as R from './herd-rules.js?v=64';
+import { NEWS } from './herd-news.js?v=64';
 import { faceImg, GHOST, paint } from './who.js?v=20';
-import { act, greet, isle, pass, post, purse, shop, st } from './herd-save.js?v=63';
-import { portrait, worn } from './herd-wear.js?v=63';
+import { act, greet, isle, pass, post, purse, shop, st } from './herd-save.js?v=64';
+import { portrait, worn } from './herd-wear.js?v=64';
 import { now } from './cloud.js?v=20';
-import * as SFX from './herd-sfx.js?v=63';
-import * as FX from './herd-fx.js?v=63';
-import * as FOOT from './herd-walk.js?v=63';
-import * as SKY from './herd-sky.js?v=63';
-import * as GUIDE from './herd-guide.js?v=63';
-import { play, unlock } from './sound.js?v=19';
+import * as SFX from './herd-sfx.js?v=64';
+import * as FX from './herd-fx.js?v=64';
+import * as FOOT from './herd-walk.js?v=64';
+import * as SKY from './herd-sky.js?v=64';
+import * as GUIDE from './herd-guide.js?v=64';
+import { play, unlock } from './sound.js?v=20';
 const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=12`, m = w => Math.ceil(w / R.METRE).toLocaleString();
 let view = null, wish = 0, whom = '', toss = '', inn = null, pal = null, asked = false, here = null, team = {}, open = '', slot = 0, was = '', hooks = {}, toastT = 0;
 /** more：第二行小字 */
@@ -323,7 +323,7 @@ function navSheet() {
 /** 離線時要拿什麼：毛球和明信片選一種，貨物可以選好幾類 */
 function roamBox(p) {
   const o = R.roamOf(p), chip = (k, v, n, on) => `<button data-roam="${k}" data-v="${v}" class="${on ? 'on' : ''}" aria-pressed="${on}">${n}</button>`, row = (n, img, l, tip) => `<div class="opt"><h3><img src="${pic(img)}" alt="">${n}</h3><div>${l.join('')}</div>${tip ? `<small>${tip}</small>` : ''}</div>`;
-  return `<div class="opts"><h2>離線時幫我拿</h2>${row('毛球', 'basket', ['全部', '少見以上', '稀有以上', '只撿傳說'].map((n, i) => chip('ball', i, n, o.ball === i)))}${row('明信片', 'c-post', [['all', '都拿'], ['new', '只拿沒拿過的'], ['off', '不拿']].map(([v, n]) => chip('card', v, n, o.card === v)), `每天最多 ${R.CARD_DAY} 張，拿過的會換成年糕`)}${row('搬貨', 'c-cart', [chip('load', 'all', '全部', !o.load), ...Object.keys(R.LOADS).map(k => chip('load', k, R.LOADS[k].n, !!o.load?.includes(k))), chip('load', 'off', '不搬', o.load?.length === 0)], o.load?.includes('top') ? `傳說級：${Object.values(R.CARGO).filter(R.LOADS.top.ok).map(g => g.n).join('、')}` : '可以選好幾類，貨物有送其中一樣就會搬')}</div>`;
+  return `<div class="opts"><h2>導航時幫我拿</h2>${row('毛球', 'basket', ['全部', '少見以上', '稀有以上', '只撿傳說'].map((n, i) => chip('ball', i, n, o.ball === i)), '導航走路時照這個撿，自己帶路就全部都撿')}${row('明信片', 'c-post', [['all', '都拿'], ['new', '只拿沒拿過的'], ['off', '不拿']].map(([v, n]) => chip('card', v, n, o.card === v)), `關掉遊戲後自動拿，每天最多 ${R.CARD_DAY} 張，拿過的會換成年糕`)}${row('搬貨', 'c-cart', [chip('load', 'all', '全部', !o.load), ...Object.keys(R.LOADS).map(k => chip('load', k, R.LOADS[k].n, !!o.load?.includes(k))), chip('load', 'off', '不搬', o.load?.length === 0)], o.load?.includes('top') ? `傳說級：${Object.values(R.CARGO).filter(R.LOADS.top.ok).map(g => g.n).join('、')}` : '關掉遊戲後自動搬。可以選好幾類，貨物有送其中一樣就會搬')}</div>`;
 }
 function roamSet(b) {
   const o = { ...R.roamOf(st.p) }, k = b.dataset.roam, v = b.dataset.v; if (k === 'ball') o.ball = Number(v); else if (k === 'card') o.card = v; else if (v === 'all') o.load = null; else if (v === 'off') o.load = []; else { const l = o.load || []; o.load = l.includes(v) ? l.filter(q => q !== v) : [...l, v]; if (!o.load.length) o.load = null; }

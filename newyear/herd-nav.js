@@ -1,5 +1,5 @@
 // 走春牧羊的導航：把街道接成一張路網，算出從現在位置依序走過每個景點的路線。只算路，不碰畫面和瀏覽器，herd-nav-test.mjs 直接測。
-import { edge, onTile, place, street, toRoad, WAYS } from './herd-map.js?v=63';
+import { edge, onTile, place, street, toRoad, WAYS } from './herd-map.js?v=64';
 const CELL = 500, JOIN = 80;   // JOIN：路口的兩條路差這麼近就算接得起來（路面半寬 46）
 let net = null; onTile(() => { net = null; });
 const key = (x, y) => Math.round(x) + ',' + Math.round(y), onSeg = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); return { t, x: a[0] + dx * t, y: a[1] + dy * t, d: Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y) }; };
