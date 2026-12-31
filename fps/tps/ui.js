@@ -4,6 +4,8 @@ import * as C from './config.js?v=6';
 import { sfx } from './sfx.js?v=2';
 const $ = id => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
+// 椅子縮圖（和 3D 模型同一份造型，由模型算圖）
+const chairPic = id => { const i = el('img', 'chairPic'); i.src = new URL(`./models/chairs/${id}.webp?v=1`, import.meta.url).href; i.alt = ''; return i; };
 const KIND_NAME = { weapon: '武器', element: '元素', orbit: '環繞', chair: '椅子', body: '生存', side: '副武器', evolve: '進化' };
 const esc = v => String(v ?? '').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]);
 const nf = v => Number(v).toLocaleString('en-US');
@@ -43,7 +45,7 @@ export function createUI(h) {
     for (const id of C.CHAIR_IDS) {
       const c = C.CHAIRS[id], own = s.chairs.includes(id), b = el('button', (id === s.chair ? 'on' : '') + (own ? '' : ' lock'));
       b.type = 'button';
-      const sw = el('i', 'sw'); sw.style.background = hex(c.color);
+      const sw = chairPic(id);
       b.append(sw, el('div', '', `<b>${c.name}</b><span>${c.passive}<br>大絕：${c.ult.n}</span>${own ? '' : R.rank >= c.rank ? '<em class="lockTag">工坊購買</em>' : lockTag(c.rank)}`));
       b.onclick = () => { if (!own) return openShop('chair'); set({ ...save(), chair: id }); drawMenu(); h.onPreview(); };
       chairs.append(b);
@@ -78,10 +80,11 @@ export function createUI(h) {
     $('shopRank').textContent = `職級 ${R.rank}・${C.rankTitle(R.rank)}`;
     for (const b of $('shopTabs').children) b.classList.toggle('on', b.dataset.t === tab);
     const coin = c => `<span class="coin">${nf(c)}</span>`;
-    const item = (title, desc, pips, max, btn, on, cls = '', cap = 0) => {
+    const item = (title, desc, pips, max, btn, on, cls = '', cap = 0, pic = null) => {
       const row = el('div', 'item'), d = el('div', '', `<b>${title}</b><span>${desc}</span>`);
       if (max) { const p = el('div', 'pips' + (max > 10 ? ' fine' : '')); for (let i = 0; i < max; i++) p.append(el('i', i < pips ? 'on' : cap && i >= cap ? 'cap' : '')); d.append(p); }
       const b = el('button', cls, btn); b.type = 'button'; if (!on) b.disabled = true; else b.onclick = on;
+      if (pic) row.append(pic);
       row.append(d, b); list.append(row);
     };
     const locked = r => `職級 ${r}`;
@@ -96,7 +99,7 @@ export function createUI(h) {
     }
     if (tab === 'chair') for (const id of C.CHAIR_IDS) {
       const c = C.CHAIRS[id], own = s.chairs.includes(id), ok = R.rank >= c.rank;
-      item(c.name, `${c.passive}・大絕「${c.ult.n}」：${c.ult.d}`, 0, 0, own ? (s.chair === id ? '使用中' : '換上') : ok ? coin(c.price) : locked(c.rank), own ? (s.chair === id ? null : () => { set({ ...s, chair: id }); drawShop(); drawMenu(); h.onPreview(); }) : ok ? () => buy(c.price, { ...s, chairs: [...s.chairs, id], chair: id }) : null, own ? 'ghost' : '');
+      item(c.name, `${c.passive}・大絕「${c.ult.n}」：${c.ult.d}`, 0, 0, own ? (s.chair === id ? '使用中' : '換上') : ok ? coin(c.price) : locked(c.rank), own ? (s.chair === id ? null : () => { set({ ...s, chair: id }); drawShop(); drawMenu(); h.onPreview(); }) : ok ? () => buy(c.price, { ...s, chairs: [...s.chairs, id], chair: id }) : null, own ? 'ghost' : '', 0, chairPic(id));
     }
     if (tab === 'wep') {
       const cap = C.mastCap(R.rank);

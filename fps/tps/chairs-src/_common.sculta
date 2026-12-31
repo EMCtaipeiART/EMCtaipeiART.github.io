@@ -1,0 +1,21 @@
+# 椅戰到底 6 張椅子共用的函式與零件。Z 朝上、正面朝 -Y（匯出後正面朝 +Z），單位公尺。
+# 座面高約 0.61、椅背前緣約 y=0.28，和遊戲人物坐姿對齊；改造型時不要動這兩個基準。
+def sp(c, e) = c * pow(abs(c) + 0.000001, e - 1)
+def kk(u, n) = pow(max(1 - pow(abs(u), n), 0.0004), 1 / n)
+def uu(i, n) = sin(pi / 2 * (2 * i / n - 1)) * 0.998
+def ga(u, c, s) = pow(2.71828, 0 - pow((u - c) / s, 2))
+def ring(w, t, bow, c, m, e=0.8) = [(w * cos(2 * pi * j / m) * pow(abs(cos(2 * pi * j / m)) + 0.000001, -0.45), t * sin(2 * pi * j / m) * pow(abs(sin(2 * pi * j / m)) + 0.000001, e - 1) + bow * pow(abs(cos(2 * pi * j / m)), 2) + c) for j in range(m)]
+# 軟墊：沿長度 2L 疊截面。w 半寬、t 半厚、bow 兩側包覆、tap 收窄、lum/ph 腰部曲線、drop 前緣下彎、ch/nc 橫向分格、sh/shc/shs 局部加寬
+def pad(L, w, t, bow=0, tap=0, lum=0, ph=0.9, drop=0, nw=4, nt=3, e=0.8, ch=0, nc=1, sh=0, shc=0, shs=0.3, n=18, m=28) = loft([(L * uu(i, n), ring(w * kk(uu(i, n), nw) * (1 - tap * uu(i, n) + sh * ga(uu(i, n), shc, shs)), t * kk(uu(i, n), nt) * (1 - ch * pow(1 - abs(sin(pi * nc * (uu(i, n) + 1) / 2)), 3)), bow * pow(kk(uu(i, n), nw), 2), lum * cos(uu(i, n) * 2.2 + ph) - drop * pow(max(uu(i, n), 0), 3), m, e)) for i in range(n + 1)])
+def caster(a, r) = union([cyl(0.05, 0.026, segs=18, axis=x) | bevel(sharp, 0.006, segs=1) | move(0.022, r, 0.05) | rot(0, 0, a), cyl(0.05, 0.026, segs=18, axis=x) | bevel(sharp, 0.006, segs=1) | move(-0.022, r, 0.05) | rot(0, 0, a)])
+def casters(r) = union([caster(72 * i, r) for i in range(5)])
+def hubs(r) = union([cyl(0.014, 0.08, segs=10, z0=0.05) | move(0, r, 0) | rot(0, 0, 72 * i) for i in range(5)])
+def leg(r, w, h) = loft([(0.03, [(-w, -h), (w, -h), (w * 0.72, h), (-w * 0.72, h)]), (r, [(-w * 0.65, -h * 0.5), (w * 0.65, -h * 0.5), (w * 0.45, h * 0.5), (-w * 0.45, h * 0.5)])]) | rot(90, 0, 0) | rot(0, 0, 180) | move(0, 0, 0.135) | bevel(sharp, 0.005, segs=1)
+def legs(r, w, h) = union([leg(r, w, h) | rot(0, 0, 72 * i) for i in range(5)])
+def shroud() = revolve([(0, 0.1), (0.062, 0.1), (0.066, 0.115), (0.066, 0.16), (0.044, 0.185), (0.04, 0.29), (0.034, 0.3), (0, 0.3)], segs=20)
+def plate() = extrude2d(rect2d(0.54, 0.48, r=0.09, segs=5), 0.455, 0.495) | bevel(bottom_rim, 0.015, segs=1)
+def mech() = extrude2d(rect2d(0.2, 0.26, r=0.04, segs=3), 0.41, 0.46)
+def lever() = tube([(0.08, -0.04, 0.435), (0.27, -0.06, 0.435), (0.35, -0.07, 0.425)], r=0.01)
+def spine(top) = sweep(rect2d(0.085, 0.032, r=0.012, segs=2), bezier([(0, 0.08, 0.44), (0, 0.42, 0.40), (0, 0.40, 0.60), (0, 0.385, top)], segs=14))
+def armbar() = sweep(rect2d(0.05, 0.028, r=0.01, segs=2), bezier([(0.2, 0.02, 0.45), (0.37, 0.02, 0.44), (0.385, 0.03, 0.55), (0.365, 0.02, 0.755)], segs=12)) | mirror(x)
+def armpad(w, l, h) = extrude2d(rect2d(w, l, r=w * 0.47, segs=5), 0.75, 0.75 + h) | bevel(top_rim, 0.014, segs=2) | move(0.36, -0.03, 0) | mirror(x)

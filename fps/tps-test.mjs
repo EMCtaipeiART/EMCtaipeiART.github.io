@@ -1,4 +1,5 @@
 // 椅戰到底（3D 版）數值與存檔測試：node fps/tps-test.mjs
+import { existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import * as C from './tps/config.js';
 import { newSave, cleanSave, createStore, modelFor, mergeSave, cloudPart } from './tps/save.js';
@@ -13,6 +14,7 @@ t('人物模型、椅子、武器、樓層資料完整', () => {
   assert.equal(new Set(Object.values(C.CHAIRS).map(c => c.kit)).size, 6, '每張椅子的大絕不同');
   for (const c of Object.values(C.CHAIRS)) { assert.ok(c.ult.n && c.passive && c.rank >= 1); }
   assert.equal(C.CHAIRS.std.price, 0); assert.equal(C.CHAIRS.std.rank, 1);
+  for (const id of C.CHAIR_IDS) for (const ext of ['glb', 'webp']) assert.ok(existsSync(new URL(`./tps/models/chairs/${id}.${ext}`, import.meta.url)), `椅子 ${id} 缺 ${ext}`);
   assert.deepEqual(C.WEAPON_IDS, ['stapler', 'shotgun', 'ruler', 'phone', 'laser', 'mouse']);
   assert.equal(C.WEAPONS.stapler.price, 0);
   assert.equal(C.FLOORS.length, 7);
