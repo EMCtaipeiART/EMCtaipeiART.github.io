@@ -1,7 +1,7 @@
 // 特效：每一段都是逐格動畫（fx/*.webp，一張圖排好所有格），用 Higgsfield 做好黑底影片後去背。
 // 上半是畫面特效：每段自己一張小畫布疊在羊的後面或前面，放完就拿掉，不玩的時候不耗電。
 // 下半是地圖上的光（under、over、pillar、hint、rush），由 herd.js 每格呼叫，只貼一小塊圖。
-import * as SFX from './herd-sfx.js?v=48';
+import * as SFX from './herd-sfx.js?v=49';
 const safe = f => (...a) => { try { return f(...a); } catch (e) { console.warn('特效', e); } }, STILL = matchMedia('(prefers-reduced-motion:reduce)').matches, V = new URL(import.meta.url).searchParams.get('v') || '';
 /** n 格數、cols 一排幾格、hit 爆開的那一格（登場的瞬間對準它）、fps 播放速度 */
 const CLIP = {

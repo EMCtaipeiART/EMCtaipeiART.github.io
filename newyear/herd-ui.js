@@ -1,14 +1,14 @@
 // 走春牧羊的介面：花盆、籃子、羊圈、拔羊的演出。
-import * as R from './herd-rules.js?v=48';
-import { NEWS } from './herd-news.js?v=48';
+import * as R from './herd-rules.js?v=49';
+import { NEWS } from './herd-news.js?v=49';
 import { faceImg, GHOST, paint } from './who.js?v=20';
-import { act, greet, isle, post, purse, shop, st } from './herd-save.js?v=48';
-import { portrait, worn } from './herd-wear.js?v=48';
+import { act, greet, isle, post, purse, shop, st } from './herd-save.js?v=49';
+import { portrait, worn } from './herd-wear.js?v=49';
 import { now } from './cloud.js?v=20';
-import * as SFX from './herd-sfx.js?v=48';
-import * as FX from './herd-fx.js?v=48';
-import * as FOOT from './herd-walk.js?v=48';
-import * as SKY from './herd-sky.js?v=48';
+import * as SFX from './herd-sfx.js?v=49';
+import * as FX from './herd-fx.js?v=49';
+import * as FOOT from './herd-walk.js?v=49';
+import * as SKY from './herd-sky.js?v=49';
 import { play, unlock } from './sound.js?v=19';
 const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=12`, m = w => Math.ceil(w / R.METRE).toLocaleString();
 let view = null, wish = 0, whom = '', toss = '', inn = null, pal = null, asked = false, here = null, team = {}, open = '', slot = 0, was = '', hooks = {}, toastT = 0;
@@ -399,6 +399,8 @@ export function start(h) {
   $('bag').onclick = () => { play('tap'); sheet(open === 'bag' ? '' : 'bag'); }; $('farm').onclick = () => { play('tap'); sheet(['farm', 'dex', 'breed'].includes(open) ? '' : 'farm'); };
   $('team').onclick = () => { play('tap'); sheet(open === 'team' ? '' : 'team'); }; $('ride').onclick = () => { if (!halt) return; play('tap'); if (!halt.lines.includes(line)) line = halt.lines[0]; for (const f of ['view', 'train']) new Image().src = pic(f); sheet('metro'); $('sheet').scrollTop = 0; $('sheet').querySelector('.me')?.scrollIntoView({ block: 'center' }); }; $('send').onclick = () => { if (!here) return; play('tap'); if (R.tripsOf(st.p).length >= R.teamsOf(st.p)) return say(`最多同時派 ${R.teamsOf(st.p)} 隊，等羊回來再派`); pickTeam(here); swap = false; sheet('send'); $('sheet').scrollTop = 0; };
   $('hail').onclick = () => hail(pal); $('walk').hidden = !FOOT.can(); $('walk').onclick = () => { play('tap'); if (FOOT.real.on) { plain = false; sheet(''); return footed(true); } sheet(open === 'foot' ? '' : 'foot'); }; $('stroll').onclick = e => { const b = e.target.closest('button'); if (b) footDo(b); }; $('dim').onclick = () => night(false); $('sky').onclick = skySay; $('snd').onclick = () => dispatchEvent(new Event('herdsound')); $('tohome').onclick = () => { play('tap'); home(); }; $('take').onclick = take; $('bloom').onclick = reap; $('crop').onclick = gather3; $('cards').onclick = () => { play('tap'); sheet(open === 'cards' ? '' : 'cards'); $('sheet').scrollTop = 0; }; $('count').onclick = () => { play('tap'); sheet(open === 'isle' ? '' : 'isle'); };
+  const fold = v => { $('app').classList.toggle('folded', v); const e = $('fold'); e.setAttribute('aria-expanded', !v); e.setAttribute('aria-label', v ? '展開按鈕' : '收起按鈕'); }; let folded = false; try { folded = localStorage.getItem('herdFold') === '1'; } catch (e) {} fold(folded);
+  $('fold').onclick = () => { play('tap'); folded = !folded; fold(folded); if (folded) sheet(''); try { localStorage.setItem('herdFold', folded ? '1' : '0'); } catch (e) {} };
   $('help').onclick = () => { play('tap'); sheet(''); rules('繼續走春'); };
   $('sheet').addEventListener('pointerdown', () => { held = true; }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { setTimeout(() => { held = false; }, 60); });   // 按著的時候不更新
   $('sheet').addEventListener('click', () => { deep = true; }, true);
