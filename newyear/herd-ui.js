@@ -1,14 +1,14 @@
 // 走春牧羊的介面：花盆、籃子、羊圈、拔羊的演出。
-import * as R from './herd-rules.js?v=43';
-import { NEWS } from './herd-news.js?v=43';
+import * as R from './herd-rules.js?v=44';
+import { NEWS } from './herd-news.js?v=44';
 import { faceImg, GHOST, paint } from './who.js?v=20';
-import { act, greet, isle, post, purse, shop, st } from './herd-save.js?v=43';
-import { portrait, worn } from './herd-wear.js?v=43';
+import { act, greet, isle, post, purse, shop, st } from './herd-save.js?v=44';
+import { portrait, worn } from './herd-wear.js?v=44';
 import { now } from './cloud.js?v=20';
-import * as SFX from './herd-sfx.js?v=43';
-import * as FX from './herd-fx.js?v=43';
-import * as FOOT from './herd-walk.js?v=43';
-import * as SKY from './herd-sky.js?v=43';
+import * as SFX from './herd-sfx.js?v=44';
+import * as FX from './herd-fx.js?v=44';
+import * as FOOT from './herd-walk.js?v=44';
+import * as SKY from './herd-sky.js?v=44';
 import { play, unlock } from './sound.js?v=19';
 const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=12`, m = w => Math.ceil(w / R.METRE).toLocaleString();
 let view = null, wish = 0, whom = '', toss = '', inn = null, pal = null, asked = false, here = null, team = {}, open = '', slot = 0, was = '', hooks = {}, toastT = 0;
@@ -380,6 +380,8 @@ function taskSheet() {
   return `<h2>每日任務<span>半夜 12 點換新</span></h2><button class="x" aria-label="關閉"></button>${l.map(row).join('')}${can > 1 ? `<button class="act sweep" data-task="all">全部領取</button>` : ''}<p>三項都完成並領完，算完成一天。${days ? `已經完成 ${days} 天，` : ''}每 ${W} 天的禮物換成稀有毛球，不用連續${days % W ? `，再 ${W - days % W} 天` : ''}。</p>`;
 }
 function reward(i) { const l = [], todo = R.tasksOf(st.p, now()).filter(q => q.done && !q.got && (i === 'all' || q.i === Number(i))); for (const q of todo) { const r = act({ k: 'task', i: q.i }); if (r.error) return say(r.error); l.push(r); } if (l.length) gain(l, l.some(r => r.i > 2) ? '今天的任務全部完成！' : '任務獎勵', 'c-gift'); }
+/** 圖抓失敗就再試兩次，不要留下破圖 */
+document.addEventListener('error', e => { const i = e.target; if (i?.tagName !== 'IMG' || !i.getAttribute('src')?.includes('art/')) return; if (i.dataset.w) return; const n = Number(i.dataset.r || 0); if (n > 1) { i.style.visibility = 'hidden'; return; } i.dataset.r = n + 1; i.dataset.w = 1; const u = i.src.replace(/&r=\d/, ''); setTimeout(() => { delete i.dataset.w; i.src = u + '&r=' + (n + 1); }, 500 + n * 1500); }, true);
 export function start(h) {
   hooks = h; hud(true);
   $('dock').onclick = e => { const b = e.target.closest('button.pot'); if (!b) return; const i = Number(b.dataset.i), q = st.p.pots[i]; play('tap'); if (!q) { slot = i; sheet('plant'); } else if (R.ripe(q, now())) pull(i); else if (st.p.cake > 0) { slot = i; sheet('pot'); } else say(`${R.BREEDS[q.b].n}還要走 ${m(q.need - R.grown(q, now()))} 公尺`); };
