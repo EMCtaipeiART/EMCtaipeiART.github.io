@@ -1,14 +1,14 @@
 // 走春牧羊的介面：花盆、籃子、羊圈、拔羊的演出。
-import * as R from './herd-rules.js?v=47';
-import { NEWS } from './herd-news.js?v=47';
+import * as R from './herd-rules.js?v=48';
+import { NEWS } from './herd-news.js?v=48';
 import { faceImg, GHOST, paint } from './who.js?v=20';
-import { act, greet, isle, post, purse, shop, st } from './herd-save.js?v=47';
-import { portrait, worn } from './herd-wear.js?v=47';
+import { act, greet, isle, post, purse, shop, st } from './herd-save.js?v=48';
+import { portrait, worn } from './herd-wear.js?v=48';
 import { now } from './cloud.js?v=20';
-import * as SFX from './herd-sfx.js?v=47';
-import * as FX from './herd-fx.js?v=47';
-import * as FOOT from './herd-walk.js?v=47';
-import * as SKY from './herd-sky.js?v=47';
+import * as SFX from './herd-sfx.js?v=48';
+import * as FX from './herd-fx.js?v=48';
+import * as FOOT from './herd-walk.js?v=48';
+import * as SKY from './herd-sky.js?v=48';
 import { play, unlock } from './sound.js?v=19';
 const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=12`, m = w => Math.ceil(w / R.METRE).toLocaleString();
 let view = null, wish = 0, whom = '', toss = '', inn = null, pal = null, asked = false, here = null, team = {}, open = '', slot = 0, was = '', hooks = {}, toastT = 0;
@@ -299,7 +299,7 @@ function shopSheet() {
   <h3>祝福明信片<small>買一次，之後每天都能寄給同事</small></h3><div class="deck two2">${of(q => q.card).map(g => `<div><img src="${art(g)}" alt="" loading="lazy"><b>${R.GOODS[g].n}</b>${R.owns(p, g) ? `<button data-card="${g}" class="own">寄給同事</button>` : buyBtn(g)}</div>`).join('')}</div></div>
   <p>玩小遊戲、派羊搬貨都能拿到遊戲幣，所有小遊戲共用。</p>`;
 }
-function pickSheet() { const l = R.forSale(st.p); return `<h2>挑一種毛球<span class="purse">${st.gold === null ? '' : coin(st.gold)}</span></h2><button class="x" aria-label="關閉"></button><div class="shop"><div class="grid three">${l.map(k => { return `<div>${card('w-' + k, R.BREEDS[k].n, `${rare(R.BREEDS[k])}<small>${more(k)}</small>`)}${buyBtn('ball', k)}</div>`; }).join('')}</div></div><p>養過的常見、少見羊都買得到，每天 1 顆。稀有和傳說的要自己找。</p>`; }
+function pickSheet() { const l = R.forSale(st.p); return `<h2>挑一種毛球<span class="purse">${st.gold === null ? '' : coin(st.gold)}</span></h2><button class="x" aria-label="關閉"></button><div class="shop"><div class="grid three">${l.map(k => { return `<div ${frame(k)}>${card('w-' + k, R.BREEDS[k].n, `${rare(R.BREEDS[k])}<small>${more(k)}</small>`)}${buyBtn('ball', k)}</div>`; }).join('')}</div></div><p>養過的常見、少見羊都買得到，每天 1 顆。稀有和傳說的要自己找。</p>`; }
 async function pay(b) {
   const k = b.dataset.buy, [g, c] = k.split('|'), y = $('sheet').scrollTop, again = () => { if (open === 'shop' || open === 'pick') { const v = open; sheet(v); $('sheet').scrollTop = y; } }; if (paying) return; play('tap'); if (sure !== k) { sure = k; return again(); }
   paying = true; sure = ''; b.disabled = true; b.dataset.busy = 1; b.textContent = '購買中…'; const r = await shop(g, c).catch(() => ({})); paying = false; delete b.dataset.busy; hud(true); if (!r.ok) { again(); return say(r.error || '連不上雲端，等一下再試', 3200); }
@@ -316,9 +316,7 @@ const penTabs = v => { const n = st.p.seen.filter(k => R.BREEDS[k]).length; retu
 const band = k => `<i class="band">${type(R.BREEDS[k].type)}<s>${R.TIERS[R.BREEDS[k].tier].n}</s></i>`, ewe = (k, foot, off) => band(k) + card(k + 'f', R.BREEDS[k].n, foot, off);
 const stars = n => `<i class="lv${n >= R.STARS.length ? ' max' : ''}">${n} 星</i>`;
 const own = k => { const n = st.p.sheep[k] || 0; return n ? `<span class="has">${stars(R.starOf(n))}<em>×${n}</em></span>` : `<span class="has none">${st.p.seen.includes(k) ? '現在沒養' : '還沒養過'}</span>`; };
-/** 離下一顆星還差幾隻：只畫一條細線，詳細的點進去看 */
-const climb = k => { const n = st.p.sheep[k] || 0, s = R.starOf(n), a = R.STARS[s - 1] || 0, b = R.STARS[s]; return `<i class="climb" title="${b ? `再 ${b - n} 隻升 ${s + 1} 星` : '已經滿星'}"><u style="width:${b ? (n - a) / (b - a) * 100 : 100}%"></u></i>`; };
-let only = -1; const HIGH = [3, 2, 1, 0], frame = (k, more = '') => `class="ewe f${R.BREEDS[k].tier}${more}"`;
+const HIGH = [3, 2, 1, 0], frame = (k, more = '') => `class="ewe f${R.BREEDS[k].tier}${more}"`;
 /** 這顆毛球種了有什麼好處：g 0 圖鑑還缺、1 手上的種完就升星、2 其他；花盆裡正在長的先算進去 */
 function why(k) {
   const p = st.p, { grow, star, left, soon } = nextStar(k), pot = grow ? `<i class="inpot">${soon ? `花盆長好就 ${soon} 星` : `花盆裡有 ${grow} 顆`}</i>` : '';
@@ -330,13 +328,21 @@ function plantSheet() {
   const one = ([k, w]) => { const q = R.BREEDS[k]; return `<button data-b="${k}" ${frame(k)} aria-label="種${q.n}">${best?.[0] === k ? '<i class="pickme">推薦</i>' : ''}${band(k)}<span class="turn"><img src="${pic('w-' + k)}" alt=""><img src="${pic(k + 'f')}" alt=""></span><b>${q.n}</b>${w.g ? w.tag : ''}<small><span>${p.bag[k]} 顆・</span><span>${m(first ? R.FIRST : q.need)} 公尺</span></small></button>`; };
   return `<h2>種哪一顆？</h2><button class="x" aria-label="關閉"></button>${['圖鑑還缺的', '種了就升星', '其他毛球'].map((t, g) => { const q = l.filter(v => v[1].g === g); return q.length ? `<h3 class="tier sow">${t}</h3><div class="grid big seeds">${q.map(one).join('')}</div>` : ''; }).join('')}<p>${l.length ? '點一顆就種下去，走路會長得比較快。' : '籃子空了，跟著箭頭去撿毛球。'}</p>`;
 }
+/** 帶出門的列表：三個篩選加一個排序。排序的那個數字在每一列會變紅，一眼看得到在比什麼 */
+const sift = { tier: '', type: '', star: '', by: 'tier' }, SORT = { tier: '稀有度', star: '星級', n: '數量', sum: '能力總和', 0: '體力', 1: '攻擊', 2: '防禦', 3: '速度', power: '力氣' };
+const pick1 = (id, name, l) => `<label class="${id !== 'by' && sift[id] !== '' ? 'on' : ''}"><small>${name}</small><select data-sift="${id}" aria-label="${name}">${l.map(([v, t]) => `<option value="${v}"${String(sift[id]) === String(v) ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
 function farmSheet() {
-  const p = st.p, f = R.flockOf(p), away = R.awayOf(p), n = {}, all = R.KINDS.filter(k => p.sheep[k] > 0), by = i => all.filter(k => R.BREEDS[k].tier === i).sort((a, b) => p.sheep[b] - p.sheep[a]); f.forEach(k => { n[k] = (n[k] || 0) + 1; }); if (only >= 0 && !by(only).length) only = -1;
-  const one = k => { const q = R.BREEDS[k], c = p.sheep[k] - (away[k] || 0); return `<div ${frame(k, n[k] ? ' out' : '')}><button class="look" data-dex="${k}" aria-label="看${q.n}的能力">${ewe(k, own(k))}</button>${climb(k)}<span class="step"><button data-o="${k}" data-d="-1" aria-label="少帶一隻${q.n}" ${n[k] ? '' : 'disabled'}>−</button><em>${n[k] || (away[k] && !c ? '搬貨中' : '')}</em><button data-o="${k}" data-d="1" aria-label="多帶一隻${q.n}" ${(n[k] || 0) < c && f.length < R.OUT ? '' : 'disabled'}>＋</button></span></div>`; };
-  return `${penTabs('farm')}<button class="x" aria-label="關閉"></button><p class="top"><b>帶出門 ${f.length}/${R.OUT}</b>${p.out ? '<button class="auto" data-auto="1">自動搭配</button>' : '<span>自動搭配中</span>'}</p><div class="line">${HIGH.flatMap(i => by(i).filter(k => n[k])).map(k => `<span class="f${R.BREEDS[k].tier}"><img src="${pic(k + 'f')}" alt="${R.BREEDS[k].n}"><b>${n[k]}</b></span>`).join('')}</div>
-  <div class="sift"><button data-only="-1" class="${only < 0 ? 'on' : ''}">全部</button>${HIGH.map(i => `<button data-only="${i}" class="s${i}${only === i ? ' on' : ''}" ${by(i).length ? '' : 'disabled'}>${R.TIERS[i].n}</button>`).join('')}</div>
-  <div class="grid big">${HIGH.filter(i => only < 0 || only === i).flatMap(by).map(one).join('')}</div>`;
+  const p = st.p, f = R.flockOf(p), away = R.awayOf(p), n = {}; f.forEach(k => { n[k] = (n[k] || 0) + 1; });
+  const all = R.KINDS.filter(k => p.sheep[k] > 0).map(k => { const q = R.BREEDS[k], v = R.statsOf(k, p.sheep[k]); return { k, q, v, n: p.sheep[k], tier: q.tier, type: q.type, star: R.starOf(p.sheep[k]), power: q.power, sum: v.reduce((a, b) => a + b, 0), 0: v[0], 1: v[1], 2: v[2], 3: v[3] }; });
+  const by = sift.by, rank = (a, b) => b[by] - a[by] || b.tier - a.tier || b.star - a.star || b.n - a.n, l = all.filter(w => (sift.tier === '' || w.tier === +sift.tier) && (!sift.type || w.type === sift.type) && (!sift.star || w.star >= +sift.star)).sort(rank);
+  const hot = (id, t) => `<span class="${by === String(id) ? 'hot' : ''}">${t}</span>`;
+  const row = w => { const k = w.k, c = w.n - (away[k] || 0); return `<div class="row f${w.tier}${n[k] ? ' out' : ''}"><button class="look" data-dex="${k}" aria-label="看${w.q.n}的能力"><i class="pic"><img src="${pic(k + 'f')}" alt="" loading="lazy">${type(w.type)}</i><span class="who"><b>${w.q.n}</b><em class="${by === 'star' ? 'hot' : ''}">★${w.star}</em><em class="${by === 'n' ? 'hot' : ''}">×${w.n}</em></span><span class="nums4">${w.v.map((v, i) => hot(i, R.STATS[i][0] + v)).join('')}${by === 'sum' ? hot('sum', '共' + w.sum) : hot('power', '力' + w.power)}</span></button>${away[k] && !c ? '<em class="gone">搬貨中</em>' : `<span class="step"><button data-o="${k}" data-d="-1" aria-label="少帶一隻${w.q.n}" ${n[k] ? '' : 'disabled'}>−</button><em>${n[k] || 0}</em><button data-o="${k}" data-d="1" aria-label="多帶一隻${w.q.n}" ${(n[k] || 0) < c && f.length < R.OUT ? '' : 'disabled'}>＋</button></span>`}</div>`; };
+  const mine = all.filter(w => n[w.k]).sort((a, b) => b.tier - a.tier || b.n - a.n), top = Math.max(1, ...all.map(w => w.star));
+  return `${penTabs('farm')}<button class="x" aria-label="關閉"></button><div class="pinned"><p class="top"><b>帶出門 ${f.length}/${R.OUT}</b>${p.out ? '<button class="auto" data-auto="1">自動搭配</button>' : '<span>自動搭配中</span>'}</p><div class="line">${mine.map(w => `<span class="f${w.tier}"><img src="${pic(w.k + 'f')}" alt="${w.q.n}"><b>${n[w.k]}</b></span>`).join('')}</div>
+  <div class="sifts">${pick1('tier', '稀有度', [['', '全部'], ...HIGH.map(i => [i, R.TIERS[i].n])])}${pick1('type', '屬性', [['', '全部'], ...Object.entries(R.TYPES)])}${pick1('star', '星級', [['', '全部'], ...Array.from({ length: top - 1 }, (_, i) => [i + 2, i + 2 === R.STARS.length ? '滿星' : `${i + 2} 星以上`])])}${pick1('by', '排序', Object.entries(SORT).sort((a, b) => ORDER.indexOf(a[0]) - ORDER.indexOf(b[0])))}</div></div>
+  <div class="rows">${l.length ? l.map(row).join('') : '<p>沒有符合的羊，換個條件看看。</p>'}</div>`;
 }
+const ORDER = ['tier', 'star', 'n', 'sum', '0', '1', '2', '3', 'power'];
 function dexSheet() {
   const p = st.p, met = k => p.seen.includes(k);
   return `${penTabs('dex')}<button class="x" aria-label="關閉"></button><div class="tabs four">${R.GROUPS.map(([g, n, l]) => `<button data-group="${g}" class="${g === group ? 'on' : ''}">${n}<small>${l.filter(met).length}/${l.length}</small></button>`).join('')}</div>${dexList(met)}<p>外框顏色是稀有度，左上角是屬性。點一種羊看能力和哪裡撿得到。</p>`;
@@ -353,7 +359,7 @@ function breedSheet() {
   <div class="stats">${R.STATS.map((t, i) => `<p><span>${t}</span><i><u style="width:${Math.min(100, v[i] / 78 * 100)}%"></u></i><b>${v[i]}</b></p>`).join('')}</div>
   <div class="facts"><p><b>哪裡撿</b>${R.FOUND[k]}</p>${R.isTimed(k) ? (q => `<p><b>什麼時候</b>${q.on ? `現在就有，到 ${R.dateOf(q.b)}` : span(q)}</p>`)(R.season(k, now())) : ''}<p><b>長大</b>走 ${m(q.need)} 公尺</p><p><b>種的花</b>${q.bloom[0] < 0 ? '跟著地區變' : q.bloom.map(i => R.FLOWERS[i]).join('、')}</p><p><b>搬貨力氣</b>${q.power}</p><p><b>剋</b>${type(R.BEATS[q.type])}</p><p><b>怕</b>${type(R.WEAK[q.type])}</p></div>`;
 }
-export const redraw = () => { hud(true); if (open) sheet(open); };
+export const redraw = () => { hud(true); if (open && document.activeElement?.tagName !== 'SELECT') sheet(open); };   // 選單開著時不重畫，不然會自己關掉
 function pull(i) {
   const lv = R.sackLv(st.p), old = { ...st.p.sheep }, r = act({ k: 'pull', i }); if (r.error) return say(r.error); const up = R.sackLv(st.p) > lv, q = R.BREEDS[r.b], e = $('pull'), T = q.tier, wait = [.6, .6, .9, 1.35][T], n = st.p.sheep[r.b], star = R.starOf(n), rise = star > R.starOf(old[r.b] || 0) && star > 1; SFX.cue('pot', wait - .04, { scene: true }); setTimeout(() => { if (!e.className) return; play('baa'); if (T > 2) try { navigator.vibrate?.([60, 50, 180]); } catch (x) {} }, wait * 1000 + [280, 280, 700, 1500][T]); if (r.fresh && T < 2) SFX.cue('greet', wait + .5, { scene: true }); if (rise) setTimeout(() => { if (e.querySelector('.rise')) { FX.star('#pull .rise i:last-child'); } }, wait * 1000 + 900);
   e.innerHTML = `<div class="stage"><i class="rays"></i>${T > 1 ? `<b class="stamp">${R.TIERS[T].n}</b>` : ''}<img class="p" src="${potPic(3)}" alt=""><img class="e" src="${potPic(0)}" alt=""><img class="s" src="${pic(r.b + 'f')}" alt=""></div><h2>${r.fresh ? '<em>第一次遇到</em>' : ''}${q.n}</h2><p class="kind">${rare(q)}${type(q.type)}</p>${rise ? `<p class="rise"><span>${'<i></i>'.repeat(star)}</span>升到 ${star} 星，能力 +${Math.round(R.plus(star) * 1000) / 10}%</p>` : ''}<p>${q.tip}${r.pot ? '・多了一個花盆' : ''}</p>${up ? `<p class="lvup">採集能力升到 Lv.${lv + 1}！<br>${sackGain(lv + 1)}</p>` : ''}<p class="next">${toNext(r.b).join('<br>')}</p>`; e.className = 'on l' + T; FX.reveal(T, q.type, wait); const end = () => { FX.clear(); clearTimeout(t); e.className = ''; e.onclick = null; hooks.flock?.(); }, t = setTimeout(end, (up || rise ? 5000 : 3000) + [0, 0, 900, 2600][T]); setTimeout(() => { if (e.className) e.onclick = end; }, 400 + wait * 1000); hud(true);
@@ -396,13 +402,14 @@ export function start(h) {
   $('help').onclick = () => { play('tap'); sheet(''); rules('繼續走春'); };
   $('sheet').addEventListener('pointerdown', () => { held = true; }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { setTimeout(() => { held = false; }, 60); });   // 按著的時候不更新
   $('sheet').addEventListener('click', () => { deep = true; }, true);
+  $('sheet').addEventListener('change', e => { const q = e.target.dataset.sift; if (!q) return; sift[q] = e.target.value; e.target.blur(); play('tap'); sheet('farm'); $('sheet').scrollTop = 0; });
   $('sheet').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.className === 'x') return sheet(''); if (b.dataset.exit) return goBack();
     if (b.dataset.swap) { swap = !swap; play('tap'); sheet('send'); $('sheet').scrollTop = 0; return; }
     if (b.dataset.buy) return pay(b); if (b.dataset.wear) { const g = b.dataset.wear, s = R.GOODS[g].slot, y = $('sheet').scrollTop, r = act({ k: 'wear', s, g: st.p.wear?.[s] === g ? '' : g }); play('tap'); if (r.error) say(r.error); hud(true); sheet('shop'); $('sheet').scrollTop = y; if (!r.error && st.p.wear?.[s] === g) { SFX.cue('grab'); FX.pop($('sheet').querySelector(`[data-wear="${g}"]`)?.parentNode.querySelector('img'), 'spark'); } return; }
     if (b.dataset.foot) return footDo(b);
     if (b.dataset.mix) { const y = $('sheet').scrollTop, r = act({ k: 'mix', b: b.dataset.mix }); if (r.error) return say(r.error); toss = ''; hud(true); sheet('bag'); $('sheet').scrollTop = y; const o = R.BREEDS[r.b]; party(`<div class="stage fuse"><i class="rays"></i>${[0, 1, 2].map(i => `<img class="m m${i}" src="${pic('w-' + r.from)}" alt="">`).join('')}<img class="s" src="${pic('w-' + r.b)}" alt=""></div><h2>${st.p.seen.includes(r.b) ? '' : '<em>還沒養過</em>'}${o.n}的毛球</h2><p class="kind">${rare(o)}${type(o.type)}</p><p>${R.MIX} 顆${R.BREEDS[r.from].n}換來的</p>`, 4200, 'l' + o.tier); FX.fuse(o.type); return; }
     if (b.dataset.toss) { const k = b.dataset.toss, y = $('sheet').scrollTop; play('tap'); if (toss !== k) toss = k; else { const r = act({ k: 'drop', b: k }); if (r.error) say(r.error); else say(`丟掉 1 顆${R.BREEDS[k].n}的毛球`); if (!(st.p.bag[k] > 0)) toss = ''; hud(true); } sheet('bag'); $('sheet').scrollTop = y; return; }
-    if (b.dataset.only) { only = Number(b.dataset.only); play('tap'); sheet('farm'); return; } if (b.dataset.group) { group = b.dataset.group; play('tap'); sheet('dex'); e.currentTarget.scrollTop = 0; return; } if (b.dataset.dex) { breed = b.dataset.dex; play('tap'); sheet('breed'); e.currentTarget.scrollTop = 0; return; } if (b.dataset.chat) { play('tap'); const n = b.dataset.chat; sheet(''); return hooks.chat(n); } if (b.dataset.who) { play('tap'); return who(b.dataset.who); } if (b.dataset.hail) { b.disabled = true; b.dataset.busy = 1; return hail(whom); } if (b.dataset.to2) { play('tap'); const n = whom; sheet(b.dataset.to2); e.currentTarget.scrollTop = 0; if (n !== ME && b.dataset.to2 === 'cards') say(R.cardCount(st.p) ? `選一張明信片，再選${n}` : '走到景點先收集一張明信片'); return; }
+    if (b.dataset.group) { group = b.dataset.group; play('tap'); sheet('dex'); e.currentTarget.scrollTop = 0; return; } if (b.dataset.dex) { breed = b.dataset.dex; play('tap'); sheet('breed'); e.currentTarget.scrollTop = 0; return; } if (b.dataset.chat) { play('tap'); const n = b.dataset.chat; sheet(''); return hooks.chat(n); } if (b.dataset.who) { play('tap'); return who(b.dataset.who); } if (b.dataset.hail) { b.disabled = true; b.dataset.busy = 1; return hail(whom); } if (b.dataset.to2) { play('tap'); const n = whom; sheet(b.dataset.to2); e.currentTarget.scrollTop = 0; if (n !== ME && b.dataset.to2 === 'cards') say(R.cardCount(st.p) ? `選一張明信片，再選${n}` : '走到景點先收集一張明信片'); return; }
     if (b.dataset.card) { view = b.dataset.card; play('tap'); sheet('card'); e.currentTarget.scrollTop = 0; return; } if (b.dataset.w) { wish = Number(b.dataset.w); play('tap'); for (const q of $('sheet').querySelectorAll('[data-w]')) q.className = q === b ? 'on' : ''; return; } if (b.dataset.to) return mail(Number(b.dataset.to));
     if (b.dataset.let) { const q = [...st.p.letters].reverse()[Number(b.dataset.let)]; play('tap'); sheet(''); return show(`${safe(q.n)}寄來的明信片`, q, '', 20000); }
     if (b.dataset.b) { const r = act({ k: 'plant', i: slot, b: b.dataset.b }); if (r.error) say(r.error); else { say(`種下${R.BREEDS[r.b].n}了，走路讓牠長大`); FX.pop(`#dock .pot[data-i="${slot}"]`, 'leaf'); } sheet(''); hud(true); return; }
