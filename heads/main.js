@@ -724,6 +724,7 @@ function end(r) {
   const sheet = $('resultM').firstElementChild; sheet.classList.remove('best', 'show'); void sheet.offsetWidth;
   $('rBest').hidden = true; $('resultM').hidden = false; sheet.classList.add('show');
   $('resultM').querySelector('.res-content').scrollTop = 0;
+  { const t = $('rTitle'), txt = t.textContent; t.setAttribute('aria-label', txt); t.innerHTML = [...txt].map((c, i) => `<i aria-hidden="true" data-c="${esc(c)}" style="--i:${i}">${esc(c)}</i>`).join(''); }   // 標題逐字彈出
   // 結算演出：分數跑表（滴滴聲）→ 新紀錄印章 → 遊戲幣跑表
   $('rLvMul').hidden = true;
   countUp($('rScore'), rawScore, 1300, true, () => {
@@ -744,7 +745,7 @@ function paintStageResult(st, won) {
   if (!st) { box.hidden = true; $('rTitle').textContent = '下班囉！'; return; }
   const m = monsterFor(st.id, st.diff); box.hidden = false;
   box.className = `res-stage ${st.win ? 'win' : 'lose'}`;
-  $('rTitle').textContent = st.win ? '打倒了！' : '時間到';
+  $('rTitle').textContent = st.win ? '打倒了！' : '時間到！';
   box.innerHTML = `<img src="${monsterUrl(m)}" alt=""${hueStyle(m)}><div><b>第 ${m.id} 關 ${m.name}<span class="mon-diff ${m.diff}">${m.diffName}</span></b>
     <small>${st.win ? (st.left ? `剩 ${st.left} 秒擊倒・時間獎勵 +${fmt(st.bonus)}` : '最後關頭逆轉擊倒！') : `怪物還剩 ${Math.max(1, Math.round(st.hpLeft * 100))}% 血量，再試一次！`}</small>
     ${won?.first ? `<span class="first">首次通過 <i class="coin-ico"></i>+${fmt(won.coin)}</span>` : ''}</div>`;

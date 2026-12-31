@@ -308,3 +308,25 @@
 }
 #app .tools #shuffleB small { font-size:12px; }
 @media (max-height:740px) { #resultM .res-content { gap:6px; } #resultM .res-list { padding:6px 0; } }
+
+/* 結算標題：立體胖字（取代緞帶）。過關／下班＝暖黃，時間到＝珊瑚紅；逐字彈出 */
+#resultM .res-podium { display:none; }
+#resultM { --t-top:#fff6b0; --t-bot:#ffb01f; --t-line:#7a3c00; }
+#resultM:has(#rStage.lose:not([hidden])) { --t-top:#ffe3d6; --t-bot:#ff7a62; --t-line:#7d1f2a; }
+#resultM h2.res-title {
+  width:auto; padding:0; background:none; border:0; box-shadow:none; border-radius:0; transform:translateX(-50%);
+  display:flex; justify-content:center; bottom:-4px; font-size:50px!important; line-height:1.12; text-shadow:none; white-space:nowrap;
+}
+#resultM .res-title::before,#resultM .res-title::after { content:none; }
+#resultM .res-title i {
+  position:relative; font-style:normal; margin:0 -1px; color:var(--t-line); -webkit-text-stroke:11px var(--t-line); paint-order:stroke fill;
+  text-shadow:0 5px 0 var(--t-line); rotate:-5deg;
+}
+#resultM .res-title i:nth-child(even) { rotate:4deg; translate:0 -4px; }
+#resultM .res-title i::after {
+  content:attr(data-c);   position:absolute; inset:0; text-shadow:none; -webkit-text-stroke:.6px transparent;
+  background:linear-gradient(180deg,var(--t-top) 22%,var(--t-bot) 82%); -webkit-background-clip:text; background-clip:text; color:transparent;
+}
+#resultM .sheet.show .res-title i { animation:ui-title-pop .5s var(--spring) calc(.18s + var(--i)*.07s) both; }
+@keyframes ui-title-pop { from { opacity:0; transform:translateY(26px) scale(.3); } to { opacity:1; transform:none; } }
+@media (max-height:740px) { #resultM h2.res-title { font-size:38px!important; } #resultM .res-title i { -webkit-text-stroke-width:9px; text-shadow:0 4px 0 var(--t-line); } }
