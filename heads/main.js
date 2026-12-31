@@ -638,7 +638,7 @@ const CUT = {
 };
 // 開場的逐格特效：每位一張 28 格的透明圖（Magnific 做的影片去背，tools/pack-cutin.py），只在開局時載入自己主角那張。
 // front：下緣從幾成高度開始畫在大頭前面（1＝全部在後面）
-const FRONT = { Machi: .72, Amber: .9, Anna: .64, Leona: .72, Noise: 1, 廖秦葦: .8, 李明庭: .8, 鄭筱舢: 1, 吳冠賢: 1, 余采馨: .64, 黎子瑄: .8, 王藍庭: 1, 陳雅筠: 1, 謝榕: .68, 傅思凱: .85, 古晟如: 1, 周鈴真: .8, 朱祖翎: .76, 王穗紜: 1, 蔡宜君: .74, 坂本龍喵: .76, 咪咪喵: .78, 腸汪: .62, 北泡泡: .72 };
+const FRONT = { Machi: .72, Amber: .9, Anna: .64, Leona: .72, Noise: 1, 廖秦葦: .8, 李明庭: .8, 鄭筱舢: 1, 吳冠賢: 1, 余采馨: 1, 黎子瑄: .8, 王藍庭: 1, 陳雅筠: 1, 謝榕: .68, 傅思凱: .85, 古晟如: 1, 周鈴真: .8, 朱祖翎: .76, 王穗紜: 1, 蔡宜君: .74, 坂本龍喵: .76, 咪咪喵: .78, 腸汪: .62, 北泡泡: .72 };
 let cutArt = null;
 function warmCut(id) { if (cutArt?.id === id) return; const im = new Image(), q = cutArt = { id, im, ok: false }; im.src = `fx/cut/${encodeURIComponent(id)}.webp?v=1`; im.decode().then(() => { q.ok = true; }, () => {}); }
 function playCut(id) {
