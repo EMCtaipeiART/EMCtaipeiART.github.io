@@ -121,8 +121,8 @@ function paintHome() {
   $('home').dataset.mode = mode;
   const main = save.main, o = save.owned[main];
   $('playB').disabled = !main;
-  $('playL').textContent = cl ? '經典模式' : '闖關模式';
-  $('playStage').textContent = cl ? '60 秒拚最高分' : `第 ${pick.stage} 關・${diffOf(pick.diff).name}`;
+  $('playL').textContent = '開始遊戲';
+  $('playStage').textContent = cl ? '經典・60 秒' : `第 ${pick.stage} 關・${diffOf(pick.diff).name}`;
   $('heroFace').src = faceUrl(main || '透明人');
   $('heroName').textContent = main || '還沒有角色';
   $('heroLv').textContent = o ? `Lv.${o.lv}` : '';
@@ -274,6 +274,7 @@ const missions = () => dailyFor(dayKey(), me || 'guest');
 const doneOf = m => (daily().prog[m.id] || 0) >= m.need;
 function dailyDone() { return missions().filter(doneOf).length; }
 function dailyClaimable() { const d = daily(), ms = missions(); return ms.some(m => doneOf(m) && !d.claimed.includes(m.id)) || (!d.bonus && ms.every(m => d.claimed.includes(m.id))); }
+const taskIco = id => ({ games: 'ui/i-games.webp?v=5', scoreSum: 'ui/coin.webp?v=4', fever: 'ui/t-fever.webp?v=4', skill: $('heroFace').src, bubble: 'ui/i-clear.webp?v=5', clear: 'ui/i-clear.webp?v=5' })[id] || 'ui/i-links.webp?v=5';
 function paintDaily() {
   const d = daily(), ms = missions();
   $('dailyPips').innerHTML = ms.map(m => `<i class="${d.claimed.includes(m.id) ? 'got' : doneOf(m) ? 'done' : ''}"></i>`).join('') + `<i class="chest${d.bonus ? ' got' : ''}"></i>`;
@@ -285,8 +286,8 @@ function paintDaily() {
   $('dailyReset').textContent = `每天 00:00 換新任務・還剩 ${h} 小時 ${mi} 分`;
   $('dailyList').innerHTML = ms.map(m => {
     const v = Math.min(m.need, d.prog[m.id] || 0), got = d.claimed.includes(m.id), ok = v >= m.need;
-    return `<li class="${got ? 'got' : ok ? 'done' : ''}"><div class="dm-txt"><b>${m.text}</b><span class="meter"><i style="width:${v / m.need * 100}%"></i></span><small>${fmt(v)} / ${fmt(m.need)}</small></div>
-      <button class="fat ${ok && !got ? 'yb' : 'side'} dm-claim" data-claim="${m.id}" type="button"${ok && !got ? '' : ' disabled'}>${got ? '已領取' : `<i class="coin-ico"></i>${fmt(m.coin)}`}</button></li>`;
+    return `<li class="${got ? 'got' : ok ? 'done' : ''}"><img class="dm-ico${m.id === 'fever' ? ' fv' : ''}" src="${taskIco(m.id)}" alt=""><div class="dm-txt"><b>${m.text}</b><span class="meter"><i style="width:${v / m.need * 100}%"></i></span><small>${fmt(v)} / ${fmt(m.need)}</small></div>
+      <button class="fat ${ok && !got ? 'yb' : 'side'} dm-claim" data-claim="${m.id}" type="button"${ok && !got ? '' : ' disabled'}>${got ? '已領取' : ok ? '領取' : `<i class="coin-ico"></i>${fmt(m.coin)}`}</button></li>`;
   }).join('');
   const all = ms.every(m => d.claimed.includes(m.id));
   $('dailyBonus').className = `daily-bonus${d.bonus ? ' got' : all ? ' ready' : ''}`;
@@ -645,7 +646,7 @@ const FRONT = { Machi: .72, Amber: .9, Anna: .64, Leona: .72, Noise: 1, 廖秦�
 let cutArt = null;
 /** 結算與 FEVER 的零件圖：開局時先載好，出現時才不會閃一下 */
 let uiArt = null;
-function warmUi() { uiArt ||= ['card', 't-win', 't-off', 't-time', 'p-score', 'p-gold', 'coin', 'new', 'b-green', 'b-yellow', 'b-long', 'fv-banner', 'fv-frame'].map(n => { const im = new Image(); im.src = `ui/${n}.webp?v=3`; return im; }); }
+function warmUi() { uiArt ||= ['t-win', 't-off', 't-time', 'coin', 'new', 'fv-banner', 'fv-frame'].map(n => { const im = new Image(); im.src = `ui/${n}.webp?v=4`; return im; }); }
 function warmCut(id) { if (cutArt?.id === id) return; const im = new Image(), q = cutArt = { id, im, ok: false }; im.src = `fx/cut/${encodeURIComponent(id)}.webp?v=1`; im.decode().then(() => { q.ok = true; }, () => {}); }
 function playCut(id) {
   const q = cutArt?.id === id && cutArt.ok ? cutArt.im : null; $('cutin').classList.toggle('vfx', Boolean(q)); if (!q) return;
@@ -729,7 +730,7 @@ function end(r) {
   const sheet = $('resultM').firstElementChild; sheet.classList.remove('best', 'show'); void sheet.offsetWidth;
   $('rBest').hidden = true; $('resultM').hidden = false; sheet.classList.add('show');
   $('resultM').querySelector('.res-content').scrollTop = 0;
-  { const t = $('rTitle'), txt = t.textContent, n = { '打倒了！': 'win', '下班囉！': 'off', '時間到！': 'time' }[txt]; if (n) t.innerHTML = `<img src="ui/t-${n}.webp?v=3" alt="${txt}">`; }   // 標題是生好的圖
+  { const t = $('rTitle'), txt = t.textContent, n = { '打倒了！': 'win', '下班囉！': 'off', '時間到！': 'time' }[txt]; if (n) t.innerHTML = `<img src="ui/t-${n}.webp?v=4" alt="${txt}">`; }   // 標題是生好的圖
   // 結算演出：分數跑表（滴滴聲）→ 新紀錄印章 → 遊戲幣跑表
   $('rLvMul').hidden = true;
   countUp($('rScore'), rawScore, 1300, true, () => {

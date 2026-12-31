@@ -21,6 +21,7 @@ def trim(a):
     m = a[..., 3] > 40; y = np.where(m.any(1))[0]; x = np.where(m.any(0))[0]; return a[y[0]:y[-1] + 1, x[0]:x[-1] + 1]
 def rows(a, gap=18): return [trim(a[s:e]) for s, e in runs((a[..., 3] > 40).sum(1) > 2, gap)]
 def cols(a, gap=30): return [trim(a[:, s:e]) for s, e in runs((a[..., 3] > 40).sum(0) > 2, gap)]
+KEEP = {'t-win', 't-off', 't-time', 't-fever', 'coin', 'new', 'fv-banner', 'fv-frame'}   # 其餘毛氈零件已停用（按鈕改由 pack-mock.py 產生）
 def bright(a):
     # 使用者不要墨綠：把綠色區域調回明亮翠綠（只動綠色像素，米白與黃不變）
     f = a[..., :3].astype(float); r, g, b = f[..., 0], f[..., 1], f[..., 2]
@@ -34,6 +35,7 @@ def short(a, keep):
     k = np.linspace(1, 0, m)[:, None, None]; top[t:t + m] = top[t:t + m] * k + a[h - (n - t):h - (n - t) + m] * (1 - k)
     return np.vstack([top, bot[m:]]).astype('uint8')
 def save(a, n, w, raw=False):
+    if n not in KEEP: return
     if not raw: a = bright(a)
     i = Image.fromarray(a); i = i.resize((w, round(i.height * w / i.width)), Image.LANCZOS); p = os.path.join(OUT, n + '.webp'); i.save(p, quality=88, method=6); print(n, i.size, os.path.getsize(p) // 1024, 'KB')
 for a, n in zip(rows(key('qa/titles.png', 'm')), ('t-win', 't-off', 't-time', 't-fever')): save(a, n, 620)
