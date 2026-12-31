@@ -8,11 +8,11 @@ import { music } from '../audio.js?v=10';
 import { sfx, unlock, sfxVolume, setSfxVolume } from './sfx.js?v=2';
 import { createCoop } from './coop.js?v=2';
 import * as C from './config.js?v=6';
-import { createFurn, createChair, createCrate, createLitter, createTurret, createDrone, createStaple, createElevator } from './furniture-mobs.js';
+import { createFurn, createChair, createCrate, createLitter, createTurret, createDrone, createStaple, createElevator } from './furniture-mobs.js?v=2';
 import { buildFloor, collide, blocked, outside } from './world.js?v=11';
 import { createPerson } from './people.js?v=6';
 import { createStore, myModel } from './save.js?v=8';
-import { createUI } from './ui.js?v=9';
+import { createUI } from './ui.js?v=10';
 import { createGfx } from './gfx.js?v=2';
 import { GFX_LEVELS, GFX_NAMES, gfxLevel, setGfxLevel } from './gfx-level.js';
 
@@ -67,7 +67,7 @@ const aimElev = p => p < 0 ? -p : -p * .75;   // 俯仰換成瞄準仰角：往�
 const P = { x: 0, z: 8, y: 0, g: 0, vy: 0, vx: 0, vz: 0, yaw: Math.PI, pitch: .2, hp: 120, max: 120, shield: 0, iframe: 0, dashT: 0, dashCd: 0, skillCd: 0, spinT: 0, rocketT: 0, slam: false, ult: 0, fireCd: 0, beam: 0, hurtT: 0, kick: 0, onGround: true, dead: false };
 let avatar = null;   // { group, chair, person, gun, sides }
 function makeRig(chairId, weapon) {   // 椅子＋槍（自己和隊友共用）
-  const group = new T.Group(), chair = createChair(C.CHAIRS[chairId]?.color ?? 0x2fae6a), seat = new T.Group();
+  const group = new T.Group(), chair = createChair(C.CHAIRS[chairId] ? chairId : 'std', C.CHAIRS[chairId]?.color), seat = new T.Group();
   group.add(chair.group, blob(.62));
   chair.top.add(seat);
   const gun = createGun(weapon, { tier: 0 }); gun.scale.setScalar(.5); gun.rotation.y = Math.PI; gun.position.set(-.02, .98, .5); seat.add(gun);
@@ -77,6 +77,7 @@ async function buildAvatar(chairId, weapon) {
   if (avatar) scene.remove(avatar.group);
   const av = makeRig(chairId, weapon);
   avatar = av; scene.add(shade(av.group));
+  await av.chair.ready; if (avatar !== av) return av;
   try { av.person = await createPerson(MODEL || '', .62); if (avatar === av) av.seat.add(shade(av.person.group)); }
   catch (e) { console.warn('3D 人物載入失敗', MODEL, e); }
   return av;

@@ -1,6 +1,8 @@
 // 新做的立體造型（黑線框，和舊版怪物同一套 kit.js）：會動的辦公家具怪、影印機魔王、玩家的辦公椅與場上道具。
 // 怪物座標：腳底在原點、高約 1、正面朝 +Z；回傳格式和 mobs3d.js 的 createMob 一樣。
 import { G, Part, Decals, toonMaterial, face, label, oval } from '../kit.js?v=10';
+import { GLTFLoader } from '../../character-studio/vendor/GLTFLoader.js';
+import { gfxLevel } from './gfx-level.js';
 const T = window.THREE;
 const H = Math.PI / 2;
 const INKC = 0x1a1a22, METAL = 0xc3cddd, STEEL = 0x8d99b3, DARK = 0x39425a, RED = 0xe8323f, GOLD = 0xffc933, WHITE = 0xfffdf6;
@@ -106,9 +108,8 @@ function prop(id, build, edge) {
   return g;
 }
 
-/** 玩家的辦公椅：base（五爪腳＋滾輪，會跟著移動方向轉）、top（坐墊＋椅背，跟著瞄準方向） */
-export function createChair(color = 0x2fae6a) {
-  const group = new T.Group();
+// 備用的簡單椅子：模型檔載不到時才用
+function simpleChair(color) {
   const base = prop('chairBase', P => {
     P.add(G.cyl(.05, .05, .36, 12), METAL, { p: [0, .3, 0] });
     P.add(G.cyl(.085, .085, .12, 12), DARK, { p: [0, .16, 0] });
@@ -131,11 +132,39 @@ export function createChair(color = 0x2fae6a) {
       P.add(G.box(.08, .05, .34, .02), 0x2b2f3a, { p: [s * .33, .77, .04] });
     }
   });
+  return { base, top };
+}
+
+// 6 張椅子的模型（fps/tps/chairs-src 的 Sculta 腳本 → tools/build-chairs.mjs 合併零件、加黑框）。
+// 每檔四個網格：base／top 各有 soft（布、皮、塑膠）與 metal（金屬），顏色在頂點上；用到哪張才下載哪張。
+const chairCache = new Map(), CHAIR_VER = 1;
+let chairMats = null;
+function chairModel(id) {
+  if (!chairCache.has(id)) chairCache.set(id, new GLTFLoader().loadAsync(new URL(`./models/chairs/${id}.glb?v=${CHAIR_VER}`, import.meta.url).href).then(g => {
+    const out = { base: [], top: [] };
+    g.scene.traverse(o => { if (o.isMesh) { const [part, kind] = o.name.split('_'); o.geometry.computeBoundingSphere(); out[part].push([kind, o.geometry]); } });
+    return out;
+  }).catch(e => { chairCache.delete(id); throw e; }));
+  return chairCache.get(id);
+}
+const SPIKE_AT = { std: [.98, -.44], exec: [1.1, -.5], gamer: [1.08, -.46], sofa: [.86, -.54], mesh: [1.02, -.46], stool: [.86, -.42] };   // 尖刺椅背的中心（高、後）
+
+/** 玩家的辦公椅：base（五爪腳＋滾輪，會跟著移動方向轉）、top（坐墊＋椅背，跟著瞄準方向）。ready：模型放好了 */
+export function createChair(id = 'std', color = 0x2fae6a) {
+  const group = new T.Group(), base = new T.Group(), top = new T.Group(), low = gfxLevel() === 'low';
   group.add(base, top);
   // 尖刺椅背（升級後才顯示）
-  const spikes = prop('spikes', P => { for (let i = 0; i < 7; i++) { const a = -1.2 + i * .4; P.add(G.cone(.05, .2, 6), METAL, { p: [Math.sin(a) * .34, .98 + Math.cos(a) * .22, -.42], r: [-H - .3, 0, -a * .6] }); } });
-  spikes.visible = false; top.add(spikes);
-  return { group, base, top, spikes };
+  const [sy, sz] = SPIKE_AT[id] || SPIKE_AT.std;
+  const spikes = prop('spikes', P => { for (let i = 0; i < 7; i++) { const a = -1.2 + i * .4; P.add(G.cone(.05, .2, 6), METAL, { p: [Math.sin(a) * .34, Math.cos(a) * .22, 0], r: [-H - .3, 0, -a * .6] }); } });
+  spikes.position.set(0, sy, sz); spikes.visible = false; top.add(spikes);
+  const ready = chairModel(id).then(m => {
+    shared ||= toonMaterial();
+    chairMats ||= { soft: shared, metal: low ? shared : new T.MeshStandardMaterial({ vertexColors: true, metalness: .8, roughness: .3 }) };
+    for (const [to, part] of [[base, 'base'], [top, 'top']]) for (const [kind, geo] of m[part]) {
+      const o = new T.Mesh(geo, chairMats[kind] || chairMats.soft); o.castShadow = o.receiveShadow = !low; to.add(o);
+    }
+  }).catch(e => { console.warn('椅子模型載入失敗，改用簡單版', id, e); const s = simpleChair(color); base.add(s.base); top.add(s.top); });
+  return { group, base, top, spikes, ready };
 }
 
 export const createCrate = () => prop('crate', (P, D) => {
