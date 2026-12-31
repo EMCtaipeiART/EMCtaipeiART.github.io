@@ -1,7 +1,7 @@
 // 走春牧羊的音效：配合特效的錄音檔（sfx/*.m4a），爆開的時間對準畫面爆開的那一格。
 // 還沒下載好或播不出來時，退回 sound.js 即時合成的聲音。按鈕、羊叫聲仍用 sound.js。
 import { audio, isOn, play } from './sound.js?v=20';
-import { duck } from './music.js?v=22';
+import { duck } from './music.js?v=23';
 const V = new URL(import.meta.url).searchParams.get('v') || '';
 /** at 檔案裡第幾秒爆開（tools/herd-sfx-cut.py 會印出來）、vol 音量、or 沒載到時的替代聲音 */
 const CUE = {

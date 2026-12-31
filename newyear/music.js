@@ -17,7 +17,7 @@ function roll() {
   s.connect(g); g.connect(a.destination); s.start(0, cur.at); Object.assign(cur, { src: s, gain: g, since: a.currentTime });
 }
 async function sync(restart) {
-  const a = audio(), my = ++turn, n = want.name, live = n && isOn() && !want.stop && !document.hidden;
+  const a = audio(), my = ++turn, n = want.name, live = n && isOn() && !want.stop;
   if (!a || !live) return halt(.25);
   if (cur && cur.name !== n) { halt(.6); cur = null; }
   if (!cur) {
@@ -33,7 +33,6 @@ export function scene(k, { stop = false, soft = false, hurry = false, fresh = fa
 }
 /** 重要音效響起時先讓開：音量降到 to 倍，sec 秒後慢慢回來 */
 export function duck(to, sec) { if (!cur?.src) return; const g = cur.gain.gain, t = audio().currentTime, v = VOL * (want.soft ? .5 : 1); g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(v * to, t + .2); g.setValueAtTime(v * to, t + .2 + sec); g.linearRampToValueAtTime(v, t + 1.2 + sec); }
-/** 聲音開關、第一次碰畫面、切回分頁時重新對齊 */
+/** 聲音開關、第一次碰畫面時重新對齊。切走、切回來由 assets/game-power.js 原地暫停整個聲音引擎，這裡不要停掉重播（2026-12-31 手機實測：原地暫停沒有爆音，關掉重來有） */
 export const refresh = () => sync();
-document.addEventListener('visibilitychange', () => sync());
 export const state = () => ({ name: cur?.name || null, on: !!cur?.src, at: place(), rate: cur?.rate, ctx: audio()?.state, vol: cur?.gain?.gain.value });

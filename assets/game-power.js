@@ -72,8 +72,9 @@
   document.addEventListener('visibilitychange', function () {
     if (!bgStop) return;
     if (document.hidden) {
+      hush();   // 一定要先收音再停播放器：播放器接在聲音引擎上時，先停會硬切出爆音
       media.forEach(function (a) { if (!a.paused && a.tagName === 'AUDIO') hold(a, 'hide'); });
-      hush(); ctxs.forEach(function (c) { if (c.state === 'closed') return; if (c.state !== 'suspended') { slept.add(c); c.suspend().catch(function () {}); } });
+      ctxs.forEach(function (c) { if (c.state === 'closed') return; if (c.state !== 'suspended') { slept.add(c); c.suspend().catch(function () {}); } });
     } else { last = 0; touched = backAt = performance.now(); wake(); setTimeout(function () { if (!off()) held.forEach(function (why, a) { if (why === 'hide') a.play().catch(function () {}); }); }, SETTLE); }
   });
   // 手機打開分頁列或往上滑時，網頁會先失去焦點才被切走：這時就先收小，不必等到最後一刻。結果沒切走就放回來

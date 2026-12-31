@@ -1,6 +1,6 @@
 // 走春牧羊的街道夜景：路燈長在哪裡、把整個畫面染成夜色、在燈旁邊挖亮、再補上燈光的光暈和螢火蟲。
 // 夜色先畫在很小的一張畫布上再放大蓋一次，光源再多也只多貼幾張小圖，不佔電。
-import * as M from './herd-map.js?v=65';
+import * as M from './herd-map.js?v=66';
 const G = 330, TAU = Math.PI * 2, first = new Map(), lamps = new Map(); M.onTile(() => { first.clear(); lamps.clear(); });
 const free = (x, y) => { const l = M.land(x, y); return l.sea < -60 && l.river < -24 && M.roadGap(x, y, M.roads(x, y, x, y)) > M.ROAD + 9 && !M.places(x - 270, y - 30, x + 270, y + 230).some(p => Math.abs(x - p.x) < M.PLACES[p.k][1] / 2 + 34); };
 /** 這一格想放的燈：有路就立在路旁（先挑路的上面那一側，才不會擋住走路的人），沒有路的公園放矮燈 */

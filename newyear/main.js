@@ -19,7 +19,7 @@ import { open as openStreet, nudge, folk } from './street.js?v=20';
 import { BOOTH } from './booths.js?v=20';
 import { startRich, loadRich, newsLine } from './rich.js?v=20';
 import { openWalk } from './walk.js?v=20';
-import { scene, warm, refresh, state } from './music.js?v=22';
+import { scene, warm, refresh, state } from './music.js?v=23';
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), debug = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const me = whoAmI(), fmt = n => Number(n).toLocaleString('en-US'), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 let game = 'rain'; const guestBest = { rain: 0, sheep: 0, beast: 0, grab: 0, dish: 0, pin: 0, poke: 0, ring: 0, scoop: 0 }, NAMES = { rain: '紅包雨', sheep: '羊羊疊疊樂', beast: '年獸來襲', grab: '搶紅包', dish: '年夜飯搶菜', tile: '麻將消消樂', pin: '綿羊彈珠台', poke: '戳戳樂', ring: '套圈圈', scoop: '撈元寶', rich: '年貨大亨' };                         // 沒登入：只在這次開著的時候記得

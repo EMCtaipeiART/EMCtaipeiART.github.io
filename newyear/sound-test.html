@@ -2,7 +2,7 @@
 <!-- 給 iPhone 找爆音用的測試頁（2026-12-31），沒有入口；找到做法、修好之後就可以刪。A 現在的做法／B 切走就關掉聲音引擎、回來重建／C 用系統播放器放配樂／D 完全不出聲（對照）／E 現在的做法＋先告訴手機這是播放類聲音 -->
 <script>
 var M = new URLSearchParams(location.search).get('m') || '';
-if (M === 'A' || M === 'E') document.write('<script src="../assets/game-power.js?v=4"><\/script>');
+if (M === 'A' || M === 'E') document.write('<script src="../assets/game-power.js?v=5"><\/script>');
 if (M === 'E' && navigator.audioSession) try { navigator.audioSession.type = 'playback'; } catch (e) {}
 </script>
 <style>

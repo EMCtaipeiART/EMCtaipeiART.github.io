@@ -1,8 +1,8 @@
 // 走春牧羊的導航：照著排好的路線自動走，地上畫指引線；離線或收起畫面時人物也照路線走。找路在 herd-nav.js，路線和一日券存在 st.p.nav、st.p.pass。
-import * as M from './herd-map.js?v=65';
-import * as R from './herd-rules.js?v=65';
-import * as N from './herd-nav.js?v=65';
-import { act, st, trek } from './herd-save.js?v=65';
+import * as M from './herd-map.js?v=66';
+import * as R from './herd-rules.js?v=66';
+import * as N from './herd-nav.js?v=66';
+import { act, st, trek } from './herd-save.js?v=66';
 import { now } from './cloud.js?v=20';
 const REST = 4, AWAY = 20000, TAU = Math.PI * 2;   // REST：到站停幾秒，來得及拿明信片；AWAY：離開多久才算離線
 let h = null, legs = [], sig = '', job = 0, busy = false, again = 0, rest = 0, hand = -9, stuck = null, t = 0;
