@@ -63,7 +63,7 @@ export function createSelfie(api){
   const {THREE, camera, scene, renderer} = api;
   let on = false, busy = false, root = null, ui = null, me = null, face0 = 0, yaw0 = 0, url = '', shot = null, hintT = 0;
   const v = {yaw:0, pitch:.2, dist:3.2}, cur = {yaw:0, pitch:.2, dist:3.2, y:1.3}, at = new THREE.Vector3(), rect = {x:0, y:0, w:1, h:1};
-  let lookCam = true;
+  let lookCam = true, base = 0, riding = false;   // base：坐在會動的坐騎上時，角度跟著坐騎轉，鏡頭才會一直在人物前面
 
   function build(){
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
@@ -107,23 +107,23 @@ export function createSelfie(api){
 
   // 一進來先挑一個沒被櫃子、螢幕擋住的角度：從人物正面開始，往兩側找
   const ray = new THREE.Raycaster();
-  function clearYaw(base){
+  function clearYaw(start){
     const p = me.holder.position, from = new THREE.Vector3(p.x, me.sitting ? .95 : 1.25, p.z), to = new THREE.Vector3();
     const solid = o => { for (let n = o; n; n = n.parent) { if (n === me.holder || !n.visible) return false; } const m = Array.isArray(o.material) ? o.material[0] : o.material; return Boolean(m && !m.transparent && m.visible !== false); };
     for (const d of [0, .45, -.45, .9, -.9, 1.4, -1.4, 2, -2, 2.6, -2.6]) {
-      place(to, base + d, v.pitch, v.dist, me.sitting ? 1.05 : 1.3, p); const sx = Math.cos(base + d) * .5, sz = -Math.sin(base + d) * .5;   // 臉的左、中、右三條視線都要通
-      try { if ([0, 1, -1].every(k => { const a = from.clone(); a.x += sx * k; a.z += sz * k; const dir = to.clone().sub(a), len = dir.length(); ray.camera = camera; ray.near = .1; ray.far = len; ray.set(a, dir.normalize()); return !ray.intersectObjects(scene.children, true).some(h => h.object.isMesh && solid(h.object)); })) return base + d; } catch (e) { return base; }
+      place(to, start + d, v.pitch, v.dist, me.sitting ? 1.05 : 1.3, p); const sx = Math.cos(start + d) * .5, sz = -Math.sin(start + d) * .5;   // 臉的左、中、右三條視線都要通
+      try { if ([0, 1, -1].every(k => { const a = from.clone(); a.x += sx * k; a.y += p.y; a.z += sz * k; const dir = to.clone().sub(a), len = dir.length(); ray.camera = camera; ray.near = .1; ray.far = len; ray.set(a, dir.normalize()); return !ray.intersectObjects(scene.children, true).some(h => h.object.isMesh && solid(h.object)); })) return start + d; } catch (e) { return start; }
     }
-    return base;
+    return start;
   }
-  function place(out, yaw, pitch, dist, y, p){ const c = Math.cos(pitch); return out.set(p.x + Math.sin(yaw) * c * dist, Math.max(.3, y + Math.sin(pitch) * dist), p.z + Math.cos(yaw) * c * dist); }
+  function place(out, yaw, pitch, dist, y, p){ const c = Math.cos(pitch); return out.set(p.x + Math.sin(yaw) * c * dist, Math.max(.3, p.y + y + Math.sin(pitch) * dist), p.z + Math.cos(yaw) * c * dist); }
 
   function open(){
     if (on) return; const c = api.ready(); if (!c) return;
     if (!root) build();
     on = true; me = c; face0 = c.face; yaw0 = api.getYaw(); v.pitch = c.sitting ? .32 : .2; root.hidden = false; again(); setDist(innerHeight > innerWidth ? 4.2 : 3.2); setLook(true);
-    v.yaw = clearYaw(c.sitting ? c.sitting.face : c.face);
-    const d = camera.position.clone().sub(c.holder.position); cur.yaw = v.yaw + wrap(Math.atan2(d.x, d.z) - v.yaw); cur.dist = d.length(); cur.pitch = Math.asin(clamp(d.y / cur.dist, -1, 1)); cur.y = 1;   // 從目前的鏡頭位置滑過去
+    riding = c.ride != null; base = riding ? c.face : 0; v.yaw = clearYaw(c.sitting ? c.sitting.face : c.face) - base;
+    const d = camera.position.clone().sub(c.holder.position); cur.yaw = v.yaw + wrap(Math.atan2(d.x, d.z) - base - v.yaw); cur.dist = d.length(); cur.pitch = Math.asin(clamp(d.y / cur.dist, -1, 1)); cur.y = 1;   // 從目前的鏡頭位置滑過去
     document.documentElement.classList.add('selfie'); layout();
     ui.hint.textContent = matchMedia('(pointer:coarse)').matches ? '單指拖曳調角度・雙指調遠近' : '拖曳調角度・滾輪調遠近・空白鍵拍照'; ui.hint.classList.remove('off'); clearTimeout(hintT); hintT = setTimeout(hintOff, 6000);
     if (document.fonts) { document.fonts.load('700 40px Fredoka'); }
@@ -137,11 +137,18 @@ export function createSelfie(api){
   function step(dt){
     if (!on) return false;
     if (api.player() !== me || !me.holder.visible) { close(); return false; }
-    const k = 1 - Math.pow(.0008, dt), p = me.holder.position, ty = clamp(1.62 - (v.dist - MIN_D) * .13, 1.05, 1.62);   // 近拍對準臉，拉遠對準全身
+    if (riding !== (me.ride != null)) { riding = !riding; const b = riding ? me.face : 0; v.yaw += base - b; cur.yaw += base - b; base = b; }   // 中途上下坐騎：畫面角度不跳
+    const k = 1 - Math.pow(.0008, dt), ty = clamp(1.62 - (v.dist - MIN_D) * .13, 1.05, 1.62);   // 近拍對準臉，拉遠對準全身
     cur.yaw += (v.yaw - cur.yaw) * k; cur.pitch += (v.pitch - cur.pitch) * k; cur.dist += (v.dist - cur.dist) * k; cur.y += (ty - (me.sitting ? .25 : 0) - cur.y) * k;
-    api.setYaw(cur.yaw); place(camera.position, cur.yaw, cur.pitch, cur.dist, cur.y, p); camera.lookAt(at.set(p.x, cur.y, p.z));
-    if (lookCam && !(me.sitting && me.m3d)) me.face = wrap(cur.yaw);   // 立體人物坐著時只轉頭（index.html 的 m3d.update）
+    aim();
+    if (lookCam && !riding && !(me.sitting && me.m3d)) me.face = wrap(cur.yaw);   // 立體人物坐著時只轉頭（index.html 的 m3d.update）
     return true;
+  }
+
+  // 把鏡頭擺到人物前面。坐騎在每幀後段才移動人物，所以主迴圈畫圖前會再叫一次，鏡頭才不會慢半拍
+  function aim(){
+    if (!on || !me) return; if (riding) base = me.face; const p = me.holder.position, yaw = cur.yaw + base;
+    api.setYaw(wrap(yaw)); place(camera.position, yaw, cur.pitch, cur.dist, cur.y, p); camera.lookAt(at.set(p.x, p.y + cur.y, p.z));
   }
 
   function click(){   // 喀喳：兩聲短促的快門
@@ -200,5 +207,5 @@ export function createSelfie(api){
     else if (e.key === '+' || e.key === '=') setDist(v.dist * .9); else if (e.key === '-') setDist(v.dist / .9); else return;
     e.preventDefault(); hintOff();
   }, true);
-  return {open, close, step, get on(){ return on; }, get pitch(){ return cur.pitch; }, view:v};
+  return {open, close, step, aim, get on(){ return on; }, get pitch(){ return cur.pitch; }, view:v};
 }

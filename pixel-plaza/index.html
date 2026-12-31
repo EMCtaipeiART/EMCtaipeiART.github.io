@@ -552,7 +552,7 @@ import {createXmas, santaSuit, xmasHead} from './xmas.js?v=9';
 import {createDj, DJ_STOP} from './dj.js?v=3';
 import {createNye, nyeHead} from './nye.js?v=10';
 import {createCny, cnyHead, caishenSuit} from './cny.js?v=3';
-import {createSelfie} from './selfie.js?v=2';
+import {createSelfie} from './selfie.js?v=3';
 import {dressPet} from './xmas-pets.js?v=6';
 import {makePet as makeGenPet, hasPet as hasGenPet} from './pets3d-gen.js?v=19';   // 兩隻貓和兩隻狗都用生成版模型
 import {RoundedBoxGeometry} from '../character-studio/vendor/RoundedBoxGeometry.js';
@@ -1970,7 +1970,7 @@ async function attach3d(c){
     c.holder.add(rig); c.sprite.material.visible = false;   // 原本的平面圖保留當點選範圍，只是不畫出來
     const st = {walk:0, run:0, sit:0, dance:0, beat:0, pose:null, ki:null, ph:0, yaw:c.face, x:c.holder.position.x, z:c.holder.position.z};
     const qy = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), e = new THREE.Euler(0, 0, 0, 'YXZ');
-    c.m3d = {rig, J, root, state:st, update(dt){
+    c.m3d = {rig, J, root, state:st, turn(y){ st.yaw = yaw.rotation.y = y; }, update(dt){
       rig.visible = c.sprite.visible;
       for (const m of tinted) m.color.copy(c.sprite.material.color);   // 加班時段的偏藍色調跟 2D 人物一致
       const p = c.holder.position; let d = Math.hypot(p.x - st.x, p.z - st.z); st.x = p.x; st.z = p.z; if (d > 1) d = 0;   // 瞬間移動不算步伐
@@ -3005,6 +3005,7 @@ function outsideRescue(c){   // 沒坐雪橇卻站在圍牆外（任何原因）
   if (p.x >= x0 - .5 && p.x <= x1 + .5 && p.z >= z0 - .5 && p.z <= z1 + .5) return;
   const back = c.home || elevSpot(f4 ? 4 : 5); p.set(back.x, 0, back.z); target = null; posSent.t = 0; posSent.x = -99;
 }
+const _yUp = new THREE.Vector3(0, 1, 0);
 function rideStep(){
   outsideRescue(player);
   for (const c of Object.values(chars)) {
@@ -3096,7 +3097,7 @@ function updateSprite(c, dt){
   c.holder.getWorldPosition(_cam); _cam.subVectors(camera.position, _cam);
   const toCam = Math.atan2(_cam.x, _cam.z);
   const rel = Math.atan2(Math.sin(c.face - toCam), Math.cos(c.face - toCam));   // 0 = 面向鏡頭
-  const col = (Math.round(rel / (Math.PI * 2) * ANGLES) + ANGLES) % ANGLES;
+  const col = c.selfie && c.ride != null ? 0 : (Math.round(rel / (Math.PI * 2) * ANGLES) + ANGLES) % ANGLES;   // 坐騎上自拍開著「看鏡頭」：平面人物直接用正面
   c.tex.offset.set(col / ANGLES, 0);
   c.phase += c.remote && c !== player && c.moving > 0 && c.stepD > 0 ? c.stepD * 3.9 : dt * (c.moving > RUN_AT ? 32 : 14) * (c.moving > 0 ? 1 : 0);   // 別人的走路步伐跟著實際移動距離，腳步才不會滑   // 沒有走路影格的人，以彈跳加搖擺表現
   const sw = Math.sin(c.phase), wk = c.walkTex && c.moving > 0;
@@ -5059,6 +5060,7 @@ function tick(){
   CATS.forEach(c => c.update(dt)); updateBillboards(); updateLabels(); updateProjectionView(); updateGameplay(); updateTags(); updateBingeTags(); placeRadial(); updateFridge(); updateElev(); updateTheater(); pushPosition(); pushDance(); trackLast();
   if (fest()) fest().update(performance.now(), look, renderer);
   rideStep();
+  if (selfie.on && player && player.ride != null) { selfie.aim(); if (player.m3d) player.m3d.turn(player.face); else if (player.selfie) player.sprite.quaternion.setFromAxisAngle(_yUp, camYaw); }   // 坐騎上自拍：坐騎移動後，鏡頭與人物同一格就跟上
   renderFrame();
   requestAnimationFrame(tick);
 }
