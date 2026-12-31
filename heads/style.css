@@ -124,11 +124,11 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
 .combo.bump{animation:comboPop .4s var(--spring)}
 .play-foot{display:flex;align-items:center;gap:10px;min-height:92px}
 .mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
-.fever{position:relative;height:26px;border-radius:99px;background:#0d2a1c66;overflow:hidden;box-shadow:inset 0 2px 4px #0005,0 0 0 3px #ffffff30}
-.fever i{position:absolute;inset:0 auto 0 0;width:0;border-radius:99px;background:linear-gradient(90deg,#ff9fd0,#ffd166,#8ff0b0,#8fd0ff);transition:width .25s var(--spring)}
-.fever span{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:900;letter-spacing:.35em;color:#fff;font-style:italic;text-shadow:0 2px 0 #0008}
-.fever.on i{width:100%!important;animation:rainbow 1s linear infinite;background-size:200% 100%}
-.fever.on span{animation:beat .5s infinite}
+#feverBar{position:relative;height:26px;border-radius:99px;background:#0d2a1c66;overflow:hidden;box-shadow:inset 0 2px 4px #0005,0 0 0 3px #ffffff30}
+#feverBar i{position:absolute;inset:0 auto 0 0;width:0;border-radius:99px;background:linear-gradient(90deg,#ff9fd0,#ffd166,#8ff0b0,#8fd0ff);transition:width .25s var(--spring)}
+#feverBar span{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:900;letter-spacing:.35em;color:#fff;font-style:italic;text-shadow:0 2px 0 #0008}
+#feverBar.on i{width:100%!important;animation:rainbow 1s linear infinite;background-size:200% 100%}
+#feverBar.on span{animation:beat .5s infinite}
 .status{color:var(--dim);font-weight:800;font-size:12px;line-height:1.35;text-align:center;min-height:32px}
 .skill-btn{position:relative;width:88px;height:88px;flex:none;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffffff,#d8efe1);box-shadow:0 4px 10px #0003;transition:transform .3s var(--spring)}
 .skill-btn img{position:absolute;inset:8px;width:72px;height:72px;filter:grayscale(.7) brightness(.85);transition:filter .3s}
@@ -146,7 +146,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
 .tools .yb.round:not(.big) svg{width:22px;height:22px}
 .tools .yb small{font-size:10px}
 /* 粗圓體遊戲字：按鈕、分數、計時、標題、字卡 */
-.fat,.yb,.logo,.rank-head b,.score-cap>b,.dial b,.combo,.fever span,.cut-in b,.res-title,.res-score b,.me-best>b,.rank-list .sc,.go-tag,.sheet h2,.coin b,.cell .sl{font-family:var(--fun)}
+.fat,.yb,.logo,.rank-head b,.score-cap>b,.dial b,.combo,#feverBar span,.cut-in b,.res-title,.res-score b,.me-best>b,.rank-list .sc,.go-tag,.sheet h2,.coin b,.cell .sl{font-family:var(--fun)}
 .card{position:absolute;z-index:4;left:0;right:0;top:38%;display:flex;justify-content:center;pointer-events:none;opacity:0}
 .card b{font-family:var(--fun);font-weight:700;font-size:52px;line-height:1;white-space:nowrap;color:#fff;-webkit-text-stroke:3px #0d2a1c;paint-order:stroke fill;text-shadow:0 5px 0 #0d2a1c,0 10px 24px #000a;letter-spacing:.02em}
 .card.on{animation:cardPop 1s var(--spring) both}
@@ -421,8 +421,8 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
 .item{border:2.5px solid #ffffff1f;box-shadow:inset 0 -4px 0 #0000002a,0 4px 0 #0a2116}
 .sheet{box-shadow:0 0 0 4px #fff,0 0 0 8px var(--line2),0 12px 0 4px #0a2116,0 24px 50px #000a}
 :root[data-theme="light"] .sheet{box-shadow:0 0 0 4px #fff,0 0 0 8px var(--line2),0 12px 0 4px #5fa882,0 24px 50px #0004}
-.fever{border:3px solid #ffffff60;box-shadow:inset 0 3px 6px #0006,0 4px 0 #0a2116}
-.fever i{box-shadow:inset 0 4px 0 #ffffff80,inset 0 -3px 0 #0002}
+#feverBar{border:3px solid #ffffff60;box-shadow:inset 0 3px 6px #0006,0 4px 0 #0a2116}
+#feverBar i{box-shadow:inset 0 4px 0 #ffffff80,inset 0 -3px 0 #0002}
 .rank-head b{border:3px solid #fff4c4;box-shadow:inset 0 -4px 0 #e08a0099,0 5px 0 #b8670a,0 8px 12px #0005}
 .coin-ico{box-shadow:inset 0 -3px 0 #b07a00,inset 0 2px 0 #fff8,0 2px 0 #8a5a00}
 /* 標題圖（Higgsfield 生成的立體字）；圖沒載到時退回原本的圓點字 */
@@ -489,8 +489,8 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
 #play.fever-on::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;box-shadow:inset 0 0 40px #ff7ab688,inset 0 0 90px #ffd23f33;will-change:opacity;animation:feverEdge .6s ease-in-out infinite alternate}
 #play.fever-on .board{border-color:#fff;box-shadow:0 0 0 5px #ff7ab6,0 0 0 10px #ffd23f,0 0 40px #ff7ab6}
 #play.fever-on .score-cap{box-shadow:inset 0 3px 0 #ffffff55,inset 0 -5px 0 #0f5a35,0 6px 0 #0c3d24,0 0 22px #ffd23f}
-#play.fever-on .fever{height:32px;border-color:#fff;box-shadow:0 0 18px #ff7ab6,0 4px 0 #0a2116}
-#play.fever-on .fever span{letter-spacing:.12em;font-size:15px;font-style:italic;animation:none}
+#play.fever-on #feverBar{height:32px;border-color:#fff;box-shadow:0 0 18px #ff7ab6,0 4px 0 #0a2116}
+#play.fever-on #feverBar span{letter-spacing:.12em;font-size:15px;font-style:italic;animation:none}
 #play.fever-on .status{color:#fff3a0;font-weight:900}
 @keyframes feverBg{from{background-position:0 0}to{background-position:100% 100%}}
 @keyframes feverEdge{from{opacity:.6}to{opacity:1}}

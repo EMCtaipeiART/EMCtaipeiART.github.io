@@ -505,7 +505,7 @@ function startGame(items, opt = {}) {
   // 怪物會「亂入新人」的關卡：先挑一位這局盤面上沒有的同事，當作亂入的頭
   const wantsExtra = monster && [...monster.acts, ...monster.rageActs].some(a => a.kind === 'extra');
   const extraType = wantsExtra ? (roster().map(c => c.id).filter(id => !types.includes(id)).sort(() => Math.random() - .5)[0] || '') : '';
-  if (save.main) warmCut(save.main);
+  if (save.main) warmCut(save.main); warmUi();
   game = new Game({ canvas: $('cv'), types, main: save.main, skillLv: o.skill, levels, faces: facesFor(extraType ? [...types, extraType] : types), items, sound: play, extraType, heroImg: heroImage(save.main),
     classic, monster, monImg: monster ? tinted(monsterUrl(monster), monster.hue) : null, runRange: classic ? CLASSIC_RUN : diffOf(diff).run, onHit: monHit, onMonster: monEvent,
     onHud: hud, onEnd: end, onCutin: cutin, onCard: card, onFever: feverFx });
@@ -584,7 +584,9 @@ function hud(s) {
   t.classList.toggle('low', s.time <= 10); t.classList.toggle('frozen', s.frozen);
   // Fever 中：條變成倒數（從滿慢慢減少）並顯示剩幾秒；平常是集氣
   setStyle('feverFill', 'width', s.fever > 0 ? `${(s.fever / s.feverMax * 100).toFixed(1)}%` : `${Math.min(100, s.feverGauge / 120 * 100).toFixed(1)}%`);
-  setText('feverTxt', s.fever > 0 ? `FEVER ${s.fever.toFixed(1)}` : 'FEVER');
+  const fvPct = Math.min(100, Math.floor(s.feverGauge / 120 * 100));
+  setText('feverTxt', s.fever > 0 ? `剩 ${Math.ceil(s.fever)} 秒` : `FEVER ${fvPct}%`); $('feverBar').classList.toggle('near', !(s.fever > 0) && fvPct >= 80);
+  if (s.fever > 0) { const k = Math.max(0, Math.min(1, s.fever / s.feverMax)); $('feverBar').style.setProperty('--fv', `${(k * 100).toFixed(1)}%`); setText('fvSec', Math.ceil(s.fever)); setStyle('fvBar', 'clipPath', `inset(0 ${((1 - k) * 100).toFixed(1)}% 0 0 round 99px)`); $('fvTop').classList.toggle('last', s.fever <= 3); }
   $('feverBar').classList.toggle('on', s.fever > 0); $('board').classList.toggle('fever', s.fever > 0);
   if (s.ready && !lastReady && s.phase === 'play') skillReadyFx();
   lastReady = s.ready;
@@ -641,6 +643,9 @@ const CUT = {
 // front：下緣從幾成高度開始畫在大頭前面（1＝全部在後面）
 const FRONT = { Machi: .72, Amber: .9, Anna: .64, Leona: .72, Noise: 1, 廖秦葦: .8, 李明庭: .8, 鄭筱舢: 1, 吳冠賢: 1, 余采馨: 1, 黎子瑄: .8, 王藍庭: 1, 陳雅筠: 1, 謝榕: .68, 傅思凱: .85, 古晟如: 1, 周鈴真: .8, 朱祖翎: .76, 王穗紜: 1, 蔡宜君: .74, 坂本龍喵: .76, 咪咪喵: .78, 腸汪: .62, 北泡泡: .72 };
 let cutArt = null;
+/** 結算與 FEVER 的零件圖：開局時先載好，出現時才不會閃一下 */
+let uiArt = null;
+function warmUi() { uiArt ||= ['card', 't-win', 't-off', 't-time', 'p-score', 'p-gold', 'coin', 'new', 'b-green', 'b-yellow', 'b-long', 'fv-banner', 'fv-frame'].map(n => { const im = new Image(); im.src = `ui/${n}.webp?v=2`; return im; }); }
 function warmCut(id) { if (cutArt?.id === id) return; const im = new Image(), q = cutArt = { id, im, ok: false }; im.src = `fx/cut/${encodeURIComponent(id)}.webp?v=1`; im.decode().then(() => { q.ok = true; }, () => {}); }
 function playCut(id) {
   const q = cutArt?.id === id && cutArt.ok ? cutArt.im : null; $('cutin').classList.toggle('vfx', Boolean(q)); if (!q) return;
@@ -724,7 +729,7 @@ function end(r) {
   const sheet = $('resultM').firstElementChild; sheet.classList.remove('best', 'show'); void sheet.offsetWidth;
   $('rBest').hidden = true; $('resultM').hidden = false; sheet.classList.add('show');
   $('resultM').querySelector('.res-content').scrollTop = 0;
-  { const t = $('rTitle'), txt = t.textContent; t.setAttribute('aria-label', txt); t.innerHTML = [...txt].map((c, i) => `<i aria-hidden="true" data-c="${esc(c)}" style="--i:${i}">${esc(c)}</i>`).join(''); }   // 標題逐字彈出
+  { const t = $('rTitle'), txt = t.textContent, n = { '打倒了！': 'win', '下班囉！': 'off', '時間到！': 'time' }[txt]; if (n) t.innerHTML = `<img src="ui/t-${n}.webp?v=2" alt="${txt}">`; }   // 標題是生好的圖
   // 結算演出：分數跑表（滴滴聲）→ 新紀錄印章 → 遊戲幣跑表
   $('rLvMul').hidden = true;
   countUp($('rScore'), rawScore, 1300, true, () => {
