@@ -1,14 +1,14 @@
 // 走春牧羊的介面：花盆、籃子、羊圈、拔羊的演出。
-import * as R from './herd-rules.js?v=55';
-import { NEWS } from './herd-news.js?v=55';
+import * as R from './herd-rules.js?v=56';
+import { NEWS } from './herd-news.js?v=56';
 import { faceImg, GHOST, paint } from './who.js?v=20';
-import { act, greet, isle, post, purse, shop, st } from './herd-save.js?v=55';
-import { portrait, worn } from './herd-wear.js?v=55';
+import { act, greet, isle, post, purse, shop, st } from './herd-save.js?v=56';
+import { portrait, worn } from './herd-wear.js?v=56';
 import { now } from './cloud.js?v=20';
-import * as SFX from './herd-sfx.js?v=55';
-import * as FX from './herd-fx.js?v=55';
-import * as FOOT from './herd-walk.js?v=55';
-import * as SKY from './herd-sky.js?v=55';
+import * as SFX from './herd-sfx.js?v=56';
+import * as FX from './herd-fx.js?v=56';
+import * as FOOT from './herd-walk.js?v=56';
+import * as SKY from './herd-sky.js?v=56';
 import { play, unlock } from './sound.js?v=19';
 const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=12`, m = w => Math.ceil(w / R.METRE).toLocaleString();
 let view = null, wish = 0, whom = '', toss = '', inn = null, pal = null, asked = false, here = null, team = {}, open = '', slot = 0, was = '', hooks = {}, toastT = 0;
@@ -28,7 +28,7 @@ async function board(i) {
   const q = R.stopAt(i), from = halt; if (!q || !from || aboard) return; const k = from.lines.find(v => q.lines.includes(v)) ?? q.lines[0]; aboard = true; sheet(''); play('go'); const e = $('trip');
   e.style.setProperty('--c', R.RAIL[k].c); e.innerHTML = `<div class="view"></div><img class="train" src="${pic('train')}" alt=""><p><small>${R.RAIL[k].n}</small><b>${from.n}<i></i>${q.n}</b></p>`; e.className = 'on';
   let r; try { [r] = await Promise.all([hooks.ride(i), new Promise(f => setTimeout(f, 2600))]); } catch (x) { r = { error: '連不上雲端，等一下再試' }; }
-  aboard = false; halt = null; $('ride').hidden = true; e.className = 'off'; setTimeout(() => { if (!aboard) { e.className = ''; e.innerHTML = ''; } }, 450); if (r.error) return say(r.error, 3200); play('saved'); say(`${full(q)}到了`, 2600, q.by ? '旁邊是' + q.by : '');
+  aboard = false; halt = null; $('ride').hidden = true; e.className = 'off'; setTimeout(() => { if (!aboard) { e.className = ''; e.innerHTML = ''; } }, 450); if (r.error) return nay(r.error, 3200); play('saved'); say(`${full(q)}到了`, 2600, q.by ? '旁邊是' + q.by : '');
 }
 /** 走到景點旁邊：出現「拿明信片」按鈕（先拔過一隻羊再教這個） */
 export function stop(id, why = '') {   // why：'got' 這裡今天拿過了、'full' 今天拿滿了，只提示不能按；新手提示要出現時讓給它
@@ -48,7 +48,7 @@ function gather3() {
   const q = harvest; if (!q) return; const got = { cake: 0, balls: [], c: '' }; let top = 0, bad = ''; for (const s of q.l) { const r = act({ k: 'field', i: q.i, r: q.r, s }); if (r.error) { bad ||= r.error; continue; } top = s + 1; got.cake += r.cake; if (r.b) got.balls.push(r.b); got.c ||= r.c; } gift3(null); if (!top) return say(bad);
   party(`<div class="stage grand"><i class="rays"></i><img class="s" src="${pic(top > 2 ? 'd-lamb' : 'd-sign')}" alt=""></div><h2><em>花田${R.FIELD.steps[top - 1].n}</em>${q.n}</h2><div class="got">${got.balls.map(b => `<p><img src="${pic('w-' + b)}" alt="">${R.BREEDS[b].n}的毛球</p>`).join('')}${got.cake ? `<p><img src="${pic('c-slice')}" alt="">年糕 ${got.cake} 份</p>` : ''}${got.c ? `<p><img src="${art(got.c)}" alt="">明信片「${R.CARDS[got.c][1]}」</p>` : ''}</div>`); FX.bloom(); hud(true);
 }
-function reap() { if (!prize) return; const q = prize, r = act({ k: 'grand', i: q.i, r: q.r }); gift2(null); if (r.error) return say(r.error); party(`<div class="stage grand"><i class="rays"></i><img class="s" src="${pic('b-' + r.f)}" alt=""></div><h2>${q.n}的大花</h2><div class="got"><p><img src="${pic('w-' + r.b)}" alt="">${R.BREEDS[r.b].n}的毛球</p>${r.help ? `<p><img src="${pic('c-slice')}" alt="">你有幫忙種，多送年糕 ${r.cake} 份</p>` : ''}</div>`); FX.bloom(); hud(true); }
+function reap() { if (!prize) return; const q = prize, r = act({ k: 'grand', i: q.i, r: q.r }); gift2(null); if (r.error) return nay(r.error); party(`<div class="stage grand"><i class="rays"></i><img class="s" src="${pic('b-' + r.f)}" alt=""></div><h2>${q.n}的大花</h2><div class="got"><p><img src="${pic('w-' + r.b)}" alt="">${R.BREEDS[r.b].n}的毛球</p>${r.help ? `<p><img src="${pic('c-slice')}" alt="">你有幫忙種，多送年糕 ${r.cake} 份</p>` : ''}</div>`); FX.bloom(); hud(true); }
 const WAY = ['東', '東南', '南', '西南', '西', '西北', '北', '東北'], way = q => `${WAY[(Math.round(Math.atan2(q.y - hooks.me.y, q.x - hooks.me.x) / Math.PI * 4) + 8) % 8]}方 ${far(Math.hypot(q.x - hooks.me.x, q.y - hooks.me.y) / R.METRE)}`;
 /** 開著的大花，和快要開的 */
 function grandList() {
@@ -64,7 +64,7 @@ const md = d => { const q = new Date(d * 86400000); return `${q.getUTCMonth() + 
 /** 一張明信片：q = { c 哪一張, d 哪天, n 誰寄的, w 哪句祝福 } */
 const postcard = q => `<div class="pc"><div><img src="${art(q.c)}" alt="${R.CARDS[q.c].join('，')}"><i class="mark">走春<b>${md(q.d)}</b></i></div><p><b>${R.CARDS[q.c][1]}</b><small>${R.CARDS[q.c][0]}</small></p>${q.n ? `<p class="wish">${R.WISHES[q.w] || ''}<small>${safe(q.n)} 寄來的</small></p>` : ''}</div>`;
 function show(top, q, foot, ms) { const e = $('pull'); e.innerHTML = `<h2 class="top">${top}</h2>${postcard(q)}${foot ? `<p>${foot}</p>` : ''}`; e.className = 'on card'; const end = () => { clearTimeout(t); e.className = ''; e.onclick = null; }, t = setTimeout(end, ms); setTimeout(() => { if (e.className) e.onclick = end; }, 900); }
-function take() { if (!inn) return; const r = act({ k: 'card', id: inn }); stop(null); if (r.error) return say(r.error); SFX.cue(r.fresh ? 'loot' : 'grab', 0, { vol: .7 }); if (r.fresh) setTimeout(() => FX.pop('#pull .pc', 'gold'), 260); show(r.fresh ? '拿到新的明信片' : '這張已經有了', { c: r.c, d: R.dayOf(now()) }, r.fresh ? `收集了 ${R.cardCount(st.p)}/${R.DECK.length} 張，可以寄給同事` : `換成年糕 ${r.cake} 份`, 6000); hud(true); }
+function take() { if (!inn) return; const r = act({ k: 'card', id: inn }); stop(null); if (r.error) return nay(r.error); SFX.cue(r.fresh ? 'loot' : 'grab', 0, { vol: .7 }); if (r.fresh) setTimeout(() => FX.pop('#pull .pc', 'gold'), 260); show(r.fresh ? '拿到新的明信片' : '這張已經有了', { c: r.c, d: R.dayOf(now()) }, r.fresh ? `收集了 ${R.cardCount(st.p)}/${R.DECK.length} 張，可以寄給同事` : `換成年糕 ${r.cake} 份`, 6000); hud(true); }
 /** 集滿一組就送禮，每組一次 */
 export function sets() {
   const g = R.SETS[st.p.sets || 0]; if (!g || R.cardCount(st.p) < g.n || open || $('pull').className || $('rules').classList.contains('on')) return; const r = act({ k: 'set' }); if (r.error) return; const e = $('pull'); 
@@ -79,11 +79,11 @@ function cardSheet() {
   return `<h2>寄給同事<span>今天還能寄 ${left} 張</span></h2><button class="x" aria-label="關閉"></button>${postcard({ c: view, d: R.cardsOf(p)[view] || R.dayOf(t) })}${!st.online ? '<p>登入後才能寄給同事。</p>' : !l.length ? '<p>還沒有同事來過，等對方玩過一次就能寄。</p>' : `<h3>寫一句祝福</h3><div class="wishes">${R.WISHES.map((w, i) => `<button data-w="${i}" class="${i === wish ? 'on' : ''}">${w}</button>`).join('')}</div><h3>寄給誰</h3><div class="to">${l.map((f, i) => `<button data-to="${i}" ${sent.includes(f.n) || left < 1 ? 'disabled' : ''}>${faceImg(f.n)}<b>${safe(f.n)}</b>${sent.includes(f.n) ? '<small>今天寄過了</small>' : ''}</button>`).join('')}</div><p>寄出後，自己這張也會留著。</p>`}`;
 }
 let mailing = false;
-async function mail(i) { const f = hooks.dots()[i]; if (!f || mailing) return; mailing = true; play('tap'); say(`正在寄給${f.n}…`, 9000); const r = await post(f.n, view, wish); mailing = false; if (!r.ok) return say(r.error || '連不上雲端，等一下再試'); play('saved'); say(`明信片寄給${f.n}了`, 3000); hud(true); if (open === 'card') { const y = $('sheet').scrollTop; sheet('card'); $('sheet').scrollTop = y; } }
+async function mail(i) { const f = hooks.dots()[i]; if (!f || mailing) return; mailing = true; play('tap'); say(`正在寄給${f.n}…`, 9000); const r = await post(f.n, view, wish); mailing = false; if (!r.ok) return nay(r.error || '連不上雲端，等一下再試'); play('saved'); say(`明信片寄給${f.n}了`, 3000); hud(true); if (open === 'card') { const y = $('sheet').scrollTop; sheet('card'); $('sheet').scrollTop = y; } }
 const safe = v => String(v).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 /** 走到同事旁邊：出現「打招呼」按鈕。順便看看有沒有人來跟我打過招呼 */
 export function meet(n) { if (n !== pal) { pal = n; $('hail').hidden = !n; if (n) $('hail').textContent = `跟${n}打招呼`; } const l = st.p.mail; if (!l?.length || open || $('pull').className) { asked ||= !l?.length; return; } if (asked) { const q = l[0]; if (q.c) show(`${safe(q.n)}寄明信片給你`, { ...q, d: R.dayOf(now()) }, '收進明信片收藏冊了', 9000); else say(`${q.n}跟你打招呼${q.cake ? '，送你年糕 1 份' : ''}`, 3200); SFX.cue('greet'); act({ k: 'read', n: 1 }); hud(true); } else { asked = true; sheet('mail'); act({ k: 'read', n: l.length }); } }
-async function hail(n) { const b = $('hail'); if (!n || b.disabled) return; b.disabled = true; play('tap'); const r = await greet(n); b.disabled = false; if (!r.ok) { if (open === 'who') sheet('who'); return say(r.error || '連不上雲端，等一下再試'); } hooks.cheer?.(n); FX.pop([innerWidth / 2 - $('app').getBoundingClientRect().x, innerHeight * .5], 'heart'); say(r.ball ? `${n}送你${R.BREEDS[r.ball].n}的毛球，你也送上新年祝福` : `跟${n}說了新年快樂`, 3200); meet(null); hud(true); if (open === 'who') sheet('who'); }
+async function hail(n) { const b = $('hail'); if (!n || b.disabled) return; b.disabled = true; play('tap'); const r = await greet(n); b.disabled = false; if (!r.ok) { if (open === 'who') sheet('who'); return nay(r.error || '連不上雲端，等一下再試'); } hooks.cheer?.(n); FX.pop([innerWidth / 2 - $('app').getBoundingClientRect().x, innerHeight * .5], 'heart'); say(r.ball ? `${n}送你${R.BREEDS[r.ball].n}的毛球，你也送上新年祝福` : `跟${n}說了新年快樂`, 3200); meet(null); hud(true); if (open === 'who') sheet('who'); }
 const nextArea = () => R.AREAS[isle.area + 1];
 export function foggy() { const q = nextArea(); if (q) say(`前面還有霧，全公司再種 ${num(Math.max(1, q.at - isle.n))} 朵花就會散開`, 3600); }
 /** 新區開放的演出，每人每次領一份開區禮 */
@@ -188,7 +188,7 @@ export function home() {
 const flockCount = () => { const n = {}; R.flockOf(st.p).forEach(k => { n[k] = (n[k] || 0) + 1; }); return n; };
 /** 先幫忙選好剛好夠力氣的隊伍：力氣小的先上，至少留一隻 */
 function pickTeam(b) { team = R.bestTeam(st.p, b.c); }
-function clock() { const p = st.p, t = now(), fast = (p.bell || 0) - t, z = $('fast'); z.hidden = !(fast > 0); if (fast > 0) z.textContent = `加速 ${Math.floor(fast / 60000)}:${String(Math.floor(fast / 1000) % 60).padStart(2, '0')}`; const l = R.tripsOf(p), done = l.filter(q => R.back(q, t)).length, e = $('team'), key = `${l.length},${done}`; if (e.dataset.k !== key) { e.dataset.k = key; e.classList.toggle('done', !!done); $('nteam').textContent = done ? '收貨' : `${l.length}/${R.teamsOf(p)}`; if (open === 'team') sheet('team'); } if (open === 'team') for (const q of l) { const s = $('sheet').querySelector(`[data-left="${q.id}"]`); if (s) { s.textContent = mmss(q.at + q.ms - t); s.nextSibling.firstChild.style.width = Math.min(100, (t - q.at) / q.ms * 100) + '%'; } } }
+function clock() { const p = st.p, t = now(), fast = (p.bell || 0) - t, z = $('fast'); z.hidden = !(fast > 0); if (fast > 0) z.textContent = `加速 ${Math.floor(fast / 60000)}:${String(Math.floor(fast / 1000) % 60).padStart(2, '0')}`; const l = R.tripsOf(p), done = l.filter(q => R.back(q, t)).length, e = $('team'), key = `${l.length},${done}`; if (e.dataset.k !== key) { if (done && done > Number(e.dataset.k?.split(',')[1] ?? 9) && !open) { FX.pop('#team', 'gold'); say('羊搬回來了，點推車收貨', 2600); } e.dataset.k = key; e.classList.toggle('done', !!done); $('nteam').textContent = done ? '收貨' : `${l.length}/${R.teamsOf(p)}`; if (open === 'team') sheet('team'); } if (open === 'team') for (const q of l) { const s = $('sheet').querySelector(`[data-left="${q.id}"]`); if (s) { s.textContent = mmss(q.at + q.ms - t); s.nextSibling.firstChild.style.width = Math.min(100, (t - q.at) / q.ms * 100) + '%'; } } }
 /** 花盆的圖：n 是長到哪個階段，買了別的盆子就換 */
 const potPic = (n, k = st.p.wear?.pot) => pic((k || 'pot') + n);
 /** 花盆展開或收起；還在學怎麼玩的時候一直展開 */
@@ -307,7 +307,7 @@ function shopSheet() {
 function pickSheet() { const l = R.forSale(st.p); return `<h2>挑一種毛球<span class="purse">${st.gold === null ? '' : coin(st.gold)}</span></h2><button class="x" aria-label="關閉"></button><div class="shop"><div class="grid three">${l.map(k => { return `<div ${frame(k)}>${card('w-' + k, R.BREEDS[k].n, `${rare(R.BREEDS[k])}<small>${more(k)}</small>`)}${buyBtn('ball', k)}</div>`; }).join('')}</div></div><p>養過的常見、少見羊都買得到，每天 1 顆。稀有和傳說的要自己找。</p>`; }
 async function pay(b) {
   const k = b.dataset.buy, [g, c] = k.split('|'), y = $('sheet').scrollTop, again = () => { if (open === 'shop' || open === 'pick') { const v = open; sheet(v); $('sheet').scrollTop = y; } }; if (paying) return; play('tap'); if (sure !== k) { sure = k; return again(); }
-  paying = true; sure = ''; b.disabled = true; b.dataset.busy = 1; b.textContent = '購買中…'; const r = await shop(g, c).catch(() => ({})); paying = false; delete b.dataset.busy; hud(true); if (!r.ok) { again(); return say(r.error || '連不上雲端，等一下再試', 3200); }
+  paying = true; sure = ''; b.disabled = true; b.dataset.busy = 1; b.textContent = '購買中…'; const r = await shop(g, c).catch(() => ({})); paying = false; delete b.dataset.busy; hud(true); if (!r.ok) { again(); return nay(r.error || '連不上雲端，等一下再試', 3200); }
   const q = R.GOODS[g]; if (open === 'pick') { goBack(); } else again(); 
   const goods = g === 'ball' ? ['w-' + c, `${R.BREEDS[c].n}的毛球`, '放進籃子了'] : g === 'bell' ? ['c-bell', '加速鈴響了', '30 分鐘內多走一點，小羊長得快'] : g === 'cake' ? ['c-slice', '年糕', `現在有 ${st.p.cake} 份，可以餵花盆`] : null;
   const u = goods ? pic(goods[0]) : !q.slot ? art(g) : q.slot === 'pot' ? potPic(0) : await portrait(R.flockOf(st.p)[0] || 'white', 'f', st.p.wear);
@@ -366,7 +366,7 @@ function breedSheet() {
 }
 export const redraw = () => { hud(true); if (open && document.activeElement?.tagName !== 'SELECT') sheet(open); };   // 選單開著時不重畫，不然會自己關掉
 function pull(i) {
-  const lv = R.sackLv(st.p), old = { ...st.p.sheep }, r = act({ k: 'pull', i }); if (r.error) return say(r.error); const up = R.sackLv(st.p) > lv, q = R.BREEDS[r.b], e = $('pull'), T = q.tier, wait = [.6, .6, .9, 1.35][T], n = st.p.sheep[r.b], star = R.starOf(n), rise = star > R.starOf(old[r.b] || 0) && star > 1; SFX.cue('pot', wait - .04, { scene: true }); setTimeout(() => { if (!e.className) return; play('baa'); if (T > 2) try { navigator.vibrate?.([60, 50, 180]); } catch (x) {} }, wait * 1000 + [280, 280, 700, 1500][T]); if (r.fresh && T < 2) SFX.cue('greet', wait + .5, { scene: true }); if (rise) setTimeout(() => { if (e.querySelector('.rise')) { FX.star('#pull .rise i:last-child'); } }, wait * 1000 + 900);
+  const lv = R.sackLv(st.p), old = { ...st.p.sheep }, r = act({ k: 'pull', i }); if (r.error) return nay(r.error); const up = R.sackLv(st.p) > lv, q = R.BREEDS[r.b], e = $('pull'), T = q.tier, wait = [.6, .6, .9, 1.35][T], n = st.p.sheep[r.b], star = R.starOf(n), rise = star > R.starOf(old[r.b] || 0) && star > 1; SFX.cue('pot', wait - .04, { scene: true }); setTimeout(() => { if (!e.className) return; play('baa'); if (T > 2) try { navigator.vibrate?.([60, 50, 180]); } catch (x) {} }, wait * 1000 + [280, 280, 700, 1500][T]); if (r.fresh && T < 2) SFX.cue('greet', wait + .5, { scene: true }); if (rise) setTimeout(() => { if (e.querySelector('.rise')) { FX.star('#pull .rise i:last-child'); } }, wait * 1000 + 900);
   e.innerHTML = `<div class="stage"><i class="rays"></i>${T > 1 ? `<b class="stamp">${R.TIERS[T].n}</b>` : ''}<img class="p" src="${potPic(3)}" alt=""><img class="e" src="${potPic(0)}" alt=""><img class="s" src="${pic(r.b + 'f')}" alt=""></div><h2>${r.fresh ? '<em>第一次遇到</em>' : ''}${q.n}</h2><p class="kind">${rare(q)}${type(q.type)}</p>${rise ? `<p class="rise"><span>${'<i></i>'.repeat(star)}</span>升到 ${star} 星，能力 +${Math.round(R.plus(star) * 1000) / 10}%</p>` : ''}<p>${q.tip}${r.pot ? '・多了一個花盆' : ''}</p>${up ? `<p class="lvup">採集能力升到 Lv.${lv + 1}！<br>${sackGain(lv + 1)}</p>` : ''}<p class="next">${toNext(r.b).join('<br>')}</p>`; e.className = 'on l' + T; FX.reveal(T, q.type, wait); const end = () => { FX.clear(); clearTimeout(t); e.className = ''; e.onclick = null; hooks.flock?.(); }, t = setTimeout(end, (up || rise ? 5000 : 3000) + [0, 0, 900, 2600][T]); setTimeout(() => { if (e.className) e.onclick = end; }, 400 + wait * 1000); hud(true);
 }
 /** 收禮物的畫面：好幾份一起收時，同樣的東西加在一起。l 是規則回來的結果（收貨、任務都用這個） */
@@ -378,7 +378,7 @@ function gain(l, title, art) {
 }
 /** 收貨：id 是哪一隊，'all' 是回來的全部一起收 */
 function gift(id) {
-  const l = []; let bad = ''; for (const q of R.tripsOf(st.p).filter(q => id === 'all' ? R.back(q, now()) : q.id === id)) { const r = act({ k: 'claim', id: q.id }); if (r.error) bad = r.error; else l.push(r); } if (!l.length) return say(bad || '羊還在路上');
+  const l = []; let bad = ''; for (const q of R.tripsOf(st.p).filter(q => id === 'all' ? R.back(q, now()) : q.id === id)) { const r = act({ k: 'claim', id: q.id }); if (r.error) bad = r.error; else l.push(r); } if (!l.length) return nay(bad || '羊還在路上');
   gain(l, l.length > 1 ? `收到 ${l.length} 份貨` : `收到${R.CARGO[l[0].c].n}`, 'c-' + l[0].c);
 }
 /* ───── 每日任務 ───── */
@@ -393,16 +393,32 @@ function taskSheet() {
   const l = R.tasksOf(st.p, now()), can = l.filter(q => q.done && !q.got).length, days = st.p.days || 0, W = R.TASK_ALL.week, row = q => `<div class="trip job${q.got ? ' ok' : ''}${q.i > 2 ? ' top' : ''}"><img src="${pic(TASKART[q.k])}" alt=""><div><b>${q.n}</b><small>送 ${giftOf(q.i)}</small><i><u style="width:${q.v / q.to * 100}%"></u></i></div>${q.got ? '<em>領過了</em>' : q.done ? `<button data-task="${q.i}">領取</button>` : `<em>${num(q.v)}/${num(q.to)}</em>`}</div>`;
   return `<h2>每日任務<span>半夜 12 點換新</span></h2><button class="x" aria-label="關閉"></button>${l.map(row).join('')}${can > 1 ? `<button class="act sweep" data-task="all">全部領取</button>` : ''}<p>三項都完成並領完，算完成一天。${days ? `已經完成 ${days} 天，` : ''}每 ${W} 天的禮物換成稀有毛球，不用連續${days % W ? `，再 ${W - days % W} 天` : ''}。</p>`;
 }
-function reward(i) { const l = [], todo = R.tasksOf(st.p, now()).filter(q => q.done && !q.got && (i === 'all' || q.i === Number(i))); for (const q of todo) { const r = act({ k: 'task', i: q.i }); if (r.error) return say(r.error); l.push(r); } if (l.length) gain(l, l.some(r => r.i > 2) ? '今天的任務全部完成！' : '任務獎勵', 'c-gift'); }
+function reward(i) { const l = [], todo = R.tasksOf(st.p, now()).filter(q => q.done && !q.got && (i === 'all' || q.i === Number(i))); for (const q of todo) { const r = act({ k: 'task', i: q.i }); if (r.error) return nay(r.error); l.push(r); } if (l.length) gain(l, l.some(r => r.i > 2) ? '今天的任務全部完成！' : '任務獎勵', 'c-gift'); }
 /** 圖抓失敗就再試兩次，不要留下破圖 */
 document.addEventListener('error', e => { const i = e.target; if (i?.tagName !== 'IMG' || !i.getAttribute('src')?.includes('art/')) return; if (i.dataset.w) return; const n = Number(i.dataset.r || 0); if (n > 1) { i.style.visibility = 'hidden'; return; } i.dataset.r = n + 1; i.dataset.w = 1; const u = i.src.replace(/&r=\d/, ''); setTimeout(() => { delete i.dataset.w; i.src = u + '&r=' + (n + 1); }, 500 + n * 1500); }, true);
+/** 不能按的時候快速搖頭。灰掉的按鈕收不到 click，所以看手指放開的位置；滑動捲頁不算，正在處理中的也不搖 */
+let tapped = null, press = null, nodded = 0;
+function shake(b) {
+  if (!b || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  requestAnimationFrame(() => {
+    if (!b.isConnected) { const d = [...b.attributes].filter(a => a.name.startsWith('data-') && a.name !== 'data-busy').map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join(''); b = b.id ? $(b.id) : d && document.querySelector(b.tagName + d); if (!b) return; }   // 畫面重畫過：找同一顆
+    b.getAnimations().filter(a => a.id === 'nope').forEach(a => a.cancel());
+    b.animate([0, -7, 7, -6, 5, -3, 0].map(x => ({ transform: `translateX(${x}px) rotate(${x * .45}deg)` })), { id: 'nope', duration: 340, easing: 'ease-in-out', composite: 'add' });
+  });
+}
+/** 不行的提示：說明原因，剛剛按的那顆搖頭 */
+function nay(t, ms) { shake(tapped); say(t, ms); }
+const deny = (x, y) => { if (!press || Math.hypot(x - press[0], y - press[1]) > 12 || performance.now() - nodded < 120) return; const b = document.elementFromPoint(x, y)?.closest('button:disabled,.pot.lock'); if (!b || b.dataset.busy) return; nodded = performance.now(); shake(b); };
+document.addEventListener('pointerdown', e => { press = [e.clientX, e.clientY]; }, true); document.addEventListener('pointerup', e => deny(e.clientX, e.clientY), true);
+document.addEventListener('touchstart', e => { const t = e.touches[0]; press = [t.clientX, t.clientY]; }, { capture: true, passive: true }); document.addEventListener('touchend', e => { const t = e.changedTouches[0]; deny(t.clientX, t.clientY); }, { capture: true, passive: true });
+document.addEventListener('click', e => { tapped = e.target.closest?.('button') || null; }, true);
 export function start(h) {
   hooks = h; hud(true);
-  $('dock').onclick = e => { const b = e.target.closest('button.pot'); if (!b) return; const i = Number(b.dataset.i), q = st.p.pots[i]; play('tap'); if (!q) { slot = i; sheet('plant'); } else if (R.ripe(q, now())) pull(i); else if (st.p.cake > 0) { slot = i; sheet('pot'); } else say(`${R.BREEDS[q.b].n}還要走 ${m(q.need - R.grown(q, now()))} 公尺`); };
+  $('dock').onclick = e => { const b = e.target.closest('button.pot'); if (!b) return; const i = Number(b.dataset.i), q = st.p.pots[i]; play('tap'); if (!q) { slot = i; sheet('plant'); } else if (R.ripe(q, now())) pull(i); else if (st.p.cake > 0) { slot = i; sheet('pot'); } else nay(`${R.BREEDS[q.b].n}還要走 ${m(q.need - R.grown(q, now()))} 公尺`); };
   $('todo').onclick = $('task').onclick = () => { play('tap'); sheet(open === 'task' ? '' : 'task'); $('sheet').scrollTop = 0; };
   $('shop').onclick = () => { play('tap'); if (open === 'shop' || open === 'pick') return sheet(''); purse(); sheet('shop'); $('sheet').scrollTop = 0; };
   $('bag').onclick = () => { play('tap'); sheet(open === 'bag' ? '' : 'bag'); }; $('farm').onclick = () => { play('tap'); sheet(['farm', 'dex', 'breed'].includes(open) ? '' : 'farm'); };
-  $('team').onclick = () => { play('tap'); sheet(open === 'team' ? '' : 'team'); }; $('ride').onclick = () => { if (!halt) return; play('tap'); if (!halt.lines.includes(line)) line = halt.lines[0]; for (const f of ['view', 'train']) new Image().src = pic(f); sheet('metro'); $('sheet').scrollTop = 0; $('sheet').querySelector('.me')?.scrollIntoView({ block: 'center' }); }; $('send').onclick = () => { if (!here) return; play('tap'); if (R.tripsOf(st.p).length >= R.teamsOf(st.p)) return say(`最多同時派 ${R.teamsOf(st.p)} 隊，等羊回來再派`); pickTeam(here); swap = false; sheet('send'); $('sheet').scrollTop = 0; };
+  $('team').onclick = () => { play('tap'); sheet(open === 'team' ? '' : 'team'); }; $('ride').onclick = () => { if (!halt) return; play('tap'); if (!halt.lines.includes(line)) line = halt.lines[0]; for (const f of ['view', 'train']) new Image().src = pic(f); sheet('metro'); $('sheet').scrollTop = 0; $('sheet').querySelector('.me')?.scrollIntoView({ block: 'center' }); }; $('send').onclick = () => { if (!here) return; play('tap'); if (R.tripsOf(st.p).length >= R.teamsOf(st.p)) return nay(`最多同時派 ${R.teamsOf(st.p)} 隊，等羊回來再派`); pickTeam(here); swap = false; sheet('send'); $('sheet').scrollTop = 0; };
   $('hail').onclick = () => hail(pal); $('walk').hidden = !FOOT.can(); $('walk').onclick = () => { play('tap'); if (FOOT.real.on) { plain = false; sheet(''); return footed(true); } sheet(open === 'foot' ? '' : 'foot'); }; $('stroll').onclick = e => { const b = e.target.closest('button'); if (b) footDo(b); }; $('dim').onclick = () => night(false); $('sky').onclick = skySay; $('snd').onclick = () => dispatchEvent(new Event('herdsound')); $('tohome').onclick = () => { play('tap'); home(); }; $('take').onclick = take; $('bloom').onclick = reap; $('crop').onclick = gather3; $('cards').onclick = () => { play('tap'); sheet(open === 'cards' ? '' : 'cards'); $('sheet').scrollTop = 0; }; $('count').onclick = () => { play('tap'); sheet(open === 'isle' ? '' : 'isle'); };
   // 設定面板：不常用的都在這裡，點了就打開那一項；花盆平常收成一顆
   const menu = v => $('menu').classList.toggle('on', v); $('gear').onclick = () => { play('tap'); sheet(''); menu(true); }; $('menu').addEventListener('click', e => { const b = e.target.closest('button'); if (e.target.id === 'menu' || b && b.id !== 'snd') { if (!b || b.className === 'x') play('tap'); menu(false); } });
@@ -413,20 +429,20 @@ export function start(h) {
   $('sheet').addEventListener('change', e => { const q = e.target.dataset.sift; if (!q) return; sift[q] = e.target.value; e.target.blur(); play('tap'); sheet('farm'); $('sheet').scrollTop = 0; });
   $('sheet').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.className === 'x') return sheet(''); if (b.dataset.exit) return goBack();
     if (b.dataset.swap) { swap = !swap; play('tap'); sheet('send'); $('sheet').scrollTop = 0; return; }
-    if (b.dataset.buy) return pay(b); if (b.dataset.wear) { const g = b.dataset.wear, s = R.GOODS[g].slot, y = $('sheet').scrollTop, r = act({ k: 'wear', s, g: st.p.wear?.[s] === g ? '' : g }); play('tap'); if (r.error) say(r.error); hud(true); sheet('shop'); $('sheet').scrollTop = y; if (!r.error && st.p.wear?.[s] === g) { SFX.cue('grab'); FX.pop($('sheet').querySelector(`[data-wear="${g}"]`)?.parentNode.querySelector('img'), 'spark'); } return; }
+    if (b.dataset.buy) return pay(b); if (b.dataset.wear) { const g = b.dataset.wear, s = R.GOODS[g].slot, y = $('sheet').scrollTop, r = act({ k: 'wear', s, g: st.p.wear?.[s] === g ? '' : g }); play('tap'); if (r.error) nay(r.error); hud(true); sheet('shop'); $('sheet').scrollTop = y; if (!r.error && st.p.wear?.[s] === g) { SFX.cue('grab'); FX.pop($('sheet').querySelector(`[data-wear="${g}"]`)?.parentNode.querySelector('img'), 'spark'); } return; }
     if (b.dataset.foot) return footDo(b);
-    if (b.dataset.mix) { const y = $('sheet').scrollTop, r = act({ k: 'mix', b: b.dataset.mix }); if (r.error) return say(r.error); toss = ''; hud(true); sheet('bag'); $('sheet').scrollTop = y; const o = R.BREEDS[r.b]; party(`<div class="stage fuse"><i class="rays"></i>${[0, 1, 2].map(i => `<img class="m m${i}" src="${pic('w-' + r.from)}" alt="">`).join('')}<img class="s" src="${pic('w-' + r.b)}" alt=""></div><h2>${st.p.seen.includes(r.b) ? '' : '<em>還沒養過</em>'}${o.n}的毛球</h2><p class="kind">${rare(o)}${type(o.type)}</p><p>${R.MIX} 顆${R.BREEDS[r.from].n}換來的</p>`, 4200, 'l' + o.tier); FX.fuse(o.type); return; }
-    if (b.dataset.toss) { const k = b.dataset.toss, y = $('sheet').scrollTop; play('tap'); if (toss !== k) toss = k; else { const r = act({ k: 'drop', b: k }); if (r.error) say(r.error); else say(`丟掉 1 顆${R.BREEDS[k].n}的毛球`); if (!(st.p.bag[k] > 0)) toss = ''; hud(true); } sheet('bag'); $('sheet').scrollTop = y; return; }
+    if (b.dataset.mix) { const y = $('sheet').scrollTop, r = act({ k: 'mix', b: b.dataset.mix }); if (r.error) return nay(r.error); toss = ''; hud(true); sheet('bag'); $('sheet').scrollTop = y; const o = R.BREEDS[r.b]; party(`<div class="stage fuse"><i class="rays"></i>${[0, 1, 2].map(i => `<img class="m m${i}" src="${pic('w-' + r.from)}" alt="">`).join('')}<img class="s" src="${pic('w-' + r.b)}" alt=""></div><h2>${st.p.seen.includes(r.b) ? '' : '<em>還沒養過</em>'}${o.n}的毛球</h2><p class="kind">${rare(o)}${type(o.type)}</p><p>${R.MIX} 顆${R.BREEDS[r.from].n}換來的</p>`, 4200, 'l' + o.tier); FX.fuse(o.type); return; }
+    if (b.dataset.toss) { const k = b.dataset.toss, y = $('sheet').scrollTop; play('tap'); if (toss !== k) toss = k; else { const r = act({ k: 'drop', b: k }); if (r.error) nay(r.error); else say(`丟掉 1 顆${R.BREEDS[k].n}的毛球`); if (!(st.p.bag[k] > 0)) toss = ''; hud(true); } sheet('bag'); $('sheet').scrollTop = y; return; }
     if (b.dataset.group) { group = b.dataset.group; play('tap'); sheet('dex'); e.currentTarget.scrollTop = 0; return; } if (b.dataset.dex) { breed = b.dataset.dex; play('tap'); sheet('breed'); e.currentTarget.scrollTop = 0; return; } if (b.dataset.chat) { play('tap'); const n = b.dataset.chat; sheet(''); return hooks.chat(n); } if (b.dataset.who) { play('tap'); return who(b.dataset.who); } if (b.dataset.hail) { b.disabled = true; b.dataset.busy = 1; return hail(whom); } if (b.dataset.to2) { play('tap'); const n = whom; sheet(b.dataset.to2); e.currentTarget.scrollTop = 0; if (n !== ME && b.dataset.to2 === 'cards') say(R.cardCount(st.p) ? `選一張明信片，再選${n}` : '走到景點先收集一張明信片'); return; }
     if (b.dataset.card) { view = b.dataset.card; play('tap'); sheet('card'); e.currentTarget.scrollTop = 0; return; } if (b.dataset.w) { wish = Number(b.dataset.w); play('tap'); for (const q of $('sheet').querySelectorAll('[data-w]')) q.className = q === b ? 'on' : ''; return; } if (b.dataset.to) return mail(Number(b.dataset.to));
     if (b.dataset.let) { const q = [...st.p.letters].reverse()[Number(b.dataset.let)]; play('tap'); sheet(''); return show(`${safe(q.n)}寄來的明信片`, q, '', 20000); }
-    if (b.dataset.b) { const r = act({ k: 'plant', i: slot, b: b.dataset.b }); if (r.error) say(r.error); else { say(`種下${R.BREEDS[r.b].n}了，走路讓牠長大`); FX.pop(`#dock .pot[data-i="${slot}"]`, 'leaf'); } sheet(''); hud(true); return; }
+    if (b.dataset.b) { const r = act({ k: 'plant', i: slot, b: b.dataset.b }); if (r.error) nay(r.error); else { say(`種下${R.BREEDS[r.b].n}了，走路讓牠長大`); FX.pop(`#dock .pot[data-i="${slot}"]`, 'leaf'); } sheet(''); hud(true); return; }
     if (b.dataset.line) { line = Number(b.dataset.line); play('tap'); sheet('metro'); $('sheet').scrollTop = 0; return; } if (b.dataset.ride) return board(Number(b.dataset.ride));
     if (b.dataset.t) { team[b.dataset.t] = Math.max(0, (team[b.dataset.t] || 0) + Number(b.dataset.d)); play('tap'); const y = $('sheet').scrollTop; sheet('send'); $('sheet').scrollTop = y; return; }
-    if (b.dataset.go) { const g = here, lv = R.haulLv(st.p), r = hooks.send(g, team); if (r.error) return say(r.error); say(`${R.countOf(team)} 隻羊去搬${R.CARGO[g.c].n}了`); sheet(''); near(null); hud(true); if (R.haulLv(st.p) > lv) setTimeout(() => { party(`<div class="stage"><i class="rays"></i><img class="s" src="${pic('c-' + (newLoad(lv + 1).at(-1) || 'ship'))}" alt=""></div><h2><em>搬貨能力</em>升到 Lv.${lv + 1}</h2><p>${haulGain(lv + 1)}</p>`); FX.rise(); }, 1500); return; }
+    if (b.dataset.go) { const g = here, lv = R.haulLv(st.p), r = hooks.send(g, team); if (r.error) return nay(r.error); say(`${R.countOf(team)} 隻羊去搬${R.CARGO[g.c].n}了`); sheet(''); near(null); hud(true); if (R.haulLv(st.p) > lv) setTimeout(() => { party(`<div class="stage"><i class="rays"></i><img class="s" src="${pic('c-' + (newLoad(lv + 1).at(-1) || 'ship'))}" alt=""></div><h2><em>搬貨能力</em>升到 Lv.${lv + 1}</h2><p>${haulGain(lv + 1)}</p>`); FX.rise(); }, 1500); return; }
     if (b.dataset.c) return gift(b.dataset.c); if (b.dataset.task) return reward(b.dataset.task);
-    if (b.dataset.feed) { const r = act({ k: 'feed', i: slot }); if (r.error) say(r.error); else { SFX.cue('feed'); say(`吃了年糕，少走 ${m(R.FEED)} 公尺`); FX.pop(`#dock .pot[data-i="${slot}"]`, 'gold'); } sheet(''); hud(true); return; }
-    if (b.dataset.o || b.dataset.auto) { let o = null; if (b.dataset.o) { o = {}; R.flockOf(st.p).forEach(k => { o[k] = (o[k] || 0) + 1; }); o[b.dataset.o] = (o[b.dataset.o] || 0) + Number(b.dataset.d); } const r = act({ k: 'out', o }); if (r.error) return say(r.error); play('tap'); hooks.flock?.(); sheet('farm'); } };
+    if (b.dataset.feed) { const r = act({ k: 'feed', i: slot }); if (r.error) nay(r.error); else { SFX.cue('feed'); say(`吃了年糕，少走 ${m(R.FEED)} 公尺`); FX.pop(`#dock .pot[data-i="${slot}"]`, 'gold'); } sheet(''); hud(true); return; }
+    if (b.dataset.o || b.dataset.auto) { let o = null; if (b.dataset.o) { o = {}; R.flockOf(st.p).forEach(k => { o[k] = (o[k] || 0) + 1; }); o[b.dataset.o] = (o[b.dataset.o] || 0) + Number(b.dataset.d); } const r = act({ k: 'out', o }); if (r.error) return nay(r.error); play('tap'); hooks.flock?.(); sheet('farm'); } };
   $('sheet').addEventListener('click', () => { deep = false; });   // 要排在 onclick 後面
 }
 const ring = l => l.map(k => `<img src="${pic(k)}" alt="">`).join('');
