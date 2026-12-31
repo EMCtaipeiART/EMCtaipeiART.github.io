@@ -156,3 +156,4 @@ https://emc-art.com/heads/ ・元宇宙右上「小遊戲」面板也有入口�
 - 小圖都在 `pic()` 預先畫好再貼，不要在每格用 shadowBlur。
 
 - `fx.js`／`fx/hit.webp`：盤面光影（2027-01-01）。逐格衝擊光開局先依角色顏色染好；`Game.spark／lamp／streaks` 負責爆光、打光、拖尾碎片。
+- `fx/cut/角色.webp`：放招開場的逐格特效（28 格、320px、一排 6 格）。換一支：`python3 heads/tools/pack-cutin.py 影片.mp4 角色id 起始格 結束格`，再調 `main.js` 的 `FRONT`，並把 `warmCut` 的 `?v=` 加一。

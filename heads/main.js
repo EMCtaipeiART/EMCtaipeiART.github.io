@@ -3,7 +3,7 @@ import { CHARS, setGone, isGone, roster, liveOwned, settleMain, compensateGone, 
   goldForScore, expForScore, levelMult, pull, applyPull, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_BONUS, ticketsLeft, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng,
   STAGES, DIFFS, ATTACKS, monsterFor, stageOpen, stageCleared, stageReward, winStage, nextStage, diffOf, CLASSIC,
   CHAPTERS, CHAPTERS_OPEN, STAGE_OPEN, STAGE_TOTAL, chapterOf, TRAITS } from './logic.js?v=3';
-import { Game } from './game.js?v=21';
+import { Game } from './game.js?v=22';
 import { bit } from './acts.js?v=1';
 import { monsterUrl, monstersReady, tinted } from './monsters.js?v=5';
 import { ready, newcomers, facesFor, faceUrl, heroImage } from './chars.js?v=6';
@@ -505,6 +505,7 @@ function startGame(items, opt = {}) {
   // 怪物會「亂入新人」的關卡：先挑一位這局盤面上沒有的同事，當作亂入的頭
   const wantsExtra = monster && [...monster.acts, ...monster.rageActs].some(a => a.kind === 'extra');
   const extraType = wantsExtra ? (roster().map(c => c.id).filter(id => !types.includes(id)).sort(() => Math.random() - .5)[0] || '') : '';
+  if (save.main) warmCut(save.main);
   game = new Game({ canvas: $('cv'), types, main: save.main, skillLv: o.skill, levels, faces: facesFor(extraType ? [...types, extraType] : types), items, sound: play, extraType, heroImg: heroImage(save.main),
     classic, monster, monImg: monster ? tinted(monsterUrl(monster), monster.hue) : null, runRange: classic ? CLASSIC_RUN : diffOf(diff).run, onHit: monHit, onMonster: monEvent,
     onHud: hud, onEnd: end, onCutin: cutin, onCard: card, onFever: feverFx });
@@ -619,13 +620,28 @@ const CUT = {
   周鈴真: ['#ffe066', '#ff7ab6', 'swing', 'dots', 'petal'], 朱祖翎: ['#c4b8ff', '#4a3aa0', 'copy', 'bars', 'paper'], 王穗紜: ['#e0303a', '#14141c', 'slash', 'cross', 'slash'], 蔡宜君: ['#9be07a', '#2f8a4a', 'grow', 'rings', 'petal'],
   坂本龍喵: ['#3a4a9a', '#ff9f4a', 'drop', 'dots', 'steam'], 咪咪喵: ['#ffb86a', '#d9702a', 'stretch', 'stripe', 'bead'], 腸汪: ['#d98f4a', '#7a3a14', 'hop', 'stripe', 'crumb'], 北泡泡: ['#cfeaff', '#6aa8e0', 'puff', 'shard', 'snow'],
 };
+// 開場的逐格特效：每位一張 28 格的透明圖（Magnific 做的影片去背，tools/pack-cutin.py），只在開局時載入自己主角那張。
+// front：下緣從幾成高度開始畫在大頭前面（1＝全部在後面）
+const FRONT = { Machi: .72, Amber: .9, Anna: .64, Leona: .72, Noise: 1, 廖秦葦: .8, 李明庭: .8, 鄭筱舢: 1, 吳冠賢: 1, 余采馨: .64, 黎子瑄: .8, 王藍庭: 1, 陳雅筠: 1, 謝榕: .68, 傅思凱: .85, 古晟如: 1, 周鈴真: .8, 朱祖翎: .76, 王穗紜: 1, 蔡宜君: .74, 坂本龍喵: .76, 咪咪喵: .78, 腸汪: .62, 北泡泡: .72 };
+let cutArt = null;
+function warmCut(id) { if (cutArt?.id === id) return; const im = new Image(), q = cutArt = { id, im, ok: false }; im.src = `fx/cut/${encodeURIComponent(id)}.webp?v=1`; im.decode().then(() => { q.ok = true; }, () => {}); }
+function playCut(id) {
+  const q = cutArt?.id === id && cutArt.ok ? cutArt.im : null; $('cutin').classList.toggle('vfx', Boolean(q)); if (!q) return;
+  const S = 320, b = $('cutBack').getContext('2d'), f = $('cutFront').getContext('2d'), cut = Math.round(S * (FRONT[id] ?? .72)), t0 = performance.now(), run = playCut.n = (playCut.n || 0) + 1; let was = -1;
+  b.clearRect(0, 0, S, S); f.clearRect(0, 0, S, S);
+  const step = now => { if (run !== playCut.n) return; const n = Math.floor((now - t0 - 230) / 1000 * 28);   // 230 毫秒：大頭落地的瞬間
+    if (n >= 28 || $('cutin').hidden) { b.clearRect(0, 0, S, S); f.clearRect(0, 0, S, S); return; }
+    if (n >= 0 && n !== was) { was = n; const x = n % 6 * S, y = (n / 6 | 0) * S; b.clearRect(0, 0, S, S); b.drawImage(q, x, y, S, S, 0, 0, S, S); f.clearRect(0, 0, S, S); if (cut < S) { f.globalCompositeOperation = 'source-over'; f.drawImage(q, x, y + cut, S, S - cut, 0, cut, S, S - cut); const g = f.createLinearGradient(0, cut, 0, cut + 18); g.addColorStop(0, '#000'); g.addColorStop(1, '#0000'); f.globalCompositeOperation = 'destination-out'; f.fillStyle = g; f.fillRect(0, cut, S, 18); } }
+    requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
 function cutin(id, name) {
   const c = $('cutin'), [c1, c2, enter, pat, kind] = CUT[id] || ['#5fe08a', '#1c6a42', 'spin', 'rays', 'coin'];
   c.className = `cutin in-${enter} pt-${pat}`; c.style.setProperty('--c1', c1); c.style.setProperty('--c2', c2);
   $('cutFace').src = faceUrl(id); $('cutName').textContent = name;
   const im = bit(kind)?.toDataURL(); $('cutBits').innerHTML = Array.from({ length: 10 }, (_, i) => `<i style="background-image:url(${im});--a:${i * 36 + (i % 3) * 9}deg;--d:${34 + i * 7 % 22}vmin;--s:${(.7 + i * .37 % .8).toFixed(2)}"></i>`).join('');
-  c.hidden = true; void c.offsetWidth; c.hidden = false;
-  clearTimeout(cutin.t); cutin.t = setTimeout(() => { c.hidden = true; }, 1000);
+  c.hidden = true; void c.offsetWidth; c.hidden = false; playCut(id);
+  clearTimeout(cutin.t); cutin.t = setTimeout(() => { c.hidden = true; }, c.classList.contains('vfx') ? 1250 : 1000);
 }
 $('skillB').addEventListener('click', () => { if (game?.useSkill()) { play('skill'); $('skillCall').classList.remove('on'); } });
 $('shuffleB').addEventListener('click', () => { if (game?.shuffle()) play('magic'); });

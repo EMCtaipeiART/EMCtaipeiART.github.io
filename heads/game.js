@@ -427,10 +427,10 @@ export class Game {
     if (!force && !this.skillReady()) return false;
     this.gauge = 0; this.skills++; this.chain = [];
     const c = byId[this.main], v = skillVal(this.main, this.skillLv);
-    this.until.cutin = this.clock + 0.8; this.until.freeze = Math.max(this.until.freeze, this.clock + 0.8);
+    this.until.cutin = this.clock + 1.05; this.until.freeze = Math.max(this.until.freeze, this.clock + 1.05); this.lastClear += .25;   // 開場特效演完再放招，連擊不會因為開場變長而斷
     this.onCutin?.(this.main, c.skill.name);
     this.sound?.('skill');
-    this.later(.65, () => this.fire(c.skill.kind, v));
+    this.later(.9, () => this.fire(c.skill.kind, v));
     return true;
   }
   /** 範圍技能的中心：怪物還在就打怪物身邊，否則打盤面中央 */

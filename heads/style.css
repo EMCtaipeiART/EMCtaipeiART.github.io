@@ -185,6 +185,13 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke
 .cb-bits i{position:absolute;width:44px;height:44px;margin:-22px;background:center/contain no-repeat;animation:cbBit .9s cubic-bezier(.1,.8,.3,1) both}
 .cutin>img{z-index:3;left:50%;top:47%;width:min(66vw,300px);height:min(66vw,300px);margin:max(-33vw,-150px) 0 0 max(-33vw,-150px);object-fit:contain;animation:1s cubic-bezier(.2,1.2,.3,1) both}
 .cutin>b{z-index:4;left:0;right:0;top:calc(47% + min(30vw,140px));text-align:center;font-family:var(--fun);font-weight:700;font-size:min(13vw,58px);line-height:1;color:#fff;-webkit-text-stroke:10px var(--c2);paint-order:stroke fill;transform:rotate(-6deg);animation:cbName 1s cubic-bezier(.2,1.3,.3,1) both}
+/* 逐格特效（fx/cut/*.webp）：後層在大頭背後，前層只留下緣一圈，看起來像大頭砸進去；有逐格特效時就不放底紋與碎片 */
+.cutin>canvas{position:absolute;z-index:2;left:50%;top:47%;width:min(136vw,600px);aspect-ratio:1;transform:translate(-50%,-55%);animation:none}
+.cutin>#cutFront{z-index:3}
+.cutin.vfx .cb-pat{opacity:.13}.cutin.vfx .cb-bits,.cutin.vfx .cb-line{display:none}
+.cutin.vfx,.cutin.vfx>*{animation-duration:1.25s}
+.cutin.vfx>img{animation-duration:1s}
+.cutin:not(.vfx)>canvas{display:none}
 @keyframes cbBand{0%{transform:translateX(-110%) rotate(-9deg)}28%,80%{transform:rotate(-9deg)}100%{transform:translateX(40%) rotate(-9deg) scaleY(0)}}
 @keyframes cbPat{0%{transform:translateX(-90%) rotate(-9deg)}28%{transform:translateX(-4%) rotate(-9deg)}100%{transform:translateX(5%) rotate(-9deg)}}
 @keyframes cbLine{0%{transform:rotate(-9deg) scaleX(0)}60%{transform:rotate(-9deg);opacity:1}100%{transform:rotate(-9deg) scaleY(0);opacity:0}}
