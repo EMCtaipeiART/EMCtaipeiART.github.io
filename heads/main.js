@@ -85,13 +85,16 @@ async function cloudSync() {
 }
 let cloudFail = false;
 // 切回這個分頁／App 時再拉一次雲端（手機常常整天開著舊分頁，別台轉到的角色要馬上看得到）
-document.addEventListener('visibilitychange', () => { if (!document.hidden) cloudSync(); });
-addEventListener('pageshow', e => { if (e.persisted) cloudSync(); });
+// 遊戲幣（在別款遊戲賺花的）與排名也一起更新；停在首頁時排名每 60 秒讀一次，分頁在背景或正在玩時不讀
+const comeBack = () => { cloudSync(); syncGold(); if (!game) loadRank(); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) comeBack(); });
+addEventListener('pageshow', e => { if (e.persisted) comeBack(); });
+setInterval(() => { if (!document.hidden && !game) loadRank(); }, 60000);
 
 // ---- 遊戲幣：登入者的金幣＝跨遊戲錢包的鏡像（assets/game-gold.js），訪客只存本機 ----
 const GG = window.GameGold;
 const online = () => Boolean(!local && me && GG?.token());
-const wallet = GG && GG.wallet({ game: 'heads', getSave: () => save, send: GG.post, persist: () => { persist(); paintCoins(); },
+const wallet = GG && GG.wallet({ game: 'heads', getSave: () => save, send: GG.post, persist: () => { persist(); paintCoins(); if (!pulling && !$('gachaM').hidden) paintGacha(); },
   onReply: r => { if (r.capped) toast('今天的遊戲幣已領滿，明天再來'); } });
 const syncGold = () => { if (online() && wallet) wallet.sync(); };
 if (GG) GG.absorb(save);
@@ -105,7 +108,7 @@ const close = id => { $(id).hidden = true; };
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => { b.closest('.modal').hidden = true; paintHome(); }));
 document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m && m.id !== 'resultM' && m.id !== 'pauseM') { m.hidden = true; paintHome(); } }));
 function spend(n) { if (save.coins < n) return false; save.coins -= n; persist(); paintCoins(); return true; }
-function paintCoins() { $('coinN').textContent = fmt(save.coins); }
+function paintCoins() { $('coinN').textContent = fmt(save.coins); $('gachaDot').hidden = !(save.starter > 0 || save.coins >= GACHA_PRICE); }
 
 // ---- 首頁 ----
 function paintHome() {
@@ -115,7 +118,6 @@ function paintHome() {
   $('bestL').textContent = cl ? '經典最高分' : '闖關最高分';
   document.querySelectorAll('#modeTabs [data-mode]').forEach(b => { b.classList.toggle('on', b.dataset.mode === mode); b.setAttribute('aria-selected', b.dataset.mode === mode); });
   $('home').dataset.mode = mode;
-  $('gachaDot').hidden = !(save.starter > 0 || save.coins >= GACHA_PRICE);
   const main = save.main, o = save.owned[main];
   $('playB').disabled = !main;
   $('playL').textContent = cl ? '經典模式' : '闖關模式';
@@ -147,9 +149,12 @@ async function loadRank(body = {}, m = mode) {
 }
 function setMode(m) {
   if (m === mode) return; mode = m; try { localStorage.setItem('headsMode', m); } catch (e) {}
-  ranks = rankBox[m]; paintHome(); if (!ranks) loadRank();
+  ranks = rankBox[m]; paintHome(); loadRank();   // 先畫上次讀到的，再換成最新的
 }
 $('modeTabs').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) { setMode(b.dataset.mode); play('tap'); } });
+let rankHtml = '';
+/** 內容沒變就不重畫，定時更新時名單才不會一直重跳動畫 */
+function setRankList(html) { if (html !== rankHtml) $('rankList').innerHTML = rankHtml = html; }
 function paintRank() {
   const d = new Date(Date.now() + 8 * 3600_000), left = 7 - (d.getUTCDay() + 6) % 7;
   $('rankLeft').textContent = `剩 ${left} 天`;
@@ -160,8 +165,8 @@ function paintRank() {
   if (me && wk > 0 && !list.some(r => r.name === me)) list.push({ name: me, score: wk, main: save.main });
   if (me) list = list.map(r => r.name === me && wk > r.score ? { ...r, score: wk, main: save.main } : r);
   list.sort((a, b) => b.score - a.score);
-  if (!list.length) { $('rankList').innerHTML = `<li class="rank-empty">${ranks || local ? '本週還沒有人上榜<br>玩一局搶第一！' : '讀取排名中…'}</li>`; return; }
-  $('rankList').innerHTML = list.slice(0, 30).map((r, i) => `<li class="${r.name === me ? 'me' : ''}" data-who="${esc(r.name)}" role="button" tabindex="0" style="animation-delay:${i * 40}ms"><span class="no">${i + 1}</span><img src="${faceUrl(byId[r.name] ? r.name : '透明人')}" alt=""><span class="nm"><b>${esc(r.name)}</b>${byId[r.main] ? `<small class="rk-main"><img src="${faceUrl(r.main)}" alt="">${esc(r.main)}</small>` : ''}</span><span class="sc">${fmt(r.score)}</span></li>`).join('');
+  if (!list.length) { setRankList(`<li class="rank-empty">${ranks || local ? '本週還沒有人上榜<br>玩一局搶第一！' : '讀取排名中…'}</li>`); return; }
+  setRankList(list.slice(0, 30).map((r, i) => `<li class="${r.name === me ? 'me' : ''}" data-who="${esc(r.name)}" role="button" tabindex="0" style="animation-delay:${i * 40}ms"><span class="no">${i + 1}</span><img src="${faceUrl(byId[r.name] ? r.name : '透明人')}" alt=""><span class="nm"><b>${esc(r.name)}</b>${byId[r.main] ? `<small class="rk-main"><img src="${faceUrl(r.main)}" alt="">${esc(r.main)}</small>` : ''}</span><span class="sc">${fmt(r.score)}</span></li>`).join(''));
 }
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 // ---- 設定（音效／音樂音量與開關，存在這台裝置 localStorage headsAudio）----

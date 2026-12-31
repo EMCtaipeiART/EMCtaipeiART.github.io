@@ -1742,7 +1742,10 @@ function frame(now) {
   $('coopBtn').onclick = () => { $('coop').hidden = false; coop.draw(); coop.list(); };
   $('coopX').onclick = () => { $('coop').hidden = true; };
   $('coopGo').onclick = () => coop.start(store.get().otSel);
-  addEventListener('visibilitychange', () => { if (document.hidden) { music.pause(); syncGold(0); } else if (S?.mode === 'play' || !S) music.resume(); });
+  addEventListener('visibilitychange', () => { if (document.hidden) { music.pause(); syncGold(0); } else if (S?.mode === 'play' || !S) music.resume();
+    // 切回分頁：在別款遊戲賺花的遊戲幣、大廳戰績馬上更新；正在打的那局不動
+    if (!document.hidden && !S) { syncGold(0); if (!$('menu').hidden) chairCloud({ state: 'lobby' }); }
+  });
   if (/[?&]embed=1/.test(location.search)) $('backLink').onclick = e => { e.preventDefault(); parent.postMessage({ type: 'expeditionExit' }, location.origin); };
 })();
 

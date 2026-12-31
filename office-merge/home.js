@@ -181,8 +181,18 @@ $('lobby')?.addEventListener('click', async e => {
   try { await cloud.tickets('send', { to }); toastHome(`已送 ${to} 一張 30 分鐘消除冷卻券`); }
   catch (err) { await cloud.tickets('status').catch(() => {}); toastHome(err.message || '送不出去，請稍後再試'); }
 });
-let first = true;
-onRanks(() => { if (shown && $('home').open) { draw(first); first = false; } });
+let first = true, drawn = '';
+// 名單沒變就不重畫，定時更新時大廳和地圖才不會閃
+onRanks(() => {
+  if (!shown || !$('home').open) return;
+  const now = cloud.status + JSON.stringify(getRanks());
+  if (now === drawn) return;
+  drawn = now; draw(first); first = false;
+});
+// 停在大廳時每 60 秒、切回分頁時馬上更新大家的進度；分頁在背景或正在玩時不讀
+const refreshRanks = () => { if (shown && !document.hidden && $('home').open) sync(shown); };
+setInterval(refreshRanks, 60000);
+addEventListener('visibilitychange', refreshRanks);
 $('home').addEventListener('cancel', e => e.preventDefault());
 $('tower').addEventListener('click', e => {
   if (e.target.closest('[data-visit]')) return;
