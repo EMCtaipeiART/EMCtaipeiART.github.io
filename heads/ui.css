@@ -366,3 +366,10 @@
   #app #itemsM>.sheet { padding-top:18px; } #app #itemsM .dim { display:none; } #app #itemsM .items { grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; } #app #itemsM .item { position:relative; gap:6px; padding:7px 8px 24px; } #app #itemsM .item .ico { width:40px; height:40px; } #app #itemsM .item b { font-size:14px; white-space:nowrap; } #app #itemsM .item small { display:none; } #app #itemsM .item .price { position:absolute; right:10px; bottom:5px; font-size:13px; }
   #app .pal { padding:5px 2px 4px; } #app .pal img { width:50px; height:50px; } #app .pal-info { margin-top:7px; min-height:48px; } #app .pal-info p { font-size:12.5px; line-height:1.35; } #app #itemsM #goB { margin-top:10px; }
 }
+/* 更新公告：左圖右文，清單自己捲、按鈕固定看得到 */
+#app .news-sheet { display:flex; flex-direction:column; max-height:min(88dvh,720px); overflow:hidden; }
+#app .news-sheet .news-list { flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+#app .news-sheet .news-list li { flex:none; flex-direction:row; align-items:center; gap:12px; }
+#app .news-sheet .news-list img { flex:none; width:52px; height:52px; object-fit:contain; }
+#app .news-sheet .news-list div { min-width:0; display:flex; flex-direction:column; gap:3px; }
+#app .news-sheet .fat { flex:none; }

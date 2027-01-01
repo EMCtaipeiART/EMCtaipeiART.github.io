@@ -1117,7 +1117,7 @@ ready.then(() => {
 });
 // 新同事剛做好的角色：清單到了再補進名單，排名、雙人名單就會換成他的頭
 newcomers.then(list => { if (!list.length) return; PEOPLE.push(...list); if (!game) paintHome(); cloudSync(); });   // 再同步一次，之前不認得的新同事角色才會從雲端補回來
-const NEWS_ID = '2026-12-24-duo';
+const NEWS_ID = '2027-01-01-pals';
 const seenNews = () => { localStorage.setItem('headsNews', NEWS_ID); $('newsDot').hidden = true; };
 $('newsDot').hidden = localStorage.getItem('headsNews') === NEWS_ID;
 $('newsB').addEventListener('click', () => { unlock(); play('tap'); open('newsM'); });
