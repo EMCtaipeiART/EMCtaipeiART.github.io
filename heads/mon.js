@@ -140,13 +140,13 @@ export function skipEnter(G) { const m = G.mon; m.skip = true; stepEnter(G, ENTE
 export function stepCast(G, dt) {
   const m = G.mon, c = G.clock;
   if (c < G.until.freeze || c < m.stun || G.act) return;
-  if (m.cast) { const k = m.cast; k.p += dt; if (k.p >= k.T) { m.cast = null; m.t = 0; m.z = 0; m.sx = m.sy = 1; if (!G.pal?.block()) CAST[k.kind].fire(G, k); G.onMonster?.('attack', k); if (m.twin && !k.twin && m.acts.length > 1) G.later(.9, () => { if (!m.dead && !m.cast && G.phase === 'play') begin(G, true); }); } return; }
+  if (m.cast) { const k = m.cast; k.p += dt; if (k.p >= k.T) { m.cast = null; m.t = 0; m.z = 0; m.sx = m.sy = 1; if (!G.pal?.block()) { G.sound?.('hitme'); CAST[k.kind].fire(G, k); } G.onMonster?.('attack', k); if (m.twin && !k.twin && m.acts.length > 1) G.later(.9, () => { if (!m.dead && !m.cast && G.phase === 'play') begin(G, true); }); } return; }
   m.t += dt; if (m.t >= m.gap && c >= m.rushT) begin(G);
 }
 function begin(G, twin = false) {
   const m = G.mon, a = m.acts[m.next++ % m.acts.length], K = CAST[a.kind], k = { ...a, p: 0, T: K.tell * (m.rage ? .8 : 1), twin };
   K.aim?.(G, k); m.cast = k; m.sx = m.sy = 1; m.z = 0;
-  G.onCard?.(`${twin ? '連招・' : ''}${ATTACKS[a.kind].name}！`, 'warn'); G.sound?.('warn'); G.onMonster?.('tell', a);
+  G.onCard?.(`${twin ? '連招・' : ''}${ATTACKS[a.kind].name}！`, 'warn'); G.sound?.('tell'); G.onMonster?.('tell', a);
   if ((m.casts = (m.casts || 0) + 1) <= 3) G.text(m.x, m.y + m.r + 20, '快打斷牠！', 1.05, '#ffe066');
 }
 /** 受到攻擊：預告中就看能不能打斷；KPI 金盾看有沒有連夠 */

@@ -2,8 +2,8 @@
 import { GAME_SECONDS, MIN_LINK, FEVER_NEED, FEVER_SECONDS, COMBO_GAP, BUBBLE_R, byId, baseScore, clearScore, bubbleFor,
   skillVal, gaugeOf, isGhost, rng, linkDamage, SKILL_DAMAGE, ATTACKS, traitMult, nearBonus } from './logic.js?v=6';
 import { ACTS, bit, glow, drawMark, drawBloom, frost } from './acts.js?v=5';
-import * as MON from './mon.js?v=3';
-import { Pal } from './pal.js?v=2';
+import * as MON from './mon.js?v=4';
+import { Pal } from './pal.js?v=3';
 import { warm, drawHit, HIT_FRAMES } from './fx.js?v=1';
 
 export const W = 400;
@@ -242,7 +242,7 @@ export class Game {
     const col = this.colOf(chain[0].t), last = (chain.length - 1) * step + .13;
     this.spark(end.x, end.y, 130 + Math.min(n, 20) * 13, col, { wait: last }); this.lamp(end.x, end.y, 90 + Math.min(n, 20) * 10, col, .5, last);
     if (n >= 7) { this.hitstop = .09; this.dusk = 1;
-      this.later(last, () => { this.dusk = 1; this.flash = Math.max(this.flash, .35); this.shake = Math.max(this.shake, n >= 10 ? 12 : 6); this.fx.push({ type: 'ring', x: end.x, y: end.y, r: 160 + n * 8, color: col, t: this.clock, life: .55 }); });
+      this.later(last, () => { this.sound?.('big'); this.dusk = 1; this.flash = Math.max(this.flash, .35); this.shake = Math.max(this.shake, n >= 10 ? 12 : 6); this.fx.push({ type: 'ring', x: end.x, y: end.y, r: 160 + n * 8, color: col, t: this.clock, life: .55 }); });
       if (n >= 10) { this.spark(end.x, end.y, 330 + Math.min(n, 20) * 10, '#ffd23f', { wait: last + .07, fps: 34 }); this.lamp(end.x, end.y, 330, '#ffd23f', .7, last + .05); } }
   }
   /** 技能、泡泡消掉一批（不看連線長度，固定 1.2 倍） */
@@ -339,7 +339,7 @@ export class Game {
       this.act?.done(); this.until.freeze = this.clock;
       this.text(W / 2, H * .42, `剩 ${left} 秒 +${bonus.toLocaleString('en-US')}`, 1.5, '#ffd166');
     }
-    this.onCard?.('STAGE CLEAR!', 'max'); this.sound?.('fever'); this.shake = 12; this.flash = 1;
+    this.onCard?.('STAGE CLEAR!', 'max'); this.sound?.('down'); this.later(.55, () => this.sound?.('win')); this.shake = 12; this.flash = 1;
     this.onMonster?.('down', m);
   }
   /** 盤面上被封印的頭、廢紙：旁邊有消除就解開／清掉 */
@@ -493,7 +493,7 @@ export class Game {
     if (byId[this.main]?.skill.kind === 'timeBurst' && !this.act && c >= this.histT) { this.histT = c + .12; this.hist.push(new Map(this.heads.filter(h => !h.die).map(h => [h.id, [h.x, h.y]]))); if (this.hist.length > 26) this.hist.shift(); }
     // 計時
     if (this.phase === 'ready') {   // 開場：READY → GO!
-      if (this.mon && this.mon.ent < MON.ENTER_SEC) this.readyT = c;   // 怪物先進場（2 秒，點一下跳過），再 READY
+      if (this.mon && this.mon.ent < MON.ENTER_SEC) { this.readyT = c; if (!this.entS) { this.entS = 1; this.sound?.('enter'); } }   // 怪物先進場（2 秒，點一下跳過），再 READY
       else if (!this.readyShown) { this.readyShown = true; this.onCard?.('READY?', 'ready'); }
       if (c > (this.readyT || 0) + 1.25) { this.phase = 'play'; this.onCard?.('GO!', 'go'); this.sound?.('go'); this.flash = .8; }
     } else if (this.phase === 'play') {

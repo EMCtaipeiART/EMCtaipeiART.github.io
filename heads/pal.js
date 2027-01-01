@@ -1,7 +1,7 @@
 // 頭頭是道：寵物夥伴（一次帶一隻，闖關模式）。消頭集「默契條」，集滿點按鈕就跑進盤面幫忙，演出 1.5～2 秒。
 // 名單、文字、親密度在 logic.js 的 PALS／BOND；動作圖 fx/pals.webp（tools/pack-pals.py，4 欄：跑A、跑B、出招、開心）。
 import { PALS, palNeed, byId } from './logic.js?v=6';
-import { breakCast } from './mon.js?v=3';
+import { breakCast } from './mon.js?v=4';
 
 const W = 400, CW = 264, CH = 196, POSE = { a: 0, b: 1, act: 2, joy: 3 };
 const cl = v => Math.max(0, Math.min(1, v)), lerp = (a, b, p) => a + (b - a) * cl(p), out = p => 1 - (1 - cl(p)) ** 3;
@@ -40,7 +40,7 @@ export class Pal {
     const G = this.G; this.g = 0; this.uses++; G.lastClear += .3;
     const dir = G.mon.x < W / 2 ? 1 : -1;
     this.run = { t: 0, did: new Set(), duo, dir, x: dir > 0 ? -90 : W + 90, y: G.H * .6, pose: 'a', s: 1, sx: 1, sy: 1, a: 1, rot: 0, z: 0, plan: null };
-    G.onCard?.(`${PALS[this.id].act}！`, 'mate'); G.sound?.(this.no < 3 ? 'meow' : 'bark');
+    G.onCard?.(`${PALS[this.id].act}！`, 'mate'); G.sound?.(['meow', 'stretch', 'bark', 'cloud'][this.no - 1]);
     this.run.plan = this[['paw', 'stretch', 'rescue', 'cloud'][this.no - 1]](this.run);
     G.until.freeze = Math.max(G.until.freeze, G.clock + .7);   // 跑進來這一下計時器停住，不吃玩家的時間
   }
@@ -62,7 +62,7 @@ export class Pal {
   paw(r) {
     const G = this.G, m = G.mon, two = this.lv >= 3, end = two ? 1.25 : .85;
     const slap = k => () => {
-      breakCast(G, k ? 3.5 : 3, k ? '再補一掌！' : '啪！'); G.hitstop = .1; G.sound?.('stamp'); G.sound?.('boom');
+      breakCast(G, k ? 3.5 : 3, k ? '再補一掌！' : '啪！'); G.hitstop = .1; G.sound?.('slap');
       G.spark(m.x, m.y, m.r * 5.4, '#ffb3c6', { fps: 30 }); G.lamp(m.x, m.y, 260, '#ffd0dc', .5); m.hitT = G.clock; G.shake = 14;
       m.face = r.dir; G.hurt(k ? 3 : two ? 10 : 15, m.x, m.y, false, { src: 'pal' });
       if (k) G.clearSet(G.near(m, 5), '', .3, 'pal', { step: .02 });
@@ -116,7 +116,7 @@ export class Pal {
     return (t, at) => {
       if (t < .32) { this.trot(r); r.x = lerp(x0, W / 2, t / .32); r.y = G.H * .62; }
       else { const q = (t - .32) / .6; r.x = W / 2; r.y = G.H * .62 + 40 * out(q); r.z = 0; r.pose = 'act'; r.s = 1 + out(q * 2) * 1.1 + Math.sin(q * 9) * .05; r.a = q > .72 ? 1 - (q - .72) / .28 * .9 : 1; }
-      at(.34, () => { G.sound?.('puff', 8); G.puffAt(W / 2, G.H * .55, 'snow', 14); G.ring(W / 2, G.H * .55, 280, '#ffffff'); G.lamp(W / 2, G.H * .5, 340, '#dff2ff', .7); for (const h of G.live()) { h.vx += (h.x - W / 2) * 1.6; h.vy -= 180; } });
+      at(.34, () => { G.puffAt(W / 2, G.H * .55, 'snow', 14); G.ring(W / 2, G.H * .55, 280, '#ffffff'); G.lamp(W / 2, G.H * .5, 340, '#dff2ff', .7); for (const h of G.live()) { h.vx += (h.x - W / 2) * 1.6; h.vy -= 180; } });
       return t < .92;
     };
   }

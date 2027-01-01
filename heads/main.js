@@ -3,11 +3,11 @@ import { CHARS, setGone, isGone, roster, liveOwned, settleMain, compensateGone, 
   goldForScore, expForScore, levelMult, pull, applyPull, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_BONUS, ticketsLeft, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng,
   STAGES, DIFFS, ATTACKS, monsterFor, stageOpen, stageCleared, stageReward, winStage, nextStage, diffOf, CLASSIC,
   CHAPTERS, CHAPTERS_OPEN, STAGE_OPEN, STAGE_TOTAL, chapterOf, TRAITS, PALS, BOND, BOND_MAX, bondLv, bondGain, bondText, palNeed, palOf, DUO_TEXT } from './logic.js?v=6';
-import { Game } from './game.js?v=29';
+import { Game } from './game.js?v=30';
 import { bit } from './acts.js?v=5';
 import { monsterUrl, monstersReady, tinted } from './monsters.js?v=8';
 import { ready, newcomers, facesFor, faceUrl, personUrl, heroImage } from './chars.js?v=10';
-import { play, setAudio, unlock, music, pauseMusic } from './audio.js?v=8';
+import { play, setAudio, unlock, music, pauseMusic } from './audio.js?v=9';
 
 const $ = id => document.getElementById(id);
 const fmt = n => Math.round(n).toLocaleString('en-US');
@@ -359,7 +359,7 @@ async function pullOne(free) {
   $('machine').hidden = true; cap.classList.add('front'); await wait(450);
   cap.classList.add('shake'); play('tap'); await wait(tier === 'gold' ? 1300 : 700);
   if (tier === 'gold') { cap.classList.add('glow'); play('magic'); await wait(500); }
-  cap.classList.add('open'); flash(); play(tier === 'plain' ? 'pop' : 'gacha'); await wait(260); cap.hidden = true;
+  cap.classList.add('open'); flash(); play(tier === 'plain' ? 'pop' : 'reveal'); await wait(260); cap.hidden = true;
   $('rFace').src = faceUrl(res.id); $('rName').textContent = res.id; $('rWhat').textContent = resultText(res);
   $('gStage').className = `g-stage ${tier}`; $('reveal').hidden = false;
   if (tier === 'gold') { confetti(70); setTimeout(() => confetti(40), 450); } else if (tier === 'blue') confetti(24);
@@ -374,7 +374,7 @@ async function pullTen() {
   const cells = [...box.children];
   for (let i = 0; i < cells.length; i++) { cells[i].classList.add('open'); play(list[i].result === 'new' ? 'card' : 'pop'); await wait(list[i].result === 'new' ? 320 : 170); }
   const nNew = list.filter(r => r.result === 'new').length;
-  flash(); if (nNew) { $('gStage').className = 'g-stage gold multi-on'; confetti(80); play('gacha'); } else $('gStage').className = 'g-stage blue multi-on';
+  flash(); if (nNew) { $('gStage').className = 'g-stage gold multi-on'; confetti(80); play('reveal'); } else $('gStage').className = 'g-stage blue multi-on';
   toast(nNew ? `十連轉：${nNew} 位新角色！` : '十連轉：大家的技能都升級了');
 }
 async function doPull(ten) {
@@ -706,9 +706,9 @@ function cutin(id, name, pal = '') {
 }
 $('skillB').addEventListener('click', () => { if (game?.useSkill()) { play('skill'); $('skillCall').classList.remove('on'); } });
 /** 寵物集滿：大隻的從按鈕跳出來、光圈擴散，每次集滿都提醒（以前一局只提醒第一次，所以不明顯） */
-function palReadyFx(duo) { const p = $('palPop'); p.src = $('palFace').src; p.classList.remove('on'); $('palB').classList.remove('pop'); void p.offsetWidth; p.classList.add('on'); $('palB').classList.add('pop'); navigator.vibrate?.(30); play(duo ? 'skill' : 'magic'); palToldAt = performance.now(); clearTimeout(palNudge.w); palNudge.w = setTimeout(() => { if ($('palB').classList.contains('ready')) palNudge($('palB').classList.contains('duo')); }, 1250); }
+function palReadyFx(duo) { const p = $('palPop'); p.src = $('palFace').src; p.classList.remove('on'); $('palB').classList.remove('pop'); void p.offsetWidth; p.classList.add('on'); $('palB').classList.add('pop'); navigator.vibrate?.(30); play('palready'); palToldAt = performance.now(); clearTimeout(palNudge.w); palNudge.w = setTimeout(() => { if ($('palB').classList.contains('ready')) palNudge($('palB').classList.contains('duo')); }, 1250); }
 function palNudge(duo) { palToldAt = performance.now(); const c = $('palCall'); c.textContent = duo ? '合體技好了，點我！' : '我準備好了，點我！'; c.classList.add('on'); clearTimeout(palNudge.t); palNudge.t = setTimeout(() => c.classList.remove('on'), 2600); }
-$('palB').addEventListener('click', () => { const r = game?.usePal(); if (r) { $('palCall').classList.remove('on'); navigator.vibrate?.([20, 30, 40]); if (r === 'duo') play('fever'); } });
+$('palB').addEventListener('click', () => { const r = game?.usePal(); if (r) { $('palCall').classList.remove('on'); navigator.vibrate?.([20, 30, 40]); if (r === 'duo') play('palduo'); } });
 $('shuffleB').addEventListener('click', () => { if (game?.shuffle()) play('magic'); });
 addEventListener('keydown', e => {
   if ($('play').hidden || !game) return;
@@ -801,7 +801,7 @@ function paintBond(pal, st) {
   const el = $('rPal'); el.hidden = !(pal && st); if (el.hidden) return;
   const was = save.bond[pal.id] || 0, a = bondLv(was), n = save.bond[pal.id] = was + bondGain(st.win, st.diff), b = bondLv(n);
   el.innerHTML = `<img src="ui/pal-${PALS[pal.id].no}.webp?v=1" alt="" width="54" height="54"><div><b>${pal.id}<small>${pal.uses ? `支援 ${pal.uses} 次${pal.duos ? `・合體 ${pal.duos} 次` : ''}` : '這局沒有出動'}</small></b>${hearts(b)}<span>${b > a ? `親密度升級！${bondText(b)}` : `親密度 +${n - was}・${bondLeft(n)}`}</span></div>`;
-  el.classList.toggle('up', b > a);
+  el.classList.toggle('up', b > a); if (b > a) setTimeout(() => play('bondup'), 1400);
 }
 function paintStageResult(st, won) {
   const box = $('rStage');

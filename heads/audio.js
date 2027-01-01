@@ -1,4 +1,4 @@
-// 音效：全部用 WebAudio 即時合成（不用音檔）。play(name, n)；n＝連線長度，越長音越高。
+// 音效：主要的用錄音檔（sfx/*.m4a，2027-01-01 Higgsfield 生成，tools/pack-sfx.py 裁切），其他小聲音用 WebAudio 即時合成。play(name, n)；n＝連線長度，越長音越高。
 // 設定（首頁與暫停視窗的「設定」）：音效、音樂各自音量 0～1 與開關
 let ac = null, on = true, sfxVol = 1, musOn = true, musVol = 1;
 export function setAudio(o) {
@@ -21,10 +21,32 @@ function tone(freq, dur, type = 'sine', vol = .18, at = 0, slide = 0) {
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * sfxVol, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + dur);
   o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + .02);
 }
+/** 錄音檔：f 檔名、v 音量、or 還沒載好時的替代合成音、gap 同一種最短間隔（秒）、rate 依 n 變音高 */
+const FILES = {
+  palready: { v: 1, or: 'magic' }, palduo: { v: 1, or: 'skill' }, meow: { v: .8, or: 'meow' }, slap: { v: 1, or: 'stamp' }, stretch: { v: .9, or: 'whoosh' }, bark: { v: .8, or: 'bark' }, cloud: { v: .9, or: 'puff' }, bondup: { v: .9, or: 'gacha' },
+  enter: { v: .7, or: 'thud' }, tell: { v: .8, or: 'warn' }, hitme: { v: .75, or: 'thud', gap: .3 }, break: { f: 'brk', v: .9, or: 'break' }, down: { v: .9, or: 'boom' },
+  popn: { v: .34, or: 'popn', gap: .03, rate: n => Math.min(1.7, .9 + n * .05) }, big: { v: .8, or: 'boom', gap: .2 }, pop: { v: .7, or: 'pop', gap: .05 }, fever: { v: .9, or: 'fever' }, coin: { v: .3, or: 'coin', gap: .04, rate: n => 1 + n % 4 * .06 },
+  win: { v: .9, or: 'gacha' }, lose: { v: .9, or: 'lose' }, reveal: { v: .9, or: 'gacha' },
+};
+const got = {}, lastAt = {}; let V = '1';
+function load(name) {
+  const a = ac; if (!a || got[name]) return got[name]?.done; const q = got[name] = { buf: null };
+  return q.done = fetch(`./sfx/${FILES[name].f || name}.m4a?v=${V}`).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).then(b => new Promise((ok, no) => a.decodeAudioData(b, ok, no))).then(b => { q.buf = b; }).catch(() => { setTimeout(() => { delete got[name]; }, 8000); });
+}
+/** 第一次碰畫面後在背景把音效抓好（約 270 KB，一個接一個，不跟畫面搶網路） */
+let warmed = false;
+async function warm() { if (warmed || !on || !ac) return; warmed = true; for (const n of Object.keys(FILES)) await load(n); }
+function sample(name, n) {
+  const m = FILES[name], a = ctx(); if (!m || !a) return false; if (window.emcPower?.quiet) return true;
+  const b = got[name]?.buf; if (!b) { load(name); return false; }
+  const t = a.currentTime; if (t - (lastAt[name] ?? -9) < (m.gap || .06)) return true; lastAt[name] = t;
+  const s = a.createBufferSource(), g = a.createGain(); s.buffer = b; if (m.rate) s.playbackRate.value = m.rate(n); g.gain.value = m.v * sfxVol; s.connect(g); g.connect(a.destination); s.start(t); return true;
+}
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28, 31];
 const note = i => 523.25 * 2 ** (SCALE[Math.min(SCALE.length - 1, i)] / 12);
 export function play(name, n = 0) {
   if (!on || sfxVol <= 0) return;
+  if (FILES[name]) { if (sample(name, n)) { if (name === 'popn') tone(note(Math.min(13, n - 1)) / 2, .09, 'sine', .07); return; } name = FILES[name].or; }   // 報數的音階留著，疊在爆開聲底下
   switch (name) {
     case 'pick': tone(note(n), .09, 'triangle', .14); break;
     case 'clear': tone(note(Math.min(13, n)), .16, 'sine', .16); tone(note(Math.min(13, n)) * 1.5, .18, 'sine', .1, .05); break;
@@ -77,7 +99,7 @@ export function play(name, n = 0) {
     case 'card': tone(660, .1, 'triangle', .12); tone(990, .14, 'triangle', .1, .06); break;
   }
 }
-export const unlock = () => ctx();
+export const unlock = () => { const a = ctx(); warm(); return a; };
 
 // ---- 背景音樂（Machi 用 Suno 做的，heads/music/*.m4a，AAC 96k）----
 // 用 <audio> 串流＋WebAudio 增益做淡入淡出（iOS 不能直接改 audio.volume）；只載入要播的那首，首頁不放音樂省電。
