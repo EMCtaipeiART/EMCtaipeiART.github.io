@@ -2,8 +2,8 @@
 // 每隻怪有自己的「進場 ENTER」「走法 MOVE」「招式 CAST」；數值在 logic.js 的 ATTACKS／BASE。
 // 出招流程：集氣滿 → 預告 tell 秒（頭上驚嘆號、盤面畫出會被打到的地方）→ 放招。
 // 預告期間被炸彈、技能、7 顆以上的連線、或在牠身邊連 4 顆以上打到，就「打斷」並暈 1.6 秒。
-import { ATTACKS } from './logic.js?v=7';
-import { glow } from './acts.js?v=6';
+import { ATTACKS } from './logic.js?v=8';
+import { glow } from './acts.js?v=7';
 
 const W = 400, TAU = Math.PI * 2;
 export const ENTER_SEC = 2;           // 進場演出秒數（點一下可跳過）

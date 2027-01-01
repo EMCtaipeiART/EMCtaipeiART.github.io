@@ -6416,12 +6416,15 @@ describe('頭頭是道雲端存檔', () => {
     await api({ action: 'headsSave', op: 'sync', token: admin, save: { stages: { 1: 3, 2: 1, 151: 3 } } });
     const sg = await api({ action: 'headsSave', op: 'sync', token: admin, save: { stages: { 1: 1, 2: 2, 3: 9 } } }) as { save: { stages: Record<string, number> } };
     expect(sg.save.stages).toEqual({ 1: 3, 2: 2, 3: 3 });   // 關卡進度只增不減、不認得的關卡丟掉、難度最多到地獄
+    await api({ action: 'headsSave', op: 'sync', token: admin, save: { stats: { topCombo: 21, topSkills: 5 } } });
+    await api({ action: 'headsSave', op: 'sync', token: admin, save: { stats: { topCombo: 9, topSkills: 6, topFevers: 2 } } });
     const rk = await api({ action: 'headsRank', op: 'save', score: 700, main: 'Machi', token: admin }) as { ranks: Array<{ name: string }> };
     const who = rk.ranks[0].name;
     const p = await api({ action: 'headsRank', op: 'profile', name: who }) as { ok: boolean; profile: Record<string, unknown> & { stats: Record<string, number> } };
     expect(p.ok).toBe(true);
     expect(p.profile).toMatchObject({ name: who, cloud: true, owned: 3, best: 900, bestRank: 1, weekScore: 700, weekRank: 1, main: '北泡泡' });
     expect(p.profile.stats.games).toBe(4);
+    expect(p.profile.stats).toMatchObject({ topCombo: 21, topSkills: 6, topFevers: 2 });   // 單局最高：只留最大值
     expect(p.profile).not.toHaveProperty('tix');
     // 離職同仁（預設邱品豪）：雲端存檔留著、補券紀錄只增不減，但個人數據的主角與收集數不算他
     const gone = await api({ action: 'headsSave', op: 'sync', token: admin, save: { owned: { 邱品豪: { lv: 2, exp: 0, skill: 3 } }, main: '邱品豪', at: 300, comp: { 邱品豪: 3 }, tix: { got: 4, used: 1 } } }) as { left: string[]; save: { owned: Record<string, unknown>; comp: Record<string, number> } };

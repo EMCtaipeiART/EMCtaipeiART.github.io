@@ -195,7 +195,7 @@ const cleanBond = b => Object.fromEntries(Object.keys(PALS).filter(id => b?.[id]
 
 export function freshSave(me) {
   const save = { v: SAVE_VERSION, coins: 0, owned: {}, main: '', starter: STARTER_PULLS, best: 0, sbest: 0, week: '', weekBest: 0, sweekBest: 0,
-    stats: { games: 0, total: 0, longest: 0, skills: 0, fevers: 0 }, items: [], sound: true, at: 0,
+    stats: { games: 0, total: 0, longest: 0, skills: 0, fevers: 0, topCombo: 0, topSkills: 0, topFevers: 0 }, items: [], sound: true, at: 0,
     daily: freshDaily(''), tix: { got: 0, used: 0 }, comp: {}, stages: {}, pal: '', bond: {} };
   if (me && byId[me]) { save.owned[me] = { lv: 1, exp: 0, skill: 1 }; save.main = me; }
   return save;

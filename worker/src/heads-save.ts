@@ -15,7 +15,7 @@ export interface HeadsDaily { day: string; prog: Record<string, number>; claimed
 const DAILY_IDS = ['games', 'scoreSum', 'clear', 'bigLink', 'fever', 'skill', 'bubble', 'links'];   // 要和 heads/logic.js 的 DAILY_POOL 一致
 const STAGE_COUNT = 150;   // 要和 heads/logic.js 的 STAGE_TOTAL 一致（規劃 150 關，目前開放到 50 關）
 const PAL_IDS = ['坂本龍喵', '咪咪喵', '腸汪', '北泡泡'];   // 要和 heads/logic.js 的 PALS 一致
-const STAT_KEYS = ['games', 'total', 'longest', 'skills', 'fevers'];
+const STAT_KEYS = ['games', 'total', 'longest', 'skills', 'fevers', 'topCombo', 'topSkills', 'topFevers'];   // top＊＝單局最高
 const int = (v: unknown, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.floor(Number(v)) || lo));
 
 export function cleanHeadsSave(raw: unknown): HeadsSave {

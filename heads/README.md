@@ -66,6 +66,7 @@ https://emc-art.com/heads/ ・元宇宙右上「小遊戲」面板也有入口�
 
 ## 排名個人數據（2026-12-18）
 - 點排名列（`li[data-who]`）開 `#profM`：Worker `headsRank` 的 `op:'profile', name` 回公開欄位（主角、等級、收集數、歷史最高分與全站名次、本週名次、統計），不含遊戲幣、每日任務、轉蛋券；全站名次以所有雲端存檔的 best 比較。自己的數據會再用本機存檔補最新。
+- 2027-01-01 起下方統計除了局數都是單局最高：`stats.topCombo／longest／topSkills／topFevers`（舊的 `total／skills／fevers` 是累計，只留在存檔不顯示）；收集總數用 `roster().length`（不含離職）。
 
 ## 頭頭是道首頁載入加速（2026-12-18）
 - 大頭圖改成先直接平行載入 `plush/*.webp`，只有缺玩偶圖的人才去問角色雲端（emc-ai-stage-classifier，冷啟動慢、原本會擋住 4 秒）。DOM 用的頭像直接用檔案網址，不再每張轉 dataURL。

@@ -2,11 +2,11 @@
 import { CHARS, setGone, isGone, roster, liveOwned, settleMain, compensateGone, GROUPS, ITEMS, byId, GACHA_PRICE, STARTER_PULLS, DUP_REFUND, SKILL_MAX, LEVEL_MAX, skillText, gaugeOf, expNeed, addExp,
   goldForScore, expForScore, levelMult, pull, applyPull, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_BONUS, ticketsLeft, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng,
   STAGES, DIFFS, ATTACKS, monsterFor, stageOpen, stageCleared, stageReward, winStage, nextStage, diffOf, CLASSIC,
-  CHAPTERS, CHAPTERS_OPEN, STAGE_OPEN, STAGE_TOTAL, chapterOf, TRAITS, PALS, BOND, BOND_MAX, bondLv, bondGain, bondText, palNeed, palOf, DUO_TEXT } from './logic.js?v=7';
-import { Game } from './game.js?v=32';
-import { bit } from './acts.js?v=6';
-import { monsterUrl, monstersReady, tinted } from './monsters.js?v=9';
-import { ready, newcomers, facesFor, faceUrl, personUrl, heroImage } from './chars.js?v=11';
+  CHAPTERS, CHAPTERS_OPEN, STAGE_OPEN, STAGE_TOTAL, chapterOf, TRAITS, PALS, BOND, BOND_MAX, bondLv, bondGain, bondText, palNeed, palOf, DUO_TEXT } from './logic.js?v=8';
+import { Game } from './game.js?v=33';
+import { bit } from './acts.js?v=7';
+import { monsterUrl, monstersReady, tinted } from './monsters.js?v=10';
+import { ready, newcomers, facesFor, faceUrl, personUrl, heroImage } from './chars.js?v=12';
 import { play, setAudio, unlock, music, pauseMusic } from './audio.js?v=9';
 
 const $ = id => document.getElementById(id);
@@ -244,7 +244,7 @@ function paintProfile(who, p, loading) {
     S.best = Math.max(S.best || 0, save.sbest || 0); S.weekScore = Math.max(S.weekScore || 0, save.sweekBest || 0);
     S.cleared = [1, 2, 3].map((lv, i) => Math.max(S.cleared[i] || 0, Object.values(save.stages || {}).filter(v => v >= lv).length));
     p.owned = liveOwned(save).length;
-    for (const k of ['games', 'total', 'longest', 'skills', 'fevers']) p.stats[k] = Math.max(p.stats[k] || 0, save.stats?.[k] || 0);
+    for (const k of ['games', 'longest', 'topCombo', 'topSkills', 'topFevers']) p.stats[k] = Math.max(p.stats[k] || 0, save.stats?.[k] || 0);
     p.main = save.main || p.main; p.mainLv = save.owned[save.main]?.lv || p.mainLv;
   }
   // 目前分頁的名次用首頁排名表補
@@ -263,7 +263,9 @@ function paintProfile(who, p, loading) {
     ${k === 'stage' ? `<ul class="pf-clear">${DIFFS.map((d, i) => `<li class="${d.id}"><small>${d.name}</small><b>${x.cleared[i] || 0}</b><span>/ ${STAGE_OPEN}</span></li>`).join('')}</ul>` : ''}</section>`;
   const blocks = { classic: block('classic', C, '經典模式'), stage: block('stage', S, '闖關模式') };
   $('pfRanks').innerHTML = mode === 'classic' ? blocks.classic + blocks.stage : blocks.stage + blocks.classic;
-  const st = p.stats, cells = [['遊玩局數', n(st.games)], ['累計分數', n(st.total)], ['最長連線', st.longest ? st.longest + ' 顆' : dash], ['放技能', st.skills ? fmt(st.skills) + ' 次' : dash], ['Fever', st.fevers ? fmt(st.fevers) + ' 次' : dash], ['收集角色', p.owned ? `${p.owned} / ${CHARS.length}` : dash]];
+  const st = p.stats, times = v => v ? fmt(v) + ' 次' : dash;
+  // 除了局數，其餘都是單局最高（累計的 total／skills／fevers 只留在存檔、不顯示）；收集總數不算離職同仁
+  const cells = [['遊玩局數', n(st.games)], ['最高連擊', n(st.topCombo)], ['最長連線', st.longest ? st.longest + ' 顆' : dash], ['單局技能', times(st.topSkills)], ['單局 Fever', times(st.topFevers)], ['收集角色', p.owned ? `${p.owned} / ${roster().length}` : dash]];
   $('pfStats').innerHTML = cells.map(([k, v]) => `<li><small>${k}</small><b>${v}</b></li>`).join('');
   $('pfNote').textContent = !loading && !p.cloud && !mine ? '這位同事還沒有雲端存檔，只顯示本週成績。' : '';
 }
@@ -755,6 +757,7 @@ function end(r) {
   const best = !coop && r.score > (save[bk] || 0);
   if (!coop) { save[bk] = Math.max(save[bk] || 0, r.score); save[wkk] = Math.max(save[wkk] || 0, r.score); }   // 雙打的分數不進排行
   const sts = save.stats; sts.games++; sts.total += r.score; sts.longest = Math.max(sts.longest, r.longest); sts.skills += r.skills; sts.fevers += r.fevers;
+  sts.topCombo = Math.max(sts.topCombo || 0, r.maxCombo || 0); sts.topSkills = Math.max(sts.topSkills || 0, r.skills || 0); sts.topFevers = Math.max(sts.topFevers || 0, r.fevers || 0);
   paintStageResult(st, won); paintBond(r.pal, st);
   persist(); syncGold();
   if (online() && !coop) loadRank({ op: 'save', score: r.score, main: save.main, token: GG.token() }, st ? 'stage' : 'classic');
