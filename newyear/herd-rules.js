@@ -1,10 +1,10 @@
 // 走春牧羊的規則：撿毛球、種進花盆、走路讓牠長大、拔出小羊、羊走過開花。前台和 Worker（worker/src/newyear-herd.ts）共用。
 // 前台先照規則做給玩家看，每十幾秒把「做了哪些事」送到雲端再做一次，以雲端的結果為準。
-import OLDPARKS from './herd-parks.js?v=67';
-import { FIELDS as NEWPARKS, land, noise, lawn, onTile, paved, place, places, rand, hash, parkAt, shore, zoneOf, MAP, START, street, toRoad } from './herd-map.js?v=67';
-export * from './herd-breeds.js?v=67';
-import * as World from './herd-map.js?v=67'; export { World };   // 規則實際用的那一份地圖：雲端、測試、工具要從這裡拿，網址不同會變成兩份
-import { BREEDS, draw, KINDS, localBall, seasonBall, special } from './herd-breeds.js?v=67';
+import OLDPARKS from './herd-parks.js?v=68';
+import { FIELDS as NEWPARKS, land, noise, lawn, onTile, paved, place, places, rand, hash, parkAt, shore, zoneOf, MAP, START, street, toRoad } from './herd-map.js?v=68';
+export * from './herd-breeds.js?v=68';
+import * as World from './herd-map.js?v=68'; export { World };   // 規則實際用的那一份地圖：雲端、測試、工具要從這裡拿，網址不同會變成兩份
+import { BREEDS, draw, KINDS, localBall, seasonBall, special } from './herd-breeds.js?v=68';
 const FIELDS = [...OLDPARKS, ...NEWPARKS];   // 公園花田：舊地圖的在前面，編號不變
 export const HOUR = 3600000, SLOT = 6 * HOUR, GRID = 820, OUT = 16, IDLE = 3600 / HOUR, SPEED = 172, FIRST = 4000, METRE = 40, REACH = 260;
 /** 羊越多花盆越多：[需要幾隻, 花盆數] */
@@ -80,7 +80,7 @@ export const canCarry = (flock, c) => { const l = flock.map(k => powerAt(k, c));
 /** 多派羊會更快，最多快一倍；離辦公室越遠越久；第一趟很快 */
 export const tripMs = (b, team, first, hurry = 0) => first ? FIRST_TRIP : Math.round((1 - hurry) * (CARGO[b.c].min * 60 + Math.hypot(b.x - HOMEX, b.y - HOMEY) / 90) * 1000 * Math.max(1 / FASTEST, Math.min(1, CARGO[b.c].need / Math.max(1, powerOf(team, b.c)))));
 export const tripsOf = p => p.trips || [], back = (q, now) => now >= q.at + q.ms;
-export const awayOf = p => { const o = {}; for (const q of tripsOf(p)) for (const k in q.t) o[k] = (o[k] || 0) + q.t[k]; return o; };
+export const awayOf = p => { const o = { ...p.guard }; for (const q of tripsOf(p)) for (const k in q.t) o[k] = (o[k] || 0) + q.t[k]; return o; };
 export const dayOf = now => Math.floor((now + 8 * HOUR) / (24 * HOUR));
 /** 今天還能從走春牧羊領多少遊戲幣；另外還有所有小遊戲合計的每日上限（worker/src/game-gold.ts） */
 export const goldLeft = (p, now) => Math.max(0, GOLD_DAY - (p.gday === dayOf(now) ? p.gold || 0 : 0));

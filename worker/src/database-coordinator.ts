@@ -31,7 +31,8 @@ import { auditActor, diffAudit, maskRecipients, type AuditEntry } from './audit'
 import { POINT_PRICE, openNextRound, assertNotBlocked, getAuctionUser, grantItem, setAuctionUser, taipeiMonthKey, userLimit, saveAuctionImage, AUCTION_DEFAULTS, auctionGetItem, monthlyUsed, redeemNow, ensureAuctionV2, cancelAuction, cancelOrder, cleanAuctionInput, endAuctionNow, ensureAuctionTables, extendOrder, placeBid, publicItem, publicOrder, redeemOrder, resendOrderMail, sweepAuctions, type AuctionCtx, type AuctionItem, type AuctionOrder } from './auction';
 import { DUTY_ATTENDEES, DUTY_ERIC_EMAIL, DUTY_ROOM_EMAIL, dutyEventBody, dutyMeetings, dutyMonthKey, dutyOf, isDutyName, type DutyMeeting, type DutyOverrides } from './duty';
 import { RICH_OPS, richAct, richKey, richNew, richView, type RichDone, type RichState } from './newyear-rich';
-import { FIELD_KEY, FOLK_KEY, herdArea, herdBuy, herdCount, herdFade, herdFolkFor, herdGreet, herdPost, herdKey, herdMark, herdNew, herdPass, herdRegions, herdRide, herdSettle, herdSync, herdTrail, GRAND_KEY, ISLE_KEY, LAND_PREFIX, landKey, type Herd, type HerdFolk, type HerdGrand, type HerdIsle, type HerdLand } from './newyear-herd';
+import { FIELD_KEY, FOLK_KEY, herdArea, herdBuy, herdCount, herdFade, herdFolkFor, herdGreet, herdPost, herdKey, herdMark, herdNew, herdPass, herdRegions, herdRide, herdSettle, herdSync, herdTrail, GRAND_KEY, ISLE_KEY, LAND_PREFIX, landKey, WAR_KEY, type Herd, type HerdFolk, type HerdGrand, type HerdIsle, type HerdLand } from './newyear-herd';
+import { guardOf, settle as warSettle, view as warView, warAct, type WarState } from '../../newyear/herd-war.js';
 import { arrive, type Box, boxKey, happen, say as herdSay, seen as herdSeen, type Thread, threadKey, whisper, WIRE_KEY, wireFor, wireOf } from './newyear-herd-talk';
 import { goHome } from '../../newyear/herd-rules.js';
 import { syncGold, goldFor, goldResult, goldWalletKey, grantGold, readWallet, type GameGoldResult, type GameGoldWallet } from './game-gold';
@@ -4210,11 +4211,12 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     try { hidden = hiddenPeopleNames((await this.snapshot()).database); } catch { /* 讀不到就不隱藏 */ }
     if (!(await this.ctx.storage.get(ISLE_KEY))) await this.ctx.storage.put(ISLE_KEY, herdCount((await this.ctx.storage.list<HerdLand>({ prefix: LAND_PREFIX })).values()));
     const now = Date.now(), roam = op === 'sync' && Array.isArray(body.path) ? herdTrail(await this.ctx.storage.get<Herd>(herdKey(holder)), body.path, now) : [];   // 離線導航經過的區也要讀出來
-    const want = [...new Set([...herdRegions(op === 'sync' ? [...Object.keys((body.sown as object) || {}), ...Object.keys((body.wet as object) || {})] : body.regions), ...roam])], to = ['greet', 'post', 'say', 'talk'].includes(op) ? text(payload.to).slice(0, 20) : '', chat = op === 'say' || op === 'talk', keys = [FOLK_KEY, ISLE_KEY, GRAND_KEY, FIELD_KEY, WIRE_KEY, ...(holder ? [boxKey(holder)] : []), ...(chat && to && to !== holder ? [boxKey(to), threadKey(holder, to)] : []), ...want.map(landKey), ...(to && to !== holder ? [herdKey(to)] : [])];
+    const want = [...new Set([...herdRegions(op === 'sync' ? [...Object.keys((body.sown as object) || {}), ...Object.keys((body.wet as object) || {})] : body.regions), ...roam])], to = ['greet', 'post', 'say', 'talk'].includes(op) ? text(payload.to).slice(0, 20) : '', chat = op === 'say' || op === 'talk', keys = [FOLK_KEY, ISLE_KEY, GRAND_KEY, FIELD_KEY, WIRE_KEY, WAR_KEY, ...(holder ? [boxKey(holder)] : []), ...(chat && to && to !== holder ? [boxKey(to), threadKey(holder, to)] : []), ...want.map(landKey), ...(to && to !== holder ? [herdKey(to)] : [])];
     // 從這裡讀到寫回中間不能 await 別的東西，才不會蓋掉同一時間別人種的花
     const ask = [...(holder ? [herdKey(holder), goldWalletKey(holder)] : []), ...keys], got = new Map<string, unknown>(); for (const part of await Promise.all(Array.from({ length: Math.ceil(ask.length / 128) }, (_, i) => this.ctx.storage.get<unknown>(ask.slice(i * 128, i * 128 + 128))))) for (const [k, v] of part) got.set(k, v);   // 一次最多讀 128 筆
     const lands: Record<string, HerdLand> = {}, folk = herdSettle((got.get(FOLK_KEY) as HerdFolk | undefined) || {}), isle = got.get(ISLE_KEY) as HerdIsle, grand = (got.get(GRAND_KEY) as HerdGrand | undefined) || {}, field = (got.get(FIELD_KEY) as HerdGrand | undefined) || {};
     for (const r of want) { const l = got.get(landKey(r)) as HerdLand | undefined; if (l) { herdFade(l, now); lands[r] = l; } }
+    const fort = (got.get(WAR_KEY) as WarState | undefined) || {}, war = () => warView(fort, holder, now);   // 據點
     // 公共頻道、私人訊息、動態：登入的人每次同步都順便帶回新內容
     const wire = wireOf(got.get(WIRE_KEY)), box = (got.get(boxKey(holder)) as Box | undefined) || {}, news = () => holder ? { wire: wireFor(wire, box, hidden, body.since, now) } : {};
     if (chat) {
@@ -4224,9 +4226,20 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       else if (to && herdSeen(box, to)) await this.ctx.storage.put(boxKey(holder), box);
       return { ok: !error, action, me: holder, now, ...news(), ...(to ? { thread: { to, l: thread.l } } : {}), ...(error ? { error } : {}) } as ApiResult;
     }
-    if (op === 'land') return { ok: true, action, now, ...news(), isle, grand, field, folk: herdFolkFor(folk, holder, hidden), land: Object.fromEntries(want.map(r => [r, lands[r]?.c || {}])), age: Object.fromEntries(want.map(r => [r, lands[r]?.t || {}])) } as ApiResult;
+    if (op === 'land') return { ok: true, action, now, ...news(), war: war(), isle, grand, field, folk: herdFolkFor(folk, holder, hidden), land: Object.fromEntries(want.map(r => [r, lands[r]?.c || {}])), age: Object.fromEntries(want.map(r => [r, lands[r]?.t || {}])) } as ApiResult;
     const saved = got.get(herdKey(holder)) as Herd | undefined, herd = saved || herdNew(now);
     const purse = readWallet(got.get(goldWalletKey(holder)) as GameGoldWallet | undefined, now);
+    herd.guard = guardOf(fort, holder, now);   // 留在據點的羊不在身邊；被搶走或滿 3 天就自己回來
+    if (op === 'war') {
+      const r = warAct(herd, fort, holder, (body.a || {}) as Record<string, unknown>, now, { area: herdArea(isle) }) as { error?: string; done?: string; win?: boolean; size?: string; from?: string };
+      if (!r.error) {
+        const i = Number((body.a as Record<string, unknown>).i), feed = r.done === 'hold' && r.size === 'l' ? 'hold' : r.done === 'fight' && r.win ? 'take' : '';
+        if (feed) happen(wire, [{ n: holder, k: feed, v: i }], now);
+        herdMark(folk, holder, herd, now);
+        await this.ctx.storage.put<unknown>({ [herdKey(holder)]: herd, [WAR_KEY]: fort, [FOLK_KEY]: folk, ...(feed ? { [WIRE_KEY]: wire } : {}) });
+      }
+      return { ok: !r.error, action, me: holder, now, you: herd, ...news(), war: war(), result: r, ...(r.error ? { error: r.error } : {}) } as ApiResult;
+    }
     if (op === 'shop') return { ok: true, action, me: holder, now, balance: purse.balance } as ApiResult;
     if (op === 'buy') {   // 扣遊戲幣和拿到東西同一次寫入
       const g = text(payload.item).slice(0, 20), r = herdBuy(herd, purse.balance, g, text(body.b).slice(0, 20), text(body.id), now);
@@ -4248,6 +4261,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
       return { ok: !hi.error, action, me: holder, now, you: herd, ...hi } as ApiResult;
     }
     const done = op === 'sync' ? herdSync(herd, holder, body, lands, now, isle, grand, field) : { ok: true, dirty: goHome(herd, herdArea(isle)) || !saved, grown: false, tilled: false, changed: [] as string[], error: '', gold: [] as Array<[string, number]> };
+    const paid = warSettle(herd, fort, holder, now); if (paid.length) done.dirty = true;   // 昨天就守著的據點領獎勵
     // 派羊搬回來的遊戲幣和進度同一次寫入，不會只存一半
     let gold: GameGoldResult | undefined; const more: Record<string, unknown> = {};
     if (done.gold.length) { const wallet = purse; let sum = 0; for (const [ref, n] of done.gold) sum += grantGold(wallet, 'herd', n, `herd:${ref}`, now); more[goldWalletKey(holder)] = wallet; gold = goldResult(wallet, sum); }
@@ -4255,7 +4269,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     if (op === 'sync' && done.dirty) { herdMark(folk, holder, herd, now); more[FOLK_KEY] = folk; }
     if ('news' in done && done.news?.length ? happen(wire, done.news.map(q => ({ n: holder, ...q })), now) : op === 'open' && arrive(wire, holder, folk[holder]?.at || 0, now)) more[WIRE_KEY] = wire;
     if (done.dirty || more[WIRE_KEY]) { const all = Object.entries<unknown>({ [herdKey(holder)]: herd, ...more, ...Object.fromEntries(done.changed.map(r => [landKey(r), lands[r]])) }); await Promise.all(Array.from({ length: Math.ceil(all.length / 128) }, (_, i) => this.ctx.storage.put<unknown>(Object.fromEntries(all.slice(i * 128, i * 128 + 128))))); }   // 一次最多寫 128 筆；中間沒有等別的事，會當成同一次寫入
-    return { ok: done.ok, action, me: holder, now, you: herd, ...news(), isle, grand, field, folk: herdFolkFor(folk, holder, hidden), balance: purse.balance, ...(gold ? { gold } : {}), ...(done.error ? { error: done.error } : {}) } as ApiResult;
+    return { ok: done.ok, action, me: holder, now, you: herd, ...news(), war: war(), ...(paid.length ? { paid } : {}), isle, grand, field, folk: herdFolkFor(folk, holder, hidden), balance: purse.balance, ...(gold ? { gold } : {}), ...(done.error ? { error: done.error } : {}) } as ApiResult;
   }
 
   /** 年貨大街（各款對照表在 newyear-games.ts）：op start 領場次編號、op save 交成績並發遊戲幣（兩者都要登入，名字取自登入身分）；其他 op 只讀排行。 */

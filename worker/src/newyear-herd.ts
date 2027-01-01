@@ -10,7 +10,8 @@ const { MAP, open, PARKS, place, START } = World;   // 要用規則裡的那一�
 let whole = false; const city = () => { if (whole) return; whole = true; for (const [k, d] of Object.entries(CITY)) World.addTile(k, d); };
 
 type Pot = { b: string; w: number; at: number; need: number } | null;
-export type Herd = { v: number; map?: number; seq: number; at: number; x: number; y: number; walk: number; blooms: number; pulled: number; got: string[]; bag: Record<string, number>; pots: Pot[]; sheep: Record<string, number>; out: Record<string, number> | null; seen: string[];
+export const WAR_KEY = 'newyearHerdWar';   // 據點：誰守、守了什麼（規則在 newyear/herd-war.js）
+export type Herd = { guard?: Record<string, number>; war?: { d: number; n: number; last: Record<string, number>; paid: Record<string, number> }; v: number; map?: number; seq: number; at: number; x: number; y: number; walk: number; blooms: number; pulled: number; got: string[]; bag: Record<string, number>; pots: Pot[]; sheep: Record<string, number>; out: Record<string, number> | null; seen: string[];
   trips?: Array<{ id: string; c: string; t: Record<string, number>; at: number; ms: number }>; took?: string[]; cake?: number; sent?: number; gday?: number; gold?: number; day?: { d: number; w: number; b: number; u: number; s: number; pick: number; got: number[] }; days?: number;
   went?: { q: number; n: number; w: number; b: Record<string, number>; full: number; c: unknown[]; s: Record<string, number>; k: Record<string, number>; gold: number; cake: number };
   roam?: { ball: number; card: string; load: string[] | null };

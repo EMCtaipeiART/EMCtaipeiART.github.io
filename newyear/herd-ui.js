@@ -1,15 +1,16 @@
 // 走春牧羊的介面：花盆、籃子、羊圈、拔羊的演出。
-import * as R from './herd-rules.js?v=67';
-import { NEWS } from './herd-news.js?v=67';
+import * as R from './herd-rules.js?v=68';
+import { NEWS } from './herd-news.js?v=68';
 import { faceImg, GHOST, paint } from './who.js?v=22';
-import { act, greet, isle, pass, post, purse, shop, st } from './herd-save.js?v=67';
-import { portrait, worn } from './herd-wear.js?v=67';
+import { act, greet, isle, pass, post, purse, shop, st } from './herd-save.js?v=68';
+import { portrait, worn } from './herd-wear.js?v=68';
 import { now } from './cloud.js?v=22';
-import * as SFX from './herd-sfx.js?v=67';
-import * as FX from './herd-fx.js?v=67';
-import * as FOOT from './herd-walk.js?v=67';
-import * as SKY from './herd-sky.js?v=67';
-import * as GUIDE from './herd-guide.js?v=67';
+import * as SFX from './herd-sfx.js?v=68';
+import * as FX from './herd-fx.js?v=68';
+import * as FOOT from './herd-walk.js?v=68';
+import * as SKY from './herd-sky.js?v=68';
+import * as GUIDE from './herd-guide.js?v=68';
+import * as FORT from './herd-fort.js?v=68';
 import { play, unlock } from './sound.js?v=21';
 const $ = i => document.getElementById(i), pic = f => `art/herd/${f}.webp?v=12`, m = w => Math.ceil(w / R.METRE).toLocaleString();
 let view = null, wish = 0, whom = '', toss = '', inn = null, pal = null, asked = false, here = null, team = {}, open = '', slot = 0, was = '', hooks = {}, toastT = 0;
@@ -198,6 +199,9 @@ const potPic = (n, k = st.p.wear?.pot) => pic((k || 'pot') + n);
 let spread = null; try { spread = localStorage.getItem('herdPots') === '1' ? true : null; } catch (e) {}
 function potted(v) { spread = v; try { localStorage.setItem('herdPots', v ? '1' : '0'); } catch (e) {} potBox(); }
 const potBox = () => { const v = spread ?? st.p.pulled < 4; $('app').classList.toggle('potted', v); $('pots').setAttribute('aria-expanded', v); };
+/** 走到據點旁邊：出現據點按鈕 */
+let fortSpot = null; export function fort(q) { fortSpot = q; const b = $('fort'); b.hidden = !q; if (q && b.textContent !== q.t) b.textContent = q.t; }
+export function openFort(i) { FORT.show(i); sheet('fort'); $('sheet').scrollTop = 0; }
 /** 花盆與按鈕：內容有變才重畫 */
 export function hud(force) {
   clock(); tasked(); footed(); const p = st.p, t = now(), more = R.morePot(p), pots = p.pots.map(q => q ? { b: q.b, r: R.ripe(q, t), g: R.grown(q, t) / q.need, left: m(q.need - R.grown(q, t)) } : null), key = JSON.stringify([pots.map(q => q && [q.b, q.r, q.left]), R.bagOf(p), R.bagCells(p), R.sheepOf(p), p.blooms, more, R.bagMax(p), R.cardCount(p), p.wear?.pot]);
@@ -220,7 +224,7 @@ const sackGain = v => `籃子有 ${R.SACK[v - 1][1]} 格${v === R.MIX_LV ? `，$
 const haulGain = v => [newLoad(v).length ? `會搬${newLoad(v).map(k => R.CARGO[k].n).join('、')}` : '', R.HAUL[v - 1][1] > R.HAUL[v - 2][1] ? `同時派 ${R.HAUL[v - 1][1]} 隊` : '', (R.HAUL[v - 1][2] || 0) > (R.HAUL[v - 2][2] || 0) ? `搬運時間少 ${R.HAUL[v - 1][2] * 100}%` : ''].filter(Boolean).join('，');
 const card = (k, n, foot, off) => `<img src="${pic(k)}" alt="" class="${off ? 'off' : ''}"><b>${n}</b>${foot}`;
 /* ───── 面板的出口：叉叉固定在右上角，資訊頁下面固定一顆返回；從哪一頁點進來就回到哪一頁 ───── */
-const PAGE = { folk: '同事名單', who: '人物資訊', farm: '羊群', dex: '圖鑑', breed: '這種羊', cards: '收藏冊', card: '明信片', isle: '種花進度', foot: '散步模式', mail: '同事的心意', bag: '籃子', team: '搬貨隊', shop: '商城', pick: '挑毛球', nav: '導航' };
+const PAGE = { folk: '同事名單', who: '人物資訊', farm: '羊群', dex: '圖鑑', breed: '這種羊', cards: '收藏冊', card: '明信片', isle: '種花進度', foot: '散步模式', mail: '同事的心意', bag: '籃子', fort: '據點', team: '搬貨隊', shop: '商城', pick: '挑毛球', nav: '導航' };
 let trail = [], cur = null, deep = false, origin = null;
 const spot = v => ({ v, whom, breed, view }), same = (a, b) => a && b && a.v === b.v && (a.v !== 'who' || a.whom === b.whom) && (a.v !== 'breed' || a.breed === b.breed) && (a.v !== 'card' || a.view === b.view);
 /** 面板裡點進去的（deep）才記上一頁；換一個人、羊圈換分頁算同一層 */
@@ -281,6 +285,7 @@ function draw(v, e = $('sheet'), paint = faces) {
     const on = R.KINDS.filter(k => team[k]); e.innerHTML = `<h2 class="with"><img src="${pic('c-' + here.c)}" alt=""><i>派羊搬${g.n}</i></h2><button class="x" aria-label="關閉"></button>${gives(g)}${swap ? '' : `<div class="squad">${on.map(k => `<span><img src="${pic(k + 'f')}" alt="${R.BREEDS[k].n}"><b>×${team[k]}</b></span>`).join('') || '<em>還沒選羊</em>'}</div>`}<div class="load"><i><u style="width:${Math.min(100, w / g.need * 100)}%"></u></i><b>力氣 ${w}/${g.need}</b></div>${swap ? `<p>多派幾隻會更快回來。${g.el ? `${R.TYPES[g.el]}屬性的羊搬這個，力氣加倍。` : ''}至少留一隻陪你。</p><div class="grid">${R.KINDS.filter(k => n[k]).map(k => `<div ${frame(k)}>${ewe(k, `${own(k)}<small>身邊 ${n[k]} 隻<br>力氣 ${R.powerAt(k, here.c)}${g.el && R.BREEDS[k].type === g.el ? ' <i class="x2">加倍</i>' : ''}</small><span class="step"><button data-t="${k}" data-d="-1" aria-label="少派一隻${R.BREEDS[k].n}" ${team[k] ? '' : 'disabled'}>−</button><em>${team[k] || 0}</em><button data-t="${k}" data-d="1" aria-label="多派一隻${R.BREEDS[k].n}" ${(team[k] || 0) < n[k] && R.countOf(team) < l - 1 ? '' : 'disabled'}>＋</button></span>`)}</div>`).join('')}</div>` : ''}<div class="goes"><button class="own" data-swap="1">${swap ? '收起來' : '換羊'}</button><button class="act" data-go="1" ${ok ? '' : 'disabled'}>${ok ? `出發，約 ${mmss(R.tripMs(here, team, !p.sent, R.hurryOf(p)))}` : `還差 ${g.need - w} 份力氣`}</button></div>`; }
   else if (v === 'team') { const l = R.tripsOf(p), t = now(); e.innerHTML = `<h2>搬貨隊 ${l.length}/${R.teamsOf(p)}<span>今天領了 ${num(R.GOLD_DAY - R.goldLeft(p, t))}/${num(R.GOLD_DAY)} 遊戲幣</span></h2><button class="x" aria-label="關閉"></button>${skill('搬貨能力', R.HAUL, R.haulLv(p), p.sent || 0, ['派', '趟'], haulGain)}${l.filter(q => R.back(q, t)).length > 1 ? `<button class="act sweep" data-c="all">全部收貨（${l.filter(q => R.back(q, t)).length} 隊）</button>` : ''}${l.map(q => { const g = R.CARGO[q.c], ok = R.back(q, t); return `<div class="trip"><img src="${pic('c-' + q.c)}" alt=""><div><b>${g.n}</b><small>${R.countOf(q.t)} 隻羊・送 ${g.get}</small></div>${ok ? `<button data-c="${q.id}">收貨</button>` : `<span><em data-left="${q.id}">${mmss(q.at + q.ms - t)}</em><i><u style="width:${Math.min(100, (t - q.at) / q.ms * 100)}%"></u></i></span>`}</div>`; }).join('')}<p>${l.length ? '關掉遊戲，羊也會繼續搬。' : '路上看到紅包、年糕這些貨物，走過去就能派羊搬。'}${p.cake ? `<br>年糕 ${p.cake} 份，點長到一半的花盆可以餵。` : ''}</p><h3>會搬的貨物</h3><div class="grid">${Object.entries(R.CARGO).sort((a, b) => (a[1].lv || 1) - (b[1].lv || 1)).map(([k, g]) => { const ok = (g.lv || 1) <= R.haulLv(p); return `<div>${card('c-' + k, g.n, `<small>${ok ? `${g.need} 份力氣${g.el ? type(g.el) : ''}` : `Lv.${g.lv} 解鎖`}<br>送 ${g.get}</small>`, !ok)}</div>`; }).join('')}</div>`; }
   else if (v === 'task') e.innerHTML = taskSheet();
+  else if (v === 'fort') { e.innerHTML = FORT.html(); paint(e); }
   else if (v === 'shop') e.innerHTML = shopSheet();
   else if (v === 'nav') e.innerHTML = navSheet();
   else if (v === 'pick') e.innerHTML = pickSheet();
@@ -468,6 +473,8 @@ document.addEventListener('touchstart', e => { const t = e.touches[0]; press = [
 document.addEventListener('click', e => { tapped = e.target.closest?.('button') || null; }, true);
 export function start(h) {
   hooks = h; hud(true);
+  FORT.setup({ near: h.fortNear, say, nay, again: top => { if (open !== 'fort') return; sheet('fort'); if (top) $('sheet').scrollTop = 0; }, done: () => { hooks.flock?.(); hud(true); if (open === 'fort') { sheet('fort'); $('sheet').scrollTop = 0; } } });
+  $('fort').onclick = () => { if (!fortSpot) return; play('tap'); openFort(fortSpot.i); };
   $('dock').onclick = e => { const b = e.target.closest('button.pot'); if (!b) return; const i = Number(b.dataset.i), q = st.p.pots[i]; play('tap'); if (!q) { slot = i; sheet('plant'); } else if (R.ripe(q, now())) pull(i); else if (st.p.cake > 0) { slot = i; sheet('pot'); } else nay(`${R.BREEDS[q.b].n}還要走 ${m(q.need - R.grown(q, now()))} 公尺`); };
   $('todo').onclick = $('task').onclick = () => { play('tap'); sheet(open === 'task' ? '' : 'task'); $('sheet').scrollTop = 0; };
   $('shop').onclick = () => { play('tap'); if (open === 'shop' || open === 'pick') return sheet(''); purse(); sheet('shop'); $('sheet').scrollTop = 0; };
@@ -484,6 +491,7 @@ export function start(h) {
   $('sheet').addEventListener('click', () => { deep = true; }, true);
   $('sheet').addEventListener('change', e => { const q = e.target.dataset.sift; if (!q) return; sift[q] = e.target.value; e.target.blur(); play('tap'); sheet('farm'); $('sheet').scrollTop = 0; });
   $('sheet').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.className === 'x') return sheet(''); if (b.dataset.exit) return goBack();
+    if (b.dataset.fort) return FORT.click(b);
     if (b.dataset.swap) { swap = !swap; play('tap'); sheet('send'); $('sheet').scrollTop = 0; return; }
     if (b.dataset.buy) return pay(b); if (b.dataset.nav) return navDo(b); if (b.dataset.roam) return roamSet(b); if (b.dataset.wear) { const g = b.dataset.wear, s = R.GOODS[g].slot, y = $('sheet').scrollTop, r = act({ k: 'wear', s, g: st.p.wear?.[s] === g ? '' : g }); play('tap'); if (r.error) nay(r.error); hud(true); sheet('shop'); $('sheet').scrollTop = y; if (!r.error && st.p.wear?.[s] === g) { SFX.cue('grab'); FX.pop($('sheet').querySelector(`[data-wear="${g}"]`)?.parentNode.querySelector('img'), 'spark'); } return; }
     if (b.dataset.foot) return footDo(b);
@@ -512,6 +520,7 @@ export function rules(ready, then) {
     [ring(['f8', 'f1', 'f11']), '花開 7 天', `花種下後開 ${R.BLOOM_LIFE / 24} 天，時間到就謝了，空出來的地可以再種。有人走過澆水，那一小塊地就重新算 ${R.BLOOM_LIFE / 24} 天。剩不到 ${R.WILT / 24} 天的花會變枯黃，走過去就能救回來。謝掉的花不會扣你的花數，也不會扣全公司的總數。`],
     [ring(['d-sign', 'd-lamb']), '公園花田', `每座公園都是一塊花田。在公園裡種花、走過花叢都算花力，大家一起算，進度到 ${R.FIELD.steps.map(q => q.at * 100 + '%').join('、')} 各有一份禮物，出過 ${R.FIELD.help} 點花力的人走進公園就能收。種滿會盛開 ${R.FIELD.ms / 864e5} 天，送${R.FIELD.steps[2].get}，謝了再種下一輪。每天最多收 ${R.FIELD.day} 份。`],
     [ring(['b-plum', 'b-snow', 'b-orange']), '景點大花', `每個景點旁邊都有一株大花。大家帶羊在景點旁邊走，兩旁每開一格花就加 1 點花力，開滿的地方再走也算，一般景點 ${num(R.GRAND.need)} 點、小巨蛋這類大景點 ${num(R.GRAND.big)} 點就會開。大花開一天，走到的人都能收一顆毛球，出過 ${R.GRAND.help} 點花力的人多拿年糕 ${R.GRAND.cake} 份。每天最多收 ${R.GRAND.day} 朵，什麼顏色的大花送同一家的羊，大景點有機會開出稀有的毛球。`],
+    [ring(['l-101', 'l-night', 'l-temple']), '佔據點', `28 個景點可以佔領：大、中、小三級，走到旁邊就能派羊守著，或挑戰同事。一路一隻對一隻，看能力和五行相剋（木剋土、土剋水、水剋火、火剋金、金剋木），贏過半數就拿下。每人最多守 3 處，一天挑戰 5 次，剛拿下的有 12 小時保護，守滿 3 天羊自己回家，羊不會少。守到隔天有獎勵；守著的人可以寫話給同事看，大據點的話在大地圖上就看得到。`],
     [ring(['cloud0']), '開放新區', `外圈有霧。全公司種的花加起來夠多，霧就散開一圈，最先要 ${R.AREAS[1].at.toLocaleString()} 朵，一共 ${R.AREAS.length} 區。每開一區，大家都能領年糕 ${R.AREA_GIFT} 份。點左上角的花可以看進度和開著的大花。`],
     [`<img class="snap wide" src="${pic('train')}" alt="">`, '搭捷運', `走到捷運站旁邊，按「搭捷運」選一站，就會直接到那裡，免費，想搭幾次都可以。還有霧的站要等新區開放。搭車不算走路，小羊不會長大。點小地圖的「捷運」可以找最近的站。`],
     [`<img class="snap wide" src="art/herd/i-nav.webp?v=1" alt="">`, '導航一日券', `一張 ${num(R.PASS.price)} 遊戲幣，在設定裡的導航購買，用到當天晚上 12:00，到期就停，不會自動再扣；還沒到期可以再加一天，每個禮拜最多買 ${R.PASS.week} 張，週一重新計算。點小地圖選景點加入路線，一次最多 ${R.NAVS} 站，按開始後人物沿著地上的指引線自己走，到了停一下再往下一站。左下角可以暫停、繼續、停止；想自己走就直接拖畫面，放開後會接回路線。關掉遊戲人物也會繼續走，最多 ${R.DRIFT / R.HOUR} 小時，照樣種花、撿毛球、拿明信片、派羊搬貨，籃子滿了就不撿。在導航頁可以選只撿傳說毛球、只拿沒拿過的明信片、只搬哪幾類貨物。`],

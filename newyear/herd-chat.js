@@ -1,7 +1,7 @@
 // 走春牧羊的訊息：最上面的走馬燈、公共頻道、私人訊息。內容由 herd-save.js 跟雲端同步時順便帶回來，開著視窗時才問得比較勤。
-import { chat, st, wire } from './herd-save.js?v=67';
-import * as R from './herd-rules.js?v=67';
-import { place } from './herd-map.js?v=67';
+import { chat, st, wire } from './herd-save.js?v=68';
+import * as R from './herd-rules.js?v=68';
+import { place } from './herd-map.js?v=68';
 import { faceImg, paint } from './who.js?v=22';
 import { now } from './cloud.js?v=22';
 import { play } from './sound.js?v=21';
@@ -20,6 +20,7 @@ export function tell(q) {
   if (q.k === 'dex') return `${n}收集到第 ${q.v} 種羊！`;
   if (q.k === 'area') return R.AREAS[q.v] ? `新區開放：${R.AREAS[q.v].n}！` : '';
   if (q.k === 'grand') { const o = place(q.v, 0); return o ? `${o.n}的大花開了！` : ''; }
+  if (q.k === 'hold' || q.k === 'take') { const o = place(Number(q.v), 0); return o ? `${n}${q.k === 'take' ? '打贏了' : '佔領了'}${o.n}的據點！` : ''; }
   if (q.k === 'field') return R.fieldOk(q.v) ? `${R.fieldInfo(q.v).n}的花田盛開了！` : '';
   return '';
 }

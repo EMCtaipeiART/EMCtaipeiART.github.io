@@ -1,12 +1,12 @@
 // 走春牧羊的進度與花。先在手機上照規則做給玩家看，再把這段時間走的路、做的事、種的花一起送到雲端；雲端回來的才算數。
 // 沒登入就只存在這台裝置，仍看得到大家種的花。
-import * as R from './herd-rules.js?v=67';
+import * as R from './herd-rules.js?v=68';
 import { call, token, now } from './cloud.js?v=22';
 const KEY = 'newyearHerd', copy = o => JSON.parse(JSON.stringify(o)), blank = () => ({ walk: 0, away: 0, real: 0, trek: 0, path: [], acts: [], sown: {}, wet: {}, grand: {}, field: {}, n: 0 });
 export const st = { p: null, online: !!token(), msg: '', gold: null, went: null };   // gold：手上的遊戲幣
 let base = null, pend = blank(), fly = null, busy = false, turn = 0, due = 0, me = null, wait = 0;
 export const folk = new Map();    // 同事 → { x, y, at, f }
-let folkAt = 0; export const isle = { n: 0, area: 0, known: false, grand: {}, news: [], field: {}, ripe: [] };   // 全公司種了幾朵花、霧散到第幾區
+let folkAt = 0; export const isle = { n: 0, area: 0, known: false, grand: {}, news: [], field: {}, ripe: [], war: {} };   // 全公司種了幾朵花、霧散到第幾區、據點誰在守
 /** 公共頻道、私人訊息、動態：每次跟雲端說話都順便帶回新內容。多問 2 秒以前的，同一則用時間加名字認 */
 export const wire = { talk: [], feed: [], box: {}, at: 0, first: true, fresh: [] };
 const since = () => ({ since: Math.max(0, wire.at - 2000) });
@@ -16,7 +16,7 @@ function wired(w) {
 }
 /** talk 讀新訊息（to 是私人訊息的對象，會記成看過了）、say 說一句話 */
 export async function chat(op, body) { const j = await call('herd', op, { ...since(), ...body }); if (j.wire) wired(j.wire); return j; }
-const meet = j => { if (j.wire) wired(j.wire); if (j.balance !== undefined) st.gold = j.balance; if (j.grand) { if (isle.fresh) for (const i in j.grand) if (j.grand[i][2] && !(isle.grand[i]?.[0] === j.grand[i][0] && isle.grand[i][2]) && now() - j.grand[i][2] < 600000) isle.news.push(Number(i)); isle.grand = j.grand; } if (j.field) { if (isle.fresh) for (const i in j.field) if (j.field[i][2] && !(isle.field[i]?.[0] === j.field[i][0] && isle.field[i][2]) && now() - j.field[i][2] < 600000) isle.ripe.push(Number(i)); isle.field = j.field; } isle.fresh ||= !!j.grand; if (j.isle) { isle.n = j.isle.n; isle.area = R.areaOf(isle.n); isle.known = true; } if (!j.folk) return; folkAt = now(); folk.clear(); for (const n in j.folk) folk.set(n, j.folk[n]); };
+const meet = j => { if (j.me) st.me = j.me; if (j.war) isle.war = j.war; if (j.paid) st.msg = `守點獎勵：${j.paid.map(q => (q.b ? `${R.BREEDS[q.b].n}的毛球` : '年糕 1 份')).join('、')}`; if (j.wire) wired(j.wire); if (j.balance !== undefined) st.gold = j.balance; if (j.grand) { if (isle.fresh) for (const i in j.grand) if (j.grand[i][2] && !(isle.grand[i]?.[0] === j.grand[i][0] && isle.grand[i][2]) && now() - j.grand[i][2] < 600000) isle.news.push(Number(i)); isle.grand = j.grand; } if (j.field) { if (isle.fresh) for (const i in j.field) if (j.field[i][2] && !(isle.field[i]?.[0] === j.field[i][0] && isle.field[i][2]) && now() - j.field[i][2] < 600000) isle.ripe.push(Number(i)); isle.field = j.field; } isle.fresh ||= !!j.grand; if (j.isle) { isle.n = j.isle.n; isle.area = R.areaOf(isle.n); isle.known = true; } if (!j.folk) return; folkAt = now(); folk.clear(); for (const n in j.folk) folk.set(n, j.folk[n]); };
 export const lands = new Map();   // 區碼 → { c: {格: 花}, at: 讀取時間, ok: 可以種了 }
 const local = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } };
 let mine = {}, when = {};        // 沒登入的人自己種的花、每塊地最後照顧的時間
@@ -69,17 +69,19 @@ export async function sync(last) {
   if (!st.online) { const p = base; R.today(p, now()); p.seq++; R.stride(p, fly.walk + fly.away); R.stroll(p, fly.real, now()); for (const a of fly.acts) R.act(p, a, now()); p.blooms += fly.n; soak(p, fly.wet); p.at = now(); p.x = Math.round(me.x); p.y = Math.round(me.y); for (const k in fly.sown) { const l = mine[k] ||= {}; for (const i in fly.sown[k]) { l[i] = lands.get(k)?.c[i] || fly.sown[k][i]; R.refresh(land(k), i, now(), true); } } for (const k in fly.wet) for (const i in fly.wet[k]) if (mine[k]?.[i]) R.refresh(land(k), i, now()); fly = null; try { localStorage.setItem(KEY, JSON.stringify({ p, land: mine, when })); } catch (e) {} return; }
   // 切到背景時會不等上一次就再送一次：只認最後送的那次，而且那一包還沒算過才處理，不然會把後面新做的事一起清掉
   busy = true; const no = ++turn, f = fly, j = await call('herd', 'sync', { ...since(), seq: base.seq + 1, walk: Math.round(f.walk), away: Math.round(f.away), ...(f.trek ? { trek: Math.round(f.trek), path: f.path } : {}), real: Math.round(f.real * 10) / 10, x: Math.round(me.x), y: Math.round(me.y), acts: f.acts, sown: f.sown, wet: Object.fromEntries(Object.entries(f.wet).map(([k, w]) => [k, Object.keys(w).filter(i => w[i]).map(Number)]).filter(w => w[1].length)), grand: f.grand, field: f.field }, last); if (no === turn) busy = false; if (fly !== f) return; meet(j);
-  if (j.you) { base = j.you; fly = null; if (f.path.length && base.went?.q === base.seq) { st.went = base.went; for (const l of lands.values()) l.at = 0; } wait = 0; if (!j.ok) { pend = blank(); st.moved = [base.x, base.y]; } st.msg = j.error || (j.gold && !j.gold.awarded ? '今天小遊戲的遊戲幣領滿了，這次沒有入帳' : ''); rebuild(); }
+  if (j.you) { base = j.you; fly = null; if (f.path.length && base.went?.q === base.seq) { st.went = base.went; for (const l of lands.values()) l.at = 0; } wait = 0; if (!j.ok) { pend = blank(); st.moved = [base.x, base.y]; } st.msg = j.error || (j.gold && !j.gold.awarded ? '今天小遊戲的遊戲幣領滿了，這次沒有入帳' : j.paid ? st.msg : ''); rebuild(); }
   else { st.msg = j.reason === 'TOKEN_EXPIRED' ? '登入過期了，重新登入才會繼續存檔' : wait ? '' : '連不上雲端，等一下會再存'; wait = Math.min(60000, (wait || 4000) * 2); due = now() + wait; }
 }
 /** 打招呼、寄明信片：先把自己的進度送上去，再請雲端處理兩邊 */
+/** 據點：佔領、挑戰、寫話、撤回，結果由雲端決定 */
+export const warAct = a => (st.online ? ask('war', { a }) : Promise.resolve({ error: '登入後才能佔點' }));
 export const greet = to => ask('greet', { to }), post = (to, c, w) => ask('post', { to, c, w });
 /** 商城：連不上時留著這次的編號，再按一次不會扣兩次 */
 const bills = {}; export async function shop(item, b = '') { const k = item + b, id = bills[k] ||= Math.random().toString(36).slice(2, 12).padEnd(10, '0') + Date.now().toString(36), j = await ask('buy', { item, b, id }); if (j.you) delete bills[k]; return j; }
 export const purse = () => st.online && call('herd', 'shop').then(j => { if (j.balance !== undefined) st.gold = j.balance; }).catch(() => {});
 async function ask(op, body) {
   for (let n = 0; busy && n < 30; n++) await new Promise(r => setTimeout(r, 200)); if (busy) return { error: '連不上雲端，等一下再試' };
-  await sync(); if (fly) return { error: '連不上雲端，等一下再試' }; busy = true; const no = ++turn, j = await call('herd', op, body); if (no === turn) busy = false; if (j.balance !== undefined) st.gold = j.balance; if (j.you && j.you.seq >= base.seq) { base = j.you; rebuild(); } return j;
+  await sync(); if (fly) return { error: '連不上雲端，等一下再試' }; busy = true; const no = ++turn, j = await call('herd', op, body); if (no === turn) busy = false; if (j.balance !== undefined) st.gold = j.balance; if (j.war) isle.war = j.war; if (j.you && j.you.seq >= base.seq) { base = j.you; rebuild(); } return j;
 }
 /** 搭捷運：先把走過的路存好，再換位置。成功就把人放到新的站（st.moved） */
 export async function ride(to) {
