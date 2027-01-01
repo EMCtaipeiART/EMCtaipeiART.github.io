@@ -3,7 +3,7 @@ import { CHARS, setGone, isGone, roster, liveOwned, settleMain, compensateGone, 
   goldForScore, expForScore, levelMult, pull, applyPull, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_BONUS, ticketsLeft, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng,
   STAGES, DIFFS, ATTACKS, monsterFor, stageOpen, stageCleared, stageReward, winStage, nextStage, diffOf, CLASSIC,
   CHAPTERS, CHAPTERS_OPEN, STAGE_OPEN, STAGE_TOTAL, chapterOf, TRAITS, PALS, BOND, BOND_MAX, bondLv, bondGain, bondText, palNeed, palOf, DUO_TEXT } from './logic.js?v=6';
-import { Game } from './game.js?v=30';
+import { Game } from './game.js?v=31';
 import { bit } from './acts.js?v=5';
 import { monsterUrl, monstersReady, tinted } from './monsters.js?v=8';
 import { ready, newcomers, facesFor, faceUrl, personUrl, heroImage } from './chars.js?v=10';

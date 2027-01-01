@@ -3,7 +3,7 @@ import { GAME_SECONDS, MIN_LINK, FEVER_NEED, FEVER_SECONDS, COMBO_GAP, BUBBLE_R,
   skillVal, gaugeOf, isGhost, rng, linkDamage, SKILL_DAMAGE, ATTACKS, traitMult, nearBonus } from './logic.js?v=6';
 import { ACTS, bit, glow, drawMark, drawBloom, frost } from './acts.js?v=5';
 import * as MON from './mon.js?v=4';
-import { Pal } from './pal.js?v=3';
+import { Pal } from './pal.js?v=4';
 import { warm, drawHit, HIT_FRAMES } from './fx.js?v=1';
 
 export const W = 400;
@@ -205,8 +205,17 @@ export class Game {
 
   // ---------- 消除與分數 ----------
   bases(list) { return list.map(h => isGhost(h.t) || !h.t ? 100 : baseScore(this.levels[h.t] || 1) * (h.big ? 5 : 1)); }
+  /** 連擊還沒斷 */
+  comboAlive() { return this.clock - this.lastClear <= COMBO_GAP; }
+  /** 技能、泡泡、寵物：連擊數不加，但倒數補滿（已經斷掉的不會救回來） */
+  keepCombo() { if (this.comboAlive()) this.lastClear = this.clock; }
+  /** 連擊倒數要不要停：放招演出中；手指正在拉連線（2 顆以上，一次最多停 3 秒，免得按著不放一直保住） */
+  holdCombo(dt) {
+    const drag = this.chain.length >= 2; this.dragT = drag ? (this.dragT || 0) + dt : 0;
+    if ((this.act || this.clock < this.until.cutin || (drag && this.dragT <= 3)) && this.clock - dt - this.lastClear <= COMBO_GAP) this.lastClear += dt;
+  }
   bumpCombo() {
-    this.combo = this.clock - this.lastClear <= COMBO_GAP || this.clock < this.until.combo ? this.combo + 1 : 0;
+    this.combo = this.comboAlive() || this.clock < this.until.combo ? this.combo + 1 : 0;
     this.lastClear = this.clock; this.maxCombo = Math.max(this.maxCombo, this.combo);
   }
   mult() { return this.scoreMult * (this.clock < this.until.boost ? this.boostMult : 1); }
@@ -248,7 +257,7 @@ export class Game {
   /** 技能、泡泡消掉一批（不看連線長度，固定 1.2 倍） */
   clearSet(list, label = '', dmgMult = 1, src = 'skill', o = {}) {   // o：kind 碎片造型、step 依序爆開的間隔、taken 招式途中已經收走的
     list = [...new Set(list)].filter(h => (o.taken || !h.die) && h.kind === 'head');
-    if (!list.length) return 0;
+    if (!list.length) return 0; this.keepCombo();
     this.cleanse(list); this.popAt = list.map(h => ({ x: h.x, y: h.y }));
     const pts = Math.round(clearScore(this.bases(list), 3, this.combo, this.fever > 0, this.mult()) * 1.2);
     this.score += pts; this.addFever(list.length); this.pal?.add(list.length); this.cleared += list.length;
@@ -373,7 +382,7 @@ export class Game {
   }
   popBubble(h) {
     this.bubbles = (this.bubbles || 0) + 1;
-    if (h.die) return;
+    if (h.die) return; this.keepCombo();
     const r = BUBBLE_R[h.size] || 70;
     this.kill(h);
     this.spark(h.x, h.y, r * 2.5, h.size === 'star' ? '#ffd23f' : '#ffffff', { fps: 36 }); this.lamp(h.x, h.y, r * 1.5, h.size === 'star' ? '#ffd23f' : '#8fd8ff', .5);
@@ -408,7 +417,7 @@ export class Game {
     if (!force && !this.skillReady()) return false;
     this.gauge = 0; this.skills++; this.chain = [];
     const c = byId[this.main], v = skillVal(this.main, this.skillLv);
-    this.until.cutin = this.clock + 1.05; this.until.freeze = Math.max(this.until.freeze, this.clock + 1.05); this.lastClear += .25;   // 開場特效演完再放招，連擊不會因為開場變長而斷
+    this.until.cutin = this.clock + 1.05; this.until.freeze = Math.max(this.until.freeze, this.clock + 1.05);   // 開場特效演完再放招；連擊倒數在 holdCombo 停住
     this.onCutin?.(this.main, duo ? '合體技！' : c.skill.name, duo);
     this.sound?.('skill');
     this.later(.9, () => this.fire(c.skill.kind, v));
@@ -485,7 +494,7 @@ export class Game {
     return false;
   }
   step(dt) {
-    this.clock += dt;
+    this.clock += dt; this.holdCombo(dt);
     const c = this.clock;
     if (this.todo?.length) { const due = this.todo.filter(o => c >= o.t); if (due.length) { this.todo = this.todo.filter(o => c < o.t); due.forEach(o => o.fn()); } }
     if (this.act) { this.until.freeze = Math.max(this.until.freeze, c + .1); this.act.step(dt); }

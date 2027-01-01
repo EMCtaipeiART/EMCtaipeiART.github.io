@@ -37,7 +37,7 @@ export class Pal {
     G.later(1.3, go);
   }
   go(duo = false) {
-    const G = this.G; this.g = 0; this.uses++; G.lastClear += .3;
+    const G = this.G; this.g = 0; this.uses++; G.keepCombo();
     const dir = G.mon.x < W / 2 ? 1 : -1;
     this.run = { t: 0, did: new Set(), duo, dir, x: dir > 0 ? -90 : W + 90, y: G.H * .6, pose: 'a', s: 1, sx: 1, sy: 1, a: 1, rot: 0, z: 0, plan: null };
     G.onCard?.(`${PALS[this.id].act}！`, 'mate'); G.sound?.(['meow', 'stretch', 'bark', 'cloud'][this.no - 1]);
