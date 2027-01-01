@@ -2,11 +2,11 @@
 import { CHARS, setGone, isGone, roster, liveOwned, settleMain, compensateGone, greetNew,  GROUPS, ITEMS, byId, GACHA_PRICE, STARTER_PULLS, DUP_REFUND, SKILL_MAX, LEVEL_MAX, skillText, gaugeOf, expNeed, addExp,
   goldForScore, expForScore, levelMult, pull, applyPull, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_BONUS, ticketsLeft, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng,
   STAGES, DIFFS, ATTACKS, monsterFor, stageOpen, stageCleared, stageReward, winStage, nextStage, diffOf, CLASSIC,
-  CHAPTERS, CHAPTERS_OPEN, STAGE_OPEN, STAGE_TOTAL, chapterOf, TRAITS, PALS, BOND, BOND_MAX, bondLv, bondGain, bondText, palNeed, palOf, DUO_TEXT } from './logic.js?v=9';
-import { Game } from './game.js?v=34';
-import { bit } from './acts.js?v=8';
-import { monsterUrl, monstersReady, tinted } from './monsters.js?v=11';
-import { ready, newcomers, facesFor, faceUrl, personUrl, heroImage } from './chars.js?v=13';
+  CHAPTERS, CHAPTERS_OPEN, STAGE_OPEN, STAGE_TOTAL, chapterOf, TRAITS, PALS, BOND, BOND_MAX, bondLv, bondGain, bondText, palNeed, palOf, DUO_TEXT } from './logic.js?v=10';
+import { Game } from './game.js?v=35';
+import { bit } from './acts.js?v=9';
+import { monsterUrl, monstersReady, tinted } from './monsters.js?v=12';
+import { ready, newcomers, facesFor, faceUrl, personUrl, heroImage } from './chars.js?v=14';
 import { play, setAudio, unlock, music, pauseMusic } from './audio.js?v=9';
 
 const $ = id => document.getElementById(id);
@@ -436,7 +436,7 @@ function paintStage() {
       <div class="si-tags"><span>血量 <b>${fmt(m.maxHp)}</b></span><span>每 ${m.gap.toFixed(1)} 秒出招</span><span class="weak${weakHit ? ' hit' : ''}">弱點 ${m.weak}型${weakHit ? '・剋制 +30%' : ''}</span><span class="trait">${TRAITS[m.trait].name}</span></div>
       <p class="si-trait"><b>${TRAITS[m.trait].name}</b>${TRAITS[m.trait].text}${m.boss === 'big' ? '・半血進入第二階段（無敵 2 秒、出招變快、會連招）' : m.canRage ? `・半血暴怒，出招變快${m.acts.length > 1 ? '、會連招' : ''}` : ''}</p>
       <ul class="si-atks">${m.acts.map(a => `<li><b>${ATTACKS[a.kind].name}</b>${ATTACKS[a.kind].text(a.n)}</li>`).join('')}${m.twin ? '<li><b>連招</b>兩招接著出</li>' : ''}${m.rageActs.map(a => `<li class="rage"><b>第二階段・${ATTACKS[a.kind].name}</b>${ATTACKS[a.kind].text(a.n)}</li>`).join('')}</ul>
-      <p class="si-trait"><b>打斷出招</b>頭上出現驚嘆號時，戳泡泡、放技能、一次連 ${m.brk[0]} 顆，或在牠身邊連 ${m.brk[1]} 顆，就能打斷並讓牠暈一下</p>
+      <p class="si-trait"><b>打斷出招</b>頭上出現驚嘆號時，戳泡泡、放技能、一次連 ${m.brk[0]} 顆，或在牠身邊連 ${m.brk[1]} 顆，就能打斷並讓牠暈一下${m.armor > 1 ? '。暴怒後有護甲，要打中兩下才會斷（放技能一下就斷）' : ''}</p>
       <small class="si-reward">${done ? '已通過・再打可刷分數' : `首次通過 <i class="coin-ico"></i>${fmt(stageReward(m.id, m.diff))}`}・分數 ×${m.scoreMult}</small></div>`;
   $('stageGo').disabled = !open;
   $('stageGo').textContent = open ? `挑戰 ${m.name}！` : '還沒解鎖';

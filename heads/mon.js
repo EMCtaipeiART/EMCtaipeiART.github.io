@@ -2,8 +2,8 @@
 // 每隻怪有自己的「進場 ENTER」「走法 MOVE」「招式 CAST」；數值在 logic.js 的 ATTACKS／BASE。
 // 出招流程：集氣滿 → 預告 tell 秒（頭上驚嘆號、盤面畫出會被打到的地方）→ 放招。
 // 預告期間被炸彈、技能、7 顆以上的連線、或在牠身邊連 4 顆以上打到，就「打斷」並暈 1.6 秒。
-import { ATTACKS } from './logic.js?v=9';
-import { glow } from './acts.js?v=8';
+import { ATTACKS } from './logic.js?v=10';
+import { glow } from './acts.js?v=9';
 
 const W = 400, TAU = Math.PI * 2;
 export const ENTER_SEC = 2;           // 進場演出秒數（點一下可跳過）
@@ -144,7 +144,7 @@ export function stepCast(G, dt) {
   m.t += dt; if (m.t >= m.gap && c >= m.rushT) begin(G);
 }
 function begin(G, twin = false) {
-  const m = G.mon, a = m.acts[m.next++ % m.acts.length], K = CAST[a.kind], k = { ...a, p: 0, T: K.tell * (m.rage ? .8 : 1), twin };
+  const m = G.mon, a = m.acts[m.next++ % m.acts.length], K = CAST[a.kind], k = { ...a, p: 0, T: K.tell * (m.tell || 1) * (m.rage ? .8 : 1), twin, arm: m.rage ? m.armor || 1 : 1 };
   K.aim?.(G, k); m.cast = k; m.sx = m.sy = 1; m.z = 0;
   G.onCard?.(`${twin ? '連招・' : ''}${ATTACKS[a.kind].name}！`, 'warn'); G.sound?.('tell'); G.onMonster?.('tell', a);
   if ((m.casts = (m.casts || 0) + 1) <= 3) G.text(m.x, m.y + m.r + 20, '快打斷牠！', 1.05, '#ffe066');
@@ -153,7 +153,13 @@ function begin(G, twin = false) {
 export function onStrike(G, ctx, near) {
   const m = G.mon, c = G.clock;
   if (m.need && c < m.shield && (ctx.src === 'skill' || (ctx.src === 'link' && ctx.n >= m.need))) { m.shield = 0; m.need = 0; G.ring(m.x, m.y, 200, '#ffd23f'); G.text(m.x, m.y - m.r - 20, '破盾！', 1.3, '#ffe066'); G.sound?.('break'); G.shake = Math.max(G.shake, 9); fly(G, 'shield', m.x, m.y, m.x, m.y, m.r * 2.8, .4, { grow: 1.6 }); }
-  if (m.cast && (ctx.src === 'bomb' || ctx.src === 'skill' || (ctx.src === 'link' && (ctx.n >= (m.brk?.[0] || 7) || (near && ctx.n >= (m.brk?.[1] || 4)))))) breakCast(G, 1.6, '打斷！');
+  if (m.cast && (ctx.src === 'bomb' || ctx.src === 'skill' || (ctx.src === 'link' && (ctx.n >= (m.brk?.[0] || 7) || (near && ctx.n >= (m.brk?.[1] || 4)))))) crack(G, ctx);
+}
+/** 打中出招中的怪：地獄暴怒後有護甲，要打兩下才斷（技能一下就斷） */
+function crack(G, ctx) {
+  const m = G.mon, k = m.cast; k.arm = ctx.src === 'skill' ? 0 : (k.arm || 1) - 1;
+  if (k.arm > 0) { G.text(m.x, m.y - m.r - 24, '再一下！', 1.35, '#ffe066'); G.sound?.('lock'); G.ring(m.x, m.y, 130, '#ffe066'); return; }
+  breakCast(G, m.stunSec || 1.6, '打斷！');
 }
 /** 打斷正在出的招並暈眩（寵物「坂本龍喵」拍一下也走這裡） */
 export function breakCast(G, sec, word) {

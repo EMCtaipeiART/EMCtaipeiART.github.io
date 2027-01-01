@@ -1,6 +1,6 @@
 // 頭頭是道：每關的怪物圖。優先用 heads/monsters/<id>.webp（Higgsfield 生成的絨毛玩偶怪），
 // 沒有圖就用這裡的程式畫：胖圓身體、粗黑外框、縫線、刺繡眼睛，每隻有自己的配件。
-import { STAGES } from './logic.js?v=9';
+import { STAGES } from './logic.js?v=10';
 
 const SIZE = 256, urls = {};
 const OUT = '#2a1a2e';

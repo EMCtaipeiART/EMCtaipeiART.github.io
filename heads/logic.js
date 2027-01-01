@@ -340,10 +340,11 @@ export function rng(seed) {
 // 傷害：連 n 顆 → n ×（1 + 0.15 ×（n − 3）），連越長越痛；Fever ×1.5；主角技能型別剛好是怪物弱點 ×1.3。
 // 技能、泡泡消掉的每顆算 1.5。怪物每隔一段時間放自己的招（會先預告、可以打斷），難度決定血量、出招間隔與力道。
 // 2027-01-01 三種難度拉開：hp＝血量倍率（關卡 1 → 10，之後固定）、acts＝幾招、twin＝一律連招、rage＝每隻怪半血都暴怒、brk＝打斷要連幾顆［一般, 在牠身邊］
+// 地獄（2027-01-01 二次加重）：wall＝［關卡, 血量］折線，不看第幾章的基礎血量，專門給等級高、帶寵物的玩家；tell 預告變短、stun 打斷後暈幾秒、armor 暴怒後要幾下才打斷
 export const DIFFS = [
   { id: 'easy', name: '簡單', hp: [.9, .7], gap: 1.35, power: .65, score: 1, reward: 300, run: [4, 6], acts: 1, brk: [7, 4], note: '怪物只會一招、血量少，同款頭掉得多' },
   { id: 'normal', name: '普通', hp: [1.7, 2.2], gap: 1, power: 1, score: 1.25, reward: 600, run: [3, 5], brk: [7, 4], note: '兩招輪流出、血量加厚，要會打斷和放技能' },
-  { id: 'hell', name: '地獄', hp: [3.6, 4.6], gap: .72, power: 1.5, score: 1.6, reward: 1200, run: [2, 5], twin: true, rage: true, brk: [9, 6], note: '兩招連著出、半血暴怒，而且更難打斷' },
+  { id: 'hell', name: '地獄', hp: [0, 0], wall: [[1, 4200], [10, 4800], [50, 5000]], gap: .72, power: 1.5, score: 1.6, reward: 1200, run: [2, 5], twin: true, rage: true, brk: [9, 6], tell: .85, stun: .9, armor: 2, tough: { combo: 1.35, sheet: 1.3, copier: 1.15 }, note: '血量超厚、兩招連著出，半血暴怒後要打兩下才斷招' },
 ];
 // 招式（2027-01-01 全部重做，參考 Tsum Tsum 的魔王關）：每隻怪有自己的招，出招前會預告，可以打斷。做法在 mon.js 的 CAST。
 const by = (lo, mid, hi) => p => p < .9 ? lo : p < 1.3 ? mid : hi;
@@ -463,9 +464,11 @@ export const diffIndex = id => Math.max(0, DIFFS.findIndex(d => d.id === id));
 export function monsterFor(stageId, diffId) {
   const s = stageOf(stageId), d = diffOf(diffId);
   const k = d.hp[0] + (d.hp[1] - d.hp[0]) * (Math.min(10, s.id) - 1) / 9;
+  // 地獄的血牆：折線內插 × 這隻怪的係數（中魔王 1.1、大魔王 1.15、招式特別傷的怪少一點）
+  const wall = d.wall && d.wall.slice(1).reduce((v, [x, y], i) => s.id > d.wall[i][0] ? d.wall[i][1] + (y - d.wall[i][1]) * Math.min(1, (s.id - d.wall[i][0]) / (x - d.wall[i][0])) : v, d.wall[0][1]) * (s.boss === 'big' ? 1.15 : s.boss === 'mid' ? 1.1 : 1) * (s.ease || 1) * (d.tough?.[s.trait] || 1) * (d.tough?.[s.mon] || 1);
   const atks = d.acts === 1 ? [s.easy || s.atks[0]] : s.atks;   // 簡單只出一招
-  return { ...s, diff: d.id, diffName: d.name, maxHp: Math.round(s.hp * k), gap: +(s.gap * d.gap).toFixed(2), power: d.power, scoreMult: d.score,
-    atks, twin: d.acts === 1 ? false : Boolean(d.twin || s.twin), canRage: Boolean(s.boss || d.rage), brk: d.brk,
+  return { ...s, diff: d.id, diffName: d.name, maxHp: Math.round(wall || s.hp * k), gap: +(s.gap * d.gap).toFixed(2), power: d.power, scoreMult: d.score,
+    atks, twin: d.acts === 1 ? false : Boolean(d.twin || s.twin), canRage: Boolean(s.boss || d.rage), brk: d.brk, tell: d.tell || 1, stunSec: d.stun || 1.6, armor: d.armor || 1,
     acts: atks.map(k => ({ kind: k, n: ATTACKS[k].amt(d.power, s.lvl) })),
     rageActs: (s.rage || []).map(k => ({ kind: k, n: ATTACKS[k].amt(d.power, s.lvl) })),
     // 怪物在盤面裡走動的速度、火龍俯衝的速度
