@@ -1,7 +1,7 @@
 // 頭頭是道：寵物夥伴（一次帶一隻，闖關模式）。消頭集「默契條」，集滿點按鈕就跑進盤面幫忙，演出 1.5～2 秒。
 // 名單、文字、親密度在 logic.js 的 PALS／BOND；動作圖 fx/pals.webp（tools/pack-pals.py，4 欄：跑A、跑B、出招、開心）。
-import { PALS, palNeed, byId } from './logic.js?v=5';
-import { breakCast } from './mon.js?v=2';
+import { PALS, palNeed, byId } from './logic.js?v=6';
+import { breakCast } from './mon.js?v=3';
 
 const W = 400, CW = 264, CH = 196, POSE = { a: 0, b: 1, act: 2, joy: 3 };
 const cl = v => Math.max(0, Math.min(1, v)), lerp = (a, b, p) => a + (b - a) * cl(p), out = p => 1 - (1 - cl(p)) ** 3;
@@ -62,10 +62,10 @@ export class Pal {
   paw(r) {
     const G = this.G, m = G.mon, two = this.lv >= 3, end = two ? 1.25 : .85;
     const slap = k => () => {
-      breakCast(G, k ? 4.5 : 3, k ? '再補一掌！' : '啪！'); G.hitstop = .1; G.sound?.('stamp'); G.sound?.('boom');
+      breakCast(G, k ? 3.5 : 3, k ? '再補一掌！' : '啪！'); G.hitstop = .1; G.sound?.('stamp'); G.sound?.('boom');
       G.spark(m.x, m.y, m.r * 5.4, '#ffb3c6', { fps: 30 }); G.lamp(m.x, m.y, 260, '#ffd0dc', .5); m.hitT = G.clock; G.shake = 14;
-      m.face = r.dir; G.hurt(10 * (k + 1), m.x, m.y, false, { src: 'pal' });
-      if (k) G.clearSet(G.near(m, 7), '', 1, 'pal', { step: .02 });
+      m.face = r.dir; G.hurt(k ? 3 : two ? 10 : 15, m.x, m.y, false, { src: 'pal' });
+      if (k) G.clearSet(G.near(m, 5), '', .3, 'pal', { step: .02 });
     };
     return (t, at) => {
       const tx = m.x - r.dir * (m.r + 42);
@@ -82,7 +82,7 @@ export class Pal {
     const y1 = best(), y2 = two ? best() : 0, end = two ? 1.5 : .95;
     const wipe = y => () => {
       const list = G.live().filter(h => Math.abs(h.y - y) < 35); for (const h of list) if (h.kind === 'junk') G.kill(h); else { h.seal = 0; h.tb = h.gl = h.cp = 0; }
-      list.sort((a, b) => (a.x - b.x) * r.dir); G.clearSet(list, '', .2, 'pal', { step: .03 }); G.shake = Math.max(G.shake, 7); G.sound?.('whoosh');
+      list.sort((a, b) => (a.x - b.x) * r.dir); G.clearSet(list, '', .6, 'pal', { step: .03 }); G.shake = Math.max(G.shake, 7); G.sound?.('whoosh');
     };
     return (t, at) => {
       const k = two && t > .98 ? 1 : 0, y = k ? y2 : y1, s = t - k * .55;
@@ -103,8 +103,8 @@ export class Pal {
       for (const o of list) if (!o.bit && !o.die && (r.x - o.x) * r.dir > -30) { o.bit = true; n++; o.seal = 0; o.tb = o.gl = o.cp = 0; o.pop = 1; if (o.kind === 'junk') G.kill(o); G.spark(o.x, o.y, 90, '#ffd9a0', { fps: 60 }); G.sound?.('pick', n); }
       at(.5, () => { G.hz = G.hz.filter(z => z.k !== 'ink'); G.until.dark = Math.min(G.until.dark, G.clock + .3); });
       at(D - .02, () => {
-        if (n) { G.text(r.x, r.y - 90, `救出 ${n} 顆！`, 1.4, '#ffe0a8'); G.clearSet(list.filter(o => o.kind === 'head' && !o.die), '', 1.2, 'pal', { step: .03 }); }
-        const b = G.add('', r.x, r.y - 50); G.toBubble(b, this.lv >= 3 ? 'star' : 'big'); b.pop = 1; b.vy = -300; G.sound?.('bubble');
+        if (n) { G.text(r.x, r.y - 90, `救出 ${n} 顆！`, 1.4, '#ffe0a8'); G.clearSet(list.filter(o => o.kind === 'head' && !o.die), '', this.lv < 3 ? 1.6 : 1, 'pal', { step: .03 }); }
+        if (this.lv < 3) G.hurt(8, r.x, r.y - 60, false, { src: 'pal' }); const b = G.add('', r.x, r.y - 50); G.toBubble(b, this.lv >= 3 ? 'star' : 'big'); b.pop = 1; b.vy = -300; G.sound?.('bubble');
       });
       return t < D;
     };
