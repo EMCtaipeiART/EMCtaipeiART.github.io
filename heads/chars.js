@@ -1,7 +1,7 @@
 // 大頭圖：優先用 heads/plush/<id>.webp（2026-12-31 第二版：ChatGPT 依每人特徵＋招式重畫的立體玩偶大頭，透明底、已裁到外框）。
 // 沒有玩偶圖的（新同事）退回舊做法：雲端圖集或 pixel-plaza/sprites-hd 裁頭、烘成圓形大頭。遊戲每幀只貼圖。
-import './people.js?v=10';
-import { CHARS, GHOST, byId, addPeople } from './logic.js?v=10';
+import './people.js?v=11';
+import { CHARS, GHOST, byId, addPeople } from './logic.js?v=11';
 
 const CHAR_API = 'https://emc-ai-stage-classifier.machi-chen.workers.dev/api/public/characters';
 const CACHE = 'plazaCloudChars';   // 和元宇宙、翻身記共用的人物清單快取

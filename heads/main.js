@@ -2,11 +2,11 @@
 import { CHARS, setGone, isGone, roster, liveOwned, settleMain, compensateGone, greetNew,  GROUPS, ITEMS, byId, GACHA_PRICE, STARTER_PULLS, DUP_REFUND, SKILL_MAX, LEVEL_MAX, skillText, gaugeOf, expNeed, addExp,
   goldForScore, expForScore, levelMult, pull, applyPull, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_BONUS, ticketsLeft, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng,
   STAGES, DIFFS, ATTACKS, monsterFor, stageOpen, stageCleared, stageReward, winStage, nextStage, diffOf, CLASSIC,
-  CHAPTERS, CHAPTERS_OPEN, STAGE_OPEN, STAGE_TOTAL, chapterOf, TRAITS, PALS, BOND, BOND_MAX, bondLv, bondGain, bondText, palNeed, palOf, DUO_TEXT } from './logic.js?v=10';
-import { Game } from './game.js?v=35';
-import { bit } from './acts.js?v=9';
-import { monsterUrl, monstersReady, tinted } from './monsters.js?v=12';
-import { ready, newcomers, facesFor, faceUrl, personUrl, heroImage } from './chars.js?v=14';
+  CHAPTERS, CHAPTERS_OPEN, STAGE_OPEN, STAGE_TOTAL, chapterOf, TRAITS, PALS, BOND, BOND_MAX, bondLv, bondGain, bondText, palNeed, palOf, DUO_TEXT } from './logic.js?v=11';
+import { Game } from './game.js?v=36';
+import { bit } from './acts.js?v=10';
+import { monsterUrl, monstersReady, tinted } from './monsters.js?v=13';
+import { ready, newcomers, facesFor, faceUrl, personUrl, heroImage } from './chars.js?v=15';
 import { play, setAudio, unlock, music, pauseMusic } from './audio.js?v=9';
 
 const $ = id => document.getElementById(id);

@@ -1,7 +1,7 @@
 // 頭頭是道：24 位角色的專屬招式（2026-12-31 第二版）。每招一個類別，放招期間由它接管手指、時間與舞台畫面。
 // 介面：init() 開始、tick(dt) 每步、down/move/up(p) 手指、under(g) 畫在大頭下面、draw(g) 畫在大頭上面、lit(h) 哪些頭要亮著。
 // this.auto＝沒有人操作（結算時的最後一招、機器人平衡測試），招式要自己用普通水準玩完。計時與怪物在放招期間都停住。
-import { FEVER_NEED } from './logic.js?v=10';
+import { FEVER_NEED } from './logic.js?v=11';
 
 const TAU = Math.PI * 2, W = 400;
 const C = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;

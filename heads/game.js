@@ -1,9 +1,9 @@
 // 頭頭是道：一局的盤面、物理、連線、技能與畫面。規則數值在 logic.js。
 import { GAME_SECONDS, MIN_LINK, FEVER_NEED, FEVER_SECONDS, COMBO_GAP, BUBBLE_R, byId, baseScore, clearScore, bubbleFor,
-  skillVal, gaugeOf, isGhost, rng, linkDamage, SKILL_DAMAGE, ATTACKS, traitMult, nearBonus } from './logic.js?v=10';
-import { ACTS, bit, glow, drawMark, drawBloom, frost } from './acts.js?v=9';
-import * as MON from './mon.js?v=8';
-import { Pal } from './pal.js?v=8';
+  skillVal, gaugeOf, isGhost, rng, linkDamage, SKILL_DAMAGE, ATTACKS, traitMult, nearBonus } from './logic.js?v=11';
+import { ACTS, bit, glow, drawMark, drawBloom, frost } from './acts.js?v=10';
+import * as MON from './mon.js?v=9';
+import { Pal } from './pal.js?v=9';
 import { warm, drawHit, HIT_FRAMES } from './fx.js?v=1';
 
 export const W = 400;

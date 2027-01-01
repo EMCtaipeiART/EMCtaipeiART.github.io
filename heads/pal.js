@@ -1,7 +1,7 @@
 // 頭頭是道：寵物夥伴（一次帶一隻，闖關模式）。消頭集「默契條」，集滿點按鈕就跑進盤面幫忙，演出 1.5～2 秒。
 // 名單、文字、親密度在 logic.js 的 PALS／BOND；動作圖 fx/pals.webp（tools/pack-pals.py，4 欄：跑A、跑B、出招、開心）。
-import { PALS, palNeed, byId } from './logic.js?v=10';
-import { breakCast } from './mon.js?v=8';
+import { PALS, palNeed, byId } from './logic.js?v=11';
+import { breakCast } from './mon.js?v=9';
 
 const W = 400, CW = 264, CH = 196, POSE = { a: 0, b: 1, act: 2, joy: 3 };
 const cl = v => Math.max(0, Math.min(1, v)), lerp = (a, b, p) => a + (b - a) * cl(p), out = p => 1 - (1 - cl(p)) ** 3;

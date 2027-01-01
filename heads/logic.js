@@ -344,7 +344,7 @@ export function rng(seed) {
 export const DIFFS = [
   { id: 'easy', name: '簡單', hp: [.9, .7], gap: 1.35, power: .65, score: 1, reward: 300, run: [4, 6], acts: 1, brk: [7, 4], note: '怪物只會一招、血量少，同款頭掉得多' },
   { id: 'normal', name: '普通', hp: [1.7, 2.2], gap: 1, power: 1, score: 1.25, reward: 600, run: [3, 5], brk: [7, 4], note: '兩招輪流出、血量加厚，要會打斷和放技能' },
-  { id: 'hell', name: '地獄', hp: [0, 0], wall: [[1, 4200], [10, 4800], [50, 5000]], gap: .72, power: 1.5, score: 1.6, reward: 1200, run: [2, 5], twin: true, rage: true, brk: [9, 6], tell: .85, stun: .9, armor: 2, tough: { combo: 1.35, sheet: 1.3, copier: 1.15 }, note: '血量超厚、兩招連著出，半血暴怒後要打兩下才斷招' },
+  { id: 'hell', name: '地獄', hp: [0, 0], wall: [[1, 2500], [10, 2900], [50, 3300], [150, 6500]], gap: .72, power: 1.5, score: 1.6, reward: 1200, run: [2, 5], twin: true, rage: true, brk: [9, 6], tell: .85, stun: .9, armor: 2, tough: { combo: 1.2, sheet: 1.15, copier: 1.05 }, note: '血量超厚、兩招連著出，半血暴怒後要打兩下才斷招' },
 ];
 // 招式（2027-01-01 全部重做，參考 Tsum Tsum 的魔王關）：每隻怪有自己的招，出招前會預告，可以打斷。做法在 mon.js 的 CAST。
 const by = (lo, mid, hi) => p => p < .9 ? lo : p < 1.3 ? mid : hi;
