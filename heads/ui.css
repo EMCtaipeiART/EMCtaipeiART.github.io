@@ -373,3 +373,17 @@
 #app .news-sheet .news-list img { flex:none; width:52px; height:52px; object-fit:contain; }
 #app .news-sheet .news-list div { min-width:0; display:flex; flex-direction:column; gap:3px; }
 #app .news-sheet .fat { flex:none; }
+/* 寵物集滿：按鈕變大變亮黃、兩圈光圈往外擴、大隻的先跳出來再縮回按鈕（只動 transform／opacity） */
+.pal-btn .halo { position:absolute; inset:-3px; border-radius:50%; border:4px solid #ffc21f; opacity:0; pointer-events:none; }
+.pal-btn.ready { transform:scale(1.14); transform-origin:60% 85%; background-image:url(ui/k-round.webp?v=5); z-index:5; }
+.pal-btn.ready::before { content:''; position:absolute; inset:5px; border-radius:50%; background:#ffd84a; }
+.pal-btn.ready .track { stroke:#fff; } .pal-btn.ready .fill { stroke:#ff9d00; }
+.pal-btn.ready .halo { animation:pal-halo 1.5s ease-out infinite; } .pal-btn.ready .halo.b { animation-delay:.75s; }
+@keyframes pal-halo { 0% { opacity:.95; transform:scale(.95); } 100% { opacity:0; transform:scale(1.65); } }
+.pal-btn.ready.duo .halo { border-color:#ff7a59; } .pal-btn.ready.duo { animation:pal-duo2 .6s ease-in-out infinite alternate; } @keyframes pal-duo2 { from { transform:scale(1.1); } to { transform:scale(1.2); } }
+.pal-btn.ready:active { animation:none; transform:scale(1.1); }
+.pal-pop { position:absolute; z-index:7; right:58px; bottom:16px; width:132px; height:132px; object-fit:contain; pointer-events:none; opacity:0; transform-origin:60% 100%; }
+.pal-pop.on { animation:pal-pop 1.5s cubic-bezier(.3,.9,.4,1) both; }
+@keyframes pal-pop { 0% { opacity:0; transform:translateY(30px) scale(.3); } 16% { opacity:1; transform:translateY(-66px) scale(1.08,1.12); } 30% { transform:translateY(-30px) scale(1.06,.92); } 44% { transform:translateY(-54px) scale(1); } 58% { transform:translateY(-32px) scale(1.04,.95); } 74% { opacity:1; transform:translateY(-34px) scale(1); } 100% { opacity:0; transform:translateY(4px) scale(.36); } }
+#app .pal-call { border-color:#ff9d00; font-size:16px; padding:9px 15px; bottom:calc(100% + 22px); }
+@media (prefers-reduced-motion:reduce) { .pal-btn.ready .halo,.pal-pop.on,.pal-btn.ready.duo { animation:none; } }

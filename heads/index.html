@@ -18,7 +18,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Huninn&display=swap" media="print" onload="this.media='all'">
 <link rel="preload" as="image" href="logo.webp?v=1">
 <link rel="stylesheet" href="style.css?v=28">
-<link rel="stylesheet" href="ui.css?v=14">
+<link rel="stylesheet" href="ui.css?v=15">
 </head>
 <body>
 <div id="app">
@@ -92,8 +92,8 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
         <div class="status" id="statusTip"></div>
       </div>
       <div class="tools"><button class="pal-btn" id="palB" type="button" aria-label="叫夥伴來幫忙" hidden>
-        <svg viewBox="0 0 100 100" class="ring"><circle cx="50" cy="50" r="44" class="track"/><circle cx="50" cy="50" r="44" class="fill" id="palRing"/></svg><img id="palFace" alt=""><span class="pal-tag" id="palTag">出動！</span></button>
-        <div class="pal-call" id="palCall">夥伴來了，點牠幫忙！</div><button class="yb round big" id="shuffleB" type="button" aria-label="洗牌"><svg viewBox="0 0 24 24"><path d="M4 7h3c4 0 6 10 10 10h3M4 17h3c1.6 0 2.8-1.6 3.8-3.4M13.2 10.4C14.2 8.6 15.4 7 17 7h3M17 4l3 3-3 3M17 14l3 3-3 3"/></svg><small>洗牌</small></button></div>
+        <i class="halo"></i><i class="halo b"></i><svg viewBox="0 0 100 100" class="ring"><circle cx="50" cy="50" r="44" class="track"/><circle cx="50" cy="50" r="44" class="fill" id="palRing"/></svg><img id="palFace" alt=""><span class="pal-tag" id="palTag">出動！</span></button>
+        <img class="pal-pop" id="palPop" alt=""><div class="pal-call" id="palCall"></div><button class="yb round big" id="shuffleB" type="button" aria-label="洗牌"><svg viewBox="0 0 24 24"><path d="M4 7h3c4 0 6 10 10 10h3M4 17h3c1.6 0 2.8-1.6 3.8-3.4M13.2 10.4C14.2 8.6 15.4 7 17 7h3M17 4l3 3-3 3M17 14l3 3-3 3"/></svg><small>洗牌</small></button></div>
     </div>
     <div class="cutin" id="cutin" hidden><i class="cb-pat"></i><i class="cb-band"></i><i class="cb-line"></i><div class="cb-bits" id="cutBits"></div><canvas id="cutBack" width="320" height="320"></canvas><img id="cutFace" alt=""><img id="cutPal" alt="" hidden><canvas id="cutFront" width="320" height="320"></canvas><b id="cutName"></b></div>
   </section>
@@ -255,7 +255,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
 <script src="../assets/game-gold.js?v=1"></script>
 <script src="net.js?v=1"></script>
 <script src="../assets/player-gate.js?v=3"></script>
-<script type="module" src="main.js?v=54"></script>
+<script type="module" src="main.js?v=55"></script>
 <script src="../assets/play-log.js?v=1" data-game="heads"></script>
 </body>
 </html>

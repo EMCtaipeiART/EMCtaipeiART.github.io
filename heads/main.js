@@ -626,7 +626,9 @@ function hud(s) {
   $('skillB').classList.toggle('ready', s.ready);
   if (s.pal) {
     const b = $('palB'), q = s.pal; setStyle('palRing', 'strokeDashoffset', (276.5 * (1 - Math.min(1, q.p))).toFixed(1));
-    if (q.ready && !b.classList.contains('ready') && !palToldAt) { palToldAt = 1; $('palCall').classList.add('on'); play('magic'); setTimeout(() => $('palCall').classList.remove('on'), 2600); }
+    if (q.ready && !b.classList.contains('ready')) palReadyFx(q.duo); else if (q.duo && q.ready && !b.classList.contains('duo')) palReadyFx(true);
+    if (q.ready && performance.now() - palToldAt > 7000) palNudge(q.duo);   // 沒按就每 7 秒再提醒一次
+    if (!q.ready) $('palCall').classList.remove('on');
     b.classList.toggle('ready', q.ready); b.classList.toggle('duo', q.duo); b.classList.toggle('out', q.out); setText('palTag', q.duo ? '合體！' : '出動！');
   }
   const tip = $('aimTip');
@@ -703,6 +705,9 @@ function cutin(id, name, pal = '') {
   clearTimeout(cutin.t); cutin.t = setTimeout(() => { c.hidden = true; }, c.classList.contains('vfx') ? 1250 : 1000);
 }
 $('skillB').addEventListener('click', () => { if (game?.useSkill()) { play('skill'); $('skillCall').classList.remove('on'); } });
+/** 寵物集滿：大隻的從按鈕跳出來、光圈擴散，每次集滿都提醒（以前一局只提醒第一次，所以不明顯） */
+function palReadyFx(duo) { const p = $('palPop'); p.src = $('palFace').src; p.classList.remove('on'); $('palB').classList.remove('pop'); void p.offsetWidth; p.classList.add('on'); $('palB').classList.add('pop'); navigator.vibrate?.(30); play(duo ? 'skill' : 'magic'); palToldAt = performance.now(); clearTimeout(palNudge.w); palNudge.w = setTimeout(() => { if ($('palB').classList.contains('ready')) palNudge($('palB').classList.contains('duo')); }, 1250); }
+function palNudge(duo) { palToldAt = performance.now(); const c = $('palCall'); c.textContent = duo ? '合體技好了，點我！' : '我準備好了，點我！'; c.classList.add('on'); clearTimeout(palNudge.t); palNudge.t = setTimeout(() => c.classList.remove('on'), 2600); }
 $('palB').addEventListener('click', () => { const r = game?.usePal(); if (r) { $('palCall').classList.remove('on'); navigator.vibrate?.([20, 30, 40]); if (r === 'duo') play('fever'); } });
 $('shuffleB').addEventListener('click', () => { if (game?.shuffle()) play('magic'); });
 addEventListener('keydown', e => {
