@@ -2,11 +2,11 @@
 import { CHARS, setGone, isGone, roster, liveOwned, settleMain, compensateGone, GROUPS, ITEMS, byId, GACHA_PRICE, STARTER_PULLS, DUP_REFUND, SKILL_MAX, LEVEL_MAX, skillText, gaugeOf, expNeed, addExp,
   goldForScore, expForScore, levelMult, pull, applyPull, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_BONUS, ticketsLeft, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng,
   STAGES, DIFFS, ATTACKS, monsterFor, stageOpen, stageCleared, stageReward, winStage, nextStage, diffOf, CLASSIC,
-  CHAPTERS, CHAPTERS_OPEN, STAGE_OPEN, STAGE_TOTAL, chapterOf, TRAITS } from './logic.js?v=4';
-import { Game } from './game.js?v=27';
-import { bit } from './acts.js?v=3';
-import { monsterUrl, monstersReady, tinted } from './monsters.js?v=6';
-import { ready, newcomers, facesFor, faceUrl, heroImage } from './chars.js?v=7';
+  CHAPTERS, CHAPTERS_OPEN, STAGE_OPEN, STAGE_TOTAL, chapterOf, TRAITS, PALS, BOND, BOND_MAX, bondLv, bondGain, bondText, palNeed, palOf, DUO_TEXT } from './logic.js?v=5';
+import { Game } from './game.js?v=28';
+import { bit } from './acts.js?v=4';
+import { monsterUrl, monstersReady, tinted } from './monsters.js?v=7';
+import { ready, newcomers, facesFor, faceUrl, personUrl, heroImage } from './chars.js?v=9';
 import { play, setAudio, unlock, music, pauseMusic } from './audio.js?v=8';
 
 const $ = id => document.getElementById(id);
@@ -54,15 +54,15 @@ if (me) try {
 if (save.week !== weekKey()) { save.week = weekKey(); save.weekBest = 0; save.sweekBest = 0; }
 let cloudT = 0;
 // at＝主角／音效最後一次「真的被改」的時間（2026-12-22 修：以前每次存檔都更新，打開舊裝置就會用舊主角蓋掉別台的選擇）
-let prefWas = save.main + '|' + save.sound;
-function persist() { const pref = save.main + '|' + save.sound; if (pref !== prefWas) { prefWas = pref; save.at = Date.now(); } try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} clearTimeout(cloudT); cloudT = setTimeout(cloudSync, 1500); }
+let prefWas = save.main + '|' + save.sound + '|' + save.pal;
+function persist() { const pref = save.main + '|' + save.sound + '|' + save.pal; if (pref !== prefWas) { prefWas = pref; save.at = Date.now(); } try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} clearTimeout(cloudT); cloudT = setTimeout(cloudSync, 1500); }
 // ---- 雲端存檔（登入的人）：角色收藏、等級、技能、免費轉蛋次數、最高分；伺服器只增不減，換裝置或清掉瀏覽器資料也找得回來 ----
 /** 套用離職名單：從收藏、轉蛋、盤面下架，收集過的人補轉蛋券。正在玩時先不動，局末存檔同步時再套 */
 function applyLeft(left) {
   if (!Array.isArray(left) || game) return;
   try { localStorage.setItem('headsLeft', JSON.stringify(left)); } catch (e) {}
   setGone(left); settleMain(save, me);
-  const got = compensateGone(save); prefWas = save.main + '|' + save.sound;
+  const got = compensateGone(save); prefWas = save.main + '|' + save.sound + '|' + save.pal;
   if (got.length) { persist(); toast(`${got.map(g => g.id).join('、')}已下架，補你 ${got.reduce((a, g) => a + g.n, 0)} 張轉蛋券`); }
   paintHome();
 }
@@ -77,7 +77,7 @@ async function cloudSync() {
     const j = await r.json();
     if (j.ok && j.save) {
       const before = JSON.stringify(cloudPart(save)), coins = save.coins, gold = save.gold;
-      save = mergeSave(save, j.save, me); save.coins = coins; if (gold) save.gold = gold; prefWas = save.main + '|' + save.sound;
+      save = mergeSave(save, j.save, me); save.coins = coins; if (gold) save.gold = gold; prefWas = save.main + '|' + save.sound + '|' + save.pal;
       if (JSON.stringify(cloudPart(save)) !== before) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} if (!game) paintHome?.(); }
       applyLeft(j.left);
     }
@@ -167,7 +167,7 @@ function paintRank() {
   if (me) list = list.map(r => r.name === me && wk > r.score ? { ...r, score: wk, main: save.main } : r);
   list.sort((a, b) => b.score - a.score);
   if (!list.length) { setRankList(`<li class="rank-empty">${ranks || local ? '本週還沒有人上榜<br>玩一局搶第一！' : '讀取排名中…'}</li>`); return; }
-  setRankList(list.slice(0, 30).map((r, i) => `<li class="${r.name === me ? 'me' : ''}" data-who="${esc(r.name)}" role="button" tabindex="0" style="animation-delay:${i * 40}ms"><span class="no">${i + 1}</span><img src="${faceUrl(byId[r.name] ? r.name : '透明人')}" alt=""><span class="nm"><b>${esc(r.name)}</b>${byId[r.main] ? `<small class="rk-main"><img src="${faceUrl(r.main)}" alt="">${esc(r.main)}</small>` : ''}</span><span class="sc">${fmt(r.score)}</span></li>`).join(''));
+  setRankList(list.slice(0, 30).map((r, i) => `<li class="${r.name === me ? 'me' : ''}" data-who="${esc(r.name)}" role="button" tabindex="0" style="animation-delay:${i * 40}ms"><span class="no">${i + 1}</span><img src="${personUrl(r.name)}" alt=""><span class="nm"><b>${esc(r.name)}</b>${byId[r.main] ? `<small class="rk-main"><img src="${faceUrl(r.main)}" alt="">${esc(r.main)}</small>` : ''}</span><span class="sc">${fmt(r.score)}</span></li>`).join(''));
 }
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 // ---- 設定（音效／音樂音量與開關，存在這台裝置 localStorage headsAudio）----
@@ -206,6 +206,8 @@ function paintBox(pick) {
   $('cSkillText').textContent = skillText(sel, sk);
   $('cGauge').textContent = `${c.skill.type}型・消 ${gaugeOf(sel, sk)} 顆可放一次`;
   $('cHint').textContent = !o ? '還沒轉到這位，去轉蛋看看' : o.skill < SKILL_MAX ? `再轉到 ${SKILL_MAX - o.skill} 次可練滿技能` : '技能已練滿！';
+  const P = PALS[sel]; $('cPal').hidden = !P;
+  if (P) { const n = save.bond[sel] || 0, lv = bondLv(n); $('cPal').innerHTML = `<b>闖關夥伴・${P.role}</b>${hearts(lv)}<small>${bondLeft(n)}</small><p>${P.text[0]}<br><span class="${lv >= 2 ? '' : 'lock'}">2 級：合體技，和主角技能一起放</span><br><span class="${lv >= 3 ? '' : 'lock'}">3 級：${P.text[1]}</span></p>`; }
   $('cMain').disabled = !o || sel === save.main; $('cMain').textContent = sel === save.main ? '目前的主角' : o ? '設為主角' : '還沒收集到';
   $('boxGrid').innerHTML = `<div class="box-row">${roster().map(c => {
     const o = save.owned[c.id];
@@ -251,7 +253,7 @@ function paintProfile(who, p, loading) {
   if (!cur.weekRank && sorted.includes(who)) { cur.weekRank = sorted.indexOf(who) + 1; cur.weekPlayers = cur.weekPlayers || sorted.length; }
   cur.weekScore = Math.max(cur.weekScore || 0, rk?.score || 0); p.main = p.main || rk?.main || '';
   const main = byId[p.main] && !isGone(p.main) ? p.main : '';
-  $('pfFace').src = faceUrl(byId[who] ? who : '透明人');
+  $('pfFace').src = personUrl(who);
   $('pfName').textContent = who;
   $('pfMain').innerHTML = main ? `<img src="${faceUrl(main)}" alt="">主角 ${esc(main)}${p.mainLv ? ` Lv.${p.mainLv}` : ''}` : '';
   const dash = loading ? '…' : '—', n = v => v ? fmt(v) : dash;
@@ -467,8 +469,28 @@ function paintItems() {
     const on = save.items.includes(it.id), cant = !on && (save.items.length >= 3 || save.coins < it.price + cost());
     return `<button class="item${on ? ' on' : ''}" data-id="${it.id}" type="button"${cant ? ' disabled' : ''}><img class="ico" src="./ui/it-${it.id}.webp?v=1" alt="" width="58" height="58"><span><b>${it.name}</b><small>${it.desc}</small></span><span class="price"><i class="coin-ico"></i>${fmt(it.price)}</span></button>`;
   }).join('');
+  paintPals(st);
   $('goB').textContent = cost() ? `出發！（${fmt(cost())}）` : '出發！';
 }
+// ---- 夥伴：闖關模式一次帶一隻寵物（規則在 logic.js 的 PALS，戰鬥在 pal.js）----
+const hearts = lv => `<span class="hearts" aria-label="親密度 ${lv} 級">${Array.from({ length: BOND_MAX }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</span>`;
+const bondLeft = n => { const lv = bondLv(n); return lv >= BOND_MAX ? '最高級' : `再 ${BOND[lv] - (n || 0)} 點升級`; };
+function paintPals(st) {
+  $('palBox').hidden = !st; if (!st) return;
+  const now = palOf(save);
+  $('palRow').innerHTML = Object.entries(PALS).map(([id, p]) => {
+    const own = Boolean(save.owned[id]), main = id === save.main;
+    return `<button class="pal${id === now ? ' on' : ''}${own ? '' : ' none'}" data-pal="${id}" type="button" aria-pressed="${id === now}"${main ? ' disabled' : ''}>${p.vs.includes(st.mon) ? '<em>剋這關</em>' : ''}<img src="ui/pal-${p.no}.webp?v=1" alt="" width="62" height="62"><b>${id}</b><small>${main ? '主角中' : own ? p.role : '還沒轉到'}</small></button>`;
+  }).join('');
+  if (!now) { $('palInfo').innerHTML = `<p>${Object.keys(PALS).some(id => save.owned[id]) ? '這局不帶夥伴，點一隻就會跟你去' : '轉蛋轉到寵物，就能帶去打怪'}</p>`; return; }
+  const n = save.bond[now] || 0, lv = bondLv(n), P = PALS[now];
+  $('palInfo').innerHTML = `<div>${hearts(lv)}<small>${bondLeft(n)}</small></div><p>${P.text[0]}${lv >= 3 ? `；${P.text[1]}` : ''}</p>`;
+}
+$('palRow').addEventListener('click', e => {
+  const b = e.target.closest('.pal'); if (!b || b.disabled) return; const id = b.dataset.pal;
+  if (!save.owned[id]) { toast(`${id}還沒轉到，去轉蛋看看`); play('tap'); return; }
+  save.pal = palOf(save) === id ? 'none' : id; persist(); play(save.pal === 'none' ? 'tap' : PALS[id].no < 3 ? 'meow' : 'bark'); paintItems();
+});
 const cost = () => save.items.reduce((a, id) => a + (ITEMS.find(i => i.id === id)?.price || 0), 0);
 $('itemsList').addEventListener('click', e => {
   const b = e.target.closest('.item'); if (!b || b.disabled) return;
@@ -502,14 +524,16 @@ function startGame(items, opt = {}) {
   const levels = Object.fromEntries(Object.entries(save.owned).map(([id, v]) => [id, v.lv]));
   $('skillFace').src = faceUrl(save.main);
   game?.destroy();
-  rollReset();
+  rollReset(); palToldAt = 0; $('palCall').classList.remove('on');
   const classic = (opt.mode || mode) === 'classic', stage = opt.stage || pick.stage, diff = opt.diff || pick.diff;
   let monster = classic ? null : monsterFor(stage, diff);
   if (monster && opt.coop) monster = { ...monster, maxHp: Math.round(monster.maxHp * COOP_HP) };   // 雙打：兩個人一起打，血量加厚
+  const palId = classic ? '' : palOf(save), palLv = bondLv(save.bond[palId]);
+  $('palB').hidden = !palId; $('play').classList.toggle('with-pal', Boolean(palId)); if (palId) { $('palFace').src = `ui/pal-${PALS[palId].no}.webp?v=1`; $('palB').className = 'pal-btn'; $('palB').setAttribute('aria-label', `叫${palId}來幫忙`); }
   $('monBar').hidden = classic; if (monster) paintMonster(monster);
   if (save.main) warmCut(save.main); warmUi();
   game = new Game({ canvas: $('cv'), types, main: save.main, skillLv: o.skill, levels, faces: facesFor(types), items, sound: play, monArt, heroImg: heroImage(save.main),
-    classic, monster, monImg: monster ? tinted(monsterUrl(monster), monster.hue) : null, runRange: classic ? CLASSIC_RUN : diffOf(diff).run, onHit: monHit, onMonster: monEvent,
+    classic, palId, palLv, monster, monImg: monster ? tinted(monsterUrl(monster), monster.hue) : null, runRange: classic ? CLASSIC_RUN : diffOf(diff).run, onHit: monHit, onMonster: monEvent,
     onHud: hud, onEnd: end, onCutin: cutin, onCard: card, onFever: feverFx });
   game.castArt = () => cutArt?.id === save.main && cutArt.ok ? cutArt.im : null;   // Machi 的招式在盤面上也用開場那張逐格圖
   lastReady = false; $('play').classList.remove('fever-on'); $('feverIn').hidden = true;
@@ -546,7 +570,7 @@ function monEvent(ev) {
   if (ev === 'break') navigator.vibrate?.([15, 25, 40]);
   if (ev === 'rage') { b.classList.add('rage'); navigator.vibrate?.([60, 40, 60]); }
 }
-let lastCombo = 0;
+let lastCombo = 0, palToldAt = 0;
 /** 分數與遊戲幣跑表：數字一路滾上去，跳分時跳出「+N」、分數框彈一下、金幣轉一圈 */
 const roll = { score: { el: 'scoreN', box: 'score-cap', shown: 0, to: 0 }, coin: { el: 'coinRun', box: 'runPill', shown: 0, to: 0 } };
 function rollReset() { for (const k in roll) { roll[k].shown = roll[k].to = 0; $(roll[k].el).textContent = '0'; } $('scorePops').textContent = ''; goldTo = 0; goldGen++; }
@@ -600,6 +624,11 @@ function hud(s) {
   lastReady = s.ready;
   setStyle('skillRing', 'strokeDashoffset', (276.5 * (1 - Math.min(1, s.gauge / s.need))).toFixed(1));
   $('skillB').classList.toggle('ready', s.ready);
+  if (s.pal) {
+    const b = $('palB'), q = s.pal; setStyle('palRing', 'strokeDashoffset', (276.5 * (1 - Math.min(1, q.p))).toFixed(1));
+    if (q.ready && !b.classList.contains('ready') && !palToldAt) { palToldAt = 1; $('palCall').classList.add('on'); play('magic'); setTimeout(() => $('palCall').classList.remove('on'), 2600); }
+    b.classList.toggle('ready', q.ready); b.classList.toggle('duo', q.duo); b.classList.toggle('out', q.out); setText('palTag', q.duo ? '合體！' : '出動！');
+  }
   const tip = $('aimTip');
   if (s.act) { tip.hidden = false; setText('aimTip', s.act); } else tip.hidden = true;
   const cb = $('comboN');
@@ -665,19 +694,21 @@ function playCut(id) {
     requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
-function cutin(id, name) {
+function cutin(id, name, pal = '') {
   const c = $('cutin'), [c1, c2, enter, pat, kind] = CUT[id] || ['#5fe08a', '#1c6a42', 'spin', 'rays', 'coin'];
   c.className = `cutin in-${enter} pt-${pat}`; c.style.setProperty('--c1', c1); c.style.setProperty('--c2', c2);
-  $('cutFace').src = faceUrl(id); $('cutName').textContent = name;
+  $('cutFace').src = faceUrl(id); $('cutName').textContent = name; $('cutPal').hidden = !pal; if (pal) { $('cutPal').src = `ui/pal-${PALS[pal].no}.webp?v=1`; c.classList.add('duo'); }
   const im = bit(kind)?.toDataURL(); $('cutBits').innerHTML = Array.from({ length: 10 }, (_, i) => `<i style="background-image:url(${im});--a:${i * 36 + (i % 3) * 9}deg;--d:${34 + i * 7 % 22}vmin;--s:${(.7 + i * .37 % .8).toFixed(2)}"></i>`).join('');
   c.hidden = true; void c.offsetWidth; c.hidden = false; playCut(id);
   clearTimeout(cutin.t); cutin.t = setTimeout(() => { c.hidden = true; }, c.classList.contains('vfx') ? 1250 : 1000);
 }
 $('skillB').addEventListener('click', () => { if (game?.useSkill()) { play('skill'); $('skillCall').classList.remove('on'); } });
+$('palB').addEventListener('click', () => { const r = game?.usePal(); if (r) { $('palCall').classList.remove('on'); navigator.vibrate?.([20, 30, 40]); if (r === 'duo') play('fever'); } });
 $('shuffleB').addEventListener('click', () => { if (game?.shuffle()) play('magic'); });
 addEventListener('keydown', e => {
   if ($('play').hidden || !game) return;
   if (e.code === 'Space') { e.preventDefault(); game.useSkill(); }
+  if (e.code === 'KeyE' && !game.paused) $('palB').click();
   if (e.code === 'Escape') togglePause(true);
 });
 function togglePause(p) { if (!game || game.phase === 'done') return; game.paused = p; $('pauseM').hidden = !p; pauseMusic(p); }
@@ -719,7 +750,7 @@ function end(r) {
   const best = !coop && r.score > (save[bk] || 0);
   if (!coop) { save[bk] = Math.max(save[bk] || 0, r.score); save[wkk] = Math.max(save[wkk] || 0, r.score); }   // 雙打的分數不進排行
   const sts = save.stats; sts.games++; sts.total += r.score; sts.longest = Math.max(sts.longest, r.longest); sts.skills += r.skills; sts.fevers += r.fevers;
-  paintStageResult(st, won);
+  paintStageResult(st, won); paintBond(r.pal, st);
   persist(); syncGold();
   if (online() && !coop) loadRank({ op: 'save', score: r.score, main: save.main, token: GG.token() }, st ? 'stage' : 'classic');
   lastRaw = rawScore; lastGold = gold; lastSolo = !dg && !st;
@@ -759,6 +790,13 @@ function end(r) {
   });
   setTimeout(() => { $('rExp').style.width = o.lv >= LEVEL_MAX ? '100%' : `${o.exp / expNeed(o.lv) * 100}%`; }, 300);
   if (best && !lost) play('gacha');
+}
+/** 結算：夥伴親密度 */
+function paintBond(pal, st) {
+  const el = $('rPal'); el.hidden = !(pal && st); if (el.hidden) return;
+  const was = save.bond[pal.id] || 0, a = bondLv(was), n = save.bond[pal.id] = was + bondGain(st.win, st.diff), b = bondLv(n);
+  el.innerHTML = `<img src="ui/pal-${PALS[pal.id].no}.webp?v=1" alt="" width="54" height="54"><div><b>${pal.id}<small>${pal.uses ? `支援 ${pal.uses} 次${pal.duos ? `・合體 ${pal.duos} 次` : ''}` : '這局沒有出動'}</small></b>${hearts(b)}<span>${b > a ? `親密度升級！${bondText(b)}` : `親密度 +${n - was}・${bondLeft(n)}`}</span></div>`;
+  el.classList.toggle('up', b > a);
 }
 function paintStageResult(st, won) {
   const box = $('rStage');
@@ -831,7 +869,7 @@ function paintDuo() {
   $('duoNote').textContent = cl ? '兩個人同時玩 60 秒，比原始分數（不乘等級倍數）。贏家拿走雙方這局的遊戲幣，輸家沒有，平手各拿各的。'
     : `兩個人各自連線，一起打同一隻怪（血量 ×${COOP_HP}）。打的是在等待的人選的關卡；這關你有解鎖才會記進度。`;
   const meCard = { name: me || '訪客', main: save.main, lv: save.owned[save.main]?.lv || 1 };
-  const card = (p, tag) => p ? `<div class="duo-p"><img src="${faceUrl(byId[p.name] ? p.name : '透明人')}" alt=""><b>${esc(p.name)}</b><small>${tag}・主角 ${esc(p.main || '')} Lv.${p.lv || 1}</small></div>`
+  const card = (p, tag) => p ? `<div class="duo-p"><img src="${personUrl(p.name)}" alt=""><b>${esc(p.name)}</b><small>${tag}・主角 ${esc(p.main || '')} Lv.${p.lv || 1}</small></div>`
     : `<div class="duo-p wait"><span class="duo-spin"></span><b>等待對手…</b><small>${duo ? '同事按「連線」就會開始' : ''}</small></div>`;
   $('duoPair').innerHTML = card(meCard, duo?.peer ? (duo.role === 'host' ? '房主' : '加入') : '你') + `<i class="duo-vs">${cl ? 'VS' : '&'}</i>` + card(duo?.peer, duo?.role === 'host' ? '加入' : '房主');
   const waiting = !duo || (duo.role === 'host' && !duo.peer);
@@ -888,7 +926,7 @@ function paintWait() {
   if (!online()) { $('duoWaitH').textContent = '登入設計需求系統後，才看得到等待中的同事'; $('duoWait').innerHTML = ''; return; }
   const cl = duoKind() === 'classic';
   $('duoWaitH').textContent = lobby.length ? '正在等待的同事' : '目前沒有人在等，你已經在等待名單上，同事打開就看得到你';
-  $('duoWait').innerHTML = lobby.map(e => `<li><img src="${faceUrl(byId[e.name] ? e.name : '透明人')}" alt=""><div><b>${esc(e.name)}</b><small>主角 ${esc(e.main)} Lv.${e.lv}${cl ? '' : `・第 ${e.stage} 關 ${esc(diffOf(e.diff).name)}`}</small></div><button class="fat go" data-room="${esc(e.room)}" type="button">連線</button></li>`).join('');
+  $('duoWait').innerHTML = lobby.map(e => `<li><img src="${personUrl(e.name)}" alt=""><div><b>${esc(e.name)}</b><small>主角 ${esc(e.main)} Lv.${e.lv}${cl ? '' : `・第 ${e.stage} 關 ${esc(diffOf(e.diff).name)}`}</small></div><button class="fat go" data-room="${esc(e.room)}" type="button">連線</button></li>`).join('');
 }
 $('duoWait').addEventListener('click', async e => {
   const b = e.target.closest('[data-room]'); if (!b || !NET) return;
@@ -929,7 +967,7 @@ function duoFlush() { if (duoGame?.buf > 0 && duo) { duo.link.send({ t: 'dmg', d
 function paintDuoBar() {
   const g = duoGame, bar = $('duoBar'); bar.hidden = !g || g.kind === 'chal';
   if (!g || g.kind === 'chal') return;
-  const p = g.peer || {}; $('duoFace').src = faceUrl(byId[p.name] ? p.name : '透明人'); $('duoName').textContent = p.name || '對手';
+  const p = g.peer || {}; $('duoFace').src = personUrl(p.name); $('duoName').textContent = p.name || '對手';
   $('duoInfo').textContent = g.lost ? '離線了' : g.kind === 'versus' ? fmt(g.peerScore) : `已打 ${fmt(g.peerDealt)}`;
   bar.classList.toggle('coop', g.kind === 'coop'); bar.classList.toggle('ahead', g.kind === 'versus' && g.peerScore > (game?.score || 0));
 }
@@ -1012,7 +1050,7 @@ function paintMail() {
   if (!online()) { $('mailList').innerHTML = ''; $('mailNote').textContent = '登入設計需求系統後，才能收發挑戰書'; return; }
   if (!chalBox) { $('mailList').innerHTML = ''; $('mailNote').textContent = '讀取中…'; return; }
   const ago = t => { const h = Math.floor((Date.now() - t) / 3600_000); return h < 1 ? '剛剛' : h < 24 ? `${h} 小時前` : `${Math.floor(h / 24)} 天前`; };
-  const face = n => `<img src="${faceUrl(byId[n] ? n : '透明人')}" alt="">`;
+  const face = n => `<img src="${personUrl(n)}" alt="">`;
   const rows = [
     ...chalBox.incoming.map(c => `<li class="in">${face(c.from)}<div><b>${esc(c.from)} 向${c.to ? '你' : '大家'}挑戰</b><small>經典模式・${fmt(c.score)} 分・${ago(c.at)}</small></div><button class="fat go" data-acc="${esc(c.id)}" type="button">應戰</button></li>`),
     ...chalBox.mine.map(c => `<li class="mine">${face(me)}<div><b>我的挑戰書・${fmt(c.score)} 分</b><small>${c.to ? `給 ${esc(c.to)}` : '給大家'}・${ago(c.at)}${c.replies.length ? '' : '・還沒人應戰'}</small>

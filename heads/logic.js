@@ -170,10 +170,33 @@ export function applyPull(save, res) {
 }
 
 // ---- 存檔 ----
+// ---- 寵物夥伴（2027-01-01 Machi：一次只帶一隻，戰鬥中跑來支援；只有闖關模式）----
+// 行為與畫面在 pal.js。親密度：一起打完一局 +1、過關再依難度 +1～3；5 級，越高默契條集越快，Lv2 合體技、Lv3 多一個動作。
+// text[0] 是基本支援、text[1] 是 Lv3 學會的；vs：特別剋的怪
+export const PALS = {
+  坂本龍喵: { no: 1, role: '打斷', act: '貓掌拍怪', vs: ['redo', 'boss'], text: ['跳上去一掌拍下去，一定打斷，怪物暈 3 秒', '再補一掌，多暈 1.5 秒，附近的頭一起拍掉'] },
+  咪咪喵: { no: 2, role: '清場', act: '伸懶腰', vs: ['copier', 'kpi'], text: ['伸一個超長懶腰，清掉一整排', '翻身再伸一次，多清一排'] },
+  腸汪: { no: 3, role: '救援', act: '咬開救人', vs: ['octo', 'sheet', 'dragon', 'bug'], text: ['跑過盤面，被纏住、鎖住、燒焦的頭全部咬開，再叼來一顆泡泡', '叼來的變成威力更大的星星泡泡'] },
+  北泡泡: { no: 4, role: '保護', act: '雲朵護盾', vs: ['clock', 'ghost'], text: ['用雲包住盤面 6 秒，擋下一招並讓怪物暈一下，時間停 3 秒', '雲多撐 3 秒，可以擋兩招'] },
+};
+export const BOND = [0, 4, 12, 28, 52], BOND_MAX = BOND.length;
+export const bondLv = n => BOND.filter(v => (n || 0) >= v).length;
+export const palNeed = lv => 104 - lv * 8;   // 默契條：消幾顆頭滿
+export const bondGain = (win, diff) => 1 + (win ? 1 + Math.max(0, DIFFS.findIndex(d => d.id === diff)) : 0);
+export const bondText = lv => ['', '一起過關就會變熟', '學會合體技', '學會新動作', '默契條集得更快', '開場就有半條默契'][lv];
+/** 這局帶哪一隻：要已擁有、不能是現在的主角；沒選過就帶第一隻可以帶的，選了「不帶」就是空字串 */
+export function palOf(save) {
+  const ok = Object.keys(PALS).filter(id => save.owned[id] && id !== save.main && !isGone(id));
+  return save.pal === 'none' ? '' : ok.includes(save.pal) ? save.pal : ok[0] || '';
+}
+/** 合體技加成：看主角的技能類型 */
+export const DUO_TEXT = { 消除: '再多清一大片', 時間: '再多 4 秒', 輔助: '6 秒內傷害與分數 ×1.5', 分數: 'Fever 條直接加一半', 資源: '多拿 40 遊戲幣' };
+const cleanBond = b => Object.fromEntries(Object.keys(PALS).filter(id => b?.[id]).map(id => [id, clampInt(b[id], 0, 9999)]));
+
 export function freshSave(me) {
   const save = { v: SAVE_VERSION, coins: 0, owned: {}, main: '', starter: STARTER_PULLS, best: 0, sbest: 0, week: '', weekBest: 0, sweekBest: 0,
     stats: { games: 0, total: 0, longest: 0, skills: 0, fevers: 0 }, items: [], sound: true, at: 0,
-    daily: freshDaily(''), tix: { got: 0, used: 0 }, comp: {}, stages: {} };
+    daily: freshDaily(''), tix: { got: 0, used: 0 }, comp: {}, stages: {}, pal: '', bond: {} };
   if (me && byId[me]) { save.owned[me] = { lv: 1, exp: 0, skill: 1 }; save.main = me; }
   return save;
 }
@@ -194,6 +217,7 @@ export function readSave(raw, me) {
   save.tix = { got: clampInt(raw.tix?.got, 0, 1e6), used: clampInt(raw.tix?.used, 0, 1e6) };
   save.comp = cleanComp(raw.comp, save.owned);
   save.stages = cleanStages(raw.stages);
+  save.pal = raw.pal === 'none' || PALS[raw.pal] ? raw.pal : ''; save.bond = cleanBond(raw.bond);
   return save;
 }
 /** 合併兩份存檔（同一人不同裝置／訪客存檔／雲端）：只增不減。角色取等級與技能較高的、免費轉蛋取剩較少的、
@@ -215,6 +239,8 @@ export function mergeSave(a, b, me) {
   else if (B.week && B.week > (a.week || '')) { out.week = B.week; out.weekBest = B.weekBest || 0; out.sweekBest = B.sweekBest || 0; }
   const newer = (Number(B.at) || 0) > (Number(a.at) || 0);
   if (newer && out.owned[B.main]) out.main = B.main;
+  if (newer && B.pal) out.pal = B.pal;
+  out.bond = { ...(a.bond || {}) }; for (const [k, v] of Object.entries(B.bond)) out.bond[k] = Math.max(out.bond[k] || 0, v);
   if (newer) { out.sound = B.sound; out.at = Number(B.at) || 0; }
   out.daily = mergeDaily(a.daily, B.daily);
   out.tix = { got: Math.max(a.tix?.got || 0, B.tix.got), used: Math.max(a.tix?.used || 0, B.tix.used) };
@@ -224,7 +250,7 @@ export function mergeSave(a, b, me) {
   return out;
 }
 /** 上傳雲端的部分（不含遊戲幣與道具） */
-export const cloudPart = s => ({ owned: s.owned, main: s.main, starter: s.starter, best: s.best, sbest: s.sbest, week: s.week, weekBest: s.weekBest, sweekBest: s.sweekBest, stats: s.stats, sound: s.sound, at: s.at, daily: s.daily, tix: s.tix, comp: s.comp, stages: s.stages });
+export const cloudPart = s => ({ owned: s.owned, main: s.main, starter: s.starter, best: s.best, sbest: s.sbest, week: s.week, weekBest: s.weekBest, sweekBest: s.sweekBest, stats: s.stats, sound: s.sound, at: s.at, daily: s.daily, tix: s.tix, comp: s.comp, stages: s.stages, pal: s.pal, bond: s.bond });
 const clampInt = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(Number(v)) || lo));
 
 // ---- 每日任務（台北時間每天 00:00 換）----

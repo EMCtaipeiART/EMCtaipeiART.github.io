@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { skillVal, levelMult, baseScore, STAGE_OPEN, ATTACKS, TRAITS, traitMult, nearBonus, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_POOL, ticketsLeft, mergeSave, CHARS, byId, GROUPS, SKILL_MAX, STARTER_PULLS, GACHA_PRICE, DUP_REFUND, skillText, gaugeOf, clearScore, linkMult, bubbleFor,
   STAGES, DIFFS, monsterFor, stageOpen, winStage, nextStage, linkDamage, pull, applyPull, freshSave, readSave, boardTypes, addExp, expNeed, LEVEL_MAX, goldForScore, weekKey, rng, isGhost, SAVE_VERSION,
-  setGone, roster, liveOwned, compensateGone, addPeople } from './logic.js';
+  setGone, roster, liveOwned, compensateGone, addPeople, PALS, BOND, bondLv, bondGain, palNeed, palOf, cloudPart } from './logic.js';
 
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('✓', name); };
 
@@ -157,6 +157,18 @@ t('技能 Lv10：Lv1～6 數值不變、Lv7～10 只增不減且成長變慢、�
     for (let lv = 7; lv <= 10; lv++) { assert.ok(n(lv) >= n(lv - 1), c.id + lv); assert.ok(gaugeOf(c.id, lv) <= gaugeOf(c.id, lv - 1) && gaugeOf(c.id, lv) >= 4, c.id); }
     assert.ok(skillText(c.id, 10).length > 0);
   }
+});
+t('寵物夥伴：一次一隻、主角不能兼任、親密度合併只增不減', () => {
+  const s = freshSave('Machi'); assert.equal(palOf(s), '');
+  s.owned.腸汪 = { lv: 1, exp: 0, skill: 1 }; s.owned.北泡泡 = { lv: 1, exp: 0, skill: 1 };
+  assert.equal(palOf(s), '腸汪', '沒選過就帶第一隻'); s.pal = '北泡泡'; assert.equal(palOf(s), '北泡泡');
+  s.main = '北泡泡'; assert.equal(palOf(s), '腸汪'); s.pal = 'none'; assert.equal(palOf(s), ''); s.pal = '咪咪喵'; s.main = 'Machi'; assert.equal(palOf(s), '腸汪', '沒擁有的不能帶');
+  assert.deepEqual(BOND.map(bondLv), [1, 2, 3, 4, 5]); assert.equal(bondLv(undefined), 1); assert.ok(palNeed(5) < palNeed(1));
+  assert.equal(bondGain(false, 'hell'), 1); assert.ok(bondGain(true, 'hell') > bondGain(true, 'easy'));
+  const a = readSave({ ...freshSave('Machi'), pal: '腸汪', bond: { 腸汪: 9, 亂寫: 3 }, at: 5 }, 'Machi'); assert.deepEqual(a.bond, { 腸汪: 9 });
+  const m = mergeSave(a, { ...cloudPart(a), pal: '北泡泡', bond: { 腸汪: 2, 北泡泡: 4 }, at: 9 }, 'Machi');
+  assert.deepEqual(m.bond, { 腸汪: 9, 北泡泡: 4 }); assert.equal(m.pal, '北泡泡');
+  for (const st of STAGES) assert.ok(Object.values(PALS).some(p => p.vs.includes(st.mon)), st.mon);
 });
 assert.ok(GACHA_PRICE > 0);
 console.log(`全部 ${n} 項通過`);

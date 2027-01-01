@@ -2,8 +2,8 @@
 // 每隻怪有自己的「進場 ENTER」「走法 MOVE」「招式 CAST」；數值在 logic.js 的 ATTACKS／BASE。
 // 出招流程：集氣滿 → 預告 tell 秒（頭上驚嘆號、盤面畫出會被打到的地方）→ 放招。
 // 預告期間被炸彈、技能、7 顆以上的連線、或在牠身邊連 4 顆以上打到，就「打斷」並暈 1.6 秒。
-import { ATTACKS } from './logic.js?v=4';
-import { glow } from './acts.js?v=3';
+import { ATTACKS } from './logic.js?v=5';
+import { glow } from './acts.js?v=4';
 
 const W = 400, TAU = Math.PI * 2;
 export const ENTER_SEC = 2;           // 進場演出秒數（點一下可跳過）
@@ -140,7 +140,7 @@ export function skipEnter(G) { const m = G.mon; m.skip = true; stepEnter(G, ENTE
 export function stepCast(G, dt) {
   const m = G.mon, c = G.clock;
   if (c < G.until.freeze || c < m.stun || G.act) return;
-  if (m.cast) { const k = m.cast; k.p += dt; if (k.p >= k.T) { m.cast = null; m.t = 0; m.z = 0; m.sx = m.sy = 1; CAST[k.kind].fire(G, k); G.onMonster?.('attack', k); if (m.twin && !k.twin && m.acts.length > 1) G.later(.9, () => { if (!m.dead && !m.cast && G.phase === 'play') begin(G, true); }); } return; }
+  if (m.cast) { const k = m.cast; k.p += dt; if (k.p >= k.T) { m.cast = null; m.t = 0; m.z = 0; m.sx = m.sy = 1; if (!G.pal?.block()) CAST[k.kind].fire(G, k); G.onMonster?.('attack', k); if (m.twin && !k.twin && m.acts.length > 1) G.later(.9, () => { if (!m.dead && !m.cast && G.phase === 'play') begin(G, true); }); } return; }
   m.t += dt; if (m.t >= m.gap && c >= m.rushT) begin(G);
 }
 function begin(G, twin = false) {
@@ -153,10 +153,12 @@ function begin(G, twin = false) {
 export function onStrike(G, ctx, near) {
   const m = G.mon, c = G.clock;
   if (m.need && c < m.shield && (ctx.src === 'skill' || (ctx.src === 'link' && ctx.n >= m.need))) { m.shield = 0; m.need = 0; G.ring(m.x, m.y, 200, '#ffd23f'); G.text(m.x, m.y - m.r - 20, '破盾！', 1.3, '#ffe066'); G.sound?.('break'); G.shake = Math.max(G.shake, 9); fly(G, 'shield', m.x, m.y, m.x, m.y, m.r * 2.8, .4, { grow: 1.6 }); }
-  if (m.cast && (ctx.src === 'bomb' || ctx.src === 'skill' || (ctx.src === 'link' && (ctx.n >= 7 || (near && ctx.n >= 4))))) {
-    m.cast = null; m.t = m.gap * .15; m.z = 0; m.sx = m.sy = 1; m.stun = Math.max(m.stun, c + 1.6);
-    G.text(m.x, m.y - m.r - 24, '打斷！', 1.5, '#7bf0a8'); G.sound?.('break'); G.ring(m.x, m.y, 180, '#7bf0a8'); G.shake = Math.max(G.shake, 8); G.onMonster?.('break', m);
-  }
+  if (m.cast && (ctx.src === 'bomb' || ctx.src === 'skill' || (ctx.src === 'link' && (ctx.n >= 7 || (near && ctx.n >= 4))))) breakCast(G, 1.6, '打斷！');
+}
+/** 打斷正在出的招並暈眩（寵物「坂本龍喵」拍一下也走這裡） */
+export function breakCast(G, sec, word) {
+  const m = G.mon, c = G.clock; m.cast = null; m.t = m.gap * .15; m.z = 0; m.sx = m.sy = 1; m.rushT = Math.min(m.rushT, c); m.stun = Math.max(m.stun, c + sec);
+  G.text(m.x, m.y - m.r - 24, word, 1.5, '#7bf0a8'); G.sound?.('break'); G.ring(m.x, m.y, 180, '#7bf0a8'); G.shake = Math.max(G.shake, 8); G.onMonster?.('break', m);
 }
 /** 走路。回傳 null＝位置已經自己算好 */
 export function walk(G, dt) {

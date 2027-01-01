@@ -1,8 +1,9 @@
 // 頭頭是道：一局的盤面、物理、連線、技能與畫面。規則數值在 logic.js。
 import { GAME_SECONDS, MIN_LINK, FEVER_NEED, FEVER_SECONDS, COMBO_GAP, BUBBLE_R, byId, baseScore, clearScore, bubbleFor,
-  skillVal, gaugeOf, isGhost, rng, linkDamage, SKILL_DAMAGE, ATTACKS, traitMult, nearBonus } from './logic.js?v=4';
-import { ACTS, bit, glow, drawMark, drawBloom, frost } from './acts.js?v=3';
-import * as MON from './mon.js?v=1';
+  skillVal, gaugeOf, isGhost, rng, linkDamage, SKILL_DAMAGE, ATTACKS, traitMult, nearBonus } from './logic.js?v=5';
+import { ACTS, bit, glow, drawMark, drawBloom, frost } from './acts.js?v=4';
+import * as MON from './mon.js?v=2';
+import { Pal } from './pal.js?v=1';
 import { warm, drawHit, HIT_FRAMES } from './fx.js?v=1';
 
 export const W = 400;
@@ -39,6 +40,7 @@ export class Game {
     this.scoreMult = this.items.includes('score') ? 1.1 : 1;
     // 這關的怪物：血量、出招計時（t 累積到 gap 就出招）、暈眩、防護罩
     this.hz = []; this.mon = this.monster ? MON.initMon(this, this.monster) : null;   // hz：盤面上的墨汁、掃描線、橡皮擦…（mon.js）
+    this.pal = this.mon && this.palId ? new Pal(this, this.palId, this.palLv || 1) : null;   // 寵物夥伴：只有闖關模式
     if (this.mon) this.count -= 5;   // 怪物在盤面裡佔位，頭少幾顆
     if (this.mon) this.scoreMult *= this.mon.scoreMult || 1;
     this.weak = Boolean(this.mon && byId[this.main]?.skill.type === this.mon.weak);
@@ -220,7 +222,7 @@ export class Game {
     if (near) this.text(this.mon.x, this.mon.y - this.mon.r - 10, '近身攻擊！', 1.1, '#ffd166');
     const own = chain.filter(h => h.t === this.main).reduce((a, h) => a + (h.big ? 5 : 1), 0);
     this.gauge = Math.min(this.need, this.gauge + own);
-    this.addFever(n);
+    this.addFever(n); this.pal?.add(n);
     if (this.clock < this.until.coin) this.bonusCoins += n * this.coinMult;
     const end = chain[chain.length - 1];
     let cnt = 0; chain.forEach((h, i) => { h.pop = 0; h.seq = cnt += h.big ? 5 : 1; this.kill(h, i * step); });   // seq：爆到這顆時報第幾顆
@@ -249,7 +251,7 @@ export class Game {
     if (!list.length) return 0;
     this.cleanse(list); this.popAt = list.map(h => ({ x: h.x, y: h.y }));
     const pts = Math.round(clearScore(this.bases(list), 3, this.combo, this.fever > 0, this.mult()) * 1.2);
-    this.score += pts; this.addFever(list.length); this.cleared += list.length;
+    this.score += pts; this.addFever(list.length); this.pal?.add(list.length); this.cleared += list.length;
     if (this.clock < this.until.coin) this.bonusCoins += list.length * this.coinMult;
     let cx = 0, cy = 0;
     list.forEach((h, i) => { cx += h.x; cy += h.y; if (o.taken) return; if (o.kind) h.bk = o.kind; this.kill(h, Math.min(o.step ? .9 : .5, i * (o.step || 0.012))); });
@@ -332,7 +334,7 @@ export class Game {
     this.dusk = 1; [[620, '#ffd23f', 0], [420, '#ffffff', .1], [520, '#ffd23f', .32]].forEach(([r, q, w]) => this.spark(m.x, m.y, r, q, { wait: w, fps: 30 })); this.lamp(m.x, m.y, 420, '#ffd23f', 1); this.streaks(m.x, m.y, 18, '#ffd23f', 520);
     if (this.phase === 'play') {   // 時間內打倒：剩下的秒數換成分數，直接進結算演出（戳剩下的泡泡、放最後一次技能）
       const left = Math.ceil(this.time), bonus = Math.round((5000 + left * 600) * (m.scoreMult || 1));   // 不要太大，免得快速打倒簡單關比認真打高難度還高分
-      this.leftSec = left; this.winBonus = bonus; this.score += bonus;
+      this.pal?.cheer(); this.leftSec = left; this.winBonus = bonus; this.score += bonus;
       this.phase = 'bonus'; this.chain = []; this.endT = this.clock + .8;
       this.act?.done(); this.until.freeze = this.clock;
       this.text(W / 2, H * .42, `剩 ${left} 秒 +${bonus.toLocaleString('en-US')}`, 1.5, '#ffd166');
@@ -396,12 +398,18 @@ export class Game {
 
   // ---------- 技能 ----------
   skillReady() { return this.gauge >= this.need && this.phase === 'play' && !this.act && this.clock >= this.until.cutin; }
-  useSkill(force = false) {
+  /** 叫寵物來：主角技能也集滿時是合體技（放主角的招，招式一結束寵物接著上） */
+  usePal() {
+    const P = this.pal; if (!P?.ready()) return false;
+    if (P.lv >= 2 && this.skillReady()) { P.duo(); return 'duo'; }
+    P.go(); return 'pal';
+  }
+  useSkill(force = false, duo = '') {
     if (!force && !this.skillReady()) return false;
     this.gauge = 0; this.skills++; this.chain = [];
     const c = byId[this.main], v = skillVal(this.main, this.skillLv);
     this.until.cutin = this.clock + 1.05; this.until.freeze = Math.max(this.until.freeze, this.clock + 1.05); this.lastClear += .25;   // 開場特效演完再放招，連擊不會因為開場變長而斷
-    this.onCutin?.(this.main, c.skill.name);
+    this.onCutin?.(this.main, duo ? '合體技！' : c.skill.name, duo);
     this.sound?.('skill');
     this.later(.9, () => this.fire(c.skill.kind, v));
     return true;
@@ -472,7 +480,7 @@ export class Game {
   /** 每格最少間隔（毫秒）：手指在連線／特效時 60 格，只有頭在滾動 40 格，靜止 30 格 */
   gap() { return this.busy() ? 15 : this.moving ? 23 : 31; }
   busy() {
-    if (this.pointer || this.chain.length || this.fx.length || this.texts.length || this.shake > .5 || this.hitstop > 0 || this.flash > .05 || this.phase !== 'play') return true;
+    if (this.pointer || this.chain.length || this.fx.length || this.texts.length || this.shake > .5 || this.hitstop > 0 || this.flash > .05 || this.phase !== 'play' || this.pal?.busy()) return true;
     if (this.mon && !this.mon.dead && (this.mon.cast || this.hz.length || this.clock < Math.max(this.mon.rushT, this.until.dark))) return true;
     return false;
   }
@@ -521,7 +529,7 @@ export class Game {
       if (this.phase === 'play' && this.rand() < BIG_CHANCE && this.heads.filter(o => o.big && !o.die).length < BIG_MAX) { h.big = true; h.r = BIG_R; h.y -= 30; }
     }
     // 物理（整理、倒帶這種招式自己排頭的位置，期間不算物理）
-    this.updateMon(dt); if (this.mon) MON.stepBoard(this);
+    this.pal?.step(dt); this.updateMon(dt); if (this.mon) MON.stepBoard(this);
     const hs = this.act?.still ? [] : this.heads, pull = c < this.until.pull;
     for (const h of hs) {
       if (h.die) continue;
@@ -615,7 +623,7 @@ export class Game {
   }
   hud() {
     return { score: this.score, time: this.time, total: GAME_SECONDS + (this.items.includes('time') ? 5 : 0) + this.extra, gauge: this.gauge, need: this.need,
-      fever: this.fever, feverMax: this.feverMax || FEVER_SECONDS, feverGauge: this.feverGauge, combo: this.combo, comboLeft: this.clock < this.until.combo ? 1 : Math.max(0, Math.min(1, 1 - (this.clock - this.lastClear) / COMBO_GAP)), ready: this.skillReady(), act: this.act ? this.act.tip : null, ice: this.clock < this.until.ice,
+      fever: this.fever, feverMax: this.feverMax || FEVER_SECONDS, feverGauge: this.feverGauge, pal: this.pal?.hud() || null, combo: this.combo, comboLeft: this.clock < this.until.combo ? 1 : Math.max(0, Math.min(1, 1 - (this.clock - this.lastClear) / COMBO_GAP)), ready: this.skillReady(), act: this.act ? this.act.tip : null, ice: this.clock < this.until.ice,
       frozen: this.clock < this.until.freeze && this.phase === 'play', coins: this.bonusCoins, canShuffle: this.canShuffle(), danger: this.phase === 'play' && this.time <= 10, phase: this.phase, boost: this.clock < this.until.boost, wild: this.clock < this.until.wild,
       mon: this.mon ? { hp: this.mon.hp, max: this.mon.maxHp, charge: this.mon.cast ? 1 : this.mon.t / this.mon.gap, shield: this.clock < this.mon.shield, inv: this.clock < this.mon.inv, rage: this.mon.rage, stun: !this.mon.dead && this.phase === 'play' && (this.clock < this.mon.stun || this.clock < this.until.freeze), dead: this.mon.dead } : null };
   }
@@ -624,6 +632,7 @@ export class Game {
     this.phase = 'done'; cancelAnimationFrame(this.raf);
     const score = Math.round(this.score);
     this.onEnd?.({ score, cleared: this.cleared, bubbles: this.bubbles || 0, longest: this.longest, links: this.links, bigLinks: this.bigLinks, skills: this.skills, fevers: this.fevers, maxCombo: this.maxCombo, bonusCoins: Math.min(300, Math.round(this.bonusCoins)), expMult: this.expMult,
+      pal: this.pal ? { id: this.pal.id, uses: this.pal.uses, duos: this.pal.duos } : null,
       stage: this.mon ? { id: this.mon.id, diff: this.mon.diff, win: this.mon.dead, hpLeft: this.mon.hp / this.mon.maxHp, dealt: this.mon.dealt, left: this.leftSec || 0, bonus: this.winBonus || 0 } : null });
   }
 
@@ -690,6 +699,7 @@ export class Game {
     this.drawMon(g, c); if (this.mon) MON.drawDark(g, this, c);
     if (c < this.until.ice || this.iceQ.length) { const k = Math.min(1, (c - (this.iceT0 ||= c)) * 2.5); g.globalAlpha = k * .95; g.drawImage(frost(H), 0, 0, W, H); g.globalAlpha = 1; const left = this.until.ice - c; if (left > 0) this.num(g, left.toFixed(1), W / 2, 46, 40, '#eafaff', '#1f6fb0'); } else this.iceT0 = 0;
     if (c < this.until.wild) this.threads(g, c);
+    this.pal?.draw(g, c);
     if (act) { g.save(); g.globalAlpha = 1; try { act.draw(g); } catch (e) { console.error('招式畫面', e); act.done(); } g.restore(); g.globalAlpha = 1; }
     // 連線
     if (this.chain.length && this.pointer) {   // 從最後一顆到手指的淡線，看得出正在拉

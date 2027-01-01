@@ -167,3 +167,14 @@ https://emc-art.com/heads/ ・元宇宙右上「小遊戲」面板也有入口�
 - 頭的狀態：`seal`＋`sb`（wrap／lock／wisp／burn／flat，不能連，旁邊消除解開，全場最多 18 顆）、`tb` 倒數鬧鐘、`gl` 當機、`cp` 黑白影本；`kind:'junk'` 的 `jk`＝paper／egg／brick。盤面上的東西在 `G.hz`（墨汁、掃描線、橡皮擦、漩渦），關燈是 `until.dark`。
 - 新增一招：`ATTACKS` 加名稱說明、`CAST` 加做法、放進 `BASE.atks`；測試會檢查每招只屬於一隻怪、沒有用不到的招。
 - 道具圖 `fx/mon.webp`（ChatGPT 生圖，`tools/pack-monfx.py` 打包，順序＝`SPR`）。開局道具圖示 `ui/it-*.webp`（`tools/pack-items.py`）。
+
+## 寵物夥伴（2027-01-01，Machi：三期一起做、一次只帶一隻）
+- 名單、說明、剋哪些怪、親密度門檻都在 `logic.js` 的 `PALS`／`BOND`／`palNeed`；帶哪一隻 `palOf(save)`；動作與護盾在 `pal.js`（`paw`／`stretch`／`rescue`／`cloud` 各回傳一個逐格函式，`go` 進場、`duo` 合體技、`bonus` 依主角技能類型的加成、`block` 擋招由 `mon.js` 的 `stepCast` 呼叫）。
+- 只有闖關模式（含雙打）有，經典模式沒有，排名才公平。合體技要親密度 2 級以上。
+- 存檔 `save.pal`（''＝還沒選過、'none'＝不帶）、`save.bond`（點數，合併取大的）；Worker `heads-save.ts` 要一起改。
+- 圖：`fx/pals.webp`（4 欄動作 × 4 隻）、`ui/pal-*.webp`，ChatGPT 生圖後用 `tools/pack-pals.py` 打包。
+- 強度（機器人、普通第 10 關、各 36 局）：不帶 55%、坂本龍喵 64%、咪咪喵 69%、腸汪 58%（泡泡要會用才值）、北泡泡 72%；滿級約 83～100%。
+- 字卡種類不要取名 `pal`，會和選寵物的 `.pal` 撞名，把盤面擠歪。
+
+## 兩組大頭（2027-01-01 Machi）
+- 代表「同事本人」的地方（排名、個人數據、對戰名單與挑戰書、創建人物視窗）用 `personUrl()`＝`who/`（原本比較像本人的那組）；遊戲角色（主角、盤面、轉蛋、收藏、技能）用 `faceUrl()`＝`plush/`（2026-12-31 新畫的）。新同事兩組都沒有時自動從造型剪頭。

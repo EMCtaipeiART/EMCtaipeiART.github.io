@@ -1,7 +1,7 @@
 // 大頭圖：優先用 heads/plush/<id>.webp（2026-12-31 第二版：ChatGPT 依每人特徵＋招式重畫的立體玩偶大頭，透明底、已裁到外框）。
 // 沒有玩偶圖的（新同事）退回舊做法：雲端圖集或 pixel-plaza/sprites-hd 裁頭、烘成圓形大頭。遊戲每幀只貼圖。
-import './people.js?v=4';
-import { CHARS, GHOST, byId, addPeople } from './logic.js?v=4';
+import './people.js?v=5';
+import { CHARS, GHOST, byId, addPeople } from './logic.js?v=5';
 
 const CHAR_API = 'https://emc-ai-stage-classifier.machi-chen.workers.dev/api/public/characters';
 const CACHE = 'plazaCloudChars';   // 和元宇宙、翻身記共用的人物清單快取
@@ -117,3 +117,6 @@ export const heroImage = id => plush[id] || faces[id];
 export const face = id => faces[id];
 /** DOM 用的圖片網址（有玩偶圖就直接用檔案網址，不必每張轉 dataURL） */
 export const faceUrl = id => urls[id] || (faces[id] ? (urls[id] = faces[id].toDataURL()) : '');
+/** 「同事本人」的大頭照（排名、個人數據、對戰名單）：用之前比較像本人的那組 who/（2027-01-01 Machi：人物保持原本頭像，只有遊戲角色用新的毛氈頭）。沒有的新同事用遊戲角色圖 */
+const WHO = new Set(['Amber', 'Anna', 'Leona', 'Machi', 'Noise', '余采馨', '傅思凱', '古晟如', '吳冠賢', '周鈴真', '廖秦葦', '朱祖翎', '李明庭', '王穗紜', '王藍庭', '蔡宜君', '謝榕', '透明人', '邱品豪', '鄭筱舢', '陳雅筠', '黎子瑄']);
+export const personUrl = id => { const k = byId[id] ? id : GHOST; return WHO.has(k) ? `./who/${encodeURIComponent(k)}.webp?v=1` : faceUrl(k); };

@@ -6431,6 +6431,10 @@ describe('頭頭是道雲端存檔', () => {
     expect(again.save.comp).toEqual({ 邱品豪: 3 });
     expect(((await api({ action: 'headsRank', op: 'profile', name: who })) as { profile: { owned: number; main: string } }).profile).toMatchObject({ owned: 3, main: 'Machi' });
     expect(await api({ action: 'headsRank', op: 'profile', name: '沒這個人' })).toMatchObject({ ok: true, profile: { cloud: false, weekRank: 0, best: 0 } });
+    // 寵物夥伴：親密度只增不減、帶哪一隻跟著比較新的存檔、不認得的名字丟掉
+    await api({ action: 'headsSave', op: 'sync', token: admin, save: { pal: '腸汪', bond: { 腸汪: 9, 亂寫: 5 }, at: 9e14 } });
+    const pet = await api({ action: 'headsSave', op: 'sync', token: admin, save: { pal: 'none', bond: { 腸汪: 3, 北泡泡: 2 }, at: 1 } }) as { save: { pal: string; bond: Record<string, number> } };
+    expect(pet.save.pal).toBe('腸汪'); expect(pet.save.bond).toEqual({ 腸汪: 9, 北泡泡: 2 });
     // 闖關模式另外一個榜，不會混進經典榜
     const sr = await api({ action: 'headsRank', op: 'save', mode: 'stage', score: 4200, main: 'Machi', token: admin }) as { ranks: Array<{ score: number }> };
     expect(sr.ranks.map(r => r.score)).toEqual([4200]);

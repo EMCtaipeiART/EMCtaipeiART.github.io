@@ -79,7 +79,7 @@
     if (u.href === location.href) location.reload(); else location.replace(u.href);
   }
   function done() { try { sessionStorage.setItem(SKIP, '1'); } catch (e) {} if (changed) reload(); else dlg.close(); }
-  var head = function (n) { return '<img src="' + base + '../heads/plush/' + encodeURIComponent(n) + '.webp" alt="">'; };
+  var head = function (n) { return '<img src="' + base + '../heads/who/' + encodeURIComponent(n) + '.webp" alt="">'; };
 
   function choose() {
     var who = names()[0] || '', tok = token(), making = Date.now() - Number(ls(MAKING) || 0) < 7 * 86400000;
