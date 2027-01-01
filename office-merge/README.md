@@ -132,3 +132,7 @@
 
 - 首頁左上「公告」。發新公告：在 `news.js` 的 `NEWS` 最前面加一則並換新 `id`，同時把 `game.js` 裡 `news.js?v=` 和 `index.html` 的 `game.js?v=` 加 1。每台裝置自動跳一次，看過紅點消失；還沒過新手教學的人只亮紅點。
 - 只有使用者說要公告才加。
+
+## 離職同仁下架（2027-01-01）
+- 名單來自元宇宙的離職設定（Worker `pixelOfficeLeft()`），`officeMergeRank` 一起回 `left`，前端存 localStorage `headsLeft`（和頭頭是道共用）。`logic.js` 的 `customers()` 避開他們；`PEOPLE` 保留全名單，舊存檔才驗得過。
+- 舊存檔裡離職同仁沒交的訂單，`upgradeSave` 換一位同事接手，需求與獎勵不變。闖關榜、串門子、送票名單在後端 `officeMergeNames()` 過濾；進度不刪，取消離職就會回來。

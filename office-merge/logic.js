@@ -182,6 +182,13 @@ export function genStatus(g, now = Date.now()) {
 }
 // 訂單角色＝多元宇宙辦公室的人物（圖在 chars.js 載入）
 export const PEOPLE = ['Amber', 'Anna', 'Leona', 'Machi', 'Noise', '余采馨', '吳冠賢', '廖秦葦', '李明庭', '鄭筱舢', '黎子瑄', '王藍庭', '陳雅筠', '謝榕', '傅思凱', '古晟如', '周鈴真', '朱祖翎', '王穗紜', '邱品豪'];
+// 離職同仁（元宇宙標的名單；cloud.js 每次讀榜時更新，和頭頭是道共用同一個 key）：不再當訂單客人。
+// PEOPLE 保留全名單，舊存檔才驗得過。還沒連線過就用預設。
+export function leftPeople() {
+  try { const list = JSON.parse(localStorage.getItem('headsLeft') || 'null'); if (Array.isArray(list)) return list; } catch (e) {}
+  return ['邱品豪'];
+}
+export const customers = () => { const left = leftPeople(); return PEOPLE.filter(name => !left.includes(name)); };
 
 export const value = lv => 2 ** (lv - 1);
 export const nameOf = o => o.machine ? machineName(o.line) : o.gen ? `${LINES[o.line].gen}（機台 ${o.lv} 級）` : lineOf(o.line).items[o.lv - 1];
@@ -298,7 +305,7 @@ export function makeOrder(state, rnd = Math.random) {
   const n = state.done, rush = state.made % 5 === 0;
   const [lo, hi] = stageInfo(state).range;
   const taken = state.orders.map(o => o.who);
-  const who = pick(PEOPLE.filter(name => !taken.includes(name)), rnd);
+  const who = pick(customers().filter(name => !taken.includes(name)), rnd);
   const count = rush || n < 2 ? 1 : rnd() < .5 ? 2 : 1;
   const need = Array.from({ length: count }, () => ({
     line: pick(state.lines, rnd),
@@ -348,6 +355,9 @@ export function upgradeSave(s, rnd = Math.random, now = Date.now()) {
   if (!Number.isInteger(s.heard)) s.heard = s.tut ? s.chapter : -1;
   if (Array.isArray(s.orders)) {
     if (s.orders.some(o => !PEOPLE.includes(o?.who))) s.orders = [];
+    // 離職同仁還沒交的訂單：換一位同事接手，需求和獎勵不變（劇情訂單不動）
+    const left = leftPeople();
+    for (const o of s.orders) if (o.story === undefined && left.includes(o.who)) o.who = pick(customers().filter(n => !s.orders.some(x => x.who === n)), rnd);
     fillOrders(s, rnd);
   }
   return s;

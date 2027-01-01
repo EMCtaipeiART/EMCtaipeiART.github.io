@@ -1,18 +1,18 @@
 // 畫面與操作。規則在 logic.js。
-import * as G from './logic.js?v=12';
+import * as G from './logic.js?v=13';
 import { art } from './art.js';
 import * as audio from './audio.js';
 import { celebrate, afterParty, scene } from './effects.js';
 import { talk } from './talk.js';
 import { startTutorial, tutorialEvent, stopTutorial, tutorialOn } from './tutorial.js';
-import { openHome, refreshHome, setSaveState } from './home.js?v=14';
+import { openHome, refreshHome, setSaveState } from './home.js?v=15';
 import { createCloudSave } from './savesync.js';
-import * as cloud from './cloud.js?v=13';
-import { badges, projects, themes, submitProject, decorate } from './office.js?v=12';
-import { ranking } from './home.js?v=14';
-import { furnished, editRoom } from './room.js?v=12';
-import { annual, finishStage, roadmap } from './year.js?v=12';
-import { DAILY_NEED, DAILY_ENERGY, nextDayIn, dailyTasks, countDaily, atLeastDaily, claimDaily } from './daily.js?v=1';
+import * as cloud from './cloud.js?v=14';
+import { badges, projects, themes, submitProject, decorate } from './office.js?v=13';
+import { ranking } from './home.js?v=15';
+import { furnished, editRoom } from './room.js?v=13';
+import { annual, finishStage, roadmap } from './year.js?v=13';
+import { DAILY_NEED, DAILY_ENERGY, nextDayIn, dailyTasks, countDaily, atLeastDaily, claimDaily } from './daily.js?v=2';
 import { newsHTML, unread, markRead } from './news.js?v=1';
 import { GHOST, face, onFaces } from './chars.js';
 const { me, sync } = cloud;
@@ -918,7 +918,7 @@ function chainPanel(line, lv, fromBoard = false) {
 }
 
 /* ---------- 圖鑑與說明 ---------- */
-import { initVisits } from './visits.js?v=15';
+import { initVisits } from './visits.js?v=16';
 initVisits({openPanel,onLikes:n=>social('like',n),deskScene,claimEnergy,titles:()=>badges(state),ranked:()=>ranking(state).ranked.filter(p=>p.rank).map(p=>p.name)});
 function deskScene(room = null, owner = me || GHOST) {
   const d = room || state.desk || {}, titles = badges(state);

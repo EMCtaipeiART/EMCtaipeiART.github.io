@@ -1,6 +1,6 @@
 // 每日任務：每天（台北時間 0:00 換新）5 個任務，完成任 3 個就能領獎。規則與數值都在這裡，不碰畫面。
 // 進度存在存檔的 daily（選填欄位）：{ day, n: { 任務代號: 次數 }, got: 是否領過 }。
-import { refill } from './logic.js?v=12';
+import { refill } from './logic.js?v=13';
 
 export const DAILY_NEED = 3, DAILY_ENERGY = 100;   // 完成幾個可以領獎；獎品能量
 // 代號: [說明, 目標次數, 圖示, 「前往」去哪裡]

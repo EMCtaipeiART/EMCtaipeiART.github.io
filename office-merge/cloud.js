@@ -108,7 +108,10 @@ export const onRanks = fn => listeners.add(fn);
 export const getRanks = () => ranks;
 
 async function call(payload) {
-  const list = async body => { ranks = (await post({ action: 'officeMergeRank', ...body })).ranks || {}; };
+  const list = async body => {
+    const d = await post({ action: 'officeMergeRank', ...body }); ranks = d.ranks || {};
+    if (Array.isArray(d.left)) { try { localStorage.setItem('headsLeft', JSON.stringify(d.left)); } catch (e) {} }   // 離職名單：logic.js 的訂單客人會避開
+  };
   try {
     await list(payload);
     status = 'ok';

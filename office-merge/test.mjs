@@ -454,3 +454,14 @@ import {dailyTasks, countDaily, atLeastDaily, claimDaily, nextDayIn} from './dai
   assert.equal(new Set(fifth).size, 3);
   console.log('通過：每日任務計數、任三個領獎、防重領與跨日');
 }
+
+{ // 離職同仁不再當客人：新訂單不出現；舊存檔沒交的訂單換人接手、需求與獎勵不變
+  const s = G.newGame ? G.newGame() : null; assert(s);
+  for (let i = 0; i < 400; i++) assert(!G.leftPeople().includes(G.makeOrder(s).who));
+  const old = JSON.parse(JSON.stringify(s)), o = old.orders.find(x => x.story === undefined), was = JSON.stringify([o.need, o.reward]);
+  o.who = '邱品豪'; assert(G.isValidSave(old));
+  const now = G.upgradeSave(old), same = now.orders.find(x => x.id === o.id);
+  assert(!now.orders.some(x => x.who === '邱品豪')); assert.equal(JSON.stringify([same.need, same.reward]), was);
+  assert.equal(new Set(now.orders.map(x => x.who)).size, now.orders.length);
+  console.log('通過：離職同仁下架、舊訂單換人接手');
+}

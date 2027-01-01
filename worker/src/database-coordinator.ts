@@ -3296,7 +3296,7 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     }
     const ranks: Record<string, NonNullable<ReturnType<typeof read>>> = {};
     for (const name of this.officeMergeNames()) { if (hidden.includes(name) && !OFFICE_MERGE_NAMES.includes(name)) continue; const v = read(name); if (v) ranks[name] = v; }
-    return { ok: true, action: 'officeMergeRank', ranks } as ApiResult;
+    return { ok: true, action: 'officeMergeRank', ranks, left: this.pixelOfficeLeft() } as ApiResult;
   }
 
   /* ---------- 合成遊戲「辦公室翻身記」的能量：元宇宙撿道具回饋、平台幣兌換。存 pixel_office_settings 的 merge-energy:<名字>。
@@ -3311,10 +3311,11 @@ export class DatabaseCoordinator extends DurableObject<Env> {
     return text(row?.['名字']);
   }
 
-  /** 翻身記的所有玩家：固定名單，加上已經有進度或雲端存檔的新同事 */
+  /** 翻身記的所有玩家：固定名單，加上已經有進度或雲端存檔的新同事；離職同仁不列（進度仍留在資料庫，取消離職就會回來） */
   private officeMergeNames(): string[] {
     const rows = this.ctx.storage.sql.exec<{ key: string }>("SELECT key FROM pixel_office_settings WHERE key LIKE 'merge:%' OR key LIKE 'merge-save:%'").toArray();
-    return [...new Set([...OFFICE_MERGE_NAMES, ...rows.map(row => row.key.slice(row.key.indexOf(':') + 1)).filter(Boolean)])];
+    const left = this.pixelOfficeLeft();
+    return [...new Set([...OFFICE_MERGE_NAMES, ...rows.map(row => row.key.slice(row.key.indexOf(':') + 1)).filter(Boolean)])].filter(name => !left.includes(name));
   }
 
   private officeMergeEnergyRead(name: string): { pending: number; claims: Array<[string, number]>; bought: string[]; day: string; picked: number } {

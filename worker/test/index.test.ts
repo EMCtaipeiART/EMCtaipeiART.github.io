@@ -4497,6 +4497,9 @@ describe('Pixel Office shared state', () => {
     expect(await at(12, 2)).toMatchObject({ ranks: { Anna: { level: 12, progress: 2 } } });
     expect(await at(11, 5)).toMatchObject({ ranks: { Anna: { level: 12, progress: 2 } } });
     expect(await at(13, 0)).toMatchObject({ ranks: { Anna: { level: 13, progress: 0 }, 余采馨: { level: 1 } } });
+    // 離職同仁（預設邱品豪）不列在榜上，名單一起回給前端
+    const gone = await save('邱品豪', 5, 50) as { ok: boolean; ranks: Record<string, unknown>; left: string[] };
+    expect(gone.ok).toBe(true); expect(gone.ranks).not.toHaveProperty('邱品豪'); expect(gone.left).toEqual(['邱品豪']);
   });
 
   it('3D 辦公室個人進度：圖鑑取聯集、次數取較大值，換裝置讀得回來；未知名字被拒絕', async () => {

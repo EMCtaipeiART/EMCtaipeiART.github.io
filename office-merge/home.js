@@ -1,7 +1,7 @@
 // 首頁：蜿蜒闖關地圖。一關一站，沿著彎曲的小路由下往上走，越後面站與站隔得越遠；同仁站在自己目前那一關。
 import * as G from './logic.js';
-import { me, getRanks, onRanks, sync } from './cloud.js?v=13';
-import * as cloud from './cloud.js?v=13';
+import { me, getRanks, onRanks, sync } from './cloud.js?v=14';
+import * as cloud from './cloud.js?v=14';
 import * as looks from './chars.js';
 const { face, onFaces, GHOST } = looks;
 

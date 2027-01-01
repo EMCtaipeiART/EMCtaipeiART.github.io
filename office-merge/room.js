@@ -1,5 +1,5 @@
 import { furniture, limit, clamp, unlocked } from './gallery.js?v=12';
-import { nameOf } from './logic.js?v=12';
+import { nameOf } from './logic.js?v=13';
 import { extras, accents, normal, special, desktopOf, safeDesk, seatOf, padOf } from './desk-items.js?v=12';
 import { bust, onFaces } from './chars.js';
 
