@@ -326,3 +326,8 @@
 /* ---------- 省電：開著視窗時後面的畫面停住；太久沒碰（.nap）裝飾動畫也停 ---------- */
 #app:has(.modal:not([hidden])) :is(#home,#play) :is(*,*::before,*::after) { animation-play-state:paused!important; }
 #app.nap :is(.logo-img img,#heroFace,#cFace,.fat,.daily-strip,.daily-bonus,.db-chest,.dot,.newbest,.res-rain,.res-rain i,.res-stage img,.si-face) { animation-play-state:paused!important; }
+
+/* 開局道具的專屬圖示（2027-01-01） */
+#app .item .ico { width:58px; height:58px; flex:none; border-radius:0; background:none; object-fit:contain; margin:-5px 0; transition:transform .2s; }
+#app .item.on .ico { background:none; transform:scale(1.1); }
+#app .item { gap:10px; padding:10px 12px; }

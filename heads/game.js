@@ -1,7 +1,8 @@
 // 頭頭是道：一局的盤面、物理、連線、技能與畫面。規則數值在 logic.js。
 import { GAME_SECONDS, MIN_LINK, FEVER_NEED, FEVER_SECONDS, COMBO_GAP, BUBBLE_R, byId, baseScore, clearScore, bubbleFor,
-  skillVal, gaugeOf, isGhost, rng, linkDamage, SKILL_DAMAGE, ATTACKS, traitMult, nearBonus } from './logic.js?v=3';
-import { ACTS, bit, glow, drawMark, drawBloom, frost } from './acts.js?v=2';
+  skillVal, gaugeOf, isGhost, rng, linkDamage, SKILL_DAMAGE, ATTACKS, traitMult, nearBonus } from './logic.js?v=4';
+import { ACTS, bit, glow, drawMark, drawBloom, frost } from './acts.js?v=3';
+import * as MON from './mon.js?v=1';
 import { warm, drawHit, HIT_FRAMES } from './fx.js?v=1';
 
 export const W = 400;
@@ -31,14 +32,13 @@ export class Game {
     this.clock = 0; this.extra = 0; this.timeBubbles = 0; this.score = 0; this.combo = 0; this.lastClear = -9; this.maxCombo = 0;
     this.fever = 0; this.feverGauge = 0; this.fevers = 0; this.gauge = 0; this.skills = 0; this.longest = 0; this.cleared = 0; this.bubbles = 0; this.links = 0; this.bigLinks = 0;
     this.need = gaugeOf(this.main, this.skillLv);
-    this.until = { freeze: 0, wild: 0, ice: 0, combo: 0, boost: 0, coin: 0, pull: 0, cutin: 0, gray: 0, extra: 0 };
+    this.until = { freeze: 0, wild: 0, ice: 0, combo: 0, boost: 0, coin: 0, pull: 0, cutin: 0, dark: 0 };
     this.boostMult = 1; this.coinMult = 1; this.comboPer = 1; this.wildTypes = 2; this.expMult = 1; this.bonusCoins = 0;
     this.pullType = ''; this.pullSet = null;
     this.act = null; this.H = H; this.hist = []; this.histT = 0; this.pullAt = null; this.blob = null; this.shards = []; this.iceQ = []; this.shake = 0; this.phase = 'ready'; this.paused = false; this.spawnT = 0; this.endT = 0;
     this.scoreMult = this.items.includes('score') ? 1.1 : 1;
     // 這關的怪物：血量、出招計時（t 累積到 gap 就出招）、暈眩、防護罩
-    this.mon = this.monster ? { ...this.monster, hp: this.monster.maxHp, t: 0, next: 0, stun: 0, shield: 0, dealt: 0, dead: false,
-      x: W / 2, y: -100, vx: 0, vy: 0, r: this.monster.boss === 'big' ? 72 : this.monster.boss === 'mid' ? 66 : 58, inv: 0, rage: false, acts: [...this.monster.acts], goal: { x: W / 2, y: H * .42 }, goalT: 2.2, rushT: 0, rdx: 0, rdy: 0, rushed: false, face: 1 } : null;
+    this.hz = []; this.mon = this.monster ? MON.initMon(this, this.monster) : null;   // hz：盤面上的墨汁、掃描線、橡皮擦…（mon.js）
     if (this.mon) this.count -= 5;   // 怪物在盤面裡佔位，頭少幾顆
     if (this.mon) this.scoreMult *= this.mon.scoreMult || 1;
     this.weak = Boolean(this.mon && byId[this.main]?.skill.type === this.mon.weak);
@@ -58,9 +58,7 @@ export class Game {
   nextType() {
     const r = this.run;
     if (r.left <= 0) {
-      // 怪物「亂入新人」期間：陌生同事的頭也會一串串掉下來
-      if (this.extraType && this.clock < this.until.extra && this.rand() < .22) r.t = this.extraType;
-      else r.t = this.types.includes(this.main) && this.rand() < (this.classic ? .22 : .26) ? this.main : this.pick();
+      r.t = this.types.includes(this.main) && this.rand() < (this.classic ? .22 : .26) ? this.main : this.pick();
       const [a, b] = this.runRange; r.left = a + Math.floor(this.rand() * (b - a + 1)); r.x = 40 + this.rand() * (W - 80);
     }
     r.left--; return r;
@@ -131,6 +129,7 @@ export class Game {
   }
   down(p) {
     if (!this.paused && this.act) { this.press = true; this.act.down(p); return; }
+    if (!this.paused && this.phase === 'ready' && this.mon?.ent < MON.ENTER_SEC) { MON.skipEnter(this); return; }   // 點一下跳過進場
     if (this.paused || this.phase !== 'play' || this.clock < this.until.cutin) return;
     const h = this.hit(p);
     if (!h) return;
@@ -217,7 +216,7 @@ export class Game {
     this.score += pts; this.longest = Math.max(this.longest, n); this.cleared += n; this.links++; if (n >= 7) this.bigLinks++;
     const tail = chain[chain.length - 1];
     const near = this.nearMon(chain);
-    this.hurt(linkDamage(n) * sticker * (near ? nearBonus(this.mon?.trait) : 1), tail.x, tail.y, false, { src: 'link', n, col: this.colOf(chain[0].t) }); this.cleanse(chain);
+    this.hurt(linkDamage(n) * sticker * (near ? nearBonus(this.mon?.trait) : 1), tail.x, tail.y, false, { src: 'link', n, near, col: this.colOf(chain[0].t) }); this.cleanse(chain);
     if (near) this.text(this.mon.x, this.mon.y - this.mon.r - 10, '近身攻擊！', 1.1, '#ffd166');
     const own = chain.filter(h => h.t === this.main).reduce((a, h) => a + (h.big ? 5 : 1), 0);
     this.gauge = Math.min(this.need, this.gauge + own);
@@ -263,13 +262,13 @@ export class Game {
   /** 打怪：d＝基本傷害（連線長度換算），乘上弱點、Fever、加班衝刺、金幣雨，防護罩時只剩三成 */
   hurt(d, x = W / 2, y = H / 2, raw = false, ctx = {}) {
     const m = this.mon; if (!m || m.dead || !(d > 0) || this.phase === 'ready' || this.phase === 'done') return 0;
-    const c = this.clock;
+    const c = this.clock; MON.onStrike(this, ctx, ctx.near);
     if (c < m.inv) { if (c > (this.invTextT || 0)) { this.invTextT = c + .7; this.text(m.x, m.y - m.r - 14, '無敵！', 1.1, '#ffe066'); } return 0; }   // 無敵狀態：完全不受傷
     const tm = raw ? 1 : traitMult(m.trait, { ...ctx, combo: this.combo, fever: this.fever > 0 });
     if (tm > 1.05 && c > (this.weakTextT || 0)) { this.weakTextT = c + .8; this.text(m.x, m.y + m.r + 18, '弱點！', 1.15, '#7bf0ff'); }
     const k = raw ? 1 : tm * (this.weak ? 1.3 : 1) * (this.fever > 0 ? 1.5 : 1) * (c < this.until.boost ? this.boostMult : 1) * (c < this.until.coin ? 1.3 : 1) * (c < m.shield ? .3 : 1);
     const dmg = Math.max(1, Math.round(d * k));
-    m.hp = Math.max(0, m.hp - dmg); m.dealt += dmg;
+    m.hp = Math.max(0, m.hp - dmg); m.dealt += dmg; m.log.push({ t: c, d: dmg }); if (m.log.length > 80) m.log.shift();   // log：「復原上一步」要知道最近受了多少傷
     // 光彈飛到了才打亮怪物
     this.later(raw ? 0 : .42, () => { m.hitT = this.clock; }); if (!raw && !m.dead) this.spark(m.x, m.y, m.r * (dmg >= 25 ? 4.4 : 3), ctx.col || '#ffd23f', { wait: .42, mon: true });
     this.checkRage();
@@ -287,11 +286,11 @@ export class Game {
     this.onHit?.(d, m.hp, m.maxHp, false, true);
     if (m.hp <= 0) this.monsterDown();
   }
-  /** 中魔王、大魔王半血暴怒：出招變快；大魔王進入第二階段（無敵 2 秒、多兩招） */
+  /** 中魔王、大魔王半血暴怒：出招變快、會連招；大魔王進入第二階段（無敵 2 秒、多一招） */
   checkRage() {
     const m = this.mon, c = this.clock;
     if (m.boss && !m.rage && m.hp > 0 && m.hp <= m.maxHp * .5) {
-      m.rage = true; m.gap = +(m.gap * (m.boss === 'big' ? .75 : .82)).toFixed(2); m.acts = [...m.acts, ...(m.rageActs || [])];
+      m.rage = true; m.twin = true; m.gap = +(m.gap * (m.boss === 'big' ? .75 : .82)).toFixed(2); m.acts = [...m.acts, ...(m.rageActs || [])];
       if (m.boss === 'big') { m.inv = c + 2; m.t = Math.min(m.t, m.gap * .3); }
       this.onCard?.(m.boss === 'big' ? '第二階段！' : '暴怒了！', 'warn'); this.sound?.('warn'); this.shake = 12; this.flash = .8;
       this.fx.push({ type: 'ring', x: m.x, y: m.y, r: 260, color: '#ff4f6d', t: c, life: .8 });
@@ -300,28 +299,24 @@ export class Game {
   }
   /** 連線（或一批頭）有沒有碰到怪物 */
   nearMon(list) { const m = this.mon; return Boolean(m && !m.dead && list.some(h => Math.hypot(h.x - m.x, h.y - m.y) <= (h.r + m.r) * 1.3)); }
-  /** 怪物在盤面裡走動：朝隨機目標慢慢走、偶爾橫衝直撞；時間停止、暈眩、瞄準技能時停住 */
+  /** 怪物的位置：進場照 mon.js 的 ENTER 演，之後每隻照自己的 MOVE 走；時間停止、暈眩、瞄準技能時停住 */
   updateMon(dt) {
     const m = this.mon; if (!m || m.dead) return;
+    if (this.phase === 'ready' && m.ent < MON.ENTER_SEC) { MON.stepEnter(this, dt); return; }
     const c = this.clock, rushing = c < m.rushT;
-    const still = !rushing && (c < this.until.freeze || c < m.stun || this.act || this.phase === 'done' || this.phase === 'bonus' || this.phase === 'bonusSkill');
-    if (c > m.goalT && !rushing) { m.goal = { x: 80 + this.rand() * (W - 160), y: 120 + this.rand() * (H - 280) }; m.goalT = c + 2 + this.rand() * 2.5; }
-    let tx = 0, ty = 0;
-    if (rushing) { tx = m.rdx * m.rushSpeed; ty = m.rdy * m.rushSpeed; }
-    else if (!still) { const dx = m.goal.x - m.x, dy = m.goal.y - m.y, d = Math.hypot(dx, dy) || 1, sp = Math.min(m.walk * (m.y < m.r + 10 ? 4 : 1), d * 2); tx = dx / d * sp; ty = dy / d * sp; }
-    const k = Math.min(1, dt * (rushing ? 8 : 2.5)); m.vx += (tx - m.vx) * k; m.vy += (ty - m.vy) * k;
+    const still = !rushing && (c < this.until.freeze || c < m.stun || this.act || this.phase !== 'play');
+    let v = [0, 0];
+    if (rushing) v = [m.rdx * m.rushSpeed, m.rdy * m.rushSpeed]; else if (!still) v = MON.walk(this, dt);
+    if (!v) { m.vx = m.vy = 0; return; }
+    const k = Math.min(1, dt * (rushing ? 12 : 4)); m.vx += (v[0] - m.vx) * k; m.vy += (v[1] - m.vy) * k;
+    if (m.crawl) return;
     m.x += m.vx * dt; m.y += m.vy * dt;
     if (Math.abs(m.vx) > 8) m.face = m.vx > 0 ? 1 : -1;
-    if (m.y > -20) {   // 進場後不出盤面；橫衝時撞牆反彈
-      if (m.x < m.r) { m.x = m.r; m.rdx = Math.abs(m.rdx); m.vx = Math.abs(m.vx); }
-      if (m.x > W - m.r) { m.x = W - m.r; m.rdx = -Math.abs(m.rdx); m.vx = -Math.abs(m.vx); }
-      if (m.y < m.r + 6) { m.y = m.r + 6; m.rdy = Math.abs(m.rdy); m.vy = Math.abs(m.vy); }
-      if (m.y > H - m.r - 6) { m.y = H - m.r - 6; m.rdy = -Math.abs(m.rdy); m.vy = -Math.abs(m.vy); }
-    }
+    m.x = Math.max(m.r, Math.min(W - m.r, m.x)); m.y = Math.max(m.r + 6, Math.min(H - m.r - 6, m.y));
   }
-  /** 怪物把頭推開（怪物很重，只有頭被推），衝撞時順便把頭撞飛、轉起來 */
+  /** 怪物把頭推開（怪物很重，只有頭被推；幽靈會穿過去），俯衝時順便把頭撞飛、轉起來 */
   pushByMon(h) {
-    const m = this.mon; if (!m || m.dead || h.die) return;
+    const m = this.mon; if (!m || m.dead || h.die || m.al < .9 || m.sx < .5) return;
     const dx = h.x - m.x, dy = h.y - m.y, rr = h.r + m.r * .92, d2 = dx * dx + dy * dy;
     if (d2 >= rr * rr || d2 === 0) return;
     const d = Math.sqrt(d2), nx = dx / d, ny = dy / d;
@@ -330,16 +325,9 @@ export class Game {
     if (vn < 0) { h.vx -= vn * nx * 1.2; h.vy -= vn * ny * 1.2; }
     if (rushing) { h.vx += nx * 260 + m.vx * .5; h.vy += ny * 260 + m.vy * .5 - 120; h.w += (this.rand() - .5) * 16; }
   }
-  startRush() {
-    const m = this.mon; if (!m || m.dead) return;
-    const a = this.rand() * Math.PI * 2; m.rdx = Math.cos(a); m.rdy = Math.sin(a) * .8 + (m.y < H * .4 ? .5 : -.3);
-    const l = Math.hypot(m.rdx, m.rdy) || 1; m.rdx /= l; m.rdy /= l; m.rushT = this.clock + 1.3;
-    this.chain = []; this.onCard?.('橫衝直撞！', 'warn'); this.sound?.('warn'); this.shake = 8; navigator.vibrate?.([30, 30, 30]);
-    this.onMonster?.('attack', { kind: 'rush' });
-  }
   monsterDown() {
     const m = this.mon; if (m.dead) return;
-    m.dead = true; m.deadT = this.clock;
+    m.dead = true; m.deadT = this.clock; m.cast = null; this.until.dark = 0; this.cleanseAll();
     this.fx.push({ type: 'ring', x: m.x, y: m.y, r: 220, color: '#ffd23f', t: this.clock, life: .7 }, { type: 'ring', x: m.x, y: m.y, r: 140, color: '#ffffff', t: this.clock, life: .5 }, { type: 'monDie', x: m.x, y: m.y, r: m.r, t: this.clock, life: 1 });
     this.dusk = 1; [[620, '#ffd23f', 0], [420, '#ffffff', .1], [520, '#ffd23f', .32]].forEach(([r, q, w]) => this.spark(m.x, m.y, r, q, { wait: w, fps: 30 })); this.lamp(m.x, m.y, 420, '#ffd23f', 1); this.streaks(m.x, m.y, 18, '#ffd23f', 520);
     if (this.phase === 'play') {   // 時間內打倒：剩下的秒數換成分數，直接進結算演出（戳剩下的泡泡、放最後一次技能）
@@ -354,6 +342,7 @@ export class Game {
   }
   /** 盤面上被封印的頭、廢紙：旁邊有消除就解開／清掉 */
   cleanse(list) {
+    MON.wipe(this, list);
     for (const o of this.heads) {   // 蔡宜君：旁邊有消除，種子就長大；自己被消掉就直接開花
       if (!o.seed || (o.die && !list.includes(o)) || o.kind !== 'head') continue;
       if (list.includes(o)) o.seed.s = 9; else if (list.some(h => Math.hypot(h.x - o.x, h.y - o.y) <= (h.r + o.r) * 1.4)) { o.seed.s++; o.pop = 1; }
@@ -362,28 +351,10 @@ export class Game {
     for (const o of this.heads) {
       if (o.die || (o.kind !== 'junk' && !o.seal)) continue;
       if (!list.some(h => h !== o && Math.hypot(h.x - o.x, h.y - o.y) <= (h.r + o.r) * 1.35)) continue;
-      if (o.kind === 'junk') this.kill(o); else { o.seal = 0; o.pop = 1; }
+      if (o.kind !== 'junk') { o.seal = 0; o.pop = 1; } else if (o.hp > 1) { o.hp--; o.pop = 1; this.sound?.('tap'); } else this.kill(o);   // 金磚要兩次
     }
   }
-  cleanseAll() { for (const o of this.heads) { if (o.die) continue; if (o.kind === 'junk') this.kill(o); else if (o.seal) { o.seal = 0; o.pop = 1; } } }
-  monsterAttack() {
-    const m = this.mon, a = m.acts[m.next++ % m.acts.length], c = this.clock;
-    switch (a.kind) {
-      case 'seal': this.near(m, a.n, h => !h.seal && !h.big).forEach(h => { h.seal = c + 9; h.pop = 1; }); this.ring(m.x, m.y, 150, '#e0303a'); break;   // 封住怪物身邊的頭
-      case 'junk': for (let i = 0; i < a.n && this.heads.filter(o => o.kind === 'junk' && !o.die).length < 12; i++) {
-        const j = this.add('', m.x, m.y), ang = this.rand() * 6.28; j.kind = 'junk'; j.r = 27 + this.rand() * 4; j.x += Math.cos(ang) * (m.r + 30); j.y += Math.sin(ang) * (m.r + 30); j.vx = Math.cos(ang) * 420; j.vy = Math.sin(ang) * 420 - 200; } break;   // 從怪物身上丟出廢紙
-      case 'time': this.time = Math.max(1, this.time - a.n); this.text(W / 2, H * .3, `−${a.n} 秒`, 1.6, '#ff6b6b'); break;
-      case 'heal': { const v = Math.round(m.maxHp * a.n / 100); m.hp = Math.min(m.maxHp, m.hp + v); this.onHit?.(-v, m.hp, m.maxHp, false); break; }
-      case 'swap': { const others = this.types.filter(t => t !== this.main); if (others.length) this.near(m, a.n, h => h.t === this.main && !h.big).forEach(h => { h.t = others[Math.floor(this.rand() * others.length)]; h.pop = 1; }); break; }
-      case 'shield': m.shield = c + a.n; break;
-      case 'gray': this.until.gray = c + a.n; this.chain = []; break;   // 去色：大頭全變黑白，只能看臉
-      case 'shuffle': this.scramble(); this.ring(m.x, m.y, 200, '#ffffff'); break;
-      case 'extra': if (this.extraType) { this.near(m, a.n, h => !h.big && h.t !== this.extraType).forEach(h => { h.t = this.extraType; h.pop = 1; h.seal = 0; }); this.until.extra = c + 8; this.ring(m.x, m.y, 170, '#ffd166'); } break;
-      case 'invinc': m.inv = c + a.n; this.ring(m.x, m.y, 130, '#ffe066'); break;
-    }
-    this.onCard?.(`${ATTACKS[a.kind].name}！`, 'warn'); this.sound?.('warn'); this.shake = 7; navigator.vibrate?.([20, 40, 20]);
-    this.onMonster?.('attack', a);
-  }
+  cleanseAll() { this.hz = []; for (const o of this.heads) { if (o.die) continue; o.tb = o.gl = o.cp = 0; if (o.kind === 'junk') this.kill(o); else if (o.seal) { o.seal = 0; o.pop = 1; } } }
   addFever(n) {
     if (this.fever > 0) return;
     this.feverGauge += n;
@@ -395,7 +366,7 @@ export class Game {
     this.onFever?.(true); this.sound?.('fever'); this.shake = 10; this.flash = 1;
   }
   kill(h, delay = 0) {
-    h.die = this.clock + delay;
+    h.die = this.clock + delay; h.tb = 0;
     h.vx *= .2; h.vy *= .2;
   }
   popBubble(h) {
@@ -475,7 +446,7 @@ export class Game {
     if (!this.canShuffle()) return false;
     this.shuffleT = this.clock + 1.5; this.scramble(); return true;
   }
-  /** 把盤面的頭重新洗過（玩家洗牌、怪物「大洗牌」共用） */
+  /** 把盤面的頭重新洗過（玩家洗牌、大魔王「黑洞」共用） */
   scramble() {
     this.chain = [];
     const list = this.liveHeads().filter(h => !h.big), types = list.map(h => h.t);
@@ -502,7 +473,7 @@ export class Game {
   gap() { return this.busy() ? 15 : this.moving ? 23 : 31; }
   busy() {
     if (this.pointer || this.chain.length || this.fx.length || this.texts.length || this.shake > .5 || this.hitstop > 0 || this.flash > .05 || this.phase !== 'play') return true;
-    if (this.mon && !this.mon.dead && this.clock < this.mon.rushT) return true;
+    if (this.mon && !this.mon.dead && (this.mon.cast || this.hz.length || this.clock < Math.max(this.mon.rushT, this.until.dark))) return true;
     return false;
   }
   step(dt) {
@@ -514,8 +485,9 @@ export class Game {
     if (byId[this.main]?.skill.kind === 'timeBurst' && !this.act && c >= this.histT) { this.histT = c + .12; this.hist.push(new Map(this.heads.filter(h => !h.die).map(h => [h.id, [h.x, h.y]]))); if (this.hist.length > 26) this.hist.shift(); }
     // 計時
     if (this.phase === 'ready') {   // 開場：READY → GO!
-      if (!this.readyShown) { this.readyShown = true; this.onCard?.('READY?', 'ready'); }
-      if (c > 1.25) { this.phase = 'play'; this.onCard?.('GO!', 'go'); this.sound?.('go'); this.flash = .8; }
+      if (this.mon && this.mon.ent < MON.ENTER_SEC) this.readyT = c;   // 怪物先進場（2 秒，點一下跳過），再 READY
+      else if (!this.readyShown) { this.readyShown = true; this.onCard?.('READY?', 'ready'); }
+      if (c > (this.readyT || 0) + 1.25) { this.phase = 'play'; this.onCard?.('GO!', 'go'); this.sound?.('go'); this.flash = .8; }
     } else if (this.phase === 'play') {
       const before = Math.ceil(this.time);
       if (c >= this.until.freeze) this.time = Math.max(0, this.time - dt);
@@ -527,12 +499,8 @@ export class Game {
       }
       if (this.fever > 0) { this.fever = Math.max(0, this.fever - dt); if (this.fever === 0) this.onFever?.(false); }
       const m = this.mon;
-      if (m && !m.dead) {   // 怪物出招計時：時間停止、暈眩、瞄準技能時不動
-        if (!(c < this.until.freeze || c < m.stun || this.act)) m.t += dt;
-        if (!m.rushed && m.t >= m.gap * .5) { m.rushed = true; this.startRush(); }   // 兩次出招中間會橫衝直撞一次
-        if (m.t >= m.gap) { m.t = 0; m.rushed = false; this.monsterAttack(); }
-      }
-      if (this.time <= 0 && !this.act) { this.phase = 'bonus'; this.chain = []; this.endT = c; this.onCard?.('TIME UP!', 'up'); this.sound?.('end'); this.shake = 10; this.flash = 1; }
+      if (m && !m.dead) MON.stepCast(this, dt);   // 集氣 → 預告 → 放招
+      if (this.time <= 0 && !this.act) { this.phase = 'bonus'; if (m) m.cast = null; this.until.dark = 0; this.chain = []; this.endT = c; this.onCard?.('TIME UP!', 'up'); this.sound?.('end'); this.shake = 10; this.flash = 1; }
     } else if (this.phase === 'bonus') {
       const bub = this.heads.find(h => h.kind === 'bubble' && !h.die);
       if (c - this.endT > 1.2) {
@@ -553,11 +521,11 @@ export class Game {
       if (this.phase === 'play' && this.rand() < BIG_CHANCE && this.heads.filter(o => o.big && !o.die).length < BIG_MAX) { h.big = true; h.r = BIG_R; h.y -= 30; }
     }
     // 物理（整理、倒帶這種招式自己排頭的位置，期間不算物理）
-    this.updateMon(dt);
+    this.updateMon(dt); if (this.mon) MON.stepBoard(this);
     const hs = this.act?.still ? [] : this.heads, pull = c < this.until.pull;
     for (const h of hs) {
       if (h.die) continue;
-      h.vy += GRAV * dt;
+      h.vy += (h.float ? (h.y > H * .3 ? -260 : 200) : GRAV) * dt; if (h.float) { h.vx *= .97; h.vy *= .97; }   // 被附身的頭會飄起來
       if (pull && this.pullSet?.has(h.id)) { const P = this.pullAt || CENTER, dx = P.x - h.x, dy = P.y - h.y, d = Math.hypot(dx, dy) || 1; h.vx += dx / d * 5200 * dt; h.vy += dy / d * 5200 * dt - GRAV * dt * .8; }
       h.vx *= .992; h.vy *= .992; h.w *= .985; h.w -= h.a * 6 * dt; if (h.a > .8) { h.a = .8; h.w = Math.min(h.w, 0); } else if (h.a < -.8) { h.a = -.8; h.w = Math.max(h.w, 0); }   // 歪的頭會慢慢轉回來一點，不會整顆倒過來
       h.x += h.vx * dt; h.y += h.vy * dt; h.a += h.w * dt;
@@ -649,7 +617,7 @@ export class Game {
     return { score: this.score, time: this.time, total: GAME_SECONDS + (this.items.includes('time') ? 5 : 0) + this.extra, gauge: this.gauge, need: this.need,
       fever: this.fever, feverMax: this.feverMax || FEVER_SECONDS, feverGauge: this.feverGauge, combo: this.combo, comboLeft: this.clock < this.until.combo ? 1 : Math.max(0, Math.min(1, 1 - (this.clock - this.lastClear) / COMBO_GAP)), ready: this.skillReady(), act: this.act ? this.act.tip : null, ice: this.clock < this.until.ice,
       frozen: this.clock < this.until.freeze && this.phase === 'play', coins: this.bonusCoins, canShuffle: this.canShuffle(), danger: this.phase === 'play' && this.time <= 10, phase: this.phase, boost: this.clock < this.until.boost, wild: this.clock < this.until.wild,
-      mon: this.mon ? { hp: this.mon.hp, max: this.mon.maxHp, charge: this.mon.t / this.mon.gap, shield: this.clock < this.mon.shield, inv: this.clock < this.mon.inv, rage: this.mon.rage, gray: this.clock < this.until.gray, stun: !this.mon.dead && this.phase === 'play' && (this.clock < this.mon.stun || this.clock < this.until.freeze), dead: this.mon.dead } : null };
+      mon: this.mon ? { hp: this.mon.hp, max: this.mon.maxHp, charge: this.mon.cast ? 1 : this.mon.t / this.mon.gap, shield: this.clock < this.mon.shield, inv: this.clock < this.mon.inv, rage: this.mon.rage, stun: !this.mon.dead && this.phase === 'play' && (this.clock < this.mon.stun || this.clock < this.until.freeze), dead: this.mon.dead } : null };
   }
   finish() {
     if (this.phase === 'done') return;
@@ -711,6 +679,7 @@ export class Game {
       else this.drawHead(g, h, rx, ry);
       g.globalAlpha = 1;
     }
+    if (this.mon) { MON.drawUnder(g, this, c); MON.drawOver(g, this, c); }
     // 盤面打光：大爆發的瞬間先壓暗，再由燈光照亮附近
     if (this.dusk > 0) { g.fillStyle = `rgba(3,12,22,${this.dusk * .5})`; g.fillRect(-20, -20, W + 40, H + 40); }
     if (this.fx.some(f => f.type === 'lamp')) {
@@ -718,7 +687,7 @@ export class Game {
       for (const f of this.fx) if (f.type === 'lamp' && c >= f.t) { const p = (c - f.t) / f.life, r = f.r * (.75 + p * .35); g.globalAlpha = (1 - p) ** 2 * .8; g.drawImage(glow(f.color), f.x - r, f.y - r, r * 2, r * 2); }
       g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     }
-    this.drawMon(g, c);
+    this.drawMon(g, c); if (this.mon) MON.drawDark(g, this, c);
     if (c < this.until.ice || this.iceQ.length) { const k = Math.min(1, (c - (this.iceT0 ||= c)) * 2.5); g.globalAlpha = k * .95; g.drawImage(frost(H), 0, 0, W, H); g.globalAlpha = 1; const left = this.until.ice - c; if (left > 0) this.num(g, left.toFixed(1), W / 2, 46, 40, '#eafaff', '#1f6fb0'); } else this.iceT0 = 0;
     if (c < this.until.wild) this.threads(g, c);
     if (act) { g.save(); g.globalAlpha = 1; try { act.draw(g); } catch (e) { console.error('招式畫面', e); act.done(); } g.restore(); g.globalAlpha = 1; }
@@ -763,6 +732,7 @@ export class Game {
       const a = (.28 + (10 - this.time) * .04) * (.5 + .5 * (this.danger || 0)), vg = g.createRadialGradient(W / 2, H / 2, H * .3, W / 2, H / 2, H * .72);
       vg.addColorStop(0, 'rgba(255,0,40,0)'); vg.addColorStop(1, `rgba(255,20,50,${Math.min(.75, a)})`); g.fillStyle = vg; g.fillRect(-20, -20, W + 40, H + 40);
     }
+    if (this.mon) MON.drawPlate(g, this);
     if (this.flash > 0) { g.fillStyle = `rgba(255,255,255,${this.flash * .38})`; g.fillRect(-20, -20, W + 40, H + 40); }
   }
   num(g, t, x, y, size, fill, stroke) { g.font = `700 ${size}px "Fredoka","Huninn",system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = size * .24; g.strokeStyle = stroke; g.strokeText(t, x, y); g.fillStyle = fill; g.fillText(t, x, y); }
@@ -772,21 +742,24 @@ export class Game {
     for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const a = l[i], b = l[j], dx = b.x - a.x, dy = b.y - a.y, m = (a.r + b.r) * 1.12; if (dx * dx + dy * dy > m * m) continue; const s = Math.sin(c * 5 + a.id) * 7; g.moveTo(a.x, a.y); g.quadraticCurveTo((a.x + b.x) / 2 - dy / 9 + s, (a.y + b.y) / 2 + dx / 9 + s, b.x, b.y); }
     g.stroke(); g.globalAlpha = 1; this.num(g, (this.until.wild - c).toFixed(1), W / 2, 46, 40, '#ffe0e0', '#a01024');
   }
+  /** 黑白版的頭（每種只做一次）：只去色，不動透明的地方 */
+  grayOf(t, img) {
+    if (!img?.width) return img; const o = (this.grays ||= {}); if (o[t]?.src === img) return o[t];
+    const k = document.createElement('canvas'); k.width = img.width; k.height = img.height; const x = k.getContext('2d'); x.drawImage(img, 0, 0);
+    x.globalCompositeOperation = 'saturation'; x.fillStyle = '#808080'; x.fillRect(0, 0, k.width, k.height); x.globalCompositeOperation = 'destination-in'; x.drawImage(img, 0, 0);
+    k.src = img; k.ring = img.ring; k.plush = img.plush; return o[t] = k;
+  }
   drawHead(g, h, rx, ry) {
-    const img = this.faces[h.t];
+    let img = this.faces[h.t]; if (this.clock < h.cp) img = this.grayOf(h.t, img);   // 影印機的黑白影本
     g.save(); g.translate(h.x, h.y);
     g.rotate(h.a || 0);
+    if (h.seal && h.sb === 'flat') { g.rotate(-(h.a || 0)); g.translate(0, ry * .4); g.scale(1.2, .52); }   // 被踩扁
+    if (h.gl) g.translate(((this.clock * 22 + h.id | 0) % 3 - 1) * 3, 0);
     const f = img?.ring ? 1.07 : img?.plush ? 1.02 : 1;   // 畫的大小≈碰撞圓，頭跟頭貼著不疊進去（Machi：正版不會疊太多）
     if (img) g.drawImage(img, -rx * f, -ry * f, rx * 2 * f, ry * 2 * f);
     else { g.fillStyle = '#ddd'; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 6.29); g.fill(); }
-    if (this.clock < this.until.gray && h.kind === 'head') {   // 怪物的去色光線：顏色（含外框色）全拿掉
-      g.globalCompositeOperation = 'saturation'; g.fillStyle = '#808080'; g.beginPath(); g.ellipse(0, 0, rx * f * 1.04, ry * f * 1.04, 0, 0, 6.29); g.fill(); g.globalCompositeOperation = 'source-over'; }
-    if (h.seal) {   // 怪物的封印：灰一層＋紅色印章，旁邊有消除就解開
-      g.fillStyle = 'rgba(70,70,80,.45)'; g.beginPath(); g.arc(0, 0, rx * .98, 0, 6.29); g.fill();
-      g.rotate(-.25); g.strokeStyle = '#e0303a'; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, rx * .62, 0, 6.29); g.stroke();
-      g.fillStyle = 'rgba(255,240,240,.85)'; g.beginPath(); g.arc(0, 0, rx * .56, 0, 6.29); g.fill();
-      g.fillStyle = '#e0303a'; g.font = `900 ${Math.round(rx * .66)}px "Huninn","Noto Sans TC",system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('封', 0, 2); g.rotate(.25);
-    }
+    if (h.gl) { const q = (this.clock * 14 + h.id | 0) % 5; g.fillStyle = 'rgba(90,255,150,.6)'; g.fillRect(-rx * .9, (q - 2) * ry * .3, rx * 1.8, 5); g.fillStyle = 'rgba(255,70,160,.55)'; g.fillRect(-rx * .8, (2 - q) * ry * .24 + 6, rx * 1.6, 3); }   // 當機雜訊
+    if (h.seal || h.tb) MON.drawState(g, this, h, rx, ry);
     if (h.mk || h.ice || h.seed) drawMark(g, this, h, rx, ry);
     if (h.sticker) {
       g.rotate(.2); g.fillStyle = '#ffe066'; g.strokeStyle = '#c99a00'; g.lineWidth = 2;
@@ -832,27 +805,28 @@ export class Game {
     }
     g.restore();
   }
-  /** 盤面裡的怪物：玩偶圖會上下彈、走路左右晃，被打到閃白；出招前紅光、防護罩、暈眩星星、頭上小血條 */
+  /** 盤面裡的怪物：玩偶圖會上下彈、走路左右晃，被打到閃白；預告時的倒數圈與驚嘆號、金盾、暈眩星星、頭上小血條 */
   drawMon(g, c) {
     const m = this.mon; if (!m || m.dead) return;
     const r = m.r, img = this.monImg, hit = c - (m.hitT || -9), rushing = c < m.rushT;
-    const bob = Math.sin(c * 4) * 3, wob = Math.sin(c * 9) * (Math.hypot(m.vx, m.vy) > 20 ? .08 : .02);
+    const bob = m.crawl || m.ent < MON.ENTER_SEC ? 0 : Math.sin(c * 4) * 3, wob = Math.sin(c * 9) * (Math.hypot(m.vx, m.vy) > 20 ? .06 : .02);
+    if (m.al <= .01) return;
     g.save(); g.translate(m.x, m.y);
-    g.fillStyle = 'rgba(10,30,20,.28)'; g.beginPath(); g.ellipse(0, r * .9, r * .8, r * .22, 0, 0, 6.29); g.fill();
-    const warn = m.t / m.gap > .78 && c >= m.stun && c >= this.until.freeze;
-    if (warn || rushing) { const a = .35 + .3 * Math.sin(c * 20); g.globalAlpha = a; g.drawImage(this.glowG, -r * 1.7, -r * 1.7, r * 3.4, r * 3.4); g.globalAlpha = 1;
-      g.strokeStyle = `rgba(255,60,80,${a + .2})`; g.lineWidth = 5; g.beginPath(); g.arc(0, 0, r * 1.08, 0, 6.29); g.stroke(); }
-    g.save(); g.translate(0, bob); g.rotate(wob + (rushing ? Math.sin(c * 30) * .12 : 0));
-    const sq = hit < .15 ? 1 - Math.sin(hit / .15 * Math.PI) * .12 : 1; g.scale(m.face * (2 - sq), sq);
+    if (!m.crawl) { const k = Math.max(.3, 1 - m.z / 300); g.fillStyle = `rgba(10,30,20,${.28 * m.al})`; g.beginPath(); g.ellipse(0, r * .9, r * .8 * k, r * .22 * k, 0, 0, 6.29); g.fill(); }
+    g.translate(0, -m.z);
+    if (m.cast || rushing) { g.globalAlpha = .4 + .25 * Math.sin(c * 20); g.drawImage(this.glowG, -r * 1.7, -r * 1.7, r * 3.4, r * 3.4); g.globalAlpha = 1; }
+    g.save(); g.globalAlpha = m.al; g.translate(0, bob); g.rotate(m.rot + wob + (rushing ? Math.sin(c * 30) * .12 : 0));
+    const sq = hit < .15 ? 1 - Math.sin(hit / .15 * Math.PI) * .12 : 1; g.scale(m.face * (2 - sq) * m.sx, sq * m.sy);
     const S = r * 2.3;
     if (img?.complete && img.naturalWidth) g.drawImage(img, -S / 2, -S / 2, S, S);
     else { g.fillStyle = m.color; g.beginPath(); g.arc(0, 0, r, 0, 6.29); g.fill(); }
-    if (hit < .12) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = (1 - hit / .12) * .7; if (img?.complete) g.drawImage(img, -S / 2, -S / 2, S, S); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+    if (hit < .12) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = (1 - hit / .12) * .7 * m.al; if (img?.complete) g.drawImage(img, -S / 2, -S / 2, S, S); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
     g.restore();
     if (c < m.inv) { const a = .5 + .3 * Math.sin(c * 14); g.globalAlpha = a; g.strokeStyle = '#ffe066'; g.lineWidth = 8; g.beginPath(); g.arc(0, 0, r * 1.2, 0, 6.29); g.stroke(); g.fillStyle = 'rgba(255,224,102,.22)'; g.fill(); g.globalAlpha = 1;
       g.font = '900 18px "Huninn","Noto Sans TC",system-ui,sans-serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#6b3f00'; g.strokeText('無敵', 0, r * 1.45); g.fillStyle = '#ffe066'; g.fillText('無敵', 0, r * 1.45); }
+    if (m.ent < MON.ENTER_SEC) { g.restore(); return; }
     if (m.boss) this.crown(g, 0, -r * 1.62 - 8, m.boss === 'big' ? 1.15 : .85, m.boss === 'big' ? '#ffd23f' : '#d8e2ea', m.rage);
-    if (c < m.shield) { g.globalAlpha = .55 + .2 * Math.sin(c * 8); g.strokeStyle = '#8fe0ff'; g.lineWidth = 6; g.beginPath(); g.arc(0, 0, r * 1.15, 0, 6.29); g.stroke(); g.fillStyle = 'rgba(143,224,255,.18)'; g.fill(); g.globalAlpha = 1; }
+    MON.drawAura(g, this, c);
     if (c < m.stun) for (let i = 0; i < 3; i++) { const a = c * 4 + i * 2.09; this.star(g, Math.cos(a) * r * .7, -r * 1.05 + Math.sin(a) * 8, 8, '#fff3a0'); }
     // 頭上小血條
     const w = r * 1.6, p = m.hp / m.maxHp; g.fillStyle = 'rgba(20,10,30,.75)'; g.beginPath(); g.roundRect(-w / 2 - 3, -r * 1.32 - 3, w + 6, 14, 7); g.fill();
@@ -869,17 +843,7 @@ export class Game {
     g.restore();
   }
   star(g, x, y, r, color) { g.fillStyle = color; g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? r * .45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.fill(); }
-  /** 怪物丟下來的廢紙團：揉皺的紙球，不能連，旁邊有消除才清得掉 */
-  drawJunk(g, h, r) {
-    g.save(); g.translate(h.x, h.y); g.rotate(h.a || 0);
-    const pts = 11; g.beginPath();
-    for (let i = 0; i < pts; i++) { const a = i / pts * 6.283, rr = r * (.86 + ((h.id * 7 + i * 13) % 5) * .045); g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
-    g.closePath(); const gr = g.createRadialGradient(-r * .3, -r * .35, r * .1, 0, 0, r); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#c9cfd6');
-    g.fillStyle = gr; g.fill(); g.lineWidth = 3; g.strokeStyle = '#5b6470'; g.stroke();
-    g.strokeStyle = '#8a939e'; g.lineWidth = 2; g.beginPath(); g.moveTo(-r * .5, -r * .1); g.lineTo(-r * .05, r * .15); g.lineTo(r * .4, -r * .25); g.moveTo(-r * .2, -r * .55); g.lineTo(r * .05, -r * .2); g.moveTo(-r * .35, r * .5); g.lineTo(r * .3, r * .35); g.stroke();
-    g.strokeStyle = '#e05a5a'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(r * .1, r * .05); g.lineTo(r * .45, r * .3); g.stroke();
-    g.restore();
-  }
+  drawJunk(g, h, r) { MON.drawJunk(g, this, h, r); }   // 廢紙、蟲蛋、金磚：不能連，旁邊有消除才清得掉
   badge(g, x, y, s) {
     g.save(); g.translate(x, y); g.fillStyle = '#ff6fa8'; g.strokeStyle = '#fff'; g.lineWidth = 3;
     g.beginPath(); g.arc(0, 0, 15, 0, 6.29); g.fill(); g.stroke();
@@ -904,6 +868,7 @@ export class Game {
     else if (f.type === 'bit') { const im = bit(f.k), tt = c - f.t; if (im) { g.globalAlpha = Math.min(1, (1 - p) * 2); g.translate(f.x + f.vx * tt, f.y + f.vy * tt + (f.k === 'steam' || f.k === 'fire' ? -200 : 420) * tt * tt); g.rotate(f.rot + f.w * tt); const r = f.r * (f.k === 'steam' ? 1 + p : 1 - p * .3); g.drawImage(im, -r, -r, r * 2, r * 2); } }
     else if (f.type === 'zap') { g.globalAlpha = 1 - p; g.lineCap = 'round'; for (const [col, w] of [['#ff5a5a', 9], ['#ffe066', 5], ['#fff', 2]]) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(f.x, f.y); for (let i = 1; i < 4; i++) { const q = i / 4, o = Math.sin(i * 9 + (c * 40 | 0) * 2.3) * 13; g.lineTo(f.x + (f.x2 - f.x) * q + o, f.y + (f.y2 - f.y) * q - o); } g.lineTo(f.x2, f.y2); g.stroke(); } }
     else if (f.type === 'bloom') drawBloom(g, f, p);
+    else if (f.type === 'spr') MON.drawSprFx(g, f, c);
     else if (f.type === 'drop') { const tt = c - f.t; g.globalAlpha = 1 - p; g.fillStyle = f.color; g.beginPath(); g.arc(f.x + f.vx * tt, f.y + f.vy * tt + 400 * tt * tt, f.r * (1 - p * .6), 0, 6.29); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke(); }
     else if (f.type === 'star') {
       const tt = c - f.t; g.globalAlpha = 1 - p; g.translate(f.x + f.vx * tt, f.y + f.vy * tt + 260 * tt * tt); g.rotate(f.rot + tt * 6); g.fillStyle = '#fff6b0';

@@ -31,6 +31,7 @@ https://emc-art.com/heads/ ・元宇宙右上「小遊戲」面板也有入口�
 | --- | --- |
 | `logic.js` | 角色、技能數值、分數、轉蛋、存檔格式（純函式） |
 | `game.js` | 一局：圓形物理、連線、計分、Canvas 畫面 |
+| `mon.js` | 怪物行為：進場 `ENTER`、走法 `MOVE`、招式 `CAST`（預告 → 放招、打斷），與招式的畫面 |
 | `acts.js` | 24 位角色的專屬招式（每招一個類別：玩法、畫面、碎片造型） |
 | `tools/balance.mjs` | 機器人平衡測試 |
 | `chars.js` | 大頭圖：優先 `plush/` 絨毛玩偶；沒有的退回元宇宙角色圖集烘成圓頭 |
@@ -75,7 +76,7 @@ https://emc-art.com/heads/ ・元宇宙右上「小遊戲」面板也有入口�
 - 「開始遊戲」→ 選關卡 `#stageM`（簡單／普通／地獄分頁、10 關卡片、下方說明怪物血量／出招／弱點／首次通關獎勵）→ 開局道具 → 開打。上次選的關存在 localStorage `headsStagePick`。
 - 數值全在 `logic.js`：`STAGES`（10 隻怪：hp＝簡單血量、gap＝出招間隔、weak＝弱點技能型別、atks＝招式輪流放）、`DIFFS`（hp／出招間隔倍率、招式力道 power、分數倍率、首通獎勵、同種成串長度 run）、`ATTACKS`（招式名稱、說明、依力道算數量）。`monsterFor(關, 難度)` 組出這局的怪。
 - 傷害：連線 `linkDamage(n)＝n×(1+0.15×(n−3))`（連越長越痛），技能／泡泡每顆 `SKILL_DAMAGE`＝1.5，Fever ×1.5、弱點 ×1.3、加班衝刺／金幣雨期間加成、防護罩 ×0.3。在 `game.js` 的 `hurt()`。
-- 怪物出招 `monsterAttack()`：封印（`h.seal`，不能連，旁邊消除 `cleanse()` 或 9 秒後解開）、廢紙（`kind:'junk'`，不能連、佔位，旁邊消除才清）、催稿、補血、搞混、防護罩。時間停止、暈眩（`mon.stun`）、瞄準技能時出招條不走。
+- 怪物出招：見檔尾「怪物進場與招式全部重做」。時間停止、暈眩（`mon.stun`）、瞄準技能時出招條不走。
 - 打倒：`monsterDown()` 剩餘秒數換分數（(5000＋秒×600)×難度倍率，故意不給太多，免得刷簡單關比打高難度高分），直接進結算演出；時間到後在結算演出中打倒也算過關。結果在 `onEnd` 的 `stage`。
 - 進度：存檔 `stages {關: 1～3}`（通到簡單／普通／地獄），`winStage()` 第一次通過該難度才給遊戲幣（300／600／1,200＋每關 50）。進度上雲端（Worker `heads-save.ts` 的 `stages`，只增不減，`STAGE_COUNT` 要和 `STAGES` 一致）。解鎖：簡單要過前一關簡單；普通要過這關簡單；地獄要過這關普通。
 - 同種成串掉落（Machi：相同頭像排列太少、想把連線拉長）：`nextType()` 每次挑一種頭連續掉 `runRange` 顆、落點靠在一起，主角約 26%。機器人模擬（最佳路徑）平均每條 6→14 顆、最長 13→21 顆。
@@ -157,3 +158,12 @@ https://emc-art.com/heads/ ・元宇宙右上「小遊戲」面板也有入口�
 
 - `fx.js`／`fx/hit.webp`：盤面光影（2027-01-01）。逐格衝擊光開局先依角色顏色染好；`Game.spark／lamp／streaks` 負責爆光、打光、拖尾碎片。
 - `fx/cut/角色.webp`：放招開場的逐格特效（28 格、320px、一排 6 格）。換一支：`python3 heads/tools/pack-cutin.py 影片.mp4 角色id 起始格 結束格`，再調 `main.js` 的 `FRONT`，並把 `warmCut` 的 `?v=` 加一。
+
+## 怪物進場與招式全部重做（2027-01-01，取代前面各節的封印／廢紙／去色／洗牌／亂入／無敵與橫衝直撞）
+- Machi：每隻怪出招都一樣，參考 Tsum Tsum 全盤重做。行為全在 `mon.js`，數字在 `logic.js` 的 `ATTACKS`（`amt(力道, 等級)`）與 `BASE.atks`。
+- 進場 `ENTER[怪]`：2 秒（`ENTER_SEC`，不扣時間），演完才 READY → GO，點一下跳過（`skipEnter`）；下方名牌 `drawPlate`。
+- 走法 `MOVE[怪]`：回傳想要的速度，或自己改位置後回傳 `null`（臭蟲沿牆爬）。
+- 出招 `stepCast`：集氣滿 → `CAST[招].aim` 決定打哪裡、`tell` 秒預告（`under` 畫範圍、`mark` 圈頭、`pose` 動作）→ `fire`。預告中被泡泡／技能／連 7 顆／身邊連 4 顆打到就打斷、暈 1.6 秒（`onStrike`）。`twin`（第 3 章起、暴怒後）兩招接著出。
+- 頭的狀態：`seal`＋`sb`（wrap／lock／wisp／burn／flat，不能連，旁邊消除解開，全場最多 18 顆）、`tb` 倒數鬧鐘、`gl` 當機、`cp` 黑白影本；`kind:'junk'` 的 `jk`＝paper／egg／brick。盤面上的東西在 `G.hz`（墨汁、掃描線、橡皮擦、漩渦），關燈是 `until.dark`。
+- 新增一招：`ATTACKS` 加名稱說明、`CAST` 加做法、放進 `BASE.atks`；測試會檢查每招只屬於一隻怪、沒有用不到的招。
+- 道具圖 `fx/mon.webp`（ChatGPT 生圖，`tools/pack-monfx.py` 打包，順序＝`SPR`）。開局道具圖示 `ui/it-*.webp`（`tools/pack-items.py`）。

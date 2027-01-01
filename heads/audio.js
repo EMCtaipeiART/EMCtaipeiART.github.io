@@ -67,6 +67,13 @@ export function play(name, n = 0) {
     case 'whoosh': tone(700, .16, 'sine', .12, 0, .3); break;
     case 'meow': tone(620, .16, 'triangle', .14, 0, 1.6); tone(990, .3, 'triangle', .12, .15, .6); break;
     case 'bark': tone(330, .1, 'sawtooth', .1, 0, .6); tone(360, .12, 'sawtooth', .1, .17, .55); break;
+    // 怪物的進場與招式
+    case 'thud': tone(150, .22, 'sine', .4, 0, .45); tone(300, .08, 'triangle', .12, 0, .5); break;
+    case 'alarm': for (let i = 0; i < 6; i++) tone(i % 2 ? 1568 : 1318, .06, 'triangle', .11, i * .07); break;
+    case 'fire': tone(260, .5, 'sawtooth', .06, 0, .35); tone(520, .35, 'triangle', .12, 0, .3); break;
+    case 'squish': tone(300, .16, 'sine', .2, 0, .5); tone(520, .12, 'sine', .1, .08, 1.7); break;
+    case 'lock': tone(1046, .05, 'triangle', .14); tone(698, .1, 'triangle', .14, .07); break;
+    case 'break': [0, 5, 12].forEach((s, i) => tone(784 * 2 ** (s / 12), .14, 'triangle', .14, i * .05)); tone(2600, .12, 'triangle', .05, 0, .6); break;
     case 'card': tone(660, .1, 'triangle', .12); tone(990, .14, 'triangle', .1, .06); break;
   }
 }

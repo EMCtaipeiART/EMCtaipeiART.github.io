@@ -2,12 +2,12 @@
 import { CHARS, setGone, isGone, roster, liveOwned, settleMain, compensateGone, GROUPS, ITEMS, byId, GACHA_PRICE, STARTER_PULLS, DUP_REFUND, SKILL_MAX, LEVEL_MAX, skillText, gaugeOf, expNeed, addExp,
   goldForScore, expForScore, levelMult, pull, applyPull, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_BONUS, ticketsLeft, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng,
   STAGES, DIFFS, ATTACKS, monsterFor, stageOpen, stageCleared, stageReward, winStage, nextStage, diffOf, CLASSIC,
-  CHAPTERS, CHAPTERS_OPEN, STAGE_OPEN, STAGE_TOTAL, chapterOf, TRAITS } from './logic.js?v=3';
-import { Game } from './game.js?v=26';
-import { bit } from './acts.js?v=2';
-import { monsterUrl, monstersReady, tinted } from './monsters.js?v=5';
-import { ready, newcomers, facesFor, faceUrl, heroImage } from './chars.js?v=6';
-import { play, setAudio, unlock, music, pauseMusic } from './audio.js?v=7';
+  CHAPTERS, CHAPTERS_OPEN, STAGE_OPEN, STAGE_TOTAL, chapterOf, TRAITS } from './logic.js?v=4';
+import { Game } from './game.js?v=27';
+import { bit } from './acts.js?v=3';
+import { monsterUrl, monstersReady, tinted } from './monsters.js?v=6';
+import { ready, newcomers, facesFor, faceUrl, heroImage } from './chars.js?v=7';
+import { play, setAudio, unlock, music, pauseMusic } from './audio.js?v=8';
 
 const $ = id => document.getElementById(id);
 const fmt = n => Math.round(n).toLocaleString('en-US');
@@ -417,8 +417,9 @@ function paintStage() {
       <b class="si-name">${m.boss ? `<span class="boss-tag ${m.boss}">${m.boss === 'big' ? '大魔王' : '中魔王'}</span>` : ''}第 ${m.id} 關 ${open ? m.name : '？？？'}<span class="mon-diff ${m.diff}">${m.diffName}</span></b>
       <q>${open ? m.line : prevHint(m.id, pick.diff)}</q>
       <div class="si-tags"><span>血量 <b>${fmt(m.maxHp)}</b></span><span>每 ${m.gap.toFixed(1)} 秒出招</span><span class="weak${weakHit ? ' hit' : ''}">弱點 ${m.weak}型${weakHit ? '・剋制！' : ''}</span><span class="trait">${TRAITS[m.trait].name}</span></div>
-      <p class="si-trait"><b>${TRAITS[m.trait].name}</b>${TRAITS[m.trait].text}${m.boss === 'big' ? '・半血進入第二階段（無敵 2 秒、出招變快、多兩招）' : m.boss === 'mid' ? '・半血暴怒，出招變快' : ''}</p>
-      <ul class="si-atks">${[{ kind: 'rush', n: 0 }, ...m.acts].map(a => `<li><b>${ATTACKS[a.kind].name}</b>${ATTACKS[a.kind].text(a.n)}</li>`).join('')}${m.rageActs.map(a => `<li class="rage"><b>第二階段・${ATTACKS[a.kind].name}</b>${ATTACKS[a.kind].text(a.n)}</li>`).join('')}</ul>
+      <p class="si-trait"><b>${TRAITS[m.trait].name}</b>${TRAITS[m.trait].text}${m.boss === 'big' ? '・半血進入第二階段（無敵 2 秒、出招變快、會連招）' : m.boss === 'mid' ? '・半血暴怒，出招變快、會連招' : ''}</p>
+      <ul class="si-atks">${m.acts.map(a => `<li><b>${ATTACKS[a.kind].name}</b>${ATTACKS[a.kind].text(a.n)}</li>`).join('')}${m.twin ? '<li><b>連招</b>兩招接著出</li>' : ''}${m.rageActs.map(a => `<li class="rage"><b>第二階段・${ATTACKS[a.kind].name}</b>${ATTACKS[a.kind].text(a.n)}</li>`).join('')}</ul>
+      <p class="si-trait"><b>打斷出招</b>頭上出現驚嘆號時，戳泡泡、放技能、一次連 7 顆，或在牠身邊連 4 顆，就能打斷並讓牠暈一下</p>
       <small class="si-reward">${done ? '已通過・再打可刷分數' : `首次通過 <i class="coin-ico"></i>${fmt(stageReward(m.id, m.diff))}`}・分數 ×${m.scoreMult}</small></div>`;
   $('stageGo').disabled = !open;
   $('stageGo').textContent = open ? `挑戰 ${m.name}！` : '還沒解鎖';
@@ -464,7 +465,7 @@ function paintItems() {
   $('itemsStage').hidden = !st; if (st) $('itemsStage').textContent = `第 ${st.id} 關 ${st.name}・${st.diffName}`;
   $('itemsList').innerHTML = ITEMS.map(it => {
     const on = save.items.includes(it.id), cant = !on && (save.items.length >= 3 || save.coins < it.price + cost());
-    return `<button class="item${on ? ' on' : ''}" data-id="${it.id}" type="button"${cant ? ' disabled' : ''}><span class="ico">${{ time: '+5', score: '%', bubble: '泡', four: '4' }[it.id]}</span><span><b>${it.name}</b><small>${it.desc}</small></span><span class="price"><i class="coin-ico"></i>${fmt(it.price)}</span></button>`;
+    return `<button class="item${on ? ' on' : ''}" data-id="${it.id}" type="button"${cant ? ' disabled' : ''}><img class="ico" src="./ui/it-${it.id}.webp?v=1" alt="" width="58" height="58"><span><b>${it.name}</b><small>${it.desc}</small></span><span class="price"><i class="coin-ico"></i>${fmt(it.price)}</span></button>`;
   }).join('');
   $('goB').textContent = cost() ? `出發！（${fmt(cost())}）` : '出發！';
 }
@@ -506,11 +507,8 @@ function startGame(items, opt = {}) {
   let monster = classic ? null : monsterFor(stage, diff);
   if (monster && opt.coop) monster = { ...monster, maxHp: Math.round(monster.maxHp * COOP_HP) };   // 雙打：兩個人一起打，血量加厚
   $('monBar').hidden = classic; if (monster) paintMonster(monster);
-  // 怪物會「亂入新人」的關卡：先挑一位這局盤面上沒有的同事，當作亂入的頭
-  const wantsExtra = monster && [...monster.acts, ...monster.rageActs].some(a => a.kind === 'extra');
-  const extraType = wantsExtra ? (roster().map(c => c.id).filter(id => !types.includes(id)).sort(() => Math.random() - .5)[0] || '') : '';
   if (save.main) warmCut(save.main); warmUi();
-  game = new Game({ canvas: $('cv'), types, main: save.main, skillLv: o.skill, levels, faces: facesFor(extraType ? [...types, extraType] : types), items, sound: play, extraType, heroImg: heroImage(save.main),
+  game = new Game({ canvas: $('cv'), types, main: save.main, skillLv: o.skill, levels, faces: facesFor(types), items, sound: play, monArt, heroImg: heroImage(save.main),
     classic, monster, monImg: monster ? tinted(monsterUrl(monster), monster.hue) : null, runRange: classic ? CLASSIC_RUN : diffOf(diff).run, onHit: monHit, onMonster: monEvent,
     onHud: hud, onEnd: end, onCutin: cutin, onCard: card, onFever: feverFx });
   game.castArt = () => cutArt?.id === save.main && cutArt.ok ? cutArt.im : null;   // Machi 的招式在盤面上也用開場那張逐格圖
@@ -518,6 +516,7 @@ function startGame(items, opt = {}) {
   const guests = types.filter(t => !save.owned[t] && byId[t]);
   $('statusTip').textContent = guests.length ? `客串：${guests.join('、')}（收集到就能當主角）` : `盤面：${types.join('、')}`;
 }
+const arts = {}, monArt = id => arts[id] ||= tinted(monsterUrl({ mon: id }), 0);   // 大魔王「召喚部下」叫出來的怪
 // ---- 怪物血條 ----
 let lagT = 0;
 function paintMonster(m) {
@@ -544,6 +543,7 @@ function monEvent(ev) {
   if (ev === 'down' && duoGame?.kind === 'coop' && duo) { duoFlush(); duo.link.send({ t: 'down' }); }
   if (ev === 'down') { b.classList.add('dead'); $('monAtk').style.width = '0'; navigator.vibrate?.([40, 60, 40, 60, 120]); return; }
   if (ev === 'attack') { b.classList.remove('attack'); void b.offsetWidth; b.classList.add('attack'); }
+  if (ev === 'break') navigator.vibrate?.([15, 25, 40]);
   if (ev === 'rage') { b.classList.add('rage'); navigator.vibrate?.([60, 40, 60]); }
 }
 let lastCombo = 0;

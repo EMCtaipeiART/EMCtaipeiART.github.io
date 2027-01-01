@@ -130,7 +130,9 @@ t('怪物招式：每關組合不同、第 5 關中魔王、第 10 關大魔王�
   assert.ok(open.every(s => s.boss === (s.no === 10 ? 'big' : s.no === 5 ? 'mid' : '')));
   assert.ok(open.filter(s => s.boss === 'big').every(s => s.rage.length >= 1 && s.rage.every(k => ATTACKS[k] && !s.atks.includes(k))));
   assert.ok(open.every(s => TRAITS[s.trait]));
-  for (const k of ['gray', 'shuffle', 'extra', 'invinc']) assert.ok(open.some(s => s.atks.includes(k)), k);
+  { const own = {}; for (const s of STAGES) for (const k of s.atks) (own[k] ||= new Set()).add(s.mon);
+    assert.ok(Object.values(own).every(v => v.size === 1), '每一招只屬於一隻怪');
+    assert.equal(new Set([...Object.keys(own), ...open.flatMap(s => s.rage)]).size, Object.keys(ATTACKS).length, '沒有用不到的招'); }
   assert.equal(traitMult('combo', { src: 'link', combo: 20 }), 1.8);
   assert.equal(traitMult('long', { src: 'link', n: 7 }), 1); assert.ok(traitMult('long', { src: 'link', n: 8 }) > 1);
   assert.equal(traitMult('bomb', { src: 'bomb' }), 2.5); assert.equal(traitMult('bomb', { src: 'skill' }), 1);
