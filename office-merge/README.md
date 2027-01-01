@@ -136,3 +136,7 @@
 ## 離職同仁下架（2027-01-01）
 - 名單來自元宇宙的離職設定（Worker `pixelOfficeLeft()`），`officeMergeRank` 一起回 `left`，前端存 localStorage `headsLeft`（和頭頭是道共用）。`logic.js` 的 `customers()` 避開他們；`PEOPLE` 保留全名單，舊存檔才驗得過。
 - 舊存檔裡離職同仁沒交的訂單，`upgradeSave` 換一位同事接手，需求與獎勵不變。闖關榜、串門子、送票名單在後端 `officeMergeNames()` 過濾；進度不刪，取消離職就會回來。
+
+## 新同事自動當客人（2027-01-01）
+- `customers()`＝`PEOPLE`＋做好人物的新同事（`newPeople()` 讀 localStorage `plazaCloudChars`，`chars.js` 每次開遊戲更新）－離職。加人不用再改 `PEOPLE`；劇情對話仍只用固定名單。
+- 存檔裡的客人如果這台裝置不認得，換一位接手、需求與獎勵不變。

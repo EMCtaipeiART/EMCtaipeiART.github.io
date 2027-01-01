@@ -188,7 +188,11 @@ export function leftPeople() {
   try { const list = JSON.parse(localStorage.getItem('headsLeft') || 'null'); if (Array.isArray(list)) return list; } catch (e) {}
   return ['邱品豪'];
 }
-export const customers = () => { const left = leftPeople(); return PEOPLE.filter(name => !left.includes(name)); };
+/** 做好人物的新同事（PEOPLE 以外）：人物清單存在這台裝置（元宇宙、遊戲入口視窗、chars.js 都會更新） */
+export function newPeople() {
+  try { return Object.keys(JSON.parse(localStorage.getItem('plazaCloudChars') || 'null')?.characters || {}).filter(n => n !== '設計測試組' && n !== '透明人' && n.length <= 12 && !PEOPLE.includes(n)); } catch (e) { return []; }
+}
+export const customers = () => { const left = leftPeople(); return [...PEOPLE, ...newPeople()].filter(name => !left.includes(name)); };
 
 export const value = lv => 2 ** (lv - 1);
 export const nameOf = o => o.machine ? machineName(o.line) : o.gen ? `${LINES[o.line].gen}（機台 ${o.lv} 級）` : lineOf(o.line).items[o.lv - 1];
@@ -330,6 +334,7 @@ function fillOrders(state, rnd) {
   while (state.orders.length < 3) state.orders.push(makeOrder(state, rnd));
 }
 
+const okName = n => typeof n === 'string' && n.length > 0 && n.length <= 12;
 // 舊存檔補上新欄位；訂單角色（會計、老闆…）換成現在的人物，棋盤進度保留
 export function upgradeSave(s, rnd = Math.random, now = Date.now()) {
   if (!s) return s;
@@ -354,10 +359,10 @@ export function upgradeSave(s, rnd = Math.random, now = Date.now()) {
   if (typeof s.tut !== 'boolean') s.tut = s.done > 0 || s.chapter > 0;
   if (!Number.isInteger(s.heard)) s.heard = s.tut ? s.chapter : -1;
   if (Array.isArray(s.orders)) {
-    if (s.orders.some(o => !PEOPLE.includes(o?.who))) s.orders = [];
-    // 離職同仁還沒交的訂單：換一位同事接手，需求和獎勵不變（劇情訂單不動）
-    const left = leftPeople();
-    for (const o of s.orders) if (o.story === undefined && left.includes(o.who)) o.who = pick(customers().filter(n => !s.orders.some(x => x.who === n)), rnd);
+    if (s.orders.some(o => !okName(o?.who) || !Array.isArray(o.need))) s.orders = [];
+    // 客人不在名單上（離職、舊版角色、這台還不認得的新同事）：換一位同事接手，需求和獎勵不變（劇情訂單不動）
+    const live = customers();
+    for (const o of s.orders) if (o.story === undefined && !live.includes(o.who)) o.who = pick(live.filter(n => !s.orders.some(x => x.who === n)), rnd);
     fillOrders(s, rnd);
   }
   return s;
@@ -602,5 +607,5 @@ export function isValidSave(s) {
     Array.isArray(s.lines) && s.lines.every(k => !!LINES[k]) && !!s.rank && !!s.shards && Array.isArray(s.gifts) && s.gifts.every(item) && Number.isInteger(s.chapter) && s.chapter >= 0 && s.chapter <= CHAPTERS.length && Number.isInteger(s.progress) && Number.isInteger(s.overtime) &&
     Number.isInteger(s.energy) && s.energy >= 0 && Number.isFinite(s.energyAt) && Number.isFinite(s.xp) &&
     Array.isArray(s.orders) && s.orders.length === 3 &&
-    s.orders.every(o => o && PEOPLE.includes(o.who) && Array.isArray(o.need) && o.need.every(n => item(n) && !!n.line && !n.gen) && Number.isFinite(o.reward));
+    s.orders.every(o => o && okName(o.who) && Array.isArray(o.need) && o.need.every(n => item(n) && !!n.line && !n.gen) && Number.isFinite(o.reward));
 }

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { skillVal, levelMult, baseScore, STAGE_OPEN, ATTACKS, TRAITS, traitMult, nearBonus, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_POOL, ticketsLeft, mergeSave, CHARS, byId, GROUPS, SKILL_MAX, STARTER_PULLS, GACHA_PRICE, DUP_REFUND, skillText, gaugeOf, clearScore, linkMult, bubbleFor,
   STAGES, DIFFS, monsterFor, stageOpen, winStage, nextStage, linkDamage, pull, applyPull, freshSave, readSave, boardTypes, addExp, expNeed, LEVEL_MAX, goldForScore, weekKey, rng, isGhost, SAVE_VERSION,
-  setGone, roster, liveOwned, compensateGone, addPeople, PALS, BOND, bondLv, bondGain, palNeed, palOf, cloudPart } from './logic.js';
+  setGone, roster, liveOwned, compensateGone, addPeople, greetNew, newSkillOf, NEW_SKILLS, PALS, BOND, bondLv, bondGain, palNeed, palOf, cloudPart } from './logic.js';
 
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('✓', name); };
 
@@ -66,6 +66,19 @@ t('離職同仁下架：轉不到、不上盤面、主角換回自己，存檔�
 t('新同事排在寵物前面', () => {
   addPeople(['測試新人']); assert.equal(CHARS.findIndex(c => c.id === '測試新人') + 1, CHARS.findIndex(c => c.group === '寵物'));
   CHARS.splice(CHARS.findIndex(c => c.id === '測試新人'), 1); delete byId.測試新人;
+});
+t('新夥伴：每人介紹一次送一張券，新玩家與自己不送，換裝置不重複；入門招式依名字固定', () => {
+  const names = ['測試甲', '測試乙']; addPeople(names);
+  const s = readSave({ ...freshSave('Machi'), starter: 0, stats: { games: 3 } }, 'Machi');
+  assert.deepEqual(greetNew(s, 'Machi').sort(), [...names].sort()); assert.equal(s.tix.got, 2); assert.deepEqual(greetNew(s, 'Machi'), []);
+  const other = mergeSave(readSave({ ...freshSave('Machi'), starter: 0, stats: { games: 3 } }, 'Machi'), cloudPart(s), 'Machi');
+  assert.deepEqual(greetNew(other, 'Machi'), []); assert.equal(other.tix.got, 2);
+  const baby = freshSave('Machi'); assert.deepEqual(greetNew(baby, 'Machi'), []); assert.equal(baby.tix.got, 0);
+  const self = readSave({ ...freshSave('測試甲'), starter: 0, stats: { games: 1 } }, '測試甲'); assert.deepEqual(greetNew(self, '測試甲'), ['測試乙']);
+  assert.equal(byId.測試甲.skill, newSkillOf('測試甲')); assert.equal(new Set(NEW_SKILLS.map(k => k.type)).size, 5);
+  const spread = new Set(); for (let i = 0; i < 60; i++) spread.add(newSkillOf('王小' + String.fromCodePoint(0x4e00 + i * 37)).name); assert.equal(spread.size, 5);
+  for (const k of NEW_SKILLS) for (const lv of [1, 6, 10]) assert.ok(!/undefined|NaN/.test(k.text(k.val(lv))) && k.gauge[lv - 1] >= 4);
+  for (const n of names) { CHARS.splice(CHARS.findIndex(c => c.id === n), 1); delete byId[n]; }
 });
 t('經驗與等級', () => {
   assert.deepEqual(addExp(1, 0, expNeed(1)), { lv: 2, exp: 0, up: 1 });

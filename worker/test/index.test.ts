@@ -6420,7 +6420,8 @@ describe('頭頭是道雲端存檔', () => {
     const sg = await api({ action: 'headsSave', op: 'sync', token: admin, save: { stages: { 1: 1, 2: 2, 3: 9 } } }) as { save: { stages: Record<string, number> } };
     expect(sg.save.stages).toEqual({ 1: 3, 2: 2, 3: 3 });   // 關卡進度只增不減、不認得的關卡丟掉、難度最多到地獄
     await api({ action: 'headsSave', op: 'sync', token: admin, save: { stats: { topCombo: 21, topSkills: 5 } } });
-    await api({ action: 'headsSave', op: 'sync', token: admin, save: { stats: { topCombo: 9, topSkills: 6, topFevers: 2 } } });
+    await api({ action: 'headsSave', op: 'sync', token: admin, save: { stats: { topCombo: 9, topSkills: 6, topFevers: 2 }, met: { 新人甲: 1 } } });
+    expect((await api({ action: 'headsSave', op: 'sync', token: admin, save: { met: { 新人乙: 5 } } }) as { save: { met: Record<string, number> } }).save.met).toEqual({ 新人甲: 1, 新人乙: 1 });
     const rk = await api({ action: 'headsRank', op: 'save', score: 700, main: 'Machi', token: admin }) as { ranks: Array<{ name: string }> };
     const who = rk.ranks[0].name;
     const p = await api({ action: 'headsRank', op: 'profile', name: who }) as { ok: boolean; profile: Record<string, unknown> & { stats: Record<string, number> } };

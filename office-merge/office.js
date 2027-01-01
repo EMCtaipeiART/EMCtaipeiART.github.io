@@ -1,5 +1,5 @@
 // 選配專案與辦公室收藏。只使用遊戲幣及既有道具，不佔主線訂單。
-import { findNeed, refill } from './logic.js?v=13';
+import { findNeed, refill } from './logic.js?v=14';
 
 export const themes = [
   ['晨光辦公桌', 0, 0], ['薄荷木桌', 1, 600], ['櫻花書桌', 5, 1500],

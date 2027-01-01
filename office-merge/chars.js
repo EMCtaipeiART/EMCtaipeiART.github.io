@@ -18,7 +18,7 @@ async function cloudList() {
     const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 5000);
     const r = await fetch(CHAR_API, { signal: stop.signal });
     clearTimeout(timer);
-    if (r.ok) j = await r.json();
+    if (r.ok) { j = await r.json(); if (j?.characters) try { localStorage.setItem(CACHE, JSON.stringify(j)); } catch (e) {} }
   } catch (e) {}
   if (!j?.characters) { try { j = JSON.parse(localStorage.getItem(CACHE) || 'null'); } catch (e) {} }
   return j?.characters || {};

@@ -1,9 +1,9 @@
 // 頭頭是道：一局的盤面、物理、連線、技能與畫面。規則數值在 logic.js。
 import { GAME_SECONDS, MIN_LINK, FEVER_NEED, FEVER_SECONDS, COMBO_GAP, BUBBLE_R, byId, baseScore, clearScore, bubbleFor,
-  skillVal, gaugeOf, isGhost, rng, linkDamage, SKILL_DAMAGE, ATTACKS, traitMult, nearBonus } from './logic.js?v=8';
-import { ACTS, bit, glow, drawMark, drawBloom, frost } from './acts.js?v=7';
-import * as MON from './mon.js?v=6';
-import { Pal } from './pal.js?v=6';
+  skillVal, gaugeOf, isGhost, rng, linkDamage, SKILL_DAMAGE, ATTACKS, traitMult, nearBonus } from './logic.js?v=9';
+import { ACTS, bit, glow, drawMark, drawBloom, frost } from './acts.js?v=8';
+import * as MON from './mon.js?v=7';
+import { Pal } from './pal.js?v=7';
 import { warm, drawHit, HIT_FRAMES } from './fx.js?v=1';
 
 export const W = 400;
@@ -443,6 +443,11 @@ export class Game {
       case 'freeze': this.until.ice = this.clock + v; this.until.freeze = Math.max(this.until.freeze, this.clock + v + .6); this.text(W / 2, H * .3, '時間凍結！快連！', 1.5, '#bfeaff'); this.sound?.('ice', 8); break;
       case 'wild': this.until.wild = this.clock + v; this.wildTypes = this.skillLv >= 6 ? 3 : 2; this.text(W / 2, H * .3, '不同人也能連！', 1.5, '#ff8f8f'); this.sound?.('zap'); break;
       case 'random': this.clearSet(this.randomHeads(v), '報到！'); break;
+      // 新同事的入門招式（logic.js NEW_SKILLS）：先給好處，再消一批
+      case 'newTime': { const add = this.phase === 'play' ? Math.min(v.sec, Math.max(0, TIME_BONUS_MAX - this.extra)) : 0; if (add > 0) { this.extra += add; this.time += add; this.onCard?.(`+${add.toFixed(1)} 秒！`, 'time'); } this.clearSet(this.randomHeads(v.n), '打卡！'); break; }
+      case 'newFever': this.clearSet(this.randomHeads(v.n), '衝啊！'); this.addFever(Math.round(FEVER_NEED * v.add)); break;
+      case 'newScore': this.boostMult = v.mult; this.until.boost = this.clock + v.sec; this.clearSet(this.randomHeads(v.n), '請多指教！'); break;
+      case 'newCoin': this.bonusCoins += v.coin; this.text(W / 2, H * .3, `遊戲幣 +${v.coin}`, 1.4, '#ffe066'); this.sound?.('coin', 3); this.clearSet(this.randomHeads(v.n), '小小心意！'); break;
       case 'exp': this.expMult = Math.max(this.expMult, v.mult); if (this.mon) this.hurt(this.mon.maxHp * v.hit, W / 2, H * .3, true); this.clearSet(this.randomHeads(v.n)); this.text(W / 2, H * .3, `經驗 ×${v.mult.toFixed(1)}`, 1.5, '#ffc6a0'); break;
     }
   }

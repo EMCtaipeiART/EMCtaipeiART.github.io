@@ -389,3 +389,12 @@
 @media (prefers-reduced-motion:reduce) { .pal-btn.ready .halo,.pal-pop.on,.pal-btn.ready.duo { animation:none; } }
 /* 選關：說明再長，挑戰按鈕都固定在底部看得到 */
 .stage-sheet #stageGo { position: sticky; bottom: 0; z-index: 3; flex-shrink: 0; }
+/* 新夥伴登場 */
+.hi-sheet { text-align:center; }
+.hi-faces { display:flex; justify-content:center; gap:14px; margin:14px 0 6px; }
+.hi-faces figure { margin:0; flex:0 1 132px; min-width:0; animation:hi-in .5s cubic-bezier(.2,1.5,.4,1) both; } .hi-faces figure:nth-child(2) { animation-delay:.12s; } .hi-faces figure:nth-child(3) { animation-delay:.24s; }
+.hi-faces img { display:block; width:100%; aspect-ratio:1; object-fit:contain; } .hi-faces figcaption { margin-top:4px; font-size:17px; font-weight:900; }
+@keyframes hi-in { from { opacity:0; transform:translateY(26px) scale(.6); } to { opacity:1; transform:none; } }
+#app .hi-text { margin:4px 0 10px; font-size:13.5px; line-height:1.6; white-space:pre-line; }
+#app .hi-tix { display:inline-block; margin:0 auto 14px; padding:7px 16px; border-radius:99px; background:#fff3c4; color:#7a4a00; font-size:14px; font-weight:800; }
+@media (prefers-reduced-motion:reduce) { .hi-faces figure { animation:none; } }

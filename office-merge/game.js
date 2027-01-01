@@ -1,5 +1,5 @@
 // 畫面與操作。規則在 logic.js。
-import * as G from './logic.js?v=13';
+import * as G from './logic.js?v=14';
 import { art } from './art.js';
 import * as audio from './audio.js';
 import { celebrate, afterParty, scene } from './effects.js';
@@ -8,13 +8,13 @@ import { startTutorial, tutorialEvent, stopTutorial, tutorialOn } from './tutori
 import { openHome, refreshHome, setSaveState } from './home.js?v=15';
 import { createCloudSave } from './savesync.js';
 import * as cloud from './cloud.js?v=14';
-import { badges, projects, themes, submitProject, decorate } from './office.js?v=13';
+import { badges, projects, themes, submitProject, decorate } from './office.js?v=14';
 import { ranking } from './home.js?v=15';
-import { furnished, editRoom } from './room.js?v=13';
-import { annual, finishStage, roadmap } from './year.js?v=13';
-import { DAILY_NEED, DAILY_ENERGY, nextDayIn, dailyTasks, countDaily, atLeastDaily, claimDaily } from './daily.js?v=2';
+import { furnished, editRoom } from './room.js?v=14';
+import { annual, finishStage, roadmap } from './year.js?v=14';
+import { DAILY_NEED, DAILY_ENERGY, nextDayIn, dailyTasks, countDaily, atLeastDaily, claimDaily } from './daily.js?v=3';
 import { newsHTML, unread, markRead } from './news.js?v=1';
-import { GHOST, face, onFaces } from './chars.js';
+import { GHOST, face, onFaces, wantFace } from './chars.js';
 const { me, sync } = cloud;
 
 // 存檔依身分分開，同一台電腦換人登入不會拿到別人的進度
@@ -209,6 +209,7 @@ function render() {
     }).join('');
     const story = o.story !== undefined, blocked = ready && G.needsSpace(state, o);
     const wait = story ? stage.goal - stage.have : 0;   // 劇情任務：一般訂單還差幾張
+    wantFace(o.who);   // 新同事的頭像用到才讀
     const person = `<img class="face" src="${face(o.who)}" alt=""><div class="who">${o.who}</div>`;
     return `<article class="order${o.rush ? ' rush' : ''}${story ? ' story' : ''}${ready && wait <= 0 ? ' ready' : ''}${wait > 0 ? ' locked' : ''}">
       ${o.rush ? '<em>急件×2</em>' : ''}${story ? `<em>過關任務</em><button type="button" class="teller" data-story aria-label="看這一章的劇情">${person}</button>` : person}<div class="need">${wants}</div>
@@ -918,7 +919,7 @@ function chainPanel(line, lv, fromBoard = false) {
 }
 
 /* ---------- 圖鑑與說明 ---------- */
-import { initVisits } from './visits.js?v=16';
+import { initVisits } from './visits.js?v=17';
 initVisits({openPanel,onLikes:n=>social('like',n),deskScene,claimEnergy,titles:()=>badges(state),ranked:()=>ranking(state).ranked.filter(p=>p.rank).map(p=>p.name)});
 function deskScene(room = null, owner = me || GHOST) {
   const d = room || state.desk || {}, titles = badges(state);

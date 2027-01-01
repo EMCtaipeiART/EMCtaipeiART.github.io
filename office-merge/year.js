@@ -1,4 +1,4 @@
-import { findNeed, refill } from './logic.js?v=13';
+import { findNeed, refill } from './logic.js?v=14';
 import { furniture } from './gallery.js?v=12';
 
 export const chapters = [

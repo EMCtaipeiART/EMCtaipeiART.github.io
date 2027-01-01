@@ -1,12 +1,12 @@
 // 頭頭是道：畫面切換、存檔、轉蛋、商店、遊戲幣同步。
-import { CHARS, setGone, isGone, roster, liveOwned, settleMain, compensateGone, GROUPS, ITEMS, byId, GACHA_PRICE, STARTER_PULLS, DUP_REFUND, SKILL_MAX, LEVEL_MAX, skillText, gaugeOf, expNeed, addExp,
+import { CHARS, setGone, isGone, roster, liveOwned, settleMain, compensateGone, greetNew,  GROUPS, ITEMS, byId, GACHA_PRICE, STARTER_PULLS, DUP_REFUND, SKILL_MAX, LEVEL_MAX, skillText, gaugeOf, expNeed, addExp,
   goldForScore, expForScore, levelMult, pull, applyPull, dayKey, dailyFor, freshDaily, dailyAfterGame, DAILY_BONUS, ticketsLeft, freshSave, readSave, mergeSave, cloudPart, boardTypes, weekKey, rng,
   STAGES, DIFFS, ATTACKS, monsterFor, stageOpen, stageCleared, stageReward, winStage, nextStage, diffOf, CLASSIC,
-  CHAPTERS, CHAPTERS_OPEN, STAGE_OPEN, STAGE_TOTAL, chapterOf, TRAITS, PALS, BOND, BOND_MAX, bondLv, bondGain, bondText, palNeed, palOf, DUO_TEXT } from './logic.js?v=8';
-import { Game } from './game.js?v=33';
-import { bit } from './acts.js?v=7';
-import { monsterUrl, monstersReady, tinted } from './monsters.js?v=10';
-import { ready, newcomers, facesFor, faceUrl, personUrl, heroImage } from './chars.js?v=12';
+  CHAPTERS, CHAPTERS_OPEN, STAGE_OPEN, STAGE_TOTAL, chapterOf, TRAITS, PALS, BOND, BOND_MAX, bondLv, bondGain, bondText, palNeed, palOf, DUO_TEXT } from './logic.js?v=9';
+import { Game } from './game.js?v=34';
+import { bit } from './acts.js?v=8';
+import { monsterUrl, monstersReady, tinted } from './monsters.js?v=11';
+import { ready, newcomers, facesFor, faceUrl, personUrl, heroImage } from './chars.js?v=13';
 import { play, setAudio, unlock, music, pauseMusic } from './audio.js?v=9';
 
 const $ = id => document.getElementById(id);
@@ -79,12 +79,25 @@ async function cloudSync() {
       const before = JSON.stringify(cloudPart(save)), coins = save.coins, gold = save.gold;
       save = mergeSave(save, j.save, me); save.coins = coins; if (gold) save.gold = gold; prefWas = save.main + '|' + save.sound + '|' + save.pal;
       if (JSON.stringify(cloudPart(save)) !== before) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} if (!game) paintHome?.(); }
-      applyLeft(j.left);
+      applyLeft(j.left); synced = true; greet();
     }
     if (cloudFail !== !j.ok) { cloudFail = !j.ok; if (!game) paintHome?.(); }
   } catch (e) {} finally { cloudBusy = false; if (cloudAgain) setTimeout(cloudSync, 300); }
 }
-let cloudFail = false;
+let cloudFail = false, synced = false, known = false;
+/** 新夥伴登場：有人剛做好角色就介紹一次、送一張轉蛋券。等名單載好、登入的人等雲端存檔合併完（不會重複送），而且首頁沒有別的視窗才跳 */
+function greet() {
+  if (game || !known || (online() && !synced)) return;
+  const rookie = save.starter > 0 && !save.stats.games;   // 全新玩家：不跳視窗，只把現有的新同事記成認識（開場的新手轉蛋視窗開著也要記）
+  if (!rookie && [...document.querySelectorAll('#app .modal')].some(m => !m.hidden)) return;
+  const was = Object.keys(save.met).length, list = greetNew(save, me);
+  if (Object.keys(save.met).length !== was) persist();   // 沒有新人就不存，免得同步一直觸發
+  if (!list.length) return;
+  $('hiFaces').innerHTML = list.slice(0, 3).map(id => `<figure><img src="${faceUrl(id)}" alt=""><figcaption>${esc(id)}</figcaption></figure>`).join('');
+  $('hiText').textContent = list.length > 3 ? `還有 ${list.length - 3} 位也加入了，快去轉蛋認識大家。` : list.map(id => list.length > 1 ? `${id}：${byId[id].skill.name}` : `${byId[id].skill.name}，${skillText(id, 1)}`).join('\n');
+  $('hiTix').textContent = `送你 ${list.length} 張免費轉蛋券`;
+  paintHome(); open('hiM');
+}
 // 切回這個分頁／App 時再拉一次雲端（手機常常整天開著舊分頁，別台轉到的角色要馬上看得到）
 // 遊戲幣（在別款遊戲賺花的）與排名也一起更新；停在首頁時排名每 60 秒讀一次，分頁在背景或正在玩時不讀
 const comeBack = () => { cloudSync(); syncGold(); if (!game) loadRank(); };
@@ -1125,6 +1138,10 @@ ready.then(() => {
 });
 // 新同事剛做好的角色：清單到了再補進名單，排名、雙人名單就會換成他的頭
 newcomers.then(list => { if (!list.length) return; PEOPLE.push(...list); if (!game) paintHome(); cloudSync(); });   // 再同步一次，之前不認得的新同事角色才會從雲端補回來
+newcomers.then(() => { known = true; greet(); });
+for (const id of ['newsM', 'gachaM', 'resultM']) if ($(id)) new MutationObserver(() => { if ($(id).hidden) setTimeout(greet, 350); }).observe($(id), { attributes: true, attributeFilter: ['hidden'] });   // 別的視窗關掉後再介紹
+$('hiGo').addEventListener('click', () => { close('hiM'); $('gachaB').click(); });
+$('hiOk').addEventListener('click', () => { close('hiM'); play('tap'); });
 const NEWS_ID = '2027-01-01-pals';
 const seenNews = () => { localStorage.setItem('headsNews', NEWS_ID); $('newsDot').hidden = true; };
 $('newsDot').hidden = localStorage.getItem('headsNews') === NEWS_ID;

@@ -18,7 +18,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Huninn&display=swap" media="print" onload="this.media='all'">
 <link rel="preload" as="image" href="logo.webp?v=1">
 <link rel="stylesheet" href="style.css?v=28">
-<link rel="stylesheet" href="ui.css?v=16">
+<link rel="stylesheet" href="ui.css?v=17">
 </head>
 <body>
 <div id="app">
@@ -229,6 +229,16 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
       <ul class="mail-list" id="mailList"></ul><p class="dim" id="mailNote"></p></div>
   </div></div>
 
+  <div class="modal" id="hiM" hidden><div class="sheet pop hi-sheet">
+    <button class="px-x" data-close type="button" aria-label="關閉"></button>
+    <h2>新夥伴加入！</h2>
+    <div class="hi-faces" id="hiFaces"></div>
+    <p class="hi-text" id="hiText"></p>
+    <p class="hi-tix" id="hiTix"></p>
+    <button class="fat go wide" id="hiGo" type="button">去轉蛋</button>
+    <button class="fat wide" id="hiOk" type="button">等一下再轉</button>
+  </div></div>
+
   <div class="modal" id="newsM" hidden><div class="sheet pop news-sheet">
     <button class="px-x" data-close type="button" aria-label="關閉"></button>
     <h2>頭頭是道大改版！</h2>
@@ -255,7 +265,7 @@ document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:fa
 <script src="../assets/game-gold.js?v=1"></script>
 <script src="net.js?v=1"></script>
 <script src="../assets/player-gate.js?v=3"></script>
-<script type="module" src="main.js?v=60"></script>
+<script type="module" src="main.js?v=61"></script>
 <script src="../assets/play-log.js?v=1" data-game="heads"></script>
 </body>
 </html>

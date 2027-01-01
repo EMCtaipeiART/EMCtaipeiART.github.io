@@ -25,8 +25,16 @@ const Li = (a, b) => lv => Math.round(L(a, b)(lv));
 // 集氣量：Lv6 以後每級只少原本的四分之一（免得 Lv10 幾乎一直能放技能）
 const G = (a, b) => Array.from({ length: SKILL_MAX }, (_, i) => Math.round(i < 6 ? a + (b - a) * i / 5 : b + (b - a) * (i - 5) * .25 / 5));
 
-/** 還沒有專屬技能的新同事共用的一招 */
-const newSkill = () => ({ name: '新人報到', kind: 'random', type: '消除', gauge: G(15, 11), val: Li(13, 24), text: v => `隨機消掉 ${v} 顆` });
+/** 還沒有專屬技能的新同事：五種入門招式，五個類型各一種，依名字固定分配（每台裝置算出來都一樣） */
+const Nn = Li(9, 17);
+export const NEW_SKILLS = [
+  { name: '新人報到', kind: 'random', type: '消除', gauge: G(15, 11), val: Li(13, 24), text: v => `隨機消掉 ${v} 顆` },
+  { name: '準時打卡', kind: 'newTime', type: '時間', gauge: G(17, 13), val: lv => ({ n: Nn(lv), sec: L(1, 2)(lv) }), text: v => `時間 +${v.sec.toFixed(1)} 秒，再隨機消掉 ${v.n} 顆` },
+  { name: '熱血新鮮人', kind: 'newFever', type: '輔助', gauge: G(17, 13), val: lv => ({ n: Nn(lv), add: L(.12, .25)(lv) }), text: v => `Fever 條加 ${Math.round(v.add * 100)}%，再隨機消掉 ${v.n} 顆` },
+  { name: '自我介紹', kind: 'newScore', type: '分數', gauge: G(17, 13), val: lv => ({ n: Nn(lv), sec: L(3, 5)(lv), mult: L(1.2, 1.4)(lv) }), text: v => `隨機消掉 ${v.n} 顆，接著 ${v.sec.toFixed(1)} 秒分數 ×${v.mult.toFixed(2)}` },
+  { name: '見面禮', kind: 'newCoin', type: '資源', gauge: G(17, 13), val: lv => ({ n: Nn(lv), coin: Li(10, 25)(lv) }), text: v => `送 ${v.coin} 枚遊戲幣，再隨機消掉 ${v.n} 顆` },
+];
+export const newSkillOf = id => NEW_SKILLS[[...id].reduce((a, c) => (a * 31 + c.codePointAt(0)) % 9973, 7) % NEW_SKILLS.length];
 
 export const CHARS = [
   { id: 'Machi', group: '設計部', color: '#ff8fb1', skill: { name: '拍板定案', kind: 'clearMost', type: '消除', gauge: G(24, 20), val: L(0, .5),
@@ -83,7 +91,7 @@ export const CHARS = [
 export const byId = Object.fromEntries(CHARS.map(c => [c.id, c]));
 /** 名單以外、自己做好角色的新同事：也變成可以玩的頭，技能先用共用的一招 */
 export function addPeople(names) {
-  for (const id of names) if (id && !byId[id] && id !== GHOST) { const c = { id, group: '同仁', color: '#bfe3ff', skill: newSkill() }, i = CHARS.findIndex(x => x.group === '寵物'); CHARS.splice(i < 0 ? CHARS.length : i, 0, c); byId[id] = c; }   // 排在寵物前面
+  for (const id of names) if (id && !byId[id] && id !== GHOST) { const c = { id, group: '同仁', color: '#bfe3ff', skill: newSkillOf(id), fresh: true }, i = CHARS.findIndex(x => x.group === '寵物'); CHARS.splice(i < 0 ? CHARS.length : i, 0, c); byId[id] = c; }   // 排在寵物前面
 }
 // ---- 離職同仁（2026-12-31 Machi：下架並補轉蛋券）----
 // 名單來自元宇宙管理者工具的「離職人員」（Worker 的 headsRank／headsSave 會帶 left）。下架＝轉蛋、盤面、收藏、主角都不再出現；
@@ -107,6 +115,16 @@ export function compensateGone(save) {
   }
   return out;
 }
+/** 新夥伴：名單外、剛做好角色的同事，每人介紹一次並送 1 張轉蛋券。回傳這次要介紹的名字（直接改 save）。
+ *  全新的玩家先全部記成認識（他自己有新手轉蛋），自己也不算。met 會同步雲端，換裝置不會重複送 */
+export function greetNew(save, me) {
+  const list = CHARS.filter(c => c.fresh && c.id !== me && !gone.has(c.id) && !save.met[c.id]).map(c => c.id), starter = save.starter > 0 && !save.stats.games;
+  for (const id of list) save.met[id] = 1;
+  if (starter) return [];
+  save.tix.got += list.length;
+  return list;
+}
+const cleanMet = raw => Object.fromEntries(Object.keys(raw && typeof raw === 'object' ? raw : {}).filter(k => k && k.length <= 12).slice(0, 200).map(k => [k, 1]));
 const cleanComp = (raw, owned) => Object.fromEntries(Object.entries(raw && typeof raw === 'object' ? raw : {}).filter(([id]) => owned[id]).map(([id, v]) => [id, clampInt(v, 0, SKILL_MAX)]));
 export const GROUPS = ['設計部', '企劃部／專案部', '同仁', '寵物'];
 export const skillVal = (id, lv) => byId[id].skill.val(Math.max(1, Math.min(SKILL_MAX, lv || 1)));
@@ -196,7 +214,7 @@ const cleanBond = b => Object.fromEntries(Object.keys(PALS).filter(id => b?.[id]
 export function freshSave(me) {
   const save = { v: SAVE_VERSION, coins: 0, owned: {}, main: '', starter: STARTER_PULLS, best: 0, sbest: 0, week: '', weekBest: 0, sweekBest: 0,
     stats: { games: 0, total: 0, longest: 0, skills: 0, fevers: 0, topCombo: 0, topSkills: 0, topFevers: 0 }, items: [], sound: true, at: 0,
-    daily: freshDaily(''), tix: { got: 0, used: 0 }, comp: {}, stages: {}, pal: '', bond: {} };
+    daily: freshDaily(''), tix: { got: 0, used: 0 }, comp: {}, met: {}, stages: {}, pal: '', bond: {} };
   if (me && byId[me]) { save.owned[me] = { lv: 1, exp: 0, skill: 1 }; save.main = me; }
   return save;
 }
@@ -215,7 +233,7 @@ export function readSave(raw, me) {
   save.daily = { day: /^\d{4}-\d{2}-\d{2}$/.test(String(d.day || '')) ? d.day : '', prog: {}, claimed: (Array.isArray(d.claimed) ? d.claimed : []).filter(k => DAILY_POOL.some(m => m.id === k)), bonus: Boolean(d.bonus) };
   for (const m of DAILY_POOL) if (d.prog?.[m.id]) save.daily.prog[m.id] = clampInt(d.prog[m.id], 0, 1e9);
   save.tix = { got: clampInt(raw.tix?.got, 0, 1e6), used: clampInt(raw.tix?.used, 0, 1e6) };
-  save.comp = cleanComp(raw.comp, save.owned);
+  save.comp = cleanComp(raw.comp, save.owned); save.met = cleanMet(raw.met);
   save.stages = cleanStages(raw.stages);
   save.pal = raw.pal === 'none' || PALS[raw.pal] ? raw.pal : ''; save.bond = cleanBond(raw.bond);
   return save;
@@ -246,11 +264,12 @@ export function mergeSave(a, b, me) {
   out.tix = { got: Math.max(a.tix?.got || 0, B.tix.got), used: Math.max(a.tix?.used || 0, B.tix.used) };
   out.stages = { ...(a.stages || {}) }; for (const [k, v] of Object.entries(B.stages)) out.stages[k] = Math.max(out.stages[k] || 0, v);
   out.comp = { ...(a.comp || {}) }; for (const [k, v] of Object.entries(B.comp)) out.comp[k] = Math.max(out.comp[k] || 0, v);
+  out.met = { ...(a.met || {}), ...B.met };
   settleMain(out, me);
   return out;
 }
 /** 上傳雲端的部分（不含遊戲幣與道具） */
-export const cloudPart = s => ({ owned: s.owned, main: s.main, starter: s.starter, best: s.best, sbest: s.sbest, week: s.week, weekBest: s.weekBest, sweekBest: s.sweekBest, stats: s.stats, sound: s.sound, at: s.at, daily: s.daily, tix: s.tix, comp: s.comp, stages: s.stages, pal: s.pal, bond: s.bond });
+export const cloudPart = s => ({ owned: s.owned, main: s.main, starter: s.starter, best: s.best, sbest: s.sbest, week: s.week, weekBest: s.weekBest, sweekBest: s.sweekBest, stats: s.stats, sound: s.sound, at: s.at, daily: s.daily, tix: s.tix, comp: s.comp, met: s.met, stages: s.stages, pal: s.pal, bond: s.bond });
 const clampInt = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(Number(v)) || lo));
 
 // ---- 每日任務（台北時間每天 00:00 換）----

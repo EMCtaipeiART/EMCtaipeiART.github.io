@@ -465,3 +465,17 @@ import {dailyTasks, countDaily, atLeastDaily, claimDaily, nextDayIn} from './dai
   assert.equal(new Set(now.orders.map(x => x.who)).size, now.orders.length);
   console.log('通過：離職同仁下架、舊訂單換人接手');
 }
+
+{ // 做好人物的新同事自動當客人；清單上沒有的人不會出現、不認得的客人換人接手而不是整批重抽
+  const keep = globalThis.localStorage, mem = { plazaCloudChars: JSON.stringify({ characters: { 新人甲: 1, 設計測試組: 1, Anna: 2 } }) };
+  Object.defineProperty(globalThis, 'localStorage', { value: { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; } }, configurable: true, writable: true });
+  assert.deepEqual(G.newPeople(), ['新人甲']); assert(G.customers().includes('新人甲')); assert(!G.customers().includes('設計測試組'));
+  const s = G.newGame(), o = s.orders.find(x => x.story === undefined); o.who = '新人甲';
+  const same = G.upgradeSave(JSON.parse(JSON.stringify(s))); assert(G.isValidSave(same)); assert(same.orders.some(x => x.who === '新人甲'));
+  delete mem.plazaCloudChars;   // 換到還不認得他的裝置
+  const other = G.upgradeSave(JSON.parse(JSON.stringify(s))), n = other.orders.find(x => x.id === o.id);
+  assert(G.isValidSave(other)); assert.notEqual(n.who, '新人甲'); assert.deepEqual(n.need, o.need);
+  mem.plazaCloudChars = JSON.stringify({ characters: { 新人甲: 1 } }); mem.headsLeft = JSON.stringify(['新人甲']); assert(!G.customers().includes('新人甲'));
+  Object.defineProperty(globalThis, 'localStorage', { value: keep, configurable: true, writable: true });
+  console.log('通過：新同事自動當客人');
+}
