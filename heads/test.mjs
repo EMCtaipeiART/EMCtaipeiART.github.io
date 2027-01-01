@@ -109,7 +109,7 @@ t('關卡：規劃 150 關（開放 50）、難度越高血越多出招越快、
     assert.deepEqual(nextStage(all), { stage: 50, diff: 'hell' }); }
   for (const st of STAGES) {
     const [e, n, h] = DIFFS.map(d => monsterFor(st.id, d.id));
-    assert.ok(e.maxHp < n.maxHp && n.maxHp < h.maxHp, st.name); assert.ok(e.gap > n.gap && n.gap > h.gap, st.name);
+    assert.ok(e.maxHp * 1.5 < n.maxHp && n.maxHp * 1.5 < h.maxHp, st.name); assert.equal(e.acts.length, 1); assert.equal(e.twin, false); assert.equal(h.twin, true); assert.equal(h.canRage, true); assert.ok(h.brk[0] > n.brk[0]); assert.ok(e.gap > n.gap && n.gap > h.gap, st.name);
     assert.ok(e.acts.length >= 1 && e.acts.every(a => a.n > 0), st.name);
   }
   assert.ok(linkDamage(12) / 12 > linkDamage(3) / 3 * 2, '連越長每顆傷害越高');

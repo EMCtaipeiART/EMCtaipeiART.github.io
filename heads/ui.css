@@ -387,3 +387,5 @@
 @keyframes pal-pop { 0% { opacity:0; transform:translateY(30px) scale(.3); } 16% { opacity:1; transform:translateY(-66px) scale(1.08,1.12); } 30% { transform:translateY(-30px) scale(1.06,.92); } 44% { transform:translateY(-54px) scale(1); } 58% { transform:translateY(-32px) scale(1.04,.95); } 74% { opacity:1; transform:translateY(-34px) scale(1); } 100% { opacity:0; transform:translateY(4px) scale(.36); } }
 #app .pal-call { border-color:#ff9d00; font-size:16px; padding:9px 15px; bottom:calc(100% + 22px); }
 @media (prefers-reduced-motion:reduce) { .pal-btn.ready .halo,.pal-pop.on,.pal-btn.ready.duo { animation:none; } }
+/* 選關：說明再長，挑戰按鈕都固定在底部看得到 */
+.stage-sheet #stageGo { position: sticky; bottom: 0; z-index: 3; flex-shrink: 0; }

@@ -1,9 +1,9 @@
 // 頭頭是道：一局的盤面、物理、連線、技能與畫面。規則數值在 logic.js。
 import { GAME_SECONDS, MIN_LINK, FEVER_NEED, FEVER_SECONDS, COMBO_GAP, BUBBLE_R, byId, baseScore, clearScore, bubbleFor,
-  skillVal, gaugeOf, isGhost, rng, linkDamage, SKILL_DAMAGE, ATTACKS, traitMult, nearBonus } from './logic.js?v=6';
-import { ACTS, bit, glow, drawMark, drawBloom, frost } from './acts.js?v=5';
-import * as MON from './mon.js?v=4';
-import { Pal } from './pal.js?v=4';
+  skillVal, gaugeOf, isGhost, rng, linkDamage, SKILL_DAMAGE, ATTACKS, traitMult, nearBonus } from './logic.js?v=7';
+import { ACTS, bit, glow, drawMark, drawBloom, frost } from './acts.js?v=6';
+import * as MON from './mon.js?v=5';
+import { Pal } from './pal.js?v=5';
 import { warm, drawHit, HIT_FRAMES } from './fx.js?v=1';
 
 export const W = 400;
@@ -297,10 +297,10 @@ export class Game {
     this.onHit?.(d, m.hp, m.maxHp, false, true);
     if (m.hp <= 0) this.monsterDown();
   }
-  /** 中魔王、大魔王半血暴怒：出招變快、會連招；大魔王進入第二階段（無敵 2 秒、多一招） */
+  /** 中魔王、大魔王（地獄是每隻怪）半血暴怒：出招變快、會連招；大魔王進入第二階段（無敵 2 秒、多一招） */
   checkRage() {
     const m = this.mon, c = this.clock;
-    if (m.boss && !m.rage && m.hp > 0 && m.hp <= m.maxHp * .5) {
+    if ((m.canRage ?? m.boss) && !m.rage && m.hp > 0 && m.hp <= m.maxHp * .5) {
       m.rage = true; m.twin = true; m.gap = +(m.gap * (m.boss === 'big' ? .75 : .82)).toFixed(2); m.acts = [...m.acts, ...(m.rageActs || [])];
       if (m.boss === 'big') { m.inv = c + 2; m.t = Math.min(m.t, m.gap * .3); }
       this.onCard?.(m.boss === 'big' ? '第二階段！' : '暴怒了！', 'warn'); this.sound?.('warn'); this.shake = 12; this.flash = .8;

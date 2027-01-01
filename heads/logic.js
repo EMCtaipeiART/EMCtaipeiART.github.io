@@ -320,10 +320,11 @@ export function rng(seed) {
 // ---- 關卡與怪物（2026-12-20，參考 Marvel Tsum Tsum：每關一隻怪、消除扣怪的血、簡單／普通／地獄）----
 // 傷害：連 n 顆 → n ×（1 + 0.15 ×（n − 3）），連越長越痛；Fever ×1.5；主角技能型別剛好是怪物弱點 ×1.3。
 // 技能、泡泡消掉的每顆算 1.5。怪物每隔一段時間放自己的招（會先預告、可以打斷），難度決定血量、出招間隔與力道。
+// 2027-01-01 三種難度拉開：hp＝血量倍率（關卡 1 → 10，之後固定）、acts＝幾招、twin＝一律連招、rage＝每隻怪半血都暴怒、brk＝打斷要連幾顆［一般, 在牠身邊］
 export const DIFFS = [
-  { id: 'easy', name: '簡單', hp: 1, gap: 1.35, power: .65, score: 1, reward: 300, run: [3, 6] },
-  { id: 'normal', name: '普通', hp: 1.7, gap: 1, power: 1, score: 1.25, reward: 600, run: [3, 5] },
-  { id: 'hell', name: '地獄', hp: 2.4, gap: .72, power: 1.5, score: 1.6, reward: 1200, run: [2, 5] },
+  { id: 'easy', name: '簡單', hp: [.9, .7], gap: 1.35, power: .65, score: 1, reward: 300, run: [4, 6], acts: 1, brk: [7, 4], note: '怪物只會一招、血量少，同款頭掉得多' },
+  { id: 'normal', name: '普通', hp: [1.7, 2.2], gap: 1, power: 1, score: 1.25, reward: 600, run: [3, 5], brk: [7, 4], note: '兩招輪流出、血量加厚，要會打斷和放技能' },
+  { id: 'hell', name: '地獄', hp: [3.6, 4.6], gap: .72, power: 1.5, score: 1.6, reward: 1200, run: [2, 5], twin: true, rage: true, brk: [9, 6], note: '兩招連著出、半血暴怒，而且更難打斷' },
 ];
 // 招式（2027-01-01 全部重做，參考 Tsum Tsum 的魔王關）：每隻怪有自己的招，出招前會預告，可以打斷。做法在 mon.js 的 CAST。
 const by = (lo, mid, hi) => p => p < .9 ? lo : p < 1.3 ? mid : hi;
@@ -388,10 +389,10 @@ const BASE = [
   { mon: 'octo', name: '開不完會章魚', color: '#b48cff', hp: 175, gap: 11.5, weak: '輔助', atks: ['wrap', 'ink'], trait: 'near', line: '再開一個會就好…' },
   { mon: 'copier', name: '卡紙影印機', color: '#7fc8c0', hp: 200, gap: 11, weak: '消除', atks: ['copy', 'jam'], trait: 'bomb', line: '卡紙卡紙卡紙！' },
   { mon: 'bug', name: '臭蟲大王', color: '#8fd16a', hp: 225, gap: 10.5, weak: '分數', atks: ['egg', 'glitch'], trait: 'skill', line: '在我電腦上是好的啊～' },
-  { mon: 'redo', name: '再改一版', color: '#f2f2f2', hp: 255, gap: 10, weak: '輔助', atks: ['undo', 'erase'], trait: 'long', line: '還是用第一版好了。' },
+  { mon: 'redo', name: '再改一版', color: '#f2f2f2', hp: 255, gap: 10, weak: '輔助', atks: ['undo', 'erase'], easy: 'erase', ease: .92, trait: 'long', line: '還是用第一版好了。' },
   { mon: 'sheet', name: '報表巨人', color: '#4fbf7a', hp: 285, gap: 9.5, weak: '消除', atks: ['stomp', 'cells'], trait: 'combo', line: '這格公式誰改的？' },
   { mon: 'ghost', name: '加班幽靈', color: '#9fd0ff', hp: 315, gap: 9, weak: '時間', atks: ['dark', 'possess'], trait: 'fever', line: '今晚也不回家喔～' },
-  { mon: 'dragon', name: '客訴火龍', color: '#ff9147', hp: 350, gap: 8.8, weak: '分數', atks: ['fire', 'dive'], trait: 'near', line: '叫你們主管出來！' },
+  { mon: 'dragon', name: '客訴火龍', color: '#ff9147', hp: 350, gap: 8.8, weak: '分數', atks: ['fire', 'dive'], ease: .82, trait: 'near', line: '叫你們主管出來！' },
   { mon: 'kpi', name: 'KPI 魔像', color: '#ffc94d', hp: 390, gap: 8.5, weak: '資源', atks: ['target', 'brick'], trait: 'bomb', line: '目標再往上調 20%。' },
   { mon: 'boss', name: '年終大魔王', color: '#8a5cd6', hp: 440, gap: 8, weak: '消除', atks: ['steal', 'summon'], trait: 'long', line: '想領年終？先打倒我！' },
 ];
@@ -424,7 +425,7 @@ function makeStage(id) {
   const atks = [...b.atks], twin = c >= 2;
   const boss = i === 9 ? 'big' : i === 4 ? 'mid' : '';
   const trait = c === 0 ? b.trait : TRAIT_KEYS[(TRAIT_KEYS.indexOf(b.trait) + c * 2 + (c > 2 ? 1 : 0)) % TRAIT_KEYS.length];
-  const hp = id <= 10 ? Math.round(b.hp * (i === 4 ? 1.1 : 1)) : Math.round((440 + 6 * (id - 10)) * (i === 9 ? 1.15 : i === 4 ? 1.1 : 1) * (.9 + i * .011));
+  const hp = id <= 10 ? Math.round(b.hp * (i === 4 ? 1.1 : 1)) : Math.round((440 + 6 * (id - 10)) * (i === 9 ? 1.15 : i === 4 ? 1.1 : 1) * (.9 + i * .011) * (b.ease || 1));   // ease：招式特別傷的怪，第 2 章起血量少一點
   const gap = id <= 10 ? b.gap : +Math.max(6, b.gap - .05 * (id - 10) - c * .1).toFixed(2);
   const rage = boss === 'big' ? ['hole'] : [];   // 大魔王第二階段多一招
   return { ...b, id, chapter: c + 1, no: i + 1, hue: ch.hue, name: ch.title ? ch.title + b.name : b.name, base: b.name, hp, gap, atks, trait, boss, rage, twin,
@@ -442,8 +443,11 @@ export const diffIndex = id => Math.max(0, DIFFS.findIndex(d => d.id === id));
 /** 這關這個難度的怪物數值 */
 export function monsterFor(stageId, diffId) {
   const s = stageOf(stageId), d = diffOf(diffId);
-  return { ...s, diff: d.id, diffName: d.name, maxHp: Math.round(s.hp * d.hp), gap: +(s.gap * d.gap).toFixed(2), power: d.power, scoreMult: d.score,
-    acts: s.atks.map(k => ({ kind: k, n: ATTACKS[k].amt(d.power, s.lvl) })),
+  const k = d.hp[0] + (d.hp[1] - d.hp[0]) * (Math.min(10, s.id) - 1) / 9;
+  const atks = d.acts === 1 ? [s.easy || s.atks[0]] : s.atks;   // 簡單只出一招
+  return { ...s, diff: d.id, diffName: d.name, maxHp: Math.round(s.hp * k), gap: +(s.gap * d.gap).toFixed(2), power: d.power, scoreMult: d.score,
+    atks, twin: d.acts === 1 ? false : Boolean(d.twin || s.twin), canRage: Boolean(s.boss || d.rage), brk: d.brk,
+    acts: atks.map(k => ({ kind: k, n: ATTACKS[k].amt(d.power, s.lvl) })),
     rageActs: (s.rage || []).map(k => ({ kind: k, n: ATTACKS[k].amt(d.power, s.lvl) })),
     // 怪物在盤面裡走動的速度、火龍俯衝的速度
     walk: Math.round(45 + 35 * d.power + s.lvl * 2), rushSpeed: Math.round(330 + 170 * d.power) };
