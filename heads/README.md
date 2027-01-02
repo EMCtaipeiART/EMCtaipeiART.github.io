@@ -1,5 +1,7 @@
 # 頭頭是道（辦公室大頭連連消）
 
+**26 個角色的完整資料（招式、數值、圖檔、程式位置、修改守則）在 [CHARACTERS.md](CHARACTERS.md)**，由 `node heads/tools/char-doc.mjs` 產生，改角色後重跑。
+
 https://emc-art.com/heads/ ・元宇宙右上「小遊戲」面板也有入口（`pixel-plaza/index.html` 的 `EXP_GAMES.heads`）。
 企劃書（完整一年規劃）：https://claude.ai/artifact/6mr9BaJ8kGqWsmwXAwA1Eq
 
